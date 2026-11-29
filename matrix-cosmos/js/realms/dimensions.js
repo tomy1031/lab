@@ -1,469 +1,362 @@
-// js/realms/dimensions.js — Realm 04: Beyond Everyday Dimensions & Scale
-// 3 perceptual revolutions:
-// A) Cosmic-to-Planck Seamless Scale Journey (10^26m Cosmic Web -> Milky Way -> Earth -> Room -> Empty Atom -> 10^-35m 6D Calabi-Yau)
-// B) Block Universe "Sculpture of Time" (4D Spacetime Light Cone + Frozen 4D trajectory + tilting Slice of NOW)
-// C) Inside a 4D Tesseract / 5D Penteract turning inside-out in pure Construct space
+// js/realms/dimensions.js — Realm 04: 四次元と隠れた次元 (Zero-Jargon Embodied Higher Dimensions)
+// 3 concrete, zero-math miracles:
+// 1) Locked-Room Miracle (2D Table -> 3D Sealed Glass Room -> 4th Dimension): lift a Golden Apple out of a sealed room without breaking a wall!
+// 2) Time Becomes a Street (4D Spacetime): Child -> Youth -> Adult -> Elder & Sapling -> Apple Tree all stand simultaneously along one path!
+// 3) Tightrope Walker vs Ant (Hidden Extra Dimensions): zoom 40x onto a thin rope until its hidden 360° circular dimension opens wide!
 import * as THREE from 'three';
-import { makeHoloLabel } from '../hud3d.js';
-
-function buildHypercubeData(dim) {
-  const nVerts = 1 << dim;
-  const verts = [];
-  for (let i = 0; i < nVerts; i++) {
-    const v = [];
-    for (let d = 0; d < dim; d++) v.push((i & (1 << d)) ? 1 : -1);
-    verts.push(v);
-  }
-  const edges = [];
-  for (let i = 0; i < nVerts; i++) {
-    for (let d = 0; d < dim; d++) {
-      const j = i ^ (1 << d);
-      if (j > i) edges.push([i, j, d]);
-    }
-  }
-  return { verts, edges };
-}
-
-function rotPlane(v, a, b, theta) {
-  const c = Math.cos(theta), s = Math.sin(theta);
-  const va = v[a], vb = v[b];
-  v[a] = va * c - vb * s;
-  v[b] = va * s + vb * c;
-}
-
-function buildCalabiYauGeometry(n = 5) {
-  const segU = 14, segV = 10;
-  const positions = [], colors = [], indices = [];
-  let off = 0;
-  const cA = new THREE.Color('#0284c7');
-  const cB = new THREE.Color('#f59e0b');
-  const cC = new THREE.Color('#0ea5e9');
-  for (let k1 = 0; k1 < n; k1++) {
-    for (let k2 = 0; k2 < 2; k2++) {
-      if (k1 * 2 + k2 >= 8) continue;
-      const base = off;
-      for (let iu = 0; iu <= segU; iu++) {
-        const u = (iu / segU) * 1.4 - 0.7;
-        for (let iv = 0; iv <= segV; iv++) {
-          const v = (iv / segV) * (Math.PI / 2);
-          const cosR = Math.cos(u) * Math.cosh(v), cosI = -Math.sin(u) * Math.sinh(v);
-          const sinR = Math.sin(u) * Math.cosh(v), sinI = Math.cos(u) * Math.sinh(v);
-          const r1 = Math.pow(Math.hypot(cosR, cosI) + 1e-4, 2 / n);
-          const a1 = (Math.atan2(cosI, cosR) * 2 + 2 * Math.PI * k1) / n;
-          const r2 = Math.pow(Math.hypot(sinR, sinI) + 1e-4, 2 / n);
-          const a2 = (Math.atan2(sinI, sinR) * 2 + 2 * Math.PI * k2) / n;
-          const x1 = r1 * Math.cos(a1), y1 = r1 * Math.sin(a1);
-          const x2 = r2 * Math.cos(a2), y2 = r2 * Math.sin(a2);
-          const px = x1, py = x2, pz = y1 * 0.8 + y2 * 0.6, w = -y1 * 0.6 + y2 * 0.8;
-          positions.push(px * 0.3, py * 0.3, pz * 0.3);
-          const col = cA.clone().lerp(w >= 0 ? cB : cC, Math.min(1, Math.abs(w)));
-          colors.push(col.r, col.g, col.b);
-          off++;
-        }
-      }
-      for (let iu = 0; iu < segU; iu++) {
-        for (let iv = 0; iv < segV; iv++) {
-          const a = base + iu * (segV + 1) + iv;
-          const b = a + (segV + 1);
-          indices.push(a, b, a + 1, b, b + 1, a + 1);
-        }
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  g.setIndex(indices);
-  g.computeVertexNormals();
-  return g;
-}
-
-const SCALE_STOPS = [
-  { exp: 26, name: '観測可能な宇宙 (10²⁶ m)', note: '数千億の銀河が神経網のように連なる宇宙の大規模構造。' },
-  { exp: 21, name: '天の川銀河 (10²¹ m)', note: '直径10万光年。光でさえ端から端まで10万年かかる渦巻き。' },
-  { exp: 7, name: '地球 (10⁷ m)', note: '私たちが「巨大な世界」と感じる星も、宇宙では光の1/20秒の粒。' },
-  { exp: 0, name: '人間の日常スケール (10⁰ m)', note: 'テーブルと椅子。五感はこの狭い1メートル幅だけを切り取っている。' },
-  { exp: -10, name: '原子の空洞 (10⁻¹⁰ m)', note: '硬い物質の中身は99.9999999%が空っぽ。電子の雲が広がるだけ。' },
-  { exp: -35, name: 'プランク長・6次元余剰空間 (10⁻³⁵ m)', note: '空間の1点を開くと、丸まった6次元のカラビ・ヤウ多様体が現れる。' },
-];
+import { makeBadge } from '../hud3d.js';
 
 export class DimensionsRealm {
   constructor(app) {
     this.app = app;
     this.id = 'dimensions';
-    this.shortLabel = '04 高次元と宇宙規模';
-    this.title = 'DIMENSIONS // 宇宙スケールと高次元時空';
+    this.shortLabel = '04 四次元と高次元';
+    this.title = '04 // 見えない次元を体でつかむ';
     this.group = new THREE.Group();
 
-    this.mode = 'scale'; // 'scale' | 'block' | 'hyper'
-    this.sliderVal = 0.52;
-    this.dimN = 4;
-    this.angle4 = { xw: 0, yw: 0, zw: 0, xv: 0 };
+    this.mode = 'vault'; // 'vault' | 'lifepath' | 'rope'
+    this.sliderVal = 0.0;
+    this.targetVal = 0.0;
+    this._mixers = [];
 
-    this._buildCosmicScaleJourney();
-    this._buildBlockUniverse();
-    this._buildHypercube();
-    this.setMode('scale');
+    this._buildLockedVaultMiracle();
+    this._build4DLifeStreet();
+    this._buildTightropeAnt();
+    this.setMode('vault');
   }
 
-  // ---- Mode A: Continuous Powers-of-Ten Cosmic-to-Planck Scale Journey ----
-  _buildCosmicScaleJourney() {
-    this.scaleGroup = new THREE.Group();
-    this.scaleGroup.position.set(0, 1.5, -2.5);
-    this.group.add(this.scaleGroup);
+  // ---- Miracle 1: 2D Closed Square vs 3D Sealed Vault -> Escaping via the Next Dimension! ----
+  _buildLockedVaultMiracle() {
+    const assets = this.app.assets;
+    this.vaultGroup = new THREE.Group();
+    this.group.add(this.vaultGroup);
 
-    // 1. Cosmic Web filaments (10^26m)
-    const webPts = [];
-    const nodes = Array.from({ length: 48 }, () =>
-      new THREE.Vector3((Math.random() - 0.5) * 3.8, (Math.random() - 0.5) * 2.6, (Math.random() - 0.5) * 3.4)
+    // LEFT: 2D Flat World on a Table (x = -1.25, z = -2.2)
+    const table2D = new THREE.Group();
+    table2D.position.set(-1.25, 0.85, -2.2);
+    table2D.rotation.x = 0.28; // tilted slightly toward viewer for crystal visibility
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(1.7, 0.04, 1.3),
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.6 })
     );
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        if (nodes[i].distanceTo(nodes[j]) < 1.25) webPts.push(nodes[i], nodes[j]);
+    table2D.add(board);
+
+    // Closed 4-sided 2D wall (impossible to exit inside the 2D plane!)
+    const wall2DMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5 });
+    for (const [wx, wz, ww, wd] of [[-0.25, -0.32, 0.64, 0.05], [-0.25, 0.32, 0.64, 0.05], [-0.55, 0, 0.05, 0.68], [0.05, 0, 0.05, 0.68]]) {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.05, wd), wall2DMat);
+      w.position.set(wx, 0.04, wz);
+      table2D.add(w);
+    }
+    // Flat 2D Golden Coin/Apple inside the 2D square
+    this.apple2D = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 0.1, 0.025, 24),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.5, roughness: 0.25 })
+    );
+    this.apple2D.position.set(-0.25, 0.04, 0);
+    table2D.add(this.apple2D);
+
+    // Flat 2D Guard figure standing outside on the right of the board
+    const guard2D = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.11, 0.02, 16),
+      new THREE.MeshBasicMaterial({ color: '#0284c7' })
+    );
+    guard2D.position.set(0.52, 0.04, 0.25);
+    table2D.add(guard2D);
+
+    this.badge2D = makeBadge('2Dの密室：上から持ち上げれば出せる', { w: 1.35, h: 0.2, color: '#0284c7', fontSize: 30 });
+    this.badge2D.position.set(-1.25, 1.85, -2.2);
+    this.vaultGroup.add(table2D, this.badge2D);
+
+    // RIGHT: Completely Sealed 6-Walled 3D Glass & Steel Vault (x = 1.15, z = -2.35)
+    this.box3DGroup = new THREE.Group();
+    this.box3DGroup.position.set(1.15, 1.15, -2.35);
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: '#bae6fd',
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.12,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const vaultBox = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.86, 0.86), glassMat);
+    const vaultEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(0.86, 0.86, 0.86)),
+      new THREE.LineBasicMaterial({ color: '#0f172a' })
+    );
+    this.box3DGroup.add(vaultBox, vaultEdges);
+
+    // Real 3D Golden Apple locked inside all 6 solid walls!
+    this.apple3D = assets.spawn('apple');
+    this.apple3D.scale.setScalar(0.52);
+    this.apple3D.position.set(0.85, 0.82, -2.35);
+
+    // 3D Adult Guard watching in disbelief beside the sealed 3D vault!
+    this.guard3D = assets.spawn('adult');
+    this.guard3D.scale.setScalar(0.88);
+    this.guard3D.position.set(2.05, 0, -2.35);
+    this.guard3D.rotation.y = -0.55;
+
+    this.badge3D = makeBadge('3Dの密室：4番目の方向へずらすと壁を通らずに出る！', {
+      w: 1.65, h: 0.22, color: '#b45309', fontSize: 28,
+    });
+    this.badge3D.position.set(1.25, 2.05, -2.35);
+
+    this.vaultGroup.add(this.box3DGroup, this.apple3D, this.guard3D, this.badge3D);
+  }
+
+  // ---- Miracle 2: 4D Spacetime — A Person's Entire Life & Tree Exist Simultaneously Like a Street! ----
+  _build4DLifeStreet() {
+    const assets = this.app.assets;
+    this.lifeGroup = new THREE.Group();
+    this.group.add(this.lifeGroup);
+
+    const walkway = new THREE.Mesh(
+      new THREE.BoxGeometry(7.6, 0.08, 1.6),
+      new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.75 })
+    );
+    walkway.position.set(0, 0.04, -3.1);
+    this.lifeGroup.add(walkway);
+
+    // 5 simultaneous moments along X from Childhood (-3.0m) -> Old Age (+3.0m)
+    const stages = [
+      { x: -3.0, pKey: 'child', pScale: 0.85, tKey: 'sapling', tScale: 0.35, label: 'こども時代' },
+      { x: -1.5, pKey: 'child', pScale: 1.05, tKey: 'sapling', tScale: 0.72, label: '少年時代' },
+      { x: 0.0, pKey: 'adult', pScale: 0.95, tKey: 'apple_tree', tScale: 0.65, label: 'おとな時代' },
+      { x: 1.5, pKey: 'adult', pScale: 0.98, tKey: 'apple_tree', tScale: 0.92, label: '熟年時代' },
+      { x: 3.0, pKey: 'elder', pScale: 0.98, tKey: 'apple_tree', tScale: 1.15, label: '老後', bench: true },
+    ];
+
+    this.lifeNodes = stages.map((st) => {
+      const g = new THREE.Group();
+      g.position.set(st.x, 0.08, -3.1);
+      const person = st.pKey === 'elder' ? assets.spawnAnimated('elder', 'Idle', 0).root : assets.spawn(st.pKey);
+      person.scale.setScalar(st.pScale);
+      person.position.set(0, 0, 0.25);
+
+      const tree = assets.spawn(st.tKey);
+      tree.scale.setScalar(st.tScale);
+      tree.position.set(0, 0, -0.42);
+      g.add(person, tree);
+
+      if (st.bench) {
+        const b = assets.spawn('bench');
+        b.scale.setScalar(0.55);
+        b.position.set(0, 0, 0.05);
+        g.add(b);
       }
-    }
-    this.layerWeb = new THREE.LineSegments(
-      new THREE.BufferGeometry().setFromPoints(webPts),
-      new THREE.LineBasicMaterial({ color: '#60a5fa', transparent: true, opacity: 0.75 })
+
+      const tag = makeBadge(st.label, { w: 0.62, h: 0.14, color: '#334155', fontSize: 28 });
+      tag.position.set(0, 2.35, 0);
+      g.add(tag);
+
+      this.lifeGroup.add(g);
+      return g;
+    });
+
+    // Golden continuous 4D "Life Ribbon" connecting all ages into ONE unbroken 4D object!
+    const curvePts = stages.map((s) => new THREE.Vector3(s.x, 1.05, -2.85));
+    const ribbon = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curvePts), 64, 0.035, 10, false),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.25, metalness: 0.4 })
     );
+    this.lifeGroup.add(ribbon);
 
-    // 2. Spiral Galaxy (10^21m)
-    const galN = 700;
-    const gPos = new Float32Array(galN * 3);
-    const gCol = new Float32Array(galN * 3);
-    for (let i = 0; i < galN; i++) {
-      const arm = i % 3;
-      const r = Math.pow(Math.random(), 0.75) * 1.9;
-      const a = r * 2.8 + (arm * Math.PI * 2) / 3 + (Math.random() - 0.5) * 0.45;
-      gPos[i * 3] = Math.cos(a) * r;
-      gPos[i * 3 + 1] = (Math.random() - 0.5) * 0.16 * (1 - r / 2.2);
-      gPos[i * 3 + 2] = Math.sin(a) * r;
-      const c = new THREE.Color('#fef08a').lerp(new THREE.Color('#38bdf8'), r / 1.9);
-      gCol[i * 3] = c.r; gCol[i * 3 + 1] = c.g; gCol[i * 3 + 2] = c.b;
-    }
-    const gg = new THREE.BufferGeometry();
-    gg.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
-    gg.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
-    this.layerGalaxy = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.04, vertexColors: true, transparent: true }));
-    this.layerGalaxy.rotation.x = 0.48;
-
-    // 3. Earth (10^7m)
-    this.layerEarth = new THREE.Group();
-    const earth = new THREE.Mesh(
-      new THREE.SphereGeometry(0.92, 32, 24),
-      new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.45, metalness: 0.1 })
+    // Movable "今 (NOW) 3D Slice Frame" sliding along the life path!
+    this.nowFrame = new THREE.Group();
+    const frameEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1.15, 2.55, 1.85)),
+      new THREE.LineBasicMaterial({ color: '#0284c7' })
     );
-    const atmo = new THREE.Mesh(
-      new THREE.SphereGeometry(0.98, 24, 18),
-      new THREE.MeshBasicMaterial({ color: '#bae6fd', wireframe: true, transparent: true, opacity: 0.3 })
+    const frameGlass = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 2.55, 1.85),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.16, depthWrite: false })
     );
-    this.layerEarth.add(earth, atmo);
-
-    // 4. Human Everyday Room Object (10^0m) — Minimalist Chair & Cup
-    this.layerHuman = new THREE.Group();
-    const tblMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3, metalness: 0.1 });
-    const top = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.7), tblMat);
-    const cup = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.05, 0.14, 18),
-      new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.25 })
-    );
-    cup.position.set(0.15, 0.1, 0);
-    const ringRef = new THREE.Mesh(
-      new THREE.TorusGeometry(0.95, 0.01, 8, 48).rotateX(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.45 })
-    );
-    this.layerHuman.add(top, cup, ringRef);
-
-    // 5. Atom's Vast Empty Space (10^-10m)
-    this.layerAtom = new THREE.Group();
-    const nuc = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), new THREE.MeshBasicMaterial({ color: '#dc2626' }));
-    this.layerAtom.add(nuc);
-    for (let i = 0; i < 3; i++) {
-      const orb = new THREE.Mesh(
-        new THREE.TorusGeometry(1.15, 0.008, 8, 64),
-        new THREE.MeshBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.55 })
-      );
-      orb.rotation.set(i * 1.05, i * 0.8, 0);
-      this.layerAtom.add(orb);
-    }
-
-    // 6. Planck-Scale 6D Calabi-Yau Manifold (10^-35m)
-    const cyGeo = buildCalabiYauGeometry(5);
-    this.layerPlanck = new THREE.Group();
-    const cyWire = new THREE.Mesh(cyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, wireframe: true, transparent: true, opacity: 0.72 }));
-    const cySkin = new THREE.Mesh(cyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
-    cyWire.scale.setScalar(2.4);
-    cySkin.scale.setScalar(2.4);
-    this.layerPlanck.add(cyWire, cySkin);
-
-    this.scaleLayers = [this.layerWeb, this.layerGalaxy, this.layerEarth, this.layerHuman, this.layerAtom, this.layerPlanck];
-    this.scaleLayers.forEach((l) => this.scaleGroup.add(l));
-
-    this.scaleLabel = makeHoloLabel('人間の日常スケール (10⁰ m)', { w: 1.35, h: 0.19, fontSize: 28 });
-    this.scaleLabel.position.set(0, 1.32, 0);
-    this.scaleGroup.add(this.scaleLabel);
+    const nowTag = makeBadge('「今」という断面', { w: 0.85, h: 0.18, color: '#0284c7', fontSize: 34 });
+    nowTag.position.y = 1.52;
+    this.nowFrame.add(frameEdges, frameGlass, nowTag);
+    this.nowFrame.position.set(0, 1.32, -3.1);
+    this.lifeGroup.add(this.nowFrame);
   }
 
-  // ---- Mode B: 4D Block Universe ("Sculpture of Time" + Tilting Slice of NOW) ----
-  _buildBlockUniverse() {
-    this.blockGroup = new THREE.Group();
-    this.blockGroup.position.set(0, 1.48, -2.55);
-    this.group.add(this.blockGroup);
+  // ---- Miracle 3: Tightrope Walker vs Ant — How Extra Dimensions Hide Right in Plain Sight! ----
+  _buildTightropeAnt() {
+    const assets = this.app.assets;
+    this.ropeWorld = new THREE.Group();
+    this.group.add(this.ropeWorld);
 
-    // 45° Light Cones (invariant causality boundary)
-    const coneMat = new THREE.MeshBasicMaterial({ color: '#64748b', wireframe: true, transparent: true, opacity: 0.26 });
-    const fCone = new THREE.Mesh(new THREE.ConeGeometry(1.38, 1.38, 28, 6, true), coneMat);
-    fCone.position.y = 0.69; fCone.rotation.x = Math.PI;
-    const pCone = new THREE.Mesh(new THREE.ConeGeometry(1.38, 1.38, 28, 6, true), coneMat);
-    pCone.position.y = -0.69;
-    this.blockGroup.add(fCone, pCone);
-
-    // Frozen 4D Helix Worldline Sculpture (an orbiting planet seen across ALL of time at once!)
-    const hPts = [];
-    for (let i = 0; i <= 90; i++) {
-      const u = i / 90;
-      const y = (u - 0.5) * 2.5;
-      const a = u * Math.PI * 6;
-      hPts.push(new THREE.Vector3(Math.cos(a) * 0.42, y, Math.sin(a) * 0.42));
+    // Two tall Street Lamps holding a taut horizontal Rope at y = 1.48, z = -2.4
+    for (const sx of [-3.2, 3.2]) {
+      const lamp = assets.spawn('lamp');
+      lamp.scale.setScalar(0.65);
+      lamp.position.set(sx, 0, -2.4);
+      this.ropeWorld.add(lamp);
     }
-    const curve = new THREE.CatmullRomCurve3(hPts);
-    const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 96, 0.024, 10, false),
-      new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.25, metalness: 0.5 })
+
+    // The Rope itself (from afar looks like a 1.6cm thin line; zoomed 35x becomes a huge round log!)
+    this.ropeMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.028, 0.028, 6.6, 32, 1).rotateZ(Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.65 })
     );
-    this.blockGroup.add(tube);
+    this.ropeMesh.position.set(0, 1.48, -2.4);
+    this.ropeWorld.add(this.ropeMesh);
 
-    // Tilting Slice of "NOW" (simultaneity hyperplane)
-    this.simPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.1, 3.1, 12, 12).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#0284c7', wireframe: true, transparent: true, opacity: 0.45 })
-    );
-    const simGlass = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.1, 3.1).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
-    );
-    this.simPlane.add(simGlass);
-    this.blockGroup.add(this.simPlane);
-
-    // Worldline axis
-    this.worldAxis = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.015, 0.015, 2.75, 10),
-      new THREE.MeshBasicMaterial({ color: '#dc2626' })
-    );
-    this.blockGroup.add(this.worldAxis);
-
-    const lab = makeHoloLabel('4次元ブロック宇宙：過去・現在・未来が彫刻のように同時存在\n速度を変えると「現在」の断面が傾く', {
-      w: 1.55, h: 0.22, fontSize: 24,
-    });
-    lab.position.set(0, 1.48, 0);
-    this.blockGroup.add(lab);
-  }
-
-  // ---- Mode C: Sculptural 4D/5D Hypercube ----
-  _buildHypercube() {
-    this.hyperGroup = new THREE.Group();
-    this.hyperGroup.position.set(0, 1.54, -2.35);
-    this.group.add(this.hyperGroup);
-
-    this.cube4 = buildHypercubeData(4);
-    this.cube5 = buildHypercubeData(5);
-
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(80 * 6), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(80 * 6), 3));
-    this.hyperLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true }));
-    this.hyperGroup.add(this.hyperLines);
-
-    this.hyperDots = Array.from({ length: 32 }, () => {
-      const m = new THREE.Mesh(
-        new THREE.SphereGeometry(0.036, 12, 10),
-        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, metalness: 0.3 })
+    // Glowing circular "Hidden Dimension" rings wrapped 360° around the rope (invisible when small, huge when zoomed!)
+    this.curledRings = [];
+    for (let i = -6; i <= 6; i++) {
+      const r = new THREE.Mesh(
+        new THREE.TorusGeometry(0.031, 0.0025, 10, 48).rotateY(Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.85 })
       );
-      this.hyperGroup.add(m);
-      return m;
-    });
+      r.position.set(i * 0.18, 1.48, -2.4);
+      this.curledRings.push(r);
+      this.ropeWorld.add(r);
+    }
 
-    this.hyperLabel = makeHoloLabel('4次元超立方体 (TESSERACT)\n壁を破らずに「内と外」が裏返る空間', {
-      w: 1.25, h: 0.2, fontSize: 24,
-    });
-    this.hyperLabel.position.set(0, 1.32, 0);
-    this.hyperGroup.add(this.hyperLabel);
+    // Big Human Acrobat on the rope (can ONLY move Left <-> Right = 1D!)
+    this.humanWalker = assets.spawn('adult');
+    this.humanWalker.scale.setScalar(0.78);
+    this.humanWalker.position.set(-0.9, 1.505, -2.4);
+    this.humanWalker.rotation.y = Math.PI / 2;
+    this.ropeWorld.add(this.humanWalker);
+
+    // Tiny Ant / Micro-Foxes crawling 360° AROUND the rope's hidden circular dimension!
+    this.antPivot = new THREE.Group();
+    this.antPivot.position.set(0, 1.48, -2.4);
+    for (let c = 0; c < 2; c++) {
+      const carrier = new THREE.Group();
+      carrier.rotation.x = c * Math.PI;
+      const foxAnim = assets.spawnAnimated('fox', 'Walk', c * 0.4);
+      foxAnim.root.scale.setScalar(0.032);
+      foxAnim.root.position.set(c === 0 ? -0.02 : 0.02, 0.028, 0);
+      foxAnim.root.rotation.y = Math.PI;
+      if (foxAnim.mixer) this._mixers.push(foxAnim.mixer);
+      carrier.add(foxAnim.root);
+      this.antPivot.add(carrier);
+    }
+    this.ropeWorld.add(this.antPivot);
   }
 
   setMode(m) {
     this.mode = m;
-    this.scaleGroup.visible = m === 'scale';
-    this.blockGroup.visible = m === 'block';
-    this.hyperGroup.visible = m === 'hyper';
-    if (m === 'scale') this.sliderVal = 0.6;
-    else if (m === 'block') this.sliderVal = 0.5;
-    else this.sliderVal = 0.45;
-    this.app.audio.click(m === 'scale' ? 587 : m === 'block' ? 660 : 784);
+    this.vaultGroup.visible = m === 'vault';
+    this.lifeGroup.visible = m === 'lifepath';
+    this.ropeWorld.visible = m === 'rope';
+    this.targetVal = m === 'lifepath' ? 0.5 : 0.0;
+    this.sliderVal = this.targetVal;
+    this.app.audio.chime(m === 'vault' ? 587 : m === 'lifepath' ? 659 : 784, true);
   }
 
   enter() {
     this.app.env.resetPhysics();
-    this.app.audio.setAtmosphere({ baseFreq: 98, cutoff: 250, shimmer: 0.2, shimmerFreq: 587 });
+    this.app.audio.setAtmosphere({ baseFreq: 110, cutoff: 260, shimmer: 0.2, shimmerFreq: 587 });
   }
 
   exit() {}
 
   setSlider(v) {
-    this.sliderVal = THREE.MathUtils.clamp(v, 0, 1);
+    this.targetVal = THREE.MathUtils.clamp(v, 0, 1);
   }
 
   onAction(id) {
-    if (id === 'act:scale') this.setMode('scale');
-    else if (id === 'act:block') this.setMode('block');
-    else if (id === 'act:hyper') {
-      if (this.mode === 'hyper') {
-        this.dimN = this.dimN === 4 ? 5 : 4;
-        this.hyperLabel.userData.updateText(
-          this.dimN === 5 ? '5次元超立方体 (PENTERACT / 32頂点・80辺)' : '4次元超立方体 (TESSERACT / 16頂点・32辺)',
-          '#0f172a'
-        );
-        this.app.audio.click(880);
-      } else this.setMode('hyper');
+    if (id === 'act:vault') {
+      if (this.mode === 'vault') {
+        this.targetVal = this.targetVal > 0.5 ? 0.0 : 1.0;
+        this.app.audio.chime(this.targetVal > 0.5 ? 880 : 440, true);
+      } else this.setMode('vault');
+    } else if (id === 'act:life') this.setMode('lifepath');
+    else if (id === 'act:rope') {
+      if (this.mode === 'rope') {
+        this.targetVal = this.targetVal > 0.5 ? 0.0 : 1.0;
+        this.app.audio.chime(this.targetVal > 0.5 ? 880 : 440, true);
+      } else {
+        this.setMode('rope');
+        this.targetVal = 0.92;
+      }
     }
   }
 
   getUIState() {
-    if (this.mode === 'scale') {
-      const idx = Math.min(SCALE_STOPS.length - 1, Math.round(this.sliderVal * (SCALE_STOPS.length - 1)));
-      const stop = SCALE_STOPS[idx];
+    if (this.mode === 'vault') {
+      const out = this.sliderVal > 0.65;
       return {
-        telemetry: `宇宙スケール旅  |  ${stop.name}  |  (10²⁶ m 宇宙の果て ↔ 10⁻³⁵ m プランク長)`,
-        insight: stop.note,
-        slider: { label: '宇宙 ↔ 極小ズーム', value: this.sliderVal, readout: `10^(${stop.exp}) m` },
+        headline: out
+          ? '壁を1枚も壊さずに、4番目の方向を通って密室の外へ出た！'
+          : '2Dの絵から上に持ち上げるのと同じことが、3Dの密室にも4次元からできる',
+        slider: { label: '次元をずらす', value: this.targetVal, readout: out ? '密室の外！' : '密室の中' },
         actions: [
-          { id: 'act:scale', label: '🌌 宇宙→極小ズーム', active: true, hot: true },
-          { id: 'act:block', label: '⏳ 4D時間の彫刻' },
-          { id: 'act:hyper', label: `◇ ${this.dimN}D超立体` },
+          { id: 'act:vault', label: out ? '🍎 密室の中へもどす' : '🍎 4次元で密室から出す！', hot: true, active: true },
+          { id: 'act:life', label: '⏳ 一生を道として見る' },
+          { id: 'act:rope', label: '🐜 綱の上のアリになる' },
         ],
       };
     }
-    if (this.mode === 'block') {
-      const beta = (this.sliderVal - 0.5) * 1.65;
+    if (this.mode === 'lifepath') {
       return {
-        telemetry: `4Dブロック宇宙  |  ローレンツ変換 v = ${beta >= 0 ? '+' : ''}${beta.toFixed(2)} c`,
-        insight: '「時間の流れ」を俯瞰すると、過去も未来も1本の螺旋彫刻として同時に存在し、「現在」はその斜めの切り口。',
-        slider: { label: '現在断面の傾き (v/c)', value: this.sliderVal, readout: `${beta >= 0 ? '+' : ''}${beta.toFixed(2)} c` },
+        headline: '4次元から見れば、「こども時代」も「老後」も今ここに並んで存在している',
+        slider: { label: '「今」の場所を歩く', value: this.targetVal, readout: this.targetVal < 0.3 ? '過去側' : this.targetVal > 0.7 ? '未来側' : 'まん中' },
         actions: [
-          { id: 'act:scale', label: '🌌 宇宙→極小ズーム' },
-          { id: 'act:block', label: '⏳ 4D時間の彫刻', active: true, hot: true },
-          { id: 'act:hyper', label: `◇ ${this.dimN}D超立体` },
+          { id: 'act:vault', label: '🍎 4次元の密室トリック' },
+          { id: 'act:life', label: '⏳ 一生を道として見る', active: true, hot: true },
+          { id: 'act:rope', label: '🐜 綱の上のアリになる' },
         ],
       };
     }
+    const antView = this.sliderVal > 0.55;
     return {
-      telemetry: `${this.dimN}次元超立方体  |  頂点: ${1 << this.dimN}  |  辺: ${this.dimN === 4 ? 32 : 80}`,
-      insight: '4次元軸に沿って回転させると、3次元では不可能な「内側と外側の滑らかな入れ替わり」が目の前で起きる。',
-      slider: { label: '高次元回転速度', value: this.sliderVal, readout: `${(this.sliderVal * 2).toFixed(1)}x` },
+      headline: antView
+        ? 'アリの大きさになると、ただの線に「ぐるっと回る新しい方向」が現れる！'
+        : '遠くからは「前と後ろ」しかない1本の細い綱に見える',
+      slider: { label: '人間 ↔ アリの目', value: this.targetVal, readout: antView ? 'アリの目 (拡大)' : '人間の目' },
       actions: [
-        { id: 'act:scale', label: '🌌 宇宙→極小ズーム' },
-        { id: 'act:block', label: '⏳ 4D時間の彫刻' },
-        { id: 'act:hyper', label: this.dimN === 4 ? '◇ 5Dへ切替' : '◇ 4Dへ切替', active: true, hot: true },
+        { id: 'act:vault', label: '🍎 4次元の密室トリック' },
+        { id: 'act:life', label: '⏳ 一生を道として見る' },
+        { id: 'act:rope', label: antView ? '🧍 人間の大きさへ戻る' : '🐜 アリの大きさへ縮小！', hot: true, active: true },
       ],
     };
   }
 
   update(dt, t, input) {
+    for (const m of this._mixers) m.update(dt);
+
     const stickY = (input.R.valid ? -input.R.axes[1] : 0) + (input.L.valid ? -input.L.axes[1] : 0);
-    if (Math.abs(stickY) > 0.12) this.sliderVal = THREE.MathUtils.clamp(this.sliderVal + stickY * dt * 0.42, 0, 1);
+    if (Math.abs(stickY) > 0.12) this.targetVal = THREE.MathUtils.clamp(this.targetVal + stickY * dt * 0.48, 0, 1);
 
     for (const h of [input.L, input.R]) {
       if (h.valid && h.triggerDown && !this.app.lastHudHit) {
-        this.setMode(this.mode === 'scale' ? 'block' : this.mode === 'block' ? 'hyper' : 'scale');
-        h.haptic(0.35, 25);
+        this.targetVal = this.targetVal > 0.5 ? 0.0 : 1.0;
+        h.haptic(0.45, 30);
       }
     }
 
-    if (this.mode === 'scale') {
-      const pos = this.sliderVal * (SCALE_STOPS.length - 1); // 0..5
-      // Smoothly transition Construct to Deep Space Dark for Cosmic Web & Galaxy (pos < 2.1), bright Construct for Human/Atom/Planck!
-      this.app.env.state.darkTarget = pos < 2.2 ? 1.0 - THREE.MathUtils.smoothstep(pos, 1.4, 2.3) : 0.0;
+    this.sliderVal = THREE.MathUtils.lerp(this.sliderVal, this.targetVal, Math.min(1, dt * 4.5));
+    const k = this.sliderVal;
 
-      this.scaleLayers.forEach((layer, idx) => {
-        const d = pos - idx; // 0 when active; positive means we zoomed past it (grows huge); negative means it's still tiny inside
-        const vis = Math.abs(d) < 1.15;
-        layer.visible = vis;
-        if (vis) {
-          const sc = Math.pow(3.6, d);
-          layer.scale.setScalar(sc);
-          layer.rotation.y = t * (0.18 + idx * 0.05);
-        }
-      });
-      const activeIdx = Math.min(SCALE_STOPS.length - 1, Math.round(pos));
-      if (this._lastScaleIdx !== activeIdx) {
-        this._lastScaleIdx = activeIdx;
-        const dark = activeIdx <= 1;
-        this.scaleLabel.userData.updateText(
-          SCALE_STOPS[activeIdx].name,
-          dark ? '#f8fafc' : '#0f172a',
-          dark ? 'rgba(10,16,30,0.82)' : 'rgba(255,255,255,0.86)'
-        );
-      }
-    } else if (this.mode === 'block') {
-      this.app.env.state.darkTarget = 0.0;
-      const beta = (this.sliderVal - 0.5) * 1.65;
-      const tilt = Math.atan(beta);
-      this.simPlane.rotation.z = tilt;
-      this.worldAxis.rotation.z = -tilt;
-      this.blockGroup.rotation.y = Math.sin(t * 0.25) * 0.25;
-    } else {
-      this.app.env.state.darkTarget = 0.0;
-      const speed = 0.15 + this.sliderVal * 1.3;
-      this.angle4.xw += dt * speed * 0.7;
-      this.angle4.yw += dt * speed * 0.42;
-      this.angle4.zw += dt * speed * 0.28;
-      this.angle4.xv += dt * speed * 0.52;
+    if (this.mode === 'vault') {
+      // 2D Apple lifts UP (into 3D) in an arc from inside closed square (-0.25) to outside (+0.48)!
+      const liftArc = Math.sin(k * Math.PI);
+      this.apple2D.position.set(THREE.MathUtils.lerp(-0.25, 0.48, k), 0.04 + liftArc * 0.38, -0.1);
 
-      const data = this.dimN === 5 ? this.cube5 : this.cube4;
-      const proj = [], wVals = [];
-      for (let i = 0; i < data.verts.length; i++) {
-        const v = data.verts[i].slice();
-        rotPlane(v, 0, 3, this.angle4.xw);
-        rotPlane(v, 1, 3, this.angle4.yw);
-        rotPlane(v, 2, 3, this.angle4.zw);
-        if (this.dimN === 5) { rotPlane(v, 0, 4, this.angle4.xv); rotPlane(v, 3, 4, this.angle4.yw * 0.7); }
-        let sc = 1.0;
-        if (this.dimN === 5) sc *= 2.4 / (3.4 - v[4]);
-        const w = v[3];
-        sc *= 2.15 / (3.1 - w);
-        proj.push(new THREE.Vector3(v[0] * sc * 0.62, v[1] * sc * 0.62, v[2] * sc * 0.62));
-        wVals.push(w);
-      }
+      // 3D Apple shifts into 4th Dimension W: its 3D cross-section shrinks cleanly to 0 at W-peak (never touching the glass walls!)
+      // and materializes solid outside at x = +1.82!
+      const wScale = Math.max(0.02, Math.abs(Math.cos(k * Math.PI))) * 0.52;
+      this.apple3D.scale.setScalar(wScale);
+      const outX = k < 0.5 ? 1.15 : 1.85;
+      this.apple3D.position.set(outX, 0.82 + liftArc * 0.15, -2.35);
+      this.apple3D.rotation.y = t * 1.2 + k * Math.PI;
+    } else if (this.mode === 'lifepath') {
+      // Slide the "NOW" portal frame smoothly from Childhood (-3.0m) to Old Age (+3.0m)
+      this.nowFrame.position.x = THREE.MathUtils.lerp(-3.0, 3.0, k);
+    } else if (this.mode === 'rope') {
+      // Zoom the Rope World up to 15x around the rope axis (0, 1.48, -2.4) so both top & bottom of the 360° loop and climbers are crystal clear!
+      const zoom = Math.pow(15, k);
+      const pivot = new THREE.Vector3(0, 1.48, -2.4);
+      const targetAnchor = new THREE.Vector3(0, 1.36, -2.05);
+      this.ropeWorld.scale.setScalar(zoom);
+      this.ropeWorld.position.copy(targetAnchor).sub(pivot.clone().multiplyScalar(zoom));
 
-      const posArr = this.hyperLines.geometry.attributes.position.array;
-      const colArr = this.hyperLines.geometry.attributes.color.array;
-      const cA = new THREE.Color('#0284c7');
-      const cB = new THREE.Color('#d97706');
-      const cC = new THREE.Color('#dc2626');
-      for (let i = 0; i < 80; i++) {
-        if (i < data.edges.length) {
-          const [a, b, axis] = data.edges[i];
-          const pa = proj[a], pb = proj[b];
-          posArr[i * 6] = pa.x; posArr[i * 6 + 1] = pa.y; posArr[i * 6 + 2] = pa.z;
-          posArr[i * 6 + 3] = pb.x; posArr[i * 6 + 4] = pb.y; posArr[i * 6 + 5] = pb.z;
-          const ca = axis === 4 ? cC : cA.clone().lerp(cB, THREE.MathUtils.clamp((wVals[a] + 1.2) / 2.4, 0, 1));
-          const cb = axis === 4 ? cC : cA.clone().lerp(cB, THREE.MathUtils.clamp((wVals[b] + 1.2) / 2.4, 0, 1));
-          colArr[i * 6] = ca.r; colArr[i * 6 + 1] = ca.g; colArr[i * 6 + 2] = ca.b;
-          colArr[i * 6 + 3] = cb.r; colArr[i * 6 + 4] = cb.g; colArr[i * 6 + 5] = cb.b;
-        } else {
-          posArr[i * 6] = posArr[i * 6 + 1] = posArr[i * 6 + 2] = posArr[i * 6 + 3] = posArr[i * 6 + 4] = posArr[i * 6 + 5] = 0;
-        }
-      }
-      this.hyperLines.geometry.attributes.position.needsUpdate = true;
-      this.hyperLines.geometry.attributes.color.needsUpdate = true;
-
-      for (let i = 0; i < 32; i++) {
-        const dot = this.hyperDots[i];
-        dot.visible = i < proj.length;
-        if (dot.visible) {
-          dot.position.copy(proj[i]);
-          dot.scale.setScalar(0.65 + THREE.MathUtils.clamp((wVals[i] + 1.2) / 2.4, 0, 1) * 0.65);
-        }
-      }
+      this.humanWalker.visible = k < 0.45;
+      this.antPivot.rotation.x = t * 1.35; // Tiny climbers walk 360° around the hidden circular dimension!
     }
   }
 }

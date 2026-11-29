@@ -1,474 +1,315 @@
-// js/realms/quantum.js — Realm 02: Reality Crystallizes Under Observation
-// Clean gallery-grade Wave-to-Matter experience:
-// Unobserved -> translucent cerulean interference waves & overlapping ghost silhouettes.
-// Observed -> crisp solid sculptural matter snaps into place, interference fringes collapse into classical dots!
+// js/realms/quantum.js — Realm 02: 見ないと決まらない世界 (Zero-Jargon Embodied Quantum Mechanics)
+// 1) Look Away / Close Eyes -> A living Red Fox dissolves into 6 simultaneous foxes (on bench, under tree, on house roof, AND walking straight through a solid stone wall!).
+//    Look! -> SNAP! Reality immediately picks ONE solid Red Fox in ONE spot!
+// 2) Twin Hinged Treasure Chests: Open yours -> Snowy Owl or Golden Apple pops out, and the far chest INSTANTLY opens with the opposite!
 import * as THREE from 'three';
-import { makeHoloLabel } from '../hud3d.js';
+import { makeBadge } from '../hud3d.js';
 
-const WAVE_VERT = /* glsl */ `
-uniform float uTime;
-uniform float uObserved;
-uniform float uSlitSep;
-varying float vAmp;
-varying vec2 vUv;
-
-void main() {
-  vUv = uv;
-  vec3 p = position;
-  float x = p.x;
-  float z = p.z + 0.08;
-  float r1 = length(vec2(x - uSlitSep, z));
-  float r2 = length(vec2(x + uSlitSep, z));
-  float k = 18.0;
-  float w1 = sin(k * r1 - uTime * 6.8) / sqrt(r1 + 0.28);
-  float w2 = sin(k * r2 - uTime * 6.8) / sqrt(r2 + 0.28);
-
-  float waveSum = (w1 + w2) * 0.14;
-  float beam1 = exp(-pow((x - uSlitSep) * 4.8, 2.0)) * sin(k * z - uTime * 6.8) * 0.07;
-  float beam2 = exp(-pow((x + uSlitSep) * 4.8, 2.0)) * sin(k * z - uTime * 6.8) * 0.07;
-  p.y += mix(waveSum, beam1 + beam2, uObserved);
-
-  vAmp = mix(abs(w1 + w2) * 0.55, abs(beam1 + beam2) * 5.2, uObserved);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-}
-`;
-
-const WAVE_FRAG = /* glsl */ `
-uniform float uObserved;
-varying float vAmp;
-varying vec2 vUv;
-
-void main() {
-  vec3 waveCol = mix(vec3(0.05, 0.42, 0.72), vec3(0.14, 0.78, 0.98), clamp(vAmp, 0.0, 1.0));
-  vec3 partCol = mix(vec3(0.65, 0.16, 0.16), vec3(0.92, 0.24, 0.24), clamp(vAmp, 0.0, 1.0));
-  vec3 col = mix(waveCol, partCol, uObserved);
-
-  vec2 g = abs(fract(vUv * vec2(26.0, 18.0) - 0.5) - 0.5);
-  float grid = smoothstep(0.43, 0.48, max(g.x, g.y));
-  float edge = smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
-  float alpha = (0.16 + clamp(vAmp, 0.0, 1.0) * 0.58 + grid * 0.18) * edge;
-  gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
-}
-`;
+const FOX_SPOTS = [
+  { pos: [0.0, 0.0, -2.5], rot: 0.2, clip: 'Idle', label: '道のまん中' },
+  { pos: [-1.85, 0.44, -3.1], rot: 0.65, clip: 'Idle', label: 'ベンチの上' },
+  { pos: [-2.3, 0.0, -4.8], rot: 1.2, clip: 'Walk', label: 'リンゴの木の下' },
+  { pos: [0.2, 2.32, -5.8], rot: -0.3, clip: 'Idle', label: '家の屋根の上！' },
+  { pos: [2.25, 0.0, -3.4], rot: -0.8, clip: 'Walk', tunnel: true, label: '壁をすり抜けた向こう側！' },
+  { pos: [1.3, 0.0, -2.2], rot: -0.5, clip: 'Run', label: '街灯のそば' },
+];
 
 export class QuantumRealm {
   constructor(app) {
     this.app = app;
     this.id = 'quantum';
-    this.shortLabel = '02 観測で固まる現実';
-    this.title = 'QUANTUM // 見ることで世界が実体化する';
+    this.shortLabel = '02 見ないと未決定';
+    this.title = '02 // 見るまで場所は決まらない';
     this.group = new THREE.Group();
 
-    this.observed = false;
-    this.obsBlend = 0;
-    this.dxParam = 0.5;
-    this.entangledState = null;
-    this.entangleTimer = 0;
-    this.hitCount = 0;
+    this.looking = false; // start UNOBSERVED so user immediately sees 6 simultaneous ghost foxes!
+    this.gazeAuto = false; // optional VR/PC head-turn auto-look mode
+    this.chosenIdx = 0;
+    this.spread = 0.85;
+    this.chestOpen = false;
+    this.yoursIsOwl = true;
+    this._lidAngle = 0;
+    this._mixers = [];
 
-    this.chamber = new THREE.Group();
-    this.chamber.position.set(0.1, 0, -2.55);
-    this.chamber.rotation.y = 0.46;
-    this.group.add(this.chamber);
-
-    this._buildDoubleSlit();
-    this._buildDetectorWall();
-    this._buildParticles();
-    this._buildObserverLens();
-    this._buildGhostSculpture();
-    this._buildEntangledCrystals();
-    this._seedHits();
+    this._buildCourtyard();
+    this._buildQuantumFoxes();
+    this._buildEntangledChests();
   }
 
-  _buildDoubleSlit() {
-    // Minimalist frosted glass & brushed steel emitter
-    this.emitter = new THREE.Group();
-    this.emitter.position.set(0, 1.18, 1.12);
-    const housing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.11, 0.3, 20).rotateX(Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.25 })
+  _buildCourtyard() {
+    const assets = this.app.assets;
+
+    const house = assets.spawn('house');
+    house.scale.setScalar(0.38);
+    house.position.set(0.2, 0, -6.2);
+    this.group.add(house);
+
+    const bench = assets.spawn('bench');
+    bench.scale.setScalar(0.8);
+    bench.position.set(-1.85, 0, -3.1);
+    bench.rotation.y = 0.65;
+    this.group.add(bench);
+
+    const tree = assets.spawn('apple_tree');
+    tree.scale.setScalar(0.85);
+    tree.position.set(-2.5, 0, -5.0);
+    this.group.add(tree);
+
+    const lamp = assets.spawn('lamp');
+    lamp.scale.setScalar(0.82);
+    lamp.position.set(1.65, 0, -2.35);
+    this.group.add(lamp);
+
+    // Solid Stone Wall on the right (no door — yet a ghost fox walks right through it via Quantum Tunneling!)
+    this.wall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 1.35, 2.4),
+      new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.7 })
     );
-    const core = new THREE.Mesh(
-      new THREE.SphereGeometry(0.06, 16, 12),
-      new THREE.MeshBasicMaterial({ color: '#0284c7' })
+    this.wall.position.set(1.75, 0.675, -3.4);
+    this.group.add(this.wall);
+  }
+
+  _buildQuantumFoxes() {
+    const assets = this.app.assets;
+
+    // 1 Solid Real Fox (shown ONLY when you look!)
+    const solid = assets.spawnAnimated('fox', 'Idle', 0);
+    this.solidFox = solid.root;
+    this.solidFox.scale.setScalar(0.85);
+    this.solidPlay = solid.play;
+    if (solid.mixer) this._mixers.push(solid.mixer);
+    this.solidFox.visible = false;
+    this.group.add(this.solidFox);
+
+    // Crisp golden ring under the solid fox when observed
+    this.spotRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.38, 0.46, 36).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#d97706', side: THREE.DoubleSide })
     );
-    core.position.z = -0.15;
-    this.emitter.add(housing, core);
-    this.chamber.add(this.emitter);
+    this.spotRing.position.y = 0.02;
+    this.spotRing.visible = false;
+    this.group.add(this.spotRing);
 
-    // Translucent frosted architectural slit wall
-    const barrierZ = 0.35;
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: '#ffffff',
-      roughness: 0.18,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-    });
-    const edgeMat = new THREE.MeshBasicMaterial({ color: '#475569', wireframe: true, transparent: true, opacity: 0.32 });
+    this.foxBadge = makeBadge('ここ！', { w: 0.68, h: 0.16, color: '#b45309', fontSize: 36 });
+    this.foxBadge.visible = false;
+    this.group.add(this.foxBadge);
 
-    for (const p of [{ x: -0.9, w: 1.06 }, { x: 0, w: 0.36 }, { x: 0.9, w: 1.06 }]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.82, 0.035), glassMat);
-      m.position.set(p.x, 1.18, barrierZ);
-      const w = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.82, 0.038), edgeMat);
-      w.position.copy(m.position);
-      this.chamber.add(m, w);
-    }
+    // 6 Translucent Shimmering Ghost Foxes (shown simultaneously when NOT looking!)
+    this.ghostFoxes = FOX_SPOTS.map((sp, i) => {
+      const g = assets.spawnAnimated('fox', sp.clip, i * 0.45);
+      g.root.scale.setScalar(0.82);
+      assets.makeGhost(g.root, i === 4 ? '#f59e0b' : '#0284c7', 0.42);
+      g.root.position.set(...sp.pos);
+      g.root.rotation.y = sp.rot;
+      if (g.mixer) this._mixers.push(g.mixer);
+      this.group.add(g.root);
 
-    this.slitFrames = [-0.28, 0.28].map((sx) => {
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(0.15, 0.74, 0.05),
-        new THREE.MeshBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.28 })
+      //Expanding probability water ripple under each ghost fox
+      const ripple = new THREE.Mesh(
+        new THREE.RingGeometry(0.32, 0.37, 32).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.45, side: THREE.DoubleSide })
       );
-      m.position.set(sx, 1.18, barrierZ);
-      this.chamber.add(m);
-      return m;
-    });
+      ripple.position.set(sp.pos[0], sp.pos[1] + 0.02, sp.pos[2]);
+      this.group.add(ripple);
 
-    // Live 3D probability interference wave table
-    const wg = new THREE.PlaneGeometry(3.0, 2.05, 76, 52);
-    wg.rotateX(-Math.PI / 2);
-    wg.translate(0, 0, 1.025);
-    this.waveUniforms = {
-      uTime: { value: 0 },
-      uObserved: { value: 0 },
-      uSlitSep: { value: 0.28 },
+      return { root: g.root, ripple, spec: sp, phase: i * 1.05 };
+    });
+  }
+
+  _buildEntangledChests() {
+    const assets = this.app.assets;
+
+    const makeChestNode = (x, z, tagText) => {
+      const grp = new THREE.Group();
+      grp.position.set(x, 0, z);
+      const chest = assets.spawn('chest');
+      chest.scale.setScalar(0.75);
+      const lid = chest.getObjectByName('lid');
+
+      const owlAnim = assets.spawnAnimated('owl', 'Fly', 0.2);
+      owlAnim.root.scale.setScalar(0.95);
+      owlAnim.root.position.y = 0.55;
+      owlAnim.root.visible = false;
+      if (owlAnim.mixer) this._mixers.push(owlAnim.mixer);
+
+      const apple = assets.spawn('apple');
+      apple.scale.setScalar(0.55);
+      apple.position.y = 0.28;
+      apple.visible = false;
+
+      const badge = makeBadge(tagText, { w: 0.66, h: 0.15, color: '#0f172a', fontSize: 32 });
+      badge.position.y = 1.18;
+
+      grp.add(chest, owlAnim.root, apple, badge);
+      this.group.add(grp);
+      return { grp, lid, owl: owlAnim.root, apple, badge };
     };
-    this.waveMesh = new THREE.Mesh(
-      wg,
-      new THREE.ShaderMaterial({
-        vertexShader: WAVE_VERT,
-        fragmentShader: WAVE_FRAG,
-        uniforms: this.waveUniforms,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      })
+
+    this.chestNear = makeChestNode(-1.12, -1.55, '手元の宝箱');
+    this.chestNear.grp.rotation.y = 0.45;
+    this.chestFar = makeChestNode(-3.2, -5.8, '遠くの双子箱');
+    this.chestFar.grp.rotation.y = 0.35;
+
+    // Subtle glowing thread linking the two twin chests
+    const pts = [new THREE.Vector3(-1.12, 0.35, -1.55), new THREE.Vector3(-3.2, 0.35, -5.8)];
+    this.linkLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.55 })
     );
-    this.waveMesh.position.set(0, 1.14, 0.35);
-    this.waveMesh.scale.z = -1;
-    this.chamber.add(this.waveMesh);
+    this.group.add(this.linkLine);
   }
 
-  _buildDetectorWall() {
-    this.detCanvas = document.createElement('canvas');
-    this.detCanvas.width = 512;
-    this.detCanvas.height = 256;
-    this.detCtx = this.detCanvas.getContext('2d');
-    this.detTex = new THREE.CanvasTexture(this.detCanvas);
-    this.detTex.colorSpace = THREE.SRGBColorSpace;
-    this.clearDetector();
+  setLooking(lookNow) {
+    if (lookNow === this.looking) return;
+    this.looking = lookNow;
+    if (this.looking) {
+      // Pick a new random spot weighted so every click surprises you (bench, roof, beyond wall, tree...)!
+      let next = Math.floor(Math.random() * FOX_SPOTS.length);
+      if (next === this.chosenIdx) next = (next + 1) % FOX_SPOTS.length;
+      this.chosenIdx = next;
+      const sp = FOX_SPOTS[this.chosenIdx];
+      this.solidFox.position.set(...sp.pos);
+      this.solidFox.rotation.y = sp.rot;
+      this.solidPlay(sp.clip === 'Walk' ? 'Idle' : sp.clip);
 
-    const screen = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.1, 1.44),
-      new THREE.MeshBasicMaterial({ map: this.detTex, transparent: true, side: THREE.DoubleSide })
-    );
-    screen.position.set(0, 1.5, -1.72);
-    this.chamber.add(screen);
-
-    this.detLabel = makeHoloLabel('検出壁：波の干渉縞（見ていない間は可能性の波）', {
-      w: 1.65, h: 0.2, color: '#0284c7', fontSize: 30,
-    });
-    this.detLabel.position.set(0, 2.38, -1.7);
-    this.chamber.add(this.detLabel);
-  }
-
-  clearDetector() {
-    const c = this.detCtx;
-    c.fillStyle = 'rgba(255, 255, 255, 0.92)';
-    c.fillRect(0, 0, 512, 256);
-    c.strokeStyle = 'rgba(15, 23, 42, 0.22)';
-    c.lineWidth = 4;
-    c.strokeRect(2, 2, 508, 252);
-    c.strokeStyle = 'rgba(15, 23, 42, 0.07)';
-    c.lineWidth = 1;
-    for (let x = 64; x < 512; x += 64) {
-      c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 256); c.stroke();
+      this.spotRing.position.set(sp.pos[0], sp.pos[1] + 0.02, sp.pos[2]);
+      this.foxBadge.position.set(sp.pos[0], sp.pos[1] + 1.05, sp.pos[2]);
+      this.foxBadge.userData.updateText(sp.label, '#b45309');
+      this.app.audio.chime(784, true);
+    } else {
+      this.app.audio.chime(392, false);
     }
-    this.hitCount = 0;
-    this.detTex.needsUpdate = true;
+    this.solidFox.visible = this.looking;
+    this.spotRing.visible = this.looking;
+    this.foxBadge.visible = this.looking;
   }
 
-  _sampleX(observed) {
-    for (let tries = 0; tries < 40; tries++) {
-      const x = (Math.random() * 2 - 1) * 0.95;
-      const prob = observed
-        ? Math.max(Math.exp(-Math.pow((x - 0.19) / 0.11, 2)), Math.exp(-Math.pow((x + 0.19) / 0.11, 2)))
-        : Math.exp(-Math.pow(x / 0.62, 2)) * Math.pow(Math.cos(x * 13.5), 2);
-      if (Math.random() < prob) return x;
+  toggleChests() {
+    this.chestOpen = !this.chestOpen;
+    if (this.chestOpen) {
+      this.yoursIsOwl = Math.random() < 0.5;
+      this.chestNear.owl.visible = this.yoursIsOwl;
+      this.chestNear.apple.visible = !this.yoursIsOwl;
+      // Instant opposite across space!
+      this.chestFar.owl.visible = !this.yoursIsOwl;
+      this.chestFar.apple.visible = this.yoursIsOwl;
+
+      this.chestNear.badge.userData.updateText(this.yoursIsOwl ? '手元：フクロウ！' : '手元：金のリンゴ！', '#0284c7');
+      this.chestFar.badge.userData.updateText(!this.yoursIsOwl ? '遠く：フクロウ！' : '遠く：金のリンゴ！', '#d97706');
+      this.app.audio.chime(660, true);
+    } else {
+      this.chestNear.owl.visible = this.chestNear.apple.visible = false;
+      this.chestFar.owl.visible = this.chestFar.apple.visible = false;
+      this.chestNear.badge.userData.updateText('手元の宝箱（未決定）', '#0f172a');
+      this.chestFar.badge.userData.updateText('遠くの双子箱（未決定）', '#0f172a');
+      this.app.audio.click(480);
     }
-    return 0;
-  }
-
-  _recordHit(xNorm, observed) {
-    const c = this.detCtx;
-    const px = 256 + xNorm * 235;
-    const py = 128 + (Math.random() - 0.5) * 185 * (0.4 + Math.random() * 0.6);
-    c.fillStyle = observed ? 'rgba(220, 38, 38, 0.22)' : 'rgba(2, 132, 199, 0.22)';
-    c.beginPath(); c.arc(px, py, 8, 0, Math.PI * 2); c.fill();
-    c.fillStyle = observed ? 'rgba(220, 38, 38, 0.9)' : 'rgba(2, 132, 199, 0.9)';
-    c.beginPath(); c.arc(px, py, 3.2, 0, Math.PI * 2); c.fill();
-    this.hitCount++;
-    this.detTex.needsUpdate = true;
-  }
-
-  _seedHits() {
-    for (let i = 0; i < 75; i++) this._recordHit(this._sampleX(this.observed), this.observed);
-  }
-
-  _buildParticles() {
-    this.quanta = [];
-    const geo = new THREE.SphereGeometry(0.036, 12, 10);
-    for (let i = 0; i < 22; i++) {
-      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#0284c7', transparent: true, opacity: 0.85, roughness: 0.2 }));
-      m.userData = { phase: i / 22, slit: i % 2 === 0 ? -0.28 : 0.28, targetX: 0, obs: false };
-      this.quanta.push(m);
-      this.chamber.add(m);
-    }
-  }
-
-  // Sculptural Observer Eye / Focus Lens hovering above the slits
-  _buildObserverLens() {
-    this.eyeGroup = new THREE.Group();
-    this.eyeGroup.position.set(0, 2.04, 0.35);
-    this.chamber.add(this.eyeGroup);
-
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.14, 0.018, 12, 36),
-      new THREE.MeshBasicMaterial({ color: '#dc2626' })
-    );
-    const pupil = new THREE.Mesh(
-      new THREE.SphereGeometry(0.05, 16, 12),
-      new THREE.MeshBasicMaterial({ color: '#ef4444' })
-    );
-    const beam = new THREE.Mesh(
-      new THREE.ConeGeometry(0.42, 0.88, 28, 1, true),
-      new THREE.MeshBasicMaterial({ color: '#dc2626', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
-    );
-    beam.position.y = -0.44;
-    this.eyeGroup.add(ring, pupil, beam);
-    this.eyeRing = ring;
-    this.eyeGroup.visible = false;
-  }
-
-  // Perceptual Everyday Demonstration on Right:
-  // A sculptural alabaster sphere that splits into overlapping ghostly superposed clouds when UNOBSERVED,
-  // and SNAPS into ONE hard solid ceramic sphere the instant you OBSERVE!
-  _buildGhostSculpture() {
-    this.ghostGroup = new THREE.Group();
-    this.ghostGroup.position.set(1.75, 1.38, -2.0);
-    this.group.add(this.ghostGroup);
-
-    this.solidSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 32, 24),
-      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.0 })
-    );
-    this.ghostGroup.add(this.solidSphere);
-
-    this.ghosts = [];
-    const gGeo = new THREE.SphereGeometry(0.19, 20, 16);
-    for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(
-        gGeo,
-        new THREE.MeshBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.18, wireframe: i % 2 === 1 })
-      );
-      this.ghosts.push(m);
-      this.ghostGroup.add(m);
-    }
-
-    this.ghostLabel = makeHoloLabel('未観測：雲のように重なり合う存在\n観測した瞬間に「1つの固体」へ確定', {
-      w: 1.05, h: 0.2, color: '#0f172a', fontSize: 24,
-    });
-    this.ghostLabel.position.set(0, 0.52, 0);
-    this.ghostGroup.add(this.ghostLabel);
-  }
-
-  // Entangled Twin Crystals on Left
-  _buildEntangledCrystals() {
-    this.entGroup = new THREE.Group();
-    this.entGroup.position.set(-1.75, 1.38, -2.0);
-    this.group.add(this.entGroup);
-
-    const makeCrystal = (x) => {
-      const g = new THREE.Group();
-      g.position.x = x;
-      const octa = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.16, 0),
-        new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.15, metalness: 0.35 })
-      );
-      const arrow = new THREE.Mesh(
-        new THREE.ConeGeometry(0.045, 0.18, 12),
-        new THREE.MeshBasicMaterial({ color: '#0f172a' })
-      );
-      arrow.position.y = 0.22;
-      g.add(octa, arrow);
-      g.userData = { octa, arrow };
-      this.entGroup.add(g);
-      return g;
-    };
-    this.cA = makeCrystal(-0.34);
-    this.cB = makeCrystal(0.34);
-
-    const lg = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(-0.34, 0, 0),
-      new THREE.Vector3(0.34, 0, 0),
-    ]);
-    this.entLink = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: '#0284c7' }));
-    this.entGroup.add(this.entLink);
-
-    this.entLabel = makeHoloLabel('量子もつれ：2つの結晶は1つの存在\n片方を確定 → 距離ゼロで反対が決定', {
-      w: 1.08, h: 0.2, color: '#0f172a', fontSize: 24,
-    });
-    this.entLabel.position.set(0, 0.52, 0);
-    this.entGroup.add(this.entLabel);
   }
 
   enter() {
     this.app.env.resetPhysics();
-    this.app.env.state.darkTarget = 0.0;
-    this.app.audio.setAtmosphere({ baseFreq: 130.8, cutoff: 300, shimmer: 0.2, shimmerFreq: 523 });
+    this.looking = false;
+    this.solidFox.visible = this.spotRing.visible = this.foxBadge.visible = false;
+    this.app.audio.setAtmosphere({ baseFreq: 130.8, cutoff: 280, shimmer: 0.22, shimmerFreq: 528 });
   }
 
   exit() {}
 
-  toggleObserve() {
-    this.observed = !this.observed;
-    this.clearDetector();
-    this._seedHits();
-    this.app.audio.quantumCollapse(this.observed);
-    this.detLabel.userData.updateText(
-      this.observed
-        ? '検出壁：2本の粒子帯（観測で波が「物質の粒」に固まった！）'
-        : '検出壁：波の干渉縞（見ていない間は可能性の波）',
-      this.observed ? '#dc2626' : '#0284c7'
-    );
-  }
-
-  measureEntangle() {
-    this.entangledState = Math.random() < 0.5 ? 1 : -1;
-    this.entangleTimer = 4.0;
-    this.app.audio.chime(660, true);
-    this.entLabel.userData.updateText(
-      this.entangledState > 0 ? '瞬間確定！ 左: ↑ UP  /  右: ↓ DOWN' : '瞬間確定！ 左: ↓ DOWN  /  右: ↑ UP',
-      '#dc2626'
-    );
-  }
-
   setSlider(v) {
-    this.dxParam = THREE.MathUtils.clamp(v, 0.06, 1.0);
+    this.spread = THREE.MathUtils.clamp(v, 0.1, 1.0);
+    if (v < 0.18 && !this.looking) this.setLooking(true);
+    else if (v > 0.25 && this.looking && !this.gazeAuto) this.setLooking(false);
   }
 
   onAction(id) {
-    if (id === 'act:observe') this.toggleObserve();
-    else if (id === 'act:entangle') this.measureEntangle();
-    else if (id === 'act:clear') { this.clearDetector(); this.app.audio.click(540); }
+    if (id === 'act:look') {
+      this.gazeAuto = false;
+      this.setLooking(!this.looking);
+      this.spread = this.looking ? 0.1 : 0.85;
+    } else if (id === 'act:gaze') {
+      this.gazeAuto = !this.gazeAuto;
+      this.app.audio.click(640);
+    } else if (id === 'act:chest') {
+      this.toggleChests();
+    }
   }
 
   getUIState() {
-    const dp = 0.16 / Math.max(0.08, this.dxParam);
+    let headline = '見ていない間、キツネは「屋根にも壁の向こうにも」同時にいる';
+    if (this.looking) {
+      headline = `パッと見た瞬間、「${FOX_SPOTS[this.chosenIdx].label}」の1匹だけに決まった！`;
+    } else if (this.gazeAuto) {
+      headline = 'よそ見すると分身し、正面を向くと1匹に決まる！';
+    }
+
     return {
-      telemetry: `状態: ${this.observed ? '固体・粒子として確定 (OBSERVED)' : '可能性の重ね合わせ (WAVE)'}  |  検出: ${this.hitCount}点  |  不確定性 Δp=${dp.toFixed(1)}x`,
-      insight: this.observed
-        ? '【観測による実体化】「見た」瞬間に波の広がりは消え、現実が1つの硬い物質として確定する。'
-        : '【未観測の世界】誰も見ていない間、物質は硬い球ではなく、空間に広がる透明な波の重なり。',
+      headline,
       slider: {
-        label: '空間の絞り (Δx ↔ Δp)',
-        value: this.dxParam,
-        readout: `揺らぎ ${dp.toFixed(1)}x`,
+        label: '世界の広がり',
+        value: this.looking ? 0.08 : this.spread,
+        readout: this.looking ? '1匹に確定' : '6か所に同時存在',
       },
       actions: [
-        { id: 'act:observe', label: this.observed ? '👁 観測を解く (波へ)' : '👁 観測する (現実が固まる)', hot: true, active: this.observed },
-        { id: 'act:entangle', label: '◇ 量子もつれ確定', active: this.entangledState !== null },
-        { id: 'act:clear', label: '検出壁をクリア' },
+        { id: 'act:look', label: this.looking ? '🙈 目を閉じる（分身する）' : '👁 パッと見る！（1匹に決まる）', hot: true, active: this.looking },
+        { id: 'act:chest', label: this.chestOpen ? '🎁 宝箱をとじる' : '🎁 ふたごの宝箱をあける', active: this.chestOpen },
+        { id: 'act:gaze', label: this.gazeAuto ? '👀 よそ見連動 ON' : '👀 よそ見連動 OFF', active: this.gazeAuto },
       ],
     };
   }
 
   update(dt, t, input) {
-    const stickY = (input.R.valid ? -input.R.axes[1] : 0) + (input.L.valid ? -input.L.axes[1] : 0);
-    if (Math.abs(stickY) > 0.12) this.dxParam = THREE.MathUtils.clamp(this.dxParam + stickY * dt * 0.5, 0.06, 1.0);
+    for (const m of this._mixers) m.update(dt);
 
+    // Optional real head-gaze quantum collapse: look away (>26°) -> wave ghosts; look at yard -> solid fox!
+    if (this.gazeAuto) {
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(input.headQuat);
+      const toYard = new THREE.Vector3(0, 0, -1);
+      const lookingAtYard = fwd.dot(toYard) > 0.86;
+      this.setLooking(lookingAtYard);
+    }
+
+    // VR hands: touch chest to open, or press trigger to blink/look!
     for (const h of [input.L, input.R]) {
       if (!h.valid) continue;
-      if (h.pos.distanceTo(this.entGroup.position) < 0.55 && this.entangledState === null) {
-        this.measureEntangle();
-        h.haptic(0.6, 40);
-      }
       if (h.triggerDown && !this.app.lastHudHit) {
-        this.toggleObserve();
-        h.haptic(0.45, 35);
+        if (h.pos.distanceTo(this.chestNear.grp.position) < 0.75) {
+          this.toggleChests();
+        } else {
+          this.gazeAuto = false;
+          this.setLooking(!this.looking);
+        }
+        h.haptic(0.5, 35);
       }
     }
 
-    this.obsBlend = THREE.MathUtils.lerp(this.obsBlend, this.observed ? 1 : 0, Math.min(1, dt * 8));
-    this.waveUniforms.uTime.value = t;
-    this.waveUniforms.uObserved.value = this.obsBlend;
-    this.app.env.state.accent.set(this.observed ? '#dc2626' : '#0284c7');
+    // Subtle twilight mood when unobserved, crisp daylight when observed!
+    this.app.env.state.darkTarget = this.looking ? 0.0 : 0.42;
 
-    this.eyeGroup.visible = this.observed;
-    if (this.observed) this.eyeRing.rotation.z = t * 2.0;
-    this.slitFrames.forEach((m) => m.material.color.set(this.observed ? '#dc2626' : '#0284c7'));
-
-    // Quanta flying emitter -> slits -> wall
-    for (const m of this.quanta) {
-      const u = m.userData;
-      u.phase += dt * 0.7;
-      if (u.phase >= 1.0) {
-        this._recordHit(u.targetX, u.obs);
-        u.phase = 0;
-        u.slit = Math.random() < 0.5 ? -0.28 : 0.28;
-        u.obs = this.observed;
-        u.targetX = this._sampleX(this.observed);
+    // Ghost foxes gentle motion & quantum tunneling straight through the solid stone wall!
+    this.ghostFoxes.forEach((gf) => {
+      gf.root.visible = !this.looking;
+      gf.ripple.visible = !this.looking;
+      if (!this.looking) {
+        if (gf.spec.tunnel) {
+          // Walk smoothly back and forth RIGHT THROUGH the solid stone wall at x = 1.75!
+          gf.root.position.x = 1.75 + Math.sin(t * 1.5) * 0.85;
+          gf.root.rotation.y = Math.cos(t * 1.5) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+        }
+        const pulse = (t * 0.9 + gf.phase) % 1;
+        gf.ripple.scale.setScalar(0.7 + pulse * 1.4 * this.spread);
+        gf.ripple.material.opacity = (1 - pulse) * 0.5;
+        gf.root.userData.ghostMat.opacity = 0.28 + 0.18 * Math.sin(t * 3 + gf.phase);
       }
-      const p = u.phase;
-      if (p < 0.3) {
-        const k = p / 0.3;
-        m.position.set(THREE.MathUtils.lerp(0, u.obs ? u.slit : 0, k), 1.18, THREE.MathUtils.lerp(1.05, 0.35, k));
-      } else {
-        const k = (p - 0.3) / 0.7;
-        const sx = u.obs ? u.slit : 0;
-        const spread = u.obs ? 0 : Math.sin(k * Math.PI) * Math.sin(t * 10 + u.phase * 18) * 0.22;
-        m.position.set(THREE.MathUtils.lerp(sx, u.targetX * 1.45, k) + spread, 1.18, THREE.MathUtils.lerp(0.35, -1.7, k));
-      }
-      m.material.color.set(u.obs ? '#dc2626' : '#0284c7');
-      m.material.opacity = u.obs ? 0.96 : 0.45;
-    }
-
-    // Ghost-to-Solid Sculpture demonstration (viscerally showing matter solidifying upon observation!)
-    const dp = 0.22 / Math.max(0.08, this.dxParam);
-    this.solidSphere.material.opacity = this.obsBlend;
-    this.solidSphere.scale.setScalar(0.85 + this.obsBlend * 0.15);
-    this.ghosts.forEach((g, i) => {
-      const spread = (1 - this.obsBlend) * (0.14 + (1 - this.dxParam) * 0.22);
-      const a = t * (1.2 + i * 0.35) * dp + i * 1.04;
-      g.position.set(Math.cos(a) * spread, Math.sin(a * 1.3) * spread * 0.7, Math.sin(a) * spread);
-      g.material.opacity = (1 - this.obsBlend) * 0.24;
-      g.visible = this.obsBlend < 0.96;
     });
 
-    // Entangled Twin Crystals
-    if (this.entangledState !== null) {
-      this.entangleTimer -= dt;
-      if (this.entangleTimer <= 0) {
-        this.entangledState = null;
-        this.entLabel.userData.updateText('量子もつれ：2つの結晶は1つの存在\n片方を確定 → 距離ゼロで反対が決定', '#0f172a');
-      }
-    }
-    for (const [grp, sign] of [[this.cA, 1], [this.cB, -1]]) {
-      const { octa, arrow } = grp.userData;
-      if (this.entangledState === null) {
-        octa.rotation.y = t * 2.2 * sign;
-        octa.material.color.set('#0284c7');
-        arrow.rotation.z = Math.sin(t * 8) * Math.PI;
-        arrow.position.y = Math.cos(t * 8) * 0.22;
-      } else {
-        const up = this.entangledState * sign > 0;
-        octa.rotation.y = t * 0.6;
-        octa.material.color.set(up ? '#0284c7' : '#dc2626');
-        arrow.rotation.z = up ? 0 : Math.PI;
-        arrow.position.y = up ? 0.22 : -0.22;
-      }
+    // Animate hinged chest lids smoothly
+    const targetLid = this.chestOpen ? -1.15 : 0.0;
+    this._lidAngle = THREE.MathUtils.lerp(this._lidAngle, targetLid, Math.min(1, dt * 8));
+    if (this.chestNear.lid) this.chestNear.lid.rotation.x = this._lidAngle;
+    if (this.chestFar.lid) this.chestFar.lid.rotation.x = this._lidAngle;
+    if (this.chestOpen) {
+      this.chestNear.apple.rotation.y = t * 1.5;
+      this.chestFar.apple.rotation.y = t * 1.5;
     }
   }
 }

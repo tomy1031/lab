@@ -1,8 +1,8 @@
-// js/main.js — THE CONSTRUCT : COSMOS — Minimalist Architectural WebXR Sensory Physics Experience
-// Includes hidden debug-unlocked perceptual realms (Noos Theory & Douglas Harding's Headless Way).
+// js/main.js — COSMOS CONSTRUCT v3 — Thought-Free Embodied Physics & Perception VR
 import * as THREE from 'three';
 import { ConstructEnvironment } from './matrixEnv.js';
 import { ConstructAudio } from './audio.js';
+import { AssetLibrary } from './assets.js';
 import { XRInput } from './xrInput.js';
 import { HoloDock } from './hud3d.js';
 import { LightspeedRealm } from './realms/lightspeed.js';
@@ -33,7 +33,7 @@ class ConstructCosmosApp {
     $('stage').appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.03, 140);
+    this.camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.03, 150);
     this.scene.add(this.camera);
 
     this.world = new THREE.Group();
@@ -41,26 +41,13 @@ class ConstructCosmosApp {
 
     this.env = new ConstructEnvironment(this.scene);
     this.audio = new ConstructAudio();
+    this.assets = new AssetLibrary();
     this.input = new XRInput(this);
     this.dock = new HoloDock(this);
     this.world.add(this.dock.mesh);
 
-    // 5 Core Realms + 2 Hidden Debug-Unlocked Perceptual Realms
-    this.realms = [
-      new LightspeedRealm(this),
-      new QuantumRealm(this),
-      new GravityRealm(this),
-      new DimensionsRealm(this),
-      new StringsRealm(this),
-      new NoosRealm(this),
-      new HeadlessRealm(this),
-    ];
-    this.realms.forEach((r, idx) => {
-      r.globalIdx = idx;
-      r.group.visible = false;
-      this.world.add(r.group);
-    });
-
+    this.realms = [];
+    this.ready = false;
     this.secretUnlocked = params.has('debug');
     this._secretSigilTaps = 0;
     this._secretSigilTimer = 0;
@@ -82,6 +69,33 @@ class ConstructCosmosApp {
     this.clock = new THREE.Clock();
     this.t = 0;
 
+    window.__MATRIX_COSMOS__ = this;
+    this._boot();
+  }
+
+  async _boot() {
+    const bar = $('load-fill');
+    await this.assets.loadAll((p) => {
+      if (bar) bar.style.width = `${Math.round(p * 100)}%`;
+    });
+    $('boot-loader')?.classList.add('hidden');
+
+    this.realms = [
+      new LightspeedRealm(this),
+      new QuantumRealm(this),
+      new GravityRealm(this),
+      new DimensionsRealm(this),
+      new StringsRealm(this),
+      new NoosRealm(this),
+      new HeadlessRealm(this),
+    ];
+    this.realms.forEach((r, idx) => {
+      r.globalIdx = idx;
+      r.group.visible = false;
+      this.world.add(r.group);
+    });
+
+    this.ready = true;
     this._initDOM();
     const initialRealm = Math.max(0, Math.min(this.realms.length - 1, Number(params.get('realm')) || 0));
     if (initialRealm >= 5) this.secretUnlocked = true;
@@ -91,9 +105,7 @@ class ConstructCosmosApp {
     window.addEventListener('resize', () => this._onResize());
     window.addEventListener('keydown', (e) => this._onKeyDown(e));
 
-    window.__MATRIX_COSMOS__ = this;
     if (params.has('pc')) this.startDesktop(initialRealm);
-
     this.renderer.setAnimationLoop((time, frame) => this._frame(frame));
   }
 
@@ -105,14 +117,12 @@ class ConstructCosmosApp {
     this.audio.ensure();
     this.secretUnlocked = forceState != null ? !!forceState : !this.secretUnlocked;
     this._rebuildRealmButtons();
-    if (!this.secretUnlocked && this.current?.secret) {
-      this.switchRealm(0, true);
-    }
+    if (!this.secretUnlocked && this.current?.secret) this.switchRealm(0, true);
     this.audio.chime(this.secretUnlocked ? 784 : 392, this.secretUnlocked);
     this._toast(
       this.secretUnlocked
-        ? '◆ HIDDEN LAYER UNLOCKED — S1 ヌース空間 / S2 頭がない世界'
-        : 'HIDDEN LAYER LOCKED'
+        ? '◆ 隠し領域 解放 — S1 ヌース反転 / S2 頭がない'
+        : '隠し領域を閉じました'
     );
   }
 
@@ -136,6 +146,7 @@ class ConstructCosmosApp {
   }
 
   switchRealm(index, withEffect = true) {
+    if (!this.ready) return;
     if (index < 0 || index >= this.realms.length) index = 0;
     if (this.realms[index].secret && !this.secretUnlocked) index = 0;
 
@@ -193,7 +204,7 @@ class ConstructCosmosApp {
         $('hud').classList.toggle('hidden', !this.started);
       });
     } catch (err) {
-      this._toast('VR セッションを開始できませんでした: ' + (err?.message || err));
+      this._toast('VR を開始できませんでした: ' + (err?.message || err));
     }
   }
 
@@ -220,25 +231,15 @@ class ConstructCosmosApp {
   }
 
   _handleUIAction(id) {
-    if (id.startsWith('realm:')) {
-      this.switchRealm(Number(id.slice(6)), true);
-      return;
-    }
+    if (id.startsWith('realm:')) { this.switchRealm(Number(id.slice(6)), true); return; }
     if (id === 'sys:recenter') { this.recenter(); return; }
     if (id === 'sys:mute') {
       this.audio.setMuted(!this.audio.muted);
       $('btn-mute').textContent = this.audio.muted ? '音 OFF' : '音 ON';
       return;
     }
-    if (id === 'sys:hide') {
-      this.dock.hiddenByUser = true;
-      this.audio.click(380);
-      return;
-    }
-    if (id === 'sys:secret_tap') {
-      this._registerSecretTap();
-      return;
-    }
+    if (id === 'sys:hide') { this.dock.hiddenByUser = true; this.audio.click(380); return; }
+    if (id === 'sys:secret_tap') { this._registerSecretTap(); return; }
     this.current?.onAction(id);
     this._syncDOMHUD(true);
   }
@@ -247,13 +248,11 @@ class ConstructCosmosApp {
     if (this.xrActive) return;
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
 
-    // Secret Desktop Unlock #1: Shift + D
     if (e.shiftKey && e.code === 'KeyD') {
       e.preventDefault();
       this.toggleSecretLayer();
       return;
     }
-    // Secret Desktop Unlock #2: typing "noos" or "head"
     if (e.key && e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
       this._keyBuffer = (this._keyBuffer + e.key.toLowerCase()).slice(-6);
       if (this._keyBuffer.endsWith('noos') || this._keyBuffer.endsWith('head')) {
@@ -288,7 +287,7 @@ class ConstructCosmosApp {
 
     const fwd = new THREE.Vector3(-Math.sin(this.input.yaw), 0, -Math.cos(this.input.yaw));
     const right = new THREE.Vector3(Math.cos(this.input.yaw), 0, -Math.sin(this.input.yaw));
-    const spd = 2.0 * dt;
+    const spd = 2.2 * dt;
     if (k.has('KeyW')) this.camPos.addScaledVector(fwd, spd);
     if (k.has('KeyS')) this.camPos.addScaledVector(fwd, -spd);
     if (k.has('KeyA')) this.camPos.addScaledVector(right, -spd);
@@ -296,14 +295,12 @@ class ConstructCosmosApp {
     if (k.has('KeyE')) this.camPos.y += spd;
     if (k.has('KeyQ')) this.camPos.y -= spd;
 
-    if (this.input.wheelDelta) {
-      this.camPos.addScaledVector(fwd, -this.input.wheelDelta * 0.24);
-    }
+    if (this.input.wheelDelta) this.camPos.addScaledVector(fwd, -this.input.wheelDelta * 0.25);
     this.camPos.y = THREE.MathUtils.clamp(this.camPos.y, 0.45, 4.5);
 
     if (!this.started) {
-      const idleYaw = Math.sin(this.t * 0.2) * 0.12;
-      this.camera.position.set(Math.sin(this.t * 0.16) * 0.22, 1.56, 0.72);
+      const idleYaw = Math.sin(this.t * 0.18) * 0.12;
+      this.camera.position.set(Math.sin(this.t * 0.15) * 0.2, 1.62, 0.85);
       this.camera.rotation.set(-0.04, idleYaw, 0, 'YXZ');
     } else {
       this.camera.position.copy(this.camPos);
@@ -316,15 +313,16 @@ class ConstructCosmosApp {
     if (!this.started || this.xrActive) return;
     if (this.input.mouseJustDown && !this.input.mouseDragging) {
       const r = this.current;
-      if (r.id === 'gravity') {
-        r.launchPhoton(this.input.mouseRay.origin, this.input.mouseRay.direction);
+      if (r.id === 'quantum') {
+        if (this.input.mouseRay.distanceToPoint(new THREE.Vector3(-1.12, 0.4, -1.55)) < 0.7) {
+          r.toggleChests();
+        }
+      } else if (r.id === 'gravity') {
+        r.launchBoat();
       } else if (r.id === 'strings') {
-        let bestIdx = 0, bestD = Infinity;
-        r.strings.forEach((s, idx) => {
-          const d = this.input.mouseRay.distanceToPoint(new THREE.Vector3(s.x, 1.56, s.z));
-          if (d < bestD) { bestD = d; bestIdx = idx; }
-        });
-        if (bestD < 0.45) r.pluck(bestIdx, 1.0);
+        if (this.input.mouseRay.distanceToPoint(new THREE.Vector3(0, 1.45, -1.45)) < 0.55) {
+          r.playSong((r.songIdx + 1) % 4 || 1);
+        }
       }
     }
   }
@@ -338,7 +336,6 @@ class ConstructCosmosApp {
         this.dock.hiddenByUser = !this.dock.hiddenByUser;
         this.audio.click(this.dock.hiddenByUser ? 360 : 720);
       }
-      // Normal A / X cycles visible realms (unless both grips are held for secret unlock gesture!)
       if (h.buttonDown(4) && !(this.input.L.grip && this.input.R.grip)) {
         this.cycleRealm(h.side === 'R' ? 1 : -1);
         h.haptic(0.32, 22);
@@ -364,6 +361,7 @@ class ConstructCosmosApp {
   }
 
   _frame(xrFrame) {
+    if (!this.ready) return;
     const dt = Math.min(0.05, this.clock.getDelta());
     this.t += dt;
 
@@ -391,7 +389,6 @@ class ConstructCosmosApp {
       muted: this.audio.muted,
     };
 
-    // Sync HTML light/dark polarity smoothly
     document.body.classList.toggle('dark-mode', this.env.state.dark > 0.5);
 
     if (this.xrActive) {
@@ -448,10 +445,9 @@ class ConstructCosmosApp {
     $('btn-hide-hud').onclick = () => {
       this.hudHidden = !this.hudHidden;
       $('hud').classList.toggle('minimal', this.hudHidden);
-      $('btn-hide-hud').textContent = this.hudHidden ? 'HUD 表示' : 'HUD 最小';
+      $('btn-hide-hud').textContent = this.hudHidden ? '表示' : '最小化';
     };
 
-    // Subtle hidden 5-tap trigger on version badge
     $('ver-sigil')?.addEventListener('click', () => this._registerSecretTap());
     $('hud-ver')?.addEventListener('click', () => this._registerSecretTap());
 
@@ -471,12 +467,12 @@ class ConstructCosmosApp {
           $('btn-vr').disabled = !ok;
           $('btn-vr-top').classList.toggle('hidden', !ok);
           status.textContent = ok
-            ? '● WEBXR READY — Meta Quest 等の VR ヘッドセットでそのまま入れます'
-            : '○ PC・スマホ ブラウザ検出 — そのまま 3D 空間へ入れます（Quest ブラウザで VR 対応）';
+            ? '● VR ヘッドセット準備完了 — そのまま入れます'
+            : '○ PC・スマホでもそのまま 3D で体験できます（Quest ブラウザなら VR）';
         })
         .catch(() => { status.textContent = '○ PC・スマホ 3D モードで体験できます'; });
     } else {
-      status.textContent = '○ PC・スマホ 3D モードで体験できます（Quest ブラウザで VR 対応）';
+      status.textContent = '○ PC・スマホでもそのまま体験できます（Quest ブラウザなら VR）';
     }
 
     if (window.MATRIX_COSMOS_BUILD && 'serviceWorker' in navigator) {
@@ -488,14 +484,12 @@ class ConstructCosmosApp {
     document.querySelectorAll('.tab-btn').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.idx) === this.realmIndex);
     });
-    const titleEl = $('realm-title');
-    if (titleEl && this.current) titleEl.textContent = this.current.title;
   }
 
   _syncDOMHUD(forceActions = false, cachedState = null) {
+    if (!this.current) return;
     const st = cachedState || this.current.getUIState();
-    $('telemetry-text').textContent = st.telemetry;
-    $('insight-text').textContent = st.insight;
+    $('headline-text').textContent = st.headline || '';
 
     if (st.slider) {
       $('slider-label').textContent = st.slider.label;
@@ -524,7 +518,7 @@ class ConstructCosmosApp {
     el.textContent = msg;
     el.classList.remove('hidden');
     clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
+    this._toastTimer = setTimeout(() => el.classList.add('hidden'), 3800);
   }
 }
 

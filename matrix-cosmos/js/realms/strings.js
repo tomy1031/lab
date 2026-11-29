@@ -1,237 +1,287 @@
-// js/realms/strings.js — Realm 05: Matter Is Not Solid — It Is Pure Resonance (Superstrings & D-Branes)
-// A serene solid alabaster sphere gracefully dissolves to reveal tensioned 1D strings stretched between crystalline D-branes.
+// js/realms/strings.js — Realm 05: すべては弦の音楽 (Zero-Jargon Embodied Superstring Theory)
+// 1) Zoom inside a real Golden Apple: past skin -> past atoms (mostly empty space!) -> at the bottom there are NO hard particles, only vibrating strings!
+// 2) Play ONE Giant String right in front of you:
+//    - Stop the string -> Everything vanishes into nothing!
+//    - Slow deep note -> Gravity is born (pulls floating apples inward)
+//    - Bright clear note -> Light is born (sunbeams illuminate the courtyard)
+//    - Rich chord -> Solid Matter (Golden Apple & Apple Tree) materializes out of pure music!
 import * as THREE from 'three';
-import { makeHoloLabel } from '../hud3d.js';
+import { makeBadge } from '../hud3d.js';
 
-const MODES = [
-  { n: 1, name: 'GRAVITON (重力子)', spin: '閉じた弦 (輪)', closed: true, color: '#0284c7', desc: '閉じた輪の弦は私たちの3次元膜を離れて高次元へ浮かぶ＝重力が弱い理由の仮説。' },
-  { n: 2, name: 'PHOTON (光子)', spin: '開いた弦', closed: false, color: '#d97706', desc: '両端が私たちの宇宙膜（Dブレーン）に固定された開いた弦。光の振動そのもの。' },
-  { n: 3, name: 'ELECTRON (電子)', spin: '3次倍音', closed: false, color: '#0ea5e9', desc: '同じ1本の弦でも「奏でる倍音」が変わるだけで電子という物質の性質が生まれる。' },
-  { n: 4, name: 'QUARK (クォーク)', spin: '4次高張力', closed: false, color: '#dc2626', desc: '高エネルギーの振動パターン。固体に見える世界の正体は、実は止まない音楽。' },
-  { n: 5, name: 'SUPER HARMONIC', spin: '5次多重共鳴', closed: true, color: '#7c3aed', desc: 'すべての素粒子は、1種類の極小の弦が奏でる異なる和音にすぎない。' },
+const SONGS = [
+  { id: 'silent', n: 0, label: '無音（揺れゼロ）', color: '#64748b', headline: '弦の揺れが止まると、リンゴも光も重力もすべて消える' },
+  { id: 'gravity', n: 1, label: '低い音 → 重力', color: '#0284c7', headline: 'ゆったり揺らすと「重力」になり、周りのものを引き寄せる' },
+  { id: 'light', n: 2, label: '澄んだ音 → 光', color: '#f59e0b', headline: '軽やかに弾くと「光」になり、空間を明るく照らし出す' },
+  { id: 'matter', n: 4, label: '豊かな和音 → リンゴ', color: '#dc2626', headline: '同じ弦を細かく響かせると「硬いリンゴや木」が生まれる！' },
 ];
 
 export class StringsRealm {
   constructor(app) {
     this.app = app;
     this.id = 'strings';
-    this.shortLabel = '05 物質は響きである';
-    this.title = 'STRINGS // 硬い物質は、響き合う弦に溶ける';
+    this.shortLabel = '05 世界は弦の音';
+    this.title = '05 // モノの正体は「粒」ではなく「音色」';
     this.group = new THREE.Group();
 
-    this.modeIdx = 1;
-    this.dissolve = 0.72; // 0 = solid everyday alabaster sphere, 1 = pure vibrating strings!
-    this.worldsheetTimer = 0;
+    this.songIdx = 3; // Start with Matter (Golden Apple) materialized, ready to play or stop!
+    this.zoom = 0.0; // 0 = everyday solid apple, 0.5 = empty atom, 1.0 = pure string closeup
+    this.targetZoom = 0.0;
+    this.energy = 1.0;
 
-    this._buildSolidIllusion();
-    this._buildBranes();
-    this._buildHarp();
-    this._buildClosedLoop();
-    this._buildWorldsheet();
+    this._buildCourtyard();
+    this._buildMasterString();
+    this._buildManifestations();
   }
 
-  // Everyday illusion of "solid matter" that transparently dissolves as you look deeper!
-  _buildSolidIllusion() {
-    this.illusionSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.56, 36, 28),
-      new THREE.MeshPhysicalMaterial({
-        color: '#ffffff',
-        roughness: 0.16,
-        metalness: 0.1,
-        transparent: true,
-        opacity: 0.25,
-        depthWrite: false,
-      })
+  _buildCourtyard() {
+    const assets = this.app.assets;
+
+    // Real Concert Pedal Harp beside you as a musical anchor!
+    this.harp = assets.spawn('harp');
+    this.harp.scale.setScalar(0.95);
+    this.harp.position.set(-1.55, 0, -2.1);
+    this.harp.rotation.y = 0.55;
+    this.group.add(this.harp);
+
+    // Central Stone Creation Plinth
+    const plinth = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.65, 0.14, 32),
+      new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.55 })
     );
-    this.illusionSphere.position.set(0, 1.56, -1.45);
-    this.group.add(this.illusionSphere);
+    plinth.position.set(0, 0.07, -2.55);
+    this.group.add(plinth);
   }
 
-  _buildBranes() {
-    const geo = new THREE.PlaneGeometry(5.0, 3.0, 22, 14).rotateX(-Math.PI / 2);
-    const makeB = (y, col) => {
-      const g = new THREE.Group();
-      g.position.set(0, y, -2.05);
-      const wire = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, wireframe: true, transparent: true, opacity: 0.22 }));
-      const skin = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
-      g.add(wire, skin);
-      return g;
-    };
-    this.lowerBrane = makeB(0.68, '#0284c7');
-    this.upperBrane = makeB(2.44, '#d97706');
-    this.group.add(this.lowerBrane, this.upperBrane);
+  _buildMasterString() {
+    // ONE Giant Playable Cosmic String right within arm's reach (z = -1.45)
+    const SEGS = 80;
+    this.SEGS = SEGS;
+    this.strGeom = new THREE.BufferGeometry();
+    this.strGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEGS + 1) * 3), 3));
+
+    this.strMain = new THREE.Line(this.strGeom, new THREE.LineBasicMaterial({ color: '#dc2626' }));
+    this.strGlow = new THREE.Line(
+      this.strGeom,
+      new THREE.LineBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.55 })
+    );
+    this.strGlow.position.x = 0.012;
+
+    const capGeo = new THREE.SphereGeometry(0.045, 16, 12);
+    const capMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.6, roughness: 0.25 });
+    const topCap = new THREE.Mesh(capGeo, capMat); topCap.position.set(0, 2.32, -1.45);
+    const botCap = new THREE.Mesh(capGeo, capMat); botCap.position.set(0, 0.58, -1.45);
+
+    this.group.add(this.strMain, this.strGlow, topCap, botCap);
+
+    // Closed Ring String (floats up when playing Gravity!)
+    const RN = 80;
+    this.RN = RN;
+    this.ringGeom = new THREE.BufferGeometry();
+    this.ringGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array((RN + 1) * 3), 3));
+    this.ringLine = new THREE.Line(this.ringGeom, new THREE.LineBasicMaterial({ color: '#0284c7' }));
+    this.ringLine.position.set(0, 1.55, -2.55);
+    this.group.add(this.ringLine);
   }
 
-  _buildHarp() {
-    this.strings = [];
-    const SEGS = 64;
-    const xs = [-1.2, -0.6, 0.0, 0.6, 1.2];
-    xs.forEach((x, idx) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEGS + 1) * 3), 3));
-      const col = new THREE.Color(MODES[idx].color);
-      const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col }));
-      const halo = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.45 }));
-      halo.position.x = 0.01;
-      const beadGeo = new THREE.SphereGeometry(0.042, 14, 12);
-      const beadMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.25, metalness: 0.35 });
-      const topB = new THREE.Mesh(beadGeo, beadMat); topB.position.set(x, 2.44, -1.95);
-      const botB = new THREE.Mesh(beadGeo, beadMat); botB.position.set(x, 0.68, -1.95);
-      const tag = makeHoloLabel(`n=${idx + 1}\n${MODES[idx].name.split(' ')[0]}`, { w: 0.46, h: 0.15, color: MODES[idx].color, fontSize: 22 });
-      tag.position.set(x, 2.66, -1.95);
-      this.group.add(line, halo, topB, botB, tag);
-      this.strings.push({ idx, modeNum: idx + 1, x, z: -1.95, yBot: 0.68, yTop: 2.44, SEGS, geom: g, topB, botB, energy: 0.3, phase: idx * 1.1, cooldown: 0 });
-    });
+  _buildManifestations() {
+    const assets = this.app.assets;
+
+    // 1) Solid Matter manifestation: Golden Apple on Pedestal + Apple Tree!
+    this.matterGroup = new THREE.Group();
+    this.matterGroup.position.set(0, 0.14, -2.55);
+    this.apple = assets.spawn('apple');
+    this.apple.scale.setScalar(0.95);
+    this.tree = assets.spawn('apple_tree');
+    this.tree.scale.setScalar(0.68);
+    this.tree.position.set(1.25, -0.14, -0.5);
+    this.matterGroup.add(this.apple, this.tree);
+    this.group.add(this.matterGroup);
+
+    // Zoom-in Atomic Empty Shell (shown at mid-zoom inside the apple!)
+    this.atomGroup = new THREE.Group();
+    this.atomGroup.position.set(0, 1.35, -2.35);
+    for (let i = 0; i < 3; i++) {
+      const orb = new THREE.Mesh(
+        new THREE.TorusGeometry(0.75, 0.006, 8, 64),
+        new THREE.MeshBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.5 })
+      );
+      orb.rotation.set(i * 1.05, i * 0.8, 0);
+      this.atomGroup.add(orb);
+    }
+    this.group.add(this.atomGroup);
+
+    // 2) Light manifestation: Radiant Sunburst Beams!
+    this.lightGroup = new THREE.Group();
+    this.lightGroup.position.set(0, 1.45, -2.55);
+    const sunCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 24, 18),
+      new THREE.MeshBasicMaterial({ color: '#fef08a' })
+    );
+    this.lightGroup.add(sunCore);
+    this.sunRays = [];
+    for (let i = 0; i < 12; i++) {
+      const ray = new THREE.Mesh(
+        new THREE.ConeGeometry(0.09, 2.4, 8, 1, true),
+        new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+      );
+      const a = (i / 12) * Math.PI * 2;
+      ray.rotation.z = a;
+      ray.position.set(-Math.sin(a) * 1.1, Math.cos(a) * 1.1, 0);
+      this.sunRays.push(ray);
+      this.lightGroup.add(ray);
+    }
+    this.group.add(this.lightGroup);
+
+    // 3) Gravity manifestation: Floating pebbles/cups gently pulled inward toward the closed ring!
+    this.gravGroup = new THREE.Group();
+    this.gravGroup.position.set(0, 1.55, -2.55);
+    this.orbitCups = [];
+    for (let i = 0; i < 6; i++) {
+      const c = assets.spawn('cup');
+      c.scale.setScalar(1.4);
+      this.orbitCups.push({ mesh: c, a: (i / 6) * Math.PI * 2 });
+      this.gravGroup.add(c);
+    }
+    this.group.add(this.gravGroup);
+
+    this.stateBadge = makeBadge('豊かな和音 ＝ リンゴ（物質）', { w: 1.08, h: 0.2, color: '#dc2626', fontSize: 34 });
+    this.stateBadge.position.set(0, 2.54, -1.45);
+    this.group.add(this.stateBadge);
   }
 
-  _buildClosedLoop() {
-    this.loopGroup = new THREE.Group();
-    this.loopGroup.position.set(0, 1.56, -1.45);
-    this.group.add(this.loopGroup);
-    const N = 96;
-    this.loopGeom = new THREE.BufferGeometry();
-    this.loopGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 3), 3));
-    this.loopLine = new THREE.Line(this.loopGeom, new THREE.LineBasicMaterial({ color: '#0284c7' }));
-    this.loopGroup.add(this.loopLine);
-    this.loopN = N;
-    this.loopEnergy = 0.4;
-
-    this.heroLabel = makeHoloLabel('PHOTON (光子)\n手で弦を弾いて響きを確かめよう', { w: 1.05, h: 0.2, color: '#0f172a', fontSize: 24 });
-    this.heroLabel.position.set(0, 0.64, 0);
-    this.loopGroup.add(this.heroLabel);
-  }
-
-  _buildWorldsheet() {
-    this.wsGroup = new THREE.Group();
-    this.wsGroup.position.set(0, 1.56, -2.75);
-    this.wsGroup.visible = false;
-    this.group.add(this.wsGroup);
-    const rg = new THREE.TorusGeometry(0.28, 0.015, 10, 48);
-    this.wsA = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.2 }));
-    this.wsB = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.2 }));
-    this.wsM = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.02, 12, 64), new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.2 }));
-    this.wsGroup.add(this.wsA, this.wsB, this.wsM);
-  }
-
-  pluck(idx, strength = 1.0) {
-    const s = this.strings[idx];
-    if (!s) return;
-    s.energy = Math.min(1.6, s.energy + 0.9 * strength);
-    this.modeIdx = idx;
-    this.loopEnergy = Math.min(1.5, this.loopEnergy + 0.85 * strength);
-    const m = MODES[idx];
-    this.loopLine.material.color.set(m.color);
-    this.heroLabel.userData.updateText(`${m.name}\n${m.spin}`, m.color);
-    this.app.audio.pluckString(s.modeNum, strength);
-  }
-
-  triggerWorldsheet() {
-    this.worldsheetTimer = 5.0;
-    this.wsGroup.visible = true;
-    this.app.audio.pluckString(1, 0.9);
-    setTimeout(() => this.app.audio.pluckString(3, 0.8), 150);
+  playSong(idx) {
+    this.songIdx = idx;
+    const s = SONGS[idx];
+    this.energy = idx === 0 ? 0.0 : 1.35;
+    this.strMain.material.color.set(s.color);
+    this.stateBadge.userData.updateText(s.label, s.color);
+    if (idx === 0) {
+      this.app.audio.click(220);
+    } else {
+      this.app.audio.pluckString(idx * 2 - 1, 1.0);
+      if (idx === 3) setTimeout(() => this.app.audio.pluckString(5, 0.85), 90);
+    }
   }
 
   enter() {
     this.app.env.resetPhysics();
-    this.app.env.state.darkTarget = 0.0;
-    this.app.audio.setAtmosphere({ baseFreq: 110, cutoff: 260, shimmer: 0.22, shimmerFreq: 587 });
-    this.pluck(1, 0.65);
+    this.app.audio.setAtmosphere({ baseFreq: 110, cutoff: 260, shimmer: 0.2, shimmerFreq: 587 });
+    this.playSong(3);
   }
 
   exit() {}
 
   setSlider(v) {
-    this.dissolve = THREE.MathUtils.clamp(v, 0, 1);
+    this.targetZoom = THREE.MathUtils.clamp(v, 0, 1);
   }
 
   onAction(id) {
-    if (id === 'act:strum') this.strings.forEach((_, i) => setTimeout(() => this.pluck(i, 0.85), i * 95));
-    else if (id === 'act:nextmode') this.pluck((this.modeIdx + 1) % 5, 1.0);
-    else if (id === 'act:worldsheet') this.triggerWorldsheet();
+    if (id === 'act:matter') this.playSong(3);
+    else if (id === 'act:light') this.playSong(2);
+    else if (id === 'act:gravity') this.playSong(1);
+    else if (id === 'act:silent') this.playSong(this.songIdx === 0 ? 3 : 0);
   }
 
   getUIState() {
-    const m = MODES[this.modeIdx];
+    const s = SONGS[this.songIdx];
+    const headline = this.zoom > 0.72
+      ? 'リンゴを100億倍に拡大すると「硬い粒」はなく、揺れる弦だけがある'
+      : s.headline;
+
     return {
-      telemetry: `振動モード n=${m.n}  |  ${m.name}  |  物質の透過度: ${Math.round(this.dissolve * 100)}%`,
-      insight: this.dissolve < 0.25
-        ? '【日常の錯覚】白い球は硬い固体に見える。スライダーを上げて内部へ潜ってみよう。'
-        : m.desc,
-      slider: { label: '固体の錯覚 ↔ 弦の響き', value: this.dissolve, readout: this.dissolve < 0.25 ? '固体' : `弦 ${Math.round(this.dissolve * 100)}%` },
+      headline,
+      slider: {
+        label: 'リンゴの中へ潜る',
+        value: this.targetZoom,
+        readout: this.targetZoom < 0.3 ? 'ふつうの目' : this.targetZoom < 0.72 ? '原子（スカスカ）' : '最深部：弦！',
+      },
       actions: [
-        { id: 'act:strum', label: '♪ 弦をかき鳴らす', hot: true },
-        { id: 'act:nextmode', label: '粒子モード切替', active: true },
-        { id: 'act:worldsheet', label: '∞ 弦の融合(世界面)', active: this.worldsheetTimer > 0 },
+        { id: 'act:matter', label: '🍎 リンゴの音', active: this.songIdx === 3, hot: this.songIdx === 3 },
+        { id: 'act:light', label: '☀ 光の音', active: this.songIdx === 2 },
+        { id: 'act:gravity', label: '🌀 重力の音', active: this.songIdx === 1 },
+        { id: 'act:silent', label: this.songIdx === 0 ? '🎵 もう一度鳴らす' : '🔇 弦を止める（消える）', active: this.songIdx === 0 },
       ],
     };
   }
 
   update(dt, t, input) {
     const stickY = (input.R.valid ? -input.R.axes[1] : 0) + (input.L.valid ? -input.L.axes[1] : 0);
-    if (Math.abs(stickY) > 0.12) this.dissolve = THREE.MathUtils.clamp(this.dissolve + stickY * dt * 0.45, 0, 1);
+    if (Math.abs(stickY) > 0.12) this.targetZoom = THREE.MathUtils.clamp(this.targetZoom + stickY * dt * 0.45, 0, 1);
 
+    // Physical VR Hand Strumming right across the Master String at (0, y, -1.45)!
     for (const h of [input.L, input.R]) {
       if (!h.valid) continue;
-      for (const s of this.strings) {
-        s.cooldown = Math.max(0, s.cooldown - dt);
-        if (Math.abs(h.pos.x - s.x) < 0.16 && Math.abs(h.pos.z - s.z) < 0.22 && h.pos.y > s.yBot && h.pos.y < s.yTop && s.cooldown <= 0) {
-          this.pluck(s.idx, Math.min(1.4, Math.max(0.5, h.vel.length() * 0.7)));
-          s.cooldown = 0.26;
-          h.haptic(0.65, 45);
-        }
+      this._cool = Math.max(0, (this._cool || 0) - dt);
+      if (Math.abs(h.pos.x) < 0.22 && Math.abs(h.pos.z + 1.45) < 0.25 && h.pos.y > 0.58 && h.pos.y < 2.32 && this._cool <= 0) {
+        this.playSong((this.songIdx + 1) % 4 || 1);
+        this._cool = 0.32;
+        h.haptic(0.7, 45);
       }
-      if (h.triggerDown && !this.app.lastHudHit) { this.pluck((this.modeIdx + 1) % 5, 1.0); h.haptic(0.4, 30); }
-    }
-
-    // Solid everyday sphere fades smoothly out as you perceive the vibrating strings inside!
-    this.illusionSphere.material.opacity = Math.max(0, (1 - this.dissolve) * 0.96);
-    this.illusionSphere.visible = this.dissolve < 0.97;
-    this.illusionSphere.scale.setScalar(1.0 + this.dissolve * 0.25);
-
-    for (const s of this.strings) {
-      s.energy = Math.max(0.18, s.energy * Math.exp(-dt * 1.1));
-      const arr = s.geom.attributes.position.array;
-      const amp = (0.035 + s.energy * 0.15) * (s.idx === this.modeIdx ? 1.4 : 0.85) * (0.25 + this.dissolve * 0.85);
-      const omega = 5.2 + s.modeNum * 3.6;
-      for (let i = 0; i <= s.SEGS; i++) {
-        const u = i / s.SEGS;
-        const env = Math.sin(u * Math.PI * s.modeNum);
-        arr[i * 3] = s.x + env * Math.cos(t * omega + s.phase) * amp;
-        arr[i * 3 + 1] = THREE.MathUtils.lerp(s.yBot, s.yTop, u);
-        arr[i * 3 + 2] = s.z + env * Math.sin(t * omega * 0.92 + s.phase) * amp * 0.6;
+      if (h.triggerDown && !this.app.lastHudHit) {
+        this.playSong((this.songIdx + 1) % 4);
+        h.haptic(0.4, 30);
       }
-      s.geom.attributes.position.needsUpdate = true;
-      s.topB.scale.setScalar(s.idx === this.modeIdx ? 1.4 : 0.9);
-      s.botB.scale.setScalar(s.idx === this.modeIdx ? 1.4 : 0.9);
     }
 
-    const cur = MODES[this.modeIdx];
-    this.loopEnergy = Math.max(0.25, this.loopEnergy * Math.exp(-dt * 0.9));
-    const lArr = this.loopGeom.attributes.position.array;
-    const nw = cur.n + 2;
-    for (let i = 0; i <= this.loopN; i++) {
-      const a = (i / this.loopN) * Math.PI * 2;
-      const r = 0.32 + Math.sin(a * nw - t * (5 + cur.n * 2.2)) * 0.08 * this.loopEnergy;
-      lArr[i * 3] = Math.cos(a) * r;
-      lArr[i * 3 + 1] = Math.sin(a) * r;
-      lArr[i * 3 + 2] = Math.cos(a * (nw - 1) + t * 4) * 0.07 * this.loopEnergy;
-    }
-    this.loopGeom.attributes.position.needsUpdate = true;
-    this.loopGroup.position.y = THREE.MathUtils.lerp(this.loopGroup.position.y, cur.closed ? 1.78 + Math.sin(t * 1.4) * 0.1 : 1.52, dt * 4);
-    this.loopLine.rotation.y = t * 0.45;
-    this.loopLine.scale.setScalar(0.4 + this.dissolve * 0.65);
+    this.zoom = THREE.MathUtils.lerp(this.zoom, this.targetZoom, Math.min(1, dt * 5));
+    const s = SONGS[this.songIdx];
 
-    if (this.worldsheetTimer > 0) {
-      this.worldsheetTimer -= dt;
-      const p = 1 - Math.max(0, this.worldsheetTimer / 5.0);
-      const sep = p < 0.45 ? (1 - p / 0.45) * 0.85 : p < 0.6 ? 0 : ((p - 0.6) / 0.4) * 0.85;
-      const merged = sep < 0.08;
-      this.wsA.visible = this.wsB.visible = !merged;
-      this.wsM.visible = merged;
-      this.wsA.position.x = -sep; this.wsB.position.x = sep;
-      this.wsA.rotation.y = t * 2.4; this.wsB.rotation.y = -t * 2.4; this.wsM.rotation.x = t * 2.8;
-      if (this.worldsheetTimer <= 0) this.wsGroup.visible = false;
+    // Decay pluck energy to steady sustained tone (or 0 when silent!)
+    this.energy = this.songIdx === 0 ? THREE.MathUtils.lerp(this.energy, 0, dt * 8) : Math.max(0.45, this.energy * Math.exp(-dt * 1.2));
+
+    // Animate Master String standing wave
+    const arr = this.strGeom.attributes.position.array;
+    const nModes = s.n;
+    const amp = nModes === 0 ? 0 : 0.18 * this.energy;
+    const omega = 5 + nModes * 3.5;
+    for (let i = 0; i <= this.SEGS; i++) {
+      const u = i / this.SEGS;
+      const env = nModes === 0 ? 0 : Math.sin(u * Math.PI * nModes);
+      arr[i * 3] = env * Math.cos(t * omega) * amp;
+      arr[i * 3 + 1] = THREE.MathUtils.lerp(0.58, 2.32, u);
+      arr[i * 3 + 2] = -1.45 + env * Math.sin(t * omega * 0.9) * amp * 0.5;
     }
+    this.strGeom.attributes.position.needsUpdate = true;
+
+    // Show ONLY what the current string vibration manifests!
+    const macroVis = 1 - THREE.MathUtils.smoothstep(this.zoom, 0.25, 0.7);
+    this.matterGroup.visible = this.songIdx === 3 && macroVis > 0.05;
+    this.matterGroup.scale.setScalar(Math.max(0.01, macroVis * (1 + this.zoom * 1.6)));
+    this.apple.rotation.y = t * 0.5;
+
+    this.atomGroup.visible = this.songIdx !== 0 && this.zoom > 0.25 && this.zoom < 0.85;
+    this.atomGroup.rotation.y = t * 0.8;
+
+    this.lightGroup.visible = this.songIdx === 2;
+    if (this.lightGroup.visible) {
+      this.lightGroup.rotation.z = t * 0.35;
+    }
+
+    this.gravGroup.visible = this.songIdx === 1;
+    this.ringLine.visible = this.songIdx === 1 || this.zoom > 0.68;
+    if (this.ringLine.visible) {
+      const rArr = this.ringGeom.attributes.position.array;
+      const wN = Math.max(3, s.n + 2);
+      for (let i = 0; i <= this.RN; i++) {
+        const a = (i / this.RN) * Math.PI * 2;
+        const r = 0.38 + Math.sin(a * wN - t * 6) * 0.06 * this.energy;
+        rArr[i * 3] = Math.cos(a) * r;
+        rArr[i * 3 + 1] = Math.sin(a) * r;
+        rArr[i * 3 + 2] = Math.cos(a * (wN - 1) + t * 4) * 0.05 * this.energy;
+      }
+      this.ringGeom.attributes.position.needsUpdate = true;
+    }
+
+    if (this.gravGroup.visible) {
+      for (const oc of this.orbitCups) {
+        oc.a += dt * 1.2;
+        const pullR = 0.65 + 0.35 * Math.sin(t * 2.2 + oc.a);
+        oc.mesh.position.set(Math.cos(oc.a) * pullR, Math.sin(oc.a * 2) * 0.22, Math.sin(oc.a) * pullR);
+        oc.mesh.rotation.x = t * 1.5;
+      }
+    }
+
+    // Subtle dark sky when Silent or Light-only so Light beams pop dramatically!
+    this.app.env.state.darkTarget = this.songIdx === 0 ? 0.85 : this.songIdx === 2 ? 0.45 : 0.0;
   }
 }
