@@ -288,6 +288,13 @@ export async function createItems(ctx) {
       if (other && other.id === itemId && defs[itemId].stack === 1) items.stow(I.otherHand(hand), null);
       return items.createInHand(itemId, hand, 'bag', null);
     },
+    unequip(hand = 'right') {
+      if (hand !== 'left' && hand !== 'right') return false;
+      const cur = held[hand];
+      if (!cur) return false;
+      if (!items.stow(hand, null)) despawn(cur);
+      return true;
+    },
     blockTest(shape, fromPos) { return shield.blockTest(shape, fromPos); },
     /** tests: the next blocked attack meets a shield push 'perfect' | 'normal' | 'late' (DESIGN_V2 §5.3) */
     debugParry(kind) { return shield.armDebug(kind); },
@@ -455,20 +462,30 @@ export async function createItems(ctx) {
         fan.update(dt);
         bell.update(dt);
         proj.update(dt * (ctx.clock.slow ?? 1));           // projectiles follow the slow motion (DESIGN_V2 §4.2)
-        // auto-collect shards / seeds / pearls; owned gear comes home (8 s or 25 m)
+        // Effortless auto-collect for drops & gatherables (food, ammo, materials, keys); owned gear returns cleanly in 3 s
         const pp = ctx.player?.pos;
         const now = ctx.clock.time;
         for (let i = world.length - 1; i >= 0; i--) {
           const inst = world[i];
           if (!inst || inst.pulled) continue;
-          if (inst.def.autoCollect && pp) {
-            const near = Math.hypot(inst.pos.x - pp.x, inst.pos.z - pp.z) < inst.def.autoCollect && Math.abs(inst.pos.y - (pp.y + 0.8)) < 1.4;
-            const touch = input.hands.left.pos.distanceTo(inst.pos) < 0.15 || input.hands.right.pos.distanceTo(inst.pos) < 0.15;
-            if (near || touch) { collect(inst); continue; }
+          const isLitBomb = inst.id === 'bomb' && inst.state && inst.state.fuse >= 0;
+          const isAutoItem = !inst.placed && !isLitBomb && (inst.def.autoCollect || inst.def.stack > 1);
+          if (isAutoItem && pp && (now - inst.droppedAt > 1.1 || inst.def.autoCollect)) {
+            const dx = pp.x - inst.pos.x, dy = (pp.y + 0.95) - inst.pos.y, dz = pp.z - inst.pos.z;
+            const horiz = Math.hypot(dx, dz);
+            const magnetR = inst.def.autoCollect ? 2.4 : 2.8;
+            if (horiz < magnetR && Math.abs(dy) < 1.8) {
+              // Smooth magnetic pull straight into the Item Box!
+              const pullK = Math.min(1, dt * 11);
+              inst.pos.x += dx * pullK; inst.pos.y += dy * pullK; inst.pos.z += dz * pullK;
+              inst.sleeping = false;
+              const touch = horiz < 0.9 || input.hands.left.pos.distanceTo(inst.pos) < 0.25 || input.hands.right.pos.distanceTo(inst.pos) < 0.25;
+              if (touch) { collect(inst); continue; }
+            }
           }
           if (inst.owned && inst.wasHeld && inst.def.stack === 1 && pp && !inst.flying) {
-            const far = inst.pos.distanceTo(pp) > 25;
-            if ((now - inst.droppedAt > 8 && !inst.thrown) || far) {
+            const far = inst.pos.distanceTo(pp) > 14;
+            if ((now - inst.droppedAt > 3.0 && !inst.thrown) || far) {
               const inv = I.inv;
               if (inst.def.stack === 1) gearState[inst.id] = { ...inst.state, lit: false, litTime: 0, fuse: -1, slot: null };
               if (inst.state.lit) ctx.events.emit('item:extinguish', { uid: inst.uid, itemId: inst.id, why: 'return' });

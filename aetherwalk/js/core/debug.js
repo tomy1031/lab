@@ -146,6 +146,8 @@ export function installDebug(ctx, loop) {
       if (typeof level === 'string' && !/^\d$/.test(level)) { ctx.settings.override('quality', level); return; }
       loop.setPerfLevel(+level);
     },
+    playMemory(id, replay = false) { return ctx.game?.memories?.play?.(id, { replay }) ?? false; },
+    memories() { return (ctx.game?.memories?.list || []).map((m) => ({ id: m.id, num: m.num, title: m.title, x: m.x, z: m.z, found: ctx.game.memories.isFound(m.id) })); },
 
     // ── OPUS-A extras ──
     /** recent copies of selected events: AW.debug.events('hit') */

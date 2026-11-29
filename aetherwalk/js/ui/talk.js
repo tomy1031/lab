@@ -5,16 +5,17 @@ import * as THREE from 'three';
 import { makePanel, card, text, C } from './text.js';
 
 const CSS = `
-#aw-overlay .awui-talk { position:fixed; left:50%; top:16%; transform:translateX(-50%); display:none; pointer-events:none; min-width:260px;
-  max-width:min(560px, 70vw); padding:10px 18px 12px; background:rgba(27,36,64,0.86); border:1px solid rgba(255,215,106,0.45);
-  border-radius:16px; color:#f4ecd8; text-align:center; }
-#aw-overlay .awui-talk .nm { font-size:13px; color:#ffd76a; letter-spacing:.08em; font-weight:700; }
-#aw-overlay .awui-talk .ln { font-size:22px; font-weight:700; margin-top:2px; }
-#aw-overlay .awui-talk .ht { font-size:12px; color:rgba(244,236,216,0.7); margin-top:4px; }
+#aw-overlay .awui-talk { position:fixed; left:50%; bottom:112px; transform:translateX(-50%); display:none; pointer-events:none; min-width:300px;
+  max-width:min(620px, 78vw); padding:14px 26px 15px; background:rgba(8,12,20,0.82); backdrop-filter:blur(10px);
+  border:1px solid rgba(232,208,142,0.34); border-left:3px solid rgba(232,208,142,0.85);
+  border-radius:4px; color:#f6f1e4; text-align:left; box-shadow:0 12px 32px rgba(0,0,0,0.45); }
+#aw-overlay .awui-talk .nm { font-family:"Shippori Mincho","Zen Kaku Gothic New",serif; font-size:13px; color:#e8d08e; letter-spacing:.14em; font-weight:700; display:flex; align-items:center; gap:8px; }
+#aw-overlay .awui-talk .ln { font-family:"Shippori Mincho","Zen Kaku Gothic New",serif; font-size:20px; font-weight:600; margin-top:5px; line-height:1.5; color:#fcfaf4; }
+#aw-overlay .awui-talk .ht { font-size:11.5px; color:#5ceeff; letter-spacing:.08em; margin-top:7px; opacity:0.9; }
 `;
 
 /** split a line (≤ 24 chars) into at most two rows, at a comma / stop near the middle when there is one */
-export function wrapLine(s, max = 13) {
+export function wrapLine(s, max = 14) {
   if (!s || s.length <= max) return [s || ''];
   const mid = s.length / 2;
   let cut = -1, best = 99;
@@ -43,8 +44,8 @@ export function createTalk(ctx, S, ui) {
 
   const vrNow = () => !!(ctx.flags && ctx.flags.xr) || !!(ctx.renderer && ctx.renderer.xr && ctx.renderer.xr.isPresenting);
   function hint(ask) {
-    if (ask) return vrNow() ? 'うなずく・A：はい　首をふる・B：いいえ' : 'Y：はい　N：いいえ';
-    return vrNow() ? '指してトリガー・近くで見つめる：話す' : 'E：話す';
+    if (ask) return vrNow() ? 'うなずく・A：はい　首をふる・B：いいえ' : 'Y：はい　／　N：いいえ';
+    return vrNow() ? '指してトリガー・近くで見つめる：話す' : 'E：話す・つぎへ';
   }
   function draw() {
     const g = panel.g, W = panel.w, H = panel.h;
@@ -53,26 +54,29 @@ export function createTalk(ctx, S, ui) {
     const name = talking ? line.name : near ? near.name : '';
     const en = talking ? line.en : near ? near.en : '';
     const h = talking ? (line.ask ? 236 : 196) : 112;
-    card(g, 4, 4, W - 8, h, 26, 'rgba(27,36,64,0.86)', 'rgba(255,215,106,0.5)');
+    card(g, 4, 4, W - 8, h, 8, C.bg, C.goldLine);
+    // BotW gold left accent bar
+    g.fillStyle = C.gold;
+    g.fillRect(4, 14, 5, h - 20);
     // the little tail toward the speaker (lower left)
-    g.beginPath(); g.moveTo(46, h + 2); g.lineTo(70, h + 2); g.lineTo(40, h + 28); g.closePath(); g.fillStyle = 'rgba(27,36,64,0.86)'; g.fill();
+    g.beginPath(); g.moveTo(46, h + 2); g.lineTo(70, h + 2); g.lineTo(40, h + 28); g.closePath(); g.fillStyle = C.bg; g.fill();
     if (!talking) {
-      text(g, name, 32, 66, { size: 48, weight: 800, color: C.gold });
-      text(g, en, 36 + g.measureText(name).width + 12, 64, { size: 22, weight: 600, color: C.dim });
-      text(g, '…', W - 40, 70, { size: 56, weight: 800, color: C.ink, align: 'right' });
-      text(g, hint(false), 34, 100, { size: 20, weight: 500, color: C.dim, maxW: W - 70 });
+      text(g, name, 32, 64, { size: 44, weight: 700, color: C.gold, serif: true });
+      text(g, en, 36 + g.measureText(name).width + 14, 62, { size: 20, weight: 600, color: C.dim });
+      text(g, '…', W - 40, 68, { size: 52, weight: 700, color: C.aqua, align: 'right' });
+      text(g, hint(false), 34, 98, { size: 20, weight: 600, color: C.aqua, maxW: W - 70 });
     } else {
-      text(g, `${name}  ${en}`, 32, 44, { size: 24, weight: 700, color: C.gold });
+      text(g, `${name}  ${en}`, 32, 42, { size: 22, weight: 700, color: C.gold, serif: true });
       const rows = wrapLine(line.text);
-      rows.forEach((r, i) => text(g, r, 32, 104 + i * 62, { size: 54, weight: 800, color: line.ask ? C.gold : C.white, maxW: W - 64 }));
-      if (line.ask) text(g, hint(true), 32, 222, { size: 24, weight: 600, color: C.ink, maxW: W - 64 });
-      else if (line.of > 1) text(g, `${line.i + 1} / ${line.of}`, W - 30, 44, { size: 20, weight: 600, color: C.dim, align: 'right' });
+      rows.forEach((r, i) => text(g, r, 32, 102 + i * 60, { size: 48, weight: 700, color: line.ask ? C.gold : C.white, maxW: W - 64, serif: true }));
+      if (line.ask) text(g, hint(true), 32, 220, { size: 23, weight: 600, color: C.aqua, maxW: W - 64 });
+      else if (line.of > 1) text(g, `${line.i + 1} / ${line.of}`, W - 30, 42, { size: 20, weight: 600, color: C.dim, align: 'right' });
     }
     panel.flush();
     if (dom) {
-      dom.querySelector('.nm').textContent = `${name} ${en}`;
+      dom.querySelector('.nm').textContent = `${name}  ${en}`;
       dom.querySelector('.ln').textContent = talking ? line.text : '…';
-      dom.querySelector('.ht').textContent = talking ? (line.ask ? hint(true) : '') : hint(false);
+      dom.querySelector('.ht').textContent = talking ? (line.ask ? hint(true) : (line.of > 1 ? `E：つぎへ (${line.i + 1}/${line.of})` : 'E：とじる')) : hint(false);
     }
   }
 

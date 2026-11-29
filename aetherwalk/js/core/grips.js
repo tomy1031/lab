@@ -12,6 +12,7 @@ export const GRIPS = {
   shield: { r: 0.013, at: [0, 0], model: [0.004, 0] },
   windfan: { r: 0.013, at: [0, 0], model: [0, 0] },
   waybell: { r: 0.011, at: [0, 0], model: [0, 0] },
+  glider: { r: 0.014, at: [0, 0], model: [0, 0] },
   arrow: { r: 0.007, at: [0, 0], model: [0, 0] },
   flask: { r: 0.047, at: [-0.03, -0.002], model: [0, 0] },
   bomb: { r: 0.058, at: [-0.044, -0.01], model: [0, 0] },

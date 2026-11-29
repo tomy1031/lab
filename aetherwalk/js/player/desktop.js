@@ -209,20 +209,47 @@ export function createDesktop(ctx, P, holsters) {
   const slotKeys = { Digit1: 'backR', Digit2: 'backL', Digit3: 'hipR', Digit4: 'hipL', Digit5: 'chest', Digit6: 'belt' };
   let leanTimer = 0;
   function onKeyDown(e) {
-    if (!enabled || e.repeat && !/^Key[WS]$|Shift|Control/.test(e.code)) return;
+    if (!enabled || e.repeat && !/^Key[WSAD]$|Shift|Control/.test(e.code)) return;
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     keys.add(e.code);
+    // While Item Box / Menu is open (time frozen), Escape / Tab / I / M / J closes or switches cleanly
+    if (ctx.ui?.menuOpen) {
+      if (e.code === 'Escape' || e.code === 'Tab' || e.code === 'KeyI' || e.code === 'KeyB') {
+        e.preventDefault(); ctx.ui.closeMenu?.(); return;
+      }
+      if (e.code === 'KeyM') { e.preventDefault(); ctx.ui.openMenu?.('map'); return; }
+      if (e.code === 'KeyJ') { e.preventDefault(); ctx.ui.openMenu?.('story'); return; }
+      return;
+    }
     switch (e.code) {
       case 'KeyW': case 'KeyS': case 'ShiftLeft': case 'ShiftRight': case 'ControlLeft': case 'ControlRight': cadence(); break;
-      case 'KeyA': P.turn(-ctx.settings.get('snapAngle')); break;
-      case 'KeyD': P.turn(ctx.settings.get('snapAngle')); break;
-      case 'KeyC': V.setDuck(true); break;
+      case 'KeyA':
+        if (P.climbing) P.climbing_?.setPcStrafe?.(-1);
+        else P.turn(-ctx.settings.get('snapAngle'));
+        break;
+      case 'KeyD':
+        if (P.climbing) P.climbing_?.setPcStrafe?.(1);
+        else P.turn(ctx.settings.get('snapAngle'));
+        break;
+      case 'KeyC':
+        if (P.climbing) P.climbing_?.pcGrab();
+        else V.setDuck(true);
+        break;
       case 'KeyZ': case 'KeyX':
         V.setLean(e.code === 'KeyZ' ? -1 : 1);
         clearTimeout(leanTimer); leanTimer = setTimeout(() => V.setLean(0), 600); break;
-      case 'KeyG': V.spreadArms(!V.state.spread); break;
-      case 'Space': V.press('a', 120); break;                      // jump (A)
-      case 'KeyE': if (!P.climbing_?.pcGrab()) grabNearest('right'); break;   // a wall in front: grip it (E again lets go)
+      case 'KeyG':
+        if (!P.grounded && !P.climbing) P.glide_?.toggleMidair?.();
+        else V.spreadArms(!V.state.spread);
+        break;
+      case 'Space':
+        if (!P.climbing && P.bodySim?.B?.blocked === 'steep') P.climbing_?.pcGrab();
+        else V.press('a', 120);
+        break;
+      case 'KeyE':
+        if (ctx.game?.memories?.tryInteract?.()) break;
+        if (!P.climbing_?.pcGrab()) grabNearest('right');
+        break;
       case 'KeyQ': throwHeld('right'); break;
       case 'KeyF': useHeld(); break;
       case 'KeyH': { const on = !document.body.classList.contains('aw-nohud'); window.AW?.debug?.hud?.(!on); break; }
@@ -230,10 +257,14 @@ export function createDesktop(ctx, P, holsters) {
       case 'KeyR': P.recenter(); break;
       case 'BracketLeft': ctx.world?.setTimeOfDay?.((ctx.world.time + 23) % 24); break;
       case 'BracketRight': ctx.world?.setTimeOfDay?.((ctx.world.time + 1) % 24); break;
-      case 'Tab': case 'KeyM': {
+      case 'Escape':
+        if (ctx.game?.memories?.active) { ctx.game.memories.stop?.(); break; }
+        break;
+      case 'Tab': case 'KeyI': case 'KeyB': case 'KeyM': case 'KeyJ': {
         e.preventDefault();
         const ui = ctx.ui;
-        if (ui?.menuOpen) ui.closeMenu?.(); else ui?.openMenu?.(e.code === 'KeyM' ? 'map' : 'bag');
+        const page = e.code === 'KeyM' ? 'map' : e.code === 'KeyJ' ? 'story' : 'bag';
+        if (ui?.menuOpen) ui.closeMenu?.(); else ui?.openMenu?.(page);
         break;
       }
       default:
@@ -245,6 +276,10 @@ export function createDesktop(ctx, P, holsters) {
     keys.delete(e.code);
     if (!enabled) return;
     if (/^(KeyW|KeyS|Shift|Control)/.test(e.code)) cadence();
+    if (e.code === 'KeyA' || e.code === 'KeyD') {
+      const s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+      P.climbing_?.setPcStrafe?.(s);
+    }
     if (e.code === 'KeyC') V.setDuck(false);
   }
   function onMouseMove(e) {
