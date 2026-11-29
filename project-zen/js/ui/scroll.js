@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { COLORS, MENU } from '../config.js';
 import { washiCanvas } from '../gfx/textures.js';
-import { toon, outlineMaterial } from '../gfx/materials.js';
+import { lit } from '../gfx/materials.js';
 
 const FONT = '"Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif';
 const INK = '#1a1612';
@@ -14,13 +14,13 @@ export class Scroll {
     this.canvas = document.createElement('canvas'); this.canvas.width = 512; this.canvas.height = 1024;
     this.tex = new THREE.CanvasTexture(this.canvas); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
     const W = 0.7, H = 1.4;
-    this.paper = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: this.tex, color: 0xd9ceb4 }));
+    this.paper = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: this.tex, color: 0xf2ead8 }));
     this.group.add(this.paper);
-    const mount = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.12, H + 0.16), toon(0x3b2f26)); mount.position.z = -0.005; this.group.add(mount);
+    const mount = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.12, H + 0.16), lit(0x1a1512, { roughness: 0.8 })); mount.position.z = -0.005; this.group.add(mount);
     for (const y of [H / 2 + 0.09, -H / 2 - 0.09]) {
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, W + 0.22, 10), toon(0x15110e)); rod.rotation.z = Math.PI / 2; rod.position.y = y; this.group.add(rod);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, W + 0.22, 10), lit(0x0d0b0a, { roughness: 0.3 })); rod.rotation.z = Math.PI / 2; rod.position.y = y; this.group.add(rod);
     }
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 2.2, 4), toon(0x2a221b)); cord.position.y = H / 2 + 0.09 + 1.1; this.group.add(cord);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 2.2, 4), lit(0x2a221b)); cord.position.y = H / 2 + 0.09 + 1.1; this.group.add(cord);
     this.W = W; this.H = H;
     this.spec = null;
     this.home = new THREE.Vector3(0, 1.55, -1.6);
@@ -163,10 +163,9 @@ function makePlaque(label, sub, on) {
   chars.forEach((ch, i) => g.fillText(ch, sub ? 74 : 64, y0 + i * size * 1.02));
   if (sub) { g.font = `500 17px ${FONT}`; g.fillStyle = '#2a2018'; [...sub].slice(0, 9).forEach((ch, i) => g.fillText(ch, 26, 30 + i * 19)); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const front = new THREE.MeshBasicMaterial({ map: tex, color: 0xcfc2a8 });
-  const side = toon(0x5c4128);
+  const front = new THREE.MeshBasicMaterial({ map: tex, color: 0xf4e8d2 });
+  const side = lit(0x3a2a1c, { roughness: 0.6 });
   const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 0.02), [side, side, side, side, front, side]);
-  m.add(new THREE.Mesh(m.geometry, outlineMaterial(COLORS.washi, 0.004)));
   const hole = new THREE.Mesh(new THREE.CircleGeometry(0.008, 8), new THREE.MeshBasicMaterial({ color: 0x111111 })); hole.position.set(0, 0.13, 0.011); m.add(hole);
   return m;
 }

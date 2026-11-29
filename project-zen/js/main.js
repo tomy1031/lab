@@ -31,12 +31,14 @@ class Game {
     renderer.xr.enabled = true;
     renderer.xr.setReferenceSpaceType('local-floor');
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;   // glow colours (> 1) roll off softly; blacks stay black
+    renderer.toneMappingExposure = 1.1;
     $('stage').appendChild(renderer.domElement);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.03, 40);
     this.camera.position.set(0, 1.6, 0);
     this.scene.add(this.camera);
-    this.dojo = buildDojo(this.scene);
+    this.dojo = buildDojo(this.scene, renderer);
 
     this.settings = { seated: false, haptic: 1, volume: 0.9, grains: true, ...(loadStore().settings || {}) };
     this.rng = makeRng(params.seed ?? ((Date.now() & 0xffff) + 1));
@@ -182,6 +184,7 @@ class Game {
     this.haptics.update(dt, gdt, { active: this.mode !== 'none' && this.flow.state !== 'paused' && this.flow.state !== 'title' });
     // 9. the look
     shared.uStill.value = 1 - sat(this.Tfinal, TIME.Tmin, 0.5);
+    this.dojo.grade(shared.uStill.value);
     this.dojo.updateDust(gdt);
     for (const h of this.hands) if (h.tracked && h.speed > 1.0) this.dojo.stir(h.pos, h.vel, gdt);
     this.fx.sparks.update(gdt);

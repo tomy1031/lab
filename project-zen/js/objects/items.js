@@ -3,53 +3,111 @@
 // Held things follow the hand on a spring whose lag grows with mass (§6.2): heavy things need a real swing.
 import * as THREE from 'three';
 import { COLORS, ITEMS } from '../config.js';
-import { toon, outlineMaterial } from '../gfx/materials.js';
+import { lit } from '../gfx/materials.js';
 import { makeRng } from '../rng.js';
 
 const V = () => new THREE.Vector3();
 const rng = makeRng(3);
 
+// a lathe from a profile [[radius, y], ...] (y up), smooth normals
+const turn = (pts, segs = 40) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs); g.computeVertexNormals(); return g; };
+
+// shared materials (docs/LOOK.md §3.4): low saturation everywhere; colour is for 朱 and 金
+const M = {};
+const mat = (k) => (M[k] ||= ({
+  oak: () => lit(0xa07b52, { roughness: 0.45, env: 1.1 }),
+  oakEnd: () => lit(0x5c4329, { roughness: 0.6 }),
+  ito: () => lit(0x2a3042, { roughness: 0.9 }),             // the hilt wrap: indigo-black cord
+  tsuba: () => lit(0x231f1c, { roughness: 0.28, metalness: 0.3, env: 1.4 }),
+  glaze: () => lit(0x7f988b, { roughness: 0.14, env: 1.5 }),  // a celadon-grey glaze, wet-looking
+  glazeIn: () => lit(0xa9b6aa, { roughness: 0.18, env: 1.2, side: THREE.BackSide }),
+  clay: () => lit(0x8c7258, { roughness: 0.95 }),            // the unglazed foot
+  iron: () => lit(0x45464a, { roughness: 0.62, metalness: 0.6, env: 1.3 }),
+  ironDark: () => lit(0x2d2e31, { roughness: 0.45, metalness: 0.7, env: 1.3 }),
+  cloth: () => lit(0x34406b, { roughness: 0.95, env: 0.6 }),   // indigo cotton
+  seam: () => lit(0x4a5784, { roughness: 0.95, env: 0.5 }),
+  tassel: () => lit(0xc9bda6, { roughness: 1.0 }),
+  stone: () => lit(0x7d786f, { roughness: 0.9 }),
+})[k]());
+
 function makeMesh(type) {
   const g = new THREE.Group();
-  const ink = outlineMaterial(COLORS.washi, 0.004);
-  const add = (geo, mat, parent = g) => { const m = new THREE.Mesh(geo, mat); m.add(new THREE.Mesh(geo, ink)); parent.add(m); return m; };
+  const add = (geo, m, parent = g) => { const o = new THREE.Mesh(geo, m); parent.add(o); return o; };
   switch (type) {
     case 'bokken': {
-      // along −Z from the grip (local origin = the main grip point); a slight curve
-      const blade = add(new THREE.CylinderGeometry(0.014, 0.017, 0.74, 8), toon(0x7a5532));
-      blade.rotation.x = Math.PI / 2; blade.position.z = -0.42; blade.rotation.y = 0.02;
-      const tsuba = add(new THREE.CylinderGeometry(0.035, 0.035, 0.008, 12), toon(0x1a1410)); tsuba.rotation.x = Math.PI / 2; tsuba.position.z = -0.05;
-      const tsuka = add(new THREE.CylinderGeometry(0.017, 0.017, 0.24, 8), toon(0x2a1c12)); tsuka.rotation.x = Math.PI / 2; tsuka.position.z = 0.07;
+      // along −Z from the grip (local origin = the main grip point): a gently curved oak blade with an oval
+      // section and a rounded tip, a lacquered guard, and a cord-wrapped hilt
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, -0.06), new THREE.Vector3(0, 0.022, -0.45), new THREE.Vector3(0, 0.012, -0.81));
+      const blade = new THREE.TubeGeometry(curve, 48, 0.0155, 12, false);
+      // flatten the section into an oval (a wooden blade is taller than it is wide)
+      const bp = blade.attributes.position;
+      for (let i = 0; i < bp.count; i++) {
+        const z = bp.getZ(i), t = Math.min(1, Math.max(0, (-z - 0.06) / 0.75));
+        const yc = 0.022 * 4 * t * (1 - t) * 0.9 + 0.012 * t * t;   // the curve's centre height at t
+        const taper = 1 - 0.28 * t;
+        bp.setX(i, bp.getX(i) * 0.62 * taper);
+        bp.setY(i, yc + (bp.getY(i) - yc) * 1.18 * taper);
+      }
+      blade.computeVertexNormals();
+      add(blade, mat('oak'));
+      const tip = add(new THREE.SphereGeometry(0.0155, 12, 10), mat('oak')); tip.scale.set(0.45, 0.85, 0.9); tip.position.set(0, 0.012, -0.81);
+      const tsuba = add(turn([[0.0005, -0.004], [0.036, -0.004], [0.038, 0], [0.036, 0.004], [0.0005, 0.004]], 36), mat('tsuba')); tsuba.rotation.x = Math.PI / 2; tsuba.position.z = -0.055; tsuba.scale.set(1, 1, 0.8);
+      const tsuka = add(turn([[0.0005, -0.12], [0.017, -0.118], [0.0185, -0.06], [0.018, 0.0], [0.0175, 0.1], [0.016, 0.118], [0.0005, 0.12]], 20), mat('ito')); tsuka.rotation.x = Math.PI / 2; tsuka.position.z = 0.07;
+      // the diamond pattern of the wrap: thin raised rings
+      for (let i = 0; i < 9; i++) { const r = add(new THREE.TorusGeometry(0.0182, 0.0018, 6, 20), mat('seam')); r.position.z = -0.03 + i * 0.024; }
+      const kashira = add(new THREE.SphereGeometry(0.0175, 16, 10), mat('tsuba')); kashira.scale.set(1, 1, 0.5); kashira.position.z = 0.19;
       break;
     }
     case 'teacup': {
-      const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new THREE.Vector2(0.025 + 0.012 * Math.sin(t * 2.2) + t * 0.006, t * 0.09)); }
-      pts.push(new THREE.Vector2(0.029, 0.09)); pts.push(new THREE.Vector2(0.026, 0.012));
-      const m = add(new THREE.LatheGeometry(pts, 16), toon(0x5d6b62, { side: THREE.DoubleSide })); m.position.y = -0.045;
+      // 湯呑み: a straight, slightly flared cup with a thick lip, glazed outside and in, raw clay at the foot
+      const outer = turn([[0.0005, -0.045], [0.022, -0.045], [0.024, -0.041], [0.026, -0.038], [0.027, -0.02], [0.029, 0.01], [0.0315, 0.04], [0.032, 0.044]]);
+      add(outer, mat('glaze'));
+      const inner = turn([[0.0285, 0.044], [0.0275, 0.03], [0.025, 0.0], [0.023, -0.03], [0.0005, -0.034]]);
+      add(inner, mat('glazeIn'));
+      const lip = add(new THREE.TorusGeometry(0.0302, 0.0019, 8, 40), mat('glaze')); lip.rotation.x = Math.PI / 2; lip.position.y = 0.044;
+      const foot = add(turn([[0.0005, -0.045], [0.021, -0.045], [0.0225, -0.04], [0.0235, -0.036], [0.0005, -0.036]]), mat('clay')); foot.position.y = -0.0005;
       break;
     }
     case 'kettle': {
-      const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(0.03 + 0.08 * Math.sin(t * Math.PI * 0.95), t * 0.16)); }
-      const body = add(new THREE.LatheGeometry(pts, 18), toon(0x26282b)); body.position.y = -0.08;
-      const lid = add(new THREE.CylinderGeometry(0.035, 0.04, 0.02, 12), toon(0x1c1d1f)); lid.position.y = 0.085;
-      const spout = add(new THREE.CylinderGeometry(0.012, 0.02, 0.09, 8), toon(0x26282b)); spout.position.set(0, 0, 0.1); spout.rotation.x = 1.0;
-      const handle = add(new THREE.TorusGeometry(0.07, 0.007, 6, 16, Math.PI), toon(0x111214)); handle.position.y = 0.09;
+      // 鉄瓶: a round iron body, a shoulder ridge, a lid with a knob, a curved spout and an arched handle on lugs
+      const body = turn([[0.0005, -0.08], [0.05, -0.08], [0.085, -0.06], [0.105, -0.025], [0.108, 0.0], [0.1, 0.03], [0.08, 0.055], [0.05, 0.066], [0.045, 0.07]]);
+      add(body, mat('iron'));
+      const ridge = add(new THREE.TorusGeometry(0.104, 0.004, 8, 48), mat('ironDark')); ridge.rotation.x = Math.PI / 2; ridge.position.y = 0.012;
+      const lid = add(turn([[0.0005, 0.085], [0.02, 0.083], [0.04, 0.075], [0.047, 0.068], [0.047, 0.064], [0.0005, 0.064]]), mat('ironDark'));
+      const knob = add(new THREE.SphereGeometry(0.011, 16, 10), mat('ironDark')); knob.position.y = 0.092; knob.scale.set(1, 0.8, 1);
+      const sc = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, -0.01, 0.095), new THREE.Vector3(0, 0.0, 0.15), new THREE.Vector3(0, 0.05, 0.17));
+      add(new THREE.TubeGeometry(sc, 16, 0.011, 10, false), mat('iron'));
+      for (const x of [-1, 1]) { const lug = add(new THREE.TorusGeometry(0.008, 0.003, 6, 12), mat('ironDark')); lug.position.set(x * 0.052, 0.07, 0); lug.rotation.y = Math.PI / 2; }
+      const arc = new THREE.CubicBezierCurve3(new THREE.Vector3(-0.052, 0.07, 0), new THREE.Vector3(-0.06, 0.15, 0), new THREE.Vector3(0.06, 0.15, 0), new THREE.Vector3(0.052, 0.07, 0));
+      add(new THREE.TubeGeometry(arc, 32, 0.0045, 8, false), mat('ironDark'));
       break;
     }
     case 'zabuton': {
-      const m = add(new THREE.BoxGeometry(0.5, 0.08, 0.5, 2, 1, 2), toon(0x6a2a2a));
-      const pos = m.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, pos.getY(i) * (1 - 0.35 * (Math.abs(x) + Math.abs(z)) / 0.5)); }
-      m.geometry.computeVertexNormals();
-      const tuft = add(new THREE.SphereGeometry(0.015, 6, 4), toon(0xe8b84a)); tuft.position.y = 0.04;
+      // 座布団: a soft square cushion that bulges in the middle, a centre tuft, corner tassels
+      const geo = new THREE.BoxGeometry(0.5, 0.08, 0.5, 16, 2, 16);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i) / 0.25, z = pos.getZ(i) / 0.25, y = pos.getY(i);
+        const puff = (1 - x * x * x * x) * (1 - z * z * z * z);          // flat-ish top, soft edges
+        pos.setY(i, y * (0.35 + 0.65 * puff));
+        const pinch = 1 - 0.06 * (1 - puff);                               // corners pull in a little
+        pos.setX(i, pos.getX(i) * pinch); pos.setZ(i, pos.getZ(i) * pinch);
+      }
+      geo.computeVertexNormals();
+      add(geo, mat('cloth'));
+      const tuft = add(new THREE.SphereGeometry(0.012, 10, 8), mat('seam')); tuft.position.y = 0.036; tuft.scale.set(1, 0.6, 1);
+      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const t = add(new THREE.ConeGeometry(0.008, 0.035, 8), mat('tassel')); t.position.set(x * 0.235, -0.005, z * 0.235); t.rotation.set(z * 0.9, 0, -x * 0.9);
+      }
       break;
     }
     case 'pebble': {
-      const geo = new THREE.IcosahedronGeometry(0.03, 1);
+      const geo = new THREE.IcosahedronGeometry(0.03, 2);
       const p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) { const v = V().fromBufferAttribute(p, i); v.multiplyScalar(0.8 + rng() * 0.4); p.setXYZ(i, v.x, v.y, v.z); }
+      const k = [0.85 + rng() * 0.3, 0.7 + rng() * 0.2, 0.9 + rng() * 0.3];
+      for (let i = 0; i < p.count; i++) { const v = V().fromBufferAttribute(p, i); const n = 0.93 + 0.07 * Math.sin(v.x * 140 + v.y * 90) * Math.cos(v.z * 120); p.setXYZ(i, v.x * k[0] * n, v.y * k[1] * n, v.z * k[2] * n); }
       geo.computeVertexNormals();
-      add(geo, toon(0x4a4640));
+      add(geo, mat('stone'));
       break;
     }
   }
