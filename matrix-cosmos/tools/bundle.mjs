@@ -9,7 +9,7 @@ export function bundle(srcDir, outDir, buildId) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
 
-  const copyEntries = ['index.html', 'manifest.webmanifest', 'js'];
+  const copyEntries = ['index.html', 'manifest.webmanifest', 'js', 'models'];
   for (const name of copyEntries) {
     const p = path.join(srcDir, name);
     if (fs.existsSync(p)) fs.cpSync(p, path.join(outDir, name), { recursive: true });
@@ -25,7 +25,12 @@ export function bundle(srcDir, outDir, buildId) {
   };
   walk(outDir);
 
-  const hash = buildId || crypto.createHash('sha1').update(files.join('\n')).digest('hex').slice(0, 12);
+  const hasher = crypto.createHash('sha1');
+  for (const rel of files.slice().sort()) {
+    hasher.update(rel);
+    hasher.update(fs.readFileSync(path.join(outDir, rel)));
+  }
+  const hash = buildId || hasher.digest('hex').slice(0, 12);
 
   // Inject build flag into index.html so sw.js registers in published builds
   const idxPath = path.join(outDir, 'index.html');

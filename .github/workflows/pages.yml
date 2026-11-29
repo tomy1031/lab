@@ -89,6 +89,7 @@ on:
       - 'matrix-cosmos/manifest.webmanifest'
       - 'matrix-cosmos/sw.js'
       - 'matrix-cosmos/js/**'
+      - 'matrix-cosmos/models/**'
       - 'matrix-cosmos/docs/preview.jpg'
       - 'matrix-cosmos/tools/bundle.mjs'
       - 'spin-table/index.html'

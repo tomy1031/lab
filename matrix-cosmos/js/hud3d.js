@@ -1,57 +1,71 @@
-// js/hud3d.js — Sleek translucent Matrix holographic VR dock (curved console at waist height, never blocks 360° view)
+// js/hud3d.js — Ultra-clean, minimal-wording VR dock & succinct 3D floating badges (ZERO physics jargon)
 import * as THREE from 'three';
 
-const FONT = '"JetBrains Mono", "Fira Code", "Noto Sans JP", "Hiragino Kaku Gothic ProN", monospace';
+const FONT = '"Inter", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif';
+const MONO = '"JetBrains Mono", "SFMono-Regular", Consolas, monospace';
 
-// Helper: crisp glowing Matrix text sprite / plane for in-world diegetic labels
-export function makeHoloLabel(text, { w = 0.82, h = 0.19, color = '#00ff55', bg = 'rgba(1,12,6,0.86)', fontSize = 40 } = {}) {
-  const cw = Math.round(w * 900);
-  const ch = Math.round(h * 900);
+// Minimal succinct badge (for clear everyday counters like "あなた: 5秒" or "街: 50年", never long paragraphs!)
+export function makeBadge(
+  text,
+  { w = 0.72, h = 0.18, color = '#0f172a', bg = 'rgba(255,255,255,0.95)', border = 'rgba(15,23,42,0.22)', fontSize = 44 } = {}
+) {
+  const cw = Math.max(320, Math.round(w * 960));
+  const ch = Math.max(112, Math.round(h * 960));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(256, cw);
-  canvas.height = Math.max(96, ch);
+  canvas.width = cw;
+  canvas.height = ch;
   const ctx = canvas.getContext('2d');
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
 
-  const draw = (txt, col = color) => {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (bg) {
-      ctx.fillStyle = bg;
+  const draw = (txt, col = color, bgCol = bg, borderCol = border) => {
+    ctx.clearRect(0, 0, cw, ch);
+    if (bgCol) {
+      ctx.fillStyle = bgCol;
       ctx.beginPath();
-      ctx.roundRect(6, 6, canvas.width - 12, canvas.height - 12, 16);
+      ctx.roundRect(6, 6, cw - 12, ch - 12, 28);
       ctx.fill();
-      ctx.strokeStyle = col;
-      ctx.globalAlpha = 0.75;
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = borderCol || col;
+      ctx.lineWidth = 5;
       ctx.stroke();
-      ctx.globalAlpha = 1;
     }
-    ctx.font = `800 ${fontSize}px ${FONT}`;
+    const effSize = Math.min(Math.round(ch * 0.52), Math.round(fontSize * 1.72));
+    ctx.font = `800 ${effSize}px ${FONT}`;
     ctx.fillStyle = col;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const lines = String(txt).split('\n');
-    const lh = fontSize * 1.28;
-    const y0 = canvas.height / 2 - ((lines.length - 1) * lh) / 2;
-    lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, y0 + i * lh));
+    const lh = effSize * 1.2;
+    const y0 = ch / 2 - ((lines.length - 1) * lh) / 2;
+    lines.forEach((line, i) => ctx.fillText(line, cw / 2, y0 + i * lh, cw - 48));
     tex.needsUpdate = true;
   };
-  draw(text, color);
+  draw(text, color, bg, border);
 
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      side: THREE.DoubleSide,
+    })
   );
+  mesh.renderOrder = 10;
   mesh.userData.updateText = draw;
   return mesh;
 }
+
+// Keep alias so any helper works seamlessly
+export const makeHoloLabel = makeBadge;
 
 export class HoloDock {
   constructor(app) {
     this.app = app;
     this.W = 1280;
-    this.H = 380;
+    this.H = 340;
     this.canvas = document.createElement('canvas');
     this.canvas.width = this.W;
     this.canvas.height = this.H;
@@ -61,7 +75,7 @@ export class HoloDock {
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 8;
 
-    this.widthM = 1.18;
+    this.widthM = 1.12;
     this.heightM = (this.widthM * this.H) / this.W;
 
     this.mesh = new THREE.Mesh(
@@ -74,15 +88,13 @@ export class HoloDock {
         side: THREE.DoubleSide,
       })
     );
-    // Low waist-level cockpit console, tilted up 32° so your upper view is 100% open!
-    this.mesh.position.set(0, 0.88, -1.08);
+    this.mesh.position.set(0, 0.86, -1.04);
     this.mesh.rotation.x = -0.56;
     this.mesh.renderOrder = 25;
     this.mesh.visible = false;
 
     this.buttons = [];
     this.hoverId = null;
-    this.dirty = true;
     this.hiddenByUser = false;
     this._inv = new THREE.Matrix4();
     this._sliderRect = null;
@@ -110,7 +122,7 @@ export class HoloDock {
     let sliderVal = null;
     if (this._sliderRect) {
       const sr = this._sliderRect;
-      if (cx >= sr.x - 12 && cx <= sr.x + sr.w + 12 && cy >= sr.y - 14 && cy <= sr.y + sr.h + 14) {
+      if (cx >= sr.x - 16 && cx <= sr.x + sr.w + 16 && cy >= sr.y - 18 && cy <= sr.y + sr.h + 18) {
         sliderVal = THREE.MathUtils.clamp((cx - sr.x) / sr.w, 0, 1);
       }
     }
@@ -122,165 +134,154 @@ export class HoloDock {
     const c = this.ctx;
     const W = this.W;
     const H = this.H;
+    const dark = state.dark > 0.5;
     this.buttons = [];
     this._sliderRect = null;
     c.clearRect(0, 0, W, H);
 
-    // Translucent Matrix obsidian glass frame with corner brackets
-    c.fillStyle = 'rgba(2, 10, 5, 0.84)';
+    c.fillStyle = dark ? 'rgba(10, 16, 28, 0.88)' : 'rgba(255, 255, 255, 0.9)';
     c.beginPath();
-    c.roundRect(6, 6, W - 12, H - 12, 20);
+    c.roundRect(8, 8, W - 16, H - 16, 26);
     c.fill();
-    c.strokeStyle = 'rgba(0, 255, 85, 0.45)';
+    c.strokeStyle = dark ? 'rgba(148, 197, 255, 0.28)' : 'rgba(15, 23, 42, 0.14)';
     c.lineWidth = 2.5;
     c.stroke();
 
-    // Glowing corner brackets
-    c.strokeStyle = '#00ff55';
-    c.lineWidth = 4;
-    const L = 28;
-    const corners = [
-      [14, 14, 1, 1],
-      [W - 14, 14, -1, 1],
-      [14, H - 14, 1, -1],
-      [W - 14, H - 14, -1, -1],
-    ];
-    for (const [x, y, dx, dy] of corners) {
-      c.beginPath();
-      c.moveTo(x + dx * L, y);
-      c.lineTo(x, y);
-      c.lineTo(x, y + dy * L);
-      c.stroke();
-    }
+    const ink = dark ? '#f8fafc' : '#0f172a';
+    const muted = dark ? '#94a3b8' : '#475569';
+    const accent = dark ? '#38bdf8' : '#0284c7';
+    const secretCol = dark ? '#f59e0b' : '#b45309';
 
-    // Row 1: 5 Realm Portal Tabs
-    const realms = state.realms;
-    const padX = 28;
-    const gap = 12;
-    const tabW = (W - padX * 2 - gap * (realms.length - 1)) / realms.length;
+    // Row 1: Realm Tabs
+    const visibleRealms = state.visibleRealms;
+    const padX = 26;
+    const gap = 10;
+    const tabW = (W - padX * 2 - gap * (visibleRealms.length - 1)) / visibleRealms.length;
     const tabY = 22;
-    const tabH = 58;
-    realms.forEach((r, i) => {
+    const tabH = 56;
+    visibleRealms.forEach((r, i) => {
       const x = padX + i * (tabW + gap);
-      const id = `realm:${i}`;
-      const active = i === state.realmIndex;
+      const id = `realm:${r.globalIdx}`;
+      const active = r.globalIdx === state.realmIndex;
       const hover = this.hoverId === id;
-      c.beginPath();
-      c.roundRect(x, tabY, tabW, tabH, 10);
-      c.fillStyle = active
-        ? 'rgba(0, 255, 85, 0.24)'
-        : hover
-          ? 'rgba(0, 255, 85, 0.14)'
-          : 'rgba(0, 30, 14, 0.55)';
-      c.fill();
-      c.strokeStyle = active ? '#00ff55' : hover ? '#88ffaa' : 'rgba(0, 255, 85, 0.28)';
-      c.lineWidth = active ? 3 : 1.5;
-      c.stroke();
+      const isSecret = !!r.secret;
 
-      c.fillStyle = active ? '#d8ffe6' : '#85e6a5';
-      c.font = `800 22px ${FONT}`;
+      c.beginPath();
+      c.roundRect(x, tabY, tabW, tabH, 12);
+      c.fillStyle = active
+        ? (isSecret ? secretCol : accent)
+        : hover
+          ? (dark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)')
+          : isSecret
+            ? (dark ? 'rgba(245,158,11,0.14)' : 'rgba(245,158,11,0.12)')
+            : (dark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.04)');
+      c.fill();
+
+      c.fillStyle = active ? '#ffffff' : isSecret ? secretCol : ink;
+      c.font = `700 ${visibleRealms.length > 5 ? 19 : 22}px ${FONT}`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(r.shortLabel, x + tabW / 2, tabY + tabH / 2 + 1);
       this.buttons.push({ id, x, y: tabY, w: tabW, h: tabH });
     });
 
-    // Row 2: Live Telemetry + Insight line
-    c.textAlign = 'left';
+    // Row 2: Single big effortless whisper line (NO formulas, NO paragraphs!)
+    c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillStyle = '#00f0ff';
-    c.font = `700 24px ${FONT}`;
-    c.fillText(state.telemetry || '', padX + 4, 114);
+    c.fillStyle = ink;
+    c.font = `800 30px ${FONT}`;
+    c.fillText(state.headline || '', W / 2, 122);
 
-    c.fillStyle = '#c8ffe0';
-    c.font = `600 25px ${FONT}`;
-    c.fillText(state.insight || '', padX + 4, 156);
-
-    // Row 3: Primary Parameter Slider Bar
+    // Row 3: Tactile Slider
     if (state.slider) {
-      const sy = 198;
+      const sy = 166;
       const sh = 50;
-      c.fillStyle = '#88e8aa';
+      c.fillStyle = muted;
       c.font = `700 22px ${FONT}`;
       c.textAlign = 'left';
       c.fillText(state.slider.label, padX + 4, sy + sh / 2);
 
-      const barX = 290;
-      const barW = W - barX - 180;
-      const barY = sy + 14;
-      const barH = 22;
+      const barX = 270;
+      const barW = W - barX - 210;
+      const barY = sy + 16;
+      const barH = 18;
       this._sliderRect = { x: barX, y: barY, w: barW, h: barH };
 
-      c.fillStyle = 'rgba(0, 40, 18, 0.9)';
+      c.fillStyle = dark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.10)';
       c.beginPath();
-      c.roundRect(barX, barY, barW, barH, 11);
+      c.roundRect(barX, barY, barW, barH, 9);
       c.fill();
-      c.strokeStyle = 'rgba(0, 255, 85, 0.45)';
-      c.lineWidth = 2;
-      c.stroke();
 
       const fillW = Math.max(12, barW * state.slider.value);
       const grad = c.createLinearGradient(barX, 0, barX + barW, 0);
-      grad.addColorStop(0, '#00ff55');
-      grad.addColorStop(0.7, '#00f0ff');
-      grad.addColorStop(1, '#ff1e42');
+      grad.addColorStop(0, '#0284c7');
+      grad.addColorStop(0.65, '#38bdf8');
+      grad.addColorStop(1, '#d97706');
       c.fillStyle = grad;
       c.beginPath();
-      c.roundRect(barX, barY, fillW, barH, 11);
+      c.roundRect(barX, barY, fillW, barH, 9);
       c.fill();
 
-      // Glowing handle knob
       const kx = barX + barW * state.slider.value;
       c.beginPath();
       c.arc(kx, barY + barH / 2, 16, 0, Math.PI * 2);
-      c.fillStyle = '#e8fff0';
+      c.fillStyle = '#ffffff';
       c.fill();
-      c.strokeStyle = '#00ff55';
-      c.lineWidth = 3;
+      c.strokeStyle = accent;
+      c.lineWidth = 3.5;
       c.stroke();
 
-      // Value readout
-      c.fillStyle = '#ffffff';
+      c.fillStyle = ink;
       c.font = `800 24px ${FONT}`;
       c.textAlign = 'right';
       c.fillText(state.slider.readout, W - padX - 4, sy + sh / 2);
     }
 
-    // Row 4: Realm Actions + System Buttons
+    // Row 4: Action Buttons + hidden v3 sigil
     const actions = [
       ...(state.actions || []),
-      { id: 'sys:recenter', label: '正面補正' },
-      { id: 'sys:mute', label: state.muted ? '音 OFF' : '音 ON' },
-      { id: 'sys:hide', label: 'B/Y:隠す' },
+      { id: 'sys:recenter', label: '正面' },
+      { id: 'sys:hide', label: '隠す' },
     ];
-    const ay = 286;
+    const ay = 248;
     const ah = 64;
-    const aw = (W - padX * 2 - gap * (actions.length - 1)) / actions.length;
+    const rightReserve = 82;
+    const aw = (W - padX * 2 - rightReserve - gap * (actions.length - 1)) / actions.length;
     actions.forEach((a, i) => {
       const x = padX + i * (aw + gap);
       const hover = this.hoverId === a.id;
-      const isHot = a.hot;
       c.beginPath();
-      c.roundRect(x, ay, aw, ah, 10);
-      c.fillStyle = isHot
-        ? 'rgba(255, 30, 66, 0.32)'
-        : a.active
-          ? 'rgba(0, 240, 255, 0.25)'
-          : hover
-            ? 'rgba(0, 255, 85, 0.22)'
-            : 'rgba(0, 35, 16, 0.65)';
+      c.roundRect(x, ay, aw, ah, 12);
+      if (a.hot) {
+        c.fillStyle = a.active ? '#dc2626' : (dark ? 'rgba(220,38,38,0.28)' : 'rgba(220,38,38,0.12)');
+      } else if (a.active) {
+        c.fillStyle = dark ? 'rgba(56,189,248,0.25)' : 'rgba(2,132,199,0.14)';
+      } else if (hover) {
+        c.fillStyle = dark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.08)';
+      } else {
+        c.fillStyle = dark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)';
+      }
       c.fill();
-      c.strokeStyle = isHot ? '#ff2a4b' : a.active ? '#00f0ff' : hover ? '#ffffff' : 'rgba(0, 255, 85, 0.42)';
-      c.lineWidth = isHot || a.active ? 2.5 : 1.5;
+      c.strokeStyle = a.hot ? '#dc2626' : a.active ? accent : (dark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.14)');
+      c.lineWidth = a.hot || a.active ? 2.5 : 1.5;
       c.stroke();
 
-      c.fillStyle = isHot ? '#ffd6de' : '#e8fff0';
-      c.font = `800 22px ${FONT}`;
+      c.fillStyle = a.hot && a.active ? '#ffffff' : a.hot ? (dark ? '#fecaca' : '#b91c1c') : ink;
+      c.font = `700 21px ${FONT}`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(a.label, x + aw / 2, ay + ah / 2 + 1);
-      this.buttons.push({ id: a.id, x, y: ay, w: aw, h: ah });
+      this.buttons.push({ id, x, y: ay, w: aw, h: ah });
     });
+
+    const sx = W - padX - 70;
+    c.fillStyle = state.secretUnlocked ? secretCol : muted;
+    c.globalAlpha = state.secretUnlocked ? 0.9 : 0.4;
+    c.font = `700 18px ${MONO}`;
+    c.textAlign = 'center';
+    c.fillText(state.secretUnlocked ? '◆ v3' : 'v3.0', sx + 35, ay + ah / 2);
+    c.globalAlpha = 1;
+    this.buttons.push({ id: 'sys:secret_tap', x: sx, y: ay, w: 70, h: ah });
 
     this.tex.needsUpdate = true;
   }
@@ -290,12 +291,12 @@ export class HoloDock {
     if (!this.mesh.visible) return;
     const key = JSON.stringify([
       state.realmIndex,
-      state.telemetry,
-      state.insight,
+      state.secretUnlocked,
+      state.dark > 0.5,
+      state.headline,
       state.slider?.value?.toFixed(3),
       state.slider?.readout,
       state.actions?.map((a) => `${a.id}:${a.active}:${a.label}`),
-      state.muted,
       this.hoverId,
     ]);
     if (key !== this._lastStateKey) {
