@@ -259,6 +259,9 @@ export class DimensionsRealm {
   }
 
   onAction(id) {
+    if (id === 'sub:vault') { this.setMode('vault'); return; }
+    if (id === 'sub:lifepath') { this.setMode('lifepath'); return; }
+    if (id === 'sub:rope') { this.setMode('rope'); this.targetVal = 0.92; return; }
     if (id === 'act:vault') {
       if (this.mode === 'vault') {
         this.targetVal = this.targetVal > 0.5 ? 0.0 : 1.0;
@@ -277,28 +280,33 @@ export class DimensionsRealm {
   }
 
   getUIState() {
+    const subTabs = [
+      { id: 'sub:vault', label: '① 4次元の密室', active: this.mode === 'vault' },
+      { id: 'sub:lifepath', label: '② 一生が並ぶ道', active: this.mode === 'lifepath' },
+      { id: 'sub:rope', label: '③ 綱の上のアリ', active: this.mode === 'rope' },
+    ];
     if (this.mode === 'vault') {
       const out = this.sliderVal > 0.65;
       return {
         headline: out
           ? '壁を1枚も壊さずに、4番目の方向を通って密室の外へ出た！'
           : '2Dの絵から上に持ち上げるのと同じことが、3Dの密室にも4次元からできる',
+        subTabs,
         slider: { label: '次元をずらす', value: this.targetVal, readout: out ? '密室の外！' : '密室の中' },
         actions: [
-          { id: 'act:vault', label: out ? '🍎 密室の中へもどす' : '🍎 4次元で密室から出す！', hot: true, active: true },
-          { id: 'act:life', label: '⏳ 一生を道として見る' },
-          { id: 'act:rope', label: '🐜 綱の上のアリになる' },
+          { id: 'act:vault', label: out ? '🍎 密室の中へもどす' : '🍎 4次元で密室から出す！', hot: true, active: out },
+          { id: 'act:life', label: '次へ：一生が並ぶ道 ▶' },
         ],
       };
     }
     if (this.mode === 'lifepath') {
       return {
-        headline: '4次元から見れば、「こども時代」も「老後」も今ここに並んで存在している',
+        headline: '4次元から見れば、「こども時代」も「老後」も消えておらず今ここに並んで存在している',
+        subTabs,
         slider: { label: '「今」の場所を歩く', value: this.targetVal, readout: this.targetVal < 0.3 ? '過去側' : this.targetVal > 0.7 ? '未来側' : 'まん中' },
         actions: [
-          { id: 'act:vault', label: '🍎 4次元の密室トリック' },
-          { id: 'act:life', label: '⏳ 一生を道として見る', active: true, hot: true },
-          { id: 'act:rope', label: '🐜 綱の上のアリになる' },
+          { id: 'act:rope', label: '次へ：綱の上のアリ ▶', hot: true, active: false },
+          { id: 'act:vault', label: '◀ 密室トリックへ' },
         ],
       };
     }
@@ -306,12 +314,12 @@ export class DimensionsRealm {
     return {
       headline: antView
         ? 'アリの大きさになると、ただの線に「ぐるっと回る新しい方向」が現れる！'
-        : '遠くからは「前と後ろ」しかない1本の細い綱に見える',
+        : '遠くからは「前と後ろ」しかない1本の細い綱に見える—アリの目線まで拡大してみよう',
+      subTabs,
       slider: { label: '人間 ↔ アリの目', value: this.targetVal, readout: antView ? 'アリの目 (拡大)' : '人間の目' },
       actions: [
-        { id: 'act:vault', label: '🍎 4次元の密室トリック' },
-        { id: 'act:life', label: '⏳ 一生を道として見る' },
-        { id: 'act:rope', label: antView ? '🧍 人間の大きさへ戻る' : '🐜 アリの大きさへ縮小！', hot: true, active: true },
+        { id: 'act:rope', label: antView ? '🧍 人間の大きさへ戻る' : '🐜 アリの大きさへ縮小！', hot: true, active: antView },
+        { id: 'act:vault', label: '最初へ：4次元の密室 ▶' },
       ],
     };
   }

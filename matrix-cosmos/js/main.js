@@ -121,7 +121,7 @@ class ConstructCosmosApp {
     this.audio.chime(this.secretUnlocked ? 784 : 392, this.secretUnlocked);
     this._toast(
       this.secretUnlocked
-        ? '◆ 隠し領域 解放 — S1 ヌース反転 / S2 頭がない'
+        ? '◆ 隠し領域 解放 — S1 ヌース観察子(α・ψ・Ω・Φ) / S2 頭がない(5実験)'
         : '隠し領域を閉じました'
     );
   }
@@ -496,6 +496,28 @@ class ConstructCosmosApp {
       $('slider-readout').textContent = st.slider.readout;
       const sl = $('param-slider');
       if (document.activeElement !== sl) sl.value = String(st.slider.value);
+    }
+
+    const subTabsKey = JSON.stringify(st.subTabs || null);
+    if (forceActions || subTabsKey !== this._lastSubTabsKey) {
+      this._lastSubTabsKey = subTabsKey;
+      const subBox = $('realm-subtabs');
+      if (subBox) {
+        if (st.subTabs && st.subTabs.length) {
+          subBox.classList.remove('hidden');
+          subBox.innerHTML = '';
+          st.subTabs.forEach((t) => {
+            const btn = document.createElement('button');
+            btn.className = 'subtab-btn' + (this.current.secret ? ' secret' : '') + (t.active ? ' active' : '');
+            btn.textContent = t.label;
+            btn.onclick = () => this._handleUIAction(t.id);
+            subBox.appendChild(btn);
+          });
+        } else {
+          subBox.classList.add('hidden');
+          subBox.innerHTML = '';
+        }
+      }
     }
 
     const actionsKey = JSON.stringify(st.actions);

@@ -65,7 +65,7 @@ export class HoloDock {
   constructor(app) {
     this.app = app;
     this.W = 1280;
-    this.H = 340;
+    this.H = 400;
     this.canvas = document.createElement('canvas');
     this.canvas.width = this.W;
     this.canvas.height = this.H;
@@ -75,7 +75,7 @@ export class HoloDock {
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 8;
 
-    this.widthM = 1.12;
+    this.widthM = 1.16;
     this.heightM = (this.widthM * this.H) / this.W;
 
     this.mesh = new THREE.Mesh(
@@ -88,7 +88,7 @@ export class HoloDock {
         side: THREE.DoubleSide,
       })
     );
-    this.mesh.position.set(0, 0.86, -1.04);
+    this.mesh.position.set(0, 0.84, -1.04);
     this.mesh.rotation.x = -0.56;
     this.mesh.renderOrder = 25;
     this.mesh.visible = false;
@@ -139,7 +139,7 @@ export class HoloDock {
     this._sliderRect = null;
     c.clearRect(0, 0, W, H);
 
-    c.fillStyle = dark ? 'rgba(10, 16, 28, 0.88)' : 'rgba(255, 255, 255, 0.9)';
+    c.fillStyle = dark ? 'rgba(10, 16, 28, 0.9)' : 'rgba(255, 255, 255, 0.92)';
     c.beginPath();
     c.roundRect(8, 8, W - 16, H - 16, 26);
     c.fill();
@@ -157,8 +157,8 @@ export class HoloDock {
     const padX = 26;
     const gap = 10;
     const tabW = (W - padX * 2 - gap * (visibleRealms.length - 1)) / visibleRealms.length;
-    const tabY = 22;
-    const tabH = 56;
+    const tabY = 20;
+    const tabH = 52;
     visibleRealms.forEach((r, i) => {
       const x = padX + i * (tabW + gap);
       const id = `realm:${r.globalIdx}`;
@@ -178,31 +178,58 @@ export class HoloDock {
       c.fill();
 
       c.fillStyle = active ? '#ffffff' : isSecret ? secretCol : ink;
-      c.font = `700 ${visibleRealms.length > 5 ? 19 : 22}px ${FONT}`;
+      c.font = `700 ${visibleRealms.length > 5 ? 18 : 21}px ${FONT}`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(r.shortLabel, x + tabW / 2, tabY + tabH / 2 + 1);
+      c.fillText(r.shortLabel, x + tabW / 2, tabY + tabH / 2 + 1, tabW - 12);
       this.buttons.push({ id, x, y: tabY, w: tabW, h: tabH });
     });
 
-    // Row 2: Single big effortless whisper line (NO formulas, NO paragraphs!)
+    // Row 1.5: Optional Sub-Screen Tabs (for finely-divided Noos / Harding / Physics screens)
+    const hasSub = !!(state.subTabs && state.subTabs.length);
+    if (hasSub) {
+      const subY = 82;
+      const subH = 44;
+      const subGap = 8;
+      const subW = (W - padX * 2 - subGap * (state.subTabs.length - 1)) / state.subTabs.length;
+      state.subTabs.forEach((st, i) => {
+        const x = padX + i * (subW + subGap);
+        const hover = this.hoverId === st.id;
+        c.beginPath();
+        c.roundRect(x, subY, subW, subH, 10);
+        c.fillStyle = st.active
+          ? (state.realmIndex >= 5 ? secretCol : (dark ? accent : '#0f172a'))
+          : hover
+            ? (dark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.09)')
+            : (dark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.045)');
+        c.fill();
+        c.fillStyle = st.active ? (dark && state.realmIndex < 5 ? '#020617' : '#ffffff') : ink;
+        c.font = `800 ${state.subTabs.length > 5 ? 16 : 19}px ${FONT}`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(st.label, x + subW / 2, subY + subH / 2 + 1, subW - 10);
+        this.buttons.push({ id: st.id, x, y: subY, w: subW, h: subH });
+      });
+    }
+
+    // Row 2: Single big effortless whisper line
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = ink;
-    c.font = `800 30px ${FONT}`;
-    c.fillText(state.headline || '', W / 2, 122);
+    c.font = `800 28px ${FONT}`;
+    c.fillText(state.headline || '', W / 2, hasSub ? 164 : 138, W - padX * 2);
 
     // Row 3: Tactile Slider
     if (state.slider) {
-      const sy = 166;
+      const sy = hasSub ? 204 : 186;
       const sh = 50;
       c.fillStyle = muted;
       c.font = `700 22px ${FONT}`;
       c.textAlign = 'left';
       c.fillText(state.slider.label, padX + 4, sy + sh / 2);
 
-      const barX = 270;
-      const barW = W - barX - 210;
+      const barX = 280;
+      const barW = W - barX - 220;
       const barY = sy + 16;
       const barH = 18;
       this._sliderRect = { x: barX, y: barY, w: barW, h: barH };
@@ -232,7 +259,7 @@ export class HoloDock {
       c.stroke();
 
       c.fillStyle = ink;
-      c.font = `800 24px ${FONT}`;
+      c.font = `800 23px ${FONT}`;
       c.textAlign = 'right';
       c.fillText(state.slider.readout, W - padX - 4, sy + sh / 2);
     }
@@ -243,8 +270,8 @@ export class HoloDock {
       { id: 'sys:recenter', label: '正面' },
       { id: 'sys:hide', label: '隠す' },
     ];
-    const ay = 248;
-    const ah = 64;
+    const ay = 304;
+    const ah = 68;
     const rightReserve = 82;
     const aw = (W - padX * 2 - rightReserve - gap * (actions.length - 1)) / actions.length;
     actions.forEach((a, i) => {
@@ -267,11 +294,11 @@ export class HoloDock {
       c.stroke();
 
       c.fillStyle = a.hot && a.active ? '#ffffff' : a.hot ? (dark ? '#fecaca' : '#b91c1c') : ink;
-      c.font = `700 21px ${FONT}`;
+      c.font = `700 20px ${FONT}`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(a.label, x + aw / 2, ay + ah / 2 + 1);
-      this.buttons.push({ id, x, y: ay, w: aw, h: ah });
+      c.fillText(a.label, x + aw / 2, ay + ah / 2 + 1, aw - 12);
+      this.buttons.push({ id: a.id, x, y: ay, w: aw, h: ah });
     });
 
     const sx = W - padX - 70;
@@ -296,6 +323,7 @@ export class HoloDock {
       state.headline,
       state.slider?.value?.toFixed(3),
       state.slider?.readout,
+      state.subTabs?.map((t) => `${t.id}:${t.active}`),
       state.actions?.map((a) => `${a.id}:${a.active}:${a.label}`),
       this.hoverId,
     ]);
