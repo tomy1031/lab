@@ -294,9 +294,9 @@ export function createOverlay(ctx, S, ui) {
     <div class="awui-help"><h4>操作ガイド  CONTROLS</h4><ul>
       <li><kbd>W</kbd> 歩く · <kbd>Shift</kbd>+<kbd>W</kbd> 走る · <kbd>A</kbd>/<kbd>D</kbd> 旋回 · マウスで見回す</li>
       <li><kbd>Space</kbd> ジャンプ → 空中で <kbd>Space</kbd> / <kbd>G</kbd> <b>パラセール滑空</b></li>
-      <li>崖の前で <kbd>E</kbd> <b>崖を掴んで登る</b>（<kbd>W/S</kbd> 上下 · <kbd>A/D</kbd> 横 · <kbd>Space</kbd> 跳び登り）</li>
-      <li><kbd>Tab</kbd> / <kbd>I</kbd> <b>アイテムBOX</b>（時間停止して左手・右手装備＆回復）</li>
-      <li><kbd>E</kbd> 話す・記憶に触れる · 左クリック 振る · 右クリック 盾／弓</li>
+      <li>馬のそばで <kbd>E</kbd> <b>騎乗/下馬</b> · <kbd>V</kbd> <b>口笛で馬を呼ぶ</b>（騎乗中 <kbd>Space</kbd>×2 で飛び降り滑空）</li>
+      <li><kbd>Tab</kbd> / <kbd>I</kbd> <b>アイテムBOX</b>（時間停止して<b>フックショット・ブーメラン</b>等を左手/右手装備）</li>
+      <li><kbd>E</kbd> 話す・記憶に触れる・崖を掴む · 左/右クリック 武器・フックショット・ブーメラン・盾/弓</li>
       <li><kbd>M</kbd> 地図 · <kbd>J</kbd> 蒼風の記憶 · <kbd>H</kbd> HUD切替 · <kbd>P</kbd> 一時停止</li>
     </ul></div>
 
@@ -485,20 +485,29 @@ export function createOverlay(ctx, S, ui) {
         set(radarTime, `${icon} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
       }
 
-      // 8. Contextual Prompt (Memory Echo / Climbing / Cliff / Paraglider)
+      // 8. Contextual Prompt (Memory Echo / Horse / Hookshot / Climbing / Cliff / Paraglider)
       ctxT -= dt;
       if (ctxT <= 0) {
         ctxT = 0.15;
         let promptHtml = '';
         if (!ui.menuOpen && !S.memoryBeat) {
+          const hkAim = ctx.items?.hookshot?.aimTarget;
           if (S.nearMemory) {
-            promptHtml = `◆ <kbd>E</kbd> 記憶に触れる — 記憶 ${S.nearMemory.num}「${S.nearMemory.title}」`;
+            promptHtml = `◆ <kbd>E</kbd> 光の記憶に触れる — 記憶 ${S.nearMemory.num}「${S.nearMemory.title}」`;
+          } else if (pl?.riding) {
+            promptHtml = `♞ 騎乗中 · <kbd>W</kbd> 速歩 · <kbd>Shift</kbd>+<kbd>W</kbd> 駆け足 · <kbd>Space</kbd> ジャンプ/滑空 · <kbd>E</kbd> 降りる`;
+          } else if (pl?.hookshotting) {
+            promptHtml = `⊕ フックショット移動中 · <kbd>Space</kbd> で離脱してパラセール`;
           } else if (pl?.climbing) {
             promptHtml = `崖登り中 · <kbd>W/S</kbd> 上下 · <kbd>A/D</kbd> 横移動 · <kbd>Space</kbd> 跳び登り · <kbd>E</kbd> 離す`;
           } else if (pl?.gliding) {
             promptHtml = pl.inUpdraft ? `❖ 上昇気流！ 蒼風のパラセールで上昇中` : `❖ パラセール滑空中 · <kbd>Space</kbd> / <kbd>G</kbd> で閉じる`;
           } else if (pl?.airborne) {
             promptHtml = `❖ <kbd>Space</kbd> 蒼風のパラセールを開く`;
+          } else if (pl?.horse_?.nearHorse?.(3.6)) {
+            promptHtml = `♞ <kbd>E</kbd> 馬に乗る — MOUNT HORSE`;
+          } else if (hkAim && hkAim.kind === 'world') {
+            promptHtml = `⊕ <kbd>左クリック</kbd> / <kbd>F</kbd> フックショットで飛び移る（${Math.round(hkAim.dist)} m）`;
           } else if (pl?.climbing_?.nearCliff?.()) {
             promptHtml = `▲ <kbd>E</kbd> 崖を掴んで登る`;
           }

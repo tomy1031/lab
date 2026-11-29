@@ -1,0 +1,18 @@
+{
+  "engine": "lyria",
+  "format": "mp3-48k-32khz-loudnorm",
+  "tracks": {
+    "meadow": "meadow.mp3",
+    "village": "village.mp3",
+    "ride": "ride.mp3",
+    "memory": "memory.mp3",
+    "combat": "combat.mp3"
+  },
+  "titles": {
+    "meadow": "Stillness Before the Ascent",
+    "village": "First Light on the Thatch",
+    "ride": "Across the High Plateau",
+    "memory": "The Gilded Solstice",
+    "combat": "Guarding the Silver Gate"
+  }
+}

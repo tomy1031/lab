@@ -9,6 +9,7 @@ import { createLocomotion } from './locomotion.js';
 import { createBody } from './body.js';
 import { createGlide } from './glide.js';
 import { createClimb } from './climb.js';
+import { createHorse } from './horse.js';
 import { createGestures } from './gestures.js';
 import { createComfort } from './comfort.js';
 import { createHolsters } from './holsters.js';
@@ -30,6 +31,7 @@ export async function createPlayer(ctx) {
     gait: 'idle',
     moving: false, grounded: true, gliding: false, glideTired: false, glideBlend: 0, ducking: false, armsSpread: false,
     airborne: false, jumping: false, climbing: false, climb: null, noJump: false, mantling: false, climbSpeed: 0,
+    riding: false, hookshotting: false,
     lean: 0,
     headHeight: DEFAULT_STAND_HEIGHT, standHeight: DEFAULT_STAND_HEIGHT, armSpan: DEFAULT_STAND_HEIGHT, armSpanSeen: 0,
     center: new THREE.Vector3(),               // play-space centre (rig-local, floor)
@@ -43,6 +45,7 @@ export async function createPlayer(ctx) {
   const loco = createLocomotion(ctx, P, steps);
   const body = createBody(ctx, P);
   const climb = createClimb(ctx, P, body);
+  const horse = createHorse(ctx, P, body);
   const glide = createGlide(ctx, P);
   const comfort = createComfort(ctx, P);
   const holsters = createHolsters(ctx, P);
@@ -54,7 +57,7 @@ export async function createPlayer(ctx) {
   P.body.hitTest = body.hitTest;
   P.holsters = { slotPos: holsters.slotPos, handIn: holsters.handIn, slotLocal: holsters.slotLocal, contentOf: holsters.contentOf };
   P.steps_ = steps;                     // internals for debugging
-  P.loco = loco; P.bodySim = body; P.grab = grab; P.desktop = desktop; P.comfort = comfort; P.hands = hands; P.climbing_ = climb; P.glide_ = glide;
+  P.loco = loco; P.bodySim = body; P.grab = grab; P.desktop = desktop; P.comfort = comfort; P.hands = hands; P.climbing_ = climb; P.glide_ = glide; P.horse_ = horse;
 
   P.turn = (deg) => loco.turn((deg || 0) * DEG);
   P.recenter = () => {
@@ -64,6 +67,8 @@ export async function createPlayer(ctx) {
   };
 
   P.teleport = (x, z, yawDeg = 0, y) => {
+    if (horse.riding) horse.dismount(false);
+    if (P.hookshotting) ctx.items?.hookshot?.cancel?.(false);
     const rig = ctx.rig;
     const w = ctx.world;
     const yaw = (Number(yawDeg) || 0) * DEG;
@@ -95,7 +100,7 @@ export async function createPlayer(ctx) {
   };
   P.addImpulse = (vx, vz) => body.addImpulse(vx, vz);
   /** jump now → true; false when it can't (in the air it is remembered for 0.1 s, so it fires on landing) */
-  P.jump = () => body.jump();
+  P.jump = () => (horse.riding ? horse.jump() : body.jump());
   P.setEnabled = (b) => { P.enabled = !!b; };
   P.simulateSteps = (spm, seconds) => steps.simulate(spm, seconds);
 
@@ -103,9 +108,10 @@ export async function createPlayer(ctx) {
   P.update = (dt) => {
     // integrate real time (sub-stepped) so speed follows real cadence even at a low frame rate
     const edt = dt > 0 ? Math.max(dt, ctx.clock.real || dt) : 0;
-    // A (right controller) / Space: jump on ground; while airborne toggle the Azure Paraglider (BotW-style!)
-    if (edt > 0 && P.enabled && !P.climbing && input.justPressed('a')) {
-      if (body.canJump()) body.jump();
+    // A (right controller) / Space: jump on horse/ground; while airborne toggle the Azure Paraglider (BotW-style!)
+    if (edt > 0 && P.enabled && !P.climbing && !P.hookshotting && input.justPressed('a')) {
+      if (horse.riding) horse.jump();
+      else if (body.canJump()) body.jump();
       else if (!P.grounded) glide.toggleMidair();
       else body.jump();
     }
@@ -113,6 +119,7 @@ export async function createPlayer(ctx) {
     glide.update(edt);
     loco.update(edt);
     climb.update(edt);                                  // a gripped wall moves the rig (before the body)
+    horse.update(edt);                                  // mounted horse moves the rig & horse together
     if (edt <= 0) body.update(0);
     else { const n = Math.ceil(edt / 0.05 - 1e-6); for (let i = 0; i < n; i++) body.update(edt / n); }
     dt = edt;

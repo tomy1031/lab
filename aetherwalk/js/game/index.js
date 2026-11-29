@@ -258,6 +258,7 @@ export async function createGame(ctx) {
   function ensureStarterKit(equipHands = false) {
     const starter = [
       ['glider', 1], ['sword', 1], ['shield', 1], ['bow', 1], ['arrow', 20],
+      ['boomerang', 1], ['hookshot', 1],
       ['torch', 1], ['flask', 1], ['windfan', 1], ['bomb', 5], ['apple', 5], ['waybell', 1],
     ];
     for (const [id, n] of starter) {

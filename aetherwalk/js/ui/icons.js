@@ -49,6 +49,29 @@ const DRAW = {
     g.beginPath(); g.moveTo(-26, -6); g.lineTo(-10, 32); g.moveTo(26, -6); g.lineTo(10, 32); g.moveTo(-16, 32); g.lineTo(16, 32);
     g.lineWidth = 4; g.strokeStyle = C.gold; g.stroke();
   },
+  boomerang(g) {
+    g.beginPath();
+    g.moveTo(-34, -32);
+    g.quadraticCurveTo(-8, -28, 12, -8);
+    g.quadraticCurveTo(32, 12, 34, 36);
+    g.quadraticCurveTo(16, 36, 2, 18);
+    g.quadraticCurveTo(-12, 0, -34, -14);
+    g.closePath();
+    g.fillStyle = '#4ce8ff'; g.fill();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(14,20,48,0.85)'; g.stroke();
+    circ(g, -2, -4, 7, C.gold);
+  },
+  hookshot(g) {
+    g.save(); g.rotate(-0.65);
+    // chain links
+    g.beginPath(); g.moveTo(0, 46); g.lineTo(0, -14); g.lineWidth = 5; g.strokeStyle = '#9aa8bd'; g.setLineDash([7, 4]); g.stroke(); g.setLineDash([]);
+    // launcher handle
+    poly(g, [-14, 18, 14, 18, 11, 44, -11, 44], '#5d6b80');
+    poly(g, [-10, 22, 10, 22, 8, 30, -8, 30], '#4ce8ff', null);
+    // 3-prong gold claw
+    poly(g, [-24, -10, -14, -30, 0, -48, 14, -30, 24, -10, 12, -16, 0, -24, -12, -16], C.gold);
+    g.restore();
+  },
 };
 
 /** draw item `id` centered at (cx, cy), fitting `size` px */

@@ -5,13 +5,14 @@ import { createSynth, createPannerPool } from './synth.js';
 import { createSfx } from './sfx.js';
 import { createStingers } from './stingers.js';
 import { createAmbience } from './ambience.js';
+import { createMusic } from './music.js';
 
 export async function createAudio(ctx) {
   const nosound = !!(ctx.flags && ctx.flags.nosound) || !!(ctx.params && ctx.params.has && ctx.params.has('nosound'));
   if (nosound) {
     return { nosound: true, muted: true, resume() {}, setMuted() {}, play() {}, update() {} };
   }
-  let ac = null, S = null, buses = null, pool = null, sfx = null, sting = null, amb = null, muted = false;
+  let ac = null, S = null, buses = null, pool = null, sfx = null, sting = null, amb = null, music = null, muted = false;
   const _p = new THREE.Vector3(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion();
   let runFor = 0, runGrace = 0, beatN = 0, combat = false, combatOff = 0, combatT = 0, vistaT = 0, lastVista = null, stepN = 0;
 
@@ -40,6 +41,7 @@ export async function createAudio(ctx) {
     sfx = createSfx(S, buses);
     sting = createStingers(S, buses);
     amb = createAmbience(S, buses, ctx, sfx);
+    music = createMusic(S, buses, ctx);
     applyVolumes();
     return true;
   }
@@ -61,6 +63,7 @@ export async function createAudio(ctx) {
   const A = {
     get context() { return ac; },
     get muted() { return muted; },
+    get music() { return music; },
     resume() {
       if (!init()) return;
       if (ac.state !== 'running') ac.resume().catch(() => {});
@@ -87,6 +90,7 @@ export async function createAudio(ctx) {
       } else if (L.setPosition) { L.setPosition(_p.x, _p.y, _p.z); L.setOrientation(_f.x, _f.y, _f.z, _u.x, _u.y, _u.z); }
     }
     try { amb.update(dt); } catch (e) { /* ignore */ }
+    try { music && music.update(dt); } catch (e) { /* ignore */ }
     const pl = ctx.player;
     // running ≥ 30 s → a quiet beat in step with you (settings.runBeat)
     if (pl && (pl.gait === 'jog' || pl.gait === 'sprint')) { runFor += dt; runGrace = 1.5; }
@@ -115,7 +119,7 @@ export async function createAudio(ctx) {
   // ── events → sounds ──
   const on = (n, f) => ctx.events && ctx.events.on(n, (p) => { if (live()) { try { f(p || {}); } catch (e) { /* ignore */ } } });
   on('settings:change', (p) => { if (/^vol/.test(p.key)) applyVolumes(); });
-  ctx.events?.on?.('pause', () => { if (buses) applyVolumes(); });
+  ctx.events?.on?.('pause', () => { if (buses) applyVolumes(); music?.syncPause?.(); });
   ctx.events?.on?.('xr:start', () => A.resume());
   on('step', (p) => {
     stepN++;
@@ -153,10 +157,16 @@ export async function createAudio(ctx) {
   on('item:consume', (p) => play(p.how === 'drink' || p.itemId === 'flask' ? 'drink' : 'eat'));
   on('item:use', (p) => {
     if (p.action === 'ring') play('waybell');
-    else if (p.action === 'fan') play('fan');
+    else if (p.action === 'fan' || p.action === 'boomerang') play('fan');
+    else if (p.action === 'boomerang_catch') play('holsterIn');
+    else if (p.action === 'hookshot_fire') play('bowRelease');
+    else if (p.action === 'hookshot_latch') play('deflect', { pos: p.pos });
+    else if (p.action === 'hookshot_arrive') play('dodge');
     else if (p.action === 'fuse') play('fireLit');
     else if (p.action === 'pour' || p.action === 'fill') play('drink');
   });
+  on('horse:call', () => play('sting:seed', { gain: 0.7 }));
+  on('horse:mount', () => play('holsterOut'));
   on('item:ignite', () => play('fireLit'));
   on('fire:lit', (p) => play('fireLit', { pos: p.pos }));
   on('fire:catching', (p) => play('catching', { pos: p.pos }));

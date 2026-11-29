@@ -17,6 +17,8 @@ import { createFood } from './food.js';
 import { createFlask } from './flask.js';
 import { createWindfan } from './windfan.js';
 import { createWaybell } from './waybell.js';
+import { createBoomerang } from './boomerang.js';
+import { createHookshot } from './hookshot.js';
 import { createRadiance, RADIANT } from './radiance.js';
 import { PROJECTILE_MAX } from '../core/config.js';
 import { getGems, getSprites } from '../core/gems.js';
@@ -235,7 +237,9 @@ export async function createItems(ctx) {
   const flask = createFlask(ctx, I);
   const fan = createWindfan(ctx, I);
   const bell = createWaybell(ctx, I);
-  I.torch = torch; I.bomb = bomb; I.melee = melee;
+  const boomerang = createBoomerang(ctx, I);
+  const hookshot = createHookshot(ctx, I);
+  I.torch = torch; I.bomb = bomb; I.melee = melee; I.boomerang = boomerang; I.hookshot = hookshot;
   const radiance = createRadiance(ctx, I);         // the enchanted sword's glow (held and in the world)
   I.radiance = radiance;
 
@@ -248,11 +252,14 @@ export async function createItems(ctx) {
     I.fx('shard', inst.pos, { count: 6 });
     despawn(inst);
   }
+  I.collect = collect;
 
   const items = {
     defs,
     handlesXButton: true,          // the X button rings the waybell here (ui checks this flag)
     models,                        // shared item geometries (holster marks reuse them)
+    boomerang,
+    hookshot,
     get radiance() { return I.radiance; },   // the enchanted sword's glow (tests / tuning)
     held,
     pulling,
@@ -429,6 +436,7 @@ export async function createItems(ctx) {
       for (const h of HANDS) if (held[h]) { calls += Math.max(1, held[h].mesh.geometry.groups.length); tris += models.trianglesOf(held[h].id); }
       for (const inst of world) if (RADIANT.has(inst.id) && inst.mesh.visible) { calls += Math.max(1, inst.mesh.geometry.groups.length); tris += models.trianglesOf(inst.id); }
       const extra = melee.drawCalls() + bow.drawCalls() + torch.drawCalls() + proj.drawCalls() + bomb.drawCalls() + radiance.drawCalls()
+        + boomerang.drawCalls() + hookshot.drawCalls()
         + (sprites.count > 0 ? 1 : 0) + (shadows.visible ? 1 : 0) + (gems.count > 0 ? 1 : 0);
       return { drawCalls: calls + extra, triangles: Math.round(tris + sprites.count * 2 + shadows.count * 2 + gems.count * 8), pools: pools.size };
     },
@@ -461,6 +469,8 @@ export async function createItems(ctx) {
         flask.update(dt);
         fan.update(dt);
         bell.update(dt);
+        boomerang.update(dt);
+        hookshot.update(dt);
         proj.update(dt * (ctx.clock.slow ?? 1));           // projectiles follow the slow motion (DESIGN_V2 §4.2)
         // Effortless auto-collect for drops & gatherables (food, ammo, materials, keys); owned gear returns cleanly in 3 s
         const pp = ctx.player?.pos;
