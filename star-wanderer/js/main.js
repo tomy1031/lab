@@ -393,8 +393,8 @@ class App {
     this.hintText = '';
     // VR: a board just above the lantern, turned toward you
     if (this.xrActive) {
-      this.capBoard.caption(text, this.vrHint || '');
-      this.capBoard.mesh.visible = !!(text || this.vrHint);
+      this.capBoard.caption(text, this.vrHint || this.goal || '');
+      this.capBoard.mesh.visible = !!(text || this.vrHint || this.goal);
       if (this.capBoard.mesh.visible) {
         this.lantern.group.getWorldPosition(_v);
         _v.y += 0.3;
@@ -413,6 +413,7 @@ class App {
 
   // ---------- arriving on a planet ----------
   arrived(p, instant = false) {
+    this.goal = '';
     this.save.at = p.id;
     if (p.id !== 'home' || this.save.home > 0) this.saveNow();
     this.audio.setMode(p.id, {});
@@ -766,10 +767,10 @@ class App {
     this.crossOn = false;
     // the status line (PC)
     const st = $('status');
-    const key = Save.STAR_IDS.map((k) => (this.save.lights[k] ? 1 : 0)).join('') + this.save.dust;
+    const key = Save.STAR_IDS.map((k) => (this.save.lights[k] ? 1 : 0)).join('') + this.save.dust + (this.goal || '');
     if (st.dataset.k !== key) {
       st.dataset.k = key;
-      st.innerHTML = Save.STAR_IDS.map((k) => `<i style="background:${this.save.lights[k] ? STAR_INFO[k].color : 'transparent'}" title="${STAR_INFO[k].light}"></i>`).join('') + `<span>星くず ${this.save.dust}</span>`;
+      st.innerHTML = Save.STAR_IDS.map((k) => `<i style="background:${this.save.lights[k] ? STAR_INFO[k].color : 'transparent'}" title="${STAR_INFO[k].light}"></i>`).join('') + `<span>星くず ${this.save.dust}</span>` + (this.goal ? `<b class="goal">${this.goal}</b>` : '');
     }
   }
 

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { starMaterial, MergeBuilder, actor, ready, gradeColor } from './models.js';
 import { Board } from './ui.js';
-import { paint, glowSprite, lightPillar, Motes, burst as burstFx } from './fx.js';
+import { paint, glowSprite, lightPillar, Motes, burst as burstFx, flowerGeometry, cloudTexture, TAU } from './fx.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -141,7 +141,7 @@ export class Planet {
   // world position → planet-local
   toLocal(w, out = new THREE.Vector3()) { return out.copy(w).sub(this.group.position).applyQuaternion(_q.copy(this.group.quaternion).invert()); }
   // tufts of grass all over (one instanced draw); they sway with u.uWind
-  grass(n, colorFn, { height = 0.45, avoid = [], seed = 5, where } = {}) {
+  grass(n, colorFn, opts = {}) {
     const blade = new THREE.BufferGeometry();
     const v = [];
     for (let k = 0; k < 3; k++) {
@@ -149,25 +149,34 @@ export class Planet {
       v.push(-c, 0, -s, c, 0, s, 0, 1, 0, c, 0, s, -c, 0, -s, 0, 1, 0); // both windings, so the normal can stay "up"
     }
     blade.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-    blade.computeVertexNormals();
-    const n2 = blade.attributes.normal;
-    for (let i = 0; i < n2.count; i++) n2.setXYZ(i, 0, 1, 0);
-    const mat = starMaterial({ vertexColors: false, sway: true });
+    blade.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(v.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    const mesh = this.scatter(blade, n, colorFn, { vertexColors: false, ...opts });
+    this.grassMesh = mesh;
+    return mesh;
+  }
+  // little flowers everywhere (instanced, painted petals tinted per instance)
+  flowers(n, colorFn, opts = {}) {
+    const g = paint(flowerGeometry(), (c, i, geo) => (geo.attributes.position.getY(i) > 0.19 ? c.setRGB(1, 1, 1) : c.setRGB(0.32, 0.6, 0.26)));
+    return this.scatter(g, n, colorFn, { vertexColors: true, height: 1, spread: 0.35, ...opts });
+  }
+  // scatter instances of a geometry over the sphere (one draw call); they sway with u.uWind
+  scatter(geo, n, colorFn, { height = 0.45, avoid = [], seed = 5, where, vertexColors = false, spread = 0.8, widen = 1.4 } = {}) {
+    const mat = starMaterial({ vertexColors, sway: true });
     const mu = mat.userData.u;
     for (const k of ['uDesat', 'uDesatTint', 'uRevive', 'uPlanetInv', 'uTime', 'uWind']) mu[k] = this.u[k];
-    const mesh = new THREE.InstancedMesh(blade, mat, n);
+    const mesh = new THREE.InstancedMesh(geo, mat, n);
     let s = seed;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const m = new THREE.Matrix4(), c = new THREE.Color();
     let i = 0;
-    for (let tries = 0; i < n && tries < n * 4; tries++) {
+    for (let tries = 0; i < n && tries < n * 6; tries++) {
       const z = rnd() * 2 - 1, a = rnd() * Math.PI * 2, r = Math.sqrt(1 - z * z);
       const d = new THREE.Vector3(Math.cos(a) * r, z, Math.sin(a) * r);
-      if (where && !where(d)) continue;
+      if (where && !where(d, rnd)) continue;
       if (avoid.some((o) => d.angleTo(o.dir) * this.R < o.r)) continue;
       const q = new THREE.Quaternion().setFromUnitVectors(UP, d).multiply(new THREE.Quaternion().setFromAxisAngle(UP, rnd() * 6.3));
-      const sc = height * (0.6 + rnd() * 0.8);
-      m.compose(d.clone().multiplyScalar(this.R + this.height(d) - 0.03), q, new THREE.Vector3(sc * 1.4, sc, sc * 1.4));
+      const sc = height * (1 - spread / 2 + rnd() * spread);
+      m.compose(d.clone().multiplyScalar(this.R + this.height(d) - 0.03), q, new THREE.Vector3(sc * widen, sc, sc * widen));
       mesh.setMatrixAt(i, m);
       colorFn(c, d, rnd);
       mesh.setColorAt(i, c);
@@ -176,8 +185,40 @@ export class Planet {
     mesh.count = i;
     mesh.frustumCulled = false;
     this.group.add(mesh);
-    this.grassMesh = mesh;
     return mesh;
+  }
+  // a glowing shell of air: a bright rim at the horizon (and around the planet seen from space)
+  atmosphere(color, { height = 7, strength = 1 } = {}) {
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(color) }, uStrength: { value: strength } },
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * position); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform vec3 uColor; uniform float uStrength; varying vec3 vN; varying vec3 vV; void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float a = pow(f, 5.0) * uStrength; gl_FragColor = vec4(uColor * a, a); }',
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+    });
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(this.R + height, 64, 32), m);
+    shell.renderOrder = 2;
+    this.group.add(shell);
+    this.atmo = shell;
+    return shell;
+  }
+  // a sea of soft clouds floating around (and below) the planet
+  cloudSea(n, { inner = 26, outer = 70, colors = ['#ffd2c8', '#ffe8d0', '#e8c8ff'], size = [14, 30], below = 0.35, seed = 9, opacity = 0.75 } = {}) {
+    let s = seed;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const g = new THREE.Group();
+    for (let i = 0; i < n; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture(), color: new THREE.Color(colors[i % colors.length]), transparent: true, opacity: opacity * (0.6 + rnd() * 0.4), depthWrite: false, fog: false }));
+      const z = rnd() * 2 - 1, a = rnd() * TAU, r = Math.sqrt(Math.max(0, 1 - z * z)); void below;
+      const d = new THREE.Vector3(Math.cos(a) * r, z, Math.sin(a) * r);
+      sp.position.copy(d).multiplyScalar(inner + rnd() * (outer - inner));
+      const w = size[0] + rnd() * (size[1] - size[0]);
+      sp.scale.set(w, w * 0.5, 1);
+      sp.renderOrder = -6;
+      g.add(sp);
+    }
+    this.group.add(g);
+    this.clouds = g;
+    return g;
   }
   // ---------- finishing ----------
   async load(names) { await ready(names); }
@@ -276,6 +317,7 @@ export class Planet {
     this.placeObj(motes.points, x, z);
     this.updaters.push((dt) => { motes.update(dt); beam.material.uniforms.uTime.value += dt; });
     this.takeoffBeam = beam;
+    this.takeoffMotes = motes.points;
     return beam;
   }
   dispose() {

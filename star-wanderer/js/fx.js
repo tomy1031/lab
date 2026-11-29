@@ -150,34 +150,41 @@ export function gearGeometry(radius, teeth, thick = 0.02, hole = 0.012) {
   return g;
 }
 
-// ---------- a sprout of 星割りの芽 (purple, thick) ----------
+// ---------- a sprout of 星割りの芽: a curly purple stalk with a glowing bud that breathes ----------
 export function sproutMesh() {
   const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: 0x7a3f9a, emissive: 0x1a0624 });
-  const leafMat = new THREE.MeshLambertMaterial({ color: 0x9b5bc4, emissive: 0x1a0624, side: THREE.DoubleSide });
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.7, 7), mat);
-  stem.position.y = 0.35;
-  g.add(stem);
-  const leaf = new THREE.SphereGeometry(0.12, 8, 5);
-  leaf.scale(1, 0.25, 0.55);
-  for (const s of [-1, 1]) {
+  const mat = new THREE.MeshLambertMaterial({ color: 0x8a45b8, emissive: 0x2a0a40 });
+  const leafMat = new THREE.MeshLambertMaterial({ color: 0xb06ae0, emissive: 0x2a0a40, side: THREE.DoubleSide });
+  const body = new THREE.Group();
+  g.add(body);
+  // a curving stalk (a tube along a little S)
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.05, 0.3, 0), new THREE.Vector3(-0.04, 0.6, 0.02), new THREE.Vector3(0.02, 0.86, 0)]);
+  const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.045, 6, false), mat);
+  body.add(stem);
+  const leaf = new THREE.SphereGeometry(0.15, 8, 5);
+  leaf.scale(1, 0.22, 0.5);
+  for (const [s, y] of [[-1, 0.45], [1, 0.62]]) {
     const l = new THREE.Mesh(leaf, leafMat);
-    l.position.set(s * 0.11, 0.72, 0);
-    l.rotation.z = s * -0.5;
-    g.add(l);
+    l.position.set(s * 0.13, y, 0);
+    l.rotation.z = s * -0.55;
+    body.add(l);
   }
-  const bud = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), leafMat);
-  bud.position.y = 0.78;
-  g.add(bud);
+  const bud = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), new THREE.MeshBasicMaterial({ color: 0xf0b0ff }));
+  bud.position.set(0.02, 0.92, 0);
+  body.add(bud);
+  const aura = glowSprite(0xc070ff, 1.1, 0.8);
+  aura.position.set(0.02, 0.92, 0);
+  body.add(aura);
   // roots that show when pulled
   const roots = new THREE.Group();
-  for (let i = 0; i < 4; i++) {
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.02, 0.3, 5), mat);
-    r.position.set(Math.cos(i * 1.6) * 0.04, -0.13, Math.sin(i * 1.6) * 0.04);
-    r.rotation.set(Math.sin(i) * 0.5, 0, Math.cos(i) * 0.5);
+  for (let i = 0; i < 5; i++) {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.025, 0.32, 5), mat);
+    r.position.set(Math.cos(i * 1.3) * 0.04, -0.14, Math.sin(i * 1.3) * 0.04);
+    r.rotation.set(Math.sin(i) * 0.6, 0, Math.cos(i) * 0.6);
     roots.add(r);
   }
-  g.add(roots);
+  body.add(roots);
+  g.userData = { body, bud, aura };
   return g;
 }
 
@@ -331,4 +338,113 @@ export class Motes {
     }
     p.needsUpdate = true;
   }
+}
+
+// ---------- a soft, puffy cloud texture ----------
+let _cloudTex = null;
+export function cloudTexture() {
+  if (_cloudTex) return _cloudTex;
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const x = c.getContext('2d');
+  let s = 3;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) {
+    const px = 40 + rnd() * 176, py = 52 + rnd() * 40 - (Math.abs(px - 128) / 128) * -10, r = 18 + rnd() * 30;
+    const g = x.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, 'rgba(255,255,255,0.55)');
+    g.addColorStop(0.6, 'rgba(255,255,255,0.25)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g;
+    x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
+  }
+  _cloudTex = new THREE.CanvasTexture(c);
+  _cloudTex.colorSpace = THREE.SRGBColorSpace;
+  return _cloudTex;
+}
+
+// ---------- twinkling points with world-size (fireflies, star dust on the ground, auras) ----------
+// pts: [{ p: Vector3 (parent space), c: Color, s: size (m) }]
+export class Sparkles {
+  constructor(pts, { wobble = 0.15, speed = 1, additive = true } = {}) {
+    const n = pts.length;
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), sz = new Float32Array(n), ph = new Float32Array(n), on = new Float32Array(n).fill(1);
+    pts.forEach((q, i) => { pos.set([q.p.x, q.p.y, q.p.z], i * 3); col.set([q.c.r, q.c.g, q.c.b], i * 3); sz[i] = q.s; ph[i] = Math.random() * 100; });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('size', new THREE.BufferAttribute(sz, 1));
+    g.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
+    g.setAttribute('on', new THREE.BufferAttribute(on, 1));
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { uTex: { value: glowTexture() }, uT: { value: 0 }, uWob: { value: wobble }, uSpeed: { value: speed }, uScale: { value: 500 }, uAlpha: { value: 1 } },
+      vertexShader: `attribute vec3 color; attribute float size, phase, on; uniform float uT, uWob, uSpeed, uScale; varying vec3 vC; varying float vA;
+        void main(){ vC = color; float t = uT * uSpeed + phase;
+          vec3 p = position + vec3(sin(t * 0.7), sin(t * 0.9 + 1.3), cos(t * 0.6)) * uWob;
+          vA = on * (0.55 + 0.45 * sin(t * 2.3));
+          vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+          gl_PointSize = on > 0.0 ? size * uScale / max(0.3, -mv.z) : 0.0; }`,
+      fragmentShader: `uniform sampler2D uTex; uniform float uAlpha; varying vec3 vC; varying float vA; void main(){ vec4 t = texture2D(uTex, gl_PointCoord); gl_FragColor = vec4(vC * 1.5, t.a * vA * uAlpha); }`,
+      transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false,
+    });
+    this.points = new THREE.Points(g, this.mat);
+    this.points.frustumCulled = false;
+    this.n = n;
+  }
+  update(dt) { this.mat.uniforms.uT.value += dt; }
+  hide(i) { const a = this.points.geometry.attributes.on; a.array[i] = 0; a.needsUpdate = true; }
+  pos(i, out = new THREE.Vector3()) { return out.fromBufferAttribute(this.points.geometry.attributes.position, i); }
+  dispose() { this.points.removeFromParent(); this.points.geometry.dispose(); this.mat.dispose(); }
+}
+
+// ---------- a little flower (stem + five petals), painted: petals white, stem green ----------
+export function flowerGeometry() {
+  const parts = [];
+  const stem = new THREE.CylinderGeometry(0.006, 0.008, 0.22, 3, 1, true); stem.translate(0, 0.11, 0); parts.push(stem);
+  for (let i = 0; i < 5; i++) {
+    const pt = new THREE.CircleGeometry(0.035, 3);
+    pt.scale(0.7, 1.2, 1);
+    pt.translate(0, 0.035, 0);
+    pt.rotateX(-Math.PI / 2 + 0.35);
+    pt.rotateY((i / 5) * TAU);
+    pt.translate(0, 0.22, 0);
+    parts.push(pt);
+  }
+  for (const p of parts) { p.deleteAttribute('uv'); if (p.index) { /* keep */ } }
+  const merged = mergeGeoms(parts.map((p) => p.index ? p.toNonIndexed() : p));
+  return merged;
+}
+function mergeGeoms(list) {
+  let n = 0;
+  for (const g of list) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+  let o = 0;
+  for (const g of list) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  return out;
+}
+
+// ---------- a twinkling star with four rays ----------
+let _starTex = null;
+export function starSprite(color, size = 16, opacity = 1) {
+  if (!_starTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 0, 64, 64, 40);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.2, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    for (const [w, h] of [[128, 5], [5, 128]]) {
+      const lg = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      lg.addColorStop(0, 'rgba(255,255,255,0.95)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = lg; x.fillRect(64 - w / 2, 64 - h / 2, w, h);
+    }
+    _starTex = new THREE.CanvasTexture(c);
+    _starTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: _starTex, color: new THREE.Color(color), transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  s.scale.setScalar(size);
+  return s;
 }
