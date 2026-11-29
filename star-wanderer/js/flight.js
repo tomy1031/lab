@@ -373,11 +373,11 @@ export class Flight {
       const age = this.t - c.t0;
       if (age < 0 || age > 9 || this.phase === 'land') { if (c.g.visible && (age > 9 || this.phase === 'land')) { c.g.visible = false; c.tm.uniforms.uA.value = 0; } continue; }
       if (!c.g.visible) {
-        c.g.visible = true; c.x = c.side * 12; c.y = 3;
+        c.g.visible = true; c.x = this.off.x + c.side * 8; c.y = this.off.y + 2;
         if (c === this.comets[0]) app.pou('彗星だ。尾に 入って ごらん。');
         // dense dust inside the tail, laid along where it will be
         const dl = [];
-        for (let k = 0; k < 40; k++) dl.push([this.s + 20 + k * 3.2, c.side * 12, 3]);
+        for (let k = 0; k < 40; k++) dl.push([this.s + 20 + k * 3.2, c.x, c.y]);
         c.dust = this.points(dl, 0.5);
         c.dustBase = dl.map((x) => x.slice());
       }

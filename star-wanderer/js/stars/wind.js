@@ -82,7 +82,7 @@ export async function build(app, opts = {}) {
     clouds.add(c);
   }
   // grass everywhere, swaying when the wind comes back
-  p.grass(2600, (c, d, rnd) => c.setHSL(0.25 + rnd() * 0.06, 0.5, 0.36 + rnd() * 0.14), { height: 0.55, avoid: [{ dir: p.dir(0, -10), r: 3 }, ...MILLS.map(([x, z]) => ({ dir: p.dir(x, z), r: 2.5 }))] });
+  p.grass(2600, (c, d, rnd) => c.setHSL(0.25 + rnd() * 0.06, 0.5, 0.36 + rnd() * 0.14), { height: 0.42, avoid: [{ dir: p.dir(0, -10), r: 3 }, ...MILLS.map(([x, z]) => ({ dir: p.dir(x, z), r: 2.5 }))] });
 
   // 凪: three still, swirling purple-grey mists
   const nagi = mills.map((m) => {

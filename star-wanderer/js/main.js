@@ -422,7 +422,7 @@ class App {
 
   // ---------- the frame ----------
   frame() {
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const dt = Math.min(0.05, this.clock.getDelta()) * (this.timeScale || 1); // timeScale: tests only
     this.t += dt;
     const xr = this.xrActive;
     if (xr) this.readHands(dt);
@@ -692,6 +692,7 @@ class App {
     if (this.flight) return;
     this.hideSigns();
     this.planet.onLeave?.();
+    if (this.lantern.group.parent !== this.body) { this.body.attach(this.lantern.group); this.lantern.group.position.copy(this.lanternHome); this.lantern.group.quaternion.identity(); }
     this.flight = new Flight(this, this.planet, to);
     this.state = 'fly';
     this.audio.setMode('space');

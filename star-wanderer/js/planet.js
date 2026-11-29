@@ -102,7 +102,7 @@ export class Planet {
     if (clip !== 'Idle') a.play(clip);
     this.actors.push(a);
     if (lines) {
-      const npc = { actor: a, x, z, lines, title, talk, i: 0, timer: 0, shown: false, board: new Board(768, 360, 1.2), head: a.height * scale + 0.55 };
+      const npc = { actor: a, x, z, lines, title, talk, i: 0, timer: 0, shown: false, board: new Board(768, 360, 1.45), head: a.height * scale + 0.55 };
       npc.board.mesh.visible = false;
       this.group.add(npc.board.mesh);
       this.npcs.push(npc);
@@ -145,7 +145,7 @@ export class Planet {
     const blade = new THREE.BufferGeometry();
     const v = [];
     for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI, c = Math.cos(a) * 0.09, s = Math.sin(a) * 0.09;
+      const a = (k / 3) * Math.PI, c = Math.cos(a) * 0.06, s = Math.sin(a) * 0.06;
       v.push(-c, 0, -s, c, 0, s, 0, 1, 0, c, 0, s, -c, 0, -s, 0, 1, 0); // both windings, so the normal can stay "up"
     }
     blade.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));

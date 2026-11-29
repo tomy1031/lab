@@ -65,8 +65,8 @@ void main() {
   // nebula band (space)
   if (uNebula > 0.0) {
     float b = exp(-pow(dot(d, normalize(vec3(0.3, 0.8, -0.5))) * 3.0, 2.0));
-    float n = hash(floor(d.xz * 40.0 + d.y * 13.0)) * 0.15;
-    col += uNebula * b * (vec3(0.22, 0.12, 0.32) + n * vec3(0.1, 0.12, 0.2));
+    float n = 0.5 + 0.5 * sin(d.x * 7.0 + sin(d.z * 5.0) * 2.0) * sin(d.y * 6.0 + d.x * 3.0);
+    col += uNebula * b * mix(vec3(0.2, 0.1, 0.3), vec3(0.1, 0.16, 0.32), n);
   }
   // 天環: a broken white ring across the planet's sky
   if (uRing > 0.0) {
