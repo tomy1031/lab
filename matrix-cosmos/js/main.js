@@ -313,16 +313,8 @@ class ConstructCosmosApp {
     if (!this.started || this.xrActive) return;
     if (this.input.mouseJustDown && !this.input.mouseDragging) {
       const r = this.current;
-      if (r.id === 'quantum') {
-        if (this.input.mouseRay.distanceToPoint(new THREE.Vector3(-1.12, 0.4, -1.55)) < 0.7) {
-          r.toggleChests();
-        }
-      } else if (r.id === 'gravity') {
+      if (r.id === 'gravity' && r.launchBoat) {
         r.launchBoat();
-      } else if (r.id === 'strings') {
-        if (this.input.mouseRay.distanceToPoint(new THREE.Vector3(0, 1.45, -1.45)) < 0.55) {
-          r.playSong((r.songIdx + 1) % 4 || 1);
-        }
       }
     }
   }
