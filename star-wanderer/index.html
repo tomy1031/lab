@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ほしわたり — STAR WANDERER</title>
+<meta name="description" content="両腕を 広げて、星から 星へ。歩いて 一周できる 小さな 星を 渡り、灯りを 取り戻す VR の 旅（Meta Quest・PC・スマホ、オフライン対応）。">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1b1238">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ほしわたり">
+<script type="importmap">
+{ "imports": { "three": "./js/vendor/three/build/three.module.js", "three/addons/": "./js/vendor/three/examples/jsm/" } }
+</script>
+<style>
+  :root {
+    --bg: #1b1238; --sheet: rgba(22, 14, 44, 0.86); --ink: #fff6ea; --muted: #c9b9e6; --line: rgba(255, 220, 170, 0.22);
+    --chip: rgba(255, 255, 255, 0.07); --chip-hover: rgba(255, 255, 255, 0.15); --accent: #ffc870; --rose: #ff9fb8;
+    --font: "Noto Sans JP", "Noto Sans CJK JP", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-tap-highlight-color: transparent; }
+  body { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  a { color: var(--accent); }
+
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 70%, #4a2a5e, var(--bg) 70%); z-index: 50; text-align: center; }
+  #loading b { font-size: 34px; letter-spacing: .3em; font-weight: 800; }
+  #loading small { display: block; margin-top: 10px; color: var(--muted); letter-spacing: .1em; }
+  #fade { position: fixed; inset: 0; background: #0a0618; opacity: 0; pointer-events: none; z-index: 9; transition: opacity .4s; }
+
+  #title { position: fixed; top: 0; bottom: 0; left: 0; width: min(540px, 100%); overflow-y: auto; z-index: 10; background: var(--sheet); border-right: 1px solid var(--line);
+    padding: max(22px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 32px max(20px, env(safe-area-inset-left)); backdrop-filter: blur(6px); }
+  .brand small { letter-spacing: .3em; color: var(--muted); font-weight: 700; font-size: 13px; }
+  .brand h1 { margin: 6px 0 0; font-size: clamp(44px, 11vw, 64px); line-height: 1.05; font-weight: 800; letter-spacing: .12em;
+    background: linear-gradient(100deg, #ffe7b8, #ffffff 40%, var(--rose) 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .brand .sub { margin: 8px 0 0; font-weight: 700; color: var(--accent); letter-spacing: .08em; }
+  .lead { margin: 14px 0 0; font-size: 16px; line-height: 1.9; }
+  .play { display: grid; gap: 8px; margin-top: 18px; }
+  .play .vr { font-size: 20px; padding: 16px; background: linear-gradient(90deg, #ffd38a, #ffb0c4); color: #2a1430; border: 0; border-radius: 16px; font-weight: 800; }
+  .play .vr:disabled { background: var(--chip); color: var(--muted); cursor: default; }
+  .play .sec { padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--chip); font-weight: 700; font-size: 16px; }
+  .play .sec:hover { background: var(--chip-hover); }
+  #vr-note { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
+  #progress { display: flex; gap: 8px; align-items: center; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  #progress i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line); display: inline-block; }
+  h2 { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 22px 0 8px; font-weight: 800; }
+  #settings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  #settings label { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); }
+  #settings select, #settings input[type=range] { padding: 7px 8px; border-radius: 9px; border: 1px solid var(--line); background: #2a1c4a; font-size: 14px; }
+  #settings label.tog { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--ink); }
+  table.keys { border-collapse: collapse; font-size: 13px; width: 100%; }
+  table.keys td, table.keys th { border-bottom: 1px solid var(--line); padding: 5px 4px; text-align: left; vertical-align: top; line-height: 1.55; }
+  table.keys th { color: var(--muted); font-weight: 700; white-space: nowrap; }
+  kbd { font-family: inherit; font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--chip); }
+  details { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
+  summary { cursor: pointer; font-weight: 800; color: var(--muted); letter-spacing: .06em; }
+  .small { font-size: 13px; color: var(--muted); line-height: 1.75; }
+  footer { margin-top: 22px; font-size: 12.5px; color: var(--muted); line-height: 1.8; }
+  #offline { display: inline-flex; gap: 6px; align-items: center; }
+  #offline i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  #offline.ok i { background: #8fe0b0; }
+
+  /* playing on a PC / phone */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 8; }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid rgba(255,246,230,.8); box-shadow: 0 0 6px rgba(0,0,0,.5); }
+  #crosshair.on { border-color: var(--accent); width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+  #hold { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; }
+  #caption { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: min(720px, 88vw); padding: 12px 20px; border-radius: 18px;
+    background: rgba(20, 12, 36, .78); font-size: 18px; line-height: 1.6; text-align: center; font-weight: 600; }
+  #caption:empty { display: none; }
+  #caption b { color: var(--accent); }
+  #hint { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); font-size: 14px; padding: 4px 12px; border-radius: 999px; background: rgba(20,12,36,.7); color: var(--accent); white-space: nowrap; }
+  #hint:empty { display: none; }
+  #card { position: absolute; left: 0; right: 0; top: 22%; text-align: center; text-shadow: 0 3px 16px rgba(0,0,0,.7); transition: opacity .6s; opacity: 0; }
+  #card.on { opacity: 1; }
+  #card b { display: block; font-size: clamp(32px, 6vw, 56px); letter-spacing: .14em; font-weight: 800; }
+  #card small { display: block; margin-top: 8px; font-size: 18px; color: #ffe2b0; letter-spacing: .1em; }
+  #status { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); display: flex; gap: 8px; align-items: center; font-size: 14px; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  #status i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid rgba(255,255,255,.4); }
+  #status span { margin-left: 6px; color: var(--muted); }
+
+  #touch { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
+  #stick { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); pointer-events: auto; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255,246,230,.35); }
+  #t-jump { position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); width: 92px; height: 92px; border-radius: 50%; border: 0; background: rgba(255,200,112,.8); color: #2a1430; font-weight: 800; font-size: 18px; pointer-events: auto; }
+  #t-menu { position: absolute; right: max(14px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(20,12,36,.6); font-size: 22px; pointer-events: auto; }
+
+  .sheet { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10,6,24,.55); }
+  .sheet > div { width: min(460px, 92vw); max-height: 88vh; overflow-y: auto; background: var(--sheet); border: 1px solid var(--line); border-radius: 20px; padding: 22px; display: grid; gap: 10px; }
+  .sheet h3 { margin: 0 0 4px; letter-spacing: .1em; }
+  .sheet button { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); font-weight: 700; }
+  .sheet button.primary { background: var(--accent); color: #2a1430; border: 0; }
+  #credit-list { font-size: 12px; line-height: 1.7; color: var(--muted); }
+  #rotate { position: fixed; inset: 0; z-index: 60; display: none; place-items: center; background: var(--bg); font-size: 20px; text-align: center; }
+  @media (orientation: portrait) and (pointer: coarse) { body.playing #rotate { display: grid; } }
+  #toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 30; background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; padding: 10px 16px; display: flex; gap: 10px; align-items: center; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="loading"><div><b>ほしわたり</b><small id="loading-text">星を よういして います…</small></div></div>
+<div id="fade"></div>
+
+<section id="title" class="hidden" aria-label="タイトル">
+  <div class="brand">
+    <small>STAR WANDERER</small>
+    <h1>ほしわたり</h1>
+    <p class="sub">小さな 星と 五つの ともしび</p>
+  </div>
+  <p class="lead">両腕を 広げて、星から 星へ。<br>戦わない、急がない、ひと晩の 旅。</p>
+  <div class="play">
+    <button class="vr" id="btn-vr" disabled>VR で 旅に 出る</button>
+    <p id="vr-note">Meta Quest の ブラウザで 開くと VR で 遊べます。</p>
+    <button class="sec" id="btn-play">PC・スマホで 旅に 出る</button>
+  </div>
+  <div id="progress"></div>
+
+  <h2>設定</h2>
+  <div id="settings">
+    <label>視野しぼり（酔い止め）<select id="set-vignette"><option value="0">なし</option><option value="1">弱</option><option value="2">強</option></select></label>
+    <label>向きを 変える 角度<select id="set-snap"><option value="30">30°</option><option value="45">45°</option></select></label>
+    <label>飛び方（VR）<select id="set-fly"><option value="arms">うで（翼）</option><option value="stick">スティック</option></select></label>
+    <label>音量<input id="set-volume" type="range" min="0" max="1" step="0.05"></label>
+    <label class="tog"><input type="checkbox" id="set-seated"> 座って あそぶ</label>
+  </div>
+
+  <details>
+    <summary>あそびかた</summary>
+    <table class="keys">
+      <tr><th></th><th>Quest</th><th>PC</th></tr>
+      <tr><th>歩く</th><td>左スティック</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>・マウスで 見回す</td></tr>
+      <tr><th>跳ぶ</th><td>A</td><td><kbd>Space</kbd></td></tr>
+      <tr><th>つかむ・触る</th><td>手を 近づけて グリップ</td><td>中央の 印を 合わせて クリック（長押し）</td></tr>
+      <tr><th>話を 進める</th><td>トリガー（4 秒で 自動）</td><td>クリック（4 秒で 自動）</td></tr>
+      <tr><th>飛び立つ</th><td>光の 柱で 行き先を 指して トリガー → 両腕を 横に 広げる（A 長押しでも）</td><td>行き先を クリック → <kbd>Space</kbd> 長押し</td></tr>
+      <tr><th>宇宙を 飛ぶ</th><td>両腕を 翼に。右手を 上げると 左へ、両手を 上げると 上へ</td><td>マウス か <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td></tr>
+      <tr><th>メニュー</th><td>Y</td><td><kbd>Esc</kbd></td></tr>
+    </table>
+    <p class="small">スマホは 横持ちで。左下の スティックで 歩き、右側を ドラッグで 見回し、対象を タップします。</p>
+  </details>
+  <details>
+    <summary>クレジット</summary>
+    <p class="small">3D モデル: <a href="https://polyfork.dev" target="_blank" rel="noopener">Polyfork</a>（CC BY 4.0、星ごとに 色味を 調整）。音は すべて Web Audio で 合成。three.js（MIT）。</p>
+    <button class="sec" id="btn-credits" style="width:100%">モデルの 一覧を 見る</button>
+  </details>
+  <div class="play" style="margin-top:18px"><button class="sec" id="btn-reset">はじめから（記録を 消す）</button></div>
+  <footer><span id="offline"><i></i><span id="offline-text">確認中…</span></span></footer>
+</section>
+
+<div id="hud" class="hidden">
+  <div id="status"></div>
+  <div id="crosshair"></div>
+  <canvas id="hold" width="88" height="88"></canvas>
+  <div id="hint"></div>
+  <div id="card"><b></b><small></small></div>
+  <div id="caption"></div>
+</div>
+<div id="touch" class="hidden">
+  <div id="stick"><i></i></div>
+  <button id="t-jump">跳ぶ</button>
+  <button id="t-menu" aria-label="メニュー">⚙</button>
+</div>
+
+<div id="pause" class="sheet hidden"><div>
+  <h3>ひとやすみ</h3>
+  <button class="primary" id="p-resume">つづける</button>
+  <button id="p-retry">この 星の あそびを もう 一度</button>
+  <button id="p-home">ふたば星へ 帰る</button>
+  <button id="p-title">タイトルへ</button>
+</div></div>
+<div id="credits" class="sheet hidden"><div>
+  <h3>クレジット</h3>
+  <div id="credit-list">読み込み中…</div>
+  <button id="c-close" class="primary">とじる</button>
+</div></div>
+<div id="confirm" class="sheet hidden"><div>
+  <h3>記録を 消して はじめから？</h3>
+  <button class="primary" id="r-yes">消して はじめる</button>
+  <button id="r-no">やめる</button>
+</div></div>
+<div id="rotate">横に して ください</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
