@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { COLORS, CONTROLLER, HANDPOSE, ITEMS } from '../config.js';
 import { ShapeTracker, JOINTS } from './hand-pose.js';
-import { toon, outlineMaterial } from '../gfx/materials.js';
+import { lit, hdr } from '../gfx/materials.js';
 
 const V = () => new THREE.Vector3();
 
@@ -152,32 +152,31 @@ export class HandView {
   constructor(scene, side) {
     this.side = side;
     this.group = new THREE.Group(); scene.add(this.group);
-    this.mat = toon(COLORS.washi);
+    this.mat = lit(COLORS.washi, { roughness: 0.78, emissive: 0x000000 });
     this.glow = 0;
-    const ink = outlineMaterial(0x0a0c10, 0.004);
-    const add = (geo, parent) => { const m = new THREE.Mesh(geo, this.mat); m.add(new THREE.Mesh(geo, ink)); parent.add(m); return m; };
+    const add = (geo, parent) => { const m = new THREE.Mesh(geo, this.mat); parent.add(m); return m; };
     // the modelled hand (controller / PC): palm down (−Y), fingers toward −Z
     this.model = new THREE.Group(); this.group.add(this.model);
-    this.palm = add(new THREE.BoxGeometry(0.075, 0.026, 0.085), this.model);
+    this.palm = add(new THREE.SphereGeometry(1, 20, 14), this.model); this.palm.scale.set(0.04, 0.015, 0.047);
     this.palm.position.set(0, 0, 0.01);
     this.fingers = [];
     const s = side === 'left' ? 1 : -1;   // thumb side
     [-0.027, -0.009, 0.009, 0.026].forEach((x, i) => {
       const root = new THREE.Group(); root.position.set(x * -s, 0, -0.035); this.model.add(root);
       const l1 = [0.042, 0.047, 0.044, 0.036][i];
-      const seg1 = add(new THREE.CapsuleGeometry(0.0085, l1 - 0.017, 3, 6), root); seg1.rotation.x = Math.PI / 2; seg1.position.z = -l1 / 2;
+      const seg1 = add(new THREE.CapsuleGeometry(0.0088, l1 - 0.017, 4, 10), root); seg1.rotation.x = Math.PI / 2; seg1.position.z = -l1 / 2;
       const j2 = new THREE.Group(); j2.position.z = -l1; root.add(j2);
       const l2 = l1 * 0.8;
-      const seg2 = add(new THREE.CapsuleGeometry(0.008, l2 - 0.016, 3, 6), j2); seg2.rotation.x = Math.PI / 2; seg2.position.z = -l2 / 2;
+      const seg2 = add(new THREE.CapsuleGeometry(0.0078, l2 - 0.016, 4, 10), j2); seg2.rotation.x = Math.PI / 2; seg2.position.z = -l2 / 2;
       this.fingers.push({ root, j2 });
     });
     this.thumb = new THREE.Group(); this.thumb.position.set(0.04 * s, -0.005, 0.0); this.model.add(this.thumb);
-    const th = add(new THREE.CapsuleGeometry(0.01, 0.035, 3, 6), this.thumb); th.rotation.x = Math.PI / 2; th.position.z = -0.025;
+    const th = add(new THREE.CapsuleGeometry(0.0105, 0.035, 4, 10), this.thumb); th.rotation.x = Math.PI / 2; th.position.z = -0.025;
     this.thumb.rotation.y = 0.5 * s;
     // the wrist (the beads hang here)
     this.wrist = new THREE.Group(); this.wrist.position.set(0, 0, 0.065); this.model.add(this.wrist);
     // joints (hand tracking)
-    this.joints = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), this.mat, 25);
+    this.joints = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 10), this.mat, 25);
     this.joints.frustumCulled = false; this.joints.visible = false;
     this.group.add(this.joints);
     this.curl = 0; this.pinch = 0;
@@ -187,9 +186,8 @@ export class HandView {
   update(h, dt) {
     const tracked = h.tracked;
     this.group.visible = tracked || h.lost < 0.2;
-    const gold = new THREE.Color(COLORS.gold), base = new THREE.Color(COLORS.washi);
     this.glow = Math.max(0, this.glow - dt * 8);
-    this.mat.color.copy(base).lerp(gold, this.glow);
+    this.mat.emissive.copy(hdr(COLORS.gold, 1.2 * this.glow));
     if (h.source === 'hand' && h.joints) {
       this.model.visible = false; this.joints.visible = true;
       this.group.position.set(0, 0, 0); this.group.quaternion.identity();

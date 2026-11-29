@@ -1,15 +1,20 @@
 // js/config.js — every number of docs/DESIGN.md in one place (tune on the headset), plus the URL switches.
 // Pure data: no three.js, so the node tests can import it.
 
+// docs/LOOK.md: three hues and neutrals. Saturation belongs to 朱 (danger) and 金 (it worked) only.
 export const COLORS = {
-  ai: 0x0e1420,       // 藍墨 the space
-  floor: 0x161a22,    // 濡羽 floor boards
-  washi: 0xf3e6c8,    // 和紙灯 paper light, the player's hands
-  koku: 0x1c1b1a,     // 黒陶 the vessels
-  kokuRim: 0x5a554e,
-  gold: 0xe8b84a,     // 金 "it worked"
-  shu: 0xd8442a,      // 朱 "danger" (attack lines only)
-  geppaku: 0x9fb4c8,  // 月白 the cold of stillness
+  ai: 0x070b16,        // 藍 the air, shadows, fog
+  aiLight: 0x7f9fe0,   // 藍 moonlight (time stopped)
+  dawn: 0xffd4a8,      // 曙 the dawn light (a warm white, never orange: it must not compete with gold)
+  shoji: 0xffe3c2,     // the glowing paper
+  floor: 0x14161b,     // 濡羽 floor boards
+  wood: 0x2a2019,      // dark wood
+  washi: 0xe8dccb,     // the player's hands (a warm, low-saturation white)
+  koku: 0x1a1817,      // 黒楽 the vessels (dark, but a real glaze: its sheen shows the light)
+  gold: 0xffb627,      // 金 glow
+  goldMetal: 0xe6a73a, // 金 metal
+  shu: 0xff3a1c,       // 朱 danger only
+  geppaku: 0x9fb4c8,   // 月白
 };
 
 export const TIME = {

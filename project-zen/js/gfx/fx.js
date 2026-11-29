@@ -5,7 +5,7 @@ import { COLORS } from '../config.js';
 import { radialTexture, ensoTexture } from './textures.js';
 import { shared } from './materials.js';
 
-const GOLD = new THREE.Color(COLORS.gold);
+const GOLD = new THREE.Color(COLORS.gold);   // drawn without tone mapping: the purest gold on screen
 
 // ---------- sparks: a fixed pool, moving in game time ----------
 export class Sparks {
@@ -17,7 +17,7 @@ export class Sparks {
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
     this.geo = geo;
-    this.points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.022, map: radialTexture(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.022, map: radialTexture(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     this.points.frustumCulled = false;
     scene.add(this.points);
     for (let i = 0; i < max; i++) this.pos[i * 3 + 1] = -99;
@@ -57,9 +57,14 @@ const UP = new THREE.Vector3(0, 1, 0);
 export class BrushLine {
   constructor(scene, color = COLORS.shu, segs = 16, radius = 0.006) {
     this.segs = segs;
-    this.mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
-    this.mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(radius, radius, 1, 6, 1, true), this.mat, segs);
+    this.mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false, fog: false, toneMapped: false });
+    this.mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(radius, radius, 1, 8, 1, true), this.mat, segs);
     this.mesh.frustumCulled = false; this.mesh.count = 0;
+    // the halo: 4× wider, faint, additive — the line glows against the dark
+    this.haloMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    this.halo = new THREE.InstancedMesh(new THREE.CylinderGeometry(radius * 4, radius * 4, 1, 8, 1, true), this.haloMat, segs);
+    this.halo.frustumCulled = false; this.halo.count = 0;
+    this.mesh.add(this.halo);
     this.radius = radius;
     scene.add(this.mesh);
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._p = new THREE.Vector3(); this._d = new THREE.Vector3();
@@ -80,27 +85,27 @@ export class BrushLine {
       const w = 1.4 - 0.9 * (i / Math.max(1, n));     // brush: thick at the start, thin at the tip
       this._s.set(w, L, w);
       this._m.compose(this._p, this._q, this._s);
-      this.mesh.setMatrixAt(count++, this._m);
+      this.mesh.setMatrixAt(count, this._m); this.halo.setMatrixAt(count, this._m); count++;
     }
-    this.mesh.count = count;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mat.opacity = opacity;
+    this.mesh.count = count; this.halo.count = count;
+    this.mesh.instanceMatrix.needsUpdate = true; this.halo.instanceMatrix.needsUpdate = true;
+    this.mat.opacity = opacity; this.haloMat.opacity = 0.2 * opacity;
     this.mesh.visible = count > 0;
   }
   hide() { this.mesh.count = 0; this.mesh.visible = false; }
-  dispose(scene) { scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mat.dispose(); }
+  dispose(scene) { scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mat.dispose(); this.halo.geometry.dispose(); this.haloMat.dispose(); }
 }
 
 // ---------- 円相: the enemy's posture as a brush ring on the floor; the gap grows as posture drops ----------
 const ensoTex = () => (ensoTex.t ||= ensoTexture());
 export function makeEnso() {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: ensoTex() }, uFrac: { value: 1 }, uColor: { value: new THREE.Color(COLORS.washi) }, uGlow: { value: 0 }, uGold: { value: GOLD } },
+    uniforms: { map: { value: ensoTex() }, uFrac: { value: 1 }, uColor: { value: new THREE.Color(0x8c8272) }, uGlow: { value: 0 }, uGold: { value: GOLD } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform sampler2D map; uniform float uFrac; uniform vec3 uColor; uniform float uGlow; uniform vec3 uGold; varying vec2 vUv;
       void main(){ vec2 p = vUv - 0.5; float a = atan(p.x, p.y) / 6.28318 + 0.5; vec4 t = texture2D(map, vUv);
-        float on = step(a, uFrac); float alpha = t.a * mix(on, 1.0, uGlow) * 0.75;
-        if (alpha < 0.01) discard; gl_FragColor = vec4(mix(uColor * 0.8, uGold * 1.4, uGlow), alpha); }`,
+        float on = step(a, uFrac); float alpha = t.a * mix(on, 1.0, uGlow) * mix(0.45, 0.9, uGlow);
+        if (alpha < 0.01) discard; gl_FragColor = vec4(mix(uColor, uGold, uGlow), alpha); }`,
     transparent: true, depthWrite: false,
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), mat);
@@ -110,7 +115,7 @@ export function makeEnso() {
 
 // ---------- brush trails behind fast hands ----------
 export class Trail {
-  constructor(scene, color = COLORS.washi, n = 24) {
+  constructor(scene, color = COLORS.dawn, n = 24) {
     this.n = n; this.pts = []; this.dirs = [];
     this.geo = new THREE.BufferGeometry();
     this.pos = new Float32Array(n * 2 * 3); this.alpha = new Float32Array(n * 2);
@@ -122,7 +127,7 @@ export class Trail {
     this.mat = new THREE.ShaderMaterial({
       uniforms: { uColor: { value: new THREE.Color(color) } },
       vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 uColor; varying float vA; void main(){ if (vA < 0.01) discard; gl_FragColor = vec4(uColor, vA * 0.55); }',
+      fragmentShader: 'uniform vec3 uColor; varying float vA; void main(){ if (vA < 0.01) discard; gl_FragColor = vec4(uColor, vA * 0.22); }',
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
     });
     this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false;
@@ -157,7 +162,7 @@ export class Trail {
 // ---------- the vignette shell on the camera: cold edge when still, ink when broken, a red pulse when hurt ----------
 export function makeVignette() {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uStill: shared.uStill, uInk: { value: 0 }, uHurt: { value: 0 }, uClock: shared.uClock, uShu: { value: new THREE.Color(COLORS.shu) }, uAi: { value: new THREE.Color(0x05070c) } },
+    uniforms: { uStill: shared.uStill, uInk: { value: 0 }, uHurt: { value: 0 }, uClock: shared.uClock, uShu: { value: new THREE.Color(COLORS.shu) }, uAi: { value: new THREE.Color(0x010207) } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform float uStill; uniform float uInk; uniform float uHurt; uniform float uClock; uniform vec3 uShu; uniform vec3 uAi; varying vec3 vDir;
       float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
@@ -165,7 +170,7 @@ export function makeVignette() {
       void main(){
         float c = clamp(-vDir.z, 0.0, 1.0);           // 1 straight ahead, 0 at 90°
         float edge = smoothstep(0.92, 0.45, c);
-        float a = edge * mix(0.15, 0.45, uStill);
+        float a = edge * mix(0.22, 0.62, uStill);
         vec3 col = uAi;
         float ang = atan(vDir.y, vDir.x);
         float ink = smoothstep(0.95 - 0.55 * uInk, 0.5 - 0.3 * uInk, c + 0.12 * (n2(vec2(ang * 3.0, uClock * 0.2)) - 0.5)) * uInk;
@@ -187,7 +192,7 @@ export class Rings {
   constructor(scene, max = 8) {
     this.items = [];
     for (let i = 0; i < max; i++) {
-      const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32), new THREE.MeshBasicMaterial({ color: COLORS.gold, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
       m.visible = false; scene.add(m); this.items.push({ m, t: 0, life: 0 });
     }
     this.next = 0;
