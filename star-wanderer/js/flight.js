@@ -306,6 +306,8 @@ export class Flight {
     for (const p of [this.dust, this.birdDust, ...(this.rivers || []), ...this.comets.map((c) => c.dust)]) if (p) p.points.material.uniforms.uT.value = t;
     this.updateComets(dt, ctx, P);
     this.updateDecor(dt, ctx, P, body);
+    // the meadow of the planet you left is too small to see after a few seconds: stop drawing it
+    if (this.from && this.s > 40 && !this.hidMeadow) { this.hidMeadow = true; this.from.group.traverse((o) => { if (o.isInstancedMesh) o.visible = false; }); }
     // let go of the planet you left once it is far behind
     if (this.from && this.dest && this.s > 300) { this.from.dispose(); this.from = null; }
     // the name of where you're going

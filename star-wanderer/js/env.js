@@ -12,7 +12,7 @@ export function envState(o = {}) {
   return {
     top: C(o.top ?? '#0a0d26'), horizon: C(o.horizon ?? '#26204a'), bottom: C(o.bottom ?? '#05060f'),
     sunDir: (o.sunDir ?? V(0.3, 0.4, -1)).clone().normalize(), sunColor: C(o.sunColor ?? '#ffffff'), sunSize: o.sunSize ?? 0,
-    ring: o.ring ?? 0, ringGlow: o.ringGlow ?? 0, nebula: o.nebula ?? 0,
+    ring: o.ring ?? 0, ringGlow: o.ringGlow ?? 0, nebula: o.nebula ?? 0, glow: o.glow ?? 0.25,
     hemiSky: C(o.hemiSky ?? '#8899cc'), hemiGround: C(o.hemiGround ?? '#332a40'), hemi: o.hemi ?? 0.9,
     light: C(o.light ?? '#ffffff'), lightInt: o.lightInt ?? 1.2, lightDir: (o.lightDir ?? o.sunDir ?? V(0.3, 0.6, -0.5)).clone().normalize(),
     fog: C(o.fog ?? '#000000'), fogDensity: o.fogDensity ?? 0,
@@ -49,7 +49,7 @@ void main() {
 const frag = `
 uniform vec3 uTop, uHorizon, uBottom, uSunColor;
 uniform vec3 uSunDir;      // world space
-uniform float uSunSize, uRing, uRingGlow, uNebula, uTime;
+uniform float uSunSize, uRing, uRingGlow, uNebula, uTime, uGlow;
 uniform mat3 uPlanetRot;   // world -> planet
 varying vec3 vDir;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -60,7 +60,7 @@ void main() {
   col = mix(col, uTop, smoothstep(0.0, 0.75, y + 0.04));
   // sun: a soft disc and a wide glow toward it
   float s = max(dot(d, uSunDir), 0.0);
-  col += uSunColor * (pow(s, 8.0) * 0.25 + pow(s, 64.0) * 0.4) * step(0.001, uSunSize);
+  col += uSunColor * (pow(s, 4.0) * uGlow * 0.5 + pow(s, 12.0) * uGlow + pow(s, 64.0) * 0.4) * step(0.001, uSunSize);
   col = mix(col, uSunColor * 1.25, smoothstep(cos(uSunSize * 0.75), cos(uSunSize * 0.55), s) * step(0.001, uSunSize));
   // nebula band (space)
   if (uNebula > 0.0) {
@@ -89,7 +89,7 @@ export class Sky {
     this.u = {
       uTop: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uBottom: { value: new THREE.Color() },
       uSunColor: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunSize: { value: 0 },
-      uRing: { value: 0 }, uRingGlow: { value: 0 }, uNebula: { value: 0 }, uTime: { value: 0 }, uPlanetRot: { value: new THREE.Matrix3() },
+      uRing: { value: 0 }, uRingGlow: { value: 0 }, uNebula: { value: 0 }, uGlow: { value: 0.25 }, uTime: { value: 0 }, uPlanetRot: { value: new THREE.Matrix3() },
     };
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: vert, fragmentShader: frag, side: THREE.BackSide, depthWrite: false, fog: false }));
     this.dome.renderOrder = -10;
@@ -112,7 +112,7 @@ export class Sky {
     u.uTop.value.copy(env.top); u.uHorizon.value.copy(env.horizon); u.uBottom.value.copy(env.bottom);
     u.uSunColor.value.copy(env.sunColor); u.uSunSize.value = env.sunSize;
     u.uSunDir.value.copy(env.sunDir).applyQuaternion(q);
-    u.uRing.value = env.ring; u.uRingGlow.value = env.ringGlow; u.uNebula.value = env.nebula;
+    u.uRing.value = env.ring; u.uRingGlow.value = env.ringGlow; u.uNebula.value = env.nebula; u.uGlow.value = env.glow;
     u.uPlanetRot.value.setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(q.clone().invert()));
     this.dome.position.copy(camPos);
     this.space.position.copy(camPos);

@@ -4,22 +4,25 @@ import * as THREE from 'three';
 import { Planet, grabTrack, pcHold, pcClick, noise3 } from '../planet.js';
 import { envState } from '../env.js';
 import { starPoints } from '../env.js';
-import { paint, glowSprite, sproutMesh, glassDome, NightFlower, volcanoGeometry, Motes, TAU, gearGeometry } from '../fx.js';
+import { paint, glowSprite, starSprite, sproutMesh, glassDome, NightFlower, volcanoGeometry, Motes, Sparkles, TAU } from '../fx.js';
 import { STAR_INFO } from './index.js';
 import * as Save from '../save.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
+// golden hour: a deep violet zenith, a peach horizon, a pink haze below; the low sun lights the grass gold
 const DUSK = envState({
-  top: '#352a6e', horizon: '#ff9ea6', bottom: '#2a1a40', sunDir: V(0.9, 0.07, 0.35), sunColor: '#ffb070', sunSize: 0.06,
-  hemiSky: '#ffc4cc', hemiGround: '#4a3a5a', hemi: 1.0, light: '#ffc890', lightInt: 1.5, fog: '#ffb0b0', fogDensity: 0,
+  top: '#25236e', horizon: '#ffc48e', bottom: '#ff9fbd', sunDir: V(0.9, 0.09, 0.35), sunColor: '#ffd290', sunSize: 0.08, glow: 1.0,
+  hemiSky: '#d8caff', hemiGround: '#6f9a5a', hemi: 1.3, light: '#ffd6a6', lightInt: 1.7, lightDir: V(0.75, 0.5, 0.3), fog: '#ffc6c4', fogDensity: 0.008,
 });
 const NIGHT = envState({
-  top: '#050a26', horizon: '#1d2458', bottom: '#05060f', sunDir: V(0.9, 0.07, 0.35), sunColor: '#8090ff', sunSize: 0,
-  hemiSky: '#8a9ae0', hemiGround: '#2a2448', hemi: 0.85, light: '#c0ccff', lightInt: 0.7, lightDir: V(-0.3, 0.8, 0.4), fog: '#0a0c24', fogDensity: 0,
+  top: '#081040', horizon: '#2a3a80', bottom: '#161c48', sunDir: V(0.9, 0.09, 0.35), sunColor: '#8090ff', sunSize: 0, glow: 0,
+  hemiSky: '#9aa8f0', hemiGround: '#2a3a40', hemi: 1.0, light: '#c8d4ff', lightInt: 0.9, lightDir: V(-0.3, 0.8, 0.4), fog: '#101638', fogDensity: 0.006,
 });
 
 const SPROUTS = [[3.6, -1.2], [7.5, 6], [2, 14.5], [-7, 11.5], [-5.2, 3.8]];
 const ROCK = 3; // the sprout on top of the rock
+const SHY = 2;  // the shy sprout: runs away twice when it hears you walk up
+const SHY_HOPS = [[-1.5, 17.5], [5.5, 12.5]];
 
 const LINES_START = ['やあ、星渡り。やっと 火が ついたよ。ぼくは ぽう。', '見て。この星の 芽が、また 大きく なってる。根が 星を 割る まえに、抜いて しまおう。', 'つかんで、まっすぐ 上へ。そう、すぽん。'];
 const LINES_DONE = ['きれいに なったね。……でも、花は まだ つぼみの まま。', '空の 星が 暗いんだ。消えたんじゃ ない。みんな、困って 灯りを 出せずに いる。', '火山の 風に 乗って、たずねて みよう。腕を、翼みたいに 広げて。'];
@@ -28,9 +31,13 @@ export async function build(app, opts = {}) {
   const save = app.save;
   const p = new Planet(app, { id: 'home', ...STAR_INFO.home, walk: 1.5, grade: { hue: 0.95, pull: 0.12, sat: 1.05, light: 1.02, tint: new THREE.Color('#ffb0a0'), tintAmt: 0.08 } });
   p.hillAmp = 0.22;
+  // a winding sandy path round the planet: from the house, past where you land, to the volcano and on round the back
+  const pathAt = (d) => Math.abs(d.x + 0.07 * Math.sin(Math.atan2(d.y, d.z) * 3)) < 0.055;
   p.groundColor = (c, d) => {
-    const n = noise3(d.x * 6, d.y * 6, d.z * 6);
-    c.setHSL(0.24 + n * 0.06, 0.52, 0.34 + n * 0.12);
+    const n = noise3(d.x * 6, d.y * 6, d.z * 6), m = noise3(d.x * 17 + 4, d.y * 17, d.z * 17);
+    c.setHSL(0.26 + n * 0.06, 0.55, 0.4 + n * 0.12 + m * 0.05);
+    const pd = Math.abs(d.x + 0.07 * Math.sin(Math.atan2(d.y, d.z) * 3));
+    if (pd < 0.07) c.lerp(new THREE.Color('#e2c38e'), (1 - pd / 0.07) * 0.85);
   };
   const all = Save.lightCount(save) === 4;
   const ending = opts.ending || (all && save.home === 1 && !opts.retry);
@@ -43,8 +50,8 @@ export async function build(app, opts = {}) {
   const [rx, rz] = SPROUTS[ROCK];
   p.bumps.push({ dir: p.dir(rx, rz), r: 1.15, h: 1.0, flat: true });
 
-  await p.load(['hut', 'chair', 'watering_can', 'well', 'lantern_post', 'picket_fence', 'pine', 'rock_a', 'rock_b', 'boulder', 'wildflower', 'daisy', 'windmill', 'lotus', 'brass_lamp']);
-  p.buildGround(36);
+  await p.load(['hut', 'chair', 'watering_can', 'well', 'lantern_post', 'picket_fence', 'pine', 'rock_a', 'rock_b', 'boulder', 'wildflower', 'windmill', 'lotus', 'brass_lamp']);
+  p.buildGround(48);
   p.add('hut', 0, -3.3, 0, 1.9, { collide: 1.3 });
   p.add('picket_fence', -2.7, -4.0, 0.3, 0.55);
   p.add('picket_fence', 2.7, -4.0, -0.3, 0.55);
@@ -57,28 +64,61 @@ export async function build(app, opts = {}) {
   p.add('rock_a', 10, -10, 0.4, 1.3, { collide: 0.6 });
   p.add('boulder', rx, rz, 0.4, 1.45);
   const postKept = p.add('lantern_post', 1.05, -1.7, -0.6, 0.72, { keep: ['lantern'], collide: 0.25 });
-  // flowers here and there
-  let s = 7;
-  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 26; i++) {
-    const a = rnd() * TAU, d = 2 + rnd() * 24;
-    const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (Math.hypot(x, z + 3) < 2.4 || Math.hypot(x - rx, z - rz) < 1.6) continue;
-    const daisy = rnd() > 0.75;
-    p.add(daisy ? 'daisy' : 'wildflower', x, z, rnd() * TAU, daisy ? 0.05 + rnd() * 0.03 : 1.2 + rnd() * 0.8);
+  // a few tall wildflowers by the house
+  for (const [x, z, sc] of [[-1.6, -4.4, 1.6], [1.7, -4.5, 1.4], [-3.8, -2.6, 1.8], [3.3, -2.9, 1.5], [-4.2, 3.2, 1.7]]) p.add('wildflower', x, z, x * 3, sc);
+  // the meadow: swaying grass and little flowers everywhere (two instanced draws), off the path and the house
+  const avoid = [{ dir: p.dir(0, -3.3), r: 1.6 }, { dir: p.dir(0.5, 6.2), r: 1.1 }, { dir: p.dir(rx, rz), r: 1.3 }, { dir: p.dir(-1.3, -1.9), r: 0.5 }];
+  p.grass(2400, (c, d, r) => c.setHSL(0.25 + r() * 0.07, 0.55 + r() * 0.15, 0.36 + r() * 0.18), { height: 0.24, widen: 2.4, avoid, where: (d) => !pathAt(d) });
+  const petals = ['#ffffff', '#ffe36e', '#ffb6d0', '#c9b4ff', '#ffd0a0', '#9ad8ff'];
+  p.flowers(520, (c, d, r) => c.set(petals[Math.floor(r() * petals.length)]), { height: 1.1, avoid, where: (d, r) => !pathAt(d) && noise3(d.x * 5 + 9, d.y * 5, d.z * 5) > 0.42 });
+  p.u.uWind.value = 0.35;
+  // the air glows at the horizon; soft clouds float all around; a ringed planet and a pale moon hang in the sky
+  p.atmosphere('#ffc0d0', { height: 3.5, strength: 0.75 });
+  p.cloudSea(48, { inner: 30, outer: 80, colors: ['#ffc9c2', '#ffe2c6', '#e6c8ff', '#ffd4e8'], size: [16, 34], opacity: night ? 0.25 : 0.8 });
+  {
+    const pl = new THREE.Mesh(new THREE.SphereGeometry(26, 40, 24), new THREE.MeshLambertMaterial({ color: 0xb7c8ff, emissive: 0x1a1838, fog: false }));
+    pl.position.copy(V(-0.7, 0.55, -0.6)).multiplyScalar(380); pl.scale.setScalar(0.8);
+    const ringTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 4; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 256, 0); g.addColorStop(0, 'rgba(255,220,240,0)'); g.addColorStop(0.3, 'rgba(255,214,236,0.7)'); g.addColorStop(0.55, 'rgba(210,200,255,0.25)'); g.addColorStop(0.75, 'rgba(255,236,214,0.6)'); g.addColorStop(1, 'rgba(255,240,220,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 4); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const rg = new THREE.RingGeometry(44, 78, 64, 1);
+    const uv = rg.attributes.uv, pos = rg.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (Math.hypot(pos.getX(i), pos.getY(i)) - 44) / 34, 0.5);
+    const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+    ring.rotation.set(1.25, 0.3, 0.2);
+    pl.add(ring);
+    p.group.add(pl);
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshLambertMaterial({ color: 0xfff0dc, emissive: 0x2a2018, fog: false }));
+    moon.position.copy(V(-0.45, 0.6, 0.65)).multiplyScalar(300);
+    p.group.add(moon);
+  }
+  // fireflies drifting over the meadow
+  {
+    const pts = [];
+    let fs = 17;
+    const fr = () => ((fs = (fs * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 80; i++) {
+      const z = fr() * 2 - 1, a = fr() * TAU, r = Math.sqrt(1 - z * z);
+      const d = new THREE.Vector3(Math.cos(a) * r, z, Math.sin(a) * r);
+      pts.push({ p: d.multiplyScalar(p.R + p.height(d) + 0.4 + fr() * 1.8), c: new THREE.Color().setHSL(0.13 + fr() * 0.06, 0.9, 0.7), s: 0.05 + fr() * 0.04 });
+    }
+    const ff = new Sparkles(pts, { wobble: 0.45, speed: 0.6 });
+    p.group.add(ff.points);
+    p.updaters.push((dt) => ff.update(dt));
   }
   // the volcano (takeoff)
   const vx = 0.5, vz = 6.2;
   const vg = paint(volcanoGeometry(), (c, i, g) => { const y = g.attributes.position.getY(i); c.setHSL(0.04, 0.35, 0.22 + y * 0.3); }, { glow: '#000' });
   p.builder.addGeometry(vg.clone(), p.frame(vx, vz, 0, 1.2));
   p.colliders.push({ dir: p.dir(vx, vz), r: 0.5 });
-  const crater = glowSprite(0xff8a40, 0.9, 0.8);
+  const crater = glowSprite(0xff9a40, 1.4, 0.9);
   p.placeObj(crater, vx, vz, 0, 1, 0.62);
   const steam = new Motes(26, 0xffe8d8, { spread: 0.25, height: 2.2, speed: 0.5, size: 0.2, additive: false, opacity: 0.35 });
   p.placeObj(steam.points, vx, vz, 0, 1, 0.55);
   p.updaters.push((dt) => { steam.update(dt); crater.material.opacity = 0.7 + Math.sin(p.t * 3) * 0.15; });
   p.takeoff(vx, vz, 0xffc8a0, 1.4);
   p.canTakeoff = () => save.home >= 1 && !p.ending;
+  // the updraft only shows once the journey can begin
+  p.takeoffBeam.visible = p.takeoffMotes.visible = save.home >= 1;
+  p.u.uLamps.value[0] = night ? 1 : 0.75; // the house's windows are lit at dusk
 
   // the glass dome and the flower
   const dx = -1.3, dz = -1.9;
@@ -135,6 +175,9 @@ export async function build(app, opts = {}) {
     holder.add(app.lantern.group);
     app.lantern.group.position.set(0, 0.05, 0);
     p.lanternOnPost = true;
+    const beacon = glowSprite(0xffd890, 0.7, 0.6);
+    holder.add(beacon);
+    p.updaters.push(() => { beacon.visible = !!p.lanternOnPost; beacon.material.opacity = 0.35 + Math.sin(p.t * 3) * 0.25; });
   }
 
   // the five sprouts
@@ -148,6 +191,32 @@ export async function build(app, opts = {}) {
     });
   }
   let pulledCount = 0;
+  const sproutStarDir = (x, z) => { const up = p.dir(x, z); return up.add(new THREE.Vector3(Math.sin(x), 0.25, Math.cos(z)).multiplyScalar(0.15)).normalize(); };
+  for (const [i, sp] of sprouts.entries()) { sp.dir = p.dir(sp.x, sp.z); sp.shy = i === SHY ? 2 : 0; sp.dive = -1; sp.popT = -1; }
+  const newStars = [];
+  let trail = null, run = 0, runT = 0, idleT = 0, rockSaid = false;
+  if (save.home >= 1) for (const [i, [x, z]] of SPROUTS.entries()) { const st = starSprite(0xffe8ff, 22, 1); st.position.copy(sproutStarDir(x, z)).multiplyScalar(250); p.group.add(st); newStars.push({ s: st, t: 2, i }); }
+  const nearest = (from) => sprouts.filter((x) => !x.pulled).sort((a, b) => a.dir.angleTo(from) - b.dir.angleTo(from))[0];
+  // a trail of glittering star dust from a point on the planet to the nearest sprout left
+  const layTrail = (from) => {
+    if (trail) { trail.sp.dispose(); trail = null; }
+    const t = nearest(from);
+    if (!t) return;
+    const ang = from.angleTo(t.dir), len = ang * p.R;
+    const axis = new THREE.Vector3().crossVectors(from, t.dir).normalize();
+    const dirs = [], pts = [];
+    for (let k = 1; ; k++) {
+      const dist = k * 0.8;
+      if (dist > len - 1.0) break;
+      const d = from.clone().applyAxisAngle(axis, dist / p.R).normalize();
+      dirs.push(d);
+      pts.push({ p: d.clone().multiplyScalar(p.R + p.height(d) + 0.45 + Math.sin(k * 1.7) * 0.08), c: new THREE.Color().setHSL(0.12 + (k % 3) * 0.03, 0.9, 0.75), s: 0.11 });
+    }
+    if (!dirs.length) return;
+    const sp = new Sparkles(pts, { wobble: 0.05, speed: 1.5 });
+    p.group.add(sp.points);
+    trail = { sp, dirs, got: dirs.map(() => false) };
+  };
 
   // watering can: grab it and tilt it — water falls and little flowers open (up to 10)
   const can = p.standalone('watering_can');
@@ -206,6 +275,29 @@ export async function build(app, opts = {}) {
     else if (save.home === 2) app.pou(['おかえり。花が、ちゃんと 咲いてる。']);
   };
 
+  // pulled sprouts rocket up, trailing sparks, and become new stars in the sky (also after the fifth)
+  const flyAndStars = (dt) => {
+    for (const sp of sprouts) {
+      if (!(sp.fly >= 0 && sp.pulled)) continue;
+      sp.fly += dt;
+      const up = sp.base.clone().normalize();
+      sp.m.position.addScaledVector(up, dt * (2 + sp.fly * 14));
+      sp.m.rotation.y += dt * 9;
+      sp.m.scale.multiplyScalar(1 - dt * 0.5);
+      sp.sparkT = (sp.sparkT || 0) - dt;
+      if (sp.sparkT < 0) { sp.sparkT = 0.07; p.burst(sp.m.position.clone(), 0xe8b8ff, { n: 3, speed: 0.6, life: 0.7, size: 0.1 }); }
+      if (sp.fly > 1.3) {
+        sp.m.visible = false; sp.fly = -1;
+        const star = starSprite(0xffe8ff, 22, 0);
+        star.position.copy(sproutStarDir(sp.x, sp.z)).multiplyScalar(250);
+        p.group.add(star);
+        newStars.push({ s: star, t: 0, i: newStars.length });
+        app.audio.glass(1568, { vol: 0.12 });
+      }
+    }
+    for (const ns of newStars) { ns.t += dt; ns.s.material.opacity = Math.min(1, ns.t / 1.2) * (0.75 + 0.25 * Math.sin(p.t * 2.5 + ns.i)); ns.s.material.rotation = Math.sin(p.t * 0.7 + ns.i) * 0.2; }
+  };
+
   p.update = (dt, ctx) => {
     const head = ctx.headWorld;
     // 1. take the lantern off its post
@@ -222,6 +314,7 @@ export async function build(app, opts = {}) {
         app.lantern.setLit(true);
         app.audio.chord();
         app.pou(LINES_START);
+        layTrail(p.playerDir(head.x, head.z));
         if (g.hand) { ctx.rumble(g.hand, 0.6, 120); lanternSt.hand.held = null; lanternSt.hand = null; }
       }
     }
@@ -231,11 +324,42 @@ export async function build(app, opts = {}) {
       app.lantern.group.quaternion.slerp(new THREE.Quaternion(), Math.min(1, dt * 5));
       if (lanternFly >= 1) { app.lantern.group.position.copy(app.lanternHome); app.lantern.group.quaternion.identity(); lanternFly = -1; }
     }
-    // 2. the sprouts
+    // 2. the sprouts: they sway and breathe, shiver when you come close; pull one and it flies up to be a star
     if (save.home === 0 && !p.lanternOnPost) {
-      for (const sp of sprouts) {
+      const pd = p.playerDir(head.x, head.z);
+      for (const [i, sp] of sprouts.entries()) {
+        const u = sp.m.userData;
+        if (!sp.pulled) {
+          const near = pd.angleTo(sp.dir) * p.R;
+          const shiver = near < 3.2 ? Math.sin(p.t * 26 + i) * 0.07 : 0;
+          u.body.rotation.z = Math.sin(p.t * 1.7 + i * 1.3) * 0.12 + shiver;
+          u.body.rotation.x = Math.sin(p.t * 1.3 + i) * 0.06;
+          u.bud.scale.setScalar(1 + Math.sin(p.t * 3 + i) * 0.18);
+          u.aura.material.opacity = 0.55 + Math.sin(p.t * 3 + i) * 0.3;
+          // the shy one: hear your footsteps and it ducks into the ground, popping up somewhere else (twice)
+          if (sp.shy > 0 && near < 2.3 && app.walkSpeedNow > 0.3 && sp.dive < 0) { sp.dive = 0; app.audio.partials(900, [[1, 1], [0.5, 0.5]], { dec: 0.2, vol: 0.1 }); }
+          if (sp.dive >= 0) {
+            sp.dive += dt;
+            u.body.position.y = -Math.min(1, sp.dive * 3) * 1.1;
+            if (sp.dive > 0.45) {
+              sp.dive = -1; sp.shy--;
+              const hop = SHY_HOPS[2 - sp.shy - 1] || [sp.x + 4, sp.z];
+              sp.x = hop[0]; sp.z = hop[1]; sp.dir = p.dir(sp.x, sp.z);
+              p.placeObj(sp.m, sp.x, sp.z, i, 1, 0);
+              sp.base = sp.m.position.clone();
+              sp.popT = 0;
+              p.burst(sp.m.position.clone().add(sp.dir.clone().multiplyScalar(0.3)), 0xd8a0ff, { n: 14, speed: 1.6 });
+              app.audio.partials(1046, [[1, 1], [1.5, 0.4]], { dec: 0.15, vol: 0.1 });
+              app.pou([sp.shy === 1 ? 'あっ、逃げた！ あの 芽、こわがりだね。光の つぶを 追って。' : 'また 逃げた！ ……そっと 近づいて みよう。']);
+              layTrail(pd);
+            }
+          } else if (sp.popT >= 0) { sp.popT += dt; u.body.position.y = -Math.max(0, 1 - sp.popT * 3) * 1.1; if (sp.popT > 0.4) sp.popT = -1; }
+          if (near < 3.2 && !sp.giggled) { sp.giggled = true; app.audio.partials(1320, [[1, 1], [1.5, 0.5]], { dec: 0.12, vol: 0.06 }); app.audio.partials(1568, [[1, 1]], { t: app.audio.t + 0.09, dec: 0.12, vol: 0.05 }); }
+          if (near > 5) sp.giggled = false;
+          if (i === ROCK && near < 2.4 && !rockSaid && app.feetY < 0.6) { rockSaid = true; app.pou(['この 芽は 岩の 上。跳んで 登ろう（A ／ Space）。']); }
+        }
         if (sp.pulled) continue;
-        const tip = sp.m.localToWorld(new THREE.Vector3(0, 0.72, 0));
+        const tip = sp.m.localToWorld(new THREE.Vector3(0, 0.88, 0));
         const g = grabTrack(ctx, tip, 0.3, sp.st);
         const n = p.toWorld(sp.base.clone().normalize().multiplyScalar(p.R + 1)).sub(p.toWorld(sp.base.clone().normalize().multiplyScalar(p.R))).normalize();
         if (g.down) sp.start = g.hand.pos.clone();
@@ -243,34 +367,68 @@ export async function build(app, opts = {}) {
         if (sp.st.hand) {
           rise = Math.max(0, sp.st.hand.pos.clone().sub(sp.start).dot(n));
           if (Math.random() < 0.3) ctx.rumble(sp.st.hand, 0.15 + rise, 30);
+          if (Math.random() < dt * 8) app.audio.partials(180 + rise * 900, [[1, 1]], { dec: 0.06, vol: 0.05, type: 'triangle' }); // the root creaks, higher as it gives
         } else if (g.up && sp.rise > 0.05) app.audio.partials(300, [[1, 1], [1.5, 0.4]], { dec: 0.3, vol: 0.12 }); // びよん
-        if (pcHold(ctx, tip, 0.35, sp.pc, 0.8)) rise = 1;
+        if (pcHold(ctx, tip, 0.4, sp.pc, 0.8)) rise = 1;
         else if (sp.pc.t) rise = (sp.pc.t / 0.8) * 0.2;
         sp.rise = rise;
         sp.m.scale.set(1.05 - rise * 0.6, 1.05 + rise * 1.6, 1.05 - rise * 0.6);
         if (rise > 0.2) {
           sp.pulled = true;
           pulledCount++;
+          idleT = 0;
           if (sp.st.hand) { ctx.rumble(sp.st.hand, 1, 180); sp.st.hand.held = null; sp.st.hand = null; }
           app.audio.pop();
           app.audio.note(pulledCount + 1);
-          p.burst(sp.m.position.clone().add(sp.base.clone().normalize().multiplyScalar(0.2)), 0xffe9a0, { n: 18, speed: 2.2 });
+          p.burst(sp.m.position.clone().add(sp.base.clone().normalize().multiplyScalar(0.2)), 0xffe9a0, { n: 22, speed: 2.6 });
           sp.fly = 0;
           app.addDust(5);
-          if (pulledCount === 5) { save.home = 1; app.saveNow(); app.pou(LINES_DONE); app.audio.chord(); }
-          else app.pou([['すぽん。あと 4本。', 'いい 調子。あと 3本。', 'あと 2本。最後の 一本は、岩の 上かな。', 'あと 1本！'][pulledCount - 1]]);
+          if (pulledCount === 5) {
+            save.home = 1; app.saveNow(); app.pou(LINES_DONE); app.audio.chord();
+            p.takeoffBeam.visible = p.takeoffMotes.visible = true;
+            p.burst(p.surface(p.dir(vx, vz), 1), 0xffd8a0, { n: 30, speed: 3, life: 1.8 });
+            if (trail) { trail.sp.dispose(); trail = null; }
+          } else {
+            app.pou([['すぽん！ 見て、芽が 星に なった。あと 4本。', 'いい 調子。あと 3本。光の つぶを たどって。', 'あと 2本。', 'あと 1本！'][pulledCount - 1]]);
+            layTrail(sp.dir);
+          }
         }
       }
-      for (const sp of sprouts) {
-        if (sp.fly >= 0 && sp.pulled) {
-          sp.fly += dt;
-          sp.m.position.addScaledVector(sp.base.clone().normalize(), dt * 4);
-          sp.m.rotation.x += dt * 5;
-          if (sp.fly > 1) { sp.m.visible = false; sp.fly = -1; }
+      // the trail of star dust: walk through it (each one rings a note, eight in a row make a chord)
+      if (trail) {
+        for (let k = 0; k < trail.dirs.length; k++) {
+          if (trail.got[k]) continue;
+          if (trail.dirs[k].angleTo(pd) * p.R < 0.85) {
+            trail.got[k] = true; trail.sp.hide(k);
+            run = (runT > 0 ? run : 0) + 1; runT = 1.8;
+            app.audio.dust(run, 'home');
+            app.addDust(1);
+          }
+        }
+        trail.sp.update(dt);
+        if (trail.got.every(Boolean)) { trail.sp.dispose(); trail = null; }
+      }
+      runT -= dt;
+      // stuck for a while: ぽう tells you which way, and lays a fresh trail
+      idleT += dt;
+      if (idleT > 22 && pulledCount < 5 && !app.caption) {
+        idleT = 0;
+        layTrail(pd);
+        const t = nearest(pd);
+        if (t) {
+          const tw = p.mapToWorld(t.x, t.z, 0.5).sub(head); tw.y = 0;
+          const f = ctx.headForward;
+          const ang = Math.atan2(f.x * tw.z - f.z * tw.x, f.x * tw.x + f.z * tw.z);
+          const where = Math.abs(ang) < 0.6 ? '前の ほう' : Math.abs(ang) > 2.4 ? 'うしろの ほう' : ang > 0 ? '右の ほう' : '左の ほう';
+          app.pou([`${where}に 芽の 気配が する。光の つぶを たどって みて。`]);
         }
       }
-      if (!ctx.vr && !ctx.demo && pulledCount < 5 && !app.caption) app.hint('紫の 芽を 見つけて 長押しで 抜こう');
+      app.goal = `紫の 芽　${pulledCount} / 5`;
+      if (!ctx.vr && !ctx.demo && pulledCount < 5 && !app.caption) app.hint('光の つぶを たどって、紫の 芽を 長押しで 抜こう');
+    } else if (save.home >= 1 && !p.ending) {
+      app.goal = save.home === 1 && Save.lightCount(save) < 4 ? '火山の 光の 柱へ' : '';
     }
+    flyAndStars(dt);
     // 3. the watering can
     const cw = can.getWorldPosition(new THREE.Vector3());
     const cg = grabTrack(ctx, cw, 0.35, canSt);
@@ -391,7 +549,7 @@ export async function build(app, opts = {}) {
     }
   }
   p.status = () => ({ sprouts: pulledCount, lanternOnPost: !!p.lanternOnPost, ending: p.ending ? end.step : 0, stars: Math.round(stars.material.uniforms.uCount.value), flower: flower.open, blooms: bloomed });
-  p.debug = { sprouts, SPROUTS, dome, flower, volcano: [vx, vz] };
+  p.debug = { sprouts, SPROUTS, dome, flower, volcano: [vx, vz], trail: () => trail, newStars };
   p.finish();
   p.orient(0);
   return p;

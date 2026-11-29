@@ -95,10 +95,11 @@ check(lantern.lit && !lantern.onPost, 'reached for the lantern and gripped: гЃЅг
 const pulls = await ev(async () => {
   const app = window.__app, p = app.planet;
   const res = [];
-  for (const [i, [x, z]] of p.debug.SPROUTS.entries()) {
+  for (const [i, sp] of p.debug.sprouts.entries()) {
+    const x = sp.x, z = sp.z;
     app.test.goTo(x, z + 0.6, x, z);
     await window.__frames(3);
-    const tip = p.debug.sprouts[i].m.localToWorld(new window.__V(0, 0.72, 0));
+    const tip = p.debug.sprouts[i].m.localToWorld(new window.__V(0, 0.88, 0));
     window.__handTo('R', tip);
     await window.__frames(2);
     await window.__btn('R', 'squeeze', 1);

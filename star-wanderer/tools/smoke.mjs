@@ -68,14 +68,27 @@ await at("app.lantern.group.getWorldPosition(new app.camera.position.constructor
 await until(() => !window.__app.planet.status().lanternOnPost, null, 5000).catch(() => {});
 check(!(await st()).puzzle.lanternOnPost && (await ev(() => window.__app.lantern.lit)), 'clicked the lantern on its post: ぽう is lit and floats with you');
 check(/ぽう/.test(await page.textContent('#caption')), `ぽう speaks: 「${(await ev(() => window.__app.caption)).slice(0, 20)}…」`);
-const sprouts = await ev(() => window.__app.planet.debug.SPROUTS);
-for (const [i, [x, z]] of sprouts.entries()) {
+check(await ev(() => !!window.__app.planet.debug.trail()), 'a trail of glittering star dust leads toward the first sprout; the goal 「紫の 芽 0 / 5」 shows');
+// walk along the trail (step by step) — each grain rings a note and counts as star dust
+const d0 = (await st()).dust;
+await ev(async () => { const a = window.__app, p = a.planet, t = p.debug.trail(); const V = a.camera.position.constructor; for (const d of t.dirs) { p.group.quaternion.setFromUnitVectors(d, new V(0, 1, 0)); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); } });
+check((await st()).dust > d0, `walked the trail: star dust ${d0} → ${(await st()).dust}`);
+// the shy sprout ducks away when you walk up to it
+const shy0 = await ev(() => { const sp = window.__app.planet.debug.sprouts[2]; return [sp.x, sp.z]; });
+await goTo(shy0[0], shy0[1] + 3.6, shy0[0], shy0[1]);
+await page.keyboard.down('KeyW'); await wait(2600); await page.keyboard.up('KeyW');
+await wait(1200);
+const shy1 = await ev(() => { const sp = window.__app.planet.debug.sprouts[2]; return [sp.x, sp.z, sp.shy]; });
+check(shy1[2] === 1 && (shy1[0] !== shy0[0] || shy1[1] !== shy0[1]), `walked up to the shy sprout: it dived and popped up elsewhere (${shy0.join(',')} → ${shy1[0]},${shy1[1]})`);
+for (let i = 0; i < 5; i++) {
+  const [x, z] = await ev((i) => { const sp = window.__app.planet.debug.sprouts[i]; return [sp.x, sp.z]; }, i);
   await goTo(x, z + 1.7, x, z);
-  await at(`app.planet.debug.sprouts[${i}].m.localToWorld(new app.camera.position.constructor(0, 0.72, 0))`, { hold: 1300 });
+  await at(`app.planet.debug.sprouts[${i}].m.localToWorld(new app.camera.position.constructor(0, 0.88, 0))`, { hold: 1300 });
 }
-await wait(300);
+await wait(2500);
 let s = await st();
-check(s.puzzle.sprouts === 5 && s.home === 1, `held each sprout: ${s.puzzle.sprouts}/5 pulled (the last one on the rock); the journey can begin (home = ${s.home})`);
+check(s.puzzle.sprouts === 5 && s.home === 1, `held each sprout: ${s.puzzle.sprouts}/5 pulled (the last one on the rock, the shy one too); the journey can begin (home = ${s.home})`);
+check(await ev(() => window.__app.planet.debug.newStars.length === 5 && window.__app.planet.takeoffBeam.visible), 'every pulled sprout flew up and became a star in the sky; the volcano\'s updraft appeared');
 await shot('home.png');
 
 // ---------- take off to ユラ ----------
@@ -219,7 +232,13 @@ for (let i = 0; i < 3; i++) {
 s = await st();
 check(s.puzzle.parts === 3, `carried the three parts up the hill: ${s.puzzle.parts}/3 in the 風おこし`);
 await goTo(hill[0] + 1.6, hill[1] + 0.6, hill[0], hill[1]);
-await at('app.planet.debug.knob.getWorldPosition(new app.camera.position.constructor())', { hold: 3500 });
+{
+  // hold the crank until it has turned 12 times (how fast depends on the frame rate here)
+  const [kx2, ky2] = await ev(() => { const app = window.__app; const v = app.planet.debug.knob.getWorldPosition(new app.camera.position.constructor()); app.test.look(v); return app.test.project(v); });
+  await page.mouse.move(kx2, ky2); await page.mouse.down();
+  await until(() => window.__app.planet.status().turns >= 12, null, 30000).catch(() => {});
+  await page.mouse.up();
+}
 await wait(500);
 s = await st();
 check(s.puzzle.turns >= 12 && s.puzzle.cleared, `held the crank: ${s.puzzle.turns} turns, the smoke clears`);
