@@ -61,7 +61,7 @@ void main() {
   // sun: a soft disc and a wide glow toward it
   float s = max(dot(d, uSunDir), 0.0);
   col += uSunColor * (pow(s, 8.0) * 0.25 + pow(s, 64.0) * 0.4) * step(0.001, uSunSize);
-  col = mix(col, uSunColor * 1.2, smoothstep(1.0 - uSunSize * 0.5, 1.0 - uSunSize * 0.42, s));
+  col = mix(col, uSunColor * 1.25, smoothstep(cos(uSunSize * 0.75), cos(uSunSize * 0.55), s) * step(0.001, uSunSize));
   // nebula band (space)
   if (uNebula > 0.0) {
     float b = exp(-pow(dot(d, normalize(vec3(0.3, 0.8, -0.5))) * 3.0, 2.0));

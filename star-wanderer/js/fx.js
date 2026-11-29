@@ -274,7 +274,7 @@ export function lightPillar(color, radius = 0.8, height = 6) {
   for (let i = 0; i < n; i++) a[i] = 1 - g.attributes.position.getY(i) / height;
   g.setAttribute('fade', new THREE.BufferAttribute(a, 1));
   const m = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uAlpha: { value: 0.5 }, uTime: { value: 0 } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uAlpha: { value: 0.28 }, uTime: { value: 0 } },
     vertexShader: 'attribute float fade; varying float vF; varying vec2 vUv; void main(){ vF = fade; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 uColor; uniform float uAlpha, uTime; varying float vF; varying vec2 vUv; void main(){ float s = 0.75 + 0.25 * sin(vUv.x * 40.0 + uTime * 2.0 + vUv.y * 6.0); gl_FragColor = vec4(uColor, vF * vF * uAlpha * s); }',
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,

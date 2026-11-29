@@ -68,7 +68,9 @@ class App {
     this.body = new THREE.Group(); // follows your position, turns only with snap turns (not with the head)
     this.dolly.add(this.body);
     this.lantern = new Lantern();
-    this.lanternHome = new THREE.Vector3(-0.32, 1.12, -0.5);
+    this.lanternVR = new THREE.Vector3(-0.32, 1.12, -0.5);
+    this.lanternPC = new THREE.Vector3(-0.34, 1.3, -0.62);
+    this.lanternHome = this.lanternPC.clone();
     this.lantern.group.position.copy(this.lanternHome);
     this.body.add(this.lantern.group);
     this.lantern.setLit(this.save.home > 0);
@@ -441,6 +443,10 @@ class App {
       this.flight.update(dt, this.ctxFor(dt, inp, vrIn));
     } else if (this.planet) {
       this.planetFrame(dt, inp, vrIn);
+    }
+    if (!this.lanternBusy) {
+      const want = xr ? this.lanternVR : this.lanternPC;
+      if (this.lantern.group.parent === this.body && !this.lanternHome.equals(want)) { this.lanternHome.copy(want); this.lantern.group.position.copy(want); }
     }
     this.lantern.update(this.t);
     this.updateEnv(dt);
