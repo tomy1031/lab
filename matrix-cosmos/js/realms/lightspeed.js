@@ -1,15 +1,16 @@
-// js/realms/lightspeed.js — Realm 01: 光の速さと時間 (3 Focused Sub-Screens — Zero-Math, Deep Take-Home!)
-//   1) ① なぜ時間が遅れる？ : Glass Light-Clock Train! Watch light bounce straight up-down vs ZIG-ZAG diagonal.
-//      Because light's speed CANNOT increase, the longer diagonal MUST take more time -> you SEE WHY time slows!
-//   2) ② 5秒で50年後の街へ : Playable 5s round-trip to the 54m Lighthouse: street crushes, 50 sunrises flash by,
-//      and your childhood friend ages to an elder while the sapling erupts into a huge Apple Tree!
-//   3) ③ 光そのものの視点  : Push to 100% light speed -> the entire 3D universe flattens to a 0m luminous wall & freezes!
+// js/realms/lightspeed.js — Realm 01: 光の速さと時間 (Physically Honest, Perspective-Driven!)
+//   1) ① なぜ時間が遅れる？ : Ball thrown from moving bus speeds up (bus + ball), but LIGHT NEVER speeds up (cosmic speed cap)!
+//      Because light cannot speed up yet must travel a longer diagonal inside the moving bus, 1 tick MUST take longer!
+//   2) ② 25光年先の星「ベガ」往復 : Switch perspectives live!
+//      - Earth Friend's Perspective: 25 light-years away -> 50 years round-trip, ship clock runs 10x slower.
+//      - Your Ship's Perspective   : Your clock runs normal 1x, but space ahead contracts 25 ly -> 2.5 ly (5 years round-trip)!
+//   3) ③ 光そのものの視点 : At 100% light speed, 25 light-years flattens to 0m right in front of your face & 0.000s passes!
 import * as THREE from 'three';
 import { makeBadge } from '../hud3d.js';
 
 const SUBS = [
-  { id: 'clock', tab: '① なぜ時間が遅れる？' },
-  { id: 'trip', tab: '② 5秒で50年後の街へ' },
+  { id: 'why', tab: '① なぜ光だけ遅れる？' },
+  { id: 'vega', tab: '② 25光年先の星(視点切替)' },
   { id: 'photon', tab: '③ 光そのものの視点' },
 ];
 
@@ -21,279 +22,174 @@ export class LightspeedRealm {
     this.title = '01 // 光の速さと時間';
     this.group = new THREE.Group();
 
-    this.subIdx = 0; // Start on ① WHY time slows down (kills "so what?" immediately!)
-    this.u = 0.0;
-    this.targetU = 0.0;
-    this.tripActive = false;
-    this.tripTime = 0;
-    this.youSeconds = 0;
-    this.townYears = 0;
-    this._clockPhaseStationary = 0;
-    this._clockPhaseMoving = 0;
-    this._ticksStationary = 0;
-    this._ticksMoving = 0;
-    this._mixers = [];
-    this._clockHands = [];
-    this._busWheels = [];
+    this.subIdx = 0;
+    this.u = 0.72;
+    this.targetU = 0.72;
+    this.shipPerspective = true; // true = Ship view (space contracts 25ly -> 2.5ly), false = Earth view (50 yrs, ship clock slow)
+    this._ballX = -2.2;
+    this._lightX = -2.2;
+    this._clockS = 0;
+    this._clockM = 0;
+    this._ticksS = 0;
+    this._ticksM = 0;
+    this._zigPts = [];
 
-    this._buildLightClockWhy();
-    this._buildTownWorld();
+    this._buildWhyBallVsLight();
+    this._buildVegaStarTrip();
     this.setSub(0, false);
   }
 
-  // ---- Sub-Screen 0: THE "WHY" OF RELATIVITY (Stationary vs Moving Light-Clock Zig-Zag!) ----
-  _buildLightClockWhy() {
+  // ---- Sub-Screen 0: BALL SPEEDS UP vs LIGHT NEVER SPEEDS UP -> Diagonal Clock MUST Slow! ----
+  _buildWhyBallVsLight() {
     const assets = this.app.assets;
     this.whyGroup = new THREE.Group();
     this.group.add(this.whyGroup);
 
-    // Track platform
-    const track = new THREE.Mesh(
-      new THREE.BoxGeometry(9.0, 0.08, 2.2),
+    // UPPER TRACK: Moving Bus throwing a Ball (adds speed!) vs firing Light (NEVER adds speed!)
+    const upperTrack = new THREE.Mesh(
+      new THREE.BoxGeometry(8.6, 0.06, 0.9),
       new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.75 })
     );
-    track.position.set(0, 0.04, -2.8);
-    this.whyGroup.add(track);
+    upperTrack.position.set(0, 1.95, -3.2);
+    this.whyGroup.add(upperTrack);
 
-    // LEFT: Stationary Platform Clock (Light bounces straight UP <-> DOWN)
+    this.raceBus = assets.spawn('bus');
+    this.raceBus.scale.setScalar(0.22);
+    this.raceBus.rotation.y = Math.PI / 2;
+    this.raceBus.position.set(-2.6, 1.98, -3.2);
+    this.whyGroup.add(this.raceBus);
+
+    // Ball (Green — speeds up WITH the bus!) vs Light Pulse (Gold — LOCKED at universal max speed!)
+    this.raceBall = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), new THREE.MeshBasicMaterial({ color: '#22c55e' }));
+    this.raceBall.position.set(-2.2, 2.22, -3.0);
+    this.raceLight = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
+    this.raceLight.position.set(-2.2, 2.22, -3.4);
+    this.whyGroup.add(this.raceBall, this.raceLight);
+
+    this.raceBadge = makeBadge('緑ボール＝バスの速さが足される ／ 金の光＝絶対に速さが足されない！', {
+      w: 2.25, h: 0.22, color: '#0f172a', fontSize: 28,
+    });
+    this.raceBadge.position.set(0, 2.75, -3.2);
+    this.whyGroup.add(this.raceBadge);
+
+    // LOWER STAGE: Stationary Light Clock vs Moving Light Clock (Now you KNOW why light can't speed up!)
+    const mirrorGeo = new THREE.BoxGeometry(0.85, 0.05, 0.65);
+    const mirrorMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.6, roughness: 0.25 });
+
     this.statClock = new THREE.Group();
-    this.statClock.position.set(-2.3, 0.1, -2.8);
-    const mirrorGeo = new THREE.BoxGeometry(0.95, 0.06, 0.75);
-    const mirrorMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.65, roughness: 0.25 });
-    const sBot = new THREE.Mesh(mirrorGeo, mirrorMat); sBot.position.y = 0.25;
-    const sTop = new THREE.Mesh(mirrorGeo, mirrorMat); sTop.position.y = 2.05;
-    const sPillar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.95, 1.8, 0.75),
-      new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.16, depthWrite: false })
-    );
-    sPillar.position.y = 1.15;
-    this.sPhoton = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 20, 16),
-      new THREE.MeshBasicMaterial({ color: '#0284c7' })
-    );
-    this.sPhoton.position.y = 0.35;
-    const sPath = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.28, 0), new THREE.Vector3(0, 2.02, 0)]),
+    this.statClock.position.set(-2.2, 0.25, -2.9);
+    const sBot = new THREE.Mesh(mirrorGeo, mirrorMat); sBot.position.y = 0.05;
+    const sTop = new THREE.Mesh(mirrorGeo, mirrorMat); sTop.position.y = 1.25;
+    this.sPhoton = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshBasicMaterial({ color: '#0284c7' }));
+    const sLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.08, 0), new THREE.Vector3(0, 1.22, 0)]),
       new THREE.LineBasicMaterial({ color: '#0284c7' })
     );
-    this.sBadge = makeBadge('止まった時計：0 拍', { w: 1.05, h: 0.2, color: '#0284c7', fontSize: 34 });
-    this.sBadge.position.set(0, 2.42, 0);
-    this.statClock.add(sBot, sTop, sPillar, this.sPhoton, sPath, this.sBadge);
-    this.whyGroup.add(this.statClock);
+    this.sBadge = makeBadge('静止時計：0 拍', { w: 0.92, h: 0.18, color: '#0284c7', fontSize: 32 });
+    this.sBadge.position.set(0, 1.52, 0);
+    this.statClock.add(sBot, sTop, this.sPhoton, sLine, this.sBadge);
 
-    // RIGHT: Moving Glass Bus Clock (Light MUST travel a LONG ZIG-ZAG diagonal!)
     this.movClock = new THREE.Group();
-    this.movClock.position.set(1.1, 0.1, -2.8);
-    const mBot = new THREE.Mesh(mirrorGeo, mirrorMat); mBot.position.y = 0.25;
-    const mTop = new THREE.Mesh(mirrorGeo, mirrorMat); mTop.position.y = 2.05;
-    const mGlass = new THREE.Mesh(
-      new THREE.BoxGeometry(0.95, 1.8, 0.75),
-      new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.18, depthWrite: false })
-    );
-    mGlass.position.y = 1.15;
-    this.mPhoton = new THREE.Mesh(
-      new THREE.SphereGeometry(0.12, 20, 16),
-      new THREE.MeshBasicMaterial({ color: '#dc2626' })
-    );
-    this.mPhoton.position.y = 0.35;
-    this.mBadge = makeBadge('動く時計：0 拍', { w: 1.05, h: 0.2, color: '#dc2626', fontSize: 34 });
-    this.mBadge.position.set(0, 2.42, 0);
-    this.movClock.add(mBot, mTop, mGlass, this.mPhoton, this.mBadge);
-    this.whyGroup.add(this.movClock);
+    this.movClock.position.set(1.2, 0.25, -2.9);
+    const mBot = new THREE.Mesh(mirrorGeo, mirrorMat); mBot.position.y = 0.05;
+    const mTop = new THREE.Mesh(mirrorGeo, mirrorMat); mTop.position.y = 1.25;
+    this.mPhoton = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 12), new THREE.MeshBasicMaterial({ color: '#dc2626' }));
+    this.mBadge = makeBadge('動く時計：0 拍', { w: 0.92, h: 0.18, color: '#dc2626', fontSize: 32 });
+    this.mBadge.position.set(0, 1.52, 0);
+    this.movClock.add(mBot, mTop, this.mPhoton, this.mBadge);
 
-    // Glowing ZIG-ZAG diagonal trail showing the EXTRA distance light must travel!
-    const ZN = 64;
-    this.ZN = ZN;
+    this.ZN = 60;
     this.zigGeo = new THREE.BufferGeometry();
-    this.zigGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ZN * 3), 3));
+    this.zigGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.ZN * 3), 3));
     this.zigLine = new THREE.Line(this.zigGeo, new THREE.LineBasicMaterial({ color: '#f59e0b' }));
-    this.zigLine.position.set(0, 0.1, -2.76);
-    this.whyGroup.add(this.zigLine);
-    this._zigPts = [];
+    this.zigLine.position.set(0, 0.25, -2.86);
 
-    // Friendly observer standing by the platform
-    const obs = assets.spawn('child');
-    obs.scale.setScalar(0.85);
-    obs.position.set(-3.45, 0.08, -2.35);
-    obs.rotation.y = 0.55;
-    this.whyGroup.add(obs);
+    this.whyGroup.add(this.statClock, this.movClock, this.zigLine);
   }
 
-  // ---- Sub-Screens 1 & 2: Town Street (5s -> 50 Years + 100% Photon View) ----
-  _buildTownWorld() {
-    const assets = this.app.assets;
-    this.townRoot = new THREE.Group();
-    this.group.add(this.townRoot);
+  // ---- Sub-Screens 1 & 2: Physically Honest 25-Light-Year Star "Vega" + Perspective Switch! ----
+  _buildVegaStarTrip() {
+    this.vegaGroup = new THREE.Group();
+    this.group.add(this.vegaGroup);
 
-    this.roadGroup = new THREE.Group();
-    this.townRoot.add(this.roadGroup);
+    // Space corridor stretching 25 light-years (mapped to 25m -> contracts down to 2.5m or 0m!)
+    this.spaceCorridor = new THREE.Group();
+    this.vegaGroup.add(this.spaceCorridor);
 
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.4, 62).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.85 })
+    // Light-year distance markers every 5 light-years
+    for (let ly = 5; ly <= 25; ly += 5) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(2.1, 0.025, 10, 48),
+        new THREE.MeshBasicMaterial({ color: ly === 25 ? '#fbbf24' : '#38bdf8', transparent: true, opacity: 0.55 })
+      );
+      ring.position.set(0, 1.5, -ly);
+      this.spaceCorridor.add(ring);
+    }
+
+    // Blue Earth at z = -1.5 (Home)
+    this.earthMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 28, 20),
+      new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.55 })
     );
-    road.position.set(0, 0.01, -29);
-    const centerStripe = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.14, 58).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#f8fafc' })
+    this.earthMesh.position.set(-1.35, 1.15, -2.2);
+    this.vegaGroup.add(this.earthMesh);
+
+    // Radiant Star "Vega" 25 light-years ahead!
+    this.vegaStar = new THREE.Mesh(
+      new THREE.SphereGeometry(0.95, 28, 20),
+      new THREE.MeshBasicMaterial({ color: '#fef08a' })
     );
-    centerStripe.position.set(0, 0.016, -29);
-    this.roadGroup.add(road, centerStripe);
+    this.vegaStar.position.set(0, 1.5, -25);
+    const vegaGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(1.35, 24, 16),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.25 })
+    );
+    this.vegaStar.add(vegaGlow);
+    this.spaceCorridor.add(this.vegaStar);
 
-    for (let i = 0; i < 6; i++) {
-      const z = -6 - i * 8.5;
-      for (const sx of [-2.2, 2.2]) {
-        const lamp = assets.spawn('lamp');
-        lamp.scale.setScalar(0.75);
-        lamp.position.set(sx, 0, z);
-        this.roadGroup.add(lamp);
-      }
-      if (i > 0) {
-        const house = assets.spawn('house');
-        house.scale.setScalar(0.45);
-        house.position.set(i % 2 === 0 ? -5.2 : 5.2, 0, z - 2);
-        house.rotation.y = i % 2 === 0 ? Math.PI / 2 : -Math.PI / 2;
-        this.roadGroup.add(house);
-      }
-    }
+    // Sleek Starship traveling between Earth and Vega (visible in Earth perspective!)
+    this.shipMesh = new THREE.Mesh(
+      new THREE.ConeGeometry(0.18, 0.72, 16).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', metalness: 0.6, roughness: 0.2 })
+    );
+    this.shipMesh.position.set(0.35, 1.4, -4.0);
+    this.vegaGroup.add(this.shipMesh);
 
-    this.lighthouse = assets.spawn('lighthouse');
-    this.lighthouse.scale.setScalar(0.65);
-    this.lighthouse.position.set(0, 0, -54);
-    this.lighthouseLamp = this.lighthouse.getObjectByName('lamp');
-    this.roadGroup.add(this.lighthouse);
+    this.earthBadge = makeBadge('地球の時計：50年（25光年先）', {
+      w: 1.45, h: 0.21, color: '#38bdf8', bg: 'rgba(10,16,30,0.9)', border: '#38bdf8', fontSize: 28,
+    });
+    this.earthBadge.position.set(-1.35, 2.05, -2.2);
 
-    this.bus = assets.spawn('bus');
-    this.bus.scale.setScalar(0.42);
-    this.bus.position.set(0.7, 0, -14);
-    for (const wn of ['wheel-fl', 'wheel-fr', 'wheel-rl', 'wheel-rr']) {
-      const w = this.bus.getObjectByName(wn);
-      if (w) this._busWheels.push(w);
-    }
-    this.roadGroup.add(this.bus);
-    this._busZ = -18;
+    this.shipBadge = makeBadge('宇宙船：5年（距離が2.5光年へ縮んだ！）', {
+      w: 1.65, h: 0.21, color: '#fbbf24', bg: 'rgba(10,16,30,0.9)', border: '#fbbf24', fontSize: 27,
+    });
+    this.shipBadge.position.set(1.15, 2.05, -2.2);
 
-    const owlAnim = assets.spawnAnimated('owl', 'Fly', 0.3);
-    this.owl = owlAnim.root;
-    this.owl.scale.setScalar(1.35);
-    this.owl.position.set(1.25, 1.68, -2.1);
-    this.owl.rotation.y = -0.35;
-    if (owlAnim.mixer) this._mixers.push({ mixer: owlAnim.mixer, external: true });
-    this.townRoot.add(this.owl);
-
-    this.homeGroup = new THREE.Group();
-    this.townRoot.add(this.homeGroup);
-
-    this.clockTower = assets.spawn('clock_tower');
-    this.clockTower.scale.setScalar(0.42);
-    this.clockTower.position.set(-3.4, 0, -4.6);
-    this.clockTower.rotation.y = 0.45;
-    for (const side of ['front', 'right', 'back', 'left']) {
-      const mh = this.clockTower.getObjectByName(`minute-hand-${side}`);
-      const hh = this.clockTower.getObjectByName(`hour-hand-${side}`);
-      if (mh) this._clockHands.push({ mesh: mh, speed: 12 });
-      if (hh) this._clockHands.push({ mesh: hh, speed: 1 });
-    }
-    this.homeGroup.add(this.clockTower);
-
-    const bench = assets.spawn('bench');
-    bench.scale.setScalar(0.72);
-    bench.position.set(-2.5, 0, -3.1);
-    bench.rotation.y = 0.65;
-    this.homeGroup.add(bench);
-
-    this.sapling = assets.spawn('sapling');
-    this.sapling.position.set(-2.35, 0, -2.2);
-    this.appleTree = assets.spawn('apple_tree');
-    this.appleTree.position.set(-2.35, 0, -2.2);
-    this.homeGroup.add(this.sapling, this.appleTree);
-
-    const childAnim = assets.spawnAnimated('child', 'Idle', 0.15);
-    this.friendChild = childAnim.root;
-    if (childAnim.mixer) this._mixers.push({ mixer: childAnim.mixer, external: false });
-    const adultAnim = assets.spawnAnimated('adult', 'Idle', 0.45);
-    this.friendAdult = adultAnim.root;
-    if (adultAnim.mixer) this._mixers.push({ mixer: adultAnim.mixer, external: false });
-    const elderAnim = assets.spawnAnimated('elder', 'Idle', 0);
-    this.friendElder = elderAnim.root;
-    if (elderAnim.mixer) this._mixers.push({ mixer: elderAnim.mixer, external: false });
-
-    for (const f of [this.friendChild, this.friendAdult, this.friendElder]) {
-      f.position.set(-1.35, 0, -2.35);
-      f.rotation.y = 0.55;
-      this.homeGroup.add(f);
-    }
-
-    this.youBadge = makeBadge('あなた：0.0 秒', { w: 0.84, h: 0.19, color: '#0284c7', fontSize: 40 });
-    this.youBadge.position.set(0.95, 1.25, -1.65);
-    this.youBadge.rotation.y = -0.32;
-    this.townRoot.add(this.youBadge);
-
-    this.townBadge = makeBadge('街と友達：0 年後', { w: 0.96, h: 0.21, color: '#b45309', fontSize: 38 });
-    this.townBadge.position.set(-1.18, 2.02, -1.68);
-    this.townBadge.rotation.y = 0.35;
-    this.homeGroup.add(this.townBadge);
-
-    this._syncLifeStage();
+    this.vegaGroup.add(this.earthBadge, this.shipBadge);
   }
 
   setSub(idx, playSound = true) {
     this.subIdx = (idx + SUBS.length) % SUBS.length;
     const id = SUBS[this.subIdx].id;
-    this.tripActive = false;
-    this.whyGroup.visible = id === 'clock';
-    this.townRoot.visible = id !== 'clock';
+    this.whyGroup.visible = id === 'why';
+    this.vegaGroup.visible = id !== 'why';
 
-    if (id === 'clock') {
-      this.targetU = 0.72;
-      this.u = 0.72;
-      this._ticksStationary = 0;
-      this._ticksMoving = 0;
-      this._zigPts.length = 0;
-    } else if (id === 'trip') {
-      this.targetU = 0.0;
-      this.u = 0.0;
-      this.youSeconds = 0;
-      this.townYears = 0;
-      this._syncLifeStage();
-      this._updateBadges(true);
+    if (id === 'why') {
+      this.targetU = 0.76; this.u = 0.76;
+      this._ticksS = 0; this._ticksM = 0; this._zigPts.length = 0;
+    } else if (id === 'vega') {
+      this.targetU = 0.92; this.u = 0.92;
+      this.shipPerspective = true;
     } else {
-      this.targetU = 1.0;
-      this.u = 1.0;
+      this.targetU = 1.0; this.u = 1.0;
+      this.shipPerspective = true;
     }
     if (playSound) this.app.audio.chime(500 + this.subIdx * 90, true);
   }
 
-  _syncLifeStage() {
-    const yrs = this.townYears;
-    this.friendChild.visible = yrs < 12;
-    this.friendAdult.visible = yrs >= 12 && yrs < 35;
-    this.friendElder.visible = yrs >= 35;
-
-    if (yrs < 10) {
-      this.sapling.visible = true;
-      this.appleTree.visible = false;
-      this.sapling.scale.setScalar(0.32 + (yrs / 10) * 0.45);
-    } else {
-      this.sapling.visible = false;
-      this.appleTree.visible = true;
-      const g = Math.min(1, (yrs - 10) / 35);
-      this.appleTree.scale.setScalar(0.55 + g * 0.52);
-    }
-  }
-
-  startRoundTrip() {
-    this.setSub(1, false);
-    this.youSeconds = 0;
-    this.townYears = 0;
-    this.tripTime = 0;
-    this.tripActive = true;
-    this.app.audio.chime(660, true);
-  }
-
   getBeta() {
     if (this.u >= 0.992) return 1.0;
-    return Math.min(0.9995, Math.tanh(THREE.MathUtils.clamp(this.u, 0, 0.991) * 3.1));
+    return Math.min(0.995, Math.tanh(THREE.MathUtils.clamp(this.u, 0, 0.991) * 3.1));
   }
 
   enter() {
@@ -303,11 +199,10 @@ export class LightspeedRealm {
   }
 
   exit() {
-    this.tripActive = false;
+    this.app.env.state.darkTarget = 0;
   }
 
   setSlider(v) {
-    this.tripActive = false;
     this.targetU = THREE.MathUtils.clamp(v, 0, 1);
   }
 
@@ -317,15 +212,14 @@ export class LightspeedRealm {
       if (idx >= 0) this.setSub(idx, true);
       return;
     }
-    if (id === 'act:clock_toggle') {
+    if (id === 'act:toggle_bus') {
       this.targetU = this.targetU > 0.4 ? 0.0 : 0.78;
-      this._ticksStationary = 0;
-      this._ticksMoving = 0;
+      this._ticksS = 0; this._ticksM = 0;
       this.app.audio.chime(this.targetU > 0.4 ? 784 : 440, true);
-    } else if (id === 'act:trip') {
-      this.startRoundTrip();
+    } else if (id === 'act:persp') {
+      this.shipPerspective = !this.shipPerspective;
+      this.app.audio.chime(this.shipPerspective ? 740 : 480, true);
     } else if (id === 'act:light') {
-      this.tripActive = false;
       this.targetU = this.targetU > 0.98 ? 0.0 : 1.0;
       this.app.audio.chime(this.targetU > 0.98 ? 880 : 440, true);
     } else if (id === 'act:next') {
@@ -339,31 +233,30 @@ export class LightspeedRealm {
     const isLight = beta >= 0.9999;
     const subTabs = SUBS.map((s, i) => ({ id: `sub:${s.id}`, label: s.tab, active: i === this.subIdx }));
 
-    if (id === 'clock') {
-      const moving = beta > 0.25;
+    if (id === 'why') {
       return {
-        headline: moving
-          ? '動く箱の中の光は「ナナメに長い距離」を走るため、1拍が遅れる！これが時間の遅れの正体'
-          : '2つの箱の中で光が上下に1往復＝1拍。右の箱を動かして光の道すじを比べてみよう',
+        headline: 'ボールは走るバスから投げると速くなる。でも「光」だけは絶対に速くならない→だからナナメを走る分だけ1拍が遅れる！',
         subTabs,
-        slider: { label: '右の箱の速さ', value: this.targetU, readout: `光速の ${Math.round(beta * 100)}%` },
+        slider: { label: 'バスの速さ', value: this.targetU, readout: `光速の ${Math.round(beta * 100)}%` },
         actions: [
-          { id: 'act:clock_toggle', label: moving ? '⏹ 箱を止める（同じ速さ）' : '▶ 右の箱を光速近くで動かす！', hot: true, active: moving },
-          { id: 'act:next', label: '次へ：5秒で50年後の街へ ▶' },
+          { id: 'act:toggle_bus', label: beta > 0.25 ? '⏹ バスを止める' : '▶ バスを光速近くで走らせる！', hot: true, active: beta > 0.25 },
+          { id: 'act:next', label: '次へ：25光年先の星（視点切替） ▶' },
         ],
       };
     }
 
-    if (id === 'trip') {
-      let headline = '「5秒で灯台へ往復」を押してみよう—あなたの5秒が街の50年になる';
-      if (this.tripActive) headline = '距離が縮んで一瞬で灯台へ！ でも街では50回の朝と夜が過ぎている…';
-      else if (this.townYears >= 35) headline = `あなたはたった ${this.youSeconds.toFixed(0)}秒。現実でも動くほど自分の時計は遅れている！`;
+    if (id === 'vega') {
+      const gamma = 1 / Math.sqrt(Math.max(0.01, 1 - beta * beta));
+      const shipLy = (25 / gamma).toFixed(1);
+      const shipYrs = (50 / gamma).toFixed(1);
       return {
-        headline,
+        headline: this.shipPerspective
+          ? `【宇宙船の視点】25光年先の星が「${shipLy}光年」へ縮み、自分はたった ${shipYrs}年で往復できる！`
+          : `【地球の視点】星は25光年のまま50年かかるが、宇宙船の中の時計が ${gamma.toFixed(1)}分の1 に遅れている！`,
         subTabs,
-        slider: { label: '自分の速さ', value: this.targetU, readout: isLight ? '光速 100%' : `光速の ${Math.round(beta * 100)}%` },
+        slider: { label: '宇宙船の速さ', value: this.targetU, readout: `光速の ${Math.round(beta * 100)}%` },
         actions: [
-          { id: 'act:trip', label: '🚀 5秒で灯台へ往復する！', hot: true, active: this.tripActive },
+          { id: 'act:persp', label: this.shipPerspective ? '🌍 地球の友達の視点へ切替！' : '🚀 宇宙船のあなたの視点へ切替！', hot: true, active: this.shipPerspective },
           { id: 'act:next', label: '次へ：光そのものの視点 ▶' },
         ],
       };
@@ -371,75 +264,64 @@ export class LightspeedRealm {
 
     return {
       headline: isLight
-        ? '光にとっては「出発＝到着」。時間0秒、遠い灯台も「0m目の前」の平らな壁になる！'
-        : 'スライダーを右端「100%」まで振り切ると、光そのものが見ている世界が現れる',
+        ? '【光速100%】25光年先の星が「0m目の前」に折り畳まれ、出発した瞬間に0.000秒で到着している！'
+        : 'スライダーを100%へ振り切ると、25光年の宇宙が1枚の0mの壁へ折り畳まれる',
       subTabs,
       slider: { label: '光になる', value: this.targetU, readout: isLight ? '光速 100% (0m・0秒)' : `光速の ${Math.round(beta * 100)}%` },
       actions: [
         { id: 'act:light', label: isLight ? '通常の速さへ戻す' : '✦ 光そのものになる (100%)', hot: true, active: isLight },
-        { id: 'act:next', label: '最初へ：なぜ時間が遅れる？ ▶' },
+        { id: 'act:next', label: '最初へ：なぜ光だけ遅れる？ ▶' },
       ],
     };
   }
 
-  _updateBadges(force = false) {
-    const yKey = `${this.youSeconds.toFixed(1)}|${Math.round(this.townYears)}`;
-    if (!force && yKey === this._lastBadgeKey) return;
-    this._lastBadgeKey = yKey;
-    this.youBadge.userData.updateText(`あなた：${this.youSeconds.toFixed(1)} 秒`, '#0284c7');
-    this.townBadge.userData.updateText(
-      `街と友達：${Math.round(this.townYears)} 年後`,
-      this.townYears >= 30 ? '#dc2626' : '#b45309'
-    );
-  }
-
   update(dt, t, input) {
     const stickY = (input.R.valid ? -input.R.axes[1] : 0) + (input.L.valid ? -input.L.axes[1] : 0);
-    if (Math.abs(stickY) > 0.12) {
-      this.tripActive = false;
-      this.targetU = THREE.MathUtils.clamp(this.targetU + stickY * dt * 0.45, 0, 1);
-    }
-    for (const h of [input.L, input.R]) {
-      if (h.valid && h.triggerDown && !this.app.lastHudHit) {
-        const id = SUBS[this.subIdx].id;
-        this.onAction(id === 'clock' ? 'act:clock_toggle' : id === 'trip' ? 'act:trip' : 'act:light');
-        h.haptic(0.5, 35);
-      }
-    }
+    if (Math.abs(stickY) > 0.12) this.targetU = THREE.MathUtils.clamp(this.targetU + stickY * dt * 0.45, 0, 1);
 
     const id = SUBS[this.subIdx].id;
+    for (const h of [input.L, input.R]) {
+      if (h.valid && h.triggerDown && !this.app.lastHudHit) {
+        this.onAction(id === 'why' ? 'act:toggle_bus' : id === 'vega' ? 'act:persp' : 'act:light');
+        h.haptic(0.45, 30);
+      }
+    }
 
-    if (id === 'clock') {
-      this.u = THREE.MathUtils.lerp(this.u, this.targetU, Math.min(1, dt * 5));
-      const beta = Math.min(0.92, this.getBeta());
-      const slow = Math.sqrt(Math.max(0.05, 1 - beta * beta));
+    this.u = THREE.MathUtils.lerp(this.u, this.targetU, Math.min(1, dt * 5));
+    const beta = this.getBeta();
 
-      this.app.env.state.timeScale = 1.0;
-      this.app.env.state.contract = 1.0;
-      this.app.env.state.doppler = 0;
+    if (id === 'why') {
       this.app.env.state.darkTarget = 0.0;
+      const b = Math.min(0.92, beta);
+      const slow = Math.sqrt(Math.max(0.05, 1 - b * b));
 
-      // Stationary photon bounces at constant vertical speed 1.0
-      const prevS = Math.floor(this._clockPhaseStationary);
-      this._clockPhaseStationary += dt * 1.15;
-      if (Math.floor(this._clockPhaseStationary) > prevS) {
-        this._ticksStationary++;
-        this.sBadge.userData.updateText(`止まった時計：${this._ticksStationary} 拍`, '#0284c7');
-      }
-      const fS = this._clockPhaseStationary % 1;
-      const yS = 0.28 + (fS < 0.5 ? fS * 2 : (1 - fS) * 2) * 1.72;
-      this.sPhoton.position.y = yS;
+      // Upper race: Ball moves at (bus + ball) speed, Light is LOCKED at constant speed!
+      const busSpd = b * 2.2;
+      this._ballX += dt * (2.4 + busSpd);
+      this._lightX += dt * 3.0; // NEVER increases with bus speed!
+      if (this._ballX > 3.6) this._ballX = -2.2;
+      if (this._lightX > 3.6) this._lightX = -2.2;
+      this.raceBall.position.x = this._ballX;
+      this.raceLight.position.x = this._lightX;
 
-      // Moving clock oscillates horizontally & its photon ticks slower by sqrt(1 - beta^2)!
-      const prevM = Math.floor(this._clockPhaseMoving);
-      this._clockPhaseMoving += dt * 1.15 * slow;
-      if (Math.floor(this._clockPhaseMoving) > prevM) {
-        this._ticksMoving++;
-        this.mBadge.userData.updateText(`動く時計：${this._ticksMoving} 拍`, '#dc2626');
+      const prevS = Math.floor(this._clockS);
+      this._clockS += dt * 1.1;
+      if (Math.floor(this._clockS) > prevS) {
+        this._ticksS++;
+        this.sBadge.userData.updateText(`静止時計：${this._ticksS} 拍`, '#0284c7');
       }
-      const fM = this._clockPhaseMoving % 1;
-      const yM = 0.28 + (fM < 0.5 ? fM * 2 : (1 - fM) * 2) * 1.72;
-      const xM = 1.2 + Math.sin(t * (0.4 + beta * 1.9)) * (beta * 1.85);
+      const fS = this._clockS % 1;
+      this.sPhoton.position.y = 0.08 + (fS < 0.5 ? fS * 2 : (1 - fS) * 2) * 1.14;
+
+      const prevM = Math.floor(this._clockM);
+      this._clockM += dt * 1.1 * slow;
+      if (Math.floor(this._clockM) > prevM) {
+        this._ticksM++;
+        this.mBadge.userData.updateText(`動く時計：${this._ticksM} 拍`, '#dc2626');
+      }
+      const fM = this._clockM % 1;
+      const yM = 0.08 + (fM < 0.5 ? fM * 2 : (1 - fM) * 2) * 1.14;
+      const xM = 1.2 + Math.sin(t * (0.4 + b * 1.9)) * (b * 1.85);
       this.movClock.position.x = xM;
       this.mPhoton.position.y = yM;
 
@@ -448,69 +330,36 @@ export class LightspeedRealm {
       const arr = this.zigGeo.attributes.position.array;
       for (let i = 0; i < this.ZN; i++) {
         const pt = this._zigPts[Math.min(i, this._zigPts.length - 1)] || new THREE.Vector3(xM, yM, 0);
-        arr[i * 3] = pt.x;
-        arr[i * 3 + 1] = pt.y;
-        arr[i * 3 + 2] = 0;
+        arr[i * 3] = pt.x; arr[i * 3 + 1] = pt.y; arr[i * 3 + 2] = 0;
       }
       this.zigGeo.attributes.position.needsUpdate = true;
       return;
     }
 
-    // ---- Sub-Screens 1 & 2: Town Round Trip & 100% Photon View ----
-    if (this.tripActive) {
-      this.tripTime += dt;
-      this.youSeconds = Math.min(5.0, this.tripTime);
-      const phase = Math.min(1, this.tripTime / 5.0);
-      this.u = Math.sin(phase * Math.PI) * 0.94;
-      this.targetU = this.u;
-      const ageRate = phase < 0.45 ? 2.5 : 18.0 * Math.sin(((phase - 0.45) / 0.55) * Math.PI);
-      this.townYears = Math.min(50, this.townYears + ageRate * dt);
-      if (this.tripTime >= 5.0) {
-        this.tripActive = false;
-        this.townYears = 50;
-        this.u = 0;
-        this.targetU = 0;
-        this.app.audio.chime(523.25, true);
-      }
-    } else {
-      this.u = THREE.MathUtils.lerp(this.u, this.targetU, Math.min(1, dt * 5.5));
-      const b = this.getBeta();
-      if (b > 0.05 && b < 0.9999) {
-        this.youSeconds += dt;
-        const gamma = 1 / Math.sqrt(Math.max(1e-5, 1 - b * b));
-        this.townYears += dt * (gamma - 1) * 0.15;
-      }
+    // Sub-Screens 1 & 2: 25-Light-Year Vega Trip (Earth View vs Ship View) & 100% Photon View
+    this.app.env.state.darkTarget = 0.94;
+    const isLight = beta >= 0.9999;
+    const gamma = isLight ? 50 : 1 / Math.sqrt(Math.max(0.005, 1 - beta * beta));
+    const contract = (id === 'photon' || this.shipPerspective) ? Math.max(0.06, 1 / gamma) : 1.0;
+
+    this.spaceCorridor.scale.z = contract;
+    this.earthMesh.rotation.y = t * 0.4;
+    this.shipMesh.visible = id === 'vega' && !this.shipPerspective;
+    if (this.shipMesh.visible) {
+      const trip = 0.5 - 0.5 * Math.cos(t * 0.55);
+      this.shipMesh.position.z = THREE.MathUtils.lerp(-2.5, -23.5, trip);
     }
 
-    const beta = this.getBeta();
-    const isLight = beta >= 0.9999;
-    const extRate = isLight ? 0 : Math.sqrt(Math.max(0, 1 - beta * beta));
-    const contract = Math.max(0.045, extRate);
-
-    this.roadGroup.scale.z = contract;
-    this.roadGroup.position.z = -1.6 * (1 - contract);
-
-    const env = this.app.env.state;
-    env.timeScale = extRate;
-    env.contract = Math.max(0.1, contract);
-    env.doppler = Math.pow(beta, 1.6);
-    env.darkTarget = this.tripActive
-      ? 0.35 + 0.35 * Math.sin(this.townYears * 1.8)
-      : isLight ? 0.72 : 0.0;
-
-    for (const m of this._mixers) m.mixer.update(dt * (m.external ? extRate : 1.0));
-    this.owl.position.y = 1.68 + Math.sin(t * 2.5 * extRate) * 0.08;
-
-    this._busZ += dt * 4.2 * extRate;
-    if (this._busZ > -4) this._busZ = -46;
-    this.bus.position.z = this._busZ;
-    for (const w of this._busWheels) w.rotation.x += dt * 6.0 * extRate;
-    if (this.lighthouseLamp) this.lighthouseLamp.rotation.y += dt * 2.2 * extRate;
-
-    const towerSpin = this.tripActive ? dt * 22.0 : dt * 1.4 * extRate;
-    for (const h of this._clockHands) h.mesh.rotation.z -= towerSpin * h.speed;
-
-    this._syncLifeStage();
-    this._updateBadges(false);
+    const bKey = `${id}|${this.shipPerspective}|${Math.round(beta * 100)}`;
+    if (bKey !== this._lastVegaKey) {
+      this._lastVegaKey = bKey;
+      const ly = isLight ? '0.0' : (25 / gamma).toFixed(1);
+      const yrs = isLight ? '0.0' : (50 / gamma).toFixed(1);
+      this.earthBadge.userData.updateText('地球側：25光年先・往復50年', '#38bdf8', 'rgba(10,16,30,0.9)', '#38bdf8');
+      this.shipBadge.userData.updateText(
+        isLight ? '光の視点：0m・0.000秒で即着！' : `宇宙船側：距離 ${ly}光年・往復 ${yrs}年`,
+        '#fbbf24', 'rgba(10,16,30,0.9)', '#fbbf24'
+      );
+    }
   }
 }
