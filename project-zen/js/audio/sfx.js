@@ -1,0 +1,146 @@
+// js/audio/sfx.js — DESIGN §6.4: every sound is synthesised. Clay knocks, a dull block, the bright parry,
+// cracks and the kintsugi bell, the drum, the finishing chord. Each is placed where it happens.
+export class Sfx {
+  constructor(engine) { this.e = engine; }
+  // no more than a handful of new sounds per audio clock tick
+  get ok() {
+    const c = this.e.ctx;
+    if (!c) return false;
+    if (c.currentTime !== this.tick) { this.tick = c.currentTime; this.n = 0; }
+    return ++this.n <= 6;
+  }
+
+  out(pos, gainV) {
+    const e = this.e, ctx = e.ctx;
+    const g = ctx.createGain(); g.gain.value = gainV;
+    if (pos) { const p = e.panner(); e.place(p, pos); g.connect(p).connect(e.master); }
+    else g.connect(e.master);
+    return g;
+  }
+  tone(dest, type, f0, f1, t0, dur, vol, detune = true) {
+    const ctx = this.e.ctx;
+    const o = ctx.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(f0, t0); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t0 + dur);
+    if (detune) o.detune.value = this.e.detune;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+    o.connect(g).connect(dest); o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  noise(dest, t0, dur, vol, freq, q = 1, type = 'bandpass') {
+    const ctx = this.e.ctx;
+    const s = ctx.createBufferSource(); s.buffer = this.e.noise;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+    s.connect(f).connect(g).connect(dest); s.start(t0, Math.random()); s.stop(t0 + dur + 0.02);
+    return f;
+  }
+
+  // s: strength 0..1, loud: +20% when there is no vibration
+  hit(kind, pos, s = 1, loud = false) {
+    if (!this.ok) return;
+    const t = this.e.now(), v = (0.4 + 0.6 * s) * (loud ? 1.2 : 1);
+    const o = this.out(pos, v);
+    this.e.openUp();
+    if (kind === 'palm') { this.tone(o, 'sine', 110, 45, t, 0.16, 0.9); this.noise(o, t, 0.08, 0.4, 300, 0.7, 'lowpass'); }
+    else if (kind === 'knife') { this.tone(o, 'triangle', 900, 300, t, 0.05, 0.6); this.noise(o, t, 0.02, 0.5, 5000, 0.8, 'highpass'); }
+    else if (kind === 'bokken' || kind === 'kettle') { this.tone(o, 'sine', 140, 50, t, 0.14, 1); this.noise(o, t, 0.05, 0.6, 1500, 1); }
+    else { this.tone(o, 'sine', 180, 60, t, 0.09, 0.9); this.noise(o, t, 0.03, 0.5, 2000, 1); }
+  }
+  crack(pos, octave = 1, n = 5) {
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.5);
+    for (let i = 0; i < n; i++) this.tone(o, 'sine', (2000 + Math.random() * 4000) * octave, (1800 + Math.random() * 3000) * octave, t + Math.random() * 0.04, 0.05, 0.25);
+  }
+  kintsugi(pos, delay = 0.15) {
+    if (!this.ok) return;
+    const t = this.e.now() + delay, o = this.out(pos, 0.35);
+    this.tone(o, 'sine', 1320, 1320, t, 0.8, 0.5, false); this.tone(o, 'sine', 1980, 1980, t, 0.8, 0.35, false);
+  }
+  parry(pos) {
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.7);
+    this.e.openUp(0.12);
+    const f = this.noise(o, t, 0.14, 0.5, 800, 2.5);
+    f.frequency.exponentialRampToValueAtTime(3000, t + 0.12);
+    this.tone(o, 'sine', 2640, 2640, t + 0.02, 0.6, 0.35, false);
+  }
+  block(pos) {
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.7);
+    this.tone(o, 'square', 90, 70, t, 0.06, 0.5); this.noise(o, t, 0.06, 0.4, 500, 0.8);
+  }
+  clash(pos) {
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.8);
+    this.tone(o, 'triangle', 420, 300, t, 0.08, 0.7); this.noise(o, t, 0.05, 0.5, 2400, 1.5);
+  }
+  whoosh(pos, v = 2) {
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.5);
+    const f = this.noise(o, t, 0.25, 0.6, 400 + 500 * v, 1.4);
+    f.frequency.exponentialRampToValueAtTime(300, t + 0.25);
+  }
+  graze(pos) {
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.9);
+    this.e.openUp(0.2);
+    const f = this.noise(o, t, 0.35, 0.8, 1800, 2);
+    f.frequency.exponentialRampToValueAtTime(500, t + 0.35);
+  }
+  hurt(pos) {
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.9);
+    this.e.openUp(0.15);
+    this.tone(o, 'sine', 120, 40, t, 0.3, 1); this.noise(o, t, 0.15, 0.6, 800, 0.6);
+    this.crack(pos, 1.5, 4);
+  }
+  bead(pos) {   // the time grain without vibration: a tiny tick at the wrist
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.08);
+    this.tone(o, 'sine', 3200, 2800, t, 0.03, 0.4, false);
+  }
+  grab(pos) {
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.3);
+    this.tone(o, 'square', 1400, 900, t, 0.02, 0.3);
+  }
+  catchBell(pos) {
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.5);
+    this.tone(o, 'sine', 2640, 2640, t, 0.5, 0.5, false); this.tone(o, 'sine', 3960, 3960, t, 0.4, 0.25, false);
+  }
+  shatterCup(pos) { this.crack(pos, 2, 8); }
+  thud(pos) {
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.7);
+    this.tone(o, 'sine', 80, 40, t, 0.2, 0.9); this.noise(o, t, 0.1, 0.4, 200, 0.6, 'lowpass');
+  }
+  collapse(pos) {   // 崩れ: a low drum and a shuffle
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(pos, 0.9);
+    this.tone(o, 'sine', 70, 40, t, 0.4, 1); this.noise(o, t + 0.05, 0.3, 0.25, 600, 0.5);
+  }
+  drum() {
+    if (!this.ok) return;
+    const t = this.e.now(), o = this.out(null, 1);
+    this.tone(o, 'sine', 95, 45, t, 0.6, 1, false); this.noise(o, t, 0.08, 0.5, 300, 0.5, 'lowpass');
+  }
+  finish(pos) {   // とどめ: 0.15 s of silence, then a bell chord
+    if (!this.ok) return;
+    const e = this.e, t = e.now();
+    e.master.gain.setValueAtTime(0, t); e.master.gain.setValueAtTime(e.volume, t + 0.15);
+    const o = this.out(pos, 0.5);
+    for (const f of [660, 990, 1320]) this.tone(o, 'sine', f, f, t + 0.15, 2, 0.35, false);
+  }
+  select() {
+    if (!this.ok) return;
+    const t = this.e.now();
+    const g = this.e.ctx.createGain(); g.gain.value = 0.4; g.connect(this.e.dry);
+    this.tone(g, 'sine', 660, 660, t, 0.25, 0.5, false); this.tone(g, 'sine', 990, 990, t + 0.03, 0.3, 0.3, false);
+  }
+  wood(pos) {
+    if (!this.ok) return;
+    const t = this.e.now();
+    const g = this.e.ctx.createGain(); g.gain.value = 0.6; g.connect(this.e.dry);
+    this.tone(g, 'triangle', 720, 500, t, 0.07, 0.8, false); this.noise(g, t, 0.03, 0.4, 1600, 1.2);
+  }
+}

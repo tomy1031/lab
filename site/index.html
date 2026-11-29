@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>tomy1031 lab</title>
-<meta name="description" content="tomy1031/lab の作品集：3D ゲーム「ハマころ！」、NEXTMAKE のショートフィルム、AI社員の 3D バーチャルオフィス、運動会の Instagram リール、VR 視覚トレーニング「Starlight Lake」、VR リズムフィットネス「STAR WEAVER」、足踏みで旅するオープンワールド VR「WINDWALKER — 蒼風の記憶」、VR 裏拍ボクササイズ「OFFBEAT GROVE」、VR 日本語会話「ことばタウン」、ハンドジェスチャーや VR でも遊べるカートレース「DREAM DRIFT」、リアル VR テニス「RALLY COURT」、5次元を体でわかる VR「ANAKATA」、星から星へ渡る VR の旅「ほしわたり」">
+<meta name="description" content="tomy1031/lab の作品集：3D ゲーム「ハマころ！」、NEXTMAKE のショートフィルム、AI社員の 3D バーチャルオフィス、運動会の Instagram リール、VR 視覚トレーニング「Starlight Lake」、VR リズムフィットネス「STAR WEAVER」、足踏みで旅するオープンワールド VR「WINDWALKER — 蒼風の記憶」、VR 裏拍ボクササイズ「OFFBEAT GROVE」、VR 日本語会話「ことばタウン」、ハンドジェスチャーや VR でも遊べるカートレース「DREAM DRIFT」、リアル VR テニス「RALLY COURT」、5次元を体でわかる VR「ANAKATA」、星から星へ渡る VR の旅「ほしわたり」、時間を肌で聴く VR 組手「Project ZEN」">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
@@ -551,6 +551,27 @@
             <li><a href="https://github.com/tomy1031/lab/blob/HEAD/star-wanderer/js/planet.js"><code>js/planet.js</code></a>：地図 → 球面、星を 回して 歩く</li>
             <li><a href="https://github.com/tomy1031/lab/blob/HEAD/star-wanderer/js/flight.js"><code>js/flight.js</code></a>：星くずの 川・彗星の 尾・腕の 舵・着陸</li>
             <li><a href="https://github.com/tomy1031/lab/blob/HEAD/star-wanderer/models/CREDITS.md">モデルの クレジット</a>：Polyfork の 96 個（CC BY 4.0）</li>
+          </ul>
+        </details>
+      </div>
+    </article>
+    <article class="work" id="project-zen">
+      <a class="shot" href="project-zen/"><img src="img/project-zen.jpg" alt="Project ZEN の道場――障子の光る藍色の間で、金継ぎの割れ目が走る黒陶の稽古人形が、朱の線で横薙ぎを予告している" width="1280" height="720" loading="lazy"><span class="no">22</span></a>
+      <div class="notes">
+        <div class="tags"><span>VR 組手</span><span>時間制御</span><span>Meta Quest・PC</span><span>ハンドトラッキング</span><span>three.js・WebXR</span></div>
+        <h2>Project ZEN — 暁の間</h2>
+        <p class="lead">止まれば世界が息をひそめ、動けば世界が動く。動いたぶんだけ時が進む道場で、黒陶の稽古人形「器」と、打つ・受ける・いなす・返すを交わす組手です。止まると宙の塵が止まり、音がこもって低くなり、手の振動（時の粒）がゆっくりになります。相手の打ちは朱の線で予告され、避ける・受ける・開いた手で前腕を払っていなす・頭の近くを抜けさせて見切る、の選び方で流れが変わります。打たれた器は金継ぎの割れ目が光り、最後は金の粉にほどけます。</p>
+        <p class="note">拳・掌底・手刀は、開いた手の当たった向きで決まります。崩れた相手は手首か襟をつかんで投げられます。木刀・湯呑み・鉄瓶・座布団・礫（受け止めて投げ返す）。敵は構えの空きと視線の外を突き、同じ受け方には手を変えてきます。手引き付きの 5 ステージで、評価は守・破・離。コントローラーでもハンドトラッキングでも、PC のマウスとキーボードでも遊べます。</p>
+        <div class="actions">
+          <a class="btn primary" href="project-zen/">あそぶ</a>
+          <a class="btn" href="https://github.com/tomy1031/lab/tree/HEAD/project-zen">ソースコード</a>
+        </div>
+        <details>
+          <summary>中身</summary>
+          <ul>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/docs/DESIGN.md">設計書</a>：時間制御の式、組手・手の形・物・ステージのすべての数値</li>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/js/time.js"><code>js/time.js</code></a>：頭と手の速さから時間係数を決め、止水（揺れでは時が動かない静止）を保つ</li>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/js/combat/fight.js"><code>js/combat/fight.js</code></a>・<a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/js/enemy/ai.js"><code>js/enemy/ai.js</code></a>：受け・いなし・見切り・打撃・投げの判定と、構えと視線を読む敵</li>
           </ul>
         </details>
       </div>

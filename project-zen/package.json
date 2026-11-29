@@ -1,0 +1,17 @@
+{
+  "name": "project-zen",
+  "private": true,
+  "type": "module",
+  "description": "Project ZEN — a time-bending dojo sparring VR game (three.js + WebXR, hand tracking)",
+  "scripts": {
+    "serve": "node tools/serve.mjs 8080",
+    "test": "node tools/sim.mjs && node tools/smoke.mjs && node tools/xr.mjs",
+    "test:sim": "node tools/sim.mjs",
+    "test:smoke": "node tools/smoke.mjs",
+    "test:xr": "node tools/xr.mjs"
+  },
+  "devDependencies": {
+    "iwer": "2.7.0",
+    "playwright": "1.63.0"
+  }
+}
