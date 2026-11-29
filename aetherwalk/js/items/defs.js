@@ -98,6 +98,13 @@ export const ITEM_DEFS = {
     element: 'none', flammable: false, icon: 'waybell', size: 0.08,
     desc: '振ると、目的地へ光の粒の帯が伸びる。手首に吊るしてある。',
   },
+  glider: {
+    id: 'glider', name: '蒼風のパラセール', en: 'Azure Paraglider', cat: 'tool', stack: 1, slots: ['backL', 'backR', 'hipR', 'hipL'], owned: true,
+    melee: null, thrown: W({ damage: 1, minSpeed: 5 }), block: null, food: null, use: 'glide',
+    element: 'wind', flammable: false, icon: 'glider', size: 0.35,
+    grab: [[0, 0, 0.14], [0, 0, -0.35]],
+    desc: '空中で開くと風に乗って大空を滑空できる。PCは空中Space／G、VRは両腕を広げるかA。',
+  },
   apple: {
     id: 'apple', name: '陽りんご', en: 'Sun Apple', cat: 'food', stack: 10, slots: ['chest'], owned: false,
     melee: null, thrown: W({ damage: 1, minSpeed: 6 }), block: null, use: null,

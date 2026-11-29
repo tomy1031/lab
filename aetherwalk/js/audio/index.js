@@ -196,6 +196,9 @@ export async function createAudio(ctx) {
   on('time:phase', (p) => { if (p.phase === 'dawn') play('sting:dawn'); });
   on('quest:stage', (p) => { if (p.stage > 0) play('sting:quest'); });
   on('boss:defeated', () => play('sting:ending'));
+  on('memory:start', () => play('sting:memoryStart', { gain: 0.9 }));
+  on('memory:beat', (p) => { if (p && p.i > 0) play('sting:memoryBeat', { gain: 0.55 }); });
+  on('memory:end', () => play('sting:memoryEnd', { gain: 0.75 }));
   on('ui:click', () => play('click'));
   on('ui:menu', () => play('click'));
 

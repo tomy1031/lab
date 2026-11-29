@@ -1,0 +1,525 @@
+// js/realms/headless.js — SECRET REALM S2: ダグラス・E・ハーディング「頭がない」悟りの5大実験
+// Authentic embodiment of Douglas E. Harding's "The Headless Way" (headless.org/japanese):
+//   1) ① ここを指さす   : Realistic sculpted 3D hand + jointed index finger thrust straight at your own 0cm eyes!
+//   2) ② 紙の筒         : Fully sealed opaque paper tunnel at 0cm (blocks 100% of outside!) -> ONLY the other's face exists!
+//   3) ③ 世界を回転     : Official "Spinning the World" experiment — world sweeps 360° past your fingertip while 0cm HERE is completely STILL!
+//   4) ④ 一気通貫ズーム : Seamless continuous logarithmic scale zoom (0cm Empty -> Body -> Town -> Earth -> Galaxy) with ZERO hard swaps!
+//   5) ⑤ 単一の目       : Authentic "The Single Eye" — pull two glasses-holes straight onto your face until the center divider VANISHES into ONE boundless Eye!
+import * as THREE from 'three';
+import { makeBadge } from '../hud3d.js';
+
+const EXPERIMENTS = [
+  { id: 'point', tab: '① ここを指さす' },
+  { id: 'tube', tab: '② 紙の筒(0cm)' },
+  { id: 'spin', tab: '③ 世界を回転' },
+  { id: 'layers', tab: '④ 一気通貫ズーム' },
+  { id: 'single', tab: '⑤ 単一の目' },
+];
+
+export class HeadlessRealm {
+  constructor(app) {
+    this.app = app;
+    this.id = 'headless';
+    this.secret = true;
+    this.shortLabel = 'S2 頭がない';
+    this.title = 'SECRET S2 // ダグラス・ハーディング：悟りの5大実験';
+    this.group = new THREE.Group();
+
+    this.expIdx = 0;
+    this.val = 0.0;
+    this.targetVal = 0.0;
+    this.spinning = true;
+    this._spinAngle = 0;
+    this._mixers = [];
+
+    this._buildTerraceWorld();
+    this._buildHeadlessBody();
+    this._buildMirror();
+    this._buildRealisticHand();
+    this._buildOpaquePaperTube();
+    this._buildSeamlessNestedZoom();
+    this._buildSingleEye();
+    this.setExperiment(0, false);
+  }
+
+  _buildTerraceWorld() {
+    const assets = this.app.assets;
+    // Pivoted around viewer origin so "Spinning the World" smoothly rotates the entire world 360° around your still 0cm center!
+    this.worldSpinPivot = new THREE.Group();
+    this.group.add(this.worldSpinPivot);
+
+    const stone = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.8, 5.0, 0.08, 48),
+      new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.75 })
+    );
+    stone.position.y = -0.03;
+    this.worldSpinPivot.add(stone);
+
+    // 360° ring of serene snow-capped mountains so spinning the world reveals a complete seamless horizon!
+    const mtnMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.85, flatShading: true });
+    const snowMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5, flatShading: true });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const dist = 24 + (i % 3) * 3;
+      const r = 8.5 + (i % 3) * 1.4;
+      const h = 10.5 + (i % 4) * 1.8;
+      const x = Math.cos(a) * dist;
+      const z = Math.sin(a) * dist;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), mtnMat);
+      m.position.set(x, h * 0.42, z);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.355, h * 0.34, 6), snowMat);
+      cap.position.set(x, h * 0.755, z);
+      this.worldSpinPivot.add(m, cap);
+    }
+
+    const treeL = assets.spawn('apple_tree'); treeL.scale.setScalar(0.85); treeL.position.set(-2.9, 0, -4.4);
+    const treeR = assets.spawn('apple_tree'); treeR.scale.setScalar(0.95); treeR.position.set(2.5, 0, -4.0);
+    const house = assets.spawn('house'); house.scale.setScalar(0.35); house.position.set(4.5, 0, 1.5); house.rotation.y = -1.6;
+    const bench = assets.spawn('bench'); bench.scale.setScalar(0.75); bench.position.set(2.2, 0, -2.8); bench.rotation.y = -0.65;
+
+    const foxAnim = assets.spawnAnimated('fox', 'Idle', 0.2);
+    foxAnim.root.scale.setScalar(0.85);
+    foxAnim.root.position.set(1.55, 0, -3.1);
+    foxAnim.root.rotation.y = -0.5;
+    if (foxAnim.mixer) this._mixers.push(foxAnim.mixer);
+
+    this.worldSpinPivot.add(treeL, treeR, house, bench, foxAnim.root);
+  }
+
+  _buildHeadlessBody() {
+    this.bodyGroup = new THREE.Group();
+    const jacketMat = new THREE.MeshStandardMaterial({ color: '#d6c7b2', roughness: 0.75 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.8 });
+
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.56, 20), jacketMat);
+    chest.position.set(0, -0.56, 0.05);
+    const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.36, 8, 16).rotateZ(Math.PI / 2), jacketMat);
+    shoulders.position.set(0, -0.33, 0.05);
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.72, 12), pantsMat);
+    legL.position.set(-0.09, -1.18, 0.05);
+    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.72, 12), pantsMat);
+    legR.position.set(0.09, -1.18, 0.05);
+    const collar = new THREE.Mesh(
+      new THREE.TorusGeometry(0.15, 0.008, 10, 36).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#d97706' })
+    );
+    collar.position.set(0, -0.22, 0.05);
+
+    this.bodyGroup.add(chest, shoulders, legL, legR, collar);
+    this.group.add(this.bodyGroup);
+  }
+
+  _buildMirror() {
+    const assets = this.app.assets;
+    this.mirrorGroup = new THREE.Group();
+    this.mirrorGroup.position.set(-1.85, 0, -2.05);
+    this.mirrorGroup.rotation.y = 0.62;
+
+    const mirror = assets.spawn('mirror');
+    mirror.scale.setScalar(1.18);
+    const refl = assets.spawn('adult');
+    refl.scale.set(0.84, 0.84, 0.14);
+    refl.position.set(0, 0.08, 0.055);
+    const badge = makeBadge('鏡の顔（2m向こうのガラスの中だけ）', { w: 1.25, h: 0.19, color: '#0284c7', fontSize: 28 });
+    badge.position.set(0, 2.15, 0.06);
+
+    this.mirrorGroup.add(mirror, refl, badge);
+    this.worldSpinPivot.add(this.mirrorGroup);
+  }
+
+  // ---- Realistic Sculpted 3D Hand + Jointed Index Finger + Nail thrusting straight at your face! ----
+  _buildRealisticHand() {
+    this.pointGroup = new THREE.Group();
+    this.group.add(this.pointGroup);
+
+    this.handRig = new THREE.Group();
+    const skin = new THREE.MeshStandardMaterial({ color: '#f1c7a6', roughness: 0.52 });
+    const skinShade = new THREE.MeshStandardMaterial({ color: '#e5b38c', roughness: 0.58 });
+    const nailMat = new THREE.MeshStandardMaterial({ color: '#fde7d9', roughness: 0.25 });
+    const sleeveMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.78 });
+
+    // Forearm + Wrist extending along -Z (pointing finger extends along +Z so lookAt aims straight at target!)
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, 0.28, 16).rotateX(Math.PI / 2), sleeveMat);
+    forearm.position.set(0, -0.008, -0.19);
+    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.06, 16).rotateX(Math.PI / 2), skin);
+    wrist.position.set(0, -0.004, -0.06);
+
+    // Sculpted Palm
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.034, 0.092), skin);
+    palm.position.set(0, -0.004, 0.008);
+
+    // 3-Segment Sculpted Index Finger with Knuckle Joints & Fingernail!
+    const seg1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0115, 0.038, 8, 14).rotateX(Math.PI / 2), skin);
+    seg1.position.set(-0.028, 0.002, 0.072);
+    const seg2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0102, 0.032, 8, 14).rotateX(Math.PI / 2), skin);
+    seg2.position.set(-0.028, 0.002, 0.115);
+    const seg3 = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.024, 8, 14).rotateX(Math.PI / 2), skin);
+    seg3.position.set(-0.028, 0.002, 0.15);
+    const nail = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.003, 0.014), nailMat);
+    nail.position.set(-0.028, 0.011, 0.156);
+
+    // Curled Middle, Ring, Pinky fingers & Tucked Thumb for authentic pointing silhouette!
+    for (let i = 0; i < 3; i++) {
+      const curl = new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.034, 6, 12), skinShade);
+      curl.position.set(-0.004 + i * 0.022, -0.018, 0.058 - i * 0.005);
+      curl.rotation.x = 1.15;
+      this.handRig.add(curl);
+    }
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.038, 6, 12), skin);
+    thumb.position.set(-0.044, -0.014, 0.028);
+    thumb.rotation.set(0.65, 0.45, -0.55);
+
+    this.handRig.add(forearm, wrist, palm, seg1, seg2, seg3, nail, thumb);
+    this.pointGroup.add(this.handRig);
+
+    // Subtle clarity aura when pointing straight into 0cm HERE
+    this.openHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(1.12, 0.012, 12, 64),
+      new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.0 })
+    );
+    this.openHalo.position.set(0, 1.54, -1.05);
+    this.pointGroup.add(this.openHalo);
+  }
+
+  // ---- Experiment 2: Fully Sealed Opaque Paper Tube (blocks 100% of outside when peering at 0cm!) ----
+  _buildOpaquePaperTube() {
+    const assets = this.app.assets;
+    this.tubeGroup = new THREE.Group();
+    this.group.add(this.tubeGroup);
+
+    const table = assets.spawn('table');
+    table.position.set(0, 0, -1.35);
+    const person = assets.spawn('adult');
+    person.position.set(0, 0, -2.05);
+    this.tubeGroup.add(table, person);
+
+    // Long completely opaque paper tube + wide blackout flange at the near end so ZERO outside world leaks at 0cm!
+    this.tubeRig = new THREE.Group();
+    this.tubeRig.position.set(0, 1.56, -1.05);
+
+    const tubeMat = new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.85, side: THREE.DoubleSide });
+    const cylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.68, 40, 1, true).rotateX(Math.PI / 2), tubeMat);
+    // Wide opaque blackout collar around the near end of the tube (r = 0.22 .. 2.8m!) so when pulled to 0cm, 100% of peripheral outside is blocked!
+    const blackoutRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.215, 2.8, 48),
+      new THREE.MeshBasicMaterial({ color: '#09090b', side: THREE.DoubleSide })
+    );
+    blackoutRing.position.z = 0.84;
+
+    const farRim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.01, 10, 48), new THREE.MeshBasicMaterial({ color: '#d97706' }));
+    farRim.position.z = -0.84;
+
+    this.tubeRig.add(cylinder, blackoutRing, farRim);
+    this.tubeGroup.add(this.tubeRig);
+  }
+
+  // ---- Experiment 4: Seamless Continuous Logarithmic Scale Zoom (ZERO hard boundary swaps!) ----
+  // All nested layers (Body -> Town -> Earth -> Solar System -> Galaxy) coexist inside ONE continuous parent coordinate tree!
+  _buildSeamlessNestedZoom() {
+    const assets = this.app.assets;
+    this.layersRoot = new THREE.Group();
+    this.layersRoot.position.set(0, 1.56, -2.2);
+    this.group.add(this.layersRoot);
+
+    this.zoomScaleNode = new THREE.Group();
+    this.layersRoot.add(this.zoomScaleNode);
+
+    // Scale 1x (2m): Human Body standing right at origin
+    this.zHuman = assets.spawn('adult');
+    this.zHuman.scale.setScalar(0.9);
+    this.zHuman.position.set(0, -1.0, 0);
+    this.zoomScaleNode.add(this.zHuman);
+
+    // Scale 0.08x..1x (Town surrounding the Human in the exact same coordinate space!)
+    this.zTown = new THREE.Group();
+    for (const [key, x, z, sc, ry] of [
+      ['house', -4.2, -2.5, 0.65, 0.4],
+      ['house', 4.5, -1.8, 0.6, -0.5],
+      ['apple_tree', -2.4, 1.8, 1.1, 0],
+      ['apple_tree', 2.8, -3.2, 1.2, 0],
+      ['lighthouse', 0, -7.5, 0.7, 0],
+      ['clock_tower', -5.5, 2.5, 0.55, 0.8],
+    ]) {
+      const m = assets.spawn(key);
+      m.scale.setScalar(sc);
+      m.position.set(x, -1.0, z);
+      m.rotation.y = ry;
+      this.zTown.add(m);
+    }
+    this.zoomScaleNode.add(this.zTown);
+
+    // Scale 40m radius curved Blue Earth directly UNDERNEATH the Town so the Town literally sits ON Earth!
+    const earthR = 32;
+    this.zEarth = new THREE.Mesh(
+      new THREE.SphereGeometry(earthR, 48, 36),
+      new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.6 })
+    );
+    this.zEarth.position.set(0, -earthR - 1.0, 0);
+    const earthGrid = new THREE.Mesh(
+      new THREE.SphereGeometry(earthR + 0.35, 32, 24),
+      new THREE.MeshBasicMaterial({ color: '#bae6fd', wireframe: true, transparent: true, opacity: 0.2 })
+    );
+    this.zEarth.add(earthGrid);
+    this.zoomScaleNode.add(this.zEarth);
+
+    // Scale 260m radius Solar System containing Earth!
+    this.zSolar = new THREE.Group();
+    this.zSolar.position.set(0, -earthR - 1.0, 0);
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(28, 32, 24), new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
+    sun.position.set(165, 0, -90);
+    const earthOrbit = new THREE.Mesh(
+      new THREE.TorusGeometry(188, 1.8, 10, 96).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.45 })
+    );
+    earthOrbit.position.copy(sun.position);
+    this.zSolar.add(sun, earthOrbit);
+    this.zoomScaleNode.add(this.zSolar);
+
+    // Scale 1800m Spiral Milky Way Galaxy containing the Solar System!
+    const GN = 520;
+    const pts = new Float32Array(GN * 3);
+    for (let i = 0; i < GN; i++) {
+      const arm = i % 3;
+      const r = 180 + (i / GN) * 2200;
+      const a = r * 0.0028 + (arm * Math.PI * 2) / 3 + (Math.random() - 0.5) * 0.55;
+      pts[i * 3] = Math.cos(a) * r + 165;
+      pts[i * 3 + 1] = (Math.random() - 0.5) * 180 - earthR;
+      pts[i * 3 + 2] = Math.sin(a) * r - 90;
+    }
+    const gGeo = new THREE.BufferGeometry();
+    gGeo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+    this.zGalaxy = new THREE.Points(gGeo, new THREE.PointsMaterial({ color: '#fef08a', size: 0.08, sizeAttenuation: false }));
+    this.zoomScaleNode.add(this.zGalaxy);
+  }
+
+  // ---- Experiment 5: Authentic "The Single Eye" (headless.org/japanese/the-single-eye.htm) ----
+  // Hold two holes (glasses) OUT in front -> TWO holes with a dark divider between them.
+  // Pull them STRAIGHT ONTO YOUR FACE -> the center divider VANISHES and both merge into ONE boundless frameless Eye!
+  _buildSingleEye() {
+    this.singleGroup = new THREE.Group();
+    this.group.add(this.singleGroup);
+
+    this.glassesRig = new THREE.Group();
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.4, metalness: 0.25 });
+
+    // Opaque divider mask with TWO circular cutouts (represented cleanly by thick rings + opaque bridge + outer hood)
+    this.lensL = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 14, 48), frameMat);
+    this.lensL.position.x = -0.13;
+    this.lensR = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 14, 48), frameMat);
+    this.lensR.position.x = 0.13;
+    this.bridge = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.06, 0.022), frameMat);
+    this.glassesRig.add(this.lensL, this.lensR, this.bridge);
+    this.singleGroup.add(this.glassesRig);
+  }
+
+  setExperiment(idx, playSound = true) {
+    this.expIdx = (idx + EXPERIMENTS.length) % EXPERIMENTS.length;
+    const id = EXPERIMENTS[this.expIdx].id;
+
+    this.worldSpinPivot.visible = id !== 'layers';
+    this.worldSpinPivot.rotation.y = 0;
+    this.mirrorGroup.visible = id === 'point' || id === 'spin';
+    this.pointGroup.visible = id === 'point' || id === 'spin';
+    this.tubeGroup.visible = id === 'tube';
+    this.layersRoot.visible = id === 'layers';
+    this.singleGroup.visible = id === 'single';
+
+    if (id === 'tube') this.targetVal = 0.96;
+    else if (id === 'spin') { this.targetVal = 1.0; this.spinning = true; }
+    else this.targetVal = 0.0;
+    this.val = this.targetVal;
+    if (playSound) this.app.audio.chime(500 + this.expIdx * 65, true);
+  }
+
+  enter() {
+    this.app.env.resetPhysics();
+    this.app.env.state.skyHorizon.set('#f8fafc');
+    this.app.env.state.skyZenith.set('#bae6fd');
+    this.app.audio.setAtmosphere({ baseFreq: 130.8, cutoff: 300, shimmer: 0.28, shimmerFreq: 528 });
+    this.setExperiment(this.expIdx, false);
+  }
+
+  exit() {
+    this.app.env.state.darkTarget = 0;
+  }
+
+  setSlider(v) {
+    this.targetVal = THREE.MathUtils.clamp(v, 0, 1);
+  }
+
+  onAction(id) {
+    if (id.startsWith('sub:')) {
+      const idx = EXPERIMENTS.findIndex((e) => e.id === id.slice(4));
+      if (idx >= 0) this.setExperiment(idx, true);
+      return;
+    }
+    if (id === 'act:prev') { this.setExperiment(this.expIdx - 1, true); return; }
+    if (id === 'act:next') { this.setExperiment(this.expIdx + 1, true); return; }
+    if (id === 'act:main') {
+      const cur = EXPERIMENTS[this.expIdx].id;
+      if (cur === 'point') {
+        const stops = [0.0, 0.34, 0.67, 1.0];
+        this.targetVal = stops.find((s) => s > this.targetVal + 0.12) ?? 0.0;
+      } else if (cur === 'spin') {
+        this.spinning = !this.spinning;
+      } else {
+        this.targetVal = this.targetVal > 0.5 ? 0.0 : 1.0;
+      }
+      this.app.audio.chime(560 + this.targetVal * 260, true);
+    }
+  }
+
+  getUIState() {
+    const id = EXPERIMENTS[this.expIdx].id;
+    const k = this.val;
+    const subTabs = EXPERIMENTS.map((e, i) => ({ id: `sub:${e.id}`, label: e.tab, active: i === this.expIdx }));
+
+    let headline = '';
+    let slider = { label: '実験', value: this.targetVal, readout: '' };
+    let mainLabel = '✦ 実行する';
+
+    if (id === 'point') {
+      if (k > 0.84) {
+        headline = '【④ 0cmここを指さす】指先のこちら側には顔も色もなく、世界を受け入れる透明な気づきだけがある';
+        slider = { label: '指差す場所', value: this.targetVal, readout: '④ 0cm（頭がない！）' };
+      } else if (k > 0.52) {
+        headline = '【③ 胸と足】指先の向こうには体がある。では今、180°自分の顔の方へ指を突きつけてみよう';
+        slider = { label: '指差す場所', value: this.targetVal, readout: '③ 自分の胸・足' };
+      } else if (k > 0.2) {
+        headline = '【② 鏡の顔】あなたの「顔」は2m向こうのガラスの中にだけある';
+        slider = { label: '指差す場所', value: this.targetVal, readout: '② 2m先の鏡' };
+      } else {
+        headline = '【① 外のモノ】まずは木とキツネを指差す—そこには色と形がある';
+        slider = { label: '指差す場所', value: this.targetVal, readout: '① 外の木・キツネ' };
+      }
+      mainLabel = k > 0.84 ? '👆 ① 外からやり直す' : '👆 次の場所へ指を向ける！';
+    } else if (id === 'tube') {
+      headline = k > 0.65
+        ? '【紙の筒 0cm】外は完全に遮断され、向こう端に「相手の顔」だけがある—こちら端(0cm)に顔はない！'
+        : '【紙の筒】筒を自分の顔（0cm）まで引き寄せて覗き込んでみよう';
+      slider = { label: '筒を顔へ引き寄せる', value: this.targetVal, readout: k > 0.65 ? '0cm（顔は相手だけ）' : '外から見る' };
+      mainLabel = k > 0.65 ? '◎ 筒を離す' : '◎ 0cmまで覗き込む！';
+    } else if (id === 'spin') {
+      headline = '【世界を回転】自分の0cmを指さしたまま回ると、向こうの世界は動くのに「ここ」は完全に静止している！';
+      slider = { label: '世界の回転速度', value: this.targetVal, readout: this.spinning ? '世界が回転・ここは静止' : '一時停止' };
+      mainLabel = this.spinning ? '⏸ 回転を止める' : '🔄 世界を回して「不動の中心」を感じる！';
+    } else if (id === 'layers') {
+      headline = k < 0.12
+        ? '【一気通貫ズーム】距離0cmは空っぽの受容空間。切れ目なく後ろへ引いてみよう'
+        : k < 0.45
+          ? '【人間 → 街】切れ目なく、自分の体がそのまま街の風景へ溶け込んでいく'
+          : k < 0.78
+            ? '【街 → 地球】そのまま途切れず引くと、街は青い地球の表面そのものだった'
+            : '【地球 → 太陽系 → 銀河】境界はどこにもない—0cmの空っぽから銀河まで一本の連続体！';
+      slider = {
+        label: '0cm → 人間 → 街 → 地球 → 銀河',
+        value: this.targetVal,
+        readout: k < 0.12 ? '0cm（空っぽ）' : k < 0.35 ? '2m 人間' : k < 0.58 ? '50m 街' : k < 0.8 ? '地球' : '太陽系・銀河',
+      };
+      mainLabel = k > 0.5 ? '↺ 0cm(ここ)へ一気に戻る' : '🔭 銀河まで切れ目なく引く！';
+    } else {
+      headline = k > 0.75
+        ? '【単一の目】2つの穴の仕切りが消え、縁のない「1つの広大な目」になった—世界はその中に浮かんでいる！'
+        : '【単一の目】目の前の2つの穴（メガネ）を、そのまま顔へ引き寄せてかけてみよう';
+      slider = { label: '2つの穴を顔へ近づける', value: this.targetVal, readout: k > 0.75 ? '境界消滅：単一の目！' : '2つの穴と仕切り' };
+      mainLabel = k > 0.75 ? '👓 顔から離す（2つの穴）' : '👁 顔へ引き寄せてかける！';
+    }
+
+    return {
+      headline,
+      subTabs,
+      slider,
+      actions: [
+        { id: 'act:prev', label: '◀ 前の実験' },
+        { id: 'act:main', label: mainLabel, hot: true, active: k > 0.5 },
+        { id: 'act:next', label: '次の実験 ▶' },
+      ],
+    };
+  }
+
+  update(dt, t, input) {
+    for (const m of this._mixers) m.update(dt);
+
+    const stickY = (input.R.valid ? -input.R.axes[1] : 0) + (input.L.valid ? -input.L.axes[1] : 0);
+    if (Math.abs(stickY) > 0.12) this.targetVal = THREE.MathUtils.clamp(this.targetVal + stickY * dt * 0.45, 0, 1);
+
+    const id = EXPERIMENTS[this.expIdx].id;
+    let handNearFace = false;
+    for (const h of [input.L, input.R]) {
+      if (!h.valid) continue;
+      if (id === 'point' && h.pos.distanceTo(input.head) < 0.38) handNearFace = true;
+      if (h.triggerDown && !this.app.lastHudHit) {
+        this.onAction('act:main');
+        h.haptic(0.4, 28);
+      }
+    }
+
+    const goal = handNearFace ? 1.0 : this.targetVal;
+    this.val = THREE.MathUtils.lerp(this.val, goal, Math.min(1, dt * 4.5));
+    const k = this.val;
+
+    const headLocal = this.group.worldToLocal(input.head.clone());
+    this.bodyGroup.position.copy(headLocal);
+    this.app.env.state.darkTarget = id === 'layers' ? THREE.MathUtils.smoothstep(k, 0.55, 0.85) * 0.94 : 0.0;
+
+    if (id === 'point') {
+      let targetLook;
+      let handPos;
+      if (k < 0.33) {
+        const u = k / 0.33;
+        handPos = new THREE.Vector3(THREE.MathUtils.lerp(0.24, -0.22, u), 1.4, -0.58);
+        targetLook = new THREE.Vector3().lerpVectors(new THREE.Vector3(1.55, 0.9, -3.1), new THREE.Vector3(-1.85, 1.35, -2.05), u);
+      } else if (k < 0.67) {
+        const u = (k - 0.33) / 0.34;
+        handPos = new THREE.Vector3(THREE.MathUtils.lerp(-0.22, 0.08, u), THREE.MathUtils.lerp(1.4, 1.28, u), -0.52);
+        targetLook = new THREE.Vector3().lerpVectors(new THREE.Vector3(-1.85, 1.35, -2.05), new THREE.Vector3(0, 0.85, 0.05), u);
+      } else {
+        const u = (k - 0.67) / 0.33;
+        // Thrust realistic sculpted finger straight toward viewer's eyes (26cm away!)
+        handPos = new THREE.Vector3(
+          THREE.MathUtils.lerp(0.08, 0.028, u),
+          THREE.MathUtils.lerp(1.28, headLocal.y - 0.015, u),
+          THREE.MathUtils.lerp(-0.52, headLocal.z - 0.36, u)
+        );
+        targetLook = new THREE.Vector3().lerpVectors(new THREE.Vector3(0, 0.85, 0.05), headLocal.clone(), u);
+      }
+      this.handRig.position.copy(handPos);
+      this.handRig.lookAt(targetLook);
+      this.openHalo.material.opacity = THREE.MathUtils.smoothstep(k, 0.78, 1.0) * 0.65;
+    } else if (id === 'spin') {
+      // Keep realistic sculpted finger thrust straight at viewer's 0cm absent face while entire world spins 360° around!
+      this.handRig.position.set(0.028, headLocal.y - 0.02, headLocal.z - 0.36);
+      this.handRig.lookAt(headLocal);
+      this.openHalo.material.opacity = 0.45;
+      if (this.spinning) {
+        this._spinAngle += dt * (0.25 + k * 0.65);
+        this.worldSpinPivot.rotation.y = this._spinAngle;
+      }
+    } else if (id === 'tube') {
+      // Pull opaque paper tube ALL the way onto camera (headLocal.z) so blackout collar seals 100% of peripheral vision at 0cm!
+      this.tubeRig.position.set(
+        headLocal.x,
+        headLocal.y,
+        THREE.MathUtils.lerp(-1.18, headLocal.z - 0.85, k)
+      );
+    } else if (id === 'layers') {
+      // ONE seamless continuous logarithmic scale zoom (ZERO discrete visible swaps!)
+      // k = 0 -> huge/transparent 0cm openness; k = 0.15 -> 1.0x Human; k = 1.0 -> 0.001x Galaxy!
+      const openFade = THREE.MathUtils.smoothstep(k, 0.0, 0.14);
+      const logZoom = Math.pow(0.0012, Math.max(0, (k - 0.14) / 0.86));
+      this.zoomScaleNode.scale.setScalar(Math.max(0.0005, logZoom));
+      this.zoomScaleNode.visible = openFade > 0.02;
+      this.zoomScaleNode.position.y = THREE.MathUtils.lerp(0.0, 0.55, k);
+      this.zEarth.rotation.y = t * 0.04;
+      this.zGalaxy.rotation.y = t * 0.06;
+    } else if (id === 'single') {
+      // Pull two glasses holes straight onto camera (z = -0.62 -> headLocal.z + 0.04) so divider passes behind eyes & VANISHES!
+      const zNow = THREE.MathUtils.lerp(headLocal.z - 0.62, headLocal.z + 0.04, k);
+      this.glassesRig.position.set(headLocal.x, headLocal.y, zNow);
+      const spread = THREE.MathUtils.smoothstep(k, 0.55, 0.95);
+      this.lensL.position.x = -0.13 - spread * 0.35;
+      this.lensR.position.x = 0.13 + spread * 0.35;
+      this.bridge.visible = k < 0.72;
+    }
+  }
+}

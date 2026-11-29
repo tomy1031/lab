@@ -15,6 +15,9 @@ const STING = {
   combatEnd:   [60, [2, 1, 0], 0.18, 'pluck'],
   ending:  [60, [0, 2, 4, 5, 7, 9, 10, 12], 0.26, 'bell'],
   item:    [74, [0, 2], 0.08, 'pluck'],
+  memoryStart: [64, [0, 4, 7, 11, 14], 0.26, 'bell'],
+  memoryBeat:  [71, [0, 2, 5], 0.16, 'bell'],
+  memoryEnd:   [60, [7, 5, 4, 2, 0], 0.22, 'bell'],
 };
 
 export function createStingers(S, buses) {
