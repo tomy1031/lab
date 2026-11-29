@@ -43,6 +43,12 @@ const DRAW = {
   aetherseed(g) { g.beginPath(); g.ellipse(0, 6, 18, 30, 0.3, 0, Math.PI * 2); g.fillStyle = C.cyan; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(14,20,48,0.8)'; g.stroke(); g.beginPath(); g.moveTo(-6, -20); g.quadraticCurveTo(-26, -44, -6, -46); g.lineWidth = 3; g.strokeStyle = '#fffbe8'; g.stroke(); },
   pearl(g) { circ(g, 0, 0, 30, '#f4f0ff'); circ(g, -10, -10, 9, '#ffffff', null); circ(g, 0, 0, 30, null, C.cyan, 3); },
   glide(g) { poly(g, [-50, 0, 0, -18, 50, 0, 30, 6, 0, -4, -30, 6], C.cyan); },
+  glider(g) {
+    poly(g, [-48, -10, -18, -32, 0, -36, 18, -32, 48, -10, 34, 4, 0, -12, -34, 4], '#4ce8ff');
+    poly(g, [-24, -18, 0, -28, 24, -18, 0, -10], '#f6ecd2', null);
+    g.beginPath(); g.moveTo(-26, -6); g.lineTo(-10, 32); g.moveTo(26, -6); g.lineTo(10, 32); g.moveTo(-16, 32); g.lineTo(16, 32);
+    g.lineWidth = 4; g.strokeStyle = C.gold; g.stroke();
+  },
 };
 
 /** draw item `id` centered at (cx, cy), fitting `size` px */

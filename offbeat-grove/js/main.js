@@ -8,10 +8,12 @@ import { Lane } from './lane.js';
 import { Targets } from './targets.js';
 import { FX } from './fx.js';
 import { Input, DeskGloves } from './gloves.js';
-import { MenuPanel, PausePanel, ResultsPanel, Hud } from './vrui.js';
+import { MenuPanel, PausePanel, ResultsPanel, Hud, LegendPanel } from './vrui.js';
 import { songById } from './songs.js';
-import { GenPlayer, TrackPlayer } from './player.js';
-import { buildChart } from './chart.js';
+import { autoSync, micPermission } from './autosync.js';
+import { GenPlayer, TrackPlayer, YTPlayer } from './player.js';
+import { ytById, ytBars } from './youtube.js';
+import { buildChart, POS } from './chart.js';
 import { PlaySession } from './game.js';
 import { DomUI } from './dom.js';
 import { clamp, smoothstep } from './util.js';
@@ -49,7 +51,8 @@ class App {
     this.pausePanel = new PausePanel(this);
     this.resultsPanel = new ResultsPanel(this);
     this.hud = new Hud();
-    this.scene.add(this.menu.mesh, this.pausePanel.mesh, this.resultsPanel.mesh);
+    this.legend = new LegendPanel();
+    this.scene.add(this.menu.mesh, this.pausePanel.mesh, this.resultsPanel.mesh, this.legend.mesh);
     this.playRoot.add(this.hud.mesh);
     this.state = 'menu';
     this.xr = false;
@@ -80,6 +83,7 @@ class App {
 
   // ---- flow ----
   choose(patch) {
+    if (patch.song) this.menuMsg = '';
     store.set(patch);
     this.menu.redraw();
     this.dom.sync();
@@ -91,6 +95,7 @@ class App {
     if (this.state !== 'menu' || !this.audio.ready || this.params.has('nosound')) return;
     const s = store.data;
     let p;
+    if (ytById(s.song)) return; // YouTube songs are previewed in their own player on the page
     if (s.song === 'track') {
       if (!this.track) return;
       p = new TrackPlayer(this.audio, this.track);
@@ -117,14 +122,86 @@ class App {
     this.start();
   }
 
+  // the beat grid of a YouTube song, once tapped in (js/youtube.js)
+  ytSync(song) {
+    const k = (store.data.ytSync || {})[song.video];
+    return k && typeof k.t0 === 'number' ? k : null;
+  }
+
+  // why a YouTube song cannot start yet (or null); 'sync' = its beat is not known yet (found by listening)
+  ytBlocker(song) {
+    if (!navigator.onLine) return 'インターネットにつながっていません（YouTube の曲はオンラインのときだけ）';
+    if (!this.yt || this.yt.song.id !== song.id || !this.yt.ready) return this.yt && this.yt.error ? this.yt.error : 'YouTube のプレーヤーを準備中です。少し待ってからもう一度';
+    if (this.syncing) return 'いま曲を聞いて拍を探しています。終わるまで待ってください';
+    if (!this.ytSync(song)) return 'sync';
+    return null;
+  }
+
+  // listen to the YouTube song once with the microphone to find its beat (js/autosync.js); no tapping
+  async ytAutoSync(ys) {
+    if (this.syncing) return false;
+    this.syncing = true;
+    this.stopPreview();
+    let shown = '';
+    const report = (text, f) => {
+      this.syncProgress = { text, f };
+      const msg = `${text}…（${Math.round(f * 20) * 5}%）`;
+      if (msg !== shown) { shown = msg; this.menuMsg = msg; this.menu.redraw(); this.dom.ytStatus(); }
+    };
+    try {
+      const r = await autoSync({ audio: this.audio, yt: this.yt, songBpm: ys.songBpm, onProgress: report });
+      const all = { ...(store.data.ytSync || {}) };
+      all[ys.video] = { t0: +r.t0.toFixed(3), songBpm: ys.songBpm, how: 'mic' };
+      store.set({ ytSync: all });
+      this.menuMsg = '';
+      this.dom.toast('拍の位置が分かりました', 3000);
+      return true;
+    } catch (e) {
+      this.lastSyncError = e; // (for the tests)
+      this.menuMsg = e.message || String(e);
+      this.dom.toast(this.menuMsg, 8000);
+      return false;
+    } finally {
+      this.syncing = false;
+      this.syncProgress = null;
+      this.menu.redraw();
+      this.dom.ytStatus();
+    }
+  }
+
   start() {
     const s = store.data;
     this.audio.ensure();
     this.stopPreview();
+    const ys = ytById(s.song);
+    if (ys) {
+      const why = this.ytBlocker(ys);
+      if (why === 'sync') {
+        // first time with this video: listen to it, then start by itself. In VR the microphone question
+        // could not be seen, so there it only goes ahead when the microphone is already allowed.
+        const go = () => this.ytAutoSync(ys).then((ok) => { if (ok && this.state === 'menu') this.start(); });
+        if (!this.xr) go();
+        else {
+          micPermission().then((p) => {
+            if (p === 'granted') go();
+            else { this.menuMsg = '最初の1回は VR を出て、ページの「自動で拍あわせ」を押してください（待つだけ・約20秒）'; this.menu.redraw(); }
+          });
+        }
+        return;
+      }
+      if (why) { this.menuMsg = why; this.menu.redraw(); this.dom.toast(why, 5000); return; }
+    }
+    this.menuMsg = '';
     if (this.player) this.player.stop();
     this.targets.clear();
     let player, title;
-    if (s.song === 'track' && this.track) {
+    if (ys) {
+      const sync = this.ytSync(ys);
+      const bpm = (sync.songBpm || ys.songBpm) * (ys.bpm / ys.songBpm);
+      const duration = this.yt.duration();
+      player = new YTPlayer(this.audio, this.yt, { bpm, t0: sync.t0, duration, bars: ytBars(duration, sync.t0, bpm) });
+      title = `${ys.title}（${ys.artist}）`;
+    } else if (s.song === 'track' && this.track) {
       player = new TrackPlayer(this.audio, this.track);
       title = this.track.name;
     } else {
@@ -148,6 +225,7 @@ class App {
     }
     // the scoreboard floats above the approach path, where your eyes already are
     this.hud.mesh.position.set(0, eyeY + 0.6, -3.1);
+    this.targets.showZones(eyeY, POS.straight);
     this.hud.mesh.rotation.set(0.12, 0, 0);
     this.session = new PlaySession(this, { notes, player, opts: { ...s }, title, eyeY, auto: this.auto && !this.xr, keys: !this.xr && !this.auto });
     this.player = player;
@@ -183,6 +261,7 @@ class App {
   finish(res) {
     const s = store.data;
     res.isBest = store.addResult({ song: s.song, mode: s.mode, diff: s.diff, length: s.length }, res);
+    if (this.player && this.player.kind === 'youtube') this.player.stop(); // don't leave the video running
     this.lastResults = res;
     this.resultsPanel.res = res;
     this.targets.clear();
@@ -210,20 +289,21 @@ class App {
   panels() {
     const xr = this.xr;
     const st = this.state;
-    const place = (panel, dist, dy) => {
+    const place = (panel, dist, dy, yaw = 0) => {
       const h = this.input.head;
       const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.input.headQuat);
       f.y = 0;
       if (f.lengthSq() < 1e-4) f.set(0, 0, -1);
-      f.normalize();
+      f.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
       panel.mesh.position.set(h.x + f.x * dist, h.y + dy, h.z + f.z * dist);
       panel.mesh.lookAt(h.x, h.y + dy * 0.4, h.z);
     };
     const want = { menu: xr && st === 'menu', pause: xr && st === 'paused', results: xr && st === 'results' };
-    if (want.menu && !this.menu.visible) place(this.menu, 1.45, -0.12);
+    if (want.menu && !this.menu.visible) { place(this.menu, 1.45, -0.12); place(this.legend, 1.4, -0.1, 0.92); }
     if (want.pause && !this.pausePanel.visible) place(this.pausePanel, 0.95, -0.05);
     if (want.results && !this.resultsPanel.visible) place(this.resultsPanel, 1.45, -0.12);
     this.menu.show(want.menu);
+    this.legend.show(want.menu);
     this.pausePanel.show(want.pause);
     this.resultsPanel.show(want.results);
     this.hud.show(st === 'play' || st === 'paused');
@@ -235,6 +315,13 @@ class App {
   async enterVR() {
     if (this.xr || !navigator.xr) return;
     this.audio.ensure();
+    // a YouTube song whose beat is not known yet: listen to it here first (the microphone question shows
+    // on the page), then VR needs one more press (the browser only opens VR right after a press)
+    const ys = ytById(store.data.song);
+    if (ys && !this.ytSync(ys) && this.ytBlocker(ys) === 'sync') {
+      if (await this.ytAutoSync(ys)) this.dom.toast('拍の位置が分かりました。もう一度「VR で遊ぶ」を押してください', 8000);
+      return;
+    }
     let session;
     try {
       session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] });
@@ -337,11 +424,12 @@ class App {
       if (this.needPlace) { this.needPlace = false; this.menu.visible = false; this.panels(); }
     } else this.deskCamera(dt);
 
+    if (this.yt) this.yt.sample();
     const p = this.player;
     if (p && p.playing) {
       const disp = xr ? (xrFrame && xrFrame.predictedDisplayTime) || performance.now() + 20 : performance.now() + 12;
-      this.songT = p.songTime(disp);
       if (p.pump) p.pump();
+      this.songT = p.songTime(disp);
       if (this.songT > p.duration) p.stop();
     }
     if (this.preview) {
@@ -379,6 +467,7 @@ class App {
       this.hud.set(sess.hud(this.songT));
       const bar = sess.player.bars[Math.floor(beat / 4)];
       if (beat >= 0 && bar) pulse = Math.exp(-(beat - Math.floor(beat)) * 5) * (bar.e >= 1 ? 1 : 0.4);
+      this.targets.pulseZones(beat >= 0 ? Math.exp(-(beat - Math.floor(beat)) * 6) : 0);
     } else this.lane.fade(0, dt);
     for (const s of ['L', 'R']) this.input.gloves[s].update(dt);
 

@@ -19,6 +19,9 @@
 //   SKYATLAS_REF  SKY ATLAS (sky-atlas/)                      default: HEAD if it has sky-atlas/, else origin/claude/nifty-hamilton-jfagze
 //   ANAKATA_REF   ANAKATA (anakata/)                           default: HEAD if it has anakata/, else origin/claude/determined-turing-o80o1n
 //   POWDER_REF    POWDER LINE (powder-line/)                   default: HEAD if it has powder-line/, else origin/claude/stoic-maxwell-eaq1nw
+//   KOTEI_REF     KOTEI DUEL (kotei-duel/)                      default: HEAD if it has kotei-duel/, else origin/claude/it-manufacturing-card-game-2qkhxb
+//   SELFINTRO_REF じこしょうかい (self-intro/output)               default: HEAD if it has self-intro/, else origin/claude/great-sagan-2ophg4
+//   SPINTABLE_REF SPIN TABLE (spin-table/)                      default: HEAD if it has spin-table/, else origin/claude/gallant-cori-y69hp8
 //   STARWANDERER_REF ほしわたり (star-wanderer/)               default: HEAD if it has star-wanderer/, else origin/claude/little-prince-vr-game-6d3c61-97wxou
 // The site pages themselves (site/*.html, site/img) are taken from the working tree.
 // SKIP_AIC=1 skips the AI COMPANY build (it needs `npm ci`), leaving a page that links to GitHub.
@@ -39,7 +42,7 @@ const refs = {
   undokai: process.env.UNDOKAI_REF || 'origin/claude/ecstatic-thompson-v7ve2u',
   starlight: process.env.STARLIGHT_REF || 'origin/claude/jolly-faraday-yhmee4',
   starweaver: process.env.STARWEAVER_REF || 'origin/claude/upbeat-wozniak-itsh33',
-  aetherwalk: process.env.AETHERWALK_REF || 'origin/claude/determined-newton-ki8tfm',
+  aetherwalk: process.env.AETHERWALK_REF || 'HEAD',
   kotoba: process.env.KOTOBA_REF || 'HEAD',
   offbeat: process.env.OFFBEAT_REF || 'HEAD',
   dreamdrift: process.env.DREAMDRIFT_REF || 'HEAD',
@@ -48,6 +51,11 @@ const refs = {
   skyatlas: process.env.SKYATLAS_REF || 'HEAD',
   anakata: process.env.ANAKATA_REF || 'HEAD',
   powder: process.env.POWDER_REF || 'HEAD',
+  kotei: process.env.KOTEI_REF || 'HEAD',
+  selfintro: process.env.SELFINTRO_REF || 'HEAD',
+  khmergt: process.env.KHMERGT_REF || 'HEAD',
+  matrixcosmos: process.env.MATRIX_COSMOS_REF || 'HEAD',
+  spintable: process.env.SPINTABLE_REF || 'HEAD',
   starwanderer: process.env.STARWANDERER_REF || 'HEAD',
 };
 // once the reel's branch is merged and deleted, take it from the films branch it was merged into
@@ -55,8 +63,8 @@ const hasRef = (ref) => { try { sh(`git -C "${root}" rev-parse --verify --quiet 
 if (!process.env.UNDOKAI_REF && !hasRef(refs.undokai)) refs.undokai = refs.films;
 if (!process.env.STARLIGHT_REF && !hasRef(refs.starlight)) refs.starlight = refs.films;
 if (!process.env.STARWEAVER_REF && !hasRef(refs.starweaver)) refs.starweaver = refs.films;
-if (!process.env.AETHERWALK_REF && !hasRef(refs.aetherwalk)) refs.aetherwalk = refs.films;
 const hasDir = (ref, dir) => { try { sh(`git -C "${root}" cat-file -e "${ref}:${dir}"`); return true; } catch { return false; } };
+if (!process.env.AETHERWALK_REF && !hasDir(refs.aetherwalk, 'aetherwalk')) refs.aetherwalk = hasRef('origin/claude/determined-newton-ki8tfm') ? 'origin/claude/determined-newton-ki8tfm' : refs.films;
 if (!process.env.KOTOBA_REF && !hasDir(refs.kotoba, 'kotoba-town')) refs.kotoba = 'origin/claude/vr-japanese-practice-app-qqna1o';
 if (!process.env.DREAMDRIFT_REF && !hasDir(refs.dreamdrift, 'dream-drift')) refs.dreamdrift = 'origin/claude/happy-turing-uknqds';
 if (!process.env.RALLY_REF && !hasDir(refs.rally, 'rally-court')) refs.rally = 'origin/claude/ecstatic-euler-zw060e';
@@ -64,6 +72,9 @@ if (!process.env.ISLAND_REF && !hasDir(refs.island, 'island-survival')) refs.isl
 if (!process.env.SKYATLAS_REF && !hasDir(refs.skyatlas, 'sky-atlas')) refs.skyatlas = 'origin/claude/nifty-hamilton-jfagze';
 if (!process.env.ANAKATA_REF && !hasDir(refs.anakata, 'anakata')) refs.anakata = 'origin/claude/determined-turing-o80o1n';
 if (!process.env.POWDER_REF && !hasDir(refs.powder, 'powder-line')) refs.powder = 'origin/claude/stoic-maxwell-eaq1nw';
+if (!process.env.KOTEI_REF && !hasDir(refs.kotei, 'kotei-duel')) refs.kotei = 'origin/claude/it-manufacturing-card-game-2qkhxb';
+if (!process.env.SELFINTRO_REF && !hasDir(refs.selfintro, 'self-intro')) refs.selfintro = 'origin/claude/great-sagan-2ophg4';
+if (!process.env.SPINTABLE_REF && !hasDir(refs.spintable, 'spin-table')) refs.spintable = 'origin/claude/gallant-cori-y69hp8';
 if (!process.env.STARWANDERER_REF && !hasDir(refs.starwanderer, 'star-wanderer')) refs.starwanderer = 'origin/claude/little-prince-vr-game-6d3c61-97wxou';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lab-site-'));
@@ -419,8 +430,111 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
-// 16 ほしわたり — STAR WANDERER: fly between five tiny planets with your arms as wings. Like POWDER LINE, its own
-// tools/bundle.mjs copies what ships (the Polyfork models too) and fills sw.js, so it works with no network once opened.
+// 16 KOTEI DUEL — a duel card game about how systems are built at Japanese IT companies (PC and WebXR). Like the
+// ones above, its own tools/bundle.mjs copies what ships and fills sw.js, so the published game works offline.
+{
+  const dest = path.join(out, 'kotei-duel');
+  try {
+    const src = exportDir(refs.kotei, 'kotei-duel');
+    const { bundle } = await import(pathToFileURL(path.join(src, 'tools', 'bundle.mjs')).href);
+    const build = sh(`git -C "${root}" rev-parse "${refs.kotei}:kotei-duel"`).slice(0, 12);
+    const r = bundle(src, dest, build);
+    const preview = path.join(src, 'docs', 'preview.jpg');
+    if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'kotei-duel.jpg'));
+    console.log(`kotei-duel build ${r.build}: ${r.files} files`);
+  } catch (e) {
+    console.warn(`kotei-duel not found at ${refs.kotei}; publishing a link page instead:`, e.message);
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'index.html'),
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KOTEI DUEL</title>' +
+      '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>');
+  }
+}
+
+// 17 じこしょうかい — 11 students' self-introduction speeches cut to ~27 s each; the page gets the 720p video,
+// the poster and the face thumbnails for its chapter buttons
+{
+  const dest = path.join(out, 'self-intro');
+  fs.mkdirSync(path.join(dest, 'media'), { recursive: true });
+  try {
+    const src = exportDir(refs.selfintro, 'self-intro/output');
+    copy(path.join(siteSrc, 'self-intro.html'), path.join(dest, 'index.html'));
+    for (const f of ['self_intro_720p.mp4', 'poster.jpg']) copy(path.join(src, f), path.join(dest, 'media', f));
+    copy(path.join(src, 'faces'), path.join(dest, 'media', 'faces'));
+    copy(path.join(src, 'poster.jpg'), path.join(out, 'img', 'self-intro.jpg'));
+  } catch (e) {
+    console.warn(`self-intro not found at ${refs.selfintro}; publishing a link page instead:`, e.message);
+    fs.writeFileSync(path.join(dest, 'index.html'),
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>じこしょうかい</title>' +
+      '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>');
+  }
+}
+
+// 18 KHMER GT — Gran Turismo inspired Cambodia VR & hand-gesture racing (three.js / WebXR / MediaPipe).
+{
+  const dest = path.join(out, 'khmer-gt');
+  try {
+    const src = exportDir(refs.khmergt, 'khmer-gt');
+    fs.mkdirSync(dest, { recursive: true });
+    for (const f of ['index.html', 'css', 'js', 'img']) if (fs.existsSync(path.join(src, f))) copy(path.join(src, f), path.join(dest, f));
+    const preview = path.join(src, 'docs', 'preview.jpg');
+    if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'khmer-gt.jpg'));
+  } catch (e) {
+    console.warn(`khmer-gt not found at ${refs.khmergt}; publishing a link page instead:`, e.message);
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'index.html'),
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KHMER GT</title>' +
+      '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>');
+  }
+}
+
+// 19 THE MATRIX : COSMOS — Matrix-styled WebXR VR physics sensory lab (Relativity, Quantum, Gravity, Higher Dimensions, Superstrings).
+{
+  const dest = path.join(out, 'matrix-cosmos');
+  try {
+    const src = exportDir(refs.matrixcosmos, 'matrix-cosmos');
+    const { bundle } = await import(pathToFileURL(path.join(src, 'tools', 'bundle.mjs')).href);
+    const build = sh(`git -C "${root}" rev-parse "${refs.matrixcosmos}:matrix-cosmos"`).slice(0, 12);
+    const r = bundle(src, dest, build);
+    const preview = path.join(src, 'docs', 'preview.jpg');
+    if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'matrix-cosmos.jpg'));
+    console.log(`matrix-cosmos build ${r.build}: ${r.files} files`);
+  } catch (e) {
+    console.warn(`matrix-cosmos not found at ${refs.matrixcosmos}; publishing a link page instead:`, e.message);
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'index.html'),
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>THE MATRIX : COSMOS</title>' +
+      '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>');
+  }
+}
+
+// 20 SPIN TABLE — realistic WebXR table tennis. Its own tools/bundle.mjs copies what ships (the page, the ES
+// modules and the vendored three.js) and fills sw.js with the build id and the file list, so it works offline.
+{
+  const dest = path.join(out, 'spin-table');
+  try {
+    const src = exportDir(refs.spintable, 'spin-table');
+    const { bundle } = await import(pathToFileURL(path.join(src, 'tools', 'bundle.mjs')).href);
+    const build = sh(`git -C "${root}" rev-parse "${refs.spintable}:spin-table"`).slice(0, 12);
+    const r = bundle(src, dest, build);
+    const preview = path.join(src, 'docs', 'preview.jpg');
+    if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'spin-table.jpg'));
+    console.log(`spin-table build ${r.build}: ${r.files} files`);
+  } catch (e) {
+    console.warn(`spin-table not found at ${refs.spintable}; publishing a link page instead:`, e.message);
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'index.html'),
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SPIN TABLE</title>' +
+      '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>');
+  }
+}
+
+// 21 ほしわたり — STAR WANDERER: fly between five tiny planets with your arms as wings. Its own tools/bundle.mjs
+// copies what ships (the Polyfork models too) and fills sw.js, so it works with no network once opened.
 {
   const dest = path.join(out, 'star-wanderer');
   try {
@@ -443,4 +557,4 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
 
 fs.rmSync(tmp, { recursive: true, force: true });
 const size = sh(`du -sh "${out}" | cut -f1`, { shell: '/bin/bash' });
-console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} starwanderer=${refs.starwanderer}`);
+console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} kotei=${refs.kotei} selfintro=${refs.selfintro} khmergt=${refs.khmergt} matrixcosmos=${refs.matrixcosmos} spintable=${refs.spintable} starwanderer=${refs.starwanderer}`);

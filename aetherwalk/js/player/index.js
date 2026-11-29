@@ -34,7 +34,7 @@ export async function createPlayer(ctx) {
     headHeight: DEFAULT_STAND_HEIGHT, standHeight: DEFAULT_STAND_HEIGHT, armSpan: DEFAULT_STAND_HEIGHT, armSpanSeen: 0,
     center: new THREE.Vector3(),               // play-space centre (rig-local, floor)
     enabled: true,
-    abilities: { glide: false },
+    abilities: { glide: true },
     bodyYawLocal: 0,
     body: { headPos: new THREE.Vector3(), chestPos: new THREE.Vector3(), radius: 0.25, hitTest: null },
     holsters: null,
@@ -54,7 +54,7 @@ export async function createPlayer(ctx) {
   P.body.hitTest = body.hitTest;
   P.holsters = { slotPos: holsters.slotPos, handIn: holsters.handIn, slotLocal: holsters.slotLocal, contentOf: holsters.contentOf };
   P.steps_ = steps;                     // internals for debugging
-  P.loco = loco; P.bodySim = body; P.grab = grab; P.desktop = desktop; P.comfort = comfort; P.hands = hands; P.climbing_ = climb;
+  P.loco = loco; P.bodySim = body; P.grab = grab; P.desktop = desktop; P.comfort = comfort; P.hands = hands; P.climbing_ = climb; P.glide_ = glide;
 
   P.turn = (deg) => loco.turn((deg || 0) * DEG);
   P.recenter = () => {
@@ -103,8 +103,12 @@ export async function createPlayer(ctx) {
   P.update = (dt) => {
     // integrate real time (sub-stepped) so speed follows real cadence even at a low frame rate
     const edt = dt > 0 ? Math.max(dt, ctx.clock.real || dt) : 0;
-    // A (right controller) / Space: jump (DESIGN_V2 §3); on a wall, A jumps away from it (climb.js)
-    if (edt > 0 && P.enabled && !P.climbing && input.justPressed('a')) body.jump();
+    // A (right controller) / Space: jump on ground; while airborne toggle the Azure Paraglider (BotW-style!)
+    if (edt > 0 && P.enabled && !P.climbing && input.justPressed('a')) {
+      if (body.canJump()) body.jump();
+      else if (!P.grounded) glide.toggleMidair();
+      else body.jump();
+    }
     steps.update(edt);
     glide.update(edt);
     loco.update(edt);

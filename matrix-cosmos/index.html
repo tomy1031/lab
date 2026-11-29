@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>COSMOS CONSTRUCT — 考えずに体感する宇宙と次元 VR</title>
+<meta name="description" content="知識も数式もいらない。街・人・動物・宝箱のある空間で、光速の浦島効果、見るまで決まらない量子、重力の時間のずれ、4次元の密室トリック、弦の音楽をそのまま体感する WebXR アプリ。">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#edf1f6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script type="importmap">
+{ "imports": { "three": "./js/vendor/three.module.min.js" } }
+</script>
+<style>
+  :root {
+    --bg: #edf1f6;
+    --glass: rgba(255, 255, 255, 0.86);
+    --glass-strong: rgba(255, 255, 255, 0.92);
+    --border: rgba(15, 23, 42, 0.12);
+    --ink: #0f172a;
+    --muted: #475569;
+    --accent: #0284c7;
+    --accent-soft: rgba(2, 132, 199, 0.12);
+    --amber: #b45309;
+    --amber-soft: rgba(217, 119, 6, 0.14);
+    --hot: #dc2626;
+    --hot-soft: rgba(220, 38, 38, 0.11);
+    --sans: "Inter", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+    --mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  }
+  body.dark-mode {
+    --glass: rgba(10, 16, 30, 0.82);
+    --glass-strong: rgba(10, 16, 30, 0.9);
+    --border: rgba(148, 197, 255, 0.22);
+    --ink: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.18);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.18);
+    --hot: #ef4444;
+    --hot-soft: rgba(239, 68, 68, 0.22);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+  #stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Fast minimal boot loader */
+  #boot-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    background: #edf1f6;
+  }
+  .load-box { width: 220px; text-align: center; font-size: 13px; font-weight: 700; color: #334155; }
+  .load-track { margin-top: 10px; height: 5px; border-radius: 99px; background: rgba(15,23,42,0.1); overflow: hidden; }
+  #load-fill { width: 8%; height: 100%; background: #0284c7; transition: width 0.15s; }
+
+  /* Start Portal */
+  #start-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: radial-gradient(circle at 50% 45%, rgba(244, 247, 250, 0.3) 0%, rgba(226, 234, 243, 0.72) 85%);
+    backdrop-filter: blur(4px);
+    overflow-y: auto;
+  }
+  .portal {
+    width: min(720px, 100%);
+    padding: clamp(22px, 4vw, 36px);
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 22px;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.1);
+    color: #0f172a;
+  }
+  .portal-head { display: flex; justify-content: space-between; align-items: center; }
+  .sys-tag { font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; color: #0284c7; font-weight: 700; }
+  #ver-sigil { font-family: var(--mono); font-size: 11px; color: #94a3b8; background: transparent; border: 0; padding: 4px 6px; user-select: none; }
+  .portal h1 { margin: 8px 0 0; font-size: clamp(26px, 5vw, 44px); font-weight: 800; letter-spacing: 0.03em; }
+  .portal h1 span { color: #0284c7; font-weight: 400; }
+  .subtitle { margin: 10px 0 0; font-size: 15px; line-height: 1.75; color: #334155; }
+
+  .pill-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+  .btn-pill { padding: 15px 18px; border-radius: 12px; font-size: 15px; font-weight: 700; transition: transform 0.14s; }
+  .btn-pill:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn-primary { background: #0f172a; border: 1px solid #0f172a; color: #fff; }
+  .btn-primary:disabled { background: rgba(15,23,42,0.08); border-color: rgba(15,23,42,0.1); color: #94a3b8; cursor: not-allowed; }
+  .btn-secondary { background: #fff; border: 1.5px solid #0284c7; color: #0284c7; }
+  #vr-status { margin: 8px 0 0; font-size: 12px; color: #64748b; }
+
+  #start-realms { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-top: 18px; }
+  .realm-chip {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+    padding: 10px 11px; border-radius: 11px; border: 1px solid rgba(15,23,42,0.11);
+    background: rgba(248, 250, 252, 0.9); text-align: left;
+  }
+  .realm-chip:hover { border-color: #0284c7; background: rgba(2,132,199,0.07); }
+  .realm-chip.secret { border-color: rgba(217,119,6,0.45); background: rgba(254,243,199,0.55); }
+  .realm-chip .num { font-family: var(--mono); font-size: 11px; color: #0284c7; font-weight: 700; }
+  .realm-chip.secret .num { color: #b45309; }
+  .realm-chip .name { font-size: 13px; font-weight: 700; color: #0f172a; }
+
+  /* ---- ULTRA-MINIMAL IN-WORLD HUD (ONE SINGLE LINE AT TOP + SIMPLE TACTILE DOCK) ---- */
+  #hud {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+  #hud .interactive { pointer-events: auto; }
+
+  .hud-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .headline-pill {
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .top-btns { display: flex; gap: 6px; }
+  .sys-btn {
+    padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--glass); font-size: 12px; font-weight: 700; color: var(--ink); backdrop-filter: blur(10px);
+  }
+  .sys-btn.vr-hot { background: #0f172a; border-color: #0f172a; color: #fff; }
+  .sys-btn.ghost { opacity: 0.45; font-family: var(--mono); font-size: 11px; }
+
+  .hud-dock {
+    width: min(920px, 100%);
+    margin: 0 auto;
+    padding: 10px 14px;
+    border-radius: 18px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 36px rgba(15, 23, 42, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #hud.minimal .headline-pill,
+  #hud.minimal .hud-dock { display: none; }
+
+  #realm-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .tab-btn {
+    padding: 7px 6px; border-radius: 9px; border: 1px solid var(--border);
+    background: transparent; font-size: 12.5px; font-weight: 700; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tab-btn.secret { border-color: rgba(217,119,6,0.45); color: var(--amber); background: var(--amber-soft); }
+  .tab-btn.secret.active { background: var(--amber); border-color: var(--amber); color: #fff; }
+
+  #realm-subtabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-top: 2px;
+  }
+  #realm-subtabs.hidden { display: none; }
+  .subtab-btn {
+    flex: 1 1 88px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.03);
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.dark-mode .subtab-btn { background: rgba(255, 255, 255, 0.05); }
+  .subtab-btn:hover { border-color: var(--accent); color: var(--ink); }
+  .subtab-btn.active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+  }
+  body.dark-mode .subtab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #020617;
+  }
+  .subtab-btn.secret.active {
+    background: var(--amber);
+    border-color: var(--amber);
+    color: #fff;
+  }
+
+  .slider-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+  #slider-label { font-size: 12.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+  #slider-readout { min-width: 110px; text-align: right; font-size: 13px; font-weight: 800; color: var(--ink); }
+  #param-slider {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 7px; border-radius: 999px;
+    background: linear-gradient(90deg, #0284c7, #38bdf8 65%, #d97706); outline: none; cursor: pointer;
+  }
+  #param-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; border: 3px solid #0284c7; box-shadow: 0 2px 10px rgba(2,132,199,0.35);
+  }
+  #param-slider::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 3px solid #0284c7; }
+
+  #realm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .act-btn {
+    flex: 1 1 140px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: transparent; font-size: 13.5px; font-weight: 800; color: var(--ink);
+  }
+  .act-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .act-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .act-btn.hot { background: var(--hot-soft); border-color: var(--hot); color: var(--hot); }
+  .act-btn.hot.active { background: var(--hot); border-color: var(--hot); color: #fff; }
+
+  #toast {
+    position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 40;
+    padding: 10px 18px; border-radius: 999px; background: rgba(15,23,42,0.92);
+    border: 1px solid rgba(245,158,11,0.65); color: #fef3c7; font-size: 13px; font-weight: 700;
+  }
+
+  @media (max-width: 720px) {
+    .pill-row { grid-template-columns: 1fr; }
+    .hud-top { flex-direction: column; align-items: stretch; }
+    .headline-pill { border-radius: 14px; font-size: 13.5px; }
+    #realm-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+    .slider-row { grid-template-columns: 1fr auto; }
+    #slider-label { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="boot-loader">
+  <div class="load-box">
+    空間を準備中…
+    <div class="load-track"><div id="load-fill"></div></div>
+  </div>
+</div>
+
+<section id="start-screen" aria-label="開始画面">
+  <div class="portal">
+    <div class="portal-head">
+      <div class="sys-tag">COSMOS CONSTRUCT</div>
+      <button id="ver-sigil" title="Version">v3.0</button>
+    </div>
+    <h1>COSMOS <span>CONSTRUCT</span></h1>
+    <p class="subtitle">
+      数式も予備知識もいりません。<br>
+      街・人・キツネ・風車・宝箱のある空間で、<b>触って動かすだけで「あっ、そういうことか！」と腑に落ちる</b> VR 体験。
+    </p>
+
+    <div class="pill-row">
+      <button id="btn-vr" class="btn-pill btn-primary" disabled>VR ではじめる</button>
+      <button id="btn-pc" class="btn-pill btn-secondary">PC・スマホではじめる</button>
+    </div>
+    <p id="vr-status">確認中…</p>
+
+    <div id="start-realms"></div>
+  </div>
+</section>
+
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div id="headline-text" class="headline-pill interactive">「5秒で灯台へ往復」を押してみよう</div>
+    <div class="top-btns interactive">
+      <button id="btn-vr-top" class="sys-btn vr-hot hidden">VR</button>
+      <button id="btn-mute" class="sys-btn">音 ON</button>
+      <button id="btn-hide-hud" class="sys-btn">最小化</button>
+      <button id="btn-menu" class="sys-btn">最初へ</button>
+      <button id="hud-ver" class="sys-btn ghost">v3.0</button>
+    </div>
+  </div>
+
+  <div class="hud-dock interactive">
+    <div id="realm-tabs"></div>
+    <div id="realm-subtabs" class="hidden"></div>
+    <div class="slider-row">
+      <label id="slider-label" for="param-slider">速さ</label>
+      <input id="param-slider" type="range" min="0" max="1" step="0.002" value="0">
+      <span id="slider-readout">0%</span>
+    </div>
+    <div id="realm-actions"></div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

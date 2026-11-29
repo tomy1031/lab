@@ -292,6 +292,16 @@ const BUILD = {
   shard(b) { b.oct(0.032, C.gold, [0, 0, 0], [0, 0, 0], [0.7, 1.2, 0.7], { metal: 'gold' }); b.oct(0.012, C.white, [0, 0, 0]); },
   aetherseed(b) { b.ico(0.028, 0, C.cyan, [0, 0, 0], [0, 0, 0], [0.8, 1.2, 0.8]); b.cone(0.012, 0.04, 4, C.white, [0, 0.045, 0]); },
   pearl(b) { b.ico(0.03, 1, C.white, [0, 0, 0], [0, 0, 0], 1, { smooth: true, metal: true }); },
+  glider(b) {
+    // Folded/ready Azure Paraglider crossbar & furled azure-gold wing canopy
+    b.cyl(0.013, 0.014, 0.34, 8, C.wood, [0, 0, -0.05], [R90, 0, 0], 1, { smooth: true, shade: grain('z', 2) });
+    b.cyl(0.015, 0.015, 0.04, 8, C.gold, [0, 0, -0.22], [R90, 0, 0], 1, { metal: 'gold' });
+    b.cyl(0.015, 0.015, 0.04, 8, C.gold, [0, 0, 0.12], [R90, 0, 0], 1, { metal: 'gold' });
+    // Wing struts & azure canopy fins
+    b.box(0.016, 0.24, 0.44, C.cloth, [0.06, 0.04, -0.22], [0, 0, -0.45]);
+    b.box(0.016, 0.24, 0.44, C.cyan, [-0.06, 0.04, -0.22], [0, 0, 0.45]);
+    b.gem(0, 0.03, -0.22, 0.022);
+  },
 };
 
 let _gemGeo = null;

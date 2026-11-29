@@ -21,8 +21,11 @@ export function createNpcs(ctx, G) {
   function stateFor(npc) {
     const f = flags()[npc.id] || {};
     const inv = G.inventory;
+    const mems = G.memories;
     return {
       n: towersRung(), stage: G.quest ? G.quest.stage : 0, met: !!f.met, drill: (G.quest && G.quest.flags.drill) | 0,
+      memCount: mems ? mems.foundCount() : 0,
+      hasMem: (id) => !!(mems && mems.isFound(id)),
       has: (id) => !!(inv && inv.has(id)), said: (tid) => !!(f.said && f.said[tid]),
     };
   }
@@ -191,6 +194,14 @@ export function createNpcs(ctx, G) {
       const t = inv && inv.temper ? Math.min(inv.temper.sword | 0, 3) : 3;
       const canTemper = inv && inv.has('sword') && t < 3 && inv.count('shard') >= [60, 90, 120][t];
       if (canTemper || (G.drill && G.drill.ready())) emit(ctx, 'npc:menu', { page: 'smith', id: npc.id });
+    } else if (action === 'heal') {
+      if (G.vitals) { G.vitals.heal('full'); G.vitals.addStamina(50); }
+      emit(ctx, 'ui:toast', { text: '風見亭のスープで体力が全回復した', sub: 'RESTORED AT WINDHAVEN INN', kind: 'item', ms: 3200 });
+    } else if (action === 'gift_apple') {
+      G.inventory && G.inventory.add('apple', 2);
+      emit(ctx, 'ui:toast', { text: 'リナから陽りんご ×2 をもらった', sub: 'SUN APPLE ×2', kind: 'item', ms: 3000 });
+    } else if (typeof action === 'string' && action.startsWith('memory:')) {
+      G.memories && G.memories.play(action.slice(7));
     }
   }
   /** a yes / no answer (nod / shake, A / B, Y / N) */

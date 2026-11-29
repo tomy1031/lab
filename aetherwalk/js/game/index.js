@@ -18,7 +18,8 @@ import { createSafeZones } from './safezones.js';
 import { createEncounters } from './encounters.js';
 import { createDrill } from './drill.js';
 import { createNpcs } from './npcs.js';
-import { ITEM_INFO, ITEM_HINTS } from './itemInfo.js';
+import { createMemories } from './memories.js';
+import { ITEM_INFO, ITEM_HINTS, SLOT_NAMES } from './itemInfo.js';
 import { emit, toast, setPropState, propsOf, playerPos, todayKey } from './util.js';
 import * as THREE from 'three';
 
@@ -45,7 +46,8 @@ export async function createGame(ctx) {
   G.safe = createSafeZones(ctx, G);           // fire safe zones (the Nagi keep away)
   G.encounters = createEncounters(ctx, G);    // the first fight + the encounter director
   G.drill = createDrill(ctx, G);              // Gando's shield drill (DESIGN_V2 §4.6)
-  G.npcs = createNpcs(ctx, G);                // the people of the island (DESIGN_V2 §1)
+  G.memories = createMemories(ctx, G);        // 3D Spatial Memory Flashbacks (蒼風の記憶)
+  G.npcs = createNpcs(ctx, G);                // the 14 named people of Yura Island
   G.itemInfo = (id) => G.inventory.def(id) || ITEM_INFO[id] || null;
   /** [jp, en] one-line usage hint, or null */
   G.itemHint = (id) => ITEM_HINTS[id] || null;
@@ -61,6 +63,26 @@ export async function createGame(ctx) {
   let saveT = AUTOSAVE, saveSoon = -1, deathT = 0;
   const deaths = [];          // recent death spots (for the blessing, §5.6)
   let errOnce = new Set();
+
+  // ── gear that comes home (8 s after a drop, or 25 m away): say where it went ──
+  // (playtest: a dropped sword looked like it vanished)
+  ctx.events?.on?.('item:return', (e) => {
+    if (!e || !e.itemId || G.isStub) return;
+    const def = G.itemInfo(e.itemId);
+    const slot = Object.keys(G.inventory.slots).find((k) => G.inventory.slots[k] === e.itemId);
+    const where = slot ? (SLOT_NAMES[slot] || {}).name : null;
+    const name = (def && def.name) || '持ちもの';
+    const reach = slot === 'backR' || slot === 'backL' ? '肩ごしに手をのばしてグリップで抜こう' : 'その場所に手をのばしてグリップで取り出そう';
+    if (where) toast(ctx, `${name}は${where}のホルスターに戻った`, reach, 'item', 4500, 'return');
+    else toast(ctx, `${name}は持ちものに戻った`, '手首メニューの「持ちもの」から出せる', 'item', 4500, 'return');
+  });
+  // the first time a weapon stays in the hand after letting go of the grip, say how to put it away
+  let stickTold = false;
+  ctx.events?.on?.('item:stick', () => {
+    if (stickTold || G.isStub) return;
+    stickTold = true;
+    toast(ctx, '武器はグリップを離しても手に残る', 'しまうときはホルスターでにぎって離す・捨てる/投げるはにぎり直して離す', 'item', 6000, 'stick');
+  });
 
   // ── food & drink (items emits item:consume; we apply defs.food) ──
   G.eat = function (itemId, how = 'eat') {
@@ -186,7 +208,8 @@ export async function createGame(ctx) {
     G.vitals.hp = Math.max(1, Math.min(G.vitals.maxHp, Number.isFinite(d.hp) ? d.hp : G.vitals.maxHp));
     G.vitals.stamina = Math.max(0, Math.min(G.vitals.maxStamina, +d.stamina || 0));
     const pl = ctx.player;
-    if (pl && pl.abilities) pl.abilities.glide = !!(d.abilities && d.abilities.glide) || G.quest.stage >= 3;
+    if (pl && pl.abilities) pl.abilities.glide = true;
+    ensureStarterKit(false);
     const params = ctx.params;
     if (ctx.world && typeof ctx.world.setTimeOfDay === 'function' && Number.isFinite(d.time) && !(params && params.has('t'))) ctx.world.setTimeOfDay(d.time);
     if (pl && typeof pl.teleport === 'function' && d.pos && Number.isFinite(d.pos.x) && !(params && params.has('pos'))) pl.teleport(d.pos.x, d.pos.z, d.pos.yaw || 0);
@@ -206,6 +229,7 @@ export async function createGame(ctx) {
       }
     }
     if (G.shrines.active) G.shrines.cancel();
+    if (G.memories && G.memories.active) G.memories.stop(false);
     G.boss.despawn();
     G.boss.defeated = false;
     G.enemies.clear();
@@ -219,20 +243,43 @@ export async function createGame(ctx) {
     G.enemies.loadGroups();
     newGame();
     G.vitals.dead = false;
-    G.vitals.stamina = 0;
+    G.vitals.stamina = 35;
     G.vitals.refreshCaps();
     G.vitals.hp = G.vitals.maxHp;
     G.checkpoint = 'start'; G.checkpoints.current = 'start';
     const pl = ctx.player;
-    if (pl && pl.abilities) pl.abilities.glide = false;
+    if (pl && pl.abilities) pl.abilities.glide = true;
     const sp = ctx.world && ctx.world.spawnPoints && ctx.world.spawnPoints.player;
     if (sp && pl && pl.teleport) pl.teleport(sp.x, sp.z, sp.yaw || 0);
-    G.quest.setStage(0, { silent: true });
-    emit(ctx, 'quest:stage', { stage: 0, text: G.quest.stageText });
+    G.quest.setStage(2, { silent: true });
+    emit(ctx, 'quest:stage', { stage: 2, text: G.quest.stageText });
     return true;
   };
+  function ensureStarterKit(equipHands = false) {
+    const starter = [
+      ['glider', 1], ['sword', 1], ['shield', 1], ['bow', 1], ['arrow', 20],
+      ['torch', 1], ['flask', 1], ['windfan', 1], ['bomb', 5], ['apple', 5], ['waybell', 1],
+    ];
+    for (const [id, n] of starter) {
+      if (!G.inventory.has(id)) G.inventory.add(id, n, { silent: true });
+    }
+    const pl = ctx.player;
+    if (pl && pl.abilities) pl.abilities.glide = true;
+    if (G.quest && G.quest.flags) G.quest.flags.glide = true;
+    if (equipHands && ctx.items && !ctx.items.isStub && typeof ctx.items.equip === 'function') {
+      try {
+        if (!ctx.items.held?.right) ctx.items.equip('sword', 'right');
+        if (!ctx.items.held?.left) ctx.items.equip('shield', 'left');
+      } catch { /* ignore */ }
+    }
+  }
   function newGame() {
-    G.inventory.add('waybell', 1, { silent: true });
+    ensureStarterKit(true);
+    // Light Windhaven Village campfire & start immediately on the main open-world story!
+    const camp = G.checkpoints && G.checkpoints.byId('camp_meadow');
+    if (camp && !camp.lit) G.checkpoints.light(camp, true);
+    G.quest.stage = 2;
+    G.vitals.stamina = 40;
   }
 
   // ── wiring ──
@@ -266,6 +313,7 @@ export async function createGame(ctx) {
     ['encounters', (dt) => G.encounters.update(dt)],
     ['enemies', (dt) => G.enemies.update(dt)],
     ['drill', (dt) => G.drill.update(dt)],
+    ['memories', (dt) => G.memories.update(dt)],
     ['npcs', (dt) => G.npcs.update(dt)],
     ['boss', (dt) => G.boss.update(dt)],
     ['pickups', (dt) => G.pickups.update(dt)],
@@ -325,6 +373,8 @@ export async function createGame(ctx) {
     /** DESIGN_V2 §5.3: the people now — [{ id, x, z, visible, pose }] */
     npcs: () => G.npcs.list.map((n) => ({ id: n.id, x: +n.x.toFixed(2), z: +n.z.toFixed(2), visible: n.visible, pose: n.folk.pose })),
     talk: (id) => G.npcs.talk(id),
+    playMemory: (id) => G.memories.play(id, { replay: true }),
+    memories: () => G.memories.list.map((m) => ({ id: m.id, title: m.title, found: G.memories.isFound(m.id) })),
   };
   Object.defineProperty(G, 'checkpointId', { get: () => G.checkpoint });
   return G;

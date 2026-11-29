@@ -21,6 +21,8 @@ import { buildSpawnPoints } from './spawns.js';
 import { createMap } from './map.js';
 import { createFolk } from './folk.js';
 import { createClimb } from './climb.js';
+import { createPolyforkLibrary } from './polyfork.js';
+import { createSettlements } from './settlements.js';
 
 export async function createWorld(ctx) {
   const T0 = performance.now();
@@ -139,7 +141,26 @@ export async function createWorld(ctx) {
   lap('landmarks', t);
   await tick();
 
-  // ── 島の人びと（DESIGN_V2 §5.1）。出すのは game（npcs.js）、描くのは world ──
+  // ── Polyfork GLB ライブラリ＆街・村（CC BY 4.0）──
+  const polyfork = createPolyforkLibrary();
+  polyfork.preloadAll();
+  env.polyfork = polyfork;
+  world.polyfork = polyfork;
+
+  // ── Polyfork PBR モデル用の Three.js ライト＆霧（時刻と地域の空気に同期）──
+  const hemiLight = new THREE.HemisphereLight(0xbfe0ff, 0x7d8a5c, 1.35);
+  const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.65);
+  sunLight.position.set(30, 80, -50);
+  root.add(hemiLight, sunLight);
+  const pbrFog = new THREE.FogExp2(0xcfe6ee, 0.0018);
+  ctx.scene.fog = pbrFog;
+
+  // ── 街・村・野生動物（Polyfork GLB）──
+  const settlements = createSettlements(env, polyfork);
+  root.add(settlements.group);
+  world.towns = settlements.towns;
+
+  // ── 島の人びと（DESIGN_V2 §5.1 + Polyfork リグ付きモデル）──
   const folk = createFolk(env);
   root.add(folk.group);
   world.folk = folk.api;
@@ -161,6 +182,15 @@ export async function createWorld(ctx) {
     world.nightFactor = st.night;
     world.sunDirection.copy(st.lightDir);
     world.sunColor.copy(st.sun); world.skyColor.copy(st.sky); world.groundColor.copy(st.gnd); world.fogColor.copy(U.uFogCol.value);
+    // Sync Three.js lights & fog for Polyfork GLB models
+    sunLight.position.copy(st.lightDir).multiplyScalar(120);
+    sunLight.color.copy(st.sun);
+    sunLight.intensity = 1.45 * st.power * (0.25 + 0.75 * st.sunVis) + st.night * 0.45;
+    hemiLight.color.copy(st.sky);
+    hemiLight.groundColor.copy(st.gnd);
+    hemiLight.intensity = 1.15 * st.power + st.night * 0.75;
+    pbrFog.color.copy(U.uFogCol.value);
+    pbrFog.density = Math.sqrt(Math.max(1e-8, U.uFogP.value.x)) * 0.92;
     const ph = phaseOf(world.time);
     world.phase = ph;
     if (ph !== lastPhase) {
@@ -231,6 +261,7 @@ export async function createWorld(ctx) {
     life.update(view);
     props.update(view);
     landmarks.update(view);
+    settlements.update(view);
     folk.update(view);
     climb.update(view);
     if (elapsed > 0.5) env.ready = true;

@@ -20,6 +20,7 @@ export async function createUI(ctx) {
     cadence: 0, gait: 'idle', stepsToday: 0, kcalToday: 0, kmToday: 0, activeToday: 0,
     objective: null, objDist: null, objBearing: 0,
     trial: null, trialT: 0, boss: null, cooldown: null,
+    nearMemory: null, memoryBeat: null,
     toastQueue: [], titleQueue: [], currentToast: null, currentTitle: null, combo: 0, comboT: 0, counterT: 0,
     hudVisible: true, domMenu: null,
   };
@@ -34,14 +35,12 @@ export async function createUI(ctx) {
   const fadeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), fadeMat);
   fadeMesh.renderOrder = 100; fadeMesh.visible = false; fadeMesh.frustumCulled = false;
   if (ctx.camera) ctx.camera.add(fadeMesh);
-  let fade = 0, fadeTarget = 0, activeRun = 0, nudged = false, lastRegionT = -99, teleportT = -99, pendingRegion = null;
+  let fade = 0, fadeTarget = 0, activeRun = 0, nudged = false, lastRegionT = -99, teleportT = -99, pendingRegion = null, lastTownId = null;
 
   function toast(text, opts = {}) {
     if (!text) return;
     const t = typeof opts === 'string' ? { sub: opts } : opts;
-    // drop exact repeats waiting in the queue; keep the queue short
     if (S.toastQueue.some((q) => q.text === text) || (S.currentToast && S.currentToast.text === text)) return;
-    // a newer step of the same kind (tag) replaces the older one: the queued one is dropped, the showing one ends soon
     if (t.tag && t.tag !== 'tut') {
       for (let i = S.toastQueue.length - 1; i >= 0; i--) if (S.toastQueue[i].tag === t.tag) S.toastQueue.splice(i, 1);
       if (S.currentToast && S.currentToast.tag === t.tag) S.currentToast.left = Math.min(S.currentToast.left, 300);
@@ -49,10 +48,9 @@ export async function createUI(ctx) {
     S.toastQueue.push({ text, sub: t.sub || '', kind: t.kind || 'info', ms: t.ms || 3000, tag: t.tag || null });
     while (S.toastQueue.length > 4) S.toastQueue.shift();
   }
-  // titles show for 2.4 s (0.3 s in, 0.6 s out) — ART_REVIEW B-P1-3 / B-P2-7
-  function title(text, sub = '', ms = 2400, tag = null) {
+  function title(text, sub = '', ms = 2600, tag = null) {
     if (!text) return;
-    S.titleQueue.push({ text, sub, ms: ms || 2400, tag });
+    S.titleQueue.push({ text, sub, ms: ms || 2600, tag });
     while (S.titleQueue.length > 2) S.titleQueue.shift();
   }
   function dropRegionTitles() {
@@ -66,11 +64,10 @@ export async function createUI(ctx) {
     setHudVisible(b) {
       S.hudVisible = !!b;
       document.body.classList.toggle('aw-nohud', !b);
-      // hide every board at once (the wrist band lives on the left hand) — ART_REVIEW B-P3-1
       if (!b) { hud.hideAll(); toasts.hideAll(); ui.tutorial.hideAll(); ui.labels.hideAll(); ui.combat.hideAll(); ui.talk.hideAll(); if (ui.wrist.open) ui.closeMenu(); }
     },
     toast, title,
-    openMenu(page = 'map') {
+    openMenu(page = 'bag') {
       const ok = ui.wrist.openMenu(page);
       if (ok && !isVR()) { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* ignore */ } }
       return ok;
@@ -104,13 +101,14 @@ export async function createUI(ctx) {
   on('ui:title', (p) => title(p.text, p.sub, p.ms));
   on('vitals', (p) => { Object.assign(S.vitals, p); });
   on('quest:objective', (p) => { S.objective = p && p.text ? p : null; });
+  on('memory:near', (p) => { S.nearMemory = p && p.id ? p : null; });
+  on('memory:beat', (p) => { S.memoryBeat = p && p.line ? p : null; });
+  on('memory:end', () => { S.memoryBeat = null; });
   on('quest:stage', (p) => {
     if (p && p.stage === 0 && p.text) { toast('その場で足踏みして歩こう', { sub: 'STEP IN PLACE TO WALK', kind: 'quest', ms: 5000, tag: 'tut' }); return; }
-    // the lesson is over: drop its leftover hints
     for (let i = S.toastQueue.length - 1; i >= 0; i--) if (S.toastQueue[i].tag === 'tut') S.toastQueue.splice(i, 1);
     if (S.currentToast && S.currentToast.tag === 'tut') S.currentToast.left = Math.min(S.currentToast.left, 200);
   });
-  // a region's name appears only after you have walked in it for 1.5 s — never on a teleport or a vista
   on('region:enter', (p) => {
     const n = REGION_NAMES[p.region];
     if (!n || p.region === 'sea') { pendingRegion = null; return; }
@@ -142,7 +140,6 @@ export async function createUI(ctx) {
   on('race:start', (p) => { S.trial = { id: p.id, name: '走り輪 RACE', label: `0/${p.rings}`, k: 0 }; S.trialT = 3; });
   on('player:damage', () => {
     ui.overlay.flash();
-    // a short rumble on both hands when a blow lands
     try { ctx.input && ctx.input.haptic && (ctx.input.haptic('left', 0.6, 90), ctx.input.haptic('right', 0.6, 90)); } catch (e) { /* ignore */ }
   });
   on('player:death', () => {
@@ -162,7 +159,6 @@ export async function createUI(ctx) {
     a = Math.atan2(Math.sin(a), Math.cos(a));
     if (Math.abs(a) > 0.6) ui.overlay.warn(a, p.duration || 1);
   });
-  // small celebrations: every 1,000 steps and every 10 active minutes today
   let mkSteps = -1, mkActive = -1;
   on('stats:tick', () => {
     const st = ctx.game && ctx.game.stats;
@@ -170,13 +166,20 @@ export async function createUI(ctx) {
     const d = st.today();
     const ks = Math.floor(d.steps / 1000), ka = Math.floor(d.activeSec / 600);
     if (mkSteps < 0) { mkSteps = ks; mkActive = ka; return; }
-    if (ks > mkSteps) { mkSteps = ks; toast(`今日 ${(ks * 1000).toLocaleString()} 歩！`, { sub: `${ks * 1000} STEPS TODAY · ${d.distance.toFixed(2)} km · ${Math.round(d.kcal)} kcal（目安）`, kind: 'item', ms: 3500 }); }
+    if (ks > mkSteps) { mkSteps = ks; toast(`今日 ${(ks * 1000).toLocaleString()} 歩！`, { sub: `${ks * 1000} STEPS TODAY · ${d.distance.toFixed(2)} km`, kind: 'item', ms: 3500 }); }
     if (ka > mkActive) { mkActive = ka; toast(`アクティブ ${ka * 10} 分`, { sub: `${ka * 10} ACTIVE MINUTES TODAY`, kind: 'item', ms: 3500 }); }
   });
   on('xr:start', () => { hud.forceDraw(); ui.wrist.redraw(); });
   on('settings:change', () => { if (ui.wrist.open) ui.wrist.redraw(); });
   on('inventory:change', () => { if (ui.wrist.open) ui.wrist.redraw(); });
-  on('item:pickup', () => { if (ui.wrist.open) ui.wrist.redraw(); });
+  on('item:pickup', (p) => {
+    if (ui.wrist.open) ui.wrist.redraw();
+    if (p && p.itemId && ui.overlay && ui.overlay.pushFeed) {
+      const d = ctx.game?.itemInfo?.(p.itemId) || ctx.items?.defs?.[p.itemId];
+      const nm = d ? d.name : p.itemId;
+      ui.overlay.pushFeed(`${nm}${p.count > 1 ? ' ×' + p.count : ''}`);
+    }
+  });
   on('tower:awake', () => ui.wrist.redraw());
   on('map:reveal', () => ui.wrist.redraw());
 
@@ -231,6 +234,27 @@ export async function createUI(ctx) {
           title(n[0], n[1], 2400, 'region');
         }
         pendingRegion = null;
+      }
+    }
+    // settlement arrival banner (BotW village discovery feel)
+    const towns = ctx.world && ctx.world.towns;
+    if (towns && pl && pl.pos) {
+      let inTown = null;
+      for (const tw of towns) {
+        const rr = (tw.r || 36) + 4;
+        const d = Math.hypot(pl.pos.x - tw.x, pl.pos.z - tw.z);
+        if (d < rr) { inTown = tw; break; }
+      }
+      if (inTown && inTown.id !== lastTownId) {
+        lastTownId = inTown.id;
+        const now = ctx.clock ? ctx.clock.time : 0;
+        if (now - teleportT > 1.2) {
+          title(inTown.name, inTown.en, 2800, 'town');
+          try { ctx.audio?.play?.('sting:region', { gain: 0.7 }); } catch (e) { /* ignore */ }
+        }
+      } else if (!inTown && lastTownId) {
+        const prev = towns.find((tw) => tw.id === lastTownId);
+        if (!prev || Math.hypot(pl.pos.x - prev.x, pl.pos.z - prev.z) > (prev.r || 36) + 22) lastTownId = null;
       }
     }
     if (S.trial && dt > 0) { S.trialT -= dt; if (S.trialT <= 0 && !(game && game.shrines && game.shrines.active) && !(game && game.seeds && game.seeds.race)) S.trial = null; }

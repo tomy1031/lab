@@ -53,8 +53,70 @@ export function createClimb(ctx, P, body) {
     o.z = dx * s.n.x + dz * s.n.z;              // d (out of the face)
     return o;
   }
+  const _tn = new THREE.Vector3();
+  /** Probe whether a steep natural cliff face is within reach of point p (BotW-style free climbing!) */
+  function probeTerrainCliff(p, searchDir = null) {
+    const w = ctx.world;
+    if (!w || typeof w.heightAt !== 'function' || typeof w.normalAt !== 'function') return null;
+    try {
+      const dirs = [];
+      if (searchDir) {
+        const fx = searchDir.x, fz = searchDir.z, fl = Math.hypot(fx, fz);
+        if (fl > 1e-4) dirs.push([fx / fl, fz / fl]);
+      }
+      // Also probe radial directions around hand (for VR hands reaching into rock face)
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        dirs.push([Math.sin(a), -Math.cos(a)]);
+      }
+      let best = null, bestScore = 1e9;
+      for (const [dx, dz] of dirs) {
+        for (const dist of [0.35, 0.75, 1.2]) {
+          const sx = p.x + dx * dist, sz = p.z + dz * dist;
+          if (Math.abs(sx) > 775 || Math.abs(sz) > 775) continue;
+          if (w.waterDepthAt && w.waterDepthAt(sx, sz) >= 0.8) continue;
+          const hy = w.heightAt(sx, sz);
+          if (!Number.isFinite(hy)) continue;
+          w.normalAt(sx, sz, _tn);
+          const slopeDeg = Math.acos(Math.max(-1, Math.min(1, _tn.y))) / DEG;
+          // Either steep slope (>= 28°) or sudden cliff rise right in front of the player
+          const hHere = w.heightAt(p.x, p.z);
+          const rise = hy - Math.min(p.y, hHere);
+          if (slopeDeg < 28 && rise < 0.75) continue;
+          if (Math.abs(hy - p.y) > 2.8 && rise < 0.75) continue;
+          const nx = _tn.x, nz = _tn.z, nl = Math.hypot(nx, nz) || 1;
+          const score = dist + Math.abs(hy - p.y) * 0.2;
+          if (score < bestScore) {
+            bestScore = score;
+            const outNx = nx / nl, outNz = nz / nl;
+            // Find top of this cliff by marching slightly uphill
+            let topX = sx, topZ = sz, topY = hy;
+            for (let k = 1; k <= 12; k++) {
+              const tx = sx - outNx * k * 1.1, tz = sz - outNz * k * 1.1;
+              const ty = w.heightAt(tx, tz);
+              w.normalAt(tx, tz, _tn);
+              const ts = Math.acos(Math.max(-1, Math.min(1, _tn.y))) / DEG;
+              topX = tx; topZ = tz; topY = Math.max(topY, ty);
+              if (ts < 25) break;
+            }
+            best = {
+              id: 'cliff_free', kind: 'cliff', freeCliff: true,
+              x: sx, z: sz, y0: Math.min(hHere, p.y - 2), y1: Math.max(topY, p.y + 1.5),
+              width: 999,
+              n: { x: outNx, z: outNz },
+              r: { x: -outNz, z: outNx },
+              topExit: { x: topX, y: topY, z: topZ },
+              point: new THREE.Vector3(sx, Math.max(p.y, Math.min(topY, hy)), sz),
+            };
+          }
+        }
+      }
+      return best;
+    } catch { return null; }
+  }
+
   /** can a hand at p grip something? → fills grabOut, true */
-  function grabAt(p) {
+  function grabAt(p, allowFreeCliff = true, dirHint = null) {
     const w = worldClimb();
     if (w && w.grabAt(p, grabOut)) { grabOut.surface = grabOut.surface || w.byId?.[grabOut.id] || null; return !!grabOut.surface; }
     let best = null, bd = 1e9;
@@ -65,12 +127,23 @@ export function createClimb(ctx, P, body) {
       const dd = Math.abs(_d.z - 0.12);
       if (dd < bd) { bd = dd; best = s; }
     }
-    if (!best) return false;
-    local(best, p, _d);
-    grabOut.id = best.id; grabOut.surface = best; grabOut.u = _d.x; grabOut.v = Math.max(0, Math.min(best.y1 - best.y0, _d.y));
-    grabOut.point.set(best.x + best.r.x * _d.x + best.n.x * 0.12, best.y0 + grabOut.v, best.z + best.r.z * _d.x + best.n.z * 0.12);
-    grabOut.normal.set(best.n.x, 0, best.n.z);
-    return true;
+    if (best) {
+      local(best, p, _d);
+      grabOut.id = best.id; grabOut.surface = best; grabOut.u = _d.x; grabOut.v = Math.max(0, Math.min(best.y1 - best.y0, _d.y));
+      grabOut.point.set(best.x + best.r.x * _d.x + best.n.x * 0.12, best.y0 + grabOut.v, best.z + best.r.z * _d.x + best.n.z * 0.12);
+      grabOut.normal.set(best.n.x, 0, best.n.z);
+      return true;
+    }
+    if (allowFreeCliff) {
+      const cliff = probeTerrainCliff(p, dirHint);
+      if (cliff) {
+        grabOut.id = cliff.id; grabOut.surface = cliff; grabOut.u = 0; grabOut.v = p.y - cliff.y0;
+        grabOut.point.copy(cliff.point);
+        grabOut.normal.set(cliff.n.x, 0, cliff.n.z);
+        return true;
+      }
+    }
+    return false;
   }
 
   function handWorld(hand, out) { return out.copy(input.hands[hand].localPos).applyMatrix4(ctx.rig.matrixWorld); }
@@ -98,9 +171,10 @@ export function createClimb(ctx, P, body) {
   function tryGrip(hand) {
     if (!P.enabled || mantle || ctx.items?.held?.[hand]) return false;
     const p = handWorld(hand, _p);
-    if (!grabAt(p)) return false;
+    const lookDir = _d.set(0, 0, -1).applyQuaternion(input.head.quat).setY(0);
+    if (!grabAt(p, true, lookDir)) return false;
     const s = grabOut.surface;
-    if (surf && s !== surf && P.climbing) return false;           // one surface at a time
+    if (surf && s !== surf && !s.freeCliff && P.climbing) return false;
     const h = hold[hand];
     h.on = true; h.s = s; h.t = ctx.clock.time; h.since = 0; h.seq = ++seq;
     h.at.copy(p);                                                // locked where the hand is (no snap: 1:1)
@@ -161,11 +235,29 @@ export function createClimb(ctx, P, body) {
   function keepOff(s) {
     ctx.rig.updateMatrixWorld();
     const h = input.head.pos.copy(input.head.localPos).applyMatrix4(ctx.rig.matrixWorld);
+    if (s.freeCliff) {
+      // Dynamically hug the terrain slope while staying ≥ 0.35 m outside rock
+      const w = ctx.world;
+      if (w && w.heightAt && w.normalAt) {
+        const gHere = w.heightAt(h.x, h.z);
+        if (ctx.rig.position.y < gHere - 0.15) ctx.rig.position.y = gHere - 0.15;
+        w.normalAt(h.x - s.n.x * 0.5, h.z - s.n.z * 0.5, _tn);
+        const nl = Math.hypot(_tn.x, _tn.z);
+        if (nl > 0.25) {
+          s.n.x = _tn.x / nl; s.n.z = _tn.z / nl;
+          s.r.x = -s.n.z; s.r.z = s.n.x;
+        }
+      }
+      return;
+    }
     const d = (h.x - s.x) * s.n.x + (h.z - s.z) * s.n.z;
     if (d < 0.25) { ctx.rig.position.x += s.n.x * (0.25 - d); ctx.rig.position.z += s.n.z * (0.25 - d); }
   }
 
   let lastRigY = 0, moveSpeed = 0, slipFrame = -1;
+  let pcStrafe = 0;
+  function setPcStrafe(v) { pcStrafe = v; }
+
   function update(dt) {
     if (dt <= 0) return;
     const rig = ctx.rig;
@@ -181,17 +273,33 @@ export function createClimb(ctx, P, body) {
     }
     if (!P.climbing) { moveSpeed = 0; P.climbSpeed = 0; return; }
     const s = surf;
-    // A on the wall: jump away from it, along where the head looks (3.5 m/s out, 3 m/s up)
+    // A / Space on the wall:
+    // On a free cliff while facing the cliff: BotW Climbing Leap UP (+1.6m burst)!
+    // Looking away from the wall (or on fixed surface): kick off the wall to jump/glide!
     if (input.justPressed('a') && P.enabled) {
-      for (const hd of HANDS) { hold[hd].on = false; C.hands[hd] = false; }
-      lead = null; surf = null;
-      setClimbing(false, s);
       const hy = input.head.yaw;
-      let fx = Math.sin(hy), fz = -Math.cos(hy);
-      if (fx * s.n.x + fz * s.n.z < 0.2) { fx = s.n.x; fz = s.n.z; }     // never into the wall
-      body.B.air.set(fx * 3.5, 0, fz * 3.5); body.B.vy = 3; body.B.jumped = true; P.grounded = false; body.B.landT = 0;
-      ctx.events.emit('player:jump', { vy: 3 });
-      return;
+      const fx = Math.sin(hy), fz = -Math.cos(hy);
+      const facingWall = (fx * s.n.x + fz * s.n.z) < 0.15;
+      if (s.freeCliff && facingWall) {
+        const v = stamina();
+        if (v) v.spendStamina(Math.min(v.stamina, 12));
+        const boostY = 1.65;
+        rig.position.y += boostY;
+        rig.position.x -= s.n.x * 0.45;
+        rig.position.z -= s.n.z * 0.45;
+        for (const hd of HANDS) if (hold[hd].on) { hold[hd].at.y += boostY; hold[hd].at.x -= s.n.x * 0.45; hold[hd].at.z -= s.n.z * 0.45; hold[hd].glowAt.copy(hold[hd].at); }
+        input.haptic('left', 0.45, 35); input.haptic('right', 0.45, 35);
+        ctx.events.emit('player:jump', { vy: 3.5 });
+      } else {
+        for (const hd of HANDS) { hold[hd].on = false; C.hands[hd] = false; }
+        lead = null; surf = null;
+        setClimbing(false, s);
+        let jx = fx, jz = fz;
+        if (jx * s.n.x + jz * s.n.z < 0.2) { jx = s.n.x; jz = s.n.z; }     // never into the wall
+        body.B.air.set(jx * 3.8, 0, jz * 3.8); body.B.vy = 3.2; body.B.jumped = true; P.grounded = false; body.B.landT = 0;
+        ctx.events.emit('player:jump', { vy: 3.2 });
+        return;
+      }
     }
     const v = stamina();
     const empty = v && v.stamina <= 0;
@@ -213,21 +321,45 @@ export function createClimb(ctx, P, body) {
       sprites.push(h.glowAt, 0.12, GLOW);
     }
     if (!P.climbing) return;
-    if (v && !empty) v.spendStamina(Math.min(v.stamina, 3 * dt));
+    if (v && !empty) v.spendStamina(Math.min(v.stamina, 2.4 * dt));
     // the body follows the leading hand (1:1): move the rig so that hand stays where it gripped
     if (lead) {
       const h = hold[lead];
-      // assisted: the grip slides up the wall at 0.8 m/s (the body rises); PC: W / S
+      // assisted: the grip slides up the wall; PC: W / S up/down + A / D lateral traverse
       let rise = assist ? 0.8 : 0;
-      if (!ctx.flags.xr) { const V = input.virtual.state; rise = V.cadence > 0 ? (input.virtual.state.stick.left.y < -0.5 ? -0.8 : 0.9) : 0; }
-      if (rise) { for (const hd of HANDS) if (hold[hd].on) { hold[hd].at.y += rise * dt; hold[hd].glowAt.y += rise * dt; } }
+      let sideMove = 0;
+      if (!ctx.flags.xr) {
+        const V = input.virtual.state;
+        rise = V.cadence > 0 ? (V.stick.left.y < -0.5 ? -2.2 : (s.freeCliff ? 2.6 : 1.4)) : 0;
+        sideMove = pcStrafe * 2.0;
+      } else {
+        const st = input.sticks?.left;
+        if (st && Math.abs(st.x) > 0.25) sideMove = st.x * 1.6;
+        if (assist && st && Math.abs(st.y) > 0.25) rise = st.y * 1.4;
+      }
+      if (rise || sideMove) {
+        for (const hd of HANDS) if (hold[hd].on) {
+          hold[hd].at.y += rise * dt;
+          hold[hd].glowAt.y += rise * dt;
+          if (s.freeCliff && rise > 0) {
+            // Follow natural slope inward as we rise
+            const adv = rise * 0.42 * dt;
+            hold[hd].at.x -= s.n.x * adv; hold[hd].at.z -= s.n.z * adv;
+            hold[hd].glowAt.x -= s.n.x * adv; hold[hd].glowAt.z -= s.n.z * adv;
+          }
+          if (sideMove) {
+            hold[hd].at.x += s.r.x * sideMove * dt; hold[hd].at.z += s.r.z * sideMove * dt;
+            hold[hd].glowAt.x += s.r.x * sideMove * dt; hold[hd].glowAt.z += s.r.z * sideMove * dt;
+          }
+        }
+      }
       handWorld(lead, _hw);
       rig.position.x += h.at.x - _hw.x;
       rig.position.y += h.at.y - _hw.y;
       rig.position.z += h.at.z - _hw.z;
       // never below the foot of the wall's ground
       let g = -1e9;
-      try { g = ctx.world.groundAt(P.pos.x, P.pos.z, rig.position.y - 0.6); } catch { /* stub */ }   // (not a ledge above)
+      try { g = ctx.world.groundAt(P.pos.x, P.pos.z, rig.position.y - 0.6); } catch { /* stub */ }
       if (rig.position.y < g) { const dy = g - rig.position.y; rig.position.y = g; for (const hd of HANDS) if (hold[hd].on) hold[hd].at.y += dy; }
     }
     keepOff(s);
@@ -240,19 +372,32 @@ export function createClimb(ctx, P, body) {
     moveSpeed = Math.abs(rig.position.y - lastRigY) / dt;
     lastRigY = rig.position.y;
     P.climbSpeed = moveSpeed;
-    // over the top: pulled 0.2 m above the edge
-    if (headY() > s.y1 + 0.2) startMantle();
+
+    // Free cliff auto-mantle: check if ground just ahead of our head has levelled out (< 26° slope)
+    if (s.freeCliff && ctx.world?.heightAt && ctx.world?.normalAt) {
+      const hx = input.head.pos.x - s.n.x * 1.1, hz = input.head.pos.z - s.n.z * 1.1;
+      const topH = ctx.world.heightAt(hx, hz);
+      ctx.world.normalAt(hx, hz, _tn);
+      const slopeAhead = Math.acos(Math.max(-1, Math.min(1, _tn.y))) / DEG;
+      if (slopeAhead < 26 && headY() > topH - 0.15) {
+        s.topExit = { x: hx - s.n.x * 0.6, y: topH, z: hz - s.n.z * 0.6 };
+        startMantle();
+        return;
+      }
+    } else if (headY() > s.y1 + 0.2) {
+      startMantle();
+    }
   }
 
-  // ── PC: E at a wall grips with both hands (and E again lets go) ──
+  // ── PC: E at a wall or any steep cliff grips with both hands (and E again lets go) ──
   function pcGrab() {
-    if (P.climbing) { pcGrip = false; for (const hd of HANDS) release(hd); return true; }
-    // a wall in front of the eyes, within 1 m: put both virtual hands on it
+    if (P.climbing) { pcGrip = false; pcStrafe = 0; for (const hd of HANDS) release(hd); return true; }
+    // a fixed climb wall OR natural steep cliff in front of the eyes
     const f = _d.set(0, 0, -1).applyQuaternion(input.head.quat).setY(0).normalize();
     for (let k = 0; k < 24; k++) {
-      const step = 0.35 + (k % 4) * 0.2, up = [-0.1, 0.15, -0.35, 0.35, -0.6, 0.55][(k / 4) | 0];
+      const step = 0.35 + (k % 4) * 0.25, up = [-0.1, 0.15, -0.35, 0.35, -0.6, 0.55][(k / 4) | 0];
       _p.copy(input.head.pos).addScaledVector(f, step); _p.y += up;
-      if (!grabAt(_p)) continue;
+      if (!grabAt(_p, k >= 8, f)) continue;
       pcGrip = true;
       const s = grabOut.surface;
       for (const hd of HANDS) {
@@ -341,8 +486,15 @@ export function createClimb(ctx, P, body) {
     return true;
   }
 
+  function nearCliff() {
+    if (P.climbing) return true;
+    const f = _d.set(0, 0, -1).applyQuaternion(input.head.quat).setY(0).normalize();
+    _p.copy(input.head.pos).addScaledVector(f, 0.7);
+    return grabAt(_p, true, f);
+  }
+
   return {
-    update, tryGrip, release, pcGrab, regrip,
+    update, tryGrip, release, pcGrab, regrip, setPcStrafe, nearCliff,
     isHolding: (hand) => hold[hand].on,
     get moveSpeed() { return moveSpeed; },
     addTemp, debugClimb, debugPull, grabAt: (p, out) => { const ok = grabAt(p); if (ok && out) Object.assign(out, { id: grabOut.id, point: grabOut.point.clone(), normal: grabOut.normal.clone() }); return ok; },
