@@ -98,6 +98,14 @@ on:
       - 'spin-table/js/**'
       - 'spin-table/docs/preview.jpg'
       - 'spin-table/tools/bundle.mjs'
+      - 'star-wanderer/index.html'
+      - 'star-wanderer/manifest.webmanifest'
+      - 'star-wanderer/sw.js'
+      - 'star-wanderer/js/**'
+      - 'star-wanderer/img/**'
+      - 'star-wanderer/models/**'
+      - 'star-wanderer/docs/preview.jpg'
+      - 'star-wanderer/tools/bundle.mjs'
       - '.github/workflows/pages.yml'
   schedule:
     - cron: '23 18 * * *' # daily, picks up changes on the other project branches
