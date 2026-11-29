@@ -98,6 +98,10 @@ on:
       - 'spin-table/js/**'
       - 'spin-table/docs/preview.jpg'
       - 'spin-table/tools/bundle.mjs'
+      - 'project-zen/index.html'
+      - 'project-zen/js/**'
+      - 'project-zen/docs/DESIGN.md'
+      - 'project-zen/docs/preview.jpg'
       - '.github/workflows/pages.yml'
   schedule:
     - cron: '23 18 * * *' # daily, picks up changes on the other project branches

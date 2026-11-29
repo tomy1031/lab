@@ -22,6 +22,7 @@
 //   KOTEI_REF     KOTEI DUEL (kotei-duel/)                      default: HEAD if it has kotei-duel/, else origin/claude/it-manufacturing-card-game-2qkhxb
 //   SELFINTRO_REF じこしょうかい (self-intro/output)               default: HEAD if it has self-intro/, else origin/claude/great-sagan-2ophg4
 //   SPINTABLE_REF SPIN TABLE (spin-table/)                      default: HEAD if it has spin-table/, else origin/claude/gallant-cori-y69hp8
+//   PROJECTZEN_REF Project ZEN (project-zen/)                   default: HEAD if it has project-zen/, else origin/claude/super-hot-vr-immersion-f5b98c-mplqvh
 // The site pages themselves (site/*.html, site/img) are taken from the working tree.
 // SKIP_AIC=1 skips the AI COMPANY build (it needs `npm ci`), leaving a page that links to GitHub.
 import { execSync } from 'node:child_process';
@@ -55,6 +56,7 @@ const refs = {
   khmergt: process.env.KHMERGT_REF || 'HEAD',
   matrixcosmos: process.env.MATRIX_COSMOS_REF || 'HEAD',
   spintable: process.env.SPINTABLE_REF || 'HEAD',
+  projectzen: process.env.PROJECTZEN_REF || 'HEAD',
 };
 // once the reel's branch is merged and deleted, take it from the films branch it was merged into
 const hasRef = (ref) => { try { sh(`git -C "${root}" rev-parse --verify --quiet "${ref}^{commit}"`); return true; } catch { return false; } };
@@ -73,6 +75,7 @@ if (!process.env.POWDER_REF && !hasDir(refs.powder, 'powder-line')) refs.powder 
 if (!process.env.KOTEI_REF && !hasDir(refs.kotei, 'kotei-duel')) refs.kotei = 'origin/claude/it-manufacturing-card-game-2qkhxb';
 if (!process.env.SELFINTRO_REF && !hasDir(refs.selfintro, 'self-intro')) refs.selfintro = 'origin/claude/great-sagan-2ophg4';
 if (!process.env.SPINTABLE_REF && !hasDir(refs.spintable, 'spin-table')) refs.spintable = 'origin/claude/gallant-cori-y69hp8';
+if (!process.env.PROJECTZEN_REF && !hasDir(refs.projectzen, 'project-zen')) refs.projectzen = 'origin/claude/super-hot-vr-immersion-f5b98c-mplqvh';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lab-site-'));
 // extract <dir> of <ref> into a fresh temp folder and return its path
@@ -530,6 +533,30 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
+// 21 Project ZEN — a time-bending dojo sparring VR game (three.js + WebXR, no build step). The page, the ES
+// modules (three.js is vendored in js/vendor/) and the design document it links to are copied as they are.
+{
+  const dest = path.join(out, 'project-zen');
+  try {
+    const src = exportDir(refs.projectzen, 'project-zen');
+    fs.mkdirSync(dest, { recursive: true });
+    for (const f of ['index.html', 'js']) copy(path.join(src, f), path.join(dest, f));
+    fs.mkdirSync(path.join(dest, 'docs'), { recursive: true });
+    copy(path.join(src, 'docs', 'DESIGN.md'), path.join(dest, 'docs', 'DESIGN.md'));
+    const preview = path.join(src, 'docs', 'preview.jpg');
+    if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'project-zen.jpg'));
+    const build = sh(`git -C "${root}" rev-parse "${refs.projectzen}:project-zen"`).slice(0, 12);
+    console.log(`project-zen build ${build}`);
+  } catch (e) {
+    console.warn(`project-zen not found at ${refs.projectzen}; publishing a link page instead:`, e.message);
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'index.html'),
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Project ZEN</title>' +
+      '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>');
+  }
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 const size = sh(`du -sh "${out}" | cut -f1`, { shell: '/bin/bash' });
-console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} kotei=${refs.kotei} selfintro=${refs.selfintro} khmergt=${refs.khmergt} matrixcosmos=${refs.matrixcosmos} spintable=${refs.spintable}`);
+console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} kotei=${refs.kotei} selfintro=${refs.selfintro} khmergt=${refs.khmergt} matrixcosmos=${refs.matrixcosmos} spintable=${refs.spintable} projectzen=${refs.projectzen}`);

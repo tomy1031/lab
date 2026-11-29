@@ -75,7 +75,7 @@ const KINTSUGI_FRAG = `
   {
     float e = voroEdge(vObj * 14.0);
     float e2 = voroEdge(vObj * 31.0 + 7.0);
-    float w = uCrack * 0.10;
+    float w = uCrack * 0.08;
     float crack = (1.0 - smoothstep(w * 0.55, w, e)) * step(0.001, uCrack);
     crack = max(crack, (1.0 - smoothstep(w * 0.35, w * 0.6, e2)) * step(0.45, uCrack));
     gl_FragColor.rgb = mix(gl_FragColor.rgb * (1.0 - 0.45 * uDim), uGold * 1.35, crack);
