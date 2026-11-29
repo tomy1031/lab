@@ -1,7 +1,7 @@
 // js/stars/home.js — ふたば星 (DESIGN 6.1, 8.3). The beginning: take the lantern, pull the five 星割りの芽,
 // ride the volcano's updraft. The end: lift the glass dome, send the lights to the sky, the flower opens.
 import * as THREE from 'three';
-import { Planet, grabTrack, pcHold, noise3 } from '../planet.js';
+import { Planet, grabTrack, pcHold, pcClick, noise3 } from '../planet.js';
 import { envState } from '../env.js';
 import { starPoints } from '../env.js';
 import { paint, glowSprite, sproutMesh, glassDome, NightFlower, volcanoGeometry, Motes, TAU, gearGeometry } from '../fx.js';
@@ -212,7 +212,7 @@ export async function build(app, opts = {}) {
     if (p.lanternOnPost) {
       const lp = app.lantern.group.getWorldPosition(new THREE.Vector3());
       const g = grabTrack(ctx, lp, 0.3, lanternSt);
-      const pc = pcHold(ctx, lp, 0.35, lanternSt, 0.3);
+      const pc = pcClick(ctx, lp, 0.35);
       if (!ctx.vr && !ctx.demo) app.hint(app.input.isTouch ? 'ランタンを タップ' : 'ランタンを クリック');
       ctx.app.vrHint = 'ランタンに 手を のばして グリップ';
       if (g.down || pc) {
@@ -391,8 +391,7 @@ export async function build(app, opts = {}) {
     }
   }
   p.status = () => ({ sprouts: pulledCount, lanternOnPost: !!p.lanternOnPost, ending: p.ending ? end.step : 0, stars: Math.round(stars.material.uniforms.uCount.value), flower: flower.open, blooms: bloomed });
-  // test hooks
-  p.debugPullAll = () => { for (const sp of sprouts) if (!sp.pulled) { sp.pc.t = 0.79; } };
+  p.debug = { sprouts, SPROUTS, dome, flower, volcano: [vx, vz] };
   p.finish();
   p.orient(0);
   return p;

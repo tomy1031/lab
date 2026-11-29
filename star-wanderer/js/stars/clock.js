@@ -313,7 +313,11 @@ export async function build(app, opts = {}) {
           if (Math.abs(lp.z) < 0.2 && lp.y > 0.95 && lp.y < 1.4 && lp.x > RAIL_L - 0.1 && lp.x < RAIL_L + 9 * UNIT + 0.1) { if (place(g)) ctx.rumble(ev.hand, 0.7, 60); }
           else layout();
         }
-        if (pcClick(ctx, gw, 0.12 + (g.d * UNIT) / 2)) { if (chain.includes(g)) unplace(g); else place(g); }
+      }
+      // PC / phone: one click toggles the one gear under the pointer
+      if (ctx.pointer) {
+        const i = ctx.pick(gears.map((g) => ({ pos: g.m.getWorldPosition(new THREE.Vector3()), r: 0.05 + (g.d * UNIT) / 2 })), 6);
+        if (i >= 0) { app.crossOn = true; if (ctx.pointer.down) { const g = gears[i]; if (chain.includes(g)) unplace(g); else place(g); } }
       }
       if (ctx.pointer && !ctx.demo && p.distTo(...benchAt, head.x, head.z) < 3) app.hint('歯車を クリックで レールへ（もう 一度で 外す）');
       ctx.app.vrHint = p.distTo(...benchAt, head.x, head.z) < 3 ? '歯車を つかんで レールに はめる' : '';
@@ -396,9 +400,10 @@ export async function build(app, opts = {}) {
     steam.update(dt);
     void bangs;
   };
-  p.status = () => ({ r1: r1.done, r2: r2.done, r3: r3.done, chain: chain.map((g) => g.d), hour: r3.hour, min: r3.min * 5, lamps: Math.round(lampsLit.v) });
+  p.status = () => ({ r1: r1.done, r2: r2.done, r3: r3.done, chain: chain.map((g) => g.d), hour: r3.hour, min: r3.min * 5, lamps: Math.min(12, Math.round(lampsLit.v)) });
   p.debug = {
-    view: () => ({ x: VIEW[0], z: VIEW[1], fwd }), gears, place, unplace, chain, r1, r2, r3, setHands,
+    view: () => ({ x: VIEW[0], z: VIEW[1], fwd }), gears, bench: benchAt, dial: DIAL, maker: [maker.x, maker.z], baker: [baker.x, baker.z],
+    tips: () => ({ hour: hourHand.localToWorld(new THREE.Vector3(0, 0.16, 0)), min: minHand.localToWorld(new THREE.Vector3(0, 0.26, 0)) }), place, unplace, chain, r1, r2, r3, setHands,
     // stand on the viewpoint, facing the alley (for tests)
     standOnView() {
       const d = dV.clone();

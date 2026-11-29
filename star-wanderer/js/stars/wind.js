@@ -332,7 +332,7 @@ export async function build(app, opts = {}) {
     pillar.material.uniforms.uTime.value = t;
   };
   p.status = () => ({ nagi: nagi.map((n) => n.m.hits), rings, cleared: p.clear, waves: waves.length });
-  p.debug = { mills, nagi, ringBell, clearNagi, sendWave, knot };
+  p.debug = { mills, nagi, ringBell, clearNagi, sendWave, knot, rope: [ropeX, ropeZ], keeper: [keeper.x, keeper.z] };
   p.finish();
   p.orient(0);
   return p;

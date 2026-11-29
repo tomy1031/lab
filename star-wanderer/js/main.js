@@ -85,11 +85,11 @@ class App {
     this.vignette = new THREE.Mesh(vg, new THREE.ShaderMaterial({
       uniforms: { uS: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform float uS; varying vec2 vUv; void main(){ float r = length(vUv); float a = smoothstep(1.0 - uS * 0.75, 1.25 - uS * 0.55, r); gl_FragColor = vec4(0.02, 0.01, 0.05, a); }',
+      fragmentShader: 'uniform float uS; varying vec2 vUv; void main(){ float r = length(vUv) * 3.0; float a = smoothstep(1.0 - uS * 0.75, 1.25 - uS * 0.55, r); gl_FragColor = vec4(0.02, 0.01, 0.05, a); }',
       transparent: true, depthTest: false, depthWrite: false, fog: false,
     }));
     this.vignette.position.z = -0.12;
-    this.vignette.scale.setScalar(0.16);
+    this.vignette.scale.setScalar(0.48); // wide enough that its edge is never inside the view
     this.vignette.renderOrder = 100;
     this.vignette.frustumCulled = false;
     this.camera.add(this.vignette);
@@ -541,6 +541,16 @@ class App {
       this.camera.getWorldPosition(_v2);
       this.dolly.position.x += _v.x - _v2.x; this.dolly.position.z += _v.z - _v2.z;
     }
+    // right stick pressed for 1 s: put yourself back in the middle of the rig (you may have walked off in the room)
+    if (vrIn?.reset) {
+      this.resetT = (this.resetT || 0) + dt;
+      if (this.resetT > 1) {
+        this.resetT = -10;
+        this.camera.getWorldPosition(_v);
+        this.dolly.position.x -= _v.x; this.dolly.position.z -= _v.z;
+        this.bodyYaw = 0; this.audio.click();
+      }
+    } else this.resetT = 0;
     // walk (relative to where you look)
     const mx = vrIn ? vrIn.mx : inp.mx, mz = vrIn ? vrIn.mz : inp.mz;
     const f = this.headForward();
@@ -559,7 +569,7 @@ class App {
       this.walkSpeedNow = l * sp;
     } else this.walkSpeedNow = 0;
     const [ox, oz] = p.collide(head.x, head.z);
-    if (ox || oz) p.roll(-ox, -oz);
+    if (ox || oz) p.roll(ox, oz); // walk out of what you bumped into
     // gravity toward the centre, a soft low jump, slow falls
     const h = p.height(p.playerDir(head.x, head.z));
     const jump = vrIn ? vrIn.jump : inp.jump;
@@ -676,7 +686,7 @@ class App {
     } else held = inp.jumpHeld;
     if (spread) this.spreadT += dt / 0.6; else if (held) this.spreadT += dt / 1.0; else this.spreadT = Math.max(0, this.spreadT - dt * 2);
     this.vrHint = `${this.chosen.name} へ。両腕を 横に 広げて（A 長押しでも）`;
-    this.hint(this.input.isTouch ? `${this.chosen.name} へ —「とぶ」を 長押し` : `${this.chosen.name} へ — Space 長押しで 飛び立つ`);
+    this.hint(this.input.isTouch ? `${this.chosen.name} へ —「跳ぶ」を 長押し` : `${this.chosen.name} へ — Space 長押しで 飛び立つ`);
     this.holdProgress = this.spreadT;
     if (this.spreadT >= 1) { const id = this.chosen.id; this.hideSigns(); this.takeOff(id); }
   }
@@ -836,6 +846,42 @@ class App {
   }
 
   // ---------- for tests ----------
+  get test() {
+    const app = this;
+    return {
+      // screen pixel of a world point
+      project(v) {
+        const p = new THREE.Vector3(...(v.toArray ? v.toArray() : v)).project(app.camera);
+        const r = app.renderer.domElement.getBoundingClientRect();
+        return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height, p.z < 1];
+      },
+      // stand on a map point of the current planet, facing another map point
+      goTo(x, z, fx, fz) {
+        const p = app.planet;
+        const d = p.dir(x, z), f = p.dir(fx, fz).sub(d);
+        f.addScaledVector(d, -f.dot(d)).normalize();
+        const right = new THREE.Vector3().crossVectors(f, d).normalize();
+        const m = new THREE.Matrix4().makeBasis(right, d, f.clone().negate());
+        p.group.quaternion.setFromRotationMatrix(m).invert();
+        p.group.updateMatrixWorld(true);
+        app.dolly.position.x = 0; app.dolly.position.z = 0;
+        app.feetY = p.height(p.playerDir()); app.vy = 0; app.grounded = true;
+        app.dolly.position.y = app.feetY;
+        app.input.yaw = 0; app.input.pitch = -0.15;
+        app.camera.rotation.set(app.input.pitch, 0, 0, 'YXZ');
+        app.dolly.updateMatrixWorld(true);
+      },
+      // turn the PC camera toward a world point
+      look(v) {
+        app.camera.updateMatrixWorld(true);
+        const c = app.camera.getWorldPosition(new THREE.Vector3());
+        const d = new THREE.Vector3(...(v.toArray ? v.toArray() : v)).sub(c).normalize();
+        app.input.yaw = Math.atan2(-d.x, -d.z); app.input.pitch = Math.asin(d.y);
+        app.camera.rotation.set(app.input.pitch, app.input.yaw, 0, 'YXZ');
+        app.camera.updateMatrixWorld(true);
+      },
+    };
+  }
   status() {
     return {
       state: this.state, planet: this.planet?.id, flying: !!this.flight, flightT: this.flight?.t,

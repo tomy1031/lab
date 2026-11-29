@@ -36,7 +36,7 @@ export class Input {
     });
     // touch
     const stick = document.getElementById('stick');
-    stick.addEventListener('pointerdown', (e) => { this.touch.stick = e.pointerId; stick.setPointerCapture(e.pointerId); this.moveStick(e); });
+    stick.addEventListener("pointerdown", (e) => { this.touch.stick = e.pointerId; try { stick.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ } this.moveStick(e); });
     stick.addEventListener('pointermove', (e) => { if (e.pointerId === this.touch.stick) this.moveStick(e); });
     const endStick = (e) => { if (e.pointerId === this.touch.stick) { this.touch.stick = null; this.touch.sx = this.touch.sy = 0; stick.firstElementChild.style.transform = ''; } };
     stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);

@@ -150,7 +150,7 @@ export async function build(app, opts = {}) {
     const obj = sl.make();
     obj.scale.setScalar(1);
     const [lx, lz] = MAIN_LAMPS[i];
-    const hx = lx + (i % 2 ? -1.4 : 1.4), hz = lz + 0.6;
+    const hx = lx + (i % 2 ? 1.4 : -1.6), hz = lz + 0.6;
     p.add('salvage_crate', hx + 0.2, hz - 0.5, i, 0.8);
     p.add('tire', hx - 0.4, hz + 0.4, i + 1, 1);
     const home = p.surface(p.dir(hx, hz), 0.35);
@@ -159,7 +159,7 @@ export async function build(app, opts = {}) {
     p.group.add(obj);
     const glint = glowSprite(0xffe0a0, 0.5, 0);
     obj.add(glint);
-    return { i, sl, ghost, obj, home: home.clone(), homeQ: obj.quaternion.clone(), st: {}, placed: cleared, dropT: -1, glint };
+    return { i, map: [hx, hz], sl, ghost, obj, home: home.clone(), homeQ: obj.quaternion.clone(), st: {}, placed: cleared, dropT: -1, glint };
   });
   for (const pt of parts) if (pt.placed) { pt.ghost.visible = false; pt.obj.visible = false; const done = pt.sl.make(); if (pt.sl.parent) { done.position.copy(pt.sl.local); done.rotation.set(0, (3 * TAU) / 4, 0.25); pt.sl.parent.add(done); } else { done.position.copy(pt.sl.at); done.rotation.copy(pt.sl.rot); machine.add(done); } }
   let pcCarry = null;
@@ -331,8 +331,8 @@ export async function build(app, opts = {}) {
     void dog;
   };
   p.spaceStars = 0;
-  p.status = () => ({ lamps: lamps.filter((L) => L.lit).length, main: lamps.filter((L) => L.main && L.lit).length, parts: placedN(), turns: crank.turns, cleared: p.clear, muffled: +p.muffled.toFixed(2) });
-  p.debug = { lamps, parts, placePart, turn, crank };
+  p.status = () => ({ carrying: pcCarry ? pcCarry.i : -1, lamps: lamps.filter((L) => L.lit).length, main: lamps.filter((L) => L.main && L.lit).length, parts: placedN(), turns: crank.turns, cleared: p.clear, muffled: +p.muffled.toFixed(2) });
+  p.debug = { lamps, parts, placePart, turn, crank, knob, hill: HILL, keeper: [keeper.x, keeper.z] };
   p.finish();
   p.orient(0);
   return p;

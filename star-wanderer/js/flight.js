@@ -217,8 +217,9 @@ export class Flight {
       const along = 60 + rnd() * (this.L - 160);
       const side = rnd() < 0.5 ? -1 : 1;
       const p = this.path(along, new THREE.Vector3()).addScaledVector(this.Rt, side * (24 + rnd() * 50)).addScaledVector(UP, 11 + (rnd() - 0.5) * 60);
-      const name = names[Math.floor(rnd() * 3)];
-      const m = new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6)), new THREE.Vector3().setScalar(0.8 + rnd() * 1.5));
+      const name = names[Math.floor(rnd() * 4)];
+      const sc = (0.8 + rnd() * 1.5) * (name === 'crystal_cluster' ? 9 : 1); // drifting crystals among the rocks
+      const m = new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6)), new THREE.Vector3().setScalar(sc));
       b.add(name, m, { grade: { hue: 0.72, pull: 0.3, sat: 0.9, light: 0.9 }, extraGlow: (c) => (c.b > 0.5 && c.b > c.r * 1.3 ? new THREE.Color(0.2, 0.4, 0.6) : null) });
     }
     if (this.done) return;

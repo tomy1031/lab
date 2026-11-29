@@ -240,22 +240,6 @@
   "rigged_parts": {},
   "night": null
  },
- "seedling": {
-  "id": "sprouting-seedling-e0b9f1",
-  "star": "home",
-  "class": "prop",
-  "tris": 652,
-  "size": {
-   "x": 1.88,
-   "y": 3.09,
-   "z": 0.71
-  },
-  "clips": [
-   "tick"
-  ],
-  "rigged_parts": {},
-  "night": null
- },
  "asteroid_s": {
   "id": "small-asteroid-7fc86a",
   "star": "space",
@@ -312,42 +296,6 @@
   "rigged_parts": {},
   "night": null
  },
- "crystal_shard": {
-  "id": "crystal-shard-9e0a83",
-  "star": "space",
-  "class": "prop",
-  "tris": 208,
-  "size": {
-   "x": 0.39,
-   "y": 0.13,
-   "z": 0.14
-  },
-  "clips": [],
-  "rigged_parts": {},
-  "night": {
-   "glow": {
-    "color": "#aee2ee",
-    "intensity": 0.6,
-    "describe": "The hexagonal core exposed at the bottom of the broken base gives off a faint inner light in the crystal's breath colour.",
-    "albedo": "#aee2ee",
-    "findable": true
-   }
-  }
- },
- "balloon": {
-  "id": "hot-air-balloon-a2a511",
-  "star": "space",
-  "class": "ultra",
-  "tris": 138,
-  "size": {
-   "x": 1.56,
-   "y": 2.61,
-   "z": 1.56
-  },
-  "clips": [],
-  "rigged_parts": {},
-  "night": null
- },
  "bell_tower": {
   "id": "tiered-bell-tower-e1b706",
   "star": "wind",
@@ -360,39 +308,6 @@
   },
   "clips": [],
   "rigged_parts": {},
-  "night": null
- },
- "bell": {
-  "id": "church-bell-ccef99",
-  "star": "wind",
-  "class": "prop",
-  "tris": 972,
-  "size": {
-   "x": 0.65,
-   "y": 0.9,
-   "z": 0.48
-  },
-  "clips": [
-   "tick"
-  ],
-  "rigged_parts": {
-   "bell": {
-    "axis": "x",
-    "range": [
-     0,
-     30
-    ],
-    "describe": "The whole bell, headstock and yoke swing on the gudgeon pins."
-   },
-   "clapper": {
-    "axis": "x",
-    "range": [
-     0,
-     -12
-    ],
-    "describe": "The clapper swings inside the bell from its crown staple."
-   }
-  },
   "night": null
  },
  "windmill": {
@@ -1613,57 +1528,6 @@
    }
   }
  },
- "clock_post": {
-  "id": "station-clock-post-eaaf63",
-  "star": "clock",
-  "class": "prop",
-  "tris": 880,
-  "size": {
-   "x": 1.29,
-   "y": 3.5,
-   "z": 0.35
-  },
-  "clips": [],
-  "rigged_parts": {
-   "hand-hour": {
-    "axis": "z",
-    "range": [
-     0,
-     -180
-    ]
-   },
-   "hand-minute": {
-    "axis": "z",
-    "range": [
-     0,
-     -180
-    ]
-   },
-   "hand-hour-back": {
-    "axis": "z",
-    "range": [
-     0,
-     -180
-    ]
-   },
-   "hand-minute-back": {
-    "axis": "z",
-    "range": [
-     0,
-     -180
-    ]
-   }
-  },
-  "night": {
-   "dial": {
-    "color": "#e3c096",
-    "intensity": 0.7,
-    "describe": "the opal dials lit from inside the case, warm lamp amber on both faces",
-    "albedo": "#7c766b",
-    "findable": true
-   }
-  }
- },
  "bench": {
   "id": "cast-iron-plaza-bench-b4096d",
   "star": "clock",
@@ -1940,22 +1804,6 @@
   "rigged_parts": {},
   "night": null
  },
- "steam_plume": {
-  "id": "steam-plume-f06841",
-  "star": "smoke",
-  "class": "prop",
-  "tris": 546,
-  "size": {
-   "x": 1.29,
-   "y": 2.83,
-   "z": 1.18
-  },
-  "clips": [
-   "tick"
-  ],
-  "rigged_parts": {},
-  "night": null
- },
  "boiler_hall": {
   "id": "riveted-boiler-hall-da0c09",
   "star": "smoke",
@@ -2132,35 +1980,6 @@
    }
   }
  },
- "old_house": {
-  "id": "haunted-victorian-house-886931",
-  "star": "smoke",
-  "class": "building",
-  "tris": 2322,
-  "size": {
-   "x": 12,
-   "y": 14.94,
-   "z": 12
-  },
-  "clips": [],
-  "rigged_parts": {},
-  "night": {
-   "candle": {
-    "color": "#FFC247",
-    "intensity": 0.8,
-    "describe": "Candle-lit intact window panes on every side, glowing behind their frames and between boards. Only when lit is on.",
-    "albedo": "#ffc247",
-    "findable": true
-   },
-   "slime": {
-    "color": "#8FD14F",
-    "intensity": 0.75,
-    "describe": "The one slime-green upper turret window facing the street. Only when lit is on.",
-    "albedo": "#8fd14f",
-    "findable": true
-   }
-  }
- },
  "water_tower": {
   "id": "brass-water-tower-b0c6d9",
   "star": "smoke",
@@ -2245,64 +2064,6 @@
     "intensity": 0.75,
     "describe": "pressure gauge dial lit from behind after dark",
     "albedo": "#13284d",
-    "findable": true
-   }
-  }
- },
- "gear_hub": {
-  "id": "whimsical-gear-hub-88deb5",
-  "star": "smoke",
-  "class": "attachment",
-  "tris": 1298,
-  "size": {
-   "x": 0.04,
-   "y": 0.01,
-   "z": 0.03
-  },
-  "clips": [],
-  "rigged_parts": {
-   "orb": {
-    "axis": "y",
-    "range": [
-     0,
-     180
-    ]
-   },
-   "cog-0": {
-    "axis": "y",
-    "range": [
-     0,
-     180
-    ]
-   },
-   "cog-1": {
-    "axis": "y",
-    "range": [
-     0,
-     -180
-    ]
-   },
-   "cog-2": {
-    "axis": "y",
-    "range": [
-     0,
-     180
-    ]
-   },
-   "cog-3": {
-    "axis": "y",
-    "range": [
-     0,
-     -180
-    ]
-   }
-  },
-  "night": {
-   "lens": {
-    "color": "#FFC24D",
-    "intensity": 0.85,
-    "describe": "the mechanism's amber telltale burning at the bottom of the orb's port",
-    "albedo": "#e63946",
     "findable": true
    }
   }

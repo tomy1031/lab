@@ -230,7 +230,7 @@ export class Planet {
     return [ox, oz];
   }
   // ---------- people talking ----------
-  say(npc, lines) { npc.lines = lines; npc.i = 0; npc.timer = 0; npc.shown = false; npc.board.key = ''; }
+  say(npc, lines) { if (!npc) return; npc.lines = lines; npc.i = 0; npc.timer = 0; npc.shown = false; npc.done = false; npc.board.key = ''; }
   updateNPCs(dt, ctx) {
     const head = ctx.headWorld;
     for (const npc of this.npcs) {

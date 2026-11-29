@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>tomy1031 lab</title>
-<meta name="description" content="tomy1031/lab の作品集：3D ゲーム「ハマころ！」、NEXTMAKE のショートフィルム、AI社員の 3D バーチャルオフィス、運動会の Instagram リール、VR 視覚トレーニング「Starlight Lake」、VR リズムフィットネス「STAR WEAVER」、足踏みで旅するオープンワールド VR「AETHERWALK」、VR 裏拍ボクササイズ「OFFBEAT GROVE」、VR 日本語会話「ことばタウン」、ハンドジェスチャーや VR でも遊べるカートレース「DREAM DRIFT」、リアル VR テニス「RALLY COURT」、5次元を体でわかる VR「ANAKATA」">
+<meta name="description" content="tomy1031/lab の作品集：3D ゲーム「ハマころ！」、NEXTMAKE のショートフィルム、AI社員の 3D バーチャルオフィス、運動会の Instagram リール、VR 視覚トレーニング「Starlight Lake」、VR リズムフィットネス「STAR WEAVER」、足踏みで旅するオープンワールド VR「AETHERWALK」、VR 裏拍ボクササイズ「OFFBEAT GROVE」、VR 日本語会話「ことばタウン」、ハンドジェスチャーや VR でも遊べるカートレース「DREAM DRIFT」、リアル VR テニス「RALLY COURT」、5次元を体でわかる VR「ANAKATA」、星から星へ渡る VR の旅「ほしわたり」">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
@@ -415,6 +415,29 @@
             <li><a href="https://github.com/tomy1031/lab/blob/HEAD/powder-line/js/physics.js"><code>js/physics.js</code></a>：エッジ・離陸と 着地・スピン・得点</li>
             <li><a href="https://github.com/tomy1031/lab/blob/HEAD/powder-line/js/body.js"><code>js/body.js</code></a>：頭と 手の 動きから 傾き・しゃがみ・ジャンプ・グラブ</li>
             <li><a href="https://github.com/tomy1031/lab/blob/HEAD/powder-line/js/course.js"><code>js/course.js</code></a>：雪面の 式と キッカー・分かれ道</li>
+          </ul>
+        </details>
+      </div>
+    </article>
+    <article class="work" id="star-wanderer">
+      <a class="shot" href="star-wanderer/"><img src="img/star-wanderer.jpg" alt="ほしわたりの 星間飛行――金色の 星くずの 川の 先に、家々と 時計塔の 立つ 小さな 星「とけい坂の 星」が 浮かぶ。左下に 火の ぽうが ともる ランタン" width="1280" height="720" loading="lazy"><span class="no">16</span></a>
+      <div class="notes">
+        <div class="tags"><span>VR の 旅</span><span>Meta Quest 2/3</span><span>オフライン対応</span><span>three.js・WebXR</span></div>
+        <h2>ほしわたり — STAR WANDERER</h2>
+        <p class="lead">両腕を 広げて、星から 星へ。歩いて 一周できる 小さな 星（歩くと 星の ほうが 足もとで 回る）から 飛び立ち、星くずの 川と 彗星の 尾を 渡って、困りごとを 抱えた 4 つの 星を 訪ねます。凪を 腕で 払って 鐘を 鳴らす 風の 星、ウィスプを 空へ 返して 星座を なぞる 湖、のぞく・はめる・回す ナゾの 時計の 街、ランプを 灯して 煙を 晴らす 煙突の 町。戦わない、急がない、ひと晩の 旅です。</p>
+        <p class="note">Quest の ブラウザで 開いて「VR で 旅に 出る」。飛行中も カメラは 回さず、腕は 位置を 寄せる だけ。視野しぼり・スナップターン・座って あそぶ を えらべます。3D モデルは Polyfork（CC BY 4.0）を 星ごとに 色を 調整して 使い、音は すべて 合成。PC・スマホでも 遊べ、一度 開けば オフラインでも 動きます。</p>
+        <div class="actions">
+          <a class="btn primary" href="star-wanderer/">あそぶ</a>
+          <a class="btn" href="https://github.com/tomy1031/lab/tree/HEAD/star-wanderer">ソースコード</a>
+        </div>
+        <details>
+          <summary>中身</summary>
+          <ul>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/star-wanderer/README.md">README</a>：遊び方、操作（Quest・PC・スマホ）、5 つの 星、酔わない ための 作り、テスト</li>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/star-wanderer/docs/DESIGN.md">設計書</a>：物語、星ごとの 遊びと セリフ、ナゾの 答え、飛行、記録の 形</li>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/star-wanderer/js/planet.js"><code>js/planet.js</code></a>：地図 → 球面、星を 回して 歩く</li>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/star-wanderer/js/flight.js"><code>js/flight.js</code></a>：星くずの 川・彗星の 尾・腕の 舵・着陸</li>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/star-wanderer/models/CREDITS.md">モデルの クレジット</a>：Polyfork の 96 個（CC BY 4.0）</li>
           </ul>
         </details>
       </div>

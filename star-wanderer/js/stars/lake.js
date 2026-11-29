@@ -136,7 +136,7 @@ export async function build(app, opts = {}) {
     // the island's lotus (opens when the constellation is joined)
     const lotus = p.standalone('lotus');
     p.placeObj(lotus, c.island[0], c.island[1], ci, cleared ? 1.1 : 0.35);
-    return { ...c, ci, di, world, filled, sprites, holes, refl, guide, drawn, lines, lotus, done: cleared, open: cleared ? 1 : 0 };
+    return { ...c, ci, di, world, filled, sprites, holes, refl, guide, drawn, lineMeshes: lines, lotus, done: cleared, open: cleared ? 1 : 0 };
   });
   reflectRoot.children.forEach((o) => { o.renderOrder = 1; });
   // more lotus over the whole lake for the dawn
@@ -220,7 +220,7 @@ export async function build(app, opts = {}) {
     if (a === b) return;
     const k = c.lines.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a));
     if (k < 0 || c.drawn[k]) { app.audio.wrong(); return; }
-    c.drawn[k] = true; c.lines[k].visible = true;
+    c.drawn[k] = true; c.lineMeshes[k].visible = true;
     app.audio.glass(784 * Math.pow(2, [0, 2, 4, 7, 9][c.drawn.filter(Boolean).length % 5] / 12), { vol: 0.14 });
     if (c.drawn.every(Boolean)) {
       c.done = true;
@@ -444,7 +444,7 @@ export async function build(app, opts = {}) {
     }
   };
   p.status = () => ({ filled: cons.map((c) => c.filled.filter(Boolean).length + '/' + c.filled.length), lines: cons.map((c) => c.drawn.filter(Boolean).length + '/' + c.lines.length), done: doneCount(), tod: +tod.v.toFixed(2), wispsLeft: wisps.filter((w) => !w.used).length });
-  p.debug = { cons, wisps, release, tryLine };
+  p.debug = { cons, wisps, release, tryLine, keeper: [keeper.x, keeper.z] };
   p.spaceStars = 0;
   p.finish();
   p.orient(0);

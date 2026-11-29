@@ -18,15 +18,11 @@
 | `boulder.glb` | home | 566 | 2.2×0.66×1.39 | Large Boulder by Polyfork (https://polyfork.dev/asset/large-boulder-a29b99), CC BY 4.0 |
 | `daisy.glb` | home | 784 | 4.85×8×4.48 | Common Daisy by Polyfork (https://polyfork.dev/asset/common-daisy-6b2004), CC BY 4.0 |
 | `wildflower.glb` | home | 405 | 0.15×0.4×0.15 | Wildflower by Polyfork (https://polyfork.dev/asset/wildflower-68d3a1), CC BY 4.0 |
-| `seedling.glb` | home | 652 | 1.88×3.09×0.71 | Sprouting Seedling by Polyfork (https://polyfork.dev/asset/sprouting-seedling-e0b9f1), CC BY 4.0 |
 | `asteroid_s.glb` | space | 530 | 2.2×2.02×1.95 | Small Asteroid by Polyfork (https://polyfork.dev/asset/small-asteroid-7fc86a), CC BY 4.0 |
 | `asteroid_m.glb` | space | 536 | 4.83×4.55×5 | Medium Asteroid by Polyfork (https://polyfork.dev/asset/medium-asteroid-ba674f), CC BY 4.0 |
 | `asteroid_l.glb` | space | 754 | 10×9.7×9.3 | Large Asteroid by Polyfork (https://polyfork.dev/asset/large-asteroid-391721), CC BY 4.0 |
 | `crystal_cluster.glb` | space | 390 | 0.35×0.42×0.31 | Crystal Cluster by Polyfork (https://polyfork.dev/asset/crystal-cluster-78f2d7), CC BY 4.0 |
-| `crystal_shard.glb` | space | 208 | 0.39×0.13×0.14 | Crystal Shard by Polyfork (https://polyfork.dev/asset/crystal-shard-9e0a83), CC BY 4.0 |
-| `balloon.glb` | space | 138 | 1.56×2.61×1.56 | Hot Air Balloon by Polyfork (https://polyfork.dev/asset/hot-air-balloon-a2a511), CC BY 4.0 |
 | `bell_tower.glb` | wind | 1512 | 4×9.88×4 | Tiered Bell Tower by Polyfork (https://polyfork.dev/asset/tiered-bell-tower-e1b706), CC BY 4.0 |
-| `bell.glb` | wind | 972 | 0.65×0.9×0.48 | Church Bell by Polyfork (https://polyfork.dev/asset/church-bell-ccef99), CC BY 4.0 |
 | `windmill.glb` | wind | 1842 | 5.65×9.6×4.18 | Windmill by Polyfork (https://polyfork.dev/asset/windmill-3aad49), CC BY 4.0 |
 | `thatched_cottage.glb` | wind | 1764 | 6×5.06×3.97 | Thatched Cottage by Polyfork (https://polyfork.dev/asset/thatched-cottage-0e63f5), CC BY 4.0 |
 | `stone_house.glb` | wind | 1844 | 8×11.69×8 | Stone Farmhouse Billet by Polyfork (https://polyfork.dev/asset/stone-farmhouse-billet-2dbbf2), CC BY 4.0 |
@@ -70,7 +66,6 @@
 | `shopfront.glb` | clock | 2208 | 4×3×4.39 | Village Shopfront by Polyfork (https://polyfork.dev/asset/village-shopfront-d3088e), CC BY 4.0 |
 | `fountain.glb` | clock | 760 | 2.5×1.58×2.5 | Plaza Fountain by Polyfork (https://polyfork.dev/asset/plaza-fountain-5a5f6e), CC BY 4.0 |
 | `gas_lamp.glb` | clock | 460 | 1×3.2×1 | Street Oil Lamp by Polyfork (https://polyfork.dev/asset/street-oil-lamp-d246ea), CC BY 4.0 |
-| `clock_post.glb` | clock | 880 | 1.29×3.5×0.35 | Station Clock Post by Polyfork (https://polyfork.dev/asset/station-clock-post-eaaf63), CC BY 4.0 |
 | `bench.glb` | clock | 773 | 1.8×0.96×0.8 | Cast-Iron Plaza Bench by Polyfork (https://polyfork.dev/asset/cast-iron-plaza-bench-b4096d), CC BY 4.0 |
 | `cafe_table.glb` | clock | 540 | 1.65×0.85×1.19 | Cafe Table Set by Polyfork (https://polyfork.dev/asset/cafe-table-set-1868d1), CC BY 4.0 |
 | `parasol.glb` | clock | 660 | 2.72×2.69×2.72 | Cafe Parasol by Polyfork (https://polyfork.dev/asset/cafe-parasol-61a313), CC BY 4.0 |
@@ -86,16 +81,13 @@
 | `cat.glb` | clock | 1966 | 0.14×0.36×0.51 | Cat by Polyfork (https://polyfork.dev/asset/cat-base), CC BY 4.0 |
 | `chimney_stack.glb` | smoke | 774 | 1.6×3.98×1.6 | Cowled chimney stack by Polyfork (https://polyfork.dev/asset/cowled-chimney-stack-de5055), CC BY 4.0 |
 | `steam_stack.glb` | smoke | 256 | 0.74×3×0.74 | Steam Stack by Polyfork (https://polyfork.dev/asset/steam-stack-59baaf), CC BY 4.0 |
-| `steam_plume.glb` | smoke | 546 | 1.29×2.83×1.18 | Steam plume by Polyfork (https://polyfork.dev/asset/steam-plume-f06841), CC BY 4.0 |
 | `boiler_hall.glb` | smoke | 1940 | 4×5.01×8 | Riveted boiler hall by Polyfork (https://polyfork.dev/asset/riveted-boiler-hall-da0c09), CC BY 4.0 |
 | `plate_cottage.glb` | smoke | 1115 | 4×4.93×4 | Plate cottage by Polyfork (https://polyfork.dev/asset/plate-cottage-9b52be), CC BY 4.0 |
 | `dome_dwelling.glb` | smoke | 1860 | 4.02×9.19×4.03 | Copper dome dwelling by Polyfork (https://polyfork.dev/asset/copper-dome-dwelling-dc8848), CC BY 4.0 |
 | `gantry_loft.glb` | smoke | 1706 | 4×6×4 | Gantry loft by Polyfork (https://polyfork.dev/asset/gantry-loft-8da389), CC BY 4.0 |
-| `old_house.glb` | smoke | 2322 | 12×14.94×12 | Haunted Victorian House by Polyfork (https://polyfork.dev/asset/haunted-victorian-house-886931), CC BY 4.0 |
 | `water_tower.glb` | smoke | 1568 | 4×11.32×4 | Brass water tower by Polyfork (https://polyfork.dev/asset/brass-water-tower-b0c6d9), CC BY 4.0 |
 | `silo.glb` | smoke | 1479 | 4×9×4 | Rolled plate silo by Polyfork (https://polyfork.dev/asset/rolled-plate-silo-42304a), CC BY 4.0 |
 | `pipe_run.glb` | smoke | 734 | 4×0.98×0.75 | Pipe run by Polyfork (https://polyfork.dev/asset/pipe-run-280a0d), CC BY 4.0 |
-| `gear_hub.glb` | smoke | 1298 | 0.04×0.01×0.03 | Whimsical Gear Hub by Polyfork (https://polyfork.dev/asset/whimsical-gear-hub-88deb5), CC BY 4.0 |
 | `spiral_stair.glb` | smoke | 725 | 1.21×3.26×1.21 | External spiral stair by Polyfork (https://polyfork.dev/asset/external-spiral-stair-e98a0a), CC BY 4.0 |
 | `ladder.glb` | smoke | 508 | 0.6×3×0.08 | Rustic Wooden Ladder by Polyfork (https://polyfork.dev/asset/rustic-wooden-ladder-a40b5f), CC BY 4.0 |
 | `salvage_crate.glb` | smoke | 694 | 0.8×0.8×0.8 | Salvage crate by Polyfork (https://polyfork.dev/asset/salvage-crate-3a7e1d), CC BY 4.0 |
