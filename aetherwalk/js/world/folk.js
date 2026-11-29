@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { AW_PARS, AwMaterial, sharedUniforms, FOG_LIGHT_UNIFORMS } from './art.js';
 
-const MAXP = 8, MAXB = 4, VIEW_R = 45, LOD_R = 24;
+const MAXP = 16, MAXB = 4, VIEW_R = 65, LOD_R = 30;
 export const FOLK_POSES = ['idle', 'walk', 'run', 'sit', 'talk', 'wave', 'nod', 'cheer', 'cower', 'climb', 'work', 'sleep', 'dance'];
 const HATS = { none: -1, hair: 0, hood: 1, brim: 2, beard: 3, fur: 4 };
 const PROPS = { none: -1, staff: 0, hammer: 1, rod: 2, basket: 3, lantern: 4 };
@@ -553,13 +553,24 @@ export function createFolk(env) {
       setTalk(level) { S2.talk = Math.max(0, Math.min(1, +level || 0)); return f; },
     };
     const S2 = { body, beast, from: 'idle', to: 'idle', k: 1, k0: 1, dur: 0.25, look: null, lookOn: false, talk: 0, talkS: 0, gait: rng.next() * 6.28, r: rng.next() * 10,
-      hy: 0, hp: 0, lastX: x, lastZ: z, speed: 0, appear: 0, ja: J0(), jb: J0(), j: J0(), frame: 0 };
+      hy: 0, hp: 0, lastX: x, lastZ: z, speed: 0, appear: 0, ja: J0(), jb: J0(), j: J0(), frame: 0, pf: null, pfReq: false };
     f._s = S2; nextId++;
-    if (!beast) { S2.tpl = templateOf(kind, L); S2.cols = lookColors(L); }
+    if (!beast) {
+      S2.tpl = templateOf(kind, L); S2.cols = lookColors(L);
+      const pf = env.polyfork;
+      if (pf) {
+        S2.pfKey = pf.npcMap[id] || (kind === 'child' ? 'char_child' : kind === 'elder' ? 'char_elder' : 'char_villager');
+        S2.pfScale = kind === 'child' ? 0.96 : (id === 'towa' ? 0.92 : 1.0);
+      }
+    }
     list.push(f);
     return f;
   }
-  function remove(f) { const i = list.indexOf(f); if (i >= 0) list.splice(i, 1); }
+  function remove(f) {
+    const i = list.indexOf(f);
+    if (i >= 0) list.splice(i, 1);
+    if (f && f._s && f._s.pf && f._s.pf.root) f._s.pf.root.removeFromParent();
+  }
 
   // ── 毎フレーム ──
   const mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), mT = new THREE.Matrix4(), mR = new THREE.Matrix4(), mS = new THREE.Matrix4(), mH = new THREE.Matrix4(), hand = new THREE.Matrix4(),
@@ -693,6 +704,7 @@ export function createFolk(env) {
     drawP.length = 0; drawB.length = 0;
     const R = quality > 1 ? VIEW_R * 0.7 : VIEW_R;
     for (const f of list) {
+      if (f._s.pf) f._s.pf.root.visible = false;
       if (!f.visible) { f._s.appear = 0; continue; }
       const dx = f.pos.x - cam.x, dz = f.pos.z - cam.z, d = Math.hypot(dx, dz);
       f._d = d;
@@ -716,19 +728,51 @@ export function createFolk(env) {
         if (d < best) { best = d; FIRE.set(a.x, a.y + 0.4, a.z, 0.25 + 1.2 * view.st.night); }
       }
     } catch (err) { /* noop */ }
-    let ns = 0;
+    let ns = 0, procCount = 0;
     for (const t of templates.values()) t.n = 0;
     for (let i = 0; i < drawP.length; i++) {
       const f = drawP[i], t = f._s.tpl;
+      if (!f._s.pf && !f._s.pfReq && f._s.pfKey && env.polyfork) {
+        f._s.pfReq = true;
+        const key = f._s.pfKey, sc = f._s.pfScale || 1;
+        env.polyfork.whenLoaded(key, () => {
+          if (!list.includes(f)) return;
+          const inst = env.polyfork.spawnAnimated(key, { clip: 'Idle', scale: sc, timeOffset: f._s.r * 0.2 });
+          if (!inst) return;
+          inst.root.visible = false;
+          group.add(inst.root);
+          f._s.pf = inst;
+        });
+      }
+      const pf = f._s.pf;
       const j = poseOf(f, dt, f._d > LOD_R);
-      shadow.setMatrixAt(ns++, writePerson(f, j, i));
-      t.geo.attributes.aRow.array[t.n++] = i;
+      if (pf) {
+        // Render rich Polyfork rigged GLB character!
+        const yr = -f.yaw * Math.PI / 180;
+        const talkBob = f._s.talkS * 0.025 * Math.sin(tNow * 10 + f._s.r);
+        pf.root.visible = true;
+        pf.root.position.set(f.pos.x, f.pos.y + talkBob, f.pos.z);
+        pf.root.rotation.set(0, yr, 0);
+        const clip = (f.pose === 'run' || f._s.speed > 2.4) ? 'Run'
+          : (f.pose === 'walk' || f.pose === 'climb' || f._s.speed > 0.25) ? 'Walk' : 'Idle';
+        pf.play(clip);
+        pf.update(dt);
+        const headH = f.kind === 'child' ? 1.15 : (f.id === 'towa' ? 1.56 : 1.7);
+        f.headPos.set(f.pos.x, f.pos.y + headH, f.pos.z);
+        f.handPos.set(f.pos.x, f.pos.y + headH * 0.56, f.pos.z);
+        const shScale = f.kind === 'child' ? 0.36 : 0.48;
+        mH.makeTranslation(f.pos.x, f.pos.y + 0.03, f.pos.z).multiply(mS.makeScale(shScale, 1, shScale));
+        shadow.setMatrixAt(ns++, mH);
+      } else {
+        shadow.setMatrixAt(ns++, writePerson(f, j, procCount));
+        t.geo.attributes.aRow.array[t.n++] = procCount++;
+      }
     }
     for (const t of templates.values()) {
       t.geo.instanceCount = t.n; t.mesh.visible = t.n > 0;
       if (t.n) t.geo.attributes.aRow.needsUpdate = true;
     }
-    if (drawP.length) boneTex.needsUpdate = true;
+    if (procCount) boneTex.needsUpdate = true;
     for (let i = 0; i < drawB.length; i++) {
       const f = drawB[i], S2 = f._s;
       const dx = f.pos.x - S2.lastX, dz = f.pos.z - S2.lastZ; S2.lastX = f.pos.x; S2.lastZ = f.pos.z;

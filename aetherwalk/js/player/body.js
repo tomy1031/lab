@@ -107,8 +107,9 @@ export function createBody(ctx, P) {
       vx = B.air.x + B.imp.x; vz = B.air.z + B.imp.z;
     }
     if (P.gliding) {
-      vx = Math.sin(P.yaw) * 6 + B.imp.x;
-      vz = -Math.cos(P.yaw) * 6 + B.imp.z;
+      const glideSpeed = P.glideTired ? 6.2 : 9.2;
+      vx = Math.sin(P.yaw) * glideSpeed + B.imp.x;
+      vz = -Math.cos(P.yaw) * glideSpeed + B.imp.z;
     }
     let mx = vx * dt, mz = vz * dt;
     B.blocked = '';
@@ -149,8 +150,11 @@ export function createBody(ctx, P) {
       }
     }
     if (!P.grounded) {
-      if (P.gliding) { B.vy += ((P.glideTired ? -3 : -1.5) - B.vy) * ema(0.25, dt); P.pos.y += B.vy * dt; }
-      else {
+      if (P.gliding) {
+        const targetVy = P.inUpdraft ? 2.8 : (P.glideTired ? -2.6 : -1.35);
+        B.vy += (targetVy - B.vy) * ema(0.22, dt);
+        P.pos.y += B.vy * dt;
+      } else {
         // exact parabola per step (apex 0.95 m whatever the frame rate), terminal speed 12 m/s
         const v1 = Math.max(B.vy - 9.8 * dt, -12);
         P.pos.y += (B.vy + v1) * 0.5 * dt;

@@ -8,13 +8,14 @@ import { makePanel, card, text, C } from './text.js';
 
 const SHOW = 2.5, SHOW_HINT = 3.5, HINT_TIMES = 3;
 const CSS = `
-#aw-overlay .awui-label { position:fixed; bottom:200px; display:none; max-width:min(380px, 40vw); padding:8px 16px 9px 14px;
-  background:rgba(27,36,64,0.8); border:1px solid rgba(255,215,106,0.35); border-left:5px solid #ffd76a; border-radius:12px; color:#f4ecd8; }
-#aw-overlay .awui-label.left { left:18%; } #aw-overlay .awui-label.right { right:18%; }
-#aw-overlay .awui-label.say { left:50%; right:auto; transform:translateX(-50%); bottom:auto; top:30%; text-align:center; }
-#aw-overlay .awui-label.say .n { font-size:30px; color:#ffd76a; } #aw-overlay .awui-label.say .e { display:block; margin:2px 0 0; }
-#aw-overlay .awui-label .n { font-size:19px; font-weight:800; } #aw-overlay .awui-label .e { font-size:12px; color:#ffd76a; margin-left:8px; letter-spacing:.06em; }
-#aw-overlay .awui-label .h { font-size:14px; margin-top:3px; } #aw-overlay .awui-label .he { font-size:11px; color:rgba(244,236,216,0.62); }
+#aw-overlay .awui-label { position:fixed; bottom:112px; display:none; max-width:min(360px, 38vw); padding:9px 16px 10px 14px;
+  background:rgba(8,12,20,0.82); backdrop-filter:blur(8px); border:1px solid rgba(232,208,142,0.34); border-left:3px solid #e8d08e;
+  border-radius:4px; color:#f6f1e4; box-shadow:0 8px 24px rgba(0,0,0,0.42); }
+#aw-overlay .awui-label.left { left:18px; } #aw-overlay .awui-label.right { left:18px; }
+#aw-overlay .awui-label.say { left:50%; right:auto; transform:translateX(-50%); bottom:auto; top:30%; text-align:center; border-left-width:1px; }
+#aw-overlay .awui-label.say .n { font-family:"Shippori Mincho","Zen Kaku Gothic New",serif; font-size:28px; color:#e8d08e; } #aw-overlay .awui-label.say .e { display:block; margin:2px 0 0; }
+#aw-overlay .awui-label .n { font-family:"Shippori Mincho","Zen Kaku Gothic New",serif; font-size:17px; font-weight:700; letter-spacing:.06em; } #aw-overlay .awui-label .e { font-size:11px; color:#e8d08e; margin-left:8px; letter-spacing:.12em; }
+#aw-overlay .awui-label .h { font-size:13px; margin-top:3px; color:#fcfaf4; } #aw-overlay .awui-label .he { font-size:10.5px; color:rgba(246,241,228,0.58); letter-spacing:.06em; }
 `;
 
 export function createLabels(ctx, S, ui) {
@@ -51,8 +52,8 @@ export function createLabels(ctx, S, ui) {
   function drawSay(t) {
     const g = panel.g, W = panel.w;
     g.clearRect(0, 0, W, panel.h);
-    card(g, 4, 4, W - 8, 120, 22, 'rgba(27,36,64,0.85)', 'rgba(255,215,106,0.6)');
-    text(g, t.text, W / 2, 74, { size: t.big ? 64 : 50, weight: 800, color: C.gold, align: 'center', maxW: W - 40 });
+    card(g, 4, 4, W - 8, 120, 8, C.bg, C.goldLine);
+    text(g, t.text, W / 2, 74, { size: t.big ? 64 : 50, weight: 700, color: C.gold, align: 'center', maxW: W - 40, serif: true });
     if (t.en) text(g, t.en, W / 2, 110, { size: 22, weight: 600, color: C.ink, align: 'center', maxW: W - 40 });
     panel.flush();
     if (dom) {
@@ -67,13 +68,13 @@ export function createLabels(ctx, S, ui) {
     g.clearRect(0, 0, W, panel.h);
     const { name, en } = info(itemId);
     const h = hint ? 176 : 92;
-    card(g, 4, 4, W - 8, h, 22, 'rgba(27,36,64,0.8)', 'rgba(255,215,106,0.45)');
-    g.fillStyle = C.gold; g.fillRect(16, 18, 7, h - 28);
-    const wName = text(g, name, 38, 66, { size: 52, weight: 800, color: C.ink, maxW: 300 });
-    if (en) text(g, en.toUpperCase(), 38 + wName + 14, 64, { size: 26, weight: 600, color: C.gold, maxW: W - 70 - wName });
+    card(g, 4, 4, W - 8, h, 8, C.bg, C.goldLine);
+    g.fillStyle = C.gold; g.fillRect(6, 12, 5, h - 16);
+    const wName = text(g, name, 32, 64, { size: 48, weight: 700, color: C.white, maxW: 300, serif: true });
+    if (en) text(g, en.toUpperCase(), 32 + wName + 14, 62, { size: 24, weight: 600, color: C.gold, maxW: W - 64 - wName });
     if (hint) {
-      text(g, hint[0], 38, 120, { size: 34, weight: 600, color: C.ink, maxW: W - 56 });
-      text(g, hint[1], 38, 158, { size: 24, weight: 500, color: C.dim, maxW: W - 56 });
+      text(g, hint[0], 32, 118, { size: 32, weight: 600, color: C.ink, maxW: W - 52 });
+      text(g, hint[1], 32, 156, { size: 22, weight: 500, color: C.dim, maxW: W - 52 });
     }
     panel.flush();
     if (dom) {
@@ -114,6 +115,7 @@ export function createLabels(ctx, S, ui) {
     update(dt, vr) {
       if (grab) { grab.left -= dt; if (grab.left <= 0) grab = null; }
       if (say) { say.left -= dt; if (say.left <= 0) say = null; }
+      if (S.menuOpen) { panel.mesh.visible = false; if (dom) dom.style.display = 'none'; return; }
       if (say && S.hudVisible !== false) {
         const key = 'say|' + say.key;
         if (key !== shownKey) { shownKey = key; drawSay(say); }

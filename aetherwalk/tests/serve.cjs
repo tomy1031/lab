@@ -6,6 +6,7 @@ const types = {
   '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.webp': 'image/webp',
+  '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
 };
 // serve(port, root): root defaults to the game folder; tests/pwa.cjs serves a built dist folder instead
 module.exports = function serve(port = 0, root = defaultRoot) {

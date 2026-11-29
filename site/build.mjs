@@ -40,7 +40,7 @@ const refs = {
   undokai: process.env.UNDOKAI_REF || 'origin/claude/ecstatic-thompson-v7ve2u',
   starlight: process.env.STARLIGHT_REF || 'origin/claude/jolly-faraday-yhmee4',
   starweaver: process.env.STARWEAVER_REF || 'origin/claude/upbeat-wozniak-itsh33',
-  aetherwalk: process.env.AETHERWALK_REF || 'origin/claude/determined-newton-ki8tfm',
+  aetherwalk: process.env.AETHERWALK_REF || 'HEAD',
   kotoba: process.env.KOTOBA_REF || 'HEAD',
   offbeat: process.env.OFFBEAT_REF || 'HEAD',
   dreamdrift: process.env.DREAMDRIFT_REF || 'HEAD',
@@ -59,8 +59,8 @@ const hasRef = (ref) => { try { sh(`git -C "${root}" rev-parse --verify --quiet 
 if (!process.env.UNDOKAI_REF && !hasRef(refs.undokai)) refs.undokai = refs.films;
 if (!process.env.STARLIGHT_REF && !hasRef(refs.starlight)) refs.starlight = refs.films;
 if (!process.env.STARWEAVER_REF && !hasRef(refs.starweaver)) refs.starweaver = refs.films;
-if (!process.env.AETHERWALK_REF && !hasRef(refs.aetherwalk)) refs.aetherwalk = refs.films;
 const hasDir = (ref, dir) => { try { sh(`git -C "${root}" cat-file -e "${ref}:${dir}"`); return true; } catch { return false; } };
+if (!process.env.AETHERWALK_REF && !hasDir(refs.aetherwalk, 'aetherwalk')) refs.aetherwalk = hasRef('origin/claude/determined-newton-ki8tfm') ? 'origin/claude/determined-newton-ki8tfm' : refs.films;
 if (!process.env.KOTOBA_REF && !hasDir(refs.kotoba, 'kotoba-town')) refs.kotoba = 'origin/claude/vr-japanese-practice-app-qqna1o';
 if (!process.env.DREAMDRIFT_REF && !hasDir(refs.dreamdrift, 'dream-drift')) refs.dreamdrift = 'origin/claude/happy-turing-uknqds';
 if (!process.env.RALLY_REF && !hasDir(refs.rally, 'rally-court')) refs.rally = 'origin/claude/ecstatic-euler-zw060e';
