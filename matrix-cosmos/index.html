@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>THE MATRIX : COSMOS — 量子・相対性理論・高次元・超弦理論 体感VR</title>
-<meta name="description" content="マトリックスの世界観で、光速で止まる時間、量子力学の観測崩壊、ブラックホールの重力レンズ、4次元時空・10次元カラビ・ヤウ多様体、超弦理論をVRで体感するWebXRアプリ。">
+<title>THE CONSTRUCT : COSMOS — 時空・量子・高次元を体感するVR</title>
+<meta name="description" content="余計なノイズを排した白いコンストラクト空間で、光速の知覚、観測による現実の確定、落ち続ける重力空間、宇宙からプランク長までのスケール、響き合う超弦を体感するWebXR VR教育アプリ。">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#010402">
+<meta name="theme-color" content="#edf1f6">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script type="importmap">
@@ -14,18 +14,33 @@
 </script>
 <style>
   :root {
-    --void: #010402;
-    --glass: rgba(2, 12, 6, 0.78);
-    --glass-strong: rgba(2, 10, 5, 0.9);
-    --green: #00ff55;
-    --green-soft: #7cffaa;
-    --green-dim: rgba(0, 255, 85, 0.28);
-    --cyan: #00f0ff;
-    --red: #ff1e42;
-    --ink: #e4ffee;
-    --muted: #7cb891;
-    --mono: "JetBrains Mono", "Fira Code", "SFMono-Regular", Consolas, "Noto Sans JP", "Hiragino Kaku Gothic ProN", monospace;
-    color-scheme: dark;
+    --bg: #edf1f6;
+    --glass: rgba(255, 255, 255, 0.82);
+    --glass-strong: rgba(255, 255, 255, 0.9);
+    --border: rgba(15, 23, 42, 0.13);
+    --ink: #0f172a;
+    --muted: #475569;
+    --accent: #0284c7;
+    --accent-soft: rgba(2, 132, 199, 0.12);
+    --amber: #b45309;
+    --amber-soft: rgba(217, 119, 6, 0.14);
+    --hot: #dc2626;
+    --hot-soft: rgba(220, 38, 38, 0.1);
+    --sans: "Inter", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+    --mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  }
+  body.dark-mode {
+    --glass: rgba(10, 16, 30, 0.78);
+    --glass-strong: rgba(10, 16, 30, 0.88);
+    --border: rgba(148, 197, 255, 0.22);
+    --ink: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.18);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.18);
+    --hot: #ef4444;
+    --hot-soft: rgba(239, 68, 68, 0.22);
   }
   * { box-sizing: border-box; }
   html, body {
@@ -33,9 +48,9 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: var(--void);
+    background: var(--bg);
     color: var(--ink);
-    font-family: var(--mono);
+    font-family: var(--sans);
     -webkit-tap-highlight-color: transparent;
   }
   #stage, #stage canvas {
@@ -45,25 +60,11 @@
     height: 100%;
     display: block;
   }
-  /* Subtle CRT scanlines */
-  .scanlines {
-    pointer-events: none;
-    position: fixed;
-    inset: 0;
-    z-index: 4;
-    background: repeating-linear-gradient(
-      to bottom,
-      rgba(0, 255, 85, 0.025) 0px,
-      rgba(0, 255, 85, 0.025) 1px,
-      transparent 1px,
-      transparent 4px
-    );
-  }
   .hidden { display: none !important; }
   button { font: inherit; color: inherit; cursor: pointer; }
-  button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  /* ---- CINEMATIC START PORTAL ---- */
+  /* ---- SERENE WHITE CONSTRUCT START PORTAL ---- */
   #start-screen {
     position: fixed;
     inset: 0;
@@ -71,55 +72,58 @@
     display: grid;
     place-items: center;
     padding: 20px;
-    background: radial-gradient(circle at 50% 45%, rgba(0, 22, 10, 0.58) 0%, rgba(1, 5, 2, 0.88) 78%);
-    backdrop-filter: blur(3px);
+    background: radial-gradient(circle at 50% 45%, rgba(244, 247, 250, 0.36) 0%, rgba(226, 234, 243, 0.72) 82%);
+    backdrop-filter: blur(4px);
     overflow-y: auto;
   }
   .portal {
     width: min(760px, 100%);
-    padding: clamp(22px, 4vw, 38px);
-    background: var(--glass-strong);
-    border: 1px solid rgba(0, 255, 85, 0.42);
-    border-radius: 16px;
-    box-shadow: 0 0 60px rgba(0, 255, 85, 0.14), inset 0 0 30px rgba(0, 255, 85, 0.05);
-    position: relative;
+    padding: clamp(24px, 4.2vw, 40px);
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 20px;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.1);
+    color: #0f172a;
   }
-  .portal::before, .portal::after {
-    content: "";
-    position: absolute;
-    width: 24px;
-    height: 24px;
-    border-color: var(--green);
-    border-style: solid;
-    pointer-events: none;
+  .portal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
   }
-  .portal::before { top: 10px; left: 10px; border-width: 2px 0 0 2px; }
-  .portal::after { bottom: 10px; right: 10px; border-width: 0 2px 2px 0; }
-
   .sys-tag {
-    font-size: 12px;
-    letter-spacing: 0.24em;
-    color: var(--green);
-    text-transform: uppercase;
-    margin-bottom: 8px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.2em;
+    color: #0284c7;
+    font-weight: 700;
+  }
+  #ver-sigil {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #94a3b8;
+    background: transparent;
+    border: 0;
+    padding: 4px 6px;
+    letter-spacing: 0.08em;
+    user-select: none;
   }
   .portal h1 {
-    margin: 0;
-    font-size: clamp(28px, 5.8vw, 52px);
-    line-height: 1.05;
-    letter-spacing: 0.08em;
-    font-weight: 900;
-    color: #e8fff0;
-    text-shadow: 0 0 22px rgba(0, 255, 85, 0.55);
-  }
-  .portal h1 span { color: var(--green); }
-  .subtitle {
     margin: 10px 0 0;
-    font-size: clamp(13.5px, 2vw, 15.5px);
-    line-height: 1.75;
-    color: #b7ebd0;
+    font-size: clamp(28px, 5.2vw, 48px);
+    line-height: 1.08;
+    letter-spacing: 0.04em;
+    font-weight: 800;
+    color: #0f172a;
   }
-  .subtitle b { color: var(--cyan); font-weight: 700; }
+  .portal h1 span { color: #0284c7; font-weight: 400; }
+  .subtitle {
+    margin: 12px 0 0;
+    font-size: clamp(14px, 1.9vw, 15.5px);
+    line-height: 1.8;
+    color: #334155;
+  }
+  .subtitle b { color: #0f172a; font-weight: 700; }
 
   .pill-row {
     display: grid;
@@ -129,51 +133,49 @@
   }
   .btn-pill {
     padding: 15px 18px;
-    border-radius: 10px;
+    border-radius: 12px;
     font-size: 15px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
+    font-weight: 700;
+    letter-spacing: 0.03em;
     transition: transform 0.14s ease, box-shadow 0.16s ease, background 0.16s ease;
   }
-  .btn-pill:hover:not(:disabled) { transform: translateY(-2px); }
-  .btn-red {
-    background: linear-gradient(135deg, rgba(255, 30, 66, 0.92), rgba(190, 12, 46, 0.92));
-    border: 1px solid #ff5c77;
-    color: #fff;
-    box-shadow: 0 0 24px rgba(255, 30, 66, 0.35);
+  .btn-pill:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn-primary {
+    background: #0f172a;
+    border: 1px solid #0f172a;
+    color: #ffffff;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
   }
-  .btn-red:disabled {
-    background: rgba(255, 30, 66, 0.12);
-    border-color: rgba(255, 30, 66, 0.3);
-    color: rgba(255, 190, 200, 0.45);
+  .btn-primary:disabled {
+    background: rgba(15, 23, 42, 0.08);
+    border-color: rgba(15, 23, 42, 0.12);
+    color: #94a3b8;
     box-shadow: none;
     cursor: not-allowed;
   }
-  .btn-green {
-    background: rgba(0, 255, 85, 0.14);
-    border: 1px solid var(--green);
-    color: #e8fff0;
-    box-shadow: 0 0 22px rgba(0, 255, 85, 0.18);
+  .btn-secondary {
+    background: #ffffff;
+    border: 1.5px solid #0284c7;
+    color: #0284c7;
   }
-  .btn-green:hover { background: rgba(0, 255, 85, 0.25); }
+  .btn-secondary:hover { background: rgba(2, 132, 199, 0.08); }
 
   #vr-status {
     margin: 10px 0 0;
     font-size: 12px;
-    color: var(--muted);
-    letter-spacing: 0.04em;
+    color: #64748b;
   }
 
   .section-label {
     margin: 22px 0 10px;
-    font-size: 11.5px;
-    letter-spacing: 0.2em;
-    color: var(--green);
-    opacity: 0.85;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    color: #64748b;
   }
   #start-realms {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
     gap: 8px;
   }
   .realm-chip {
@@ -181,32 +183,37 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-    padding: 10px;
-    border-radius: 9px;
-    border: 1px solid rgba(0, 255, 85, 0.28);
-    background: rgba(0, 28, 12, 0.55);
+    padding: 10px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    background: rgba(248, 250, 252, 0.85);
     text-align: left;
-    transition: background 0.15s, border-color 0.15s, transform 0.14s;
+    transition: border-color 0.15s, background 0.15s, transform 0.14s;
   }
   .realm-chip:hover {
-    background: rgba(0, 255, 85, 0.18);
-    border-color: var(--green);
-    transform: translateY(-2px);
+    border-color: #0284c7;
+    background: rgba(2, 132, 199, 0.07);
+    transform: translateY(-1px);
   }
-  .realm-chip .num { font-size: 11px; color: var(--cyan); font-weight: 800; }
-  .realm-chip .name { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .realm-chip.secret {
+    border-color: rgba(217, 119, 6, 0.45);
+    background: rgba(254, 243, 199, 0.55);
+  }
+  .realm-chip .num { font-family: var(--mono); font-size: 11px; color: #0284c7; font-weight: 700; }
+  .realm-chip.secret .num { color: #b45309; }
+  .realm-chip .name { font-size: 13px; font-weight: 700; color: #0f172a; }
 
   .vr-hints {
     margin-top: 18px;
     padding-top: 12px;
-    border-top: 1px solid rgba(0, 255, 85, 0.2);
+    border-top: 1px solid rgba(15, 23, 42, 0.1);
     font-size: 12px;
-    line-height: 1.7;
-    color: var(--muted);
+    line-height: 1.75;
+    color: #64748b;
   }
-  .vr-hints b { color: var(--green-soft); }
+  .vr-hints b { color: #334155; }
 
-  /* ---- IN-EXPERIENCE HUD (PC / MOBILE) ---- */
+  /* ---- MINIMAL FLOATING HUD (PC / MOBILE) ---- */
   #hud {
     position: fixed;
     inset: 0;
@@ -227,30 +234,35 @@
   }
   .telemetry-box {
     max-width: min(760px, 72vw);
-    padding: 10px 14px;
-    border-radius: 10px;
+    padding: 11px 16px;
+    border-radius: 14px;
     background: var(--glass);
-    border: 1px solid rgba(0, 255, 85, 0.34);
-    backdrop-filter: blur(6px);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+    transition: background 0.3s, border-color 0.3s, color 0.3s;
   }
   #realm-title {
-    font-size: 12px;
-    letter-spacing: 0.18em;
-    color: var(--green);
-    font-weight: 800;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+    font-weight: 700;
   }
   #telemetry-text {
     margin-top: 4px;
-    font-size: 13px;
-    color: var(--cyan);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
   #insight-text {
     margin-top: 5px;
-    font-size: 13.5px;
-    line-height: 1.5;
+    font-size: 14px;
+    line-height: 1.55;
     color: var(--ink);
+    font-weight: 500;
   }
 
   .top-btns {
@@ -260,39 +272,35 @@
     gap: 6px;
   }
   .sys-btn {
-    padding: 7px 12px;
-    border-radius: 8px;
-    border: 1px solid rgba(0, 255, 85, 0.36);
+    padding: 7px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
     background: var(--glass);
     font-size: 12px;
     font-weight: 700;
-    color: var(--green-soft);
-    backdrop-filter: blur(6px);
+    color: var(--ink);
+    backdrop-filter: blur(10px);
   }
-  .sys-btn:hover { background: rgba(0, 255, 85, 0.2); color: #fff; }
-  .sys-btn.vr-hot {
-    background: rgba(255, 30, 66, 0.85);
-    border-color: #ff6680;
-    color: #fff;
-  }
+  .sys-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .sys-btn.vr-hot { background: #0f172a; border-color: #0f172a; color: #fff; }
+  .sys-btn.ghost { opacity: 0.48; font-family: var(--mono); font-size: 11px; }
 
-  /* Bottom Glass Console Dock */
   .hud-dock {
-    width: min(920px, 100%);
+    width: min(940px, 100%);
     margin: 0 auto;
-    padding: 10px 14px;
-    border-radius: 12px;
+    padding: 11px 14px;
+    border-radius: 16px;
     background: var(--glass-strong);
-    border: 1px solid rgba(0, 255, 85, 0.38);
-    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 36px rgba(15, 23, 42, 0.1);
     display: flex;
     flex-direction: column;
     gap: 9px;
+    transition: background 0.3s, border-color 0.3s;
   }
   #hud.minimal .telemetry-box,
-  #hud.minimal .hud-dock {
-    display: none;
-  }
+  #hud.minimal .hud-dock { display: none; }
 
   #realm-tabs {
     display: grid;
@@ -301,9 +309,9 @@
   }
   .tab-btn {
     padding: 7px 6px;
-    border-radius: 7px;
-    border: 1px solid rgba(0, 255, 85, 0.24);
-    background: rgba(0, 28, 12, 0.5);
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: transparent;
     font-size: 12.5px;
     font-weight: 700;
     color: var(--muted);
@@ -311,13 +319,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .tab-btn:hover { border-color: var(--green); color: var(--ink); }
-  .tab-btn.active {
-    background: rgba(0, 255, 85, 0.22);
-    border-color: var(--green);
-    color: #fff;
-    box-shadow: 0 0 14px rgba(0, 255, 85, 0.24);
-  }
+  .tab-btn:hover { border-color: var(--accent); color: var(--ink); }
+  .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  .tab-btn.secret { border-color: rgba(217, 119, 6, 0.45); color: var(--amber); background: var(--amber-soft); }
+  .tab-btn.secret.active { background: var(--amber); border-color: var(--amber); color: #ffffff; }
 
   .slider-row {
     display: grid;
@@ -325,22 +330,23 @@
     align-items: center;
     gap: 12px;
   }
-  #slider-label { font-size: 12.5px; font-weight: 700; color: var(--green-soft); white-space: nowrap; }
+  #slider-label { font-size: 12.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
   #slider-readout {
-    min-width: 82px;
+    min-width: 96px;
     text-align: right;
+    font-family: var(--mono);
     font-size: 13px;
     font-weight: 800;
-    color: #fff;
+    color: var(--ink);
     font-variant-numeric: tabular-nums;
   }
   #param-slider {
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
-    height: 8px;
+    height: 7px;
     border-radius: 999px;
-    background: linear-gradient(90deg, #00ff55, #00f0ff 72%, #ff1e42);
+    background: linear-gradient(90deg, #0284c7, #38bdf8 65%, #d97706);
     outline: none;
     cursor: pointer;
   }
@@ -349,16 +355,16 @@
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    background: #e8fff0;
-    border: 2.5px solid #00ff55;
-    box-shadow: 0 0 12px rgba(0, 255, 85, 0.8);
+    background: #ffffff;
+    border: 3px solid #0284c7;
+    box-shadow: 0 2px 10px rgba(2, 132, 199, 0.35);
   }
   #param-slider::-moz-range-thumb {
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    background: #e8fff0;
-    border: 2.5px solid #00ff55;
+    background: #ffffff;
+    border: 3px solid #0284c7;
   }
 
   #realm-actions {
@@ -369,44 +375,42 @@
   .act-btn {
     flex: 1 1 140px;
     padding: 8px 12px;
-    border-radius: 8px;
-    border: 1px solid rgba(0, 255, 85, 0.35);
-    background: rgba(0, 32, 14, 0.65);
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: transparent;
     font-size: 13px;
-    font-weight: 800;
+    font-weight: 700;
     color: var(--ink);
     transition: background 0.14s, border-color 0.14s;
   }
-  .act-btn:hover { background: rgba(0, 255, 85, 0.22); border-color: var(--green); }
-  .act-btn.active { background: rgba(0, 240, 255, 0.22); border-color: var(--cyan); color: #fff; }
-  .act-btn.hot {
-    background: rgba(255, 30, 66, 0.26);
-    border-color: var(--red);
-    color: #ffdce3;
-  }
-  .act-btn.hot:hover { background: rgba(255, 30, 66, 0.45); }
+  .act-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .act-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .act-btn.hot { background: var(--hot-soft); border-color: var(--hot); color: var(--hot); }
+  .act-btn.hot.active { background: var(--hot); border-color: var(--hot); color: #ffffff; }
 
   #toast {
     position: fixed;
     left: 50%;
-    top: 20px;
+    top: 18px;
     transform: translateX(-50%);
     z-index: 40;
     padding: 10px 18px;
-    border-radius: 10px;
-    background: rgba(20, 4, 8, 0.94);
-    border: 1px solid var(--red);
-    color: #ffd8df;
-    font-size: 13px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(245, 158, 11, 0.65);
+    color: #fef3c7;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
   }
 
   @media (max-width: 720px) {
     .pill-row { grid-template-columns: 1fr; }
-    #start-realms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .telemetry-box { max-width: 100%; }
     .hud-top { flex-direction: column; }
     .top-btns { width: 100%; justify-content: flex-start; }
-    #realm-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #realm-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
     .slider-row { grid-template-columns: 1fr auto; }
     #slider-label { grid-column: 1 / -1; }
   }
@@ -414,29 +418,31 @@
 </head>
 <body>
 <div id="stage"></div>
-<div class="scanlines"></div>
 
-<section id="start-screen" aria-label="THE MATRIX COSMOS 開始画面">
+<section id="start-screen" aria-label="THE CONSTRUCT COSMOS 開始画面">
   <div class="portal">
-    <div class="sys-tag">SYSTEM // SENSORY PHYSICS ENGINE v1.0 [WEBXR]</div>
-    <h1>THE MATRIX <span>: COSMOS</span></h1>
+    <div class="portal-head">
+      <div class="sys-tag">THE CONSTRUCT // PERCEPTUAL PHYSICS VR</div>
+      <button id="ver-sigil" title="Version">v2.0</button>
+    </div>
+    <h1>COSMOS <span>CONSTRUCT</span></h1>
     <p class="subtitle">
-      数式ではなく、<b>体感で宇宙のコードを知るVR</b>。<br>
-      光速で止まる時間、観測で崩れる量子波、曲がる時空、10次元のカラビ・ヤウ空間、そして手で弾く超弦の世界へ。
+      ノイズを削ぎ落とした静謐な空間で、<b>日常の知覚そのものが書き換わる VR</b>。<br>
+      空中に止まる水滴と光の視野、見ることで固まる物質、落ち続ける重力空間、宇宙の果てからプランク長までのスケール、そして手で弾く超弦の世界へ。
     </p>
 
     <div class="pill-row">
-      <button id="btn-vr" class="btn-pill btn-red" disabled>🔴 VR で覚醒する (ENTER VR)</button>
-      <button id="btn-pc" class="btn-pill btn-green">🟢 PC・スマホで接続する</button>
+      <button id="btn-vr" class="btn-pill btn-primary" disabled>VR で空間に入る (ENTER VR)</button>
+      <button id="btn-pc" class="btn-pill btn-secondary">PC・スマホで体験する</button>
     </div>
     <p id="vr-status">WebXR デバイスを確認中…</p>
 
-    <div class="section-label">5 SENSORY REALMS // 体感領域を直接選ぶ</div>
+    <div class="section-label">EXPERIENCE REALMS // 体感領域を選ぶ</div>
     <div id="start-realms"></div>
 
     <div class="vr-hints">
-      <b>Quest VR 操作:</b> スティック上下で物理パラメータ（光速・質量・次元ズーム等）を操作 ／ トリガーで光線発射・観測崩壊・モード切替 ／ 手を伸ばして超弦や量子に直接タッチ ／ <b>A/X</b> 領域切替 ／ <b>B/Y</b> コンソール表示切替<br>
-      <b>PC・スマホ操作:</b> ドラッグで360°見回す ／ <b>1–5</b> 領域切替 ／ <b>Space</b> 主要アクション ／ <b>WASD</b> 空間移動 ／ <b>H</b> HUD最小化
+      <b>Quest VR 操作:</b> スティック上下で時空パラメータを操作 ／ トリガーで主要現象を発動 ／ 手を伸ばして弦や結晶に直接タッチ ／ <b>A/X</b> 領域切替 ／ <b>B/Y</b> コンソール表示切替<br>
+      <b>PC・スマホ操作:</b> ドラッグで360°見回す ／ <b>1–5</b> 領域切替 ／ <b>Space</b> 主要アクション ／ <b>WASD</b> 空間移動 ／ <b>H</b> HUD 最小化
     </div>
   </div>
 </section>
@@ -444,22 +450,23 @@
 <div id="hud" class="hidden">
   <div class="hud-top">
     <div class="telemetry-box interactive">
-      <div id="realm-title">RELATIVITY // 光速と止まる時間</div>
+      <div id="realm-title">LIGHTSPEED // 光の速度を生きる体感</div>
       <div id="telemetry-text">v = 0.0000 c | γ = 1.00</div>
-      <div id="insight-text">速度を上げて光速 c へ近づけてみよう。</div>
+      <div id="insight-text">水滴・振り子・鳥が浮かぶ白い空間。速度を上げてみよう。</div>
     </div>
     <div class="top-btns interactive">
       <button id="btn-vr-top" class="sys-btn vr-hot hidden">ENTER VR</button>
-      <button id="btn-mute" class="sys-btn">AUDIO ON</button>
+      <button id="btn-mute" class="sys-btn">音 ON</button>
       <button id="btn-hide-hud" class="sys-btn">HUD 最小</button>
       <button id="btn-menu" class="sys-btn">MENU</button>
+      <button id="hud-ver" class="sys-btn ghost">v2.0</button>
     </div>
   </div>
 
   <div class="hud-dock interactive">
     <div id="realm-tabs"></div>
     <div class="slider-row">
-      <label id="slider-label" for="param-slider">速度 (v / c)</label>
+      <label id="slider-label" for="param-slider">あなたの速度 (v / c)</label>
       <input id="param-slider" type="range" min="0" max="1" step="0.002" value="0">
       <span id="slider-readout">0.000 c</span>
     </div>

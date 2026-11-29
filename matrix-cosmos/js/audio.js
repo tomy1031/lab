@@ -1,16 +1,15 @@
-// js/audio.js — Procedural Matrix Sci-Fi Spatial Synth (100% Web Audio, offline)
-export class MatrixAudio {
+// js/audio.js — Serene Spatial Acoustic & Glass-Harmonic Synth (100% Web Audio, offline)
+export class ConstructAudio {
   constructor() {
     this.ctx = null;
     this.master = null;
     this.muted = false;
-    this.droneOsc1 = null;
-    this.droneOsc2 = null;
-    this.droneFilter = null;
-    this.droneGain = null;
-    this.shimmerGain = null;
+    this.padOsc1 = null;
+    this.padOsc2 = null;
+    this.padFilter = null;
+    this.padGain = null;
     this.shimmerOsc = null;
-    this.tickTimer = 0;
+    this.shimmerGain = null;
   }
 
   ensure() {
@@ -23,34 +22,34 @@ export class MatrixAudio {
     try {
       const ctx = (this.ctx = new AC());
       this.master = ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.32;
+      this.master.gain.value = this.muted ? 0 : 0.28;
       this.master.connect(ctx.destination);
 
-      // Deep Matrix sub-drone
-      this.droneFilter = ctx.createBiquadFilter();
-      this.droneFilter.type = 'lowpass';
-      this.droneFilter.frequency.value = 180;
-      this.droneFilter.Q.value = 3.5;
+      // Warm minimalist Construct harmonic air pad
+      this.padFilter = ctx.createBiquadFilter();
+      this.padFilter.type = 'lowpass';
+      this.padFilter.frequency.value = 260;
+      this.padFilter.Q.value = 1.4;
 
-      this.droneGain = ctx.createGain();
-      this.droneGain.gain.value = 0.22;
+      this.padGain = ctx.createGain();
+      this.padGain.gain.value = 0.14;
 
-      this.droneOsc1 = ctx.createOscillator();
-      this.droneOsc1.type = 'sawtooth';
-      this.droneOsc1.frequency.value = 55; // A1
+      this.padOsc1 = ctx.createOscillator();
+      this.padOsc1.type = 'sine';
+      this.padOsc1.frequency.value = 110; // A2
 
-      this.droneOsc2 = ctx.createOscillator();
-      this.droneOsc2.type = 'triangle';
-      this.droneOsc2.frequency.value = 82.41; // E2 fifth
+      this.padOsc2 = ctx.createOscillator();
+      this.padOsc2.type = 'triangle';
+      this.padOsc2.frequency.value = 164.81; // E3
 
-      this.droneOsc1.connect(this.droneFilter);
-      this.droneOsc2.connect(this.droneFilter);
-      this.droneFilter.connect(this.droneGain);
-      this.droneGain.connect(this.master);
-      this.droneOsc1.start();
-      this.droneOsc2.start();
+      this.padOsc1.connect(this.padFilter);
+      this.padOsc2.connect(this.padFilter);
+      this.padFilter.connect(this.padGain);
+      this.padGain.connect(this.master);
+      this.padOsc1.start();
+      this.padOsc2.start();
 
-      // Ethereal crystalline harmonic for photon-freeze / higher dimensions
+      // Crystalline high harmonic for photon freeze / stillness / headless openness
       this.shimmerOsc = ctx.createOscillator();
       this.shimmerOsc.type = 'sine';
       this.shimmerOsc.frequency.value = 528;
@@ -67,125 +66,128 @@ export class MatrixAudio {
   setMuted(m) {
     this.muted = m;
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(m ? 0 : 0.32, this.ctx.currentTime, 0.06);
+      this.master.gain.setTargetAtTime(m ? 0 : 0.28, this.ctx.currentTime, 0.06);
     }
   }
 
-  setAtmosphere({ baseFreq = 55, cutoff = 180, shimmer = 0, shimmerFreq = 528 } = {}) {
+  setAtmosphere({ baseFreq = 110, cutoff = 260, shimmer = 0, shimmerFreq = 528 } = {}) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.droneOsc1.frequency.setTargetAtTime(baseFreq, t, 0.25);
-    this.droneOsc2.frequency.setTargetAtTime(baseFreq * 1.498, t, 0.25);
-    this.droneFilter.frequency.setTargetAtTime(cutoff, t, 0.2);
-    this.shimmerGain.gain.setTargetAtTime(shimmer * 0.14, t, 0.25);
-    this.shimmerOsc.frequency.setTargetAtTime(shimmerFreq, t, 0.25);
+    this.padOsc1.frequency.setTargetAtTime(baseFreq, t, 0.35);
+    this.padOsc2.frequency.setTargetAtTime(baseFreq * 1.498, t, 0.35);
+    this.padFilter.frequency.setTargetAtTime(cutoff, t, 0.28);
+    this.shimmerGain.gain.setTargetAtTime(shimmer * 0.11, t, 0.35);
+    this.shimmerOsc.frequency.setTargetAtTime(shimmerFreq, t, 0.35);
   }
 
-  click(freq = 880) {
+  click(freq = 740) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, t);
-    osc.frequency.exponentialRampToValueAtTime(freq * 1.5, t + 0.045);
-    g.gain.setValueAtTime(0.14, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.25, t + 0.045);
+    g.gain.setValueAtTime(0.11, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
     osc.connect(g);
     g.connect(this.master);
     osc.start(t);
-    osc.stop(t + 0.08);
+    osc.stop(t + 0.085);
   }
 
-  // Relativistic external clock tick — pitch and sharpness scale with time rate (1/gamma)
+  // Water droplet / clock tick whose pitch & cadence stretch with time dilation
   clockTick(rate = 1, isProper = false) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    const base = isProper ? 1320 : Math.max(110, 760 * Math.pow(Math.max(0.05, rate), 0.65));
-    osc.type = isProper ? 'triangle' : 'sine';
+    const base = isProper ? 1046.5 : Math.max(160, 680 * Math.pow(Math.max(0.05, rate), 0.6));
+    osc.type = 'sine';
     osc.frequency.setValueAtTime(base, t);
-    osc.frequency.exponentialRampToValueAtTime(base * 0.55, t + 0.08);
-    const vol = isProper ? 0.06 : 0.13 * Math.min(1, 0.25 + rate * 0.85);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.72, t + 0.09);
+    const vol = isProper ? 0.05 : 0.11 * Math.min(1, 0.25 + rate * 0.8);
     g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
     osc.connect(g);
     g.connect(this.master);
     osc.start(t);
-    osc.stop(t + 0.1);
+    osc.stop(t + 0.12);
   }
 
-  // Matrix realm transition digital sweep
   realmShift() {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
-    const freqs = [220, 330, 440, 660, 880];
-    freqs.forEach((f, i) => {
+    [293.66, 440, 587.33].forEach((f, i) => {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      osc.type = 'triangle';
-      const st = t + i * 0.025;
+      osc.type = 'sine';
+      const st = t + i * 0.045;
       osc.frequency.setValueAtTime(f, st);
-      osc.frequency.exponentialRampToValueAtTime(f * 1.8, st + 0.16);
-      g.gain.setValueAtTime(0.06, st);
-      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.22);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.07, st + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.55);
       osc.connect(g);
       g.connect(this.master);
       osc.start(st);
-      osc.stop(st + 0.24);
+      osc.stop(st + 0.6);
     });
   }
 
-  // Quantum collapse sharp digital snap
-  quantumCollapse(observed = true) {
+  // Singing bowl crystalline chime for quantum collapse, Noos inversion, or secret unlock
+  chime(freq = 528, bright = true) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = observed ? 'sawtooth' : 'sine';
-    osc.frequency.setValueAtTime(observed ? 1480 : 320, t);
-    osc.frequency.exponentialRampToValueAtTime(observed ? 140 : 960, t + 0.18);
-    g.gain.setValueAtTime(0.18, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-    osc.connect(g);
-    g.connect(this.master);
-    osc.start(t);
-    osc.stop(t + 0.24);
+    const ratios = bright ? [1, 2.0, 2.756] : [1, 1.5, 2.0];
+    ratios.forEach((r, idx) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq * r, t);
+      const amp = 0.12 / (idx + 1);
+      const dur = 1.4 / (idx * 0.5 + 1);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(amp, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    });
   }
 
-  // Photon launch / geodesic pulse
+  quantumCollapse(observed = true) {
+    this.chime(observed ? 880 : 392, observed);
+  }
+
   photonLaunch(pitch = 1) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(640 * pitch, t);
-    osc.frequency.exponentialRampToValueAtTime(160 * pitch, t + 0.26);
-    g.gain.setValueAtTime(0.14, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    osc.frequency.setValueAtTime(580 * pitch, t);
+    osc.frequency.exponentialRampToValueAtTime(220 * pitch, t + 0.28);
+    g.gain.setValueAtTime(0.1, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
     osc.connect(g);
     g.connect(this.master);
     osc.start(t);
-    osc.stop(t + 0.3);
+    osc.stop(t + 0.32);
   }
 
-  // Superstring harmonic pluck (rich additive resonance tuned to mode n)
   pluckString(mode = 1, intensity = 1) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
-    // Pentatonic-physics harmonic scale: C3, G3, C4, E4, G4, B4...
-    const roots = [130.81, 196.0, 261.63, 329.63, 392.0, 493.88];
+    const roots = [146.83, 220.0, 293.66, 369.99, 440.0, 587.33]; // D major pentatonic harmonics
     const base = roots[Math.max(0, Math.min(roots.length - 1, mode - 1))];
-    const partials = [1, 2, 3, 4.02];
-    partials.forEach((mult, idx) => {
+    [1, 2, 3, 4.01].forEach((mult, idx) => {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       osc.type = idx === 0 ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(base * mult, t);
-      const amp = (0.16 * intensity) / (idx + 1);
-      const dur = 1.6 / (idx * 0.7 + 1);
+      const amp = (0.14 * intensity) / (idx + 1);
+      const dur = 1.8 / (idx * 0.65 + 1);
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(amp, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
