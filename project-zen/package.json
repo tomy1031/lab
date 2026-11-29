@@ -8,8 +8,7 @@
     "test": "node tools/sim.mjs && node tools/smoke.mjs && node tools/xr.mjs",
     "test:sim": "node tools/sim.mjs",
     "test:smoke": "node tools/smoke.mjs",
-    "test:xr": "node tools/xr.mjs",
-    "shots": "node tools/shots.mjs"
+    "test:xr": "node tools/xr.mjs"
   },
   "devDependencies": {
     "iwer": "2.7.0",
