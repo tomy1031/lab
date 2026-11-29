@@ -1,4 +1,5 @@
-// js/xrInput.js — Unified WebXR (Quest controllers + hand tracking) & Desktop/Touch input with cybernetic Matrix hands
+// js/xrInput.js — Unified WebXR (Quest controllers + hand tracking) & Desktop/Touch input
+// Clean minimalist alabaster/cobalt sculptural hand indicators + secret VR debug gesture (hold both grips + tap A/X x3)
 import * as THREE from 'three';
 
 class HandState {
@@ -24,25 +25,25 @@ class HandState {
     this._trigUpQ = false;
     this._gripQ = false;
 
-    const col = side === 'L' ? '#00f0ff' : '#00ff55';
+    const col = side === 'L' ? '#0284c7' : '#d97706';
     this.group = new THREE.Group();
-    // Sleek cybernetic Matrix hand orb + wireframe shell
     const core = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.022, 1),
-      new THREE.MeshBasicMaterial({ color: '#d8ffe6', transparent: true, opacity: 0.9 })
-    );
-    const cage = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.036, 0),
-      new THREE.MeshBasicMaterial({ color: col, wireframe: true, transparent: true, opacity: 0.75 })
+      new THREE.SphereGeometry(0.018, 16, 12),
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, metalness: 0.2 })
     );
     this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.044, 0.052, 24),
-      new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      new THREE.TorusGeometry(0.034, 0.003, 10, 32),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 })
     );
-    this.group.add(core, cage, this.ring);
-    this.cage = cage;
+    // Subtle pointing finger tip indicator (especially intuitive for Harding's Pointing Experiment!)
+    this.tip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.008, 0.045, 12),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8 })
+    );
+    this.tip.rotation.x = -Math.PI / 2;
+    this.tip.position.z = -0.05;
+    this.group.add(core, this.ring, this.tip);
 
-    // Matrix laser beam
     const lg = new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(0, 0, -1),
@@ -54,8 +55,8 @@ class HandState {
     this.laser.frustumCulled = false;
 
     this.dot = new THREE.Mesh(
-      new THREE.SphereGeometry(0.01, 12, 8),
-      new THREE.MeshBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true })
+      new THREE.SphereGeometry(0.009, 12, 8),
+      new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true })
     );
     this.dot.renderOrder = 40;
 
@@ -93,16 +94,19 @@ export class XRInput {
     this.head = new THREE.Vector3(0, 1.6, 0);
     this.headQuat = new THREE.Quaternion();
 
-    // Desktop / touch pointer & camera look
+    // Secret VR unlock combo tracker (both grips held + 3 taps on A/X within 2.5s)
+    this._secretTaps = 0;
+    this._secretTapTimer = 0;
+
+    // Desktop / touch state
     this.yaw = 0;
-    this.pitch = -0.06;
+    this.pitch = -0.05;
     this.keys = new Set();
     this.mouseNDC = new THREE.Vector2();
     this.mouseRay = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, 0, -1));
     this.mouseDown = false;
     this.mouseJustDown = false;
     this.mouseDragging = false;
-    this.mouseVel = new THREE.Vector2();
     this.wheelDelta = 0;
     this._rc = new THREE.Raycaster();
     this._dragStart = null;
@@ -130,18 +134,16 @@ export class XRInput {
       this._updateNDC(e);
       const dx = e.clientX - this._lastPtr.x;
       const dy = e.clientY - this._lastPtr.y;
-      this.mouseVel.set(dx, dy);
       if (this.mouseDown) {
         if (!this.mouseDragging && this._dragStart) {
           if (Math.hypot(e.clientX - this._dragStart.x, e.clientY - this._dragStart.y) > 4) {
             this.mouseDragging = true;
           }
         }
-        // Only rotate camera if active realm isn't consuming the drag
         if (!this.app.realmConsumesDrag) {
-          const sens = e.pointerType === 'touch' ? 0.0052 : 0.0036;
+          const sens = e.pointerType === 'touch' ? 0.005 : 0.0036;
           this.yaw += dx * sens;
-          this.pitch = THREE.MathUtils.clamp(this.pitch + dy * sens, -1.25, 1.25);
+          this.pitch = THREE.MathUtils.clamp(this.pitch + dy * sens, -1.35, 1.35);
         }
       }
       this._lastPtr = { x: e.clientX, y: e.clientY };
@@ -178,23 +180,10 @@ export class XRInput {
   bindSession(session) {
     const getHand = (e) =>
       e.inputSource.handedness === 'left' ? this.L : e.inputSource.handedness === 'right' ? this.R : null;
-
-    session.addEventListener('selectstart', (e) => {
-      const h = getHand(e);
-      if (h) { h._trigQ = true; h.trigger = true; }
-    });
-    session.addEventListener('selectend', (e) => {
-      const h = getHand(e);
-      if (h) { h._trigUpQ = true; h.trigger = false; }
-    });
-    session.addEventListener('squeezestart', (e) => {
-      const h = getHand(e);
-      if (h) { h._gripQ = true; h.grip = true; }
-    });
-    session.addEventListener('squeezeend', (e) => {
-      const h = getHand(e);
-      if (h) { h.grip = false; }
-    });
+    session.addEventListener('selectstart', (e) => { const h = getHand(e); if (h) { h._trigQ = true; h.trigger = true; } });
+    session.addEventListener('selectend', (e) => { const h = getHand(e); if (h) { h._trigUpQ = true; h.trigger = false; } });
+    session.addEventListener('squeezestart', (e) => { const h = getHand(e); if (h) { h._gripQ = true; h.grip = true; } });
+    session.addEventListener('squeezeend', (e) => { const h = getHand(e); if (h) { h.grip = false; } });
   }
 
   updateXR(frame, refSpace, dt, t) {
@@ -239,9 +228,7 @@ export class XRInput {
         h.quat.copy(this._tmpQ);
       }
       if (!h.valid) h.prevPos.copy(h.pos);
-      if (dt > 0) {
-        h.vel.copy(h.pos).sub(h.prevPos).divideScalar(dt);
-      }
+      if (dt > 0) h.vel.copy(h.pos).sub(h.prevPos).divideScalar(dt);
 
       h.valid = true;
       h.triggerDown = h._trigQ;
@@ -256,13 +243,11 @@ export class XRInput {
       else if (gpad && gpad.axes.length >= 2) h.axes = [gpad.axes[0], gpad.axes[1]];
       else h.axes = [0, 0];
 
-      // Visual cybernetic hand
       h.group.visible = true;
       h.group.position.copy(h.pos);
       h.group.quaternion.copy(h.quat);
-      h.cage.rotation.y = t * 1.4;
-      h.cage.rotation.x = t * 0.9;
-      h.ring.scale.setScalar(h.trigger || h.grip ? 1.35 : 1.0);
+      h.ring.rotation.z = t * 1.1;
+      h.ring.scale.setScalar(h.trigger || h.grip ? 1.3 : 1.0);
     }
 
     for (const side of ['L', 'R']) {
@@ -276,6 +261,22 @@ export class XRInput {
         h.dot.visible = false;
       }
     }
+
+    // Secret VR Debug Unlock Gesture: Hold BOTH L & R Grips + tap A (R.btn 4) or X (L.btn 4) 3 times!
+    this._secretTapTimer = Math.max(0, this._secretTapTimer - dt);
+    if (this._secretTapTimer <= 0) this._secretTaps = 0;
+    if (this.L.grip && this.R.grip && (this.R.buttonDown(4) || this.L.buttonDown(4))) {
+      this._secretTaps++;
+      this._secretTapTimer = 2.5;
+      this.L.haptic(0.25, 20);
+      this.R.haptic(0.25, 20);
+      if (this._secretTaps >= 3) {
+        this._secretTaps = 0;
+        this.app.toggleSecretLayer();
+        this.L.haptic(0.8, 70);
+        this.R.haptic(0.8, 70);
+      }
+    }
   }
 
   setLaserVisual(hand, hitDist = null) {
@@ -285,15 +286,13 @@ export class XRInput {
       return;
     }
     hand.laser.visible = true;
-    const len = hitDist != null ? hitDist : 1.8;
+    const len = hitDist != null ? hitDist : 1.6;
     hand.laser.position.copy(hand.ray.origin);
     hand.laser.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), hand.ray.direction);
     hand.laser.scale.set(1, 1, Math.max(0.02, len));
-    hand.laser.material.opacity = hitDist != null ? 0.9 : 0.25;
+    hand.laser.material.opacity = hitDist != null ? 0.85 : 0.22;
     hand.dot.visible = hitDist != null;
-    if (hitDist != null) {
-      hand.dot.position.copy(hand.ray.at(hitDist, this._tmpV));
-    }
+    if (hitDist != null) hand.dot.position.copy(hand.ray.at(hitDist, this._tmpV));
   }
 
   updateDesktop(camera) {
@@ -306,6 +305,5 @@ export class XRInput {
   endFrame() {
     this.mouseJustDown = false;
     this.wheelDelta = 0;
-    this.mouseVel.multiplyScalar(0.6);
   }
 }

@@ -1,10 +1,13 @@
-// js/realms/quantum.js — Realm 02: Quantum Mechanics (Double-Slit Wave-Particle Duality, Live Observer Collapse, Entanglement, Uncertainty)
+// js/realms/quantum.js — Realm 02: Reality Crystallizes Under Observation
+// Clean gallery-grade Wave-to-Matter experience:
+// Unobserved -> translucent cerulean interference waves & overlapping ghost silhouettes.
+// Observed -> crisp solid sculptural matter snaps into place, interference fringes collapse into classical dots!
 import * as THREE from 'three';
 import { makeHoloLabel } from '../hud3d.js';
 
 const WAVE_VERT = /* glsl */ `
 uniform float uTime;
-uniform float uObserved; // 0 = coherent interference wave, 1 = collapsed particles
+uniform float uObserved;
 uniform float uSlitSep;
 varying float vAmp;
 varying vec2 vUv;
@@ -12,23 +15,20 @@ varying vec2 vUv;
 void main() {
   vUv = uv;
   vec3 p = position;
-  // Plane sits in XZ: x in [-1.8, 1.8], z in [0, 2.3] (from slit wall toward detector)
   float x = p.x;
   float z = p.z + 0.08;
   float r1 = length(vec2(x - uSlitSep, z));
   float r2 = length(vec2(x + uSlitSep, z));
-  float k = 19.0;
-  float w1 = sin(k * r1 - uTime * 7.5) / sqrt(r1 + 0.25);
-  float w2 = sin(k * r2 - uTime * 7.5) / sqrt(r2 + 0.25);
+  float k = 18.0;
+  float w1 = sin(k * r1 - uTime * 6.8) / sqrt(r1 + 0.28);
+  float w2 = sin(k * r2 - uTime * 6.8) / sqrt(r2 + 0.28);
 
-  // Coherent sum vs collapsed classical incoherent narrow beams
-  float waveSum = (w1 + w2) * 0.16;
-  float beam1 = exp(-pow((x - uSlitSep) * 4.5, 2.0)) * sin(k * z - uTime * 7.5) * 0.09;
-  float beam2 = exp(-pow((x + uSlitSep) * 4.5, 2.0)) * sin(k * z - uTime * 7.5) * 0.09;
-  float y = mix(waveSum, beam1 + beam2, uObserved);
+  float waveSum = (w1 + w2) * 0.14;
+  float beam1 = exp(-pow((x - uSlitSep) * 4.8, 2.0)) * sin(k * z - uTime * 6.8) * 0.07;
+  float beam2 = exp(-pow((x + uSlitSep) * 4.8, 2.0)) * sin(k * z - uTime * 6.8) * 0.07;
+  p.y += mix(waveSum, beam1 + beam2, uObserved);
 
-  p.y += y;
-  vAmp = mix(abs(w1 + w2) * 0.55, abs(beam1 + beam2) * 5.0, uObserved);
+  vAmp = mix(abs(w1 + w2) * 0.55, abs(beam1 + beam2) * 5.2, uObserved);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `;
@@ -39,15 +39,15 @@ varying float vAmp;
 varying vec2 vUv;
 
 void main() {
-  vec3 waveCol = mix(vec3(0.0, 0.35, 0.18), vec3(0.0, 1.0, 0.72), clamp(vAmp, 0.0, 1.0));
-  vec3 partCol = mix(vec3(0.35, 0.04, 0.08), vec3(1.0, 0.18, 0.32), clamp(vAmp, 0.0, 1.0));
+  vec3 waveCol = mix(vec3(0.05, 0.42, 0.72), vec3(0.14, 0.78, 0.98), clamp(vAmp, 0.0, 1.0));
+  vec3 partCol = mix(vec3(0.65, 0.16, 0.16), vec3(0.92, 0.24, 0.24), clamp(vAmp, 0.0, 1.0));
   vec3 col = mix(waveCol, partCol, uObserved);
 
-  // Crisp holographic grid lines across the wave mesh
-  vec2 g = abs(fract(vUv * vec2(28.0, 20.0) - 0.5) - 0.5);
-  float grid = smoothstep(0.42, 0.48, max(g.x, g.y));
-  float alpha = (0.14 + clamp(vAmp, 0.0, 1.0) * 0.55 + grid * 0.22) * smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
-  gl_FragColor = vec4(col * (1.2 + grid * 0.5), clamp(alpha, 0.0, 0.92));
+  vec2 g = abs(fract(vUv * vec2(26.0, 18.0) - 0.5) - 0.5);
+  float grid = smoothstep(0.43, 0.48, max(g.x, g.y));
+  float edge = smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
+  float alpha = (0.16 + clamp(vAmp, 0.0, 1.0) * 0.58 + grid * 0.18) * edge;
+  gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
 }
 `;
 
@@ -55,87 +55,81 @@ export class QuantumRealm {
   constructor(app) {
     this.app = app;
     this.id = 'quantum';
-    this.shortLabel = '02 量子と観測';
-    this.title = 'QUANTUM // 重ね合わせと観測崩壊';
+    this.shortLabel = '02 観測で固まる現実';
+    this.title = 'QUANTUM // 見ることで世界が実体化する';
     this.group = new THREE.Group();
 
     this.observed = false;
-    this.obsBlend = 0; // smooth visual blend 0..1
-    this.dxParam = 0.5; // Heisenberg Δx squeeze slider (0 = tight Δx -> huge Δp, 1 = wide Δx -> calm Δp)
-    this.entangledState = null; // null = superposed, +1 or -1 = collapsed
-    this.entangleResetTimer = 0;
+    this.obsBlend = 0;
+    this.dxParam = 0.5;
+    this.entangledState = null;
+    this.entangleTimer = 0;
     this.hitCount = 0;
 
     this.chamber = new THREE.Group();
-    this.chamber.position.set(0.12, 0.0, -2.55);
-    this.chamber.rotation.y = 0.52;
+    this.chamber.position.set(0.1, 0, -2.55);
+    this.chamber.rotation.y = 0.46;
     this.group.add(this.chamber);
 
     this._buildDoubleSlit();
     this._buildDetectorWall();
-    this._buildQuantumParticles();
-    this._buildObserverEye();
-    this._buildEntangledPair();
-    this._buildUncertaintyWidget();
-    this._seedInitialHits();
+    this._buildParticles();
+    this._buildObserverLens();
+    this._buildGhostSculpture();
+    this._buildEntangledCrystals();
+    this._seedHits();
   }
 
   _buildDoubleSlit() {
-    // Emitter cannon at local z = +1.15
+    // Minimalist frosted glass & brushed steel emitter
     this.emitter = new THREE.Group();
-    this.emitter.position.set(0, 1.22, 1.15);
-    const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.13, 0.34, 16),
-      new THREE.MeshBasicMaterial({ color: '#00ff55', wireframe: true })
+    this.emitter.position.set(0, 1.18, 1.12);
+    const housing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.11, 0.3, 20).rotateX(Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.25 })
     );
-    body.rotation.x = Math.PI / 2;
-    const muzzle = new THREE.Mesh(
-      new THREE.SphereGeometry(0.075, 16, 12),
-      new THREE.MeshBasicMaterial({ color: '#ccffdd' })
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.06, 16, 12),
+      new THREE.MeshBasicMaterial({ color: '#0284c7' })
     );
-    muzzle.position.z = -0.17;
-    this.emitter.add(body, muzzle);
+    core.position.z = -0.15;
+    this.emitter.add(housing, core);
     this.chamber.add(this.emitter);
 
-    // Sleek translucent holographic double-slit barrier at local z = +0.35
+    // Translucent frosted architectural slit wall
     const barrierZ = 0.35;
-    const wallMat = new THREE.MeshBasicMaterial({
-      color: '#04381e',
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: '#ffffff',
+      roughness: 0.18,
+      metalness: 0.05,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.42,
       depthWrite: false,
     });
-    const edgeMat = new THREE.MeshBasicMaterial({ color: '#00ff55', wireframe: true, transparent: true, opacity: 0.55 });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: '#475569', wireframe: true, transparent: true, opacity: 0.32 });
 
-    const panels = [
-      { x: -0.92, w: 1.1 },
-      { x: 0.0, w: 0.38 },
-      { x: 0.92, w: 1.1 },
-    ];
-    for (const p of panels) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.85, 0.04), wallMat);
-      m.position.set(p.x, 1.22, barrierZ);
-      const wire = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.85, 0.044), edgeMat);
-      wire.position.copy(m.position);
-      this.chamber.add(m, wire);
+    for (const p of [{ x: -0.9, w: 1.06 }, { x: 0, w: 0.36 }, { x: 0.9, w: 1.06 }]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.82, 0.035), glassMat);
+      m.position.set(p.x, 1.18, barrierZ);
+      const w = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.82, 0.038), edgeMat);
+      w.position.copy(m.position);
+      this.chamber.add(m, w);
     }
 
-    // Glowing slit frames
-    this.slitGlows = [];
-    for (const sx of [-0.28, 0.28]) {
-      const g = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.78, 0.06),
-        new THREE.MeshBasicMaterial({ color: '#00ffd5', transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending })
+    this.slitFrames = [-0.28, 0.28].map((sx) => {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(0.15, 0.74, 0.05),
+        new THREE.MeshBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.28 })
       );
-      g.position.set(sx, 1.22, barrierZ);
-      this.slitGlows.push(g);
-      this.chamber.add(g);
-    }
+      m.position.set(sx, 1.18, barrierZ);
+      this.chamber.add(m);
+      return m;
+    });
 
-    // 3D Live Probability Wave Interference Surface from local z = +0.35 to z = -1.75 (unobstructed table height!)
-    const wg = new THREE.PlaneGeometry(3.1, 2.1, 76, 52);
+    // Live 3D probability interference wave table
+    const wg = new THREE.PlaneGeometry(3.0, 2.05, 76, 52);
     wg.rotateX(-Math.PI / 2);
-    wg.translate(0, 0, 1.05);
+    wg.translate(0, 0, 1.025);
     this.waveUniforms = {
       uTime: { value: 0 },
       uObserved: { value: 0 },
@@ -150,10 +144,9 @@ export class QuantumRealm {
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
       })
     );
-    this.waveMesh.position.set(0, 1.18, 0.35);
+    this.waveMesh.position.set(0, 1.14, 0.35);
     this.waveMesh.scale.z = -1;
     this.chamber.add(this.waveMesh);
   }
@@ -168,34 +161,27 @@ export class QuantumRealm {
     this.clearDetector();
 
     const screen = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 1.48),
+      new THREE.PlaneGeometry(3.1, 1.44),
       new THREE.MeshBasicMaterial({ map: this.detTex, transparent: true, side: THREE.DoubleSide })
     );
-    screen.position.set(0, 1.52, -1.75);
+    screen.position.set(0, 1.5, -1.72);
     this.chamber.add(screen);
 
-    this.detLabel = makeHoloLabel('検出スクリーン：波の干渉縞（非観測）', {
-      w: 1.55, h: 0.22, color: '#00ff55', fontSize: 34,
+    this.detLabel = makeHoloLabel('検出壁：波の干渉縞（見ていない間は可能性の波）', {
+      w: 1.65, h: 0.2, color: '#0284c7', fontSize: 30,
     });
-    this.detLabel.position.set(0, 2.42, -1.72);
+    this.detLabel.position.set(0, 2.38, -1.7);
     this.chamber.add(this.detLabel);
-  }
-
-  _seedInitialHits() {
-    for (let i = 0; i < 65; i++) {
-      this._recordDetectorHit(this._sampleQuantumX(this.observed), this.observed);
-    }
   }
 
   clearDetector() {
     const c = this.detCtx;
-    c.fillStyle = 'rgba(1, 10, 5, 0.94)';
+    c.fillStyle = 'rgba(255, 255, 255, 0.92)';
     c.fillRect(0, 0, 512, 256);
-    c.strokeStyle = 'rgba(0, 255, 85, 0.45)';
+    c.strokeStyle = 'rgba(15, 23, 42, 0.22)';
     c.lineWidth = 4;
     c.strokeRect(2, 2, 508, 252);
-    // Faint vertical reference lines
-    c.strokeStyle = 'rgba(0, 255, 85, 0.12)';
+    c.strokeStyle = 'rgba(15, 23, 42, 0.07)';
     c.lineWidth = 1;
     for (let x = 64; x < 512; x += 64) {
       c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 256); c.stroke();
@@ -204,179 +190,144 @@ export class QuantumRealm {
     this.detTex.needsUpdate = true;
   }
 
-  // Sample a realistic quantum hit x in [-1, 1] using rejection sampling of |ψ|²
-  _sampleQuantumX(observed) {
+  _sampleX(observed) {
     for (let tries = 0; tries < 40; tries++) {
       const x = (Math.random() * 2 - 1) * 0.95;
-      let prob;
-      if (observed) {
-        // Two classical single-slit Gaussian bands at x = ±0.19
-        const g1 = Math.exp(-Math.pow((x - 0.19) / 0.12, 2));
-        const g2 = Math.exp(-Math.pow((x + 0.19) / 0.12, 2));
-        prob = Math.max(g1, g2);
-      } else {
-        // Double-slit interference: cos²(k*x) * single-slit envelope
-        const env = Math.exp(-Math.pow(x / 0.62, 2));
-        const fringe = Math.pow(Math.cos(x * 13.5), 2);
-        prob = env * fringe;
-      }
+      const prob = observed
+        ? Math.max(Math.exp(-Math.pow((x - 0.19) / 0.11, 2)), Math.exp(-Math.pow((x + 0.19) / 0.11, 2)))
+        : Math.exp(-Math.pow(x / 0.62, 2)) * Math.pow(Math.cos(x * 13.5), 2);
       if (Math.random() < prob) return x;
     }
     return 0;
   }
 
-  _recordDetectorHit(xNorm, observed) {
+  _recordHit(xNorm, observed) {
     const c = this.detCtx;
     const px = 256 + xNorm * 235;
-    const py = 128 + (Math.random() - 0.5) * 190 * (0.4 + Math.random() * 0.6);
-    const col = observed ? 'rgba(255, 45, 75, 0.85)' : 'rgba(0, 255, 130, 0.85)';
-    const glow = observed ? 'rgba(255, 30, 66, 0.22)' : 'rgba(0, 255, 85, 0.22)';
-    c.fillStyle = glow;
-    c.beginPath(); c.arc(px, py, 9, 0, Math.PI * 2); c.fill();
-    c.fillStyle = col;
+    const py = 128 + (Math.random() - 0.5) * 185 * (0.4 + Math.random() * 0.6);
+    c.fillStyle = observed ? 'rgba(220, 38, 38, 0.22)' : 'rgba(2, 132, 199, 0.22)';
+    c.beginPath(); c.arc(px, py, 8, 0, Math.PI * 2); c.fill();
+    c.fillStyle = observed ? 'rgba(220, 38, 38, 0.9)' : 'rgba(2, 132, 199, 0.9)';
     c.beginPath(); c.arc(px, py, 3.2, 0, Math.PI * 2); c.fill();
     this.hitCount++;
     this.detTex.needsUpdate = true;
   }
 
-  _buildQuantumParticles() {
+  _seedHits() {
+    for (let i = 0; i < 75; i++) this._recordHit(this._sampleX(this.observed), this.observed);
+  }
+
+  _buildParticles() {
     this.quanta = [];
-    const geo = new THREE.SphereGeometry(0.036, 10, 8);
-    for (let i = 0; i < 24; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: '#00ff88',
-        transparent: true,
-        opacity: 0.9,
-        blending: THREE.AdditiveBlending,
-      });
-      const m = new THREE.Mesh(geo, mat);
-      m.userData = {
-        phase: i / 24,
-        slit: i % 2 === 0 ? -0.28 : 0.28,
-        targetX: 0,
-        observedAtBirth: false,
-      };
+    const geo = new THREE.SphereGeometry(0.036, 12, 10);
+    for (let i = 0; i < 22; i++) {
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#0284c7', transparent: true, opacity: 0.85, roughness: 0.2 }));
+      m.userData = { phase: i / 22, slit: i % 2 === 0 ? -0.28 : 0.28, targetX: 0, obs: false };
       this.quanta.push(m);
       this.chamber.add(m);
     }
   }
 
-  // Crimson Red-Pill Observer Scanner Eye hovering above the slits
-  _buildObserverEye() {
+  // Sculptural Observer Eye / Focus Lens hovering above the slits
+  _buildObserverLens() {
     this.eyeGroup = new THREE.Group();
-    this.eyeGroup.position.set(0, 2.08, 0.35);
+    this.eyeGroup.position.set(0, 2.04, 0.35);
     this.chamber.add(this.eyeGroup);
 
-    this.eyeIris = new THREE.Mesh(
-      new THREE.TorusGeometry(0.14, 0.022, 10, 32),
-      new THREE.MeshBasicMaterial({ color: '#ff1e42' })
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.14, 0.018, 12, 36),
+      new THREE.MeshBasicMaterial({ color: '#dc2626' })
     );
-    this.eyePupil = new THREE.Mesh(
-      new THREE.SphereGeometry(0.055, 14, 10),
-      new THREE.MeshBasicMaterial({ color: '#ff6680' })
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(0.05, 16, 12),
+      new THREE.MeshBasicMaterial({ color: '#ef4444' })
     );
-    this.eyeBeam = new THREE.Mesh(
-      new THREE.ConeGeometry(0.45, 0.92, 24, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: '#ff1e42',
-        transparent: true,
-        opacity: 0.3,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
+    const beam = new THREE.Mesh(
+      new THREE.ConeGeometry(0.42, 0.88, 28, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#dc2626', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
     );
-    this.eyeBeam.position.set(0, -0.46, 0);
-    this.eyeGroup.add(this.eyeIris, this.eyePupil, this.eyeBeam);
+    beam.position.y = -0.44;
+    this.eyeGroup.add(ring, pupil, beam);
+    this.eyeRing = ring;
     this.eyeGroup.visible = false;
   }
 
-  // Interactive Entangled Qubit Pair |Ψ⁻⟩ on Left & Right
-  _buildEntangledPair() {
-    this.qA = new THREE.Group();
-    this.qA.position.set(-1.75, 1.35, -2.0);
-    this.qB = new THREE.Group();
-    this.qB.position.set(1.75, 1.35, -2.0);
-    this.group.add(this.qA, this.qB);
+  // Perceptual Everyday Demonstration on Right:
+  // A sculptural alabaster sphere that splits into overlapping ghostly superposed clouds when UNOBSERVED,
+  // and SNAPS into ONE hard solid ceramic sphere the instant you OBSERVE!
+  _buildGhostSculpture() {
+    this.ghostGroup = new THREE.Group();
+    this.ghostGroup.position.set(1.75, 1.38, -2.0);
+    this.group.add(this.ghostGroup);
 
-    const makeQubit = (g) => {
-      const shell = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(0.22, 1),
-        new THREE.MeshBasicMaterial({ color: '#00f0ff', wireframe: true, transparent: true, opacity: 0.7 })
-      );
-      const core = new THREE.Mesh(
-        new THREE.SphereGeometry(0.09, 16, 12),
-        new THREE.MeshBasicMaterial({ color: '#ffffff' })
-      );
-      const arrow = new THREE.Mesh(
-        new THREE.ConeGeometry(0.055, 0.24, 12),
-        new THREE.MeshBasicMaterial({ color: '#00ff55' })
-      );
-      arrow.position.y = 0.16;
-      g.add(shell, core, arrow);
-      g.userData = { shell, core, arrow };
-    };
-    makeQubit(this.qA);
-    makeQubit(this.qB);
-
-    // Shimmering entanglement link filament
-    const pts = [];
-    for (let i = 0; i <= 40; i++) pts.push(new THREE.Vector3(-1.75 + (3.5 * i) / 40, 1.35, -2.0));
-    const lg = new THREE.BufferGeometry().setFromPoints(pts);
-    this.entLine = new THREE.Line(
-      lg,
-      new THREE.LineBasicMaterial({ color: '#00f0ff', transparent: true, opacity: 0.65 })
+    this.solidSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 32, 24),
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.0 })
     );
-    this.group.add(this.entLine);
+    this.ghostGroup.add(this.solidSphere);
 
-    this.entLabel = makeHoloLabel('量子もつれ |Ψ⁻⟩\n片方を観測 → 瞬間的に反対スピン確定', {
-      w: 1.05, h: 0.18, color: '#00f0ff', fontSize: 24,
+    this.ghosts = [];
+    const gGeo = new THREE.SphereGeometry(0.19, 20, 16);
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(
+        gGeo,
+        new THREE.MeshBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.18, wireframe: i % 2 === 1 })
+      );
+      this.ghosts.push(m);
+      this.ghostGroup.add(m);
+    }
+
+    this.ghostLabel = makeHoloLabel('未観測：雲のように重なり合う存在\n観測した瞬間に「1つの固体」へ確定', {
+      w: 1.05, h: 0.2, color: '#0f172a', fontSize: 24,
     });
-    this.entLabel.position.set(-1.75, 1.78, -2.0);
-    this.group.add(this.entLabel);
+    this.ghostLabel.position.set(0, 0.52, 0);
+    this.ghostGroup.add(this.ghostLabel);
   }
 
-  // Heisenberg Uncertainty Principle Δx · Δp >= ℏ/2 floating cloud on right
-  _buildUncertaintyWidget() {
-    this.uncGroup = new THREE.Group();
-    this.uncGroup.position.set(1.85, 1.35, -3.2);
-    this.group.add(this.uncGroup);
+  // Entangled Twin Crystals on Left
+  _buildEntangledCrystals() {
+    this.entGroup = new THREE.Group();
+    this.entGroup.position.set(-1.75, 1.38, -2.0);
+    this.group.add(this.entGroup);
 
-    const N = 120;
-    const pos = new Float32Array(N * 3);
-    this._uncSeeds = [];
-    for (let i = 0; i < N; i++) {
-      const s = {
-        a: Math.random() * Math.PI * 2,
-        b: (Math.random() - 0.5) * Math.PI,
-        r: Math.random(),
-        spd: 1 + Math.random() * 2,
-      };
-      this._uncSeeds.push(s);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.uncCloud = new THREE.Points(
-      g,
-      new THREE.PointsMaterial({ color: '#00ff88', size: 0.045, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
-    );
-    this.uncCage = new THREE.Mesh(
-      new THREE.BoxGeometry(0.4, 0.4, 0.4),
-      new THREE.MeshBasicMaterial({ color: '#00ff55', wireframe: true, transparent: true, opacity: 0.35 })
-    );
-    this.uncGroup.add(this.uncCloud, this.uncCage);
+    const makeCrystal = (x) => {
+      const g = new THREE.Group();
+      g.position.x = x;
+      const octa = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.16, 0),
+        new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.15, metalness: 0.35 })
+      );
+      const arrow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.045, 0.18, 12),
+        new THREE.MeshBasicMaterial({ color: '#0f172a' })
+      );
+      arrow.position.y = 0.22;
+      g.add(octa, arrow);
+      g.userData = { octa, arrow };
+      this.entGroup.add(g);
+      return g;
+    };
+    this.cA = makeCrystal(-0.34);
+    this.cB = makeCrystal(0.34);
 
-    this.uncLabel = makeHoloLabel('不確定性原理\nΔx を絞ると Δp が爆発する', {
-      w: 0.9, h: 0.18, color: '#00ff88', fontSize: 24,
+    const lg = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-0.34, 0, 0),
+      new THREE.Vector3(0.34, 0, 0),
+    ]);
+    this.entLink = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: '#0284c7' }));
+    this.entGroup.add(this.entLink);
+
+    this.entLabel = makeHoloLabel('量子もつれ：2つの結晶は1つの存在\n片方を確定 → 距離ゼロで反対が決定', {
+      w: 1.08, h: 0.2, color: '#0f172a', fontSize: 24,
     });
-    this.uncLabel.position.set(0, 0.48, 0);
-    this.uncGroup.add(this.uncLabel);
+    this.entLabel.position.set(0, 0.52, 0);
+    this.entGroup.add(this.entLabel);
   }
 
   enter() {
     this.app.env.resetPhysics();
-    this.app.env.state.rainOpacity = 0.55;
-    this.app.audio.setAtmosphere({ baseFreq: 65.4, cutoff: 260, shimmer: 0.25, shimmerFreq: 660 });
+    this.app.env.state.darkTarget = 0.0;
+    this.app.audio.setAtmosphere({ baseFreq: 130.8, cutoff: 300, shimmer: 0.2, shimmerFreq: 523 });
   }
 
   exit() {}
@@ -384,188 +335,140 @@ export class QuantumRealm {
   toggleObserve() {
     this.observed = !this.observed;
     this.clearDetector();
-    this._seedInitialHits();
+    this._seedHits();
     this.app.audio.quantumCollapse(this.observed);
     this.detLabel.userData.updateText(
       this.observed
-        ? '検出スクリーン：2本の粒子帯（観測で波が崩壊！）'
-        : '検出スクリーン：波の干渉縞（両スリットを同時通過）',
-      this.observed ? '#ff2a4b' : '#00ff55'
+        ? '検出壁：2本の粒子帯（観測で波が「物質の粒」に固まった！）'
+        : '検出壁：波の干渉縞（見ていない間は可能性の波）',
+      this.observed ? '#dc2626' : '#0284c7'
     );
   }
 
-  measureEntanglement() {
+  measureEntangle() {
     this.entangledState = Math.random() < 0.5 ? 1 : -1;
-    this.entangleResetTimer = 4.0;
-    this.app.audio.quantumCollapse(true);
+    this.entangleTimer = 4.0;
+    this.app.audio.chime(660, true);
     this.entLabel.userData.updateText(
-      this.entangledState > 0 ? '観測完了！ 左: ↑ SPIN UP  /  右: ↓ SPIN DOWN' : '観測完了！ 左: ↓ SPIN DOWN  /  右: ↑ SPIN UP',
-      '#ff2a4b'
+      this.entangledState > 0 ? '瞬間確定！ 左: ↑ UP  /  右: ↓ DOWN' : '瞬間確定！ 左: ↓ DOWN  /  右: ↑ UP',
+      '#dc2626'
     );
   }
 
   setSlider(v) {
-    this.dxParam = THREE.MathUtils.clamp(v, 0.05, 1.0);
+    this.dxParam = THREE.MathUtils.clamp(v, 0.06, 1.0);
   }
 
   onAction(id) {
     if (id === 'act:observe') this.toggleObserve();
-    else if (id === 'act:entangle') this.measureEntanglement();
-    else if (id === 'act:clear') { this.clearDetector(); this.app.audio.click(520); }
+    else if (id === 'act:entangle') this.measureEntangle();
+    else if (id === 'act:clear') { this.clearDetector(); this.app.audio.click(540); }
   }
 
   getUIState() {
-    const dx = this.dxParam;
-    const dp = 0.15 / Math.max(0.08, dx);
+    const dp = 0.16 / Math.max(0.08, this.dxParam);
     return {
-      telemetry: `状態: ${this.observed ? '粒子に収縮 (COLLAPSED)' : '波の重ね合わせ |ψ₁+ψ₂⟩'}  |  検出: ${this.hitCount}個  |  Δx=${dx.toFixed(2)} · Δp=${dp.toFixed(2)}`,
+      telemetry: `状態: ${this.observed ? '固体・粒子として確定 (OBSERVED)' : '可能性の重ね合わせ (WAVE)'}  |  検出: ${this.hitCount}点  |  不確定性 Δp=${dp.toFixed(1)}x`,
       insight: this.observed
-        ? '【観測崩壊】どちらのスリットを通ったか見た瞬間、干渉縞が消え「ただの粒」になる！'
-        : '【二重スリット】見ていない間、1つの電子は波として両方のスリットを通り自分と干渉する。',
+        ? '【観測による実体化】「見た」瞬間に波の広がりは消え、現実が1つの硬い物質として確定する。'
+        : '【未観測の世界】誰も見ていない間、物質は硬い球ではなく、空間に広がる透明な波の重なり。',
       slider: {
-        label: '位置の絞り (Δx ↔ Δp)',
+        label: '空間の絞り (Δx ↔ Δp)',
         value: this.dxParam,
-        readout: `Δp ${dp.toFixed(1)}x`,
+        readout: `揺らぎ ${dp.toFixed(1)}x`,
       },
       actions: [
-        { id: 'act:observe', label: this.observed ? '👁 観測 OFF (波へ)' : '👁 観測する (崩壊!)', hot: true, active: this.observed },
-        { id: 'act:entangle', label: '⚡ 量子もつれ観測', active: this.entangledState !== null },
-        { id: 'act:clear', label: 'スクリーン消去' },
+        { id: 'act:observe', label: this.observed ? '👁 観測を解く (波へ)' : '👁 観測する (現実が固まる)', hot: true, active: this.observed },
+        { id: 'act:entangle', label: '◇ 量子もつれ確定', active: this.entangledState !== null },
+        { id: 'act:clear', label: '検出壁をクリア' },
       ],
     };
   }
 
   update(dt, t, input) {
-    // Thumbstick adjusts Heisenberg Δx
     const stickY = (input.R.valid ? -input.R.axes[1] : 0) + (input.L.valid ? -input.L.axes[1] : 0);
-    if (Math.abs(stickY) > 0.12) {
-      this.dxParam = THREE.MathUtils.clamp(this.dxParam + stickY * dt * 0.5, 0.05, 1.0);
-    }
+    if (Math.abs(stickY) > 0.12) this.dxParam = THREE.MathUtils.clamp(this.dxParam + stickY * dt * 0.5, 0.06, 1.0);
 
-    // Direct VR hand touch on entangled qubits collapses them!
     for (const h of [input.L, input.R]) {
       if (!h.valid) continue;
-      if (h.pos.distanceTo(this.qA.position) < 0.32 || h.pos.distanceTo(this.qB.position) < 0.32) {
-        if (this.entangledState === null) {
-          this.measureEntanglement();
-          h.haptic(0.65, 50);
-        }
+      if (h.pos.distanceTo(this.entGroup.position) < 0.55 && this.entangledState === null) {
+        this.measureEntangle();
+        h.haptic(0.6, 40);
       }
-      // Trigger while aiming away from HUD toggles observer eye
       if (h.triggerDown && !this.app.lastHudHit) {
         this.toggleObserve();
-        h.haptic(0.5, 40);
+        h.haptic(0.45, 35);
       }
     }
 
-    // Smooth blend
     this.obsBlend = THREE.MathUtils.lerp(this.obsBlend, this.observed ? 1 : 0, Math.min(1, dt * 8));
     this.waveUniforms.uTime.value = t;
     this.waveUniforms.uObserved.value = this.obsBlend;
+    this.app.env.state.accent.set(this.observed ? '#dc2626' : '#0284c7');
 
-    // Matrix rain reacts: ghost superposition when unobserved, crisp when observed
-    this.app.env.state.quantumGhost = 1.0 - this.obsBlend;
-    this.app.env.state.tint.set(this.observed ? '#ff3355' : '#00ff55');
-
-    // Observer Eye visual
     this.eyeGroup.visible = this.observed;
-    if (this.observed) {
-      this.eyeIris.rotation.z = t * 2.2;
-      this.eyeBeam.material.opacity = 0.22 + Math.sin(t * 14) * 0.06;
-    }
-    this.slitGlows.forEach((g) => {
-      g.material.color.set(this.observed ? '#ff1e42' : '#00ffd5');
-      g.material.opacity = this.observed ? 0.45 : 0.25 + Math.sin(t * 5) * 0.1;
-    });
+    if (this.observed) this.eyeRing.rotation.z = t * 2.0;
+    this.slitFrames.forEach((m) => m.material.color.set(this.observed ? '#dc2626' : '#0284c7'));
 
-    // Quantum particles flying from emitter -> slits -> detector
+    // Quanta flying emitter -> slits -> wall
     for (const m of this.quanta) {
       const u = m.userData;
-      u.phase += dt * 0.72;
+      u.phase += dt * 0.7;
       if (u.phase >= 1.0) {
-        this._recordDetectorHit(u.targetX, u.observedAtBirth);
+        this._recordHit(u.targetX, u.obs);
         u.phase = 0;
         u.slit = Math.random() < 0.5 ? -0.28 : 0.28;
-        u.observedAtBirth = this.observed;
-        u.targetX = this._sampleQuantumX(this.observed);
+        u.obs = this.observed;
+        u.targetX = this._sampleX(this.observed);
       }
       const p = u.phase;
       if (p < 0.3) {
-        // Emitter to slits
         const k = p / 0.3;
-        m.position.set(
-          THREE.MathUtils.lerp(0, u.observedAtBirth ? u.slit : 0, k),
-          1.22 + Math.sin(k * Math.PI) * 0.04,
-          THREE.MathUtils.lerp(1.05, 0.35, k)
-        );
-        m.scale.setScalar(u.observedAtBirth ? 1.0 : 1.35);
+        m.position.set(THREE.MathUtils.lerp(0, u.obs ? u.slit : 0, k), 1.18, THREE.MathUtils.lerp(1.05, 0.35, k));
       } else {
-        // Slits to detector
         const k = (p - 0.3) / 0.7;
-        const startX = u.observedAtBirth ? u.slit : 0;
-        const endX = u.targetX * 1.48;
-        const spread = u.observedAtBirth ? 0 : Math.sin(k * Math.PI) * Math.sin(t * 12 + u.phase * 20) * 0.2;
-        m.position.set(
-          THREE.MathUtils.lerp(startX, endX, k) + spread,
-          1.22 + (u.observedAtBirth ? 0 : Math.sin(k * Math.PI * 3) * 0.08),
-          THREE.MathUtils.lerp(0.35, -1.72, k)
-        );
-        m.scale.setScalar(u.observedAtBirth ? 0.95 : 0.65 + Math.sin(k * Math.PI) * 0.8);
+        const sx = u.obs ? u.slit : 0;
+        const spread = u.obs ? 0 : Math.sin(k * Math.PI) * Math.sin(t * 10 + u.phase * 18) * 0.22;
+        m.position.set(THREE.MathUtils.lerp(sx, u.targetX * 1.45, k) + spread, 1.18, THREE.MathUtils.lerp(0.35, -1.7, k));
       }
-      m.material.color.set(u.observedAtBirth ? '#ff2a4b' : '#00ffaa');
-      m.material.opacity = u.observedAtBirth ? 0.95 : 0.5;
+      m.material.color.set(u.obs ? '#dc2626' : '#0284c7');
+      m.material.opacity = u.obs ? 0.96 : 0.45;
     }
 
-    // Entangled Qubits animation
+    // Ghost-to-Solid Sculpture demonstration (viscerally showing matter solidifying upon observation!)
+    const dp = 0.22 / Math.max(0.08, this.dxParam);
+    this.solidSphere.material.opacity = this.obsBlend;
+    this.solidSphere.scale.setScalar(0.85 + this.obsBlend * 0.15);
+    this.ghosts.forEach((g, i) => {
+      const spread = (1 - this.obsBlend) * (0.14 + (1 - this.dxParam) * 0.22);
+      const a = t * (1.2 + i * 0.35) * dp + i * 1.04;
+      g.position.set(Math.cos(a) * spread, Math.sin(a * 1.3) * spread * 0.7, Math.sin(a) * spread);
+      g.material.opacity = (1 - this.obsBlend) * 0.24;
+      g.visible = this.obsBlend < 0.96;
+    });
+
+    // Entangled Twin Crystals
     if (this.entangledState !== null) {
-      this.entangleResetTimer -= dt;
-      if (this.entangleResetTimer <= 0) {
+      this.entangleTimer -= dt;
+      if (this.entangleTimer <= 0) {
         this.entangledState = null;
-        this.entLabel.userData.updateText('量子もつれ |Ψ⁻⟩\n片方を観測 → 瞬間的に反対スピン確定', '#00f0ff');
+        this.entLabel.userData.updateText('量子もつれ：2つの結晶は1つの存在\n片方を確定 → 距離ゼロで反対が決定', '#0f172a');
       }
     }
-    const qSpin = this.entangledState;
-    for (const [grp, sign] of [[this.qA, 1], [this.qB, -1]]) {
-      const { shell, arrow } = grp.userData;
-      if (qSpin === null) {
-        shell.rotation.y = t * 2.5 * sign;
-        shell.rotation.x = t * 1.7;
-        shell.material.color.set('#00f0ff');
-        arrow.rotation.z = Math.sin(t * 9) * Math.PI;
-        arrow.position.y = Math.cos(t * 9) * 0.16;
-        arrow.material.color.set('#00ff88');
+    for (const [grp, sign] of [[this.cA, 1], [this.cB, -1]]) {
+      const { octa, arrow } = grp.userData;
+      if (this.entangledState === null) {
+        octa.rotation.y = t * 2.2 * sign;
+        octa.material.color.set('#0284c7');
+        arrow.rotation.z = Math.sin(t * 8) * Math.PI;
+        arrow.position.y = Math.cos(t * 8) * 0.22;
       } else {
-        const up = qSpin * sign > 0;
-        shell.rotation.y = t * 0.6;
-        shell.material.color.set(up ? '#00f0ff' : '#ff1e42');
+        const up = this.entangledState * sign > 0;
+        octa.rotation.y = t * 0.6;
+        octa.material.color.set(up ? '#0284c7' : '#dc2626');
         arrow.rotation.z = up ? 0 : Math.PI;
-        arrow.position.y = up ? 0.16 : -0.16;
-        arrow.material.color.set(up ? '#00f0ff' : '#ff1e42');
+        arrow.position.y = up ? 0.22 : -0.22;
       }
     }
-    const ePos = this.entLine.geometry.attributes.position.array;
-    for (let i = 0; i <= 40; i++) {
-      const f = i / 40;
-      const amp = qSpin === null ? 0.12 : 0.02;
-      ePos[i * 3 + 1] = 1.35 + Math.sin(f * Math.PI) * Math.sin(f * 18 - t * 10) * amp;
-    }
-    this.entLine.geometry.attributes.position.needsUpdate = true;
-    this.entLine.material.color.set(qSpin === null ? '#00f0ff' : '#ff2a4b');
-
-    // Heisenberg Uncertainty Cloud (tight Δx => violent high-speed Δp momentum scatter!)
-    const dx = this.dxParam;
-    const dp = 0.25 / Math.max(0.08, dx);
-    this.uncCage.scale.setScalar(0.35 + dx * 1.3);
-    const uArr = this.uncCloud.geometry.attributes.position.array;
-    for (let i = 0; i < this._uncSeeds.length; i++) {
-      const s = this._uncSeeds[i];
-      const ang = s.a + t * s.spd * dp * 1.4;
-      const rad = (0.06 + s.r * 0.28) * (0.35 + dx * 1.2) + Math.sin(t * dp * 4 + i) * 0.04 * dp;
-      uArr[i * 3] = Math.cos(ang) * Math.cos(s.b) * rad;
-      uArr[i * 3 + 1] = Math.sin(s.b) * rad + Math.sin(t * dp * 3 + i) * 0.03 * dp;
-      uArr[i * 3 + 2] = Math.sin(ang) * Math.cos(s.b) * rad;
-    }
-    this.uncCloud.geometry.attributes.position.needsUpdate = true;
-    this.uncCloud.material.color.set(dp > 1.8 ? '#ff2a4b' : '#00ff88');
   }
 }
