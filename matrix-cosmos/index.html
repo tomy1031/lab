@@ -178,6 +178,44 @@
   .tab-btn.secret { border-color: rgba(217,119,6,0.45); color: var(--amber); background: var(--amber-soft); }
   .tab-btn.secret.active { background: var(--amber); border-color: var(--amber); color: #fff; }
 
+  #realm-subtabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-top: 2px;
+  }
+  #realm-subtabs.hidden { display: none; }
+  .subtab-btn {
+    flex: 1 1 88px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.03);
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.dark-mode .subtab-btn { background: rgba(255, 255, 255, 0.05); }
+  .subtab-btn:hover { border-color: var(--accent); color: var(--ink); }
+  .subtab-btn.active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+  }
+  body.dark-mode .subtab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #020617;
+  }
+  .subtab-btn.secret.active {
+    background: var(--amber);
+    border-color: var(--amber);
+    color: #fff;
+  }
+
   .slider-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
   #slider-label { font-size: 12.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
   #slider-readout { min-width: 110px; text-align: right; font-size: 13px; font-weight: 800; color: var(--ink); }
@@ -263,6 +301,7 @@
 
   <div class="hud-dock interactive">
     <div id="realm-tabs"></div>
+    <div id="realm-subtabs" class="hidden"></div>
     <div class="slider-row">
       <label id="slider-label" for="param-slider">速さ</label>
       <input id="param-slider" type="range" min="0" max="1" step="0.002" value="0">
