@@ -19,12 +19,12 @@ export const MEMORIES = [
     clue: '目覚めの石舞台から風見の村へ下る小道のほとり。',
     actors: [
       { id: 'aria', model: 'char_oracle', color: 0x5ceeff, offset: [-0.9, -1.6], yaw: 140, scale: 1.02 },
-      { id: 'towa', model: 'char_traveller', color: 0xffd76a, offset: [1.1, -1.8], yaw: 225, scale: 0.9 },
+      { id: 'towa', model: 'char_mage', color: 0xffd76a, offset: [1.1, -1.8], yaw: 225, scale: 0.92 },
     ],
     beats: [
-      { dur: 3.8, speaker: 'アリア', en: 'ARIA', line: '……風が止まる前に、この翼と剣をここに託すわ。', clip: { aria: 'Idle', towa: 'Walk' }, fx: 'shard' },
-      { dur: 3.8, speaker: 'トワ', en: 'TOWA', line: 'ねえさま、どこへ行くの！？ まだ四つの鐘が止まったままなのに！', clip: { aria: 'Idle', towa: 'Idle' }, fx: 'gust' },
-      { dur: 4.4, speaker: 'アリア', en: 'ARIA', line: '大丈夫。いつか必ず、蒼い風を纏う旅人がこの丘で目を覚ますから――', clip: { aria: 'Walk', towa: 'Idle' }, fx: 'petal' },
+      { dur: 3.8, speaker: 'アリア', en: 'ARIA', line: '……島の風が完全に止まる前に、このパラセールと剣をここに置いていくわ。', clip: { aria: 'Idle', towa: 'Walk' }, fx: 'shard' },
+      { dur: 3.8, speaker: 'トワ', en: 'TOWA', line: 'お姉ちゃん、どこへ行くの！？ まだ四つの鐘も止まったままなのに！', clip: { aria: 'Idle', towa: 'Idle' }, fx: 'gust' },
+      { dur: 4.4, speaker: 'アリア', en: 'ARIA', line: '大丈夫。いつか必ず、この丘で目を覚ました旅人が風を取り戻してくれるから――', clip: { aria: 'Walk', towa: 'Idle' }, fx: 'petal' },
     ],
   },
   {
@@ -42,9 +42,9 @@ export const MEMORIES = [
       { id: 'kuro', model: 'char_guard', color: 0x9fd0ff, offset: [0.0, -2.7], yaw: 180, scale: 1.0 },
     ],
     beats: [
-      { dur: 3.8, speaker: 'ガンド', en: 'GANDO', line: 'アリア、この刃は走る風を吸う。だがお前ひとりでは荷が重すぎる。', clip: { gando: 'Idle', aria: 'Idle', kuro: 'Idle' }, fx: 'ember' },
-      { dur: 3.8, speaker: 'アリア', en: 'ARIA', line: '村のみんなが生き延びる時間さえ稼げればいい。この灯を絶やさないで。', clip: { gando: 'Idle', aria: 'Walk', kuro: 'Idle' }, fx: 'shard' },
-      { dur: 4.2, speaker: 'ガンド', en: 'GANDO', line: '……必ず帰ってこい。お前の剣は、ここでいつまでも待ち続けるぞ。', clip: { gando: 'Walk', aria: 'Idle', kuro: 'Idle' }, fx: 'ember' },
+      { dur: 3.8, speaker: 'ガンド爺', en: 'GANDO', line: 'アリア、この剣は走る勢いを力に変える。だがお前一人じゃ危険すぎるぞ。', clip: { gando: 'Idle', aria: 'Idle', kuro: 'Idle' }, fx: 'ember' },
+      { dur: 3.8, speaker: 'アリア', en: 'ARIA', line: '村のみんなが逃げる時間さえ稼げればいいの。焚き火の明かりを絶やさないで。', clip: { gando: 'Idle', aria: 'Walk', kuro: 'Idle' }, fx: 'shard' },
+      { dur: 4.2, speaker: 'ガンド爺', en: 'GANDO', line: '……必ず戻ってこいよ。お前の剣は、ここでいつまでも待ってるからな。', clip: { gando: 'Walk', aria: 'Idle', kuro: 'Idle' }, fx: 'ember' },
     ],
   },
   {
@@ -58,13 +58,13 @@ export const MEMORIES = [
     clue: '囁きの森、木漏れ日の集落の古祠の前。',
     actors: [
       { id: 'aria', model: 'char_oracle', color: 0x5ceeff, offset: [-1.1, -1.8], yaw: 120, scale: 1.02 },
-      { id: 'sera', model: 'char_oracle', color: 0x8fd98a, offset: [1.1, -1.8], yaw: 240, scale: 0.98 },
+      { id: 'sera', model: 'char_dryad', color: 0x8fd98a, offset: [1.1, -1.8], yaw: 240, scale: 0.98 },
       { id: 'stag', model: 'stag', color: 0x7fe9ff, offset: [0.0, -3.4], yaw: 180, scale: 1.1 },
     ],
     beats: [
-      { dur: 3.8, speaker: 'セラ', en: 'SERA', line: '森の精霊さえ、凪の静寂に怯えています。天環はなぜ砕けたのです？', clip: { aria: 'Idle', sera: 'Idle', stag: 'Idle' }, fx: 'petal' },
-      { dur: 4.0, speaker: 'アリア', en: 'ARIA', line: 'あれは災厄じゃない……砕けた天環の心臓が、独りで泣いているの。', clip: { aria: 'Idle', sera: 'Idle', stag: 'Walk' }, fx: 'shard' },
-      { dur: 4.2, speaker: 'アリア', en: 'ARIA', line: '森の鐘が再び響く日、大樹の鹿がきっと真実への道を照らしてくれる。', clip: { aria: 'Walk', sera: 'Idle', stag: 'Idle' }, fx: 'gust' },
+      { dur: 3.8, speaker: 'セラ', en: 'SERA', line: '森の動物たちまで怯えています。空の大きな輪は、どうして壊れてしまったのですか？', clip: { aria: 'Idle', sera: 'Idle', stag: 'Idle' }, fx: 'petal' },
+      { dur: 4.0, speaker: 'アリア', en: 'ARIA', line: 'あれはただの災難じゃないの……壊れた輪の心臓が、湖の奥で独りぼっちで泣いているの。', clip: { aria: 'Idle', sera: 'Idle', stag: 'Walk' }, fx: 'shard' },
+      { dur: 4.2, speaker: 'アリア', en: 'ARIA', line: '森の鐘がもう一度鳴る日、大樹の鹿がきっと真実への道を照らしてくれるわ。', clip: { aria: 'Walk', sera: 'Idle', stag: 'Idle' }, fx: 'gust' },
     ],
   },
   {
@@ -78,13 +78,13 @@ export const MEMORIES = [
     clue: '茜の峡谷、隊商宿の焚き火と市場のあいだ。',
     actors: [
       { id: 'ruka', model: 'char_merchant', color: 0xffc46a, offset: [-1.3, -1.7], yaw: 115, scale: 1.0 },
-      { id: 'zaji', model: 'char_hunter', color: 0xff8f5a, offset: [1.2, -1.7], yaw: 245, scale: 1.0 },
+      { id: 'zaji', model: 'char_climber', color: 0xff8f5a, offset: [1.2, -1.7], yaw: 245, scale: 1.0 },
       { id: 'aria', model: 'char_oracle', color: 0x5ceeff, offset: [0.0, -2.5], yaw: 180, scale: 1.02 },
     ],
     beats: [
-      { dur: 3.6, speaker: 'ルカ', en: 'RUKA', line: 'アリア！ 隊商はまだ谷を抜けきっていないんだ！', clip: { ruka: 'Walk', zaji: 'Idle', aria: 'Idle' }, fx: 'dust' },
-      { dur: 3.8, speaker: 'ザジ', en: 'ZAJI', line: '俺が崖の上から見張って道を作る。あんたは湖へ向かえ！', clip: { ruka: 'Idle', zaji: 'Run', aria: 'Idle' }, fx: 'gust' },
-      { dur: 4.2, speaker: 'アリア', en: 'ARIA', line: 'みんなの灯を守って……私は湖の奥で、凪の心臓を封じてくる！', clip: { ruka: 'Idle', zaji: 'Idle', aria: 'Run' }, fx: 'shard' },
+      { dur: 3.6, speaker: 'ルカ', en: 'RUKA', line: 'アリア！ 隊商のみんなはまだ谷を抜けきっていないんだ！', clip: { ruka: 'Walk', zaji: 'Idle', aria: 'Idle' }, fx: 'dust' },
+      { dur: 3.8, speaker: 'ザジ', en: 'ZAJI', line: '俺が崖の上から見張って道を作る。あんたは湖へ向かってくれ！', clip: { ruka: 'Idle', zaji: 'Run', aria: 'Idle' }, fx: 'gust' },
+      { dur: 4.2, speaker: 'アリア', en: 'ARIA', line: 'みんなの明かりを守って……私は湖の奥で、暴走した心臓を止めてくる！', clip: { ruka: 'Idle', zaji: 'Idle', aria: 'Run' }, fx: 'shard' },
     ],
   },
   {
@@ -97,7 +97,7 @@ export const MEMORIES = [
     x: 24.5, z: -295.5,
     clue: '霜の峰、青い屋根の観測所のそば。',
     actors: [
-      { id: 'yukime', model: 'char_oracle', color: 0xdceeff, offset: [-1.0, -1.8], yaw: 130, scale: 1.0 },
+      { id: 'yukime', model: 'char_scout', color: 0xdceeff, offset: [-1.0, -1.8], yaw: 130, scale: 1.0 },
       { id: 'aria', model: 'char_oracle', color: 0x5ceeff, offset: [1.0, -1.8], yaw: 230, scale: 1.02 },
     ],
     beats: [

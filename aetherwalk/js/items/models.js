@@ -302,6 +302,30 @@ const BUILD = {
     b.box(0.016, 0.24, 0.44, C.cyan, [-0.06, 0.04, -0.22], [0, 0, 0.45]);
     b.gem(0, 0.03, -0.22, 0.022);
   },
+  boomerang(b) {
+    // Swept Zelda-inspired Azure Wing Boomerang (carved wood + azure wind edges + gold elbow crest)
+    b.cyl(0.014, 0.014, 0.12, 8, C.leather, [0, 0, 0], [R90, 0, 0]);
+    b.box(0.055, 0.014, 0.28, C.wood, [0, 0, -0.17], [0, 0.18, 0]);
+    b.box(0.062, 0.010, 0.24, C.cyan, [0.012, 0, -0.18], [0, 0.18, 0]);
+    b.box(0.055, 0.014, 0.28, C.wood, [-0.14, 0, -0.34], [0, 1.15, 0]);
+    b.box(0.062, 0.010, 0.24, C.cyan, [-0.14, 0, -0.35], [0, 1.15, 0]);
+    b.cyl(0.032, 0.032, 0.02, 8, C.gold, [-0.03, 0, -0.28], [0, 0, 0], 1, { metal: 'gold' });
+    b.gem(-0.03, 0.012, -0.28, 0.02);
+  },
+  hookshot(b) {
+    // Sleek Zelda Gale Hookshot launcher (grip, brass housing, glowing azure chain drum, 3-prong gold grapple claw)
+    b.cyl(0.016, 0.017, 0.14, 8, C.leather, [0, 0, 0.01], [R90, 0, 0]);
+    b.cyl(0.038, 0.044, 0.16, 10, C.steel, [0, 0.025, -0.11], [R90, 0, 0], 1, { metal: true });
+    b.cyl(0.048, 0.048, 0.05, 10, C.gold, [0, 0.025, -0.17], [R90, 0, 0], 1, { metal: 'gold' });
+    b.cyl(0.022, 0.022, 0.12, 8, C.cyan, [0, 0.025, -0.11], [R90, 0, 0]);
+    // 3 barbed gold grapple prongs at tip
+    b.cone(0.026, 0.09, 6, C.gold, [0, 0.025, -0.25], [-R90, 0, 0], 1, { metal: 'gold' });
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      b.box(0.012, 0.012, 0.075, C.gold, [Math.cos(a) * 0.038, 0.025 + Math.sin(a) * 0.038, -0.22], [Math.sin(a) * 0.45, -Math.cos(a) * 0.45, 0], 1, { metal: 'gold' });
+    }
+    b.gem(0, 0.068, -0.11, 0.018);
+  },
 };
 
 let _gemGeo = null;

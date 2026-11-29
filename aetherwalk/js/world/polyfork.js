@@ -23,18 +23,23 @@ export const POLYFORK_MANIFEST = {
   bench: 'models/bench.glb',
   ox_cart: 'models/ox_cart.glb',
   boat: 'models/boat.glb',
-  // Rigged characters (Idle / Walk / Run clips)
-  char_traveller: 'models/char_traveller.glb',
+  // Rigged characters (Idle / Walk / Run clips) — visually verified gender & role match!
   char_smith: 'models/char_smith.glb',
-  char_child: 'models/char_child.glb',
-  char_villager: 'models/char_villager.glb',
   char_guard: 'models/char_guard.glb',
-  char_gardener: 'models/char_gardener.glb',
   char_merchant: 'models/char_merchant.glb',
   char_hunter: 'models/char_hunter.glb',
   char_oracle: 'models/char_oracle.glb',
   char_elder: 'models/char_elder.glb',
   char_knight: 'models/char_knight.glb',
+  char_townswoman: 'models/char_townswoman.glb',
+  char_herbalist: 'models/char_herbalist.glb',
+  char_girl: 'models/char_girl.glb',
+  char_boy: 'models/char_boy.glb',
+  char_dryad: 'models/char_dryad.glb',
+  char_mage: 'models/char_mage.glb',
+  char_scout: 'models/char_scout.glb',
+  char_climber: 'models/char_climber.glb',
+  char_fisherman: 'models/char_fisherman.glb',
   // Rigged animals (Idle / Walk / Run clips)
   stag: 'models/stag.glb',
   deer: 'models/deer.glb',
@@ -42,26 +47,30 @@ export const POLYFORK_MANIFEST = {
   horse: 'models/horse.glb',
 };
 
-// Map named NPCs & roles to their Polyfork character archetype
+// Map every named NPC & memory actor to their visually verified Polyfork character archetype
 export const NPC_MODEL_MAP = {
-  towa: 'char_traveller',
-  gando: 'char_smith',
-  mio: 'char_child',
-  sora: 'char_child',
-  hana: 'char_villager',
-  kuro: 'char_guard',
-  lina: 'char_gardener',
-  sera: 'char_oracle',
-  ren: 'char_hunter',
-  ruka: 'char_merchant',
-  zaji: 'char_hunter',
-  doran: 'char_elder',
-  yukime: 'char_oracle',
-  toto: 'char_elder',
-  en: 'char_traveller',
-  aria: 'char_oracle',
+  // Windhaven Village
+  gando: 'char_smith',       // 男性・老鍛冶屋（髭・鍛冶エプロン）
+  towa: 'char_mage',         // 女性・若き案内役（金髪・明るい顔立ち）
+  hana: 'char_townswoman',   // 女性・宿屋の女将（青いエプロンドレス・頭巾）
+  lina: 'char_herbalist',    // 女性・果樹と薬草摘み（籠を持つ女性）
+  kuro: 'char_guard',        // 男性・村の衛兵隊長（兜・剣）
+  mio: 'char_girl',          // 女の子・双子の妹（金髪ロング・白い服）
+  sora: 'char_boy',          // 男の子・双子の兄（短髪・赤いシャツ）
+  // Canopy Hamlet (Forest)
+  sera: 'char_dryad',        // 女性・森の守り手（緑の葉衣・杖）
+  ren: 'char_hunter',        // 男性・森の弓使い（緑マント・弓）
+  // Madder Outpost (Canyon)
+  ruka: 'char_merchant',     // 男性・隊商長（赤いマント・革袋）
+  doran: 'char_elder',       // 男性・語り部の老人（白髪）
+  zaji: 'char_climber',      // 男性・崖登りの名人（バックパック・登山帽）
+  // Frost Watch & Pier Hamlet
+  yukime: 'char_scout',      // 女性・雪山の観測者（防寒フード）
+  toto: 'char_fisherman',    // 男性・港の老釣り人（釣り竿・白ひげ）
+  // Memory Flashbacks / defaults
+  aria: 'char_oracle',       // 女性・蒼風の巫女（白と金の神官服）
   sentinel: 'char_knight',
-  pilgrim: 'char_traveller',
+  pilgrim: 'char_mage',
   keeper: 'char_oracle',
 };
 
@@ -143,7 +152,7 @@ export function createPolyforkLibrary() {
   function preloadAll() {
     if (allStarted) return;
     allStarted = true;
-    const starter = ['cottage', 'thatched_cottage', 'tavern', 'smithy', 'windmill', 'char_traveller', 'char_oracle'];
+    const starter = ['cottage', 'thatched_cottage', 'tavern', 'smithy', 'windmill', 'char_mage', 'char_oracle', 'char_townswoman', 'horse'];
     setTimeout(() => { starter.forEach(loadOne); }, 900);
   }
 

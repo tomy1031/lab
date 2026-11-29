@@ -114,6 +114,8 @@ export function createDesktop(ctx, P, holsters) {
   async function throwHeld(hand = 'right') {
     const inst = ctx.items?.held?.[hand];
     if (!inst || busy[hand]) return;
+    if (inst.id === 'boomerang') { ctx.items.boomerang?.throwBoomerang?.(hand); return; }
+    if (inst.id === 'hookshot') { ctx.items.hookshot?.fire?.(hand); return; }
     V.hold('grip' + S(hand), true);       // a sticky (equipped) item needs a press to have a release
     V.swing(hand, 'throw');
   }
@@ -151,6 +153,8 @@ export function createDesktop(ctx, P, holsters) {
       case 'fan': V.swing(hand, 'fan'); return;
       case 'bell': V.swing(hand, 'shake'); return;
       case 'bow': startBow(); return;
+      case 'boomerang': items.boomerang?.throwBoomerang?.(hand); return;
+      case 'hookshot': items.hookshot?.fire?.(hand); return;
       default: V.swing(hand, 'slashH');
     }
   }
@@ -199,7 +203,16 @@ export function createDesktop(ctx, P, holsters) {
   function endBow() { if (bowSeq) bowSeq.held = false; }
 
   // ── input events ──
+  function syncHorseKeys() {
+    const fwd = keys.has('KeyW');
+    const back = keys.has('KeyS') && !fwd;
+    const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const throttle = fwd ? (shift ? 2 : 1) : back ? -1 : 0;
+    const steer = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+    P.horse_?.setPcInput?.(throttle, steer);
+  }
   function cadence() {
+    syncHorseKeys();
     const walk = keys.has('KeyW') || keys.has('KeyS');
     const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
     const ctrl = keys.has('ControlLeft') || keys.has('ControlRight');
@@ -224,15 +237,18 @@ export function createDesktop(ctx, P, holsters) {
     switch (e.code) {
       case 'KeyW': case 'KeyS': case 'ShiftLeft': case 'ShiftRight': case 'ControlLeft': case 'ControlRight': cadence(); break;
       case 'KeyA':
-        if (P.climbing) P.climbing_?.setPcStrafe?.(-1);
+        if (P.riding) syncHorseKeys();
+        else if (P.climbing) P.climbing_?.setPcStrafe?.(-1);
         else P.turn(-ctx.settings.get('snapAngle'));
         break;
       case 'KeyD':
-        if (P.climbing) P.climbing_?.setPcStrafe?.(1);
+        if (P.riding) syncHorseKeys();
+        else if (P.climbing) P.climbing_?.setPcStrafe?.(1);
         else P.turn(ctx.settings.get('snapAngle'));
         break;
       case 'KeyC':
-        if (P.climbing) P.climbing_?.pcGrab();
+        if (P.riding) P.horse_?.dismount?.(false);
+        else if (P.climbing) P.climbing_?.pcGrab();
         else V.setDuck(true);
         break;
       case 'KeyZ': case 'KeyX':
@@ -243,12 +259,17 @@ export function createDesktop(ctx, P, holsters) {
         else V.spreadArms(!V.state.spread);
         break;
       case 'Space':
-        if (!P.climbing && P.bodySim?.B?.blocked === 'steep') P.climbing_?.pcGrab();
+        if (P.hookshotting) ctx.items?.hookshot?.cancel?.(true);
+        else if (!P.climbing && !P.riding && P.bodySim?.B?.blocked === 'steep') P.climbing_?.pcGrab();
         else V.press('a', 120);
         break;
       case 'KeyE':
         if (ctx.game?.memories?.tryInteract?.()) break;
+        if (P.horse_?.toggleMount?.()) break;
         if (!P.climbing_?.pcGrab()) grabNearest('right');
+        break;
+      case 'KeyV':
+        P.horse_?.callHorse?.();
         break;
       case 'KeyQ': throwHeld('right'); break;
       case 'KeyF': useHeld(); break;
@@ -277,6 +298,7 @@ export function createDesktop(ctx, P, holsters) {
     if (!enabled) return;
     if (/^(KeyW|KeyS|Shift|Control)/.test(e.code)) cadence();
     if (e.code === 'KeyA' || e.code === 'KeyD') {
+      syncHorseKeys();
       const s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
       P.climbing_?.setPcStrafe?.(s);
     }
@@ -306,6 +328,9 @@ export function createDesktop(ctx, P, holsters) {
     if (e.button === 0) { mouse.left = true; mouse.moved = 0; mouse.ox = 0; mouse.oy = 0; }
     if (e.button === 2) {
       mouse.right = true;
+      const leftId = ctx.items?.held?.left?.id;
+      if (leftId === 'hookshot') { ctx.items.hookshot?.fire?.('left'); return; }
+      if (leftId === 'boomerang') { ctx.items.boomerang?.throwBoomerang?.('left'); return; }
       if (!startBowIfAny()) {
         V.setGuard('left', true);
         // a short push forward = parry window
@@ -323,7 +348,12 @@ export function createDesktop(ctx, P, holsters) {
     if (!enabled) return;
     if (e.button === 0 && mouse.left) {
       mouse.left = false;
-      if (mouse.moved <= 6) { V.swing('right', SW[swingIdx]); swingIdx = (swingIdx + 1) % SW.length; }
+      if (mouse.moved <= 6) {
+        const rightId = ctx.items?.held?.right?.id;
+        if (rightId === 'hookshot') ctx.items.hookshot?.fire?.('right');
+        else if (rightId === 'boomerang') ctx.items.boomerang?.throwBoomerang?.('right');
+        else { V.swing('right', SW[swingIdx]); swingIdx = (swingIdx + 1) % SW.length; }
+      }
       V.setHandOffset('right', 0, 0);
     }
     if (e.button === 2) { mouse.right = false; V.setGuard('left', false); endBow(); }

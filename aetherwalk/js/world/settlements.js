@@ -93,8 +93,10 @@ export const TOWNS = [
 
 // Animated wildlife spawned across the island (Polyfork rigged animals!)
 const WILDLIFE = [
-  { id: 'horse_meadow', key: 'horse', x: -20.5, z: 459.5, yaw: 235, scale: 1.0, roam: 2.2 },
-  { id: 'horse_canyon', key: 'horse', x: 340.5, z: 14.5, yaw: 280, scale: 1.0, roam: 2.0 },
+  { id: 'horse_path', key: 'horse', x: -8.5, z: 516.0, yaw: 215, scale: 1.04, roam: 1.2, rideable: true },
+  { id: 'horse_meadow', key: 'horse', x: -20.5, z: 459.5, yaw: 235, scale: 1.04, roam: 1.8, rideable: true },
+  { id: 'horse_canyon', key: 'horse', x: 340.5, z: 14.5, yaw: 280, scale: 1.04, roam: 1.8, rideable: true },
+  { id: 'horse_pier', key: 'horse', x: 12.5, z: 165.0, yaw: 185, scale: 1.04, roam: 1.6, rideable: true },
   { id: 'deer_meadow1', key: 'deer', x: 26.0, z: 428.0, yaw: 40, scale: 0.95, roam: 7.5 },
   { id: 'deer_meadow2', key: 'deer', x: -82.0, z: 422.0, yaw: 160, scale: 0.92, roam: 8.0 },
   { id: 'fox_meadow', key: 'fox', x: -6.0, z: 498.0, yaw: 200, scale: 0.95, roam: 5.5 },
@@ -156,6 +158,9 @@ export function createSettlements(env, polyfork) {
       phase: i * 1.73,
       moving: false,
       loaded: false,
+      rideable: !!w.rideable,
+      mounted: false,
+      callTarget: null,
       inst: null,
       group: new THREE.Group(),
     };
@@ -194,11 +199,39 @@ export function createSettlements(env, polyfork) {
       if (vis && !tg.loaded) loadTown(tg);
     }
     for (const a of animals) {
+      if (a.mounted) {
+        if (!a.loaded) loadAnimal(a);
+        a.group.visible = !!a.inst;
+        continue; // horse.js drives position, rotation & animations while mounted!
+      }
       const d = Math.hypot(a.x - px, a.z - pz);
       if (d < WILD_VIEW_R && !a.loaded) loadAnimal(a);
-      const vis = d < WILD_VIEW_R && !!a.inst;
+      const vis = (d < WILD_VIEW_R || !!a.callTarget) && !!a.inst;
       a.group.visible = vis;
       if (!vis) continue;
+      // Called horse trots briskly toward the player!
+      if (a.callTarget) {
+        const dx = a.callTarget.x - a.x, dz = a.callTarget.z - a.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 2.2) {
+          a.homeX = a.x; a.homeZ = a.z;
+          a.callTarget = null;
+          a.inst.play('Idle');
+        } else {
+          const step = Math.min(dist, 9.0 * dt);
+          a.x += (dx / dist) * step;
+          a.z += (dz / dist) * step;
+          const tyaw = Math.atan2(dx, -dz) / DEG;
+          let diff = ((tyaw - a.yaw + 540) % 360) - 180;
+          a.yaw += diff * Math.min(1, dt * 7);
+          a.y = hf.heightAt(a.x, a.z);
+          a.group.position.set(a.x, a.y, a.z);
+          a.group.rotation.y = -a.yaw * DEG;
+          a.inst.play('Run');
+        }
+        a.inst.update(dt);
+        continue;
+      }
       a.phase += dt;
       // Gentle natural grazing / patrolling cycle
       const cycle = a.phase % 9.5;
@@ -229,5 +262,5 @@ export function createSettlements(env, polyfork) {
     }
   }
 
-  return { group, towns: TOWNS, animals, update };
+  return { group, towns: TOWNS, animals, loadAnimal, update };
 }

@@ -159,6 +159,7 @@ export async function createWorld(ctx) {
   const settlements = createSettlements(env, polyfork);
   root.add(settlements.group);
   world.towns = settlements.towns;
+  world.settlements = settlements;
 
   // ── 島の人びと（DESIGN_V2 §5.1 + Polyfork リグ付きモデル）──
   const folk = createFolk(env);

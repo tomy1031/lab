@@ -105,6 +105,23 @@ export const ITEM_DEFS = {
     grab: [[0, 0, 0.14], [0, 0, -0.35]],
     desc: '空中で開くと風に乗って大空を滑空できる。PCは空中Space／G、VRは両腕を広げるかA。',
   },
+  boomerang: {
+    id: 'boomerang', name: '蒼風のブーメラン', en: 'Azure Boomerang', cat: 'weapon', stack: 1, slots: ['hipR', 'hipL', 'backR', 'backL'], owned: true,
+    melee: W({ type: 'slash', base: 5, minSpeed: 2.0, strongSpeed: 4.5, strongMul: 1.4, thrust: 3, reach: 0.52, radius: 0.08, cooldown: 0.28, from: 0.05 }),
+    thrown: W({ damage: 7, minSpeed: 3.2, stun: 2.2 }), block: null, food: null, use: 'boomerang',
+    boomerang: W({ range: 19, speed: 24, damage: 7, stun: 2.2, pickupR: 2.6 }),
+    element: 'wind', flammable: false, icon: 'boomerang', size: 0.32,
+    grab: [[0, 0, 0.06], [0, 0, -0.35]],
+    desc: '投げると風を切って弧を描き、敵をひるませアイテムを引き寄せて手元に戻る。左クリック／F／トリガー。',
+  },
+  hookshot: {
+    id: 'hookshot', name: 'フックショット', en: 'Gale Hookshot', cat: 'tool', stack: 1, slots: ['hipR', 'hipL', 'backR', 'backL'], owned: true,
+    melee: null, thrown: null, block: null, food: null, use: 'hookshot',
+    hookshot: W({ range: 44, extendSpeed: 95, pullSpeed: 26, enemyDamage: 4, enemyStun: 1.8 }),
+    element: 'wind', flammable: false, icon: 'hookshot', size: 0.28,
+    grab: [[0, 0, 0.08], [0, 0, -0.3]],
+    desc: '木・建物・岩・崖など人以外の物体に鎖を撃ち込み、一気に飛び移る。左クリック／F／トリガー。',
+  },
   apple: {
     id: 'apple', name: '陽りんご', en: 'Sun Apple', cat: 'food', stack: 10, slots: ['chest'], owned: false,
     melee: null, thrown: W({ damage: 1, minSpeed: 6 }), block: null, use: null,

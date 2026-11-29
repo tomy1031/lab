@@ -559,7 +559,7 @@ export function createFolk(env) {
       S2.tpl = templateOf(kind, L); S2.cols = lookColors(L);
       const pf = env.polyfork;
       if (pf) {
-        S2.pfKey = pf.npcMap[id] || (kind === 'child' ? 'char_child' : kind === 'elder' ? 'char_elder' : 'char_villager');
+        S2.pfKey = pf.npcMap[id] || (kind === 'child' ? 'char_girl' : kind === 'elder' ? 'char_elder' : 'char_townswoman');
         S2.pfScale = kind === 'child' ? 0.96 : (id === 'towa' ? 0.92 : 1.0);
       }
     }
