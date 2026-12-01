@@ -97,6 +97,7 @@ button { cursor: pointer; }
 
 .start { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
 .support-note { margin: 14px auto 0; max-width: 36em; min-height: 1.7em; font-size: 15px; color: var(--muted); }
+.support-note:empty { min-height: 0; margin: 0; }
 .support-note.warn { color: var(--amber-hi); }
 
 .jump { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 26px; }
@@ -187,10 +188,10 @@ button { cursor: pointer; }
 }
 .song::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: hsl(var(--h), 90%, 62%); box-shadow: 0 0 12px hsla(var(--h), 90%, 60%, 0.8); }
 .song.playing { border-color: hsla(var(--h), 90%, 70%, 0.55); box-shadow: 0 0 0 1px hsla(var(--h), 90%, 65%, 0.25), 0 0 30px -10px hsla(var(--h), 90%, 60%, 0.7); }
-.song-head { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.song-head { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
 .song-gem {
   flex: none; width: 44px; height: 44px;
-  clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%);
+  clip-path: polygon(26% 4%, 74% 4%, 100% 36%, 50% 100%, 0 36%);
   background:
     linear-gradient(160deg, rgba(255, 255, 255, 0.85) 0%, transparent 38%),
     linear-gradient(200deg, hsl(var(--h), 95%, 70%) 0%, hsl(var(--h), 80%, 42%) 70%, hsl(var(--h), 70%, 26%) 100%);

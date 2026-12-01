@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAVEFORGE — audio engine (dev)</title>
+<style>
+  body { margin: 0; padding: 16px; background: #0b0d12; color: #dde; font: 14px/1.5 system-ui, sans-serif; }
+  button { margin: 2px; padding: 6px 10px; background: #1c2230; color: #eef; border: 1px solid #3a4560; border-radius: 6px; cursor: pointer; }
+  #info { white-space: pre; font: 12px/1.4 monospace; color: #9fd; margin-top: 12px; }
+  .bar { height: 10px; background: #ffa033; margin: 2px 0; width: 0; }
+</style>
+</head>
+<body>
+<h3>AudioEngine dev page</h3>
+<div>
+  <button id="unlock">unlock</button>
+  <button id="play">click track (count-in 1 s)</button>
+  <button id="pause">pause</button>
+  <button id="resume">resume (0.5 s)</button>
+  <button id="stop">stop</button>
+  <button id="tone">60 Hz tone</button>
+  <button id="sfx">sfx: slash</button>
+  <button id="pv">preview A</button>
+  <button id="pv2">preview B</button>
+  <button id="pvstop">stop preview</button>
+  <label>offset ms <input id="off" type="number" value="0" step="10" style="width:60px"></label>
+</div>
+<div id="bars"></div>
+<div id="info"></div>
+<script type="module">
+// dev/audio.html — try the audio engine by hand, and the page tests/audio.mjs drives.
+//   ?sfx=missing   use a module path that does not exist (the engine must stay silent, not throw)
+// window.__dev = { engine, settings, makeClickTrack, makeTone, makeWavUrl, makeWav, AudioEngine, Settings }
+// window.__unhandled counts unhandled promise rejections.
+import { AudioEngine } from '../js/audio/engine.js';
+import { Settings } from '../js/core/settings.js';
+
+window.__unhandled = [];
+window.addEventListener('unhandledrejection', (e) => window.__unhandled.push(String(e.reason && e.reason.message || e.reason)));
+
+try { localStorage.clear(); } catch { /* ignore */ }
+const q = new URLSearchParams(location.search);
+const settings = new Settings();
+const engine = new AudioEngine({ settings, sfxModule: q.get('sfx') === 'missing' ? './missing-sfx-bank.js' : './sfx.js' });
+
+/** A click track: `seconds` long, a 2 ms click every `every` s from t = 0 (first sample of each click is the onset). */
+function makeClickTrack(ctx, seconds = 6, every = 0.5, amp = 0.6) {
+  const sr = ctx.sampleRate, n = Math.round(seconds * sr);
+  const b = ctx.createBuffer(2, n, sr);
+  const d0 = b.getChannelData(0), d1 = b.getChannelData(1);
+  for (let t = 0; t < seconds - 1e-9; t += every) {
+    const s0 = Math.round(t * sr);
+    for (let i = 0; i < Math.round(0.002 * sr) && s0 + i < n; i++) {
+      const v = amp * Math.exp(-i / (0.0004 * sr)) * (i % 2 ? -1 : 1);
+      d0[s0 + i] = v; d1[s0 + i] = v;
+    }
+  }
+  return b;
+}
+
+/** A sine tone buffer. */
+function makeTone(ctx, freq = 60, seconds = 3, amp = 0.7) {
+  const sr = ctx.sampleRate, n = Math.round(seconds * sr);
+  const b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = amp * Math.sin(2 * Math.PI * freq * i / sr) * Math.min(1, i / 480, (n - i) / 480);
+  return b;
+}
+
+/** A 16-bit PCM WAV file (ArrayBuffer) of a tone with a slow tremolo. */
+function makeWav(freq = 220, seconds = 20, sr = 22050) {
+  const n = Math.round(seconds * sr), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const s = 0.5 * Math.sin(2 * Math.PI * freq * i / sr) * (0.7 + 0.3 * Math.sin(2 * Math.PI * 2 * i / sr));
+    v.setInt16(44 + i * 2, Math.round(s * 32000), true);
+  }
+  return buf;
+}
+const makeWavUrl = (freq, seconds) => URL.createObjectURL(new Blob([makeWav(freq, seconds)], { type: 'audio/wav' }));
+
+window.__dev = { engine, settings, makeClickTrack, makeTone, makeWav, makeWavUrl, AudioEngine, Settings };
+
+// --- manual controls
+const $ = (id) => document.getElementById(id);
+let urlA = null, urlB = null;
+$('unlock').onclick = () => engine.unlock();
+$('play').onclick = () => { engine.unlock(); engine.setSong(makeClickTrack(engine.ctx, 30)); engine.play({ delay: 1 }); };
+$('pause').onclick = () => engine.pause();
+$('resume').onclick = () => engine.resume({ delay: 0.5 });
+$('stop').onclick = () => engine.stop();
+$('tone').onclick = () => { engine.unlock(); engine.setSong(makeTone(engine.ctx)); engine.play(); };
+$('sfx').onclick = () => { engine.unlock(); engine.sfx('slash', { pan: Math.random() * 2 - 1 }); };
+$('pv').onclick = () => { engine.unlock(); engine.startPreview(urlA ||= makeWavUrl(220, 20), { seconds: 4 }); };
+$('pv2').onclick = () => { engine.unlock(); engine.startPreview(urlB ||= makeWavUrl(330, 20), { seconds: 4 }); };
+$('pvstop').onclick = () => engine.stopPreview();
+$('off').onchange = (e) => settings.set('audioOffsetMs', Number(e.target.value) || 0);
+engine.on('ended', () => console.log('ended'));
+
+const bars = ['bass', 'mid', 'treble', 'level'].map((k) => { const d = document.createElement('div'); d.className = 'bar'; $('bars').appendChild(d); return [k, d]; });
+function frame() {
+  const b = engine.bands();
+  for (const [k, d] of bars) d.style.width = (b[k] * 300).toFixed(0) + 'px';
+  $('info').textContent = `state ${engine.ctx.state}  clock ${engine.clockSource}  latency ${(engine.latency * 1000).toFixed(1)} ms\n` +
+    `songTime ${engine.songTime.toFixed(3)}  playing ${engine.playing}  paused ${engine.paused}  finished ${engine.finished}  duration ${engine.duration.toFixed(2)}\n` +
+    `sfx ${engine.sfxReady ? 'ready' : '—'}  voices ${engine.voices}  preview ${engine.previewing}\n` +
+    `bands ${Object.entries(b).map(([k, v]) => `${k} ${v.toFixed(2)}`).join('  ')}`;
+  requestAnimationFrame(frame);
+}
+if (!q.has('noloop')) requestAnimationFrame(frame);
+window.__ready = true;
+</script>
+</body>
+</html>

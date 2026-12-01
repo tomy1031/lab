@@ -1,0 +1,440 @@
+// tests/library.mjs — js/store/library.js in headless Chromium through dev/library.html, with the real db.js / id3.js,
+// a real decoder (OfflineAudioContext.decodeAudioData) and a fake analyser; plus the real analyser when it exists.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve } from '../tools/serve.mjs';
+import { launch, openPage } from './browser.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let failed = 0;
+function check(name, cond, extra) {
+  if (cond) console.log('ok   ' + name);
+  else { failed++; console.log('FAIL ' + name + (extra !== undefined ? '  ' + JSON.stringify(extra).slice(0, 600) : '')); }
+}
+const t0 = Date.now();
+const srv = await serve(0);
+const base = `http://127.0.0.1:${srv.address().port}`;
+const url = `${base}/dev/library.html`;
+const browser = await launch();
+
+// Expected console noise: 404s for songs/index.json and for js/analysis/* while those modules do not exist yet.
+const unexpected = (errors) => errors.filter((e) => !/Failed to load resource|404|analysis\/(analyze|client)\.js/.test(e));
+
+async function fresh(page) {
+  await page.waitForFunction(() => window.__ready);
+  await page.evaluate(() => window.WFL.deleteDatabase());
+}
+
+try {
+  const { page, errors } = await openPage(browser, url);
+  await page.route('**/songs/index.json', (r) => r.fulfill({ status: 404, body: 'not found' })); // no built-ins unless a scenario says so
+  await page.reload();
+  await fresh(page);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 1. import: progress order, 'analyzing' at once, 'ready' at the end, tags read
+  // ---------------------------------------------------------------------------------------------------------------
+  const imp = await page.evaluate(async () => {
+    const { Library, makeWav, fakeAnalyze, decode } = window.WFL;
+    const fake = fakeAnalyze();
+    const lib = new Library({ audio: { decode }, analyze: fake });
+    window.lib = lib;
+    await lib.init();
+    const stages = []; const statusAtSaving = [];
+    let changes = 0;
+    lib.on('change', () => changes++);
+    lib.on('progress', (p) => { stages.push(p.stage + ':' + (Math.round(p.p * 100) / 100)); if (p.stage === 'saving') statusAtSaving.push(lib.get(p.id).status); });
+    const file = new File([makeWav({ seconds: 3, title: 'テスト曲', artist: 'Forge Band' })], 'my_test_song.wav', { type: 'audio/wav' });
+    let early = null;
+    const off = lib.on('change', () => { if (!early) early = lib.list().map((s) => ({ id: s.id, status: s.status })); });
+    const p = lib.importFile(file);
+    const song = await p;
+    off();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let sum = 0; for (let i = 0; i < bytes.length; i++) sum = (sum * 31 + bytes[i]) >>> 0;
+    window.__imported = { id: song.id, sum, size: bytes.length };
+    return { early, stages, statusAtSaving, song: JSON.parse(JSON.stringify(song)), changes, listLen: lib.list().length, same: lib.get(song.id) === song };
+  });
+  check('import: listed as analyzing at the first change', imp.early && imp.early.length === 1 && imp.early[0].status === 'analyzing', imp.early);
+  const order = imp.stages.map((s) => s.split(':')[0]).filter((s, i, a) => s !== a[i - 1]);
+  check('import: progress stages in order', order.join() === 'saving,decoding,analyzing,done', imp.stages);
+  check('import: analyzing progress goes 0 → 1', imp.stages.includes('analyzing:0') && imp.stages.includes('analyzing:1'), imp.stages);
+  check('import: status analyzing while saving', imp.statusAtSaving[0] === 'analyzing');
+  check('import: ready with bpm / duration / info', imp.song.status === 'ready' && imp.song.bpm === 123.5 && Math.abs(imp.song.duration - 3) < 0.01
+    && imp.song.info.melodyNotes === 4 && imp.song.info.vocalRatio === 0.75 && imp.song.info.onsets === 3, imp.song);
+  check('import: tags → title / artist', imp.song.title === 'テスト曲' && imp.song.artist === 'Forge Band', imp.song);
+  check('import: id / hue / source / addedAt', /^u-[0-9a-z]+-[0-9a-z]{4}$/.test(imp.song.id) && imp.song.hue >= 0 && imp.song.hue < 360
+    && imp.song.source === 'user' && Math.abs(imp.song.addedAt - Date.now()) < 60000, imp.song);
+  check('import: change emitted, get() returns the live object', imp.changes >= 2 && imp.same);
+
+  // file name fallback for the title
+  const fb = await page.evaluate(async () => {
+    const { makeWav } = window.WFL;
+    const s = await window.lib.importFile(new File([makeWav({ seconds: 1 })], 'cool_track__name.wav', { type: 'audio/wav' }));
+    return { title: s.title, artist: s.artist, first: window.lib.list()[0].id === s.id };
+  });
+  check('import: title from file name, artist empty, newest first', fb.title === 'cool track name' && fb.artist === '' && fb.first, fb);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 2. reload → still there, audio bytes identical, analysis intact; object URL plays the same bytes
+  // ---------------------------------------------------------------------------------------------------------------
+  const before = await page.evaluate(() => window.__imported);
+  await page.reload();
+  await page.waitForFunction(() => window.__ready);
+  const rl = await page.evaluate(async (want) => {
+    const { Library, fakeAnalyze, decode } = window.WFL;
+    const fake = fakeAnalyze();
+    const lib = new Library({ audio: { decode }, analyze: fake });
+    window.lib = lib;
+    await lib.init(); await lib.init(); // idempotent
+    const s = lib.get(want.id);
+    const data = new Uint8Array(await lib.getAudioData(want.id));
+    let sum = 0; for (let i = 0; i < data.length; i++) sum = (sum * 31 + data[i]) >>> 0;
+    const a = await lib.getAnalysis(want.id);
+    const url = await lib.getAudioUrl(want.id);
+    const url2 = await lib.getAudioUrl(want.id);
+    const viaUrl = (await (await fetch(url)).arrayBuffer()).byteLength;
+    await new Promise((r) => setTimeout(r, 100));
+    return { song: s && JSON.parse(JSON.stringify(s)), sum, size: data.length, analysis: { v: a.version, beats: a.beats.length, bpm: a.bpm },
+      urlCached: url === url2 && url.startsWith('blob:'), viaUrl, count: lib.list().length, reanalysed: fake.log.length };
+  }, before);
+  check('reload: song still there, ready', rl.song && rl.song.status === 'ready' && rl.song.title === 'テスト曲' && rl.count === 2, rl.song);
+  check('reload: audio bytes identical', rl.sum === before.sum && rl.size === before.size, { rl: [rl.sum, rl.size], before });
+  check('reload: analysis intact', rl.analysis.v === 1 && rl.analysis.beats > 3 && rl.analysis.bpm === 123.456, rl.analysis);
+  check('reload: object URL cached and serves the bytes', rl.urlCached && rl.viaUrl === before.size, rl);
+  check('reload: up-to-date songs are not re-analysed', rl.reanalysed === 0, rl.reanalysed);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 3. remove deletes all four records and revokes the URL; rename persists
+  // ---------------------------------------------------------------------------------------------------------------
+  const rm = await page.evaluate(async (id) => {
+    const { db } = window.WFL; const lib = window.lib;
+    await lib.saveResult(id, { score: 100, percent: 0.5, rank: 'C', failed: false, fullCombo: false, maxCombo: 5, difficulty: 'easy', loadout: { left: 'blade', right: 'blade' } });
+    await lib.saveResult(id, { score: 200, percent: 0.5, rank: 'C', failed: false, fullCombo: false, maxCombo: 5, difficulty: 'hard', loadout: { left: 'blade', right: 'blade' } });
+    const url = await lib.getAudioUrl(id);
+    const pre = { song: !!(await db.get('songs', id)), audio: !!(await db.get('audio', id)), analysis: !!(await db.get('analysis', id)),
+      scores: (await db.keys('scores')).filter((k) => k.startsWith(id)).length };
+    await lib.remove(id);
+    const post = { song: !!(await db.get('songs', id)), audio: !!(await db.get('audio', id)), analysis: !!(await db.get('analysis', id)),
+      scores: (await db.keys('scores')).filter((k) => k.startsWith(id)).length, listed: !!lib.get(id) };
+    let revoked = false; try { await fetch(url); } catch (e) { revoked = true; }
+    let again = null; try { await lib.remove(id); } catch (e) { again = e.message; }
+    return { pre, post, revoked, again };
+  }, before.id);
+  check('remove: records existed', rm.pre.song && rm.pre.audio && rm.pre.analysis && rm.pre.scores === 2, rm.pre);
+  check('remove: song, audio, analysis, scores deleted', !rm.post.song && !rm.post.audio && !rm.post.analysis && rm.post.scores === 0 && !rm.post.listed, rm.post);
+  check('remove: object URL revoked', rm.revoked);
+  check('remove: unknown id rejects in Japanese', rm.again === '曲が見つかりません', rm.again);
+
+  const rn = await page.evaluate(async () => {
+    const lib = window.lib; const id = lib.list()[0].id;
+    await lib.rename(id, { title: '新しい名前', artist: '誰か' });
+    await lib.rename(id, { title: '  ' }); // empty title is ignored
+    return id;
+  });
+  await page.reload(); await page.waitForFunction(() => window.__ready);
+  const rn2 = await page.evaluate(async (id) => {
+    const { Library, decode, fakeAnalyze } = window.WFL;
+    const lib = new Library({ audio: { decode }, analyze: fakeAnalyze() }); await lib.init(); window.lib = lib;
+    const s = lib.get(id); return { title: s.title, artist: s.artist };
+  }, rn);
+  check('rename persists across reload', rn2.title === '新しい名前' && rn2.artist === '誰か', rn2);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 4. two imports started together run one after the other
+  // ---------------------------------------------------------------------------------------------------------------
+  await fresh(page);
+  const q = await page.evaluate(async () => {
+    const { Library, makeWav, fakeAnalyze, decode } = window.WFL;
+    const fake = fakeAnalyze({ ms: 40 });
+    let decoding = 0, maxDecoding = 0;
+    const audio = { decode: async (d) => { decoding++; maxDecoding = Math.max(maxDecoding, decoding); try { return await decode(d); } finally { decoding--; } } };
+    const lib = new Library({ audio, analyze: fake }); await lib.init();
+    const a = lib.importFile(new File([makeWav({ seconds: 2 })], 'a.wav', { type: 'audio/wav' }));
+    const b = lib.importFile(new File([makeWav({ seconds: 1.5 })], 'b.wav', { type: 'audio/wav' }));
+    await new Promise((r) => setTimeout(r, 30));
+    const statuses = lib.list().map((s) => s.status);
+    const [sa, sb] = await Promise.all([a, b]);
+    return { statuses, log: fake.log.map((l) => l.phase + ':' + l.duration), maxDecoding, ready: [sa.status, sb.status] };
+  });
+  check('queue: both listed as analyzing while waiting', q.statuses.length === 2 && q.statuses.every((s) => s === 'analyzing'), q.statuses);
+  check('queue: analyses run one after the other', q.log.join() === 'start:2,end:2,start:1.5,end:1.5', q.log);
+  check('queue: one decode at a time, both ready', q.maxDecoding === 1 && q.ready.join() === 'ready,ready', q);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 5. undecodable file, too-large file, non-audio file, too long, analyser failure
+  // ---------------------------------------------------------------------------------------------------------------
+  await fresh(page);
+  const bad = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode, db, makeWav } = window.WFL;
+    const lib = new Library({ audio: { decode }, analyze: fakeAnalyze() }); await lib.init();
+    const out = {};
+    const stages = []; lib.on('progress', (p) => stages.push(p));
+    try { await lib.importFile(new File([new Uint8Array(5000).fill(7)], 'garbage.mp3', { type: 'audio/mpeg' })); out.undecodable = 'resolved'; }
+    catch (e) { out.undecodable = e.message; }
+    const s = lib.list()[0];
+    out.status = s && s.status; out.error = s && s.error;
+    out.stored = (await db.get('songs', s.id)).status;
+    out.errorEvent = stages.find((p) => p.stage === 'error');
+    // too large: nothing stored
+    const big = new File([new Uint8Array(10)], 'big.mp3', { type: 'audio/mpeg' });
+    Object.defineProperty(big, 'size', { value: 81 * 1024 * 1024 });
+    const nBefore = (await db.keys('songs')).length;
+    try { await lib.importFile(big); out.big = 'resolved'; } catch (e) { out.big = e.message; }
+    out.bigStored = (await db.keys('songs')).length - nBefore;
+    out.bigListed = lib.list().length;
+    try { await lib.importFile(new File(['hello'], 'notes.txt', { type: 'text/plain' })); out.txt = 'resolved'; } catch (e) { out.txt = e.message; }
+    try { await lib.importFile(new File([new Uint8Array(10)], 'photo.jpg', { type: '' })); out.jpg = 'resolved'; } catch (e) { out.jpg = e.message; }
+    // longer than 12 minutes (stub decoder returning a 13-minute buffer)
+    const lib2 = new Library({ audio: { decode: async () => new AudioBuffer({ length: 8000 * 60 * 13, sampleRate: 8000 }) }, analyze: fakeAnalyze() });
+    await lib2.init();
+    try { await lib2.importFile(new File([makeWav({ seconds: 1 })], 'long.wav', { type: 'audio/wav' })); out.long = 'resolved'; } catch (e) { out.long = e.message; }
+    out.longStatus = lib2.list().find((x) => x.title === 'long').status;
+    // analyser that throws
+    const lib3 = new Library({ audio: { decode }, analyze: fakeAnalyze({ fail: true }) }); await lib3.init();
+    try { await lib3.importFile(new File([makeWav({ seconds: 1 })], 'fails.wav', { type: 'audio/wav' })); out.anFail = 'resolved'; } catch (e) { out.anFail = e.message; }
+    out.anFailStatus = lib3.list().find((x) => x.title === 'fails').status;
+    return out;
+  });
+  check('undecodable: rejects with the decoder message', bad.undecodable === 'この形式の音声は再生できません', bad.undecodable);
+  check('undecodable: status error (memory and db), error progress event', bad.status === 'error' && bad.error === bad.undecodable && bad.stored === 'error'
+    && bad.errorEvent && bad.errorEvent.message === bad.undecodable, bad);
+  check('too large: rejects before storing anything', bad.big === 'ファイルが大きすぎます（80 MB まで）' && bad.bigStored === 0 && bad.bigListed === 1, bad);
+  check('non-audio type / extension rejected', bad.txt === '音声ファイルではないようです' && bad.jpg === '音声ファイルではないようです', [bad.txt, bad.jpg]);
+  check('longer than 12 min: error status and rejects', bad.long === '12 分より長い曲は取りこめません' && bad.longStatus === 'error', bad);
+  check('analyser failure: error status and rejects', /^曲の解析に失敗しました/.test(bad.anFail) && bad.anFailStatus === 'error', bad);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 6. saveResult: best per difficulty, newBest, failed runs not stored
+  // ---------------------------------------------------------------------------------------------------------------
+  await fresh(page);
+  const sr = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode, makeWav, db } = window.WFL;
+    const lib = new Library({ audio: { decode }, analyze: fakeAnalyze() }); await lib.init();
+    const s = await lib.importFile(new File([makeWav({ seconds: 1 })], 's.wav', { type: 'audio/wav' }));
+    const R = (score, difficulty, failed = false) => ({ score, maxScore: 1000, percent: score / 1000, rank: 'A', failed, fullCombo: score > 900, maxCombo: 42,
+      counts: {}, beads: 0, beadsTotal: 0, notesTotal: 10, timing: {}, difficulty, loadout: { left: 'shield', right: 'blade' } });
+    const out = [];
+    out.push(await lib.saveResult(s.id, R(500, 'normal')));
+    out.push(await lib.saveResult(s.id, R(400, 'normal')));
+    out.push(await lib.saveResult(s.id, R(950, 'normal', true)));
+    out.push(await lib.saveResult(s.id, R(950, 'normal')));
+    out.push(await lib.saveResult(s.id, R(950, 'normal')));
+    out.push(await lib.saveResult(s.id, R(100, 'expert', true)));
+    out.push(await lib.saveResult(s.id, R(100, 'expert')));
+    const stored = await db.get('scores', s.id + '|normal');
+    const storedExpert = await db.get('scores', s.id + '|expert');
+    const lib2 = new Library({ audio: { decode }, analyze: fakeAnalyze() }); await lib2.init();
+    return { out: out.map((o) => [o.newBest, o.best && o.best.score]), stored, storedExpert, best: lib.get(s.id).best, best2: lib2.get(s.id).best };
+  });
+  check('saveResult: newBest sequence', JSON.stringify(sr.out) === JSON.stringify([[true, 500], [false, 500], [false, 500], [true, 950], [false, 950], [false, null], [true, 100]]), sr.out);
+  check('saveResult: SongBest stored', sr.stored.score === 950 && sr.stored.loadout === 'shield+blade' && sr.stored.fullCombo === true && sr.stored.maxCombo === 42
+    && sr.stored.rank === 'A' && typeof sr.stored.date === 'number' && sr.storedExpert.score === 100, sr.stored);
+  check('saveResult: song.best updated and loaded on init', sr.best.normal.score === 950 && sr.best.expert.score === 100 && sr.best2.normal.score === 950 && sr.best2.expert.score === 100, sr.best2);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 7. background re-analysis: interrupted ('analyzing' in the db), version 0, missing analysis; no unhandled rejections
+  // ---------------------------------------------------------------------------------------------------------------
+  await fresh(page);
+  const bg = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode, makeWav, db } = window.WFL;
+    const meta = (id, status, addedAt) => ({ id, title: id, artist: '', source: 'user', duration: 0, bpm: 0, hue: 10, status, addedAt });
+    await db.put('songs', meta('u-interrupted-aaaa', 'analyzing', 1000));
+    await db.put('audio', makeWav({ seconds: 1 }), 'u-interrupted-aaaa');
+    await db.put('songs', { ...meta('u-old-bbbb', 'ready', 2000), bpm: 99 });
+    await db.put('audio', makeWav({ seconds: 1.25 }), 'u-old-bbbb');
+    await db.put('analysis', { version: 0, beats: [], bpm: 99 }, 'u-old-bbbb');
+    await db.put('songs', meta('u-noaudio-cccc', 'analyzing', 3000)); // no Blob → becomes 'error', no unhandled rejection
+    await db.put('songs', { ...meta('u-fine-dddd', 'ready', 500), bpm: 128 });
+    await db.put('analysis', { version: 1, beats: [0], bpm: 128 }, 'u-fine-dddd');
+    await db.put('audio', makeWav({ seconds: 0.5 }), 'u-fine-dddd');
+    const fake = fakeAnalyze();
+    const lib = new Library({ audio: { decode }, analyze: fake });
+    await lib.init();
+    const atInit = lib.list().map((s) => s.id + ':' + s.status);
+    for (let i = 0; i < 100 && lib.list().some((s) => s.status === 'analyzing'); i++) await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 50));
+    const after = Object.fromEntries(lib.list().map((s) => [s.id, { status: s.status, bpm: s.bpm, error: s.error }]));
+    return { atInit, after, analysed: fake.log.filter((l) => l.phase === 'start').map((l) => l.duration), newVersion: (await db.get('analysis', 'u-old-bbbb')).version,
+      stored: (await db.get('songs', 'u-interrupted-aaaa')).status, unhandled: window.__unhandled.slice() };
+  });
+  check('background: order newest first at init', bg.atInit.map((s) => s.split(':')[0]).join() === 'u-noaudio-cccc,u-old-bbbb,u-interrupted-aaaa,u-fine-dddd', bg.atInit);
+  check('background: interrupted song re-analysed → ready', bg.after['u-interrupted-aaaa'].status === 'ready' && bg.after['u-interrupted-aaaa'].bpm === 123.5 && bg.stored === 'ready', bg.after);
+  check('background: version-0 analysis redone', bg.after['u-old-bbbb'].status === 'ready' && bg.after['u-old-bbbb'].bpm === 123.5 && bg.newVersion === 1, bg);
+  check('background: current song untouched', bg.after['u-fine-dddd'].status === 'ready' && bg.after['u-fine-dddd'].bpm === 128 && bg.analysed.length === 2, bg);
+  check('background: missing audio → error status, no unhandled rejection', bg.after['u-noaudio-cccc'].status === 'error' && bg.unhandled.length === 0, bg);
+
+  // reanalyze() on demand; built-in-only operations rejected later
+  const re = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode } = window.WFL;
+    const fake = fakeAnalyze({ bpm: 90 });
+    const lib = new Library({ audio: { decode }, analyze: fake }); await lib.init();
+    const stages = []; lib.on('progress', (p) => stages.push(p.stage));
+    await lib.reanalyze('u-fine-dddd');
+    return { bpm: lib.get('u-fine-dddd').bpm, stages: [...new Set(stages)] };
+  });
+  check('reanalyze: runs the pipeline from the stored Blob', re.bpm === 90 && re.stages.join() === 'decoding,analyzing,done', re);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 8. offline: uploads still list, play and load their analysis with the network off
+  // ---------------------------------------------------------------------------------------------------------------
+  await page.context().setOffline(true);
+  const off = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode } = window.WFL;
+    const lib = new Library({ audio: { decode }, analyze: fakeAnalyze() }); await lib.init();
+    const data = await lib.getAudioData('u-fine-dddd'); const a = await lib.getAnalysis('u-fine-dddd');
+    return { n: lib.list().length, bytes: data.byteLength, bpm: a.bpm };
+  });
+  await page.context().setOffline(false);
+  check('offline: uploads work without network', off.n === 4 && off.bytes > 1000 && off.bpm === 90, off);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 9. built-in songs: missing / broken index.json, a fake index via routes, and the real songs/ when present
+  // ---------------------------------------------------------------------------------------------------------------
+  const builtinsOnce = () => page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode } = window.WFL;
+    const lib = new Library({ audio: { decode }, analyze: fakeAnalyze() });
+    try { await lib.init(); } catch (e) { return { threw: e.message }; }
+    return { builtins: lib.list().filter((s) => s.source === 'builtin').length };
+  });
+  check('builtin: missing index.json → none, no throw', (await builtinsOnce()).builtins === 0);
+  await page.unroute('**/songs/index.json');
+  await page.route('**/songs/index.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[{"id": "wf-x", oops' }));
+  check('builtin: broken index.json → none, no throw', (await builtinsOnce()).builtins === 0);
+  await page.unroute('**/songs/index.json');
+
+  const wavBytes = await page.evaluate(async () => Array.from(new Uint8Array(await window.WFL.makeWav({ seconds: 1 }).arrayBuffer())));
+  const fakeIndex = [
+    { id: 'wf-alpha', title: 'アルファ', artist: 'WAVEFORGE', genre: 'テスト', file: 'alpha.ogg', analysis: 'alpha.analysis.json', duration: 101, bpm: 128, env: 'aurora', hue: 200 },
+    { id: 'wf-beta', title: 'ベータ', artist: 'WAVEFORGE', genre: 'テスト', file: 'beta.ogg', analysis: 'beta.analysis.json', duration: 120, bpm: 96, env: 'abyss', hue: 30 },
+  ];
+  let analysisFetches = 0;
+  await page.route('**/songs/**', (r) => {
+    const u = r.request().url();
+    if (u.endsWith('/songs/index.json')) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fakeIndex) });
+    if (u.endsWith('/songs/alpha.ogg')) return r.fulfill({ status: 200, contentType: 'audio/wav', body: Buffer.from(wavBytes) });
+    if (u.endsWith('/songs/alpha.analysis.json')) { analysisFetches++; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 1, bpm: 128, beats: [0, 0.47] }) }); }
+    return r.fulfill({ status: 404, body: 'nf' });
+  });
+  await fresh(page);
+  const bi = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode, makeWav } = window.WFL;
+    const lib = new Library({ audio: { decode }, analyze: fakeAnalyze() }); await lib.init();
+    await lib.importFile(new File([makeWav({ seconds: 1 })], 'mine.wav', { type: 'audio/wav' }));
+    const list = lib.list().map((s) => ({ id: s.id, source: s.source, status: s.status, addedAt: s.addedAt, env: s.env, hue: s.hue, bpm: s.bpm, genre: s.genre }));
+    const data = await lib.getAudioData('wf-alpha');
+    const url = await lib.getAudioUrl('wf-alpha');
+    const a1 = await lib.getAnalysis('wf-alpha'); const a2 = await lib.getAnalysis('wf-alpha');
+    const errs = {};
+    try { await lib.getAudioData('wf-beta'); } catch (e) { errs.audio = e.message; }
+    try { await lib.getAnalysis('wf-beta'); } catch (e) { errs.analysis = e.message; }
+    try { await lib.remove('wf-alpha'); } catch (e) { errs.remove = e.message; }
+    try { await lib.rename('wf-alpha', { title: 'x' }); } catch (e) { errs.rename = e.message; }
+    const saved = await lib.saveResult('wf-alpha', { score: 10, percent: 0.1, rank: 'D', failed: false, fullCombo: false, maxCombo: 1, difficulty: 'easy', loadout: { left: 'blade', right: 'blade' } });
+    const lib2 = new Library({ audio: { decode }, analyze: fakeAnalyze() }); await lib2.init();
+    return { list, bytes: data.byteLength, url, cached: a1 === a2, bpm: a1.bpm, errs, saved: saved.newBest, best2: lib2.get('wf-alpha').best.easy?.score };
+  });
+  check('builtin: listed first in index order with their meta', bi.list.length === 3 && bi.list[0].id === 'wf-alpha' && bi.list[1].id === 'wf-beta' && bi.list[2].source === 'user'
+    && bi.list[0].status === 'ready' && bi.list[0].addedAt === 0 && bi.list[1].addedAt === 1 && bi.list[0].env === 'aurora' && bi.list[0].hue === 200
+    && bi.list[0].bpm === 128 && bi.list[0].genre === 'テスト' && bi.list[0].source === 'builtin', bi.list);
+  check('builtin: audio data and URL', bi.bytes === wavBytes.length && bi.url === `${base}/songs/alpha.ogg`, bi);
+  check('builtin: analysis fetched once and cached', bi.cached && bi.bpm === 128 && analysisFetches === 1, { analysisFetches });
+  check('builtin: missing files → Japanese errors', bi.errs.audio === '曲の音声を読みこめませんでした' && bi.errs.analysis === '曲の解析データを読みこめませんでした', bi.errs);
+  check('builtin: cannot be removed / renamed', bi.errs.remove === '付属の曲は削除できません' && bi.errs.rename === '付属の曲は変更できません', bi.errs);
+  check('builtin: scores saved and reloaded', bi.saved === true && bi.best2 === 10, bi);
+  await page.unroute('**/songs/**');
+
+  const realIndex = path.join(ROOT, 'songs', 'index.json');
+  if (fs.existsSync(realIndex)) {
+    const idx = JSON.parse(fs.readFileSync(realIndex, 'utf8'));
+    const real = await page.evaluate(async () => {
+      const { Library, fakeAnalyze, decode } = window.WFL;
+      const lib = new Library({ audio: { decode }, analyze: fakeAnalyze() }); await lib.init();
+      const out = [];
+      for (const s of lib.list().filter((x) => x.source === 'builtin')) {
+        const r = { id: s.id, title: s.title };
+        try { r.bytes = (await lib.getAudioData(s.id)).byteLength; } catch (e) { r.audioErr = e.message; }
+        try { const a = await lib.getAnalysis(s.id); r.beats = a.beats.length; r.version = a.version; } catch (e) { r.analysisErr = e.message; }
+        out.push(r);
+      }
+      return out;
+    });
+    check(`real songs/index.json: ${idx.length} built-in songs listed`, real.length === idx.length, real);
+    for (const r of real) check(`real song ${r.id}: audio and analysis load`, r.bytes > 10000 && r.beats > 10, r);
+  } else {
+    console.log('skip real songs/index.json (not present yet)');
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 10. db unavailable → built-in songs only, uploads rejected with the db message, scores in memory
+  // ---------------------------------------------------------------------------------------------------------------
+  const un = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode, makeWav } = window.WFL;
+    const err = () => { const e = new Error('このブラウザでは曲を保存できません'); e.code = 'unavailable'; return Promise.reject(e); };
+    const deadDb = { get: err, put: err, delete: err, getAll: err, keys: err, clear: err };
+    const lib = new Library({ audio: { decode }, analyze: fakeAnalyze(), db: deadDb, readTags: () => ({}) });
+    let initErr = null; try { await lib.init(); } catch (e) { initErr = e.message; }
+    let imp = null; try { await lib.importFile(new File([makeWav({ seconds: 1 })], 'x.wav', { type: 'audio/wav' })); } catch (e) { imp = e.message; }
+    return { initErr, imp, n: lib.list().length };
+  });
+  check('db unavailable: init ok, uploads rejected with the db message', un.initErr === null && un.imp === 'このブラウザでは曲を保存できません' && un.n === 0, un);
+
+  // quota error while saving → song removed again, rejects with the db message
+  await fresh(page);
+  const qu = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode, makeWav, db } = window.WFL;
+    const quotaDb = { ...db, put: (store, v, k) => {
+      if (store === 'audio') { const e = new Error('保存する場所がいっぱいです。使わない曲を削除してください'); e.code = 'quota'; return Promise.reject(e); }
+      return db.put(store, v, k);
+    } };
+    const lib = new Library({ audio: { decode }, analyze: fakeAnalyze(), db: quotaDb });
+    await lib.init();
+    let msg = null; try { await lib.importFile(new File([makeWav({ seconds: 1 })], 'q.wav', { type: 'audio/wav' })); } catch (e) { msg = e.message; }
+    return { msg, listed: lib.list().length, stored: (await db.keys('songs')).length };
+  });
+  check('quota: song removed again, rejects with the db message', qu.msg === '保存する場所がいっぱいです。使わない曲を削除してください' && qu.listed === 0 && qu.stored === 0, qu);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 11. the real analyser (js/analysis/client.js) on a short synthesised drum loop, when it exists
+  // ---------------------------------------------------------------------------------------------------------------
+  if (fs.existsSync(path.join(ROOT, 'js/analysis/client.js'))) {
+    await fresh(page);
+    const ra = await page.evaluate(async () => {
+      const { Library, decode, makeWav } = window.WFL;
+      const lib = new Library({ audio: { decode } });
+      await lib.init();
+      const t = performance.now();
+      try {
+        const s = await lib.importFile(new File([makeWav({ seconds: 12, sampleRate: 44100, channels: 2, bpm: 120, drums: true })], 'drums.wav', { type: 'audio/wav' }));
+        const a = await lib.getAnalysis(s.id);
+        return { ms: Math.round(performance.now() - t), bpm: s.bpm, status: s.status, info: s.info, version: a.version, beats: a.beats.length, libVersion: lib.analysisVersion };
+      } catch (e) { return { error: e.message, ms: Math.round(performance.now() - t) }; }
+    });
+    console.log('info real analyser: ' + JSON.stringify(ra));
+    check('real analyser: imports a 12 s drum loop', !ra.error && ra.status === 'ready' && ra.beats > 0, ra);
+  } else {
+    console.log('skip real analyser (js/analysis/client.js not present yet)');
+    await fresh(page);
+    const na = await page.evaluate(async () => {
+      const { Library, decode, makeWav } = window.WFL;
+      const lib = new Library({ audio: { decode } }); await lib.init();
+      try { await lib.importFile(new File([makeWav({ seconds: 1 })], 'n.wav', { type: 'audio/wav' })); return { msg: 'resolved' }; }
+      catch (e) { return { msg: e.message, status: lib.list()[0].status, version: lib.analysisVersion }; }
+    });
+    check('no analyser module: error status, readable message, version fallback 1', na.msg === '解析プログラムを読みこめませんでした' && na.status === 'error' && na.version === 1, na);
+  }
+
+  const bad2 = unexpected(errors);
+  check('no unexpected console errors', bad2.length === 0, bad2);
+  check('no unhandled rejections', (await page.evaluate(() => window.__unhandled.length)) === 0);
+  await page.evaluate(() => window.WFL.deleteDatabase());
+} catch (e) {
+  failed++;
+  console.log('FAIL exception: ' + (e && e.stack || e));
+} finally {
+  await browser.close();
+  srv.close();
+}
+console.log(`${failed ? 'FAILED' : 'passed'} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+process.exit(failed ? 1 : 0);

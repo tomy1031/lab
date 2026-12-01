@@ -8,17 +8,25 @@
 //   sfx voice → gain → (StereoPanner) → sfxGain (settings.sfxVolume²) ──────┘
 //
 // The clock (the important part)
-//   raw(T)   = from + (T − startCtx)                       position of the song inside the graph at context time T
-//   songTime = raw(Ĉ(now)) − latency − settings.audioOffsetMs / 1000
-//   Ĉ(now)   = a smoothed estimate of ctx.currentTime at performance.now() (ContextClock below): ctx.currentTime
-//              moves in bursts of one or several render quanta (≈ 10 ms bursts in desktop Chromium, larger on
-//              Android); Ĉ extrapolates with performance.now() and slews gently towards the mean of that
-//              staircase, so it is smooth and has no steps.
-//   latency  = output latency (ctx.outputLatency if finite > 0, else ctx.baseLatency, else 0; re-read every
-//              second, changes are slewed at ≤ 10 % of real time so songTime never runs backwards)
-//              + the internal graph delay (the limiter's look-ahead, measured once with an OfflineAudioContext).
-//   While playing, songTime is also forced to be monotonic (it never decreases; a re-anchor on play / resume /
-//   seek / offset change resets that guard).
+//   The source is started so that the song position `from` enters the graph at context time `startCtx`.
+//   A sample that enters the graph at context time T reaches the speakers when the HEARD context clock H equals
+//   T + graphDelay (graphDelay = the limiter's look-ahead, measured once with an OfflineAudioContext, 6 ms in
+//   Chromium). So:
+//     songTime = from + (Ĥ(now) − startCtx) − graphDelay − settings.audioOffsetMs / 1000
+//   Ĥ(now) = a smoothed estimate (ContextClock below) of the context time being heard at performance.now():
+//     • observation, preferred: ctx.getOutputTimestamp() → contextTime + (now − performanceTime) / 1000. That pair
+//       is by definition the sample the output device plays at that instant, i.e. ctx.currentTime minus the
+//       real output latency (Bluetooth included) — measured ≈ 0.05 ms rms noise in Chromium.
+//     • fallback (no / stale / zero timestamp, e.g. before the first render callback, other browsers):
+//       ctx.currentTime − L, where L = the running mean of (currentTime − timestamp clock) once timestamps have
+//       been seen, else ctx.outputLatency when finite > 0, else ctx.baseLatency, else 0 (re-read every second).
+//     ctx.currentTime itself moves in bursts (≈ 10 ms in desktop Chromium, larger on Android), so it is never
+//     used raw: the loop extrapolates with performance.now() and slews gently towards the observations.
+//   `latency` (getter) = L + graphDelay, so songTime ≡ from + (Ĉ(now) − startCtx) − latency − offset with Ĉ the
+//   smoothed currentTime: the formula of the contract.
+//   Output guard while playing: each value is kept within ±10 % of real-time speed of the previous one (gaps
+//   ≤ 0.1 s are slewed away; larger backward gaps freeze the clock until caught up, larger forward gaps snap),
+//   so songTime never runs backwards and has no visible steps. play / resume / an offset change re-anchor at once.
 import { Emitter } from '../core/events.js';
 
 /** The message shown to the player when a file cannot be decoded. */
@@ -28,7 +36,8 @@ const MAX_VOICES = 24;
 const LIMITER = { threshold: -4, knee: 4, ratio: 12, attack: 0.002, release: 0.15 };
 const DEFAULT_GRAPH_DELAY = 0.006;          // Chromium / Firefox DynamicsCompressor look-ahead
 const LATENCY_REREAD_MS = 1000;
-const LATENCY_SLEW = 0.1;                   // latency changes are applied at ≤ 10 % of real time
+const SLEW = 0.1;                           // the output may run at 0.9…1.1 × real time to absorb small gaps
+const SLEW_MAX_GAP = 0.1;                   // larger gaps: freeze (behind) or snap (ahead)
 const PREVIEW_FADE_IN = 0.4, PREVIEW_FADE_OUT = 0.25, PREVIEW_SWITCH = 0.15, PREVIEW_LOOP_FADE = 0.3;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -119,8 +128,11 @@ export class AudioEngine extends Emitter {
     // clock
     this._clock = new ContextClock();
     this._estP = -1; this._est = 0;
-    this._lastOut = -Infinity;
-    this._outLatTarget = this._readOutputLatency(); this._outLat = this._outLatTarget; this._latReadAt = 0;
+    this._lastOut = -Infinity; this._lastOutP = 0;
+    this._outLat = this._readOutputLatency(); this._latReadAt = 0;
+    this._tsSeen = false;
+    /** Which observation fed the clock last: 'timestamp' | 'currentTime' (debug / tests). */
+    this.clockSource = 'currentTime';
     this._graphDelay = DEFAULT_GRAPH_DELAY;
     this._offset = 0;
     // sfx
@@ -218,16 +230,19 @@ export class AudioEngine extends Emitter {
   /** Pause: the sound stops, songTime freezes at its current value. */
   pause() {
     if (this._mode !== 'playing') return;
+    // the source restarts (on resume) at the position HEARD now; the ~latency of audio already queued to the
+    // device when the source stops is heard again after the resume — inaudible, and the clock stays continuous
     const s = this.songTime;
-    this._pausedRaw = s + this.latency + this._offset;
+    this._pausedRaw = s + this._offset;          // the song position heard now
     this._killSource();
     this._mode = 'paused';
   }
 
   /**
-   * Continue after pause(). The sound restarts at the paused position at context time now + delay. During the delay
-   * songTime = (paused value) − (remaining delay) — like the count-in of play() — and it reaches the paused value
-   * exactly when the sound restarts, then runs on continuously.
+   * Continue after pause(). The source restarts at the paused (heard) position at context time now + delay. Like the
+   * count-in of play(): songTime = (paused value) − (time until the restart is heard), i.e. it drops to
+   * paused − delay − latency when resume() is called, rises at real-time speed, reaches the paused value exactly
+   * when the restarted sound reaches the ears and runs on continuously.
    * @param {{ delay?: number }} [opts]
    */
   resume({ delay = 0 } = {}) {
@@ -244,17 +259,37 @@ export class AudioEngine extends Emitter {
   }
 
   /**
-   * Seconds of the song that the player hears now (see the file header). Stopped: 0. Count-in: from − remaining
-   * − latency − offset, rising at real-time speed. Paused: constant. After the end: keeps running past duration.
+   * Seconds of the song that the player hears now (see the file header). Stopped: 0. Count-in: from − (time until
+   * the first sample is heard) − offset, i.e. it starts at from − delay − latency − offset and rises at real-time
+   * speed. Paused: constant. After the end: keeps running past duration (never clamps; the caller ends the run).
    */
   get songTime() {
     if (this._mode === 'stopped') return 0;
-    if (this._mode === 'paused') return this._pausedRaw - this.latency - this._offset;
-    const est = this._tick();
-    let t = this._from + (est - this._startCtx) - this.latency - this._offset;
-    if (t < this._lastOut) t = this._lastOut;
-    this._lastOut = t;
+    if (this._mode === 'paused') return this._pausedRaw - this._offset;
+    const now = performance.now();
+    if (now === this._lastOutP && this._lastOut > -Infinity) return this._lastOut;
+    const heard = this._tick();
+    let t = this._from + (heard - this._startCtx) - this._graphDelay - this._offset;
+    const last = this._lastOut;
+    if (last > -Infinity) {
+      if (this.ctx.state !== 'running') t = last;               // the browser holds the audio: hold the clock
+      else {
+        const dt = (now - this._lastOutP) / 1000;
+        const lo = last + (1 - SLEW) * dt, hi = last + (1 + SLEW) * dt;
+        if (t < lo) t = lo - t > SLEW_MAX_GAP ? last : lo;
+        else if (t > hi && t - hi <= SLEW_MAX_GAP) t = hi;
+      }
+    }
+    this._lastOut = t; this._lastOutP = now;
     return t;
+  }
+
+  /**
+   * songTime as a function of a context time (for tests / tools): the song position that is heard when the HEARD
+   * context clock reads `heardCtxTime` (no smoothing, no guard). Not meaningful while stopped or paused.
+   */
+  songTimeAtHeardContextTime(heardCtxTime) {
+    return this._from + (heardCtxTime - this._startCtx) - this._graphDelay - this._offset;
   }
 
   /** Internal: start the source so that raw position `raw` plays at context time `at`. */
@@ -290,21 +325,40 @@ export class AudioEngine extends Emitter {
     try { s.disconnect(); } catch { /* ignore */ }
   }
 
-  /** Advance the context clock estimate (once per performance.now() value) and the latency slew. */
+  /** Advance the heard-clock estimate Ĥ (once per performance.now() value). Returns Ĥ(now). */
   _tick(force = false) {
     const now = performance.now();
     if (!force && now === this._estP) return this._est;
     const dt = this._estP < 0 ? 0 : (now - this._estP) / 1000;
     this._estP = now;
-    this._est = this._clock.update(this.ctx.currentTime, now, this.ctx.state === 'running');
-    if (now - this._latReadAt > LATENCY_REREAD_MS) { this._latReadAt = now; this._outLatTarget = this._readOutputLatency(); }
-    const d = this._outLatTarget - this._outLat;
-    if (d !== 0) {
-      if (this._mode !== 'playing') this._outLat = this._outLatTarget;
-      else { const m = LATENCY_SLEW * dt; this._outLat += clamp(d, -m, m); }
+    const ctx = this.ctx, ct = ctx.currentTime, running = ctx.state === 'running';
+    let obs = NaN;
+    if (running && ctx.getOutputTimestamp) {
+      const ts = ctx.getOutputTimestamp();
+      const age = now - ts.performanceTime;
+      if (ts.contextTime > 0 && ts.performanceTime > 0 && age > -5 && age < 100) {
+        const h = ts.contextTime + age / 1000;
+        const l = ct - h;
+        if (l > -0.005 && l < 0.6) {
+          obs = h;
+          // L follows the mean of (staircase − heard clock); first sample sets it
+          this._outLat = this._tsSeen ? this._outLat + (l - this._outLat) * (1 - Math.exp(-dt / 1.0)) : l;
+          this._tsSeen = true;
+        }
+      }
     }
+    if (obs === obs) this.clockSource = 'timestamp';
+    else {
+      if (!this._tsSeen && now - this._latReadAt > LATENCY_REREAD_MS) { this._latReadAt = now; this._outLat = this._readOutputLatency(); }
+      obs = ct - this._outLat;
+      this.clockSource = 'currentTime';
+    }
+    this._est = this._clock.update(obs, now, running);
     return this._est;
   }
+
+  /** Smoothed estimate of ctx.currentTime now (Ĥ + L) — for tests / debug. */
+  get contextTimeEstimate() { return this._tick() + this._outLat; }
 
   _readOutputLatency() {
     const c = this.ctx;
@@ -331,7 +385,6 @@ export class AudioEngine extends Emitter {
   }
 
   _setGraphDelay(d) {
-    if (this._mode === 'paused') this._pausedRaw += d - this._graphDelay;   // keep the paused value constant
     this._graphDelay = d;
     this._lastOut = -Infinity;
   }

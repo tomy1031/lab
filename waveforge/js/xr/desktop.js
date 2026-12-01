@@ -124,7 +124,11 @@ export class DesktopControls {
     _m.lookAt(_off, _tgt, _up);              // Matrix4.lookAt: −Z of the result points from eye to target
     h.aim.quaternion.setFromRotationMatrix(_m);
     // grip on the aim ray, gripDistance from the eye
-    const along = Math.max(0.05, this.gripDistance - _off.distanceTo(cam.position));
+    // solve |off + dir·t − eye| = gripDistance for t (the point of the ray at that distance from the eye)
+    _tgt.copy(_off).sub(cam.position);
+    const k = _tgt.dot(_dir);
+    const disc = k * k - (_tgt.lengthSq() - this.gripDistance * this.gripDistance);
+    const along = Math.max(0.02, disc > 0 ? -k + Math.sqrt(disc) : 0.05);
     h.grip.position.copy(_off).addScaledVector(_dir, along);
     h.grip.quaternion.copy(h.aim.quaternion);
     h.connected = true;

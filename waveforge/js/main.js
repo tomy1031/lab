@@ -115,15 +115,20 @@ function applyPalette(p) {
 /** Replace the world (one at a time; the old one is freed first to keep memory low on the headset). */
 function switchEnv(id) {
   envBusy = envBusy.then(async () => {
-    if (env && env.id === id) return;
+    if (env && env.id === id) { showWorld(); return; }
     if (env) { rig.scene.remove(env.group); try { env.dispose(); } catch (e) { report('env.dispose', e); } env = null; }
     try {
       env = await createEnvironment(id, { renderer: rig.renderer, quality, palette: paletteFor(id) });
-      env.group.visible = rig.mode !== 'ar';
+      showWorld();
       rig.scene.add(env.group);
     } catch (e) { report(`world ${id}`, e); }
   });
   return envBusy;
+}
+
+/** In passthrough (MR) the room is the world: ours stays hidden. */
+function showWorld() {
+  if (env) env.group.visible = rig.mode !== 'ar';
 }
 
 function setLoadout(loadout) {
@@ -484,6 +489,7 @@ dom.on('enter', ({ mode }) => enter(mode));
 rig.on('enter', ({ mode }) => {
   dom.setVisible(false);
   autoplay = mode === 'desktop' || query.has('autoplay');
+  showWorld();
   toLobby();
 });
 rig.on('exit', () => toTitle());

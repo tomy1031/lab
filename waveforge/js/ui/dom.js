@@ -179,6 +179,8 @@ export class DomUI extends Emitter {
     if (vr) vr.disabled = !this._support.vr;
     if (sub) sub.textContent = this._support.vr ? 'ヘッドセットで' : '使えません';
     if (ar) { ar.hidden = !this._support.ar; ar.disabled = !this._support.ar; }
+    const pc = this._$('btn-pc');
+    if (pc) { pc.classList.toggle('btn-primary', !this._support.vr); pc.classList.toggle('btn-ghost', this._support.vr); }
     if (note) {
       note.textContent = this._support.vr ? '' : 'このブラウザは VR に対応していません。Meta Quest のブラウザで開いてください（PC では『PC で試す』）';
       note.classList.toggle('warn', !this._support.vr);
@@ -279,7 +281,8 @@ export class DomUI extends Emitter {
   _card(s) {
     const mode = this._mode.get(s.id) || '';
     const user = s.source !== 'builtin';
-    const busy = s.status === 'analyzing';
+    const live = this._progress.get(s.id);
+    const busy = s.status === 'analyzing' || (!!live && live.stage !== 'error' && s.status !== 'error');
     const err = s.status === 'error';
     const card = el('article', {
       class: `song${busy ? ' busy' : ''}${err ? ' error' : ''}${this._previewId === s.id ? ' playing' : ''}`,
