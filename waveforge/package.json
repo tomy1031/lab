@@ -1,0 +1,15 @@
+{
+  "name": "waveforge",
+  "private": true,
+  "type": "module",
+  "description": "WAVEFORGE — a VR rhythm-action game with many weapons (three.js / WebXR, no build step, works offline on Meta Quest 3S)",
+  "scripts": {
+    "serve": "node tools/serve.mjs 8080",
+    "bundle": "node tools/bundle.mjs"
+  },
+  "devDependencies": {
+    "iwer": "2.7.0",
+    "playwright": "1.63.0",
+    "three": "0.186.1"
+  }
+}
