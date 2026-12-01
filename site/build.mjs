@@ -24,6 +24,7 @@
 //   SPINTABLE_REF SPIN TABLE (spin-table/)                      default: HEAD if it has spin-table/, else origin/claude/gallant-cori-y69hp8
 //   STARWANDERER_REF ほしわたり (star-wanderer/)               default: HEAD if it has star-wanderer/, else origin/claude/little-prince-vr-game-6d3c61-97wxou
 //   PROJECTZEN_REF Project ZEN (project-zen/)                   default: HEAD if it has project-zen/, else origin/claude/super-hot-vr-immersion-f5b98c-mplqvh
+//   WAVEFORGE_REF  WAVEFORGE (waveforge/)  default: HEAD if it has waveforge/, else origin/claude/intelligent-maxwell-lwvwnn
 // The site pages themselves (site/*.html, site/img) are taken from the working tree.
 // SKIP_AIC=1 skips the AI COMPANY build (it needs `npm ci`), leaving a page that links to GitHub.
 import { execSync } from 'node:child_process';
@@ -59,6 +60,7 @@ const refs = {
   spintable: process.env.SPINTABLE_REF || 'HEAD',
   starwanderer: process.env.STARWANDERER_REF || 'HEAD',
   projectzen: process.env.PROJECTZEN_REF || 'HEAD',
+  waveforge: process.env.WAVEFORGE_REF || 'HEAD',
 };
 // once the reel's branch is merged and deleted, take it from the films branch it was merged into
 const hasRef = (ref) => { try { sh(`git -C "${root}" rev-parse --verify --quiet "${ref}^{commit}"`); return true; } catch { return false; } };
@@ -79,6 +81,7 @@ if (!process.env.SELFINTRO_REF && !hasDir(refs.selfintro, 'self-intro')) refs.se
 if (!process.env.SPINTABLE_REF && !hasDir(refs.spintable, 'spin-table')) refs.spintable = 'origin/claude/gallant-cori-y69hp8';
 if (!process.env.STARWANDERER_REF && !hasDir(refs.starwanderer, 'star-wanderer')) refs.starwanderer = 'origin/claude/little-prince-vr-game-6d3c61-97wxou';
 if (!process.env.PROJECTZEN_REF && !hasDir(refs.projectzen, 'project-zen')) refs.projectzen = 'origin/claude/super-hot-vr-immersion-f5b98c-mplqvh';
+if (!process.env.WAVEFORGE_REF && !hasDir(refs.waveforge, 'waveforge')) refs.waveforge = 'origin/claude/intelligent-maxwell-lwvwnn';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lab-site-'));
 // extract <dir> of <ref> into a fresh temp folder and return its path
@@ -582,6 +585,29 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
+// 23 WAVEFORGE — a VR rhythm-action game with six weapons and automatic charts for your own songs (three.js + WebXR,
+// no build step). Its own tools/bundle.mjs copies what ships (page, css, ES modules, built-in songs, icons) and fills
+// sw.js with the build id and the file list, so it works with no network once opened.
+{
+  const dest = path.join(out, 'waveforge');
+  try {
+    const src = exportDir(refs.waveforge, 'waveforge');
+    const { bundle } = await import(pathToFileURL(path.join(src, 'tools', 'bundle.mjs')).href);
+    const build = sh(`git -C "${root}" rev-parse "${refs.waveforge}:waveforge"`).slice(0, 12);
+    const r = bundle(src, dest, build);
+    const preview = path.join(src, 'docs', 'preview.jpg');
+    if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'waveforge.jpg'));
+    console.log(`waveforge build ${r.build}: ${r.files} files`);
+  } catch (e) {
+    console.warn(`waveforge not found at ${refs.waveforge}; publishing a link page instead:`, e.message);
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'index.html'),
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>WAVEFORGE</title>' +
+      '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>');
+  }
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 const size = sh(`du -sh "${out}" | cut -f1`, { shell: '/bin/bash' });
-console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} kotei=${refs.kotei} selfintro=${refs.selfintro} khmergt=${refs.khmergt} matrixcosmos=${refs.matrixcosmos} spintable=${refs.spintable} starwanderer=${refs.starwanderer} projectzen=${refs.projectzen}`);
+console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} kotei=${refs.kotei} selfintro=${refs.selfintro} khmergt=${refs.khmergt} matrixcosmos=${refs.matrixcosmos} spintable=${refs.spintable} starwanderer=${refs.starwanderer} projectzen=${refs.projectzen} waveforge=${refs.waveforge}`);

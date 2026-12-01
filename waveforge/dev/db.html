@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>db dev</title></head>
+<body>
+<!-- dev/db.html — exposes js/store/db.js as window.__db (and deleteDatabase as window.__deleteDatabase) for tests/db.mjs. -->
+<pre id="out">db ready</pre>
+<script type="module">
+  import { db, deleteDatabase } from '../js/store/db.js';
+  window.__db = db;
+  window.__deleteDatabase = deleteDatabase;
+  window.__ready = true;
+</script>
+</body></html>

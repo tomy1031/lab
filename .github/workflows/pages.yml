@@ -110,6 +110,15 @@ on:
       - 'project-zen/js/**'
       - 'project-zen/docs/DESIGN.md'
       - 'project-zen/docs/preview.jpg'
+      - 'waveforge/index.html'
+      - 'waveforge/manifest.webmanifest'
+      - 'waveforge/sw.js'
+      - 'waveforge/css/**'
+      - 'waveforge/js/**'
+      - 'waveforge/songs/**'
+      - 'waveforge/img/**'
+      - 'waveforge/docs/preview.jpg'
+      - 'waveforge/tools/bundle.mjs'
       - '.github/workflows/pages.yml'
   schedule:
     - cron: '23 18 * * *' # daily, picks up changes on the other project branches

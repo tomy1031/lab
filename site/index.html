@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>tomy1031 lab</title>
-<meta name="description" content="tomy1031/lab の作品集：3D ゲーム「ハマころ！」、NEXTMAKE のショートフィルム、AI社員の 3D バーチャルオフィス、運動会の Instagram リール、VR 視覚トレーニング「Starlight Lake」、VR リズムフィットネス「STAR WEAVER」、足踏みで旅するオープンワールド VR「WINDWALKER — 蒼風の記憶」、VR 裏拍ボクササイズ「OFFBEAT GROVE」、VR 日本語会話「ことばタウン」、ハンドジェスチャーや VR でも遊べるカートレース「DREAM DRIFT」、リアル VR テニス「RALLY COURT」、5次元を体でわかる VR「ANAKATA」、星から星へ渡る VR の旅「ほしわたり」、時間を肌で聴く VR 組手「Project ZEN」">
+<meta name="description" content="tomy1031/lab の作品集：3D ゲーム「ハマころ！」、NEXTMAKE のショートフィルム、AI社員の 3D バーチャルオフィス、運動会の Instagram リール、VR 視覚トレーニング「Starlight Lake」、VR リズムフィットネス「STAR WEAVER」、足踏みで旅するオープンワールド VR「WINDWALKER — 蒼風の記憶」、VR 裏拍ボクササイズ「OFFBEAT GROVE」、VR 日本語会話「ことばタウン」、ハンドジェスチャーや VR でも遊べるカートレース「DREAM DRIFT」、リアル VR テニス「RALLY COURT」、5次元を体でわかる VR「ANAKATA」、星から星へ渡る VR の旅「ほしわたり」、時間を肌で聴く VR 組手「Project ZEN」、音を鍛えて斬る VR リズムアクション「WAVEFORGE」">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
@@ -572,6 +572,28 @@
             <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/docs/DESIGN.md">設計書</a>：時間制御の式、組手・手の形・物・ステージのすべての数値</li>
             <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/js/time.js"><code>js/time.js</code></a>：頭と手の速さから時間係数を決め、止水（揺れでは時が動かない静止）を保つ</li>
             <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/js/combat/fight.js"><code>js/combat/fight.js</code></a>・<a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/js/enemy/ai.js"><code>js/enemy/ai.js</code></a>：受け・いなし・見切り・打撃・投げの判定と、構えと視線を読む敵</li>
+          </ul>
+        </details>
+      </div>
+    </article>
+    <article class="work" id="waveforge">
+      <a class="shot" href="waveforge/"><img src="img/waveforge.jpg" alt="WAVEFORGE のプレイヤーの視点――光の回廊を、琥珀と青の音晶が手前へ飛んでくる。その先、星雲の中で、両手に鍛えられた 2 本の刃が光っている" width="1280" height="720" loading="lazy"><span class="no">23</span></a>
+      <div class="notes">
+        <div class="tags"><span>VR リズムアクション</span><span>6 つの武器</span><span>曲の取りこみ・自動譜面</span><span>Meta Quest 3S・オフライン</span><span>three.js・WebXR</span></div>
+        <h2>WAVEFORGE — 音を鍛えて斬る</h2>
+        <p class="lead">音楽に合わせて飛んでくる音晶を、光刃・双刃杖・戦槌・拳甲・光銃・光盾の 6 つの武器で、斬る・叩く・打つ・撃つ・受ける。左右の手に別の武器を持てるので、右手で斬りながら左手で受ける、のような組み合わせもできます。左手は暖かい色、右手は冷たい色の音晶で、形が当て方を教えてくれます。</p>
+        <p class="note">付属のオリジナル曲のほか、自分の曲ファイルを取りこむと、端末の中でテンポ・ドラム・歌やメロディを解析して、選んだ武器に合わせた譜面を自動で作ります。曲はどこにも送られません。6 つの世界があり、一度開けばオフラインで遊べます。Meta Quest 3S のブラウザで開いて「VR で始める」。PC のマウスでも試せます。</p>
+        <div class="actions">
+          <a class="btn primary" href="waveforge/">あそぶ</a>
+          <a class="btn" href="https://github.com/tomy1031/lab/tree/HEAD/waveforge">ソースコード</a>
+        </div>
+        <details>
+          <summary>中身</summary>
+          <ul>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/waveforge/docs/DESIGN.md">設計書</a>：モジュールどうしの約束、見た目の方針、武器と判定のすべての数値</li>
+            <li><a href="https://github.com/tomy1031/lab/tree/HEAD/waveforge/js/analysis"><code>js/analysis</code></a>：曲の解析――拍の位置、キック・スネア・ハットの打点、歌やメロディの線、盛り上がりの区間</li>
+            <li><a href="https://github.com/tomy1031/lab/tree/HEAD/waveforge/js/chart"><code>js/chart</code></a>：解析から譜面を作る。武器ごとに動きやすい並びと間隔にする</li>
+            <li><a href="https://github.com/tomy1031/lab/tree/HEAD/waveforge/js/game"><code>js/game</code></a>：武器の動き、当たり判定、採点、完璧に遊ぶボット</li>
           </ul>
         </details>
       </div>

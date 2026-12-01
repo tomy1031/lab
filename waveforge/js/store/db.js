@@ -1,0 +1,136 @@
+// js/store/db.js — a thin promise wrapper over one IndexedDB database 'waveforge' (version 1).
+// Stores: 'songs' (keyPath 'id'), 'audio' / 'analysis' / 'scores' / 'kv' (out-of-line keys).
+// Every operation runs in its own transaction and resolves when the transaction has completed.
+
+const DB_NAME = 'waveforge';
+const DB_VERSION = 1;
+const STORES = ['songs', 'audio', 'analysis', 'scores', 'kv'];
+
+const MSG_QUOTA = '保存する場所がいっぱいです。使わない曲を削除してください';
+const MSG_UNAVAILABLE = 'このブラウザでは曲を保存できません';
+
+/** @type {Promise<IDBDatabase>|null} */
+let opening = null;
+
+function makeError(code, message, cause) {
+  const e = new Error(message);
+  e.code = code;
+  if (cause) e.cause = cause;
+  return e;
+}
+
+/** Turn any failure into a readable Error (quota → Japanese message, code 'quota'). */
+function toError(err) {
+  if (err && err.code && typeof err.code === 'string' && err.message && err.name === 'Error') return err;
+  const name = err && err.name;
+  if (name === 'QuotaExceededError' || (err && err.code === 22 && name !== 'DataError')) return makeError('quota', MSG_QUOTA, err);
+  if (name === 'SecurityError' || name === 'InvalidStateError' && /not allowed|denied/i.test(String(err.message))) {
+    return makeError('unavailable', MSG_UNAVAILABLE, err);
+  }
+  const msg = err && err.message ? err.message : String(err || 'unknown error');
+  return makeError(name || 'error', `保存データの操作に失敗しました（${msg}）`, err);
+}
+
+function openDb() {
+  if (opening) return opening;
+  opening = new Promise((resolve, reject) => {
+    let idb;
+    try { idb = globalThis.indexedDB; } catch (e) { idb = null; }
+    if (!idb) { reject(makeError('unavailable', MSG_UNAVAILABLE)); return; }
+    let req;
+    try { req = idb.open(DB_NAME, DB_VERSION); } catch (e) { reject(makeError('unavailable', MSG_UNAVAILABLE, e)); return; }
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      for (const name of STORES) {
+        if (d.objectStoreNames.contains(name)) continue;
+        if (name === 'songs') d.createObjectStore(name, { keyPath: 'id' });
+        else d.createObjectStore(name);
+      }
+    };
+    req.onblocked = () => { /* another tab holds an old connection; wait */ };
+    req.onerror = () => { req.error && req.error.name === 'QuotaExceededError' ? reject(toError(req.error)) : reject(makeError('unavailable', MSG_UNAVAILABLE, req.error)); };
+    req.onsuccess = () => {
+      const d = req.result;
+      const forget = () => { if (opening === p) opening = null; };
+      d.onversionchange = () => { try { d.close(); } catch (e) { /* ignore */ } forget(); };
+      d.onclose = forget;
+      resolve(d);
+    };
+  });
+  const p = opening;
+  p.catch(() => { if (opening === p) opening = null; });
+  return p;
+}
+
+/**
+ * Run fn(store) in a fresh transaction; resolve with fn's result (a request's result) once the transaction completed.
+ * @param {string} storeName @param {'readonly'|'readwrite'} mode @param {(s: IDBObjectStore) => (IDBRequest|null)} fn
+ */
+async function run(storeName, mode, fn) {
+  let d = await openDb();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await new Promise((resolve, reject) => {
+        let tx;
+        try { tx = d.transaction(storeName, mode); } catch (e) {
+          if (e && e.name === 'InvalidStateError' && attempt === 0) { reject({ retry: true }); return; }
+          reject(toError(e)); return;
+        }
+        let req = null;
+        tx.oncomplete = () => resolve(req ? req.result : undefined);
+        tx.onerror = (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); reject(toError(tx.error || (req && req.error))); };
+        tx.onabort = () => reject(toError(tx.error || (req && req.error) || { name: 'AbortError', message: 'transaction aborted' }));
+        try { req = fn(tx.objectStore(storeName)); } catch (e) { try { tx.abort(); } catch (e2) { /* ignore */ } reject(toError(e)); }
+      });
+    } catch (e) {
+      if (e && e.retry) { opening = null; d = await openDb(); continue; } // connection was closed: reopen once
+      throw e;
+    }
+  }
+}
+
+export const db = {
+  /** Value stored under key, or undefined. */
+  get(store, key) { return run(store, 'readonly', (s) => s.get(key)); },
+  /** Store a value. For the keyPath store 'songs' the key is omitted. */
+  async put(store, value, key) {
+    await run(store, 'readwrite', (s) => (key === undefined ? s.put(value) : s.put(value, key)));
+  },
+  /** Remove one key (no error if absent). */
+  async delete(store, key) { await run(store, 'readwrite', (s) => s.delete(key)); },
+  /** Every value of a store. */
+  getAll(store) { return run(store, 'readonly', (s) => s.getAll()); },
+  /** Every key of a store. */
+  keys(store) { return run(store, 'readonly', (s) => s.getAllKeys()); },
+  /** Remove everything from a store. */
+  async clear(store) { await run(store, 'readwrite', (s) => s.clear()); },
+  /** Storage usage and quota in bytes (zeros when unavailable). */
+  async estimate() {
+    try {
+      const e = await navigator.storage.estimate();
+      return { usage: Number(e.usage) || 0, quota: Number(e.quota) || 0 };
+    } catch (e) { return { usage: 0, quota: 0 }; }
+  },
+  /** Ask the browser to keep our data; false when unavailable or refused. */
+  async persist() {
+    try { return !!(await navigator.storage.persist()); } catch (e) { return false; }
+  },
+  /** Is the storage already persistent? */
+  async persisted() {
+    try { return !!(await navigator.storage.persisted()); } catch (e) { return false; }
+  },
+};
+
+/** Close the connection and delete the whole database (for tests). */
+export async function deleteDatabase() {
+  const pending = opening;
+  opening = null;
+  if (pending) { try { (await pending).close(); } catch (e) { /* ignore */ } }
+  await new Promise((resolve, reject) => {
+    let req;
+    try { req = globalThis.indexedDB.deleteDatabase(DB_NAME); } catch (e) { reject(makeError('unavailable', MSG_UNAVAILABLE, e)); return; }
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(toError(req.error));
+    req.onblocked = () => { /* resolves once other connections close */ };
+  });
+}
