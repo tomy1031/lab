@@ -11,7 +11,8 @@ const AFFINITY = {
   shot: { kick: 0.2, snare: 0.7, perc: 0.5, hat: 0.3, vocal: 0.8, melody: 0.8, beat: 0.5 },
   guard: { kick: 0.3, snare: 0.4, perc: 0.4, hat: 0.3, vocal: 0.9, melody: 0.9, beat: 0.5 },
 };
-const DBL_SPACING = [99, 8, 4, 2];        // beats between doubles, by difficulty
+const DBL_SPACING = [99, 4, 2, 1];        // least beats between doubles, by difficulty
+const DBL_SHARE = [1, 0.06, 0.1, 0.14];   // about this share of the notes may be part of a double
 const CHAIN_REST = [6, 3, 2, 1.5];        // beats of rest between bead chains outside calm parts
 const TEACH = 10;                         // seconds after the first possible note in which the chart teaches
 
@@ -126,8 +127,18 @@ function buildWindows(tl, cfg, reserved, usable) {
       const tc = (t0 + t1) / 2, sec = tl.secOf(tc), idx = [];
       while (p < cands.length && cands[p].t < t1) { if (usable[p]) idx.push(p); p++; }
       idx.sort((x, y) => (cands[y].w + (cands[y].force ? 2 : 0)) - (cands[x].w + (cands[x].force ? 2 : 0)) || x - y);
-      wins.push({ t0, t1, sec, idx, target: cfg.fullNps * sectionFactor(sections[sec]) * teachFactor(tc) * Math.max(0, len) });
+      let mass = 0;
+      for (const k of idx) mass += cands[k].w;
+      wins.push({ t0, t1, sec, idx, len: Math.max(0, len), mass, base: 0, target: cfg.fullNps * sectionFactor(sections[sec]) * teachFactor(tc) * Math.max(0, len) });
     }
+  }
+  // busier bars (fills, pick-ups) get a little more, thin bars a little less — bursts follow the music
+  const mSum = sections.map(() => 0), lSum = sections.map(() => 0), amp = cfg.di >= 2 ? 0.45 : 0.25;
+  for (const w of wins) { mSum[w.sec] += w.mass; lSum[w.sec] += w.len; }
+  for (const w of wins) {
+    w.base = w.target;
+    const mean = lSum[w.sec] > 0 ? mSum[w.sec] / lSum[w.sec] : 0;
+    if (mean > 0 && w.len > 0.3) w.target *= clamp(1 - amp + amp * (w.mass / w.len) / mean, 1 - 0.65 * amp, 1 + 0.65 * amp);
   }
   return wins;
 }
@@ -142,9 +153,9 @@ export function selectNotes(tl, cfg, reserved, chains) {
   const usable = cands.map((c) => c.t >= FIRST_NOTE && c.t <= duration - END_CLEAR - 1e-6 && !overlaps(reserved, c.t, c.t));
   const wins = buildWindows(tl, cfg, reserved, usable);
   const secTarget = sections.map(() => 0);
-  for (const w of wins) secTarget[w.sec] += w.target;
+  for (const w of wins) secTarget[w.sec] += w.base;
   const scale = sections.map(() => 1);
-  const dblSpace = DBL_SPACING[di] * beatLen, teachEnd = FIRST_NOTE + 8;
+  const dblSpace = Math.max(DBL_SPACING[di] * beatLen, 2 / (DBL_SHARE[di] * cfg.fullNps)), teachEnd = FIRST_NOTE + 8;
   const altWin = Math.max(0.55 * beatLen, 1.5 * gAny);
   const cap = Math.max(3, Math.floor(1.7 * cfg.fullNps * PEAK_WINDOW));
   const chainByMel = new Map(chains.map((ch) => [ch.mi, ch]));
@@ -200,11 +211,12 @@ export function selectNotes(tl, cfg, reserved, chains) {
     };
     for (let q = 0; q < ci.length; q++) {
       const c = cands[ci[q]], t = c.t;
-      const free = (h) => t - last[h] >= minGap[h] - 1e-9 && !((lastHand === h || lastHand === 2) && t - last[h] < solo[h]) && !blocked(h, t);
-      const f0 = free(0), f1 = free(1);
-      if (!f0 && !f1) continue;
+      const able = (h) => t - last[h] >= minGap[h] - 1e-9 && !blocked(h, t);
+      const a0 = able(0), a1 = able(1);
+      const f0 = a0 && !((lastHand === 0 || lastHand === 2) && t - last[0] < solo[0]), f1 = a1 && !((lastHand === 1 || lastHand === 2) && t - last[1] < solo[1]);
       let hand;
-      if (cd[q] && f0 && f1) hand = 2;
+      if (cd[q] && a0 && a1) hand = 2;
+      else if (!f0 && !f1) continue;
       else if (!f1) hand = 0;
       else if (!f0) hand = 1;
       else {

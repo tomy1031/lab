@@ -79,7 +79,9 @@ export function detectOnsets(sp, src) {
       after = na ? after / na : 0;
       const rise = Math.max(0, pk - pre);
       ev.rise[b] = rise;
-      ev.jump[b] = 10 * Math.log10((pk + 1e-12) / (pre + 1e-12));
+      let pm = 0, pn = 0;
+      for (let i = Math.max(0, f - 9); i <= f - 3; i++) { pm += E[i]; pn++; }
+      ev.jump[b] = 10 * Math.log10((pk + 1e-12) / ((pn ? pm / pn : 0) + 1e-12));
       ev.decay[b] = rise > 0 ? clamp((after - pre) / rise, 0, 2) : 1;
     }
     events.push(ev);
@@ -99,13 +101,14 @@ export function detectOnsets(sp, src) {
     ev.nr = Array.from(rise, (_, b) => nr(b));
     const types = [];
     // kick: a strong low attack with a sub component whose low band dies fast (not a held / gliding bass note)
-    const isKick = Math.max(r[0], r[1]) > 1 && lowRise / lowP > 0.15 && rise[0] > 0.3 * lowRise && Math.min(dec[0], dec[1]) < 0.5 &&
-      ev.jump[0] > 6;
+    const totalRise = rise[0] + rise[1] + rise[2] + rise[3] + rise[4];
+    const isKick = Math.max(r[0], r[1]) > 1 && lowRise > 0.4 * totalRise && lowRise / lowP > 0.15 && rise[0] > 0.3 * lowRise && Math.min(dec[0], dec[1]) < 0.5 &&
+      ev.jump[0] > 4.5 && (ev.jump[1] > 3 || ev.jump[0] > 9);
     // snare / clap: a strong noisy rise in 1.5–5 kHz with high-band content at a similar density
     const d4 = rise[4] / BW[4], d3 = rise[3] / BW[3];
-    const isSnare = r[3] > 1.5 && flat[3] > 0.45 && nr(3) > 0.2 && dec[3] < 1.2 && d3 > 0.25 * d4 && ev.jump[3] > 5;
+    const isSnare = r[3] > 1.5 && flat[3] > 0.45 && nr(3) > 0.2 && dec[3] < 1.2 && d3 > 0.25 * d4 && ev.jump[3] > 4;
     // hat / cymbal / shaker: noise mostly above 5 kHz that dies fast (a kick's click alone has r3 ≈ 0.4·r4)
-    const isHat = !isSnare && r[4] > 1.5 && flat[4] > 0.35 && dec[4] < 0.35 && r[3] < 0.34 * r[4] && ev.jump[4] > 8;
+    const isHat = !isSnare && r[4] > 1.5 && flat[4] > 0.35 && dec[4] < 0.35 && r[3] < 0.34 * r[4] && ev.jump[4] > 6;
     if (isKick) types.push('kick');
     if (isSnare) types.push('snare');
     if (isHat) types.push('hat');
@@ -113,7 +116,7 @@ export function detectOnsets(sp, src) {
       // other percussion: a strong, fast-decaying attack in the low / mid bands
       let bb = 1;
       for (let b = 2; b <= 3; b++) if (r[b] > r[bb]) bb = b;
-      if (r[bb] > 2 && dec[bb] < 0.35 && nr(bb) > 0.1 && ev.jump[bb] > 6 && (flat[bb] > 0.3 || dec[bb] < 0.15)) types.push('perc');
+      if (r[bb] > 2 && dec[bb] < 0.35 && nr(bb) > 0.1 && ev.jump[bb] > 5 && (flat[bb] > 0.3 || dec[bb] < 0.15)) types.push('perc');
     }
     for (const type of types) out.push({ ev, type });
   }
@@ -146,6 +149,7 @@ const FILT = {
 /** Refine each typed event to its attack on the full-rate signal; pan from the L / R energy rise. */
 function refineAll(list, src) {
   const sr = src.sampleRate, L = src.channels[0], R = src.channels[1] || src.channels[0];
+  const mL = src.means ? src.means[0] : 0, mR = src.means ? (src.channels[1] ? src.means[1] : src.means[0]) : 0;
   const n = L.length;
   const coeffs = {};
   for (const k in FILT) coeffs[k] = FILT[k].map(([t, f]) => biquadCoeffs(t, f, sr));
@@ -157,8 +161,9 @@ function refineAll(list, src) {
     const c = Math.round(ev.t * sr), s0 = c - pre;
     for (let j = 0; j < len; j++) {
       const s = s0 + j;
-      xl[j] = s >= 0 && s < n ? L[s] : 0;
-      xr[j] = s >= 0 && s < n ? R[s] : 0;
+      const vl = s >= 0 && s < n ? L[s] - mL : 0, vr = s >= 0 && s < n ? R[s] - mR : 0;
+      xl[j] = Number.isFinite(vl) ? vl : 0;
+      xr[j] = Number.isFinite(vr) ? vr : 0;
     }
     for (const cf of coeffs[type]) { biquad(xl, cf); biquad(xr, cf); }
     // trailing moving-average envelope of the mid power

@@ -263,7 +263,7 @@ export function plainGrid(bpm, duration) {
  * @param {{chroma: Float32Array, nM: number, frameRate: number}} sp
  * @returns {{meter:number, downbeats:number[], phase:number}}
  */
-export function downbeatsOf(beats, onsets, sp) {
+export function downbeatsOf(beats, onsets, sp, odf = null) {
   const nb = beats.length;
   const kick = new Float64Array(nb), snare = new Float64Array(nb), hc = new Float64Array(nb), low = new Float64Array(nb);
   let j = 0;
@@ -271,7 +271,7 @@ export function downbeatsOf(beats, onsets, sp) {
     while (j < onsets.length && onsets[j].t < beats[k] - 0.06) j++;
     for (let q = j; q < onsets.length && onsets[q].t <= beats[k] + 0.06; q++) {
       if (onsets[q].type === 'kick') kick[k] += onsets[q].strength;
-      else if (onsets[q].type === 'snare') snare[k] += onsets[q].strength;
+      else if (onsets[q].type === 'snare' && onsets[q].strength > 0.3) snare[k] = 1;   // presence: backbeat pattern, not accents
     }
   }
   // chroma per beat interval
@@ -283,34 +283,45 @@ export function downbeatsOf(beats, onsets, sp) {
     for (let i = a; i < b; i++) for (let c = 0; c < 12; c++) v[c] += chroma[i * 12 + c];
     let s = 0;
     for (let c = 0; c < 12; c++) s += v[c] * v[c];
-    s = Math.sqrt(s) || 1;
-    for (let c = 0; c < 12; c++) v[c] /= s;
-    cb.push(v);
+    s = Math.sqrt(s);
     low[k] = s;
+    for (let c = 0; c < 12; c++) v[c] /= s || 1;
+    cb.push(v);
   }
+  const lowMax = Math.max(1e-12, ...low);
   for (let k = 1; k < nb; k++) {
+    if (low[k] < 0.05 * lowMax || low[k - 1] < 0.05 * lowMax) continue;   // silence: no harmonic information
     let d = 0;
     for (let c = 0; c < 12; c++) d += cb[k][c] * cb[k - 1][c];
     hc[k] = 1 - d;
   }
-  const norm = (a) => { const m = a.reduce((s, v) => s + v, 0) / Math.max(1, a.length); return m > 1e-9 ? Array.from(a, (v) => v / m) : Array.from(a, () => 1); };
-  const K = norm(kick), S = norm(snare), H = norm(hc);
+  const norm = (a, floor = 1e-9) => { const m = a.reduce((s, v) => s + v, 0) / Math.max(1, a.length); return Array.from(a, (v) => Math.min(4, v / Math.max(m, floor))); };
+  // accent: the onset strength right at the beat (louder hits on bar starts)
+  const acc = new Float64Array(nb);
+  for (let k = 0; k < nb; k++) {
+    const f = Math.round(beats[k] * sp.frameRate);
+    let pk = 0, pre = Infinity;
+    for (let d = 0; d <= 6; d++) if (f + d < sp.nFrames && sp.rms[f + d] > pk) pk = sp.rms[f + d];
+    for (let d = -8; d <= -3; d++) if (f + d >= 0 && sp.rms[f + d] < pre) pre = sp.rms[f + d];
+    acc[k] = Math.max(0, pk * pk - (isFinite(pre) ? pre * pre : 0));
+  }
+  const K = norm(kick, 0.05), S = norm(snare, 0.05), H = norm(hc, 0.03), A = norm(acc);
   const prof = (arr, m, ph) => {
     const s = new Float64Array(m), c = new Float64Array(m);
     for (let k = 0; k < nb; k++) { const p = (((k - ph) % m) + m) % m; s[p] += arr[k]; c[p]++; }
     return Array.from(s, (v, i) => (c[i] ? v / c[i] : 0));
   };
   const score = (m, ph) => {
-    const k = prof(K, m, ph), s = prof(S, m, ph), h = prof(H, m, ph);
+    const k = prof(K, m, ph), s = prof(S, m, ph), h = prof(H, m, ph), a = prof(A, m, ph);
     const mk = (a) => a[0] - a.slice(1).reduce((x, y) => x + y, 0) / (m - 1);
-    let sc = mk(k) + 1.0 * mk(h) - 0.5 * (s[0] - 1);
+    let sc = mk(k) + 1.0 * mk(h) + 0.7 * mk(a) - 0.5 * (s[0] - 1);
     if (m === 4) sc += 0.5 * (s[1] + s[3] - s[0] - s[2]);
     return sc;
   };
   let best4 = -Infinity, ph4 = 0, best3 = -Infinity, ph3 = 0;
   for (let p = 0; p < 4; p++) { const s = score(4, p); if (s > best4) { best4 = s; ph4 = p; } }
   for (let p = 0; p < 3; p++) { const s = score(3, p); if (s > best3) { best3 = s; ph3 = p; } }
-  const three = nb >= 12 && best3 > 0.8 && best3 > 1.6 * Math.max(0.05, best4);
+  const three = nb >= 12 && best3 > 1.0 && best3 > 1.6 * Math.max(0.05, best4);
   const meter = three ? 3 : 4, phase = three ? ph3 : ph4;
   const downbeats = [];
   for (let k = phase; k < nb; k += meter) downbeats.push(k);

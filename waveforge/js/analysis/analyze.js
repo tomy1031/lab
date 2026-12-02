@@ -77,23 +77,20 @@ export function analyzeStrict(input, prog = () => {}) {
   const duration = n / srIn;
   if (n < srIn * 0.5) return emptyAnalysis(duration);
   prog(0.01, 'prepare');
-  // clean copies of L / R (finite, DC removed), mid and side
-  const L = new Float32Array(n), R = chs.length > 1 ? new Float32Array(n) : null;
-  const clean = (src, dst) => {
-    let m = 0;
-    for (let i = 0; i < n; i++) { const v = src[i]; const c = Number.isFinite(v) ? Math.max(-4, Math.min(4, v)) : 0; dst[i] = c; m += c; }
-    m /= n;
-    if (Math.abs(m) > 1e-7) for (let i = 0; i < n; i++) dst[i] -= m;
+  // channel means (DC) of the finite, clamped samples; mid and side are built one at a time to keep the peak low
+  const L0 = chs[0], R0 = chs.length > 1 ? chs[1] : null;
+  const san = (v) => (v === v && v !== Infinity && v !== -Infinity ? (v > 4 ? 4 : v < -4 ? -4 : v) : 0);
+  const meanOf = (c) => { let m = 0; for (let i = 0; i < n; i++) m += san(c[i]); return m / n; };
+  const mL = meanOf(L0), mR = R0 ? meanOf(R0) : 0;
+  const build = (sign) => {
+    const out = new Float32Array(n);
+    let e = 0;
+    if (!R0) for (let i = 0; i < n; i++) out[i] = san(L0[i]) - mL;
+    else for (let i = 0; i < n; i++) { const v = 0.5 * ((san(L0[i]) - mL) + sign * (san(R0[i]) - mR)); out[i] = v; e += v * v; }
+    return { out, e };
   };
-  clean(chs[0], L);
-  if (R) clean(chs[1], R);
-  let mid = L, side = null;
-  if (R) {
-    mid = new Float32Array(n); side = new Float32Array(n);
-    let es = 0, em = 0;
-    for (let i = 0; i < n; i++) { const a = L[i], b = R[i]; mid[i] = 0.5 * (a + b); side[i] = 0.5 * (a - b); em += mid[i] * mid[i]; es += side[i] * side[i]; }
-    if (es < 1e-6 * em) side = null;     // dual mono
-  }
+  const midB = build(1);
+  let mid = midB.out;
   // level normalisation (loud parts → RMS 0.1)
   let acc = 0;
   const blk = Math.max(1, Math.round(srIn * 0.4)), blocks = [];
@@ -109,12 +106,17 @@ export function analyzeStrict(input, prog = () => {}) {
   const gain = 0.1 / Math.sqrt(loud);
   prog(0.03, 'resample');
   const m22 = srIn === SR ? mid : resample(mid, srIn, SR);
+  mid = null;
   prog(0.08, 'resample');
-  const s22 = side ? (srIn === SR ? side : resample(side, srIn, SR)) : null;
+  let s22 = null;
+  if (R0) {
+    const sideB = build(-1);
+    if (sideB.e >= 1e-6 * midB.e) s22 = srIn === SR ? sideB.out : resample(sideB.out, srIn, SR);   // else dual mono
+  }
   prog(0.12, 'spectrum');
   const sp = spectralPass(m22, s22, SR, gain, (f) => prog(0.12 + 0.5 * f, 'spectrum'));
   prog(0.62, 'onsets');
-  const src = { channels: R ? [L, R] : [L], sampleRate: srIn, gain };
+  const src = { channels: R0 ? [L0, R0] : [L0], means: [mL, mR], sampleRate: srIn, gain };
   const { onsets } = detectOnsets(sp, src);
   prog(0.67, 'tempo');
   const odf = onsetEnvelope(sp);
@@ -132,7 +134,7 @@ export function analyzeStrict(input, prog = () => {}) {
   }
   if (!beats || beats.length < 4) { beats = plainGrid(120, duration); bpm = 120; conf = 0; }
   prog(0.77, 'downbeats');
-  const db = downbeatsOf(beats, onsets, sp);
+  const db = downbeatsOf(beats, onsets, sp, odf);
   prog(0.8, 'melody');
   const melody = extractMelody(sp);
   prog(0.85, 'sections');

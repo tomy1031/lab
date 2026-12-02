@@ -311,7 +311,7 @@ export function pluck(p = {}) {
       let x = lpv * g;
       if (i < exN) x += ex[i]; if (i >= pk && i < exN + pk) x -= ex[i - pk] * 0.9;
       line[w] = x; if (++w >= M) w = 0;
-      b[i] = o.buzz ? y + o.buzz * y * Math.abs(y) * 3 : y;
+      b[i] = o.buzz ? x + o.buzz * x * Math.abs(x) * 3 : x;         // the line input: the excitation sounds at once
     }
     new Biquad('hp', Math.max(60, f * 0.6), 0.7).run(b);
     if (o.body) new Biquad('peak', 1100, 1.2, o.body).run(b);
@@ -322,20 +322,21 @@ export function pluck(p = {}) {
 }
 
 const VOWELS = {
-  a: [[800, 1150, 2900, 3900], [1, 0.55, 0.2, 0.1]], e: [[420, 2000, 2800, 3600], [1, 0.32, 0.2, 0.09]],
-  i: [[300, 2250, 3000, 3900], [1, 0.24, 0.16, 0.09]], o: [[450, 800, 2830, 3800], [1, 0.5, 0.12, 0.07]],
-  u: [[330, 700, 2700, 3800], [1, 0.34, 0.08, 0.05]],
+  a: [[800, 1150, 2900, 3900], [1, 0.7, 0.4, 0.25]], e: [[420, 2000, 2800, 3600], [1, 0.5, 0.4, 0.22]],
+  i: [[300, 2250, 3000, 3900], [1, 0.4, 0.35, 0.22]], o: [[450, 800, 2830, 3800], [1, 0.65, 0.3, 0.18]],
+  u: [[330, 700, 2700, 3800], [1, 0.5, 0.22, 0.14]],
 };
-const FQ = [5, 9, 11, 12];
+const FQ = [4, 9, 11, 12];
 /**
  * Vocal-like lead (mono, phrases): glottal saw → four morphing formant band-passes, breath noise, delayed vibrato,
  * portamento between legato notes, a scoop into the first note of a phrase.
  * p: { vowels (string cycled per note, e.g. 'aoae'), glide s, scoop [semitones, s], vib [semitones, Hz, delay s], breath,
- *      amp [a,d,s,r], tilt Hz, double 0..1 (detuned second voice), shift (formant scale; < 1 darker / bigger), body, oct, gain }
+ *      amp [a,d,s,r], tilt Hz (source brightness), bright (level of the upper formants), double 0..1 (detuned second voice),
+ *      shift (formant scale; < 1 darker / bigger), body, oct, gain }
  */
 export function vox(p = {}) {
   const o = { vowels: 'aoae', glide: 0.07, scoop: [1.6, 0.06], vib: [0.38, 5.6, 0.22], breath: 0.05, amp: [0.03, 0.15, 0.9, 0.18],
-    tilt: 2600, double: 0.3, shift: 1, body: 0.25, oct: 0, gain: 1, ...p };
+    tilt: 4200, double: 0.3, shift: 1, bright: 1, body: 0.2, oct: 0, gain: 1, ...p };
   let count = 0;
   return { mono: true, vocal: 1, oct: o.oct, render(ctx, ev) {
     const notes = ev.notes, gate = ev.gate, n = gate + Math.ceil(o.amp[3] * SR) + CR, nc = Math.ceil(n / CR), nz = ctx.noise;
@@ -343,7 +344,7 @@ export function vox(p = {}) {
     const kg = 1 - Math.exp(-dt / (Math.max(o.glide, 0.003) / 3)), km = 1 - Math.exp(-dt / 0.035), kt = 1 - Math.exp(-TAU * o.tilt / SR);
     const fl = [new SVF(), new SVF(), new SVF(), new SVF()], cf = new Float64Array(4), cg = new Float64Array(4);
     let vw = VOWELS[o.vowels[count % o.vowels.length]] || VOWELS.a;
-    for (let f = 0; f < 4; f++) { cf[f] = vw[0][f]; cg[f] = vw[1][f]; }
+    for (let f = 0; f < 4; f++) { cf[f] = vw[0][f] * o.shift; cg[f] = vw[1][f] * (f ? o.bright : 1); }
     let k = 0, pcur = notes[0].pitch, tgt = pcur, noteStart = 0, vel = notes[0].vel, pa = 0, ph = 0, ph2 = 0.37, g1 = 0, bd = 0, drift = 0, hn = 0;
     const kbody = 1 - Math.exp(-TAU * 700 / SR), det = Math.pow(2, 9 / 1200);
     for (let c = 0; c < nc; c++) {
@@ -360,7 +361,7 @@ export function vox(p = {}) {
       pitch += o.vib[0] * vibA * vs;
       const f0 = mtof(pitch), inc = f0 / SR;
       for (let f = 0; f < 4; f++) {
-        cf[f] += (vw[0][f] * o.shift - cf[f]) * km; cg[f] += (vw[1][f] - cg[f]) * km;
+        cf[f] += (vw[0][f] * o.shift - cf[f]) * km; cg[f] += (vw[1][f] * (f ? o.bright : 1) - cg[f]) * km;
         fl[f].set(f === 0 ? Math.max(cf[0], f0 * 0.98) : cf[f], FQ[f]);
       }
       const a1 = aenv[c] * velGain(vel) * (1 + 0.08 * vibA * vs), da = (a1 - pa) / CR, m = Math.min(CR, n - i);

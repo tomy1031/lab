@@ -46,7 +46,8 @@ export function spectralPass(mid, side, sr, gain, progress) {
   const nM = Math.ceil(nFrames / 2);
   const cand = new Float32Array(nM * NCAND * 2);       // [midi, salience] × NCAND
   const chroma = new Float32Array(nM * 12);
-  const mEnergy = new Float32Array(nM);
+  const mEnergy = new Float32Array(nM), harm = new Float32Array(nM);
+  let lastMean = 0;
   const G = (SAL_HI - SAL_LO) * SAL_RES + 1;
   const sal = new Float64Array(G);
   const kLoP = Math.max(2, binOf(75)), kHiP = Math.min(half - 2, binOf(5000));
@@ -153,8 +154,12 @@ export function spectralPass(mid, side, sr, gain, progress) {
           }
         }
       }
-      // top candidates (local maxima)
+      // top candidates (local maxima); harmonicity = peak / mean of the salience (noise ≈ 2, a clear tone ≫ 5)
       const base = mi * NCAND * 2;
+      let smean = 0;
+      for (let g = 0; g < G; g++) smean += sal[g];
+      smean /= G;
+      lastMean = smean;
       for (let g = 1; g < G - 1; g++) {
         const v = sal[g];
         if (v <= 0 || v < sal[g - 1] || v < sal[g + 1]) continue;
@@ -172,8 +177,9 @@ export function spectralPass(mid, side, sr, gain, progress) {
         cand[base + slot * 2] = midi; cand[base + slot * 2 + 1] = sv;
       }
     }
+    if ((i & 1) === 0) { const mi = i >> 1; const top = cand[mi * NCAND * 2 + 1]; harm[mi] = top > 0 ? top / (lastMean + 1e-12) : 0; }
     if (progress && i - lastP > nFrames / 50) { lastP = i; progress(i / nFrames); }
   }
   const bandBins = bandLo.map((lo, b) => bandHi[b] - lo + 1);
-  return { N, hop, sr, frameRate: sr / hop, nFrames, bandE, flux, fluxSq, bandBins, rms, nM, cand, chroma, mEnergy };
+  return { N, hop, sr, frameRate: sr / hop, nFrames, bandE, flux, fluxSq, bandBins, rms, nM, cand, chroma, mEnergy, harm };
 }

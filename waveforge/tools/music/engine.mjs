@@ -155,13 +155,15 @@ class Section {
     return this;
   }
   /**
-   * Automation breakpoints [[beat, value], …] (beats relative to the section; linear between points, held outside).
+   * Automation breakpoints [[beat, value], …] (beats relative to the section): linear between the points of one call,
+   * held before the first / after the last point and between calls (a new call starts with a jump).
    * param: 'cut' (octaves added to the synth voice's filter cutoff) · 'gain' (dB) · 'lp' / 'hp' (Hz, a filter on the whole track)
    */
   auto(track, param, points) {
     const tr = this.song.tracks.get(track);
     if (!tr) throw new Error(`unknown track "${track}"`);
-    const list = (tr.autos[param] ??= []);
+    const list = (tr.autos[param] ??= []), last = list[list.length - 1];
+    if (last && this.beat0 + points[0][0] > last[0]) list.push([this.beat0 + points[0][0] - 1e-4, last[1]]);   // hold between calls
     for (const [b, v] of points) list.push([this.beat0 + b, v]);
     return this;
   }

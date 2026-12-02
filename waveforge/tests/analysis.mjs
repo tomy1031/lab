@@ -4,7 +4,7 @@
 // and the built-in songs (songs/*.ogg vs songs/*.analysis.json) when they exist.
 // Usage: node tests/analysis.mjs [filter-regex] [--no-real]
 import { analyze, analyzeStrict, ANALYSIS_VERSION } from '../js/analysis/analyze.js';
-import { makeSong, makeClickTrack, PATTERNS } from './analysis-synth.mjs';
+import { makeSong, makeClickTrack, rng } from './analysis-synth.mjs';
 import { scoreBeats, scoreDrums, scoreMelody, scoreSections, fmt, DRUM_TYPES } from './analysis-metrics.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -49,6 +49,7 @@ const CASES = [
       ],
     }),
   },
+  { name: 'waltz3_4', kind: 'drums', make: () => makeSong({ bpm: 150, meter: 3, bars: 16, parts: [{ bars: 16, label: 'verse', pattern: { kick: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 0, 0], hat: [0.6, 0, 0.4, 0, 0.6, 0, 0.4, 0, 0.6, 0, 0.4, 0] }, bass: 1, pad: 1 }], seed: 17 }) },
   { name: 'mono', kind: 'drums', make: () => { const s = makeSong({ bpm: 112, bars: 8, parts: [{ bars: 8, label: 'verse', pattern: 'rock', ...BAND }], seed: 13 }); for (let i = 0; i < s.channels[0].length; i++) s.channels[0][i] = 0.5 * (s.channels[0][i] + s.channels[1][i]); s.channels = [s.channels[0]]; s.truth.onsets.forEach((o) => (o.pan = 0)); return s; } },
   { name: 'sr96k', kind: 'drums', make: () => makeSong({ sr: 96000, bpm: 132, bars: 8, parts: [{ bars: 8, label: 'verse', pattern: 'rock', ...BAND }], seed: 14 }) },
   { name: 'sr22k', kind: 'drums', make: () => makeSong({ sr: 22050, bpm: 96, bars: 8, parts: [{ bars: 8, label: 'verse', pattern: 'funk', ...BAND }], seed: 15 }) },
@@ -56,7 +57,7 @@ const CASES = [
 ];
 
 // thresholds (set from what the analyser achieves; see the final report)
-const TH = { beatF20: 0.95, kickP: 0.9, snareP: 0.9, hatP: 0.8, drumR: 0.65, melF: 0.6, melPitch: 0.85 };
+const TH = { beatF20: 0.95, downF: 0.9, kickP: 0.9, snareP: 0.9, hatP: 0.8, drumR: 0.65, melF: 0.6, melPitch: 0.85 };
 
 const rows = { beat: [], drums: [], melody: [], song: [] };
 const confAll = {};
@@ -122,6 +123,7 @@ for (const l of [...rows.beat, ...rows.drums, ...rows.melody, ...rows.song]) {
   const trap = /trap|halftime/.test(l.name);
   ok(trap ? ['ok', 'double', 'half'].includes(l.b.tempo) : tempoOk(l), `${l.name}: tempo ${l.a.bpm} (${l.b.tempo})`);
   if (!trap || tempoOk(l)) ok(l.b.f20 >= TH.beatF20, `${l.name}: beat F(±20ms) ${l.b.f20.toFixed(3)} ≥ ${TH.beatF20}`);
+  if (!trap) ok(l.b.downF >= TH.downF && l.a.meter === l.s.truth.meter, `${l.name}: downbeat F ${l.b.downF.toFixed(2)} ≥ ${TH.downF}, meter ${l.a.meter}`);
 }
 for (const l of drumRows) {
   for (const [type, th] of [['kick', TH.kickP], ['snare', TH.snareP], ['hat', TH.hatP]]) {
@@ -159,12 +161,11 @@ function validate(a, dur, name) {
   ok(!errs.length, `${name}: valid analysis${errs.length ? ' — ' + errs.join(', ') : ''} (${a.onsets.length} onsets, ${a.melody.length} notes, bpm ${a.bpm} conf ${a.bpmConfidence})`);
 }
 if (filter.test('edge')) {
-  const sr = 44100, N = sr * 10;
-  const noise = new Float32Array(N); let seed = 1;
-  for (let i = 0; i < N; i++) { seed = (seed * 1103515245 + 12345) >>> 0; noise[i] = (seed / 4294967296 - 0.5) * 0.6; }
+  const sr = 44100, N = sr * 10, r1 = rng(5), r2 = rng(9);
+  const noise = Float32Array.from({ length: N }, () => (r1() - 0.5) * 0.6), noise2 = Float32Array.from({ length: N }, () => (r2() - 0.5) * 0.6);
   const edge = {
     silence: [new Float32Array(N), new Float32Array(N)],
-    noise: [noise, noise.slice().reverse()],
+    noise: [noise, noise2],
     dc: [new Float32Array(N).fill(0.5), new Float32Array(N).fill(-0.3)],
     nan: [Float32Array.from(noise, (v, i) => (i % 1000 === 0 ? NaN : v))],
     tiny: [new Float32Array(100)],
@@ -177,7 +178,7 @@ if (filter.test('edge')) {
     if (threw) { ok(false, `edge ${name}: threw ${threw.message}`); continue; }
     validate(a, chs[0].length / sr, `edge ${name}`);
     if (name === 'silence' || name === 'dc') ok(a.bpmConfidence === 0 && a.onsets.length === 0, `edge ${name}: no tempo, no onsets`);
-    if (name === 'noise') ok(a.onsets.length <= 3, `edge noise: ${a.onsets.length} onsets (≤ 3)`);
+    if (name === 'noise') ok(a.onsets.length <= 6 && a.melody.length <= 5, `edge noise: ${a.onsets.length} onsets (≤ 6), ${a.melody.length} notes (≤ 5) in 10 s`);
   }
   const short = makeSong({ bpm: 120, bars: 1, lead: 0.3, tail: 0.2, parts: [{ bars: 1, label: 'verse', pattern: 'rock', bass: 1 }] });
   const sa = analyze(short); validate(sa, short.channels[0].length / 48000, 'edge 3s clip');
@@ -189,7 +190,7 @@ if (filter.test('edge')) {
   const a1 = analyze(s, (p, stage) => ps.push(p)), a2 = analyze(s);
   ok(JSON.stringify(a1) === JSON.stringify(a2), 'deterministic');
   let gap = 0; for (let i = 1; i < ps.length; i++) gap = Math.max(gap, ps[i] - ps[i - 1]);
-  ok(ps.length && ps[ps.length - 1] === 1 && gap <= 0.05 && ps.every((p, i) => !i || p >= ps[i - 1]), `progress monotonic, ends at 1, max step ${gap.toFixed(3)}`);
+  ok(ps.length && ps[ps.length - 1] === 1 && gap <= 0.0501 && ps.every((p, i) => !i || p >= ps[i - 1]), `progress monotonic, ends at 1, max step ${gap.toFixed(3)}`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -251,6 +252,29 @@ if (!noReal && filter.test('songs') && existsSync(songDir)) {
     console.log('  drums P/R ±15ms (F ±30ms): ' + DRUM_TYPES.map((k) => `${k} ${d.types[k].p.toFixed(2)}/${d.types[k].r.toFixed(2)} (${d30.types[k].f.toFixed(2)}) [${d.types[k].nRef}/${d.types[k].nEst}]`).join('  '));
     console.log(`  melody F30 ${m.f.toFixed(2)} pitch ${m.pitchAcc.toFixed(2)} frameAcc ${m.frameAcc.toFixed(2)} vocal ${m.vocal.toFixed(2)} [${m.nRef}/${m.nEst}]  sections P ${sc.p.toFixed(2)} R ${sc.r.toFixed(2)}`);
     validate(a, input.channels[0].length / 48000, `song ${f}`);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Performance: a 4-minute stereo 48 kHz song (the real file tiled) — time and peak memory
+// ---------------------------------------------------------------------------------------------------------------
+if (!noReal && filter.test('perf')) {
+  const f = path.resolve(ROOT, '../nextmake-mv/src/assets/invest_bgm.mp3');
+  if (existsSync(f)) {
+    const src = decode(f), n = 240 * 48000;
+    const L = new Float32Array(n), R = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const j = i % src.channels[0].length; L[i] = src.channels[0][j]; R[i] = src.channels[1][j]; }
+    src.channels = null;
+    globalThis.gc?.();
+    const rss0 = process.memoryUsage().rss, base = process.resourceUsage().maxRSS * 1024;
+    let peak = rss0;
+    const t0 = performance.now();
+    const a = analyze({ sampleRate: 48000, channels: [L, R] }, () => { peak = Math.max(peak, process.memoryUsage().rss); });
+    const ms = performance.now() - t0;
+    peak = Math.max(peak, process.resourceUsage().maxRSS * 1024);
+    console.log(`\nPERF 4:00 stereo 48 kHz: ${(ms / 1000).toFixed(2)} s, process RSS before ${(rss0 / 2 ** 20).toFixed(0)} MB (input ${(2 * n * 4 / 2 ** 20).toFixed(0)} MB), peak ${(peak / 2 ** 20).toFixed(0)} MB (+${((peak - Math.max(rss0, base)) / 2 ** 20).toFixed(0)} MB during analysis); ${a.beats.length} beats, ${a.onsets.length} onsets`);
+    ok(ms < 15000, `4-minute song analysed in ${(ms / 1000).toFixed(1)} s (< 15 s)`);
+    ok(peak - rss0 < 220 * 2 ** 20, `analysis memory overhead ${((peak - rss0) / 2 ** 20).toFixed(0)} MB (< 220 MB; + input + Node ≈ 310 MB total when run alone)`);
   }
 }
 

@@ -202,7 +202,6 @@ export function prepare(a, di) {
   if (di >= 1) {
     for (const d of drops) {
       let best = null;
-      for (let k = upperBound(rt, d.t - 0.3 * beatLen), n = 0; n < 1; n++) void k;
       for (const c of cands) {
         if (c.t < d.t - 0.3 * beatLen) continue;
         if (c.t > d.t + 0.3 * beatLen) break;

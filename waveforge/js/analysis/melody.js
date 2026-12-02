@@ -24,7 +24,8 @@ export function extractMelody(sp, opts = {}) {
   const back = new Uint8Array(nM * S);
   const obs = (i, s) => {
     if (s === UV) return uvCost;
-    const v = cand[(i * NCAND + s) * 2 + 1];
+    const hv = sp.harm ? Math.min(1, Math.max(0, (sp.harm[i] - 3) / 4)) : 1;
+    const v = cand[(i * NCAND + s) * 2 + 1] * hv;
     if (!(v > 0)) return Infinity;
     return -Math.log(Math.max(1e-4, v / ref));
   };
