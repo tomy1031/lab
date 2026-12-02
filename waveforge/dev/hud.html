@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>WAVEFORGE — HUD + track</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  dev/hud.html — the HUD (js/game/view/hud.js) and the track (js/game/view/track.js) against a fake session.
+  A fake 120 BPM run: notes alternate hands down the lanes, hits with judgements, misses, a bad, multiplier steps,
+  energy changes; a fake EnvFrame clock. Camera at the eyes (0, 1.6, 0) looking down −Z, FOV 80.
+  Parameters:
+    state=start|countdown|mid|low|fail|clear   preset moment (default mid)
+    t=<songTime>                               override the moment (seconds; negative = count-in)
+    run=1                                      keep running live after reaching the moment (default: frozen)
+    loadout=blade,blade                        left,right weapon ids (e.g. shield,blade  blaster,blade  staff,staff)
+    bg=dark|black|bright                       background (bright = a busy light test card)
+    palette=ember|coral|gold|rose|sun|crimson
+    look=down                                  tilt the camera down to see the platform
+  window.__ready is set after the first rendered frame; #info shows the draw calls of HUD + track.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #info { position: fixed; left: 8px; top: 6px; font: 12px/1.35 monospace; color: #9fb; background: rgba(0,0,0,.55); padding: 3px 6px; }
+</style>
+<script type="importmap">{ "imports": { "three": "../js/vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="info"></div>
+<script type="module">
+import * as THREE from 'three';
+import { Emitter } from '../js/core/events.js';
+import { PALETTES, HIT_Z, SCORE, ENERGY, laneX, laneY, shotX, shotY, DEFAULT_EYE_HEIGHT } from '../js/core/constants.js';
+import { normalizeLoadout, kindForHand } from '../js/core/weapons.js';
+import { Hud } from '../js/game/view/hud.js';
+import { Track } from '../js/game/view/track.js';
+
+const q = new URLSearchParams(location.search);
+const STATE = q.get('state') || 'mid';
+const PRESET = { start: -3.4, countdown: -0.9, mid: 71.13, low: 40.13, fail: 30.7, clear: 96.3 };
+const T = q.has('t') ? parseFloat(q.get('t')) : (PRESET[STATE] ?? 71.13);
+const RUN = q.get('run') === '1';
+const [lw, rw] = (q.get('loadout') || 'blade,blade').split(/[+ ,]/);
+const loadout = normalizeLoadout({ left: lw, right: rw });
+const palette = PALETTES[q.get('palette')] || PALETTES.ember;
+const EYE = DEFAULT_EYE_HEIGHT;
+const BPM = 120, SPB = 60 / BPM, START = -4, DURATION = 100, SPEED = 11, LEAD = 1.8;
+
+// ---------------------------------------------------------------- renderer / scene
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 4000);
+camera.position.set(0, EYE, 0);
+camera.lookAt(0, q.get('look') === 'down' ? -0.6 : EYE, -6);
+
+// background
+const bgKind = q.get('bg') || 'dark';
+const bg = new THREE.Group();
+scene.add(bg);
+if (bgKind === 'black') scene.background = new THREE.Color(0);
+else {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const g = c.getContext('2d');
+  if (bgKind === 'bright') {
+    const gr = g.createLinearGradient(0, 0, 0, 512);
+    gr.addColorStop(0, '#9fd3ff'); gr.addColorStop(0.5, '#ffe2b0'); gr.addColorStop(1, '#c58a5a');
+    g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
+    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 140; i++) {
+      g.fillStyle = `hsla(${rnd() * 360},80%,${55 + rnd() * 35}%,${0.5 + rnd() * 0.5})`;
+      const x = rnd() * 1024, y = rnd() * 512, r = 4 + rnd() * 40;
+      if (i % 3) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } else g.fillRect(x, y, r * 3, r * 0.4);
+    }
+    g.strokeStyle = 'rgba(255,255,255,.7)';
+    for (let x = 0; x < 1024; x += 32) { g.beginPath(); g.moveTo(x, 300); g.lineTo(x, 512); g.stroke(); }
+  } else {
+    const gr = g.createLinearGradient(0, 0, 0, 512);
+    gr.addColorStop(0, '#05060c'); gr.addColorStop(0.45, '#141a2c'); gr.addColorStop(0.55, '#0c1020'); gr.addColorStop(1, '#020205');
+    g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false }));
+  sky.renderOrder = -100;
+  bg.add(sky);
+}
+
+// ---------------------------------------------------------------- fake chart + session
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const notes = [];
+for (let b = 4; b * SPB < DURATION - 4; b++) {
+  const hands = b % 8 === 0 ? [0, 1] : [b % 2];
+  for (const hand of hands) {
+    const kind = kindForHand(loadout, hand);
+    const x = hand === 0 ? (hash(b) < 0.6 ? 1 : 0) : (hash(b) < 0.6 ? 2 : 3);
+    const y = Math.floor(hash(b + 0.5) * 3);
+    notes.push({ t: b * SPB, hand, kind, x, y });
+  }
+}
+const MISS_AT = new Set([21, 60, 230]), BAD_AT = new Set([45]);
+const multFor = (c) => { let m = 1; SCORE.comboSteps.forEach((s, i) => { if (c >= s) m = i + 1; }); return m; };
+const rankFor = (p) => SCORE.ranks.find(([, v]) => p >= v)[0];
+
+class FakeSession extends Emitter {
+  constructor() {
+    super();
+    this.score = { score: 0, maxScore: notes.length * 400, maxSoFar: 0, percent: 1, rank: 'SS', combo: 0, maxCombo: 0, multiplier: 1,
+      multiplierProgress: 0, energy: ENERGY.start, counts: { perfect: 0, great: 0, good: 0, bad: 0, miss: 0 }, beads: 0, notesTotal: notes.length, notesDone: 0 };
+    this.next = 0;
+  }
+  pointOf(n) {
+    return n.kind === 'shot' ? new THREE.Vector3(shotX(n.x), shotY(n.y, EYE), HIT_Z.shot) : new THREE.Vector3(laneX(n.x), laneY(n.y, EYE), HIT_Z[n.kind]);
+  }
+  setCombo(c, broke) {
+    const s = this.score, before = s.multiplier;
+    s.combo = c; s.maxCombo = Math.max(s.maxCombo, c);
+    s.multiplier = multFor(c);
+    const st = SCORE.comboSteps, m = s.multiplier;
+    s.multiplierProgress = m >= 4 ? 1 : (c - st[m - 1]) / (st[m] - st[m - 1]);
+    this.emit('combo', { combo: c, multiplier: m, broke });
+    if (m !== before) this.emit('multiplier', { value: m, up: m > before });
+  }
+  advance(t) {
+    const s = this.score;
+    while (this.next < notes.length && notes[this.next].t <= t) {
+      const i = this.next++, n = notes[i];
+      const entity = { id: i, type: 'note', kind: n.kind, hand: n.hand, pos: this.pointOf(n), state: 'active' };
+      s.notesDone++;
+      s.maxSoFar += 100 * multFor(i + 1);
+      if (MISS_AT.has(i)) {
+        entity.pos.z += 1.2; s.counts.miss++; s.energy = Math.max(0, s.energy + ENERGY.miss);
+        this.emit('miss', { entity }); if (s.combo) this.setCombo(0, true);
+      } else if (BAD_AT.has(i)) {
+        s.counts.bad++; s.energy = Math.max(0, s.energy + ENERGY.bad);
+        this.emit('bad', { entity, hand: n.hand, reason: 'direction', point: entity.pos.clone(), velocity: new THREE.Vector3() });
+        if (s.combo) this.setCombo(0, true);
+      } else {
+        const r = hash(i * 3.1), judgement = r < 0.62 ? 'perfect' : r < 0.9 ? 'great' : 'good';
+        const quality = { perfect: 0.95, great: 0.75, good: 0.5 }[judgement];
+        this.setCombo(s.combo + 1, false);
+        const points = Math.round(100 * (0.5 + 0.5 * quality)) * s.multiplier;
+        s.score += points; s.counts[judgement]++;
+        s.energy = Math.min(1, s.energy + ENERGY[judgement]);
+        this.emit('hit', { entity, hand: n.hand, judgement, quality, timingError: 0, points, point: entity.pos.clone(),
+          velocity: new THREE.Vector3(), speed: 4, combo: s.combo, multiplier: s.multiplier });
+      }
+      s.percent = s.maxSoFar ? s.score / s.maxSoFar : 1;
+      s.rank = rankFor(s.percent);
+    }
+  }
+}
+const session = new FakeSession();
+
+// ---------------------------------------------------------------- views under test
+const stage = new THREE.Group();
+scene.add(stage);
+const track = new Track({ palette, eyeHeight: EYE });
+track.setLoadout(loadout);
+const hud = new Hud({ palette });
+hud.bind(session);
+stage.add(track.group, hud.group);
+
+// placeholder notes flying down the lanes
+const noteGroup = new THREE.Group();
+scene.add(noteGroup);
+const MAXN = 48;
+const noteMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.18), new THREE.MeshBasicMaterial(), MAXN);
+noteMesh.renderOrder = 10; noteMesh.frustumCulled = false;
+noteGroup.add(noteMesh);
+const m4 = new THREE.Matrix4(), col = new THREE.Color();
+function placeNotes(t) {
+  let k = 0;
+  for (let i = session.next; i < notes.length && k < MAXN; i++) {
+    const n = notes[i], dt = n.t - t;
+    if (dt > LEAD) break;
+    const p = session.pointOf(n);
+    if (n.kind !== 'shot') p.z -= SPEED * dt;
+    m4.makeRotationY(t * 2 + i).setPosition(p);
+    noteMesh.setMatrixAt(k, m4);
+    noteMesh.setColorAt(k, col.setHex(n.hand ? palette.right : palette.left));
+    k++;
+  }
+  noteMesh.count = k;
+  noteMesh.instanceMatrix.needsUpdate = true;
+  if (noteMesh.instanceColor) noteMesh.instanceColor.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------- fake clock
+const frame = { time: 0, playing: true, songTime: 0, beat: 0, beatPulse: 0, bass: 0, mid: 0, treble: 0, level: 0, energy: 0.6, intensity: 0 };
+let t = START, cues = 0, failed = false, ended = false;
+function step(dt) {
+  const prev = t; t += dt;
+  // script: banner, count-in, end
+  if (prev < START + 0.01 && cues === 0) { hud.showBanner('鍛冶場の夜明け — Dawn over the Wave Forge (Extended Mix)', 'WAVEFORGE Sound Lab', 2.2); cues = 1; }
+  for (const [at, n] of [[-1.5, 3], [-1.0, 2], [-0.5, 1], [0, null]]) if (prev < at && t >= at) hud.showCountdown(n);
+  if (!failed && !ended) session.advance(t);
+  if (STATE === 'low' && t > 20) session.score.energy = Math.min(session.score.energy, 0.18);
+  if (STATE === 'fail' && !failed && t >= PRESET.fail - 0.6) {
+    failed = true; session.score.energy = 0; session.emit('fail', {}); hud.showBanner('FAILED', 'エネルギーがつきました', Infinity);
+  }
+  if (STATE === 'clear' && !ended && t >= PRESET.clear - 1.2) { ended = true; hud.showBanner('FULL COMBO', 'CLEAR · ランク S', Infinity); }
+  frame.time += dt; frame.songTime = t; frame.beat = t / SPB;
+  const ph = frame.beat - Math.floor(frame.beat);
+  frame.beatPulse = Math.exp(-ph * 5); frame.playing = !failed;
+  track.update(dt, frame);
+  hud.update(dt, { songTime: t, duration: DURATION, score: session.score });
+}
+const DT = 1 / 60;
+while (t + DT <= T) step(DT);
+if (T > t) step(T - t);
+
+// ---------------------------------------------------------------- render + draw-call read-out
+const info = document.getElementById('info');
+function measure() {
+  bg.visible = false; noteGroup.visible = false; const sb = scene.background; scene.background = null;
+  renderer.render(scene, camera);
+  const own = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+  bg.visible = true; noteGroup.visible = true; scene.background = sb;
+  return own;
+}
+let own = measure(), frames = 0, last = performance.now();
+function loop() {
+  const now = performance.now();
+  if (RUN) step(Math.min(0.05, (now - last) / 1000));
+  last = now;
+  placeNotes(t);
+  if (frames % 60 === 59) own = measure();
+  renderer.render(scene, camera);
+  const tot = renderer.info.render;
+  const s = session.score;
+  info.textContent = `${STATE} t=${t.toFixed(2)} ${loadout.left}+${loadout.right} | HUD+track: ${own.calls} calls, ${own.tris} tris | total ${tot.calls} calls` +
+    ` | combo ${s.combo} ×${s.multiplier} energy ${(s.energy * 100).toFixed(0)}%`;
+  if (++frames === 2) window.__ready = true;
+  requestAnimationFrame(loop);
+}
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+loop();
+</script>
+</body>
+</html>

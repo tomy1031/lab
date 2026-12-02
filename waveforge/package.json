@@ -1,0 +1,32 @@
+{
+  "name": "waveforge",
+  "private": true,
+  "type": "module",
+  "description": "WAVEFORGE — a VR rhythm-action game with many weapons (three.js / WebXR, no build step, works offline on Meta Quest 3S)",
+  "scripts": {
+    "serve": "node tools/serve.mjs 8080",
+    "bundle": "node tools/bundle.mjs",
+    "test:offline": "node tests/offline.mjs",
+    "icons": "node tools/icons.mjs",
+    "test:sim": "node tests/sim.mjs",
+    "test:chart": "node tests/chart.mjs",
+    "test:music": "node tests/music.mjs",
+    "test:analysis": "node tests/analysis.mjs",
+    "test:sfx": "node tests/sfx.mjs",
+    "test:id3": "node tests/id3.mjs",
+    "test:db": "node tests/db.mjs",
+    "test:library": "node tests/library.mjs",
+    "test:audio": "node tests/audio.mjs",
+    "test:dom": "node tests/dom.mjs",
+    "test:rig": "node tests/rig.mjs",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:xr": "node tests/xr.mjs",
+    "test:import": "node tests/import.mjs",
+    "test": "npm run -s test:sim && npm run -s test:chart && npm run -s test:music && npm run -s test:analysis && npm run -s test:sfx && npm run -s test:id3 && npm run -s test:db && npm run -s test:library && npm run -s test:audio && npm run -s test:dom && npm run -s test:rig && npm run -s test:smoke && npm run -s test:xr && npm run -s test:import && npm run -s test:offline"
+  },
+  "devDependencies": {
+    "iwer": "2.7.0",
+    "playwright": "1.63.0",
+    "three": "0.186.1"
+  }
+}

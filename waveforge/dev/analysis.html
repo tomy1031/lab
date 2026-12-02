@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAVEFORGE — analysis dev page</title>
+<style>
+  body { background: #101318; color: #d8e2ec; font: 14px/1.5 system-ui, sans-serif; margin: 16px; }
+  pre { white-space: pre-wrap; background: #1a1f27; padding: 12px; border-radius: 6px; }
+  input { margin: 8px 0; }
+</style>
+</head>
+<body>
+<h1>解析テスト (analysis)</h1>
+<p>Runs <code>analyzeAudioBuffer</code> (module worker) on a synthetic 120 BPM click track, or on a file you choose.</p>
+<input type="file" id="file" accept="audio/*">
+<pre id="out">…</pre>
+<script type="module">
+// dev/analysis.html — exercises js/analysis/client.js + worker.js in the browser.
+import { analyzeAudioBuffer } from '../js/analysis/client.js';
+const out = document.getElementById('out');
+const log = (s) => { out.textContent = s; };
+async function run(buffer, label) {
+  const t0 = performance.now();
+  const stages = [];
+  const a = await analyzeAudioBuffer(buffer, (p, stage) => { stages.push(stage); log(`${label}: ${(p * 100).toFixed(0)} % ${stage}`); });
+  const counts = {};
+  for (const o of a.onsets) counts[o.type] = (counts[o.type] || 0) + 1;
+  const res = { label, ms: Math.round(performance.now() - t0), bpm: a.bpm, conf: a.bpmConfidence, beats: a.beats.length, first: a.beats.slice(0, 4), onsets: counts, melody: a.melody.length, sections: a.sections.map((s) => s.label), progressCalls: stages.length, worker: stages.length > 0 };
+  log(JSON.stringify(res, null, 2));
+  window.__result = res;
+  window.__ready = true;
+}
+const sr = 44100, n = sr * 12;
+const buf = new AudioBuffer({ length: n, sampleRate: sr, numberOfChannels: 2 });
+const L = buf.getChannelData(0), R = buf.getChannelData(1);
+for (let k = 0; k * 0.5 + 0.5 < 12; k++) {
+  const i0 = Math.round((0.5 + k * 0.5) * sr);
+  for (let i = 0; i < 0.05 * sr && i0 + i < n; i++) {
+    const t = i / sr, v = Math.sin(2 * Math.PI * 1000 * t) * Math.exp(-t / 0.01) * 0.8;
+    L[i0 + i] += v; R[i0 + i] += v * 0.7;
+  }
+}
+run(buf, 'click 120 BPM');
+document.getElementById('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const ctx = new AudioContext();
+  const b = await ctx.decodeAudioData(await f.arrayBuffer());
+  run(b, f.name);
+});
+</script>
+</body>
+</html>

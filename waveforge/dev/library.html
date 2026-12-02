@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>library dev</title>
+<style>
+  body { background: #111318; color: #dde; font: 14px system-ui, sans-serif; margin: 16px; }
+  li { margin: 4px 0; } button { margin-left: 6px; } #log { color: #9ab; white-space: pre-wrap; font: 12px monospace; }
+</style></head>
+<body>
+<!-- dev/library.html — a small manual test bench for js/store/library.js, and the page tests/library.mjs drives.
+     Exposes window.WFL = { Library, db, deleteDatabase, readTags, makeWav, fakeAnalyze, decode, sleep }.
+     ?auto=1 makes a Library with the real decoder (OfflineAudioContext) and the default analyser for manual use. -->
+<h3>library dev</h3>
+<input type="file" id="file" accept="audio/*" multiple>
+<ul id="list"></ul>
+<div id="log"></div>
+<script type="module">
+  import { Library } from '../js/store/library.js';
+  import { db, deleteDatabase } from '../js/store/db.js';
+  import { readTags } from '../js/store/id3.js';
+
+  window.__unhandled = [];
+  addEventListener('unhandledrejection', (e) => window.__unhandled.push(String(e.reason && e.reason.message || e.reason)));
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /** Decode with a real (offline) AudioContext, like AudioEngine.decode. */
+  async function decode(data) {
+    const ctx = new OfflineAudioContext(2, 1, 44100);
+    try { return await ctx.decodeAudioData(data); } catch (e) { throw new Error('この形式の音声は再生できません'); }
+  }
+
+  /**
+   * A 16-bit PCM WAV Blob. opts: { seconds, sampleRate, channels, bpm, title, artist, drums } — a click / drum loop.
+   */
+  function makeWav(opts = {}) {
+    const sr = opts.sampleRate || 22050, ch = opts.channels || 1, n = Math.round((opts.seconds || 1) * sr);
+    const bpm = opts.bpm || 120, beat = 60 / bpm;
+    const pcm = new Int16Array(n * ch);
+    let seed = 12345; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296) * 2 - 1;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, k = Math.floor(t / (beat / 2)), tl = t - k * (beat / 2);
+      let v = 0;
+      if (opts.drums) {
+        if (k % 4 === 0) v += Math.sin(2 * Math.PI * (55 + 90 * Math.exp(-tl * 30)) * tl) * Math.exp(-tl * 12) * 0.8; // kick
+        if (k % 4 === 2) v += rnd() * Math.exp(-tl * 25) * 0.5; // snare
+        v += rnd() * Math.exp(-tl * 90) * 0.15; // hat
+        v += Math.sin(2 * Math.PI * 220 * Math.pow(2, [0, 3, 7, 5][Math.floor(t / (beat * 2)) % 4] / 12) * t) * 0.08; // lead
+      } else {
+        v = Math.sin(2 * Math.PI * 440 * t) * (tl < 0.02 ? 0.6 : 0.05);
+      }
+      for (let c = 0; c < ch; c++) pcm[i * ch + c] = Math.max(-32767, Math.min(32767, Math.round(v * 30000)));
+    }
+    const enc = new TextEncoder();
+    const sub = (id, text) => { const b = enc.encode(text + '\0'); const pad = b.length & 1; const out = new Uint8Array(8 + b.length + pad); out.set(enc.encode(id)); new DataView(out.buffer).setUint32(4, b.length, true); out.set(b, 8); return out; };
+    const parts = [];
+    if (opts.title || opts.artist) {
+      const subs = [enc.encode('INFO')];
+      if (opts.title) subs.push(sub('INAM', opts.title));
+      if (opts.artist) subs.push(sub('IART', opts.artist));
+      const len = subs.reduce((s, b) => s + b.length, 0);
+      const head = new Uint8Array(8); head.set(enc.encode('LIST')); new DataView(head.buffer).setUint32(4, len, true);
+      parts.push(head, ...subs);
+    }
+    const fmt = new Uint8Array(24); const fv = new DataView(fmt.buffer);
+    fmt.set(enc.encode('fmt ')); fv.setUint32(4, 16, true); fv.setUint16(8, 1, true); fv.setUint16(10, ch, true);
+    fv.setUint32(12, sr, true); fv.setUint32(16, sr * ch * 2, true); fv.setUint16(20, ch * 2, true); fv.setUint16(22, 16, true);
+    const dh = new Uint8Array(8); dh.set(enc.encode('data')); new DataView(dh.buffer).setUint32(4, pcm.byteLength, true);
+    const body = [fmt, ...parts, dh, new Uint8Array(pcm.buffer)];
+    const size = 4 + body.reduce((s, b) => s + b.length, 0);
+    const riff = new Uint8Array(12); riff.set(enc.encode('RIFF')); new DataView(riff.buffer).setUint32(4, size, true); riff.set(enc.encode('WAVE'), 8);
+    return new Blob([riff, ...body], { type: 'audio/wav' });
+  }
+
+  /**
+   * A fake analyser: reports progress in `steps` steps of `ms` each and returns a small valid Analysis.
+   * fake.log records { phase: 'start'|'end', duration, at } entries; opts.version / opts.bpm / opts.fail.
+   */
+  function fakeAnalyze(opts = {}) {
+    const log = [];
+    const fn = async (buffer, onProgress) => {
+      const duration = buffer.duration;
+      log.push({ phase: 'start', duration, at: performance.now() });
+      const steps = opts.steps || 4;
+      for (let i = 0; i <= steps; i++) { if (onProgress) onProgress(i / steps, 'fake'); await sleep(opts.ms || 20); }
+      if (opts.fail) { log.push({ phase: 'end', at: performance.now() }); throw new Error('fake failure'); }
+      const bpm = opts.bpm || 123.456, beats = [];
+      for (let t = 0; t < duration; t += 60 / bpm) beats.push(t);
+      log.push({ phase: 'end', duration, at: performance.now() });
+      return {
+        version: opts.version ?? 1, duration, bpm, bpmConfidence: 0.9, beats, downbeats: [0], meter: 4,
+        onsets: [{ t: 0.1, type: 'kick', strength: 1, pan: 0 }, { t: 0.6, type: 'snare', strength: 0.8, pan: 0 }, { t: 0.9, type: 'hat', strength: 0.4, pan: 0.2 }],
+        melody: [{ t: 0.2, dur: 0.3, pitch: 60, strength: 1, vocal: 0.9 }, { t: 0.5, dur: 0.3, pitch: 62, strength: 1, vocal: 0.7 },
+          { t: 0.8, dur: 0.3, pitch: 64, strength: 1, vocal: 0.6 }, { t: 1.1, dur: 0.3, pitch: 65, strength: 1, vocal: 0.1 }],
+        sections: [{ t0: 0, t1: duration, energy: 0.5, label: 'verse' }],
+        energy: { step: 0.25, values: Array.from({ length: Math.ceil(duration / 0.25) }, () => 0.5) },
+      };
+    };
+    fn.log = log;
+    return fn;
+  }
+
+  window.WFL = { Library, db, deleteDatabase, readTags, makeWav, fakeAnalyze, decode, sleep };
+  window.__ready = true;
+
+  if (new URLSearchParams(location.search).get('auto')) {
+    const lib = new Library({ audio: { decode } });
+    window.lib = lib;
+    const listEl = document.getElementById('list'), logEl = document.getElementById('log');
+    const draw = () => {
+      listEl.innerHTML = '';
+      for (const s of lib.list()) {
+        const li = document.createElement('li');
+        li.textContent = `${s.title} — ${s.artist} · ${s.source} · ${s.status}${s.error ? ' (' + s.error + ')' : ''} · ${s.bpm} BPM · ${s.duration.toFixed(1)} s`;
+        if (s.source === 'user') {
+          const del = document.createElement('button'); del.textContent = '削除'; del.onclick = () => lib.remove(s.id);
+          const re = document.createElement('button'); re.textContent = '再解析'; re.onclick = () => lib.reanalyze(s.id).catch(() => {});
+          li.append(del, re);
+        }
+        listEl.append(li);
+      }
+    };
+    lib.on('change', draw);
+    lib.on('progress', (p) => { logEl.textContent = JSON.stringify(p) + '\n' + logEl.textContent.slice(0, 3000); });
+    document.getElementById('file').onchange = (e) => { for (const f of e.target.files) lib.importFile(f).catch((err) => { logEl.textContent = err.message + '\n' + logEl.textContent; }); };
+    lib.init().then(draw);
+  }
+</script>
+</body></html>

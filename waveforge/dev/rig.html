@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAVEFORGE — XR rig (dev)</title>
+<script type="importmap">{ "imports": { "three": "../js/vendor/three.module.min.js" } }</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #cfe; font: 13px/1.4 monospace; }
+  #stage { position: fixed; inset: 0; }
+  #ui { position: fixed; left: 8px; top: 8px; display: flex; gap: 6px; z-index: 2; }
+  #ui button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #4cc; background: #062a30; color: #cff; cursor: pointer; }
+  #ui button:disabled { opacity: .4; cursor: default; }
+  #info { position: fixed; left: 8px; bottom: 8px; background: rgba(0,0,0,.6); padding: 6px 10px; border-radius: 8px; white-space: pre; z-index: 2; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="ui">
+  <button id="vr" disabled>VR</button>
+  <button id="ar" disabled>MR</button>
+  <button id="desk">PC</button>
+  <button id="exit">exit</button>
+</div>
+<div id="info"></div>
+<script type="module">
+// dev/rig.html — the XR rig on its own: a grid floor, a few cubes, an axis gizmo on each grip and a long thin ray
+// on each aim, plus a read-out of both hands. window.__rig is the XRRig, window.__ready once the loop runs,
+// window.__log the rig events received, window.THREE the three.js module.
+import * as THREE from 'three';
+import { XRRig } from '../js/xr/rig.js';
+import { Settings } from '../js/core/settings.js';
+
+const settings = new Settings();
+const rig = new XRRig({ container: document.getElementById('stage'), settings });
+window.__rig = rig;
+window.THREE = THREE;
+window.__log = [];
+for (const ev of ['enter', 'exit', 'blur', 'focus']) rig.on(ev, (p) => window.__log.push({ ev, ...p, frame: rig.frames }));
+
+const scene = rig.scene;
+scene.background = new THREE.Color(0x05080c);
+const grid = new THREE.GridHelper(20, 40, 0x2a6f78, 0x163238);
+scene.add(grid);
+const colors = [0xffa033, 0x33ccff, 0x66ffcc, 0xa98bff, 0xff7a59];
+const cubes = [];
+for (let i = 0; i < 5; i++) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: colors[i] }));
+  m.position.set((i - 2) * 0.8, 1.2 + (i % 2) * 0.5, -3 - (i % 3));
+  scene.add(m); cubes.push(m);
+}
+// a target panel at the menu distance (2.5 m) to see where the desktop ray meets the cursor
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.9), new THREE.MeshBasicMaterial({ color: 0x0c2630, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
+panel.position.set(0, 1.5, -2.5);
+scene.add(panel);
+
+function gizmo(color) {
+  const g = new THREE.Group();
+  g.add(new THREE.AxesHelper(0.12));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.14), new THREE.MeshBasicMaterial({ color }));
+  body.position.z = 0.03;
+  g.add(body);
+  return g;
+}
+function ray(color) {
+  const geo = new THREE.CylinderGeometry(0.003, 0.003, 6, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, -3);
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false }));
+}
+const handColors = [0xffa033, 0x33ccff];
+for (const h of rig.hands) {
+  h.grip.add(gizmo(handColors[h.index]));
+  h.aim.add(ray(handColors[h.index]));
+}
+
+const info = document.getElementById('info');
+const f2 = (v) => (v >= 0 ? ' ' : '') + v.toFixed(2);
+const vec = (v) => `${f2(v.x)} ${f2(v.y)} ${f2(v.z)}`;
+let flash = [0, 0];
+window.__frames = [];
+rig.start((dt, time) => {
+  for (let i = 0; i < cubes.length; i++) cubes[i].rotation.y += dt * (0.5 + i * 0.2);
+  for (const h of rig.hands) {
+    h.grip.visible = h.aim.visible = h.connected;
+    if (h.triggerDown) { flash[h.index] = 0.2; h.pulse(0.6, 40); }
+    flash[h.index] = Math.max(0, flash[h.index] - dt);
+  }
+  if (rig.frames % 6 === 0) {
+    const lines = [`mode ${rig.mode}  fps ${rig.fps.toFixed(0)}  frames ${rig.frames}  eye ${rig.eyeHeight.toFixed(2)}`,
+      `head ${vec(rig.head.position)}`];
+    for (const h of rig.hands) {
+      lines.push(`${h.index ? 'R' : 'L'} ${h.connected ? 'on ' : 'off'} grip ${vec(h.position)} aim ${vec(h.aimPosition)}`,
+        `   trig ${h.trigger.toFixed(2)}${h.triggerHeld ? '*' : ' '} sq ${h.squeeze.toFixed(2)} stick ${f2(h.stick.x)} ${f2(h.stick.y)} A${h.aHeld ? 1 : 0} B${h.bHeld ? 1 : 0}${flash[h.index] > 0 ? '  TRIGGER' : ''}`);
+    }
+    info.textContent = lines.join('\n');
+  }
+  if (window.__record) window.__record(dt, time);
+  window.__ready = true;
+});
+
+const bVR = document.getElementById('vr'), bAR = document.getElementById('ar');
+rig.support().then((s) => { bVR.disabled = !s.vr; bAR.disabled = !s.ar; window.__support = s; });
+const go = (m) => rig.enter(m).catch((e) => { window.__log.push({ ev: 'error', message: e.message }); console.warn(e.message); });
+bVR.onclick = () => go('vr');
+bAR.onclick = () => go('ar');
+document.getElementById('desk').onclick = () => go('desktop');
+document.getElementById('exit').onclick = () => rig.exit();
+</script>
+</body>
+</html>

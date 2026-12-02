@@ -1,0 +1,553 @@
+// js/main.js — WAVEFORGE: builds every module and runs the game's states.
+//   title (DOM page) → lobby (forge world + VR menus) → loading → playing ⇄ paused → results → lobby
+// See docs/DESIGN.md §4. window.WF is the handle the tests use (§6).
+import * as THREE from 'three';
+import { DEFAULT_EYE_HEIGHT, PALETTES } from './core/constants.js';
+import { Settings } from './core/settings.js';
+import { loadoutKey, normalizeLoadout } from './core/weapons.js';
+import { hashString } from './core/rng.js';
+import { resolveQuality } from './gfx/common.js';
+import { createEnvironment, envById, LOBBY_ENV_ID, STAGE_ENVIRONMENTS } from './env/index.js';
+import { XRRig } from './xr/rig.js';
+import { AudioEngine } from './audio/engine.js';
+import { Library } from './store/library.js';
+import { DomUI } from './ui/dom.js';
+import { Menus } from './ui/menus.js';
+import { generateChart } from './chart/generate.js';
+import { WeaponKinematics } from './game/kinematics.js';
+import { GameSession } from './game/session.js';
+import { Bot } from './game/bot.js';
+import { Feedback } from './game/feedback.js';
+import { NoteViews } from './game/view/notes.js';
+import { WeaponViews } from './game/view/weapons.js';
+import { Hud } from './game/view/hud.js';
+import { Track } from './game/view/track.js';
+
+const query = new URLSearchParams(location.search);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/** The handle for tests and the console. */
+const WF = (window.WF = { ready: false, state: 'boot', errors: [], frames: 0 });
+function report(where, e) {
+  const text = `${where}: ${e && e.message ? e.message : e}`;
+  if (WF.errors.length < 60) WF.errors.push(text);
+  console.error(`[waveforge] ${text}`, e);
+}
+addEventListener('error', (e) => report('error', e.error || e.message));
+addEventListener('unhandledrejection', (e) => report('unhandled', e.reason));
+
+// ------------------------------------------------------------------------------------------------------------
+// modules
+// ------------------------------------------------------------------------------------------------------------
+const settings = new Settings();
+const quality = resolveQuality(settings.get('quality'));
+const rig = new XRRig({ container: document.getElementById('stage'), settings, quality });
+const audio = new AudioEngine({ settings });
+const library = new Library({ audio });
+const dom = new DomUI({ root: document.getElementById('page'), library, settings, audio });
+const kinematics = new WeaponKinematics();
+const feedback = new Feedback({ audio, rig });
+
+let palette = PALETTES.ember;
+const stage = new THREE.Group();
+stage.name = 'stage';
+rig.scene.add(stage);
+const track = new Track({ palette, eyeHeight: DEFAULT_EYE_HEIGHT });
+const hud = new Hud({ palette });
+const notesView = new NoteViews({ palette, quality });
+const weaponsView = new WeaponViews({ rig, palette, quality });
+stage.add(track.group, notesView.group, hud.group, weaponsView.group);
+hud.setVisible(false);
+const menus = new Menus({ rig, audio, library, settings });
+rig.scene.add(menus.group);
+menus.hide();
+
+/** @type {import('./core/types.js').Environment | null} */
+let env = null;
+let envBusy = Promise.resolve();
+
+// ------------------------------------------------------------------------------------------------------------
+// state
+// ------------------------------------------------------------------------------------------------------------
+let state = 'boot';
+const setState = (s) => { state = s; WF.state = s; };
+let autoplay = query.has('autoplay');
+/** The song being played: { song, opts, analysis, buffer, chart, envId } */
+let run = null;
+/** @type {GameSession | null} */
+let session = null;
+/** @type {Bot | null} */
+let bot = null;
+let sessionOffs = [];
+let lastSongTime = 0;
+let countShown = 0;
+let resumeLeft = 0;
+let eyeHeight = DEFAULT_EYE_HEIGHT;
+const hold = [0, 0];
+
+// timers that run on game frames (they stop with the loop, e.g. while the headset is off)
+const timers = [];
+const after = (seconds, fn) => { timers.push({ t: seconds, fn }); };
+function runTimers(dt) {
+  for (let i = timers.length - 1; i >= 0; i--) {
+    timers[i].t -= dt;
+    if (timers[i].t <= 0) { const { fn } = timers[i]; timers.splice(i, 1); try { fn(); } catch (e) { report('timer', e); } }
+  }
+}
+const clearTimers = () => { timers.length = 0; };
+
+// ------------------------------------------------------------------------------------------------------------
+// colours, worlds, weapons
+// ------------------------------------------------------------------------------------------------------------
+function paletteFor(envId) {
+  const key = settings.get('palette');
+  if (key !== 'env' && PALETTES[key]) return PALETTES[key];
+  const def = envById(envId);
+  return def ? def.palette : PALETTES.ember;
+}
+
+function applyPalette(p) {
+  palette = p;
+  for (const v of [track, hud, notesView, weaponsView]) { try { v.setPalette(p); } catch (e) { report('setPalette', e); } }
+  if (env) { try { env.setPalette(p); } catch (e) { report('env.setPalette', e); } }
+}
+
+/** Replace the world (one at a time; the old one is freed first to keep memory low on the headset). */
+function switchEnv(id) {
+  envBusy = envBusy.then(async () => {
+    if (env && env.id === id) { showWorld(); return; }
+    if (env) { rig.scene.remove(env.group); try { env.dispose(); } catch (e) { report('env.dispose', e); } env = null; }
+    try {
+      env = await createEnvironment(id, { renderer: rig.renderer, quality, palette: paletteFor(id) });
+      showWorld();
+      rig.scene.add(env.group);
+    } catch (e) { report(`world ${id}`, e); }
+  });
+  return envBusy;
+}
+
+/** In passthrough (MR) the room is the world: ours stays hidden. */
+function showWorld() {
+  if (env) env.group.visible = rig.mode !== 'ar';
+}
+
+function setLoadout(loadout, inRun = false) {
+  const l = normalizeLoadout(loadout);
+  kinematics.setLoadout(l);
+  kinematics.reset();
+  // on a desktop the weapon would lie along the mouse ray and hide the menu: empty hands in the lobby there
+  weaponsView.setLoadout(rig.mode === 'desktop' && !inRun ? null : l);
+  track.setLoadout(l);
+  feedback.setLoadout(l);
+}
+
+function stageEnvFor(song, wanted) {
+  if (wanted && wanted !== 'auto' && envById(wanted) && !envById(wanted).lobby) return wanted;
+  if (song.env && envById(song.env) && !envById(song.env).lobby) return song.env;
+  return STAGE_ENVIRONMENTS[hashString(song.id) % STAGE_ENVIRONMENTS.length].id;
+}
+
+function measureEyeHeight() {
+  if (settings.get('heightMode') === 'manual') return clamp(settings.get('eyeHeightCm') / 100, 1.0, 2.0);
+  const y = rig.head.position.y;
+  if ((rig.mode === 'vr' || rig.mode === 'ar') && y > 0.9 && y < 2.15) return y;
+  return DEFAULT_EYE_HEIGHT;
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// what the worlds and the track get every frame
+// ------------------------------------------------------------------------------------------------------------
+/** @type {import('./core/types.js').EnvFrame} */
+const frame = { time: 0, playing: false, songTime: 0, beat: 0, beatPulse: 0, bass: 0, mid: 0, treble: 0, level: 0, energy: 0.2, intensity: 0 };
+let beatIndex = 0;
+let sectionIndex = 0;
+let lobbyBeat = -1;
+
+/** Beats since the start of the song as a float, from the analysis' beat times. */
+function beatAt(beats, t) {
+  const n = beats.length;
+  if (n < 2) return t * 2;
+  if (t <= beats[0]) return (t - beats[0]) / (beats[1] - beats[0]);
+  if (t >= beats[n - 1]) return n - 1 + (t - beats[n - 1]) / (beats[n - 1] - beats[n - 2]);
+  if (beatIndex > n - 2 || beats[beatIndex] > t) beatIndex = 0;
+  while (beatIndex < n - 2 && beats[beatIndex + 1] <= t) beatIndex++;
+  return beatIndex + (t - beats[beatIndex]) / (beats[beatIndex + 1] - beats[beatIndex]);
+}
+
+function sectionEnergyAt(sections, t) {
+  if (!sections || !sections.length) return 0.6;
+  if (sectionIndex >= sections.length || sections[sectionIndex].t0 > t) sectionIndex = 0;
+  while (sectionIndex < sections.length - 1 && sections[sectionIndex].t1 <= t) sectionIndex++;
+  return sections[sectionIndex].energy;
+}
+
+function updateFrame(dt) {
+  frame.time += dt;
+  const b = audio.bands();
+  frame.bass = b.bass; frame.mid = b.mid; frame.treble = b.treble; frame.level = b.level;
+  const inRun = session && run && (state === 'playing' || state === 'paused' || state === 'resuming' || state === 'ending');
+  frame.playing = state === 'playing';
+  if (inRun) {
+    frame.songTime = lastSongTime;
+    frame.beat = beatAt(run.analysis.beats, lastSongTime);
+    const target = sectionEnergyAt(run.analysis.sections, Math.max(0, lastSongTime));
+    frame.energy += (target - frame.energy) * Math.min(1, dt * 2);
+    const want = clamp((session.score.multiplier - 1) / 3 * 0.7 + Math.min(session.score.combo, 100) / 100 * 0.3, 0, 1);
+    frame.intensity += (want - frame.intensity) * Math.min(1, dt * 1.5);
+  } else {
+    // the lobby breathes at a steady 100 BPM
+    frame.songTime = 0;
+    frame.beat = frame.time * 100 / 60;
+    frame.energy += (0.25 - frame.energy) * Math.min(1, dt);
+    frame.intensity += (0 - frame.intensity) * Math.min(1, dt);
+    const bi = Math.floor(frame.beat);
+    if (bi !== lobbyBeat) { lobbyBeat = bi; if (env) env.onEvent({ type: 'beat', downbeat: bi % 4 === 0 }); }
+  }
+  const phase = frame.beat - Math.floor(frame.beat);
+  frame.beatPulse = Math.exp(-phase * 5);
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// title ⇄ lobby
+// ------------------------------------------------------------------------------------------------------------
+async function enter(mode) {
+  try { await audio.unlock(); } catch (e) { report('audio.unlock', e); }
+  try { await rig.enter(mode); } catch (e) { dom.toast((e && e.message) || 'VR を始められませんでした'); }
+}
+
+async function toLobby() {
+  endRun();
+  setState('lobby');
+  hud.setVisible(false);
+  track.setVisible(true);
+  await switchEnv(LOBBY_ENV_ID);
+  applyPalette(paletteFor(LOBBY_ENV_ID));
+  setLoadout(settings.get('loadout'));
+  menus.show('songs');
+}
+
+function toTitle() {
+  endRun();
+  clearTimers();
+  audio.stop();
+  audio.stopPreview();
+  menus.hide();
+  weaponsView.setLoadout(null);
+  setState('title');
+  dom.setVisible(true);
+  switchEnv(LOBBY_ENV_ID).then(() => applyPalette(paletteFor(LOBBY_ENV_ID)));
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// a run
+// ------------------------------------------------------------------------------------------------------------
+function makeChart() {
+  const { song, opts, analysis } = run;
+  run.chart = generateChart(analysis, {
+    difficulty: opts.difficulty,
+    loadout: opts.loadout,
+    seed: `${song.id}|${opts.difficulty}|${loadoutKey(opts.loadout)}`,
+    walls: settings.get('walls'),
+    mines: settings.get('mines'),
+  });
+}
+
+/** Load a song and start it. opts: { songId, difficulty, loadout, envId } */
+async function startSong(opts) {
+  if (state === 'loading') return;
+  const song = library.get(opts.songId);
+  if (!song || song.status !== 'ready') { menus.show('message', { title: 'この曲はまだ遊べません', text: '解析が終わるまでお待ちください。' }); return; }
+  endRun();
+  setState('loading');
+  audio.stopPreview();
+  const loadout = normalizeLoadout(opts.loadout || settings.get('loadout'));
+  const difficulty = opts.difficulty || settings.get('difficulty');
+  menus.show('loading', { title: song.title, sub: song.artist || '' });
+  try {
+    menus.setProgress(0.1, '曲を読みこんでいます');
+    const [data, analysis] = await Promise.all([library.getAudioData(song.id), library.getAnalysis(song.id)]);
+    menus.setProgress(0.4, '音声を展開しています');
+    const buffer = await audio.decode(data);
+    menus.setProgress(0.7, '譜面を鍛えています');
+    run = { song, opts: { songId: song.id, difficulty, loadout, envId: opts.envId || 'auto' }, analysis, buffer, chart: null, envId: null };
+    makeChart();
+    run.envId = rig.mode === 'ar' ? LOBBY_ENV_ID : stageEnvFor(song, run.opts.envId);
+    menus.setProgress(0.85, '世界をひらいています');
+    await switchEnv(run.envId);
+    applyPalette(paletteFor(run.envId));
+    menus.setProgress(1, '');
+    if (state !== 'loading') return; // left VR while loading
+    menus.hide();
+    beginRun();
+  } catch (e) {
+    report('startSong', e);
+    run = null;
+    setState('lobby');
+    await switchEnv(LOBBY_ENV_ID);
+    menus.show('message', { title: '曲を始められませんでした', text: (e && e.message) || String(e) });
+  }
+}
+
+function firstTime(chart) {
+  let t = chart.duration;
+  if (chart.notes.length) t = Math.min(t, chart.notes[0].t);
+  if (chart.beads.length) t = Math.min(t, chart.beads[0].t);
+  if (chart.walls.length) t = Math.min(t, chart.walls[0].t);
+  return t;
+}
+
+function beginRun() {
+  const { chart, song } = run;
+  const speedScale = settings.get('speedScale');
+  eyeHeight = measureEyeHeight();
+  setLoadout(chart.loadout, true);
+  track.setEyeHeight(eyeHeight);
+  track.setVisible(true);
+  session = new GameSession({ chart, eyeHeight, speedScale, noFail: settings.get('noFail') });
+  WF.session = session;
+  notesView.clear();
+  notesView.bind(session);
+  weaponsView.bind(session);
+  hud.bind(session);
+  feedback.bind(session);
+  sessionOffs = [
+    session.on('cue', (c) => { if (env) env.onEvent(c); }),
+    session.on('hit', (h) => { if (env) env.onEvent({ type: 'hit', hand: h.hand }); }),
+    session.on('miss', () => { if (env) env.onEvent({ type: 'miss' }); }),
+    session.on('multiplier', (m) => { if (m.up && env) env.onEvent({ type: 'combo', value: m.value }); }),
+    session.on('fail', onFail),
+    session.on('finish', onFinish),
+  ];
+  bot = autoplay ? new Bot({ chart, eyeHeight, speedScale, bladeTiltDeg: settings.get('bladeTiltDeg') }) : null;
+  hud.setVisible(true);
+  hud.showBanner(song.title, song.artist || '', 2.6);
+  // enough run-up for the first note to fly its whole way
+  const delay = Math.max(2.6, chart.lead / speedScale + 0.8 - firstTime(chart));
+  audio.setSong(run.buffer);
+  audio.play({ from: 0, delay });
+  lastSongTime = -delay;
+  countShown = 4;
+  beatIndex = 0; sectionIndex = 0;
+  hold[0] = hold[1] = 0;
+  if (env) env.onEvent({ type: 'start' });
+  setState('playing');
+}
+
+function endRun() {
+  for (const off of sessionOffs) off();
+  sessionOffs = [];
+  if (session) {
+    notesView.unbind(); weaponsView.unbind(); hud.unbind(); feedback.unbind();
+  }
+  notesView.clear();
+  session = null;
+  WF.session = null;
+  bot = null;
+  rig.setOverride(0, null);
+  rig.setOverride(1, null);
+  hud.showCountdown(null);
+  hud.setVisible(false);
+}
+
+function onFinish({ results }) {
+  if (state !== 'playing') return;
+  setState('ending');
+  hud.showBanner(results.fullCombo ? 'FULL COMBO' : 'CLEAR', `${results.rank}　${(results.percent * 100).toFixed(1)} %`, 3);
+  audio.sfx('clear');
+  if (env) env.onEvent({ type: 'clear' });
+  after(3.2, () => showResults(results));
+}
+
+function onFail() {
+  if (state !== 'playing') return;
+  setState('ending');
+  audio.stop();
+  audio.sfx('fail');
+  hud.showBanner('FAILED', 'ここまで', 2.4);
+  if (env) env.onEvent({ type: 'fail' });
+  const results = session.results();
+  after(2.6, () => showResults(results));
+}
+
+async function showResults(results) {
+  if (state !== 'ending' || !run) return;
+  let saved = { newBest: false };
+  try { saved = await library.saveResult(run.song.id, results); } catch (e) { report('saveResult', e); }
+  audio.stop();
+  endRun();
+  setState('results');
+  // the results screen plays its own reveal sounds
+  menus.show('results', { results, song: library.get(run.song.id) || run.song, newBest: !!saved.newBest });
+}
+
+function pause() {
+  if (state !== 'playing' && state !== 'resuming') return;
+  audio.pause();
+  hud.showCountdown(null);
+  setState('paused');
+  menus.show('pause');
+}
+
+function resume() {
+  if (state !== 'paused') return;
+  menus.hide();
+  resumeLeft = 1.5;
+  countShown = 4;
+  setState('resuming');
+}
+
+function restart() {
+  if (!run) return;
+  clearTimers();
+  audio.stop();
+  endRun();
+  menus.hide();
+  makeChart(); // the options (walls, mines) may have changed
+  beginRun();
+}
+
+function quit() {
+  clearTimers();
+  audio.stop();
+  toLobby();
+}
+
+/** 3 · 2 · 1 before the song time reaches `zeroAt` seconds from now. */
+function countIn(secondsLeft) {
+  const n = secondsLeft > 1.5 ? 4 : secondsLeft > 1.0 ? 3 : secondsLeft > 0.5 ? 2 : secondsLeft > 0 ? 1 : 0;
+  if (n === countShown) return;
+  countShown = n;
+  if (n >= 1 && n <= 3) { hud.showCountdown(n); audio.sfx('count'); } else hud.showCountdown(null);
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// the frame
+// ------------------------------------------------------------------------------------------------------------
+const tiltOpts = { bladeTiltDeg: 0 };
+
+function stepPlay(dt) {
+  const now = audio.songTime;
+  const prev = Math.min(lastSongTime, now);
+  const span = now - prev;
+  if (bot) {
+    // the demo player is advanced in small steps so that it plays the same at any frame rate
+    const n = clamp(Math.ceil(span * 90), 1, 30);
+    for (let i = 1; i <= n && state === 'playing'; i++) {
+      const t = prev + span * i / n;
+      const h = span / n;
+      bot.update(t, h);
+      kinematics.update(h, bot.hands, tiltOpts);
+      session.update(t, h, kinematics, bot.head);
+    }
+    rig.setOverride(0, bot.hands[0]);
+    rig.setOverride(1, bot.hands[1]);
+  } else {
+    kinematics.update(dt, rig.hands, tiltOpts);
+    session.update(now, dt, kinematics, rig.head);
+  }
+  lastSongTime = now;
+  if (now < 0) countIn(-now); else if (countShown !== 0) countIn(0);
+  // pause: hold B or Y for half a second (a quick brush while swinging does nothing)
+  for (let i = 0; i < 2; i++) {
+    const h = rig.hands[i];
+    hold[i] = h.connected && h.bHeld ? hold[i] + dt : 0;
+    if (hold[i] > 0.5) { hold[i] = 0; pause(); break; }
+  }
+}
+
+function step(dt) {
+  WF.frames++;
+  runTimers(dt);
+  tiltOpts.bladeTiltDeg = settings.get('bladeTiltDeg');
+  if (state === 'playing') stepPlay(dt);
+  else {
+    kinematics.update(dt, rig.hands, tiltOpts);
+    if (state === 'resuming') {
+      resumeLeft -= dt;
+      countIn(resumeLeft);
+      if (resumeLeft <= 0) { hud.showCountdown(null); kinematics.reset(); audio.resume(); setState('playing'); }
+    }
+  }
+  updateFrame(dt);
+  notesView.update(state === 'playing' || state === 'ending' ? dt : 0, lastSongTime);
+  weaponsView.update(dt, kinematics);
+  if (state !== 'title' && state !== 'boot') feedback.update(dt, kinematics);
+  track.update(dt, frame);
+  if (session && run) hud.update(dt, { songTime: lastSongTime, duration: run.chart.duration, score: session.score });
+  if (env) env.update(dt, frame);
+  if (menus.visible) menus.update(dt);
+  if (rig.mode === 'none') {
+    // behind the title page: a slow look around the forge
+    rig.camera.position.set(0, DEFAULT_EYE_HEIGHT, 0);
+    rig.camera.rotation.set(0.02, Math.sin(frame.time * 0.06) * 0.3, 0);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// wiring
+// ------------------------------------------------------------------------------------------------------------
+dom.on('enter', ({ mode }) => enter(mode));
+rig.on('enter', ({ mode }) => {
+  dom.setVisible(false);
+  autoplay = mode === 'desktop' || query.has('autoplay');
+  showWorld();
+  toLobby();
+});
+rig.on('exit', () => toTitle());
+rig.on('blur', () => pause());
+
+menus.on('play', (o) => startSong(o));
+menus.on('resume', () => resume());
+menus.on('restart', () => restart());
+menus.on('quit', () => quit());
+menus.on('back', () => toLobby());
+menus.on('loadout', ({ loadout }) => { if (state === 'lobby') setLoadout(loadout); });
+menus.on('preview', async ({ songId }) => {
+  if (!songId) { audio.stopPreview(); return; }
+  try {
+    const url = await library.getAudioUrl(songId);
+    if (state === 'lobby') audio.startPreview(url, { at: 0.3 });
+  } catch (e) { report('preview', e); }
+});
+
+settings.on('change', ({ key, value }) => {
+  if (key === 'bladeTiltDeg') weaponsView.setTilt(value);
+  if (key === 'palette' && (state === 'lobby' || state === 'title')) applyPalette(paletteFor(LOBBY_ENV_ID));
+});
+
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || rig.mode !== 'desktop') return;
+  if (state === 'playing') pause(); else if (state === 'paused') resume();
+});
+
+Object.defineProperties(WF, {
+  env: { get: () => env },
+  run: { get: () => run },
+  bot: { get: () => bot },
+});
+Object.assign(WF, {
+  rig, audio, library, settings, menus, kinematics, dom, hud, track, notesView, weaponsView, THREE,
+  /** Start a song directly (tests): { songId, difficulty, loadout, envId, autoplay } */
+  startSong(o) { if (o && o.autoplay !== undefined) autoplay = !!o.autoplay; return startSong(o); },
+  setAutoplay(v) { autoplay = !!v; },
+  pause, resume, restart, quit,
+});
+
+async function boot() {
+  weaponsView.setTilt(settings.get('bladeTiltDeg'));
+  weaponsView.setLoadout(null);
+  rig.start((dt) => { try { step(dt); } catch (e) { report('frame', e); } });
+  rig.support().then((s) => dom.setSupport(s)).catch(() => dom.setSupport({ vr: false, ar: false }));
+  setState('title');
+  const jobs = [
+    library.init().catch((e) => report('library.init', e)),
+    switchEnv(LOBBY_ENV_ID).then(() => applyPalette(paletteFor(LOBBY_ENV_ID))),
+  ];
+  await Promise.all(jobs);
+  // offline: the published build registers its service worker (tools/bundle.mjs sets WAVEFORGE_BUILD)
+  if (window.WAVEFORGE_BUILD && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => report('service worker', e));
+  WF.ready = true;
+  if (query.get('enter') === 'desktop') enter('desktop');
+}
+
+boot().catch((e) => report('boot', e));

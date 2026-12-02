@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WAVEFORGE — 音を鍛えて斬る VR リズムアクション</title>
+<meta name="description" content="音楽に合わせて飛んでくる音晶を、光刃・双刃杖・戦槌・拳甲・光銃・光盾の 6 つの武器で斬る・叩く・打つ・撃つ・受ける VR リズムアクション。自分の曲を取りこむと端末の中で解析して譜面を自動で作ります。Meta Quest のブラウザで動き、オフラインでも遊べます。">
+<meta name="theme-color" content="#06080f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<script type="importmap">
+{ "imports": { "three": "./js/vendor/three.module.min.js" } }
+</script>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="stage"></div>
+
+<main id="page">
+  <header class="hero" id="top">
+    <h1 class="logo">
+      <span class="logo-word">WAVEFORGE</span>
+      <span class="logo-line" aria-hidden="true"></span>
+      <span class="logo-kana">ウェーブフォージ</span>
+    </h1>
+    <p class="pitch">音を鍛えて、斬る・叩く・打つ・撃つ・受ける。<br class="br-wide">6 つの武器で遊ぶ VR リズムアクション</p>
+
+    <div class="start" role="group" aria-label="ゲームを始める">
+      <button type="button" id="btn-vr" class="btn btn-primary btn-big" disabled>
+        <span class="btn-label">VR で始める</span><span class="btn-sub" id="btn-vr-sub">確認中…</span>
+      </button>
+      <button type="button" id="btn-ar" class="btn btn-cyan btn-big" hidden>
+        <span class="btn-label">MR で始める</span><span class="btn-sub">パススルー</span>
+      </button>
+      <button type="button" id="btn-pc" class="btn btn-ghost btn-big">
+        <span class="btn-label">PC で試す</span><span class="btn-sub">マウスで遊ぶ・デモ</span>
+      </button>
+    </div>
+    <p id="support-note" class="support-note" aria-live="polite"></p>
+
+    <nav class="jump" aria-label="このページの中">
+      <a href="#library">曲ライブラリ</a>
+      <a href="#import">曲を追加</a>
+      <a href="#settings">設定</a>
+      <a href="#howto">あそびかた</a>
+    </nav>
+  </header>
+
+  <section id="library" class="panel" aria-labelledby="library-h">
+    <div class="panel-head">
+      <h2 id="library-h"><span class="en">LIBRARY</span>曲ライブラリ</h2>
+      <p class="panel-lead">ここで試聴できます。曲をえらんで遊ぶのは、ヘッドセットの中のメニューから。</p>
+    </div>
+    <h3 class="group-h">付属の曲</h3>
+    <div id="songs-builtin" class="songs"></div>
+    <h3 class="group-h">取りこんだ曲 <span id="songs-user-count" class="count"></span></h3>
+    <div id="songs-user" class="songs"></div>
+    <div id="songs-user-empty" class="empty" hidden>
+      <p>まだ取りこんだ曲はありません。</p>
+      <a class="btn btn-ghost" href="#import">自分の曲を追加する</a>
+    </div>
+  </section>
+
+  <section id="import" class="panel" aria-labelledby="import-h">
+    <div class="panel-head">
+      <h2 id="import-h"><span class="en">IMPORT</span>曲を追加</h2>
+      <p class="panel-lead">テンポ・ドラム・歌やメロディを端末の中で解析して、譜面を自動で作ります。曲のデータは端末の外に出ません。</p>
+    </div>
+
+    <div id="drop" class="drop">
+      <div class="drop-icon" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <p class="drop-title">曲のファイルをここにドロップ</p>
+      <p class="drop-or">または</p>
+      <button type="button" id="pick" class="btn btn-primary">ファイルをえらぶ</button>
+      <input type="file" id="file-input" class="visually-hidden" tabindex="-1" aria-label="曲のファイル" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.flac,.webm" multiple>
+      <p class="drop-hint">いくつでも一度にえらべます。1 曲ずつ順番に取りこみます。</p>
+    </div>
+
+    <ol id="queue" class="queue" aria-live="polite" aria-label="取りこみの順番"></ol>
+
+    <div class="facts">
+      <div class="fact">
+        <h3>使えるファイル</h3>
+        <p>MP3・AAC / M4A・Ogg・Opus・WAV・FLAC・WebM の音声。<br>1 曲 <b>12 分</b>まで、<b>80 MB</b> まで。</p>
+      </div>
+      <div class="fact">
+        <h3>Quest に曲を入れるには</h3>
+        <p>Quest のブラウザでダウンロードした曲は「ダウンロード」フォルダからえらべます。PC から USB ケーブルでコピーしても OK。</p>
+      </div>
+      <div class="fact">
+        <h3>解析にかかる時間</h3>
+        <p>4 分の曲でおよそ 15〜40 秒。解析中もこのページは使えます。</p>
+      </div>
+    </div>
+
+    <p id="storage" class="storage" hidden>
+      <span id="storage-text"></span>
+      <span id="storage-state" class="storage-state"></span>
+      <button type="button" id="persist" class="btn btn-small btn-ghost" hidden>保存を保護する</button>
+    </p>
+  </section>
+
+  <section id="settings" class="panel" aria-labelledby="settings-h">
+    <div class="panel-head">
+      <h2 id="settings-h"><span class="en">SETTINGS</span>設定</h2>
+      <p class="panel-lead">ここで変えた設定は、ヘッドセットの中のメニューと同じです。すぐに保存されます。</p>
+    </div>
+    <div id="settings-form" class="settings"></div>
+    <div class="settings-foot">
+      <button type="button" id="settings-reset" class="btn btn-ghost">初期設定にもどす</button>
+    </div>
+  </section>
+
+  <section id="howto" class="panel" aria-labelledby="howto-h">
+    <div class="panel-head">
+      <h2 id="howto-h"><span class="en">HOW TO PLAY</span>あそびかた</h2>
+      <p class="panel-lead">音楽に合わせて飛んでくる「音晶（おんしょう）」を、手にした武器でこわします。左手の音晶は暖かい色、右手は冷たい色。</p>
+    </div>
+
+    <h3 class="group-h">6 つの武器</h3>
+    <div id="howto-weapons" class="weapons"></div>
+
+    <h3 class="group-h">音晶のかたち</h3>
+    <ul class="shapes">
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 L29 21 L20 37 L11 21 Z" class="s-warm"/><path d="M20 3 L20 37" class="s-line"/></svg><div><b>刃晶</b>とがった向きへ斬る。丸い宝石はどの向きでも</div></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 9 L27 7 L35 19 L29 33 L13 34 L6 21 Z" class="s-warm"/><path d="M14 16 L21 22 L19 30 M21 22 L29 18" class="s-line"/></svg><div><b>鉱核</b>思いきり叩き割る</div></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13" class="s-cool"/><circle cx="20" cy="20" r="5" class="s-line"/><circle cx="20" cy="20" r="17" class="s-ring"/></svg><div><b>衝球</b>打ちぬく。◎はまっすぐ、矢印はフック・アッパー</div></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 34 L24 14" class="s-tail"/><circle cx="27" cy="12" r="7" class="s-cool"/></svg><div><b>光弾</b>盾の面で受けとめる</div></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6 L33 20 L20 34 L7 20 Z" class="s-cool"/><circle cx="20" cy="20" r="16" class="s-ring"/><circle cx="20" cy="20" r="3" class="s-dot"/></svg><div><b>標的</b>遠くに浮かぶ。輪が重なる瞬間に撃つ</div></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 28 C14 14 24 30 34 12" class="s-ribbon"/><circle cx="8" cy="26" r="4" class="s-pearl"/><circle cx="20" cy="22" r="4" class="s-pearl"/><circle cx="32" cy="14" r="4" class="s-pearl"/></svg><div><b>音珠</b>ふれるだけ。つながった列をなぞる</div></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 L24 15 L37 14 L27 22 L32 35 L20 27 L8 35 L13 22 L3 14 L16 15 Z" class="s-hazard"/></svg><div><b>不協和</b>さわってはいけない</div></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="5" width="26" height="30" rx="2" class="s-wall"/><path d="M13 14 l4 -3 l4 3 v5 l-4 3 l-4 -3 Z M21 22 l4 -3 l4 3 v5 l-4 3 l-4 -3 Z" class="s-hex"/></svg><div><b>障壁</b>体をずらしてよける・しゃがむ</div></li>
+    </ul>
+
+    <div class="tips">
+      <div class="tip">
+        <h3>判定とコンボ</h3>
+        <p>音にぴったり合うほど <b class="en-word">PERFECT</b> → <b class="en-word">GREAT</b> → <b class="en-word">GOOD</b>。続けて当てるとコンボで倍率が ×2・×3・×4 と上がります。ミスやちがう向きで倍率はリセット。</p>
+      </div>
+      <div class="tip">
+        <h3>一時停止</h3>
+        <p>B か Y ボタンを長押し。つづける・やりなおす・やめる をえらべます。</p>
+      </div>
+      <div class="tip">
+        <h3>安全に</h3>
+        <p>まわり 2 m をあけて、家具や人から離れて。大きく振っても手がぶつからない場所で。疲れたら休みましょう。</p>
+      </div>
+      <div class="tip">
+        <h3>オフライン</h3>
+        <p>一度開けばネットがなくても遊べます。取りこんだ曲と記録はこの端末のブラウザに保存されます。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="status">
+    <span id="status-offline" class="status-offline"></span>
+    <span id="status-build" class="status-build"></span>
+  </footer>
+</main>
+
+<div id="toasts" class="toasts" aria-live="polite" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
