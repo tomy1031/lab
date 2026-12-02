@@ -42,10 +42,10 @@ export default function build() {
   s.track('crash', inst.crash(), { gain: -12, gt: 'perc', rev: 0.3 });
   // ---- bass: one mono voice, saw an octave above a sine sub, kept off the kick by the pattern and the sidechain
   s.track('bass', inst.synth({ mono: true, wave: 'saw', sub: 1, cutoff: 420, envAmt: 2.2, res: 0.2, poles: 4, keytrack: 0.2,
-    filt: [0.002, 0.09, 0.25, 0.05], amp: [0.002, 0.08, 0.75, 0.04], drive: 0.4 }), { gain: -8, duck: 0.8, eq: [['peak', 300, 1, -3]] });
+    filt: [0.002, 0.09, 0.25, 0.05], amp: [0.002, 0.08, 0.75, 0.04], drive: 0.4 }), { gain: -9.5, duck: 0.8, eq: [['peak', 300, 1, -3]] });
   // ---- harmony
   s.track('saws', inst.synth({ unison: 7, detune: 32, spread: 1, cutoff: 5000, envAmt: 0.6, filt: [0.05, 0.6, 0.7, 0.3], amp: [0.02, 0.3, 0.85, 0.3] }),
-    { gain: -15.5, duck: 0.85, hp: 250, rev: 0.35, chorus: true, eq: [['peak', 350, 1, -3]] });
+    { gain: -14.5, duck: 0.85, hp: 250, rev: 0.35, chorus: true, eq: [['peak', 350, 1, -3]] });
   s.track('stab', inst.synth({ unison: 7, detune: 30, spread: 0.9, cutoff: 5500, envAmt: 1.2, filt: [0.002, 0.2, 0.3, 0.1], amp: [0.003, 0.14, 0.6, 0.1] }),
     { gain: -15, duck: 0.6, hp: 280, rev: 0.25, eq: [['peak', 350, 1, -3]] });
   s.track('pad', inst.synth({ unison: 5, detune: 22, spread: 0.8, cutoff: 1300, envAmt: 0.8, filt: [0.6, 1.2, 0.7, 0.8], amp: [0.4, 0.6, 0.85, 1.2] }),
@@ -88,14 +88,14 @@ export default function build() {
     for (const bar of [1, 3, 5, 9, 11, 13]) b.hits('rim', '..........x..x..', { bars: [bar, bar + 1] });
     b.hits('tom', '............x.xx', { bars: [7, 8], pitch: ['d3', 'b2', 'f#2'], pan: [-0.4, 0, 0.4] });
     b.hits('snare', '........x.x.xxxx', { bars: [15, 16] });
-    b.notes('bass', OFFB, { rep: 8, prog: P_VERSE, fold: 43 }).notes('bass', ROLL, { at: 32, rep: 8, prog: P_VERSE, fold: 43 });
+    b.notes('bass', OFFB, { rep: 8, prog: P_VERSE, fold: 43, vel: 0.75 }).notes('bass', ROLL, { at: 32, rep: 8, prog: P_VERSE, fold: 43, vel: 0.75 });
     b.auto('bass', 'cut', [[0, -0.6]]);
     b.arp('arp', P_VERSE, { pattern: [0, 1, 2, 1, 3, 2, 1, 2], octaves: 2, oct: 4, accent: 'x.oxo.xo', pan: [-0.5, 0.5] });
     b.auto('arp', 'cut', [[0, 0], [64, 0.6]]);
     b.chords('pad', P_VERSE).auto('pad', 'cut', [[0, 0]]);
-    b.chords('stab', P_VERSE, { at: 32, rhythm: '..x...x...x...x.', dur: 0.3, vel: 0.7 }).auto('stab', 'cut', [[0, -1.5]]);
-    b.notes('lead', VERSE, { lead: true, vel: 0.8 }).auto('lead', 'cut', [[0, -1.3], [64, -0.6]]);
-    b.notes('lead', VERSE.split('|').slice(0, 4).join('|') + '| ' + VERSE2_END, { at: 32, lead: true, vel: 0.85 });
+    b.chords('stab', P_VERSE, { at: 32, rhythm: '..x...x...x...x.', dur: 0.3, vel: 0.6 }).auto('stab', 'cut', [[0, -1.5]]);
+    b.notes('lead', VERSE, { lead: true, vel: 0.75 }).auto('lead', 'cut', [[0, -1.3], [64, -0.6]]);
+    b.notes('lead', VERSE.split('|').slice(0, 4).join('|') + '| ' + VERSE2_END, { at: 32, lead: true, vel: 0.8 });
   });
 
   // ======================================================================================== build (8 bars)

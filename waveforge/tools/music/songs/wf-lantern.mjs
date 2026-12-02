@@ -44,17 +44,17 @@ export default function build() {
   s.track('shaker', inst.shaker(), { gain: -17.5, gt: 'hat', pan: -0.4 });
   s.track('crash', inst.crash(), { gain: -12.5, gt: 'perc', rev: 0.3 });
   // ---- bass
-  s.track('sub', inst.synth({ mono: true, wave: 'sine', keytrack: 0, cutoff: 800, amp: [0.006, 0.1, 1, 0.07], glide: 0.03 }), { gain: -6.5, duck: 0.95 });
+  s.track('sub', inst.synth({ mono: true, wave: 'sine', keytrack: 0, cutoff: 800, amp: [0.006, 0.1, 1, 0.07], glide: 0.03 }), { gain: -7.5, duck: 0.95 });
   s.track('bass', inst.synth({ mono: true, wave: 'saw', unison: 2, detune: 10, spread: 0, cutoff: 420, envAmt: 2.6, res: 0.25, poles: 4, keytrack: 0.2,
-    filt: [0.002, 0.14, 0.2, 0.08], amp: [0.003, 0.08, 0.85, 0.05], drive: 0.5 }), { gain: -10, duck: 0.85, hp: 70, eq: [['peak', 300, 1, -3]] });
+    filt: [0.002, 0.14, 0.2, 0.08], amp: [0.003, 0.08, 0.85, 0.05], drive: 0.5 }), { gain: -11, duck: 0.85, hp: 70, eq: [['peak', 300, 1, -3]] });
   // ---- harmony
   s.track('stab', inst.synth({ unison: 7, detune: 30, spread: 0.9, cutoff: 6000, envAmt: 1.3, filt: [0.002, 0.2, 0.3, 0.1], amp: [0.003, 0.14, 0.6, 0.1] }),
     { gain: -11.5, duck: 0.6, hp: 230, rev: 0.25, chorus: { mix: 0.3 }, eq: [['peak', 350, 1, -3], ['hs', 7000, 0.7, 2]] });
   s.track('pad', inst.synth({ unison: 5, detune: 22, spread: 0.8, cutoff: 1300, envAmt: 0.8, filt: [0.6, 1.2, 0.7, 0.8], amp: [0.3, 0.6, 0.85, 0.9] }),
-    { gain: -17, duck: 0.5, hp: 200, rev: 0.45, chorus: true });
+    { gain: -17, duck: 0.5, hp: 220, rev: 0.45, chorus: true, eq: [['peak', 350, 1, -4], ['hs', 5000, 0.7, 3]] });
   s.track('saws', inst.synth({ unison: 7, detune: 30, spread: 1, cutoff: 4500, envAmt: 0.6, filt: [0.05, 0.6, 0.7, 0.3], amp: [0.02, 0.3, 0.85, 0.25] }),
-    { gain: -16, duck: 0.85, hp: 250, rev: 0.3, chorus: true, eq: [['peak', 350, 1, -3]] });
-  s.track('koto', inst.pluck({ decay: 1.4, bright: 0.85, damp: 0.35, pick: 0.15, buzz: 0.06 }), { gain: -11, dly: 0.3, rev: 0.3, hp: 150, pan: -0.2 });
+    { gain: -16, duck: 0.85, hp: 250, rev: 0.3, chorus: true, eq: [['peak', 350, 1, -3], ['hs', 6000, 0.7, 3]] });
+  s.track('koto', inst.pluck({ decay: 1.4, bright: 0.85, damp: 0.35, pick: 0.15, buzz: 0.06 }), { gain: -10, dly: 0.3, rev: 0.3, hp: 220, pan: -0.2, eq: [['peak', 350, 1, -3]] });
   s.track('shami', inst.pluck({ decay: 0.7, bright: 0.8, damp: 0.4, buzz: 0.3, pick: 0.1 }), { gain: -13, rev: 0.15, hp: 160, pan: 0.3, duck: 0.4 });
   // ---- melody
   s.track('vox', inst.vox({ vowels: 'aoea', double: 0.35 }), { gain: -11.5, duck: 0.15, rev: 0.38, dly: 0.2, chorus: { mix: 0.25 }, hp: 180, eq: [['peak', 3000, 1, 2], ['hs', 6000, 0.7, 2]] });
@@ -150,7 +150,7 @@ export default function build() {
     b.hit('crash', 0, { vel: 0.7 }).hit('down', 0, { dur: 8 });
     b.chords('pad', P_BREAK).auto('pad', 'cut', [[0, -1.2], [32, 0]]).auto('pad', 'gain', [[0, -2]]);
     b.notes('sub', 'R:4 |', { rep: 8, prog: P_BREAK, fold: 28, gate: 0.97, vel: 0.7 });
-    b.arp('koto', P_BREAK, { rate: 0.5, pattern: [0, 2, 1, 3, 2, 1], octaves: 2, oct: 4, vel: 0.6, gate: 1 });
+    b.arp('koto', P_BREAK, { rate: 0.5, pattern: [0, 2, 1, 3, 2, 1], octaves: 2, oct: 5, vel: 0.6, gate: 1 });
     b.notes('shaku', BREAK_FL, { lead: true });
     b.hits('ka', '....x.......x...', { bars: [4, 8] }).hits('taiko', 'X...............', { bars: [4, 8], pitch: 'd2', vel: 0.7 });
   });

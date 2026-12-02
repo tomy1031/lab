@@ -37,7 +37,8 @@ const installHelpers = (page) => page.evaluate(() => {
       const c = d.controllers[side];
       const dir = new T.Vector3(to.x - from.x, to.y - from.y, to.z - from.z).normalize();
       c.position.set(from.x, from.y, from.z);
-      c.quaternion.copy(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, -1), dir));
+      const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, -1), dir);
+      c.quaternion.set(q.x, q.y, q.z, q.w); // IWER's own Quaternion: copy() wants another IWER quaternion
     },
     /** Put the GRIP of a controller at (position, quaternion): target ray = grip × offset⁻¹. */
     setGrip(side, pos, quat) {
@@ -98,7 +99,8 @@ try {
   // grip pose read by the game = target ray × gripOffsetMatrix
   const g = await page.evaluate(() => {
     const T = WF.THREE, c = window.__xrd.controllers.right, h = WF.rig.hands[1];
-    const m = new T.Matrix4().compose(c.position, c.quaternion, new T.Vector3(1, 1, 1)).multiply(window.__H.off.right);
+    const cp = new T.Vector3(c.position.x, c.position.y, c.position.z), cq = new T.Quaternion(c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w);
+    const m = new T.Matrix4().compose(cp, cq, new T.Vector3(1, 1, 1)).multiply(window.__H.off.right);
     const p = new T.Vector3(), q = new T.Quaternion(); m.decompose(p, q, new T.Vector3());
     return { dp: p.distanceTo(h.position), dq: q.angleTo(h.quaternion) * 180 / Math.PI };
   });
@@ -151,9 +153,10 @@ try {
   // ------------------------------------------------------------------------------------------- c. real controller hits
   await page.evaluate(() => WF.quit());
   await page.waitForFunction(() => WF.state === 'lobby', null, { timeout: 60000 });
+  await page.evaluate(() => WF.settings.set('noFail', true)); // the wrong-direction phase must not end the run
   await page.evaluate(() => WF.startSong({ songId: 'wf-ignition', difficulty: 'easy', loadout: { left: 'blade', right: 'blade' }, envId: 'auto', autoplay: false }));
   await page.waitForFunction(() => WF.state === 'playing', null, { timeout: 120000 });
-  const PLAY_S = Number(process.env.XR_SECONDS || 40); // song seconds of correct cuts, then 12 s of wrong directions
+  const PLAY_S = Number(process.env.XR_SECONDS || 40); // song seconds of correct cuts, then 16 s of wrong directions
   const WRONG_FROM = PLAY_S;
   await page.evaluate(async (WRONG_FROM) => {
     const T = WF.THREE;
@@ -162,12 +165,14 @@ try {
     const R = (window.__R = { hit: 0, bad: 0, miss: 0, reasons: {}, wrong: { hit: 0, bad: 0, miss: 0, reasons: {} }, pulses: [0, 0], notes: 0, samples: 0 });
     const tally = (e, k, reason) => {
       if (!e || e.type !== 'note') return;
+      if (e.t >= WRONG_FROM && e.dir >= 8) return; // ANY notes have no wrong direction
       const r = e.t >= WRONG_FROM ? R.wrong : R;
       r[k]++;
       if (reason) r.reasons[reason] = (r.reasons[reason] || 0) + 1;
     };
     session.on('hit', (h) => tally(h.entity, 'hit'));
-    session.on('bad', (b) => tally(b.entity, 'bad', b.reason));
+    R.badLog = [];
+    session.on('bad', (b) => { tally(b.entity, 'bad', b.reason); R.badLog.push({ t: +b.entity.t.toFixed(3), at: +WF.audio.songTime.toFixed(3), hand: b.hand, noteHand: b.entity.hand, dir: b.entity.dir, reason: b.reason, v: b.velocity.toArray().map((x) => +x.toFixed(2)) }); });
     session.on('miss', (m) => tally(m.entity, 'miss'));
     // count haptic pulses that reach the emulated gamepads
     for (const h of WF.rig.hands) {
@@ -208,15 +213,16 @@ try {
     window.__player = setInterval(() => { const now = WF.audio.songTime; place(0, now); place(1, now); R.samples++; }, 4);
   }, WRONG_FROM);
   const playFps = await fps(page, 4000);
-  await page.waitForFunction((s) => WF.audio.songTime > s || WF.state !== 'playing', PLAY_S, { timeout: (PLAY_S + 120) * 1000 });
+  await page.waitForFunction((s) => WF.audio.songTime > s || WF.state !== 'playing', PLAY_S, { timeout: (PLAY_S + 160) * 1000 });
   if (shots) await page.screenshot({ path: path.join(shots, 'xr-play.png') });
-  await page.waitForFunction((s) => WF.audio.songTime > s || WF.state !== 'playing', PLAY_S + 12, { timeout: 180000 });
+  await page.waitForFunction((s) => WF.audio.songTime > s || WF.state !== 'playing', PLAY_S + 16, { timeout: 180000 });
   const c = await page.evaluate(() => { clearInterval(window.__player); return { R: window.__R, state: WF.state, errors: WF.errors.slice(), pulse: WF.rig.hands.map((h) => typeof h.pulse) }; });
   const R = c.R, done = R.hit + R.bad + R.miss;
   info(`frame rate while playing in XR: ${playFps.toFixed(1)} fps; ${R.notes} slash notes in the chart`);
   info(`correct cuts: hit ${R.hit}  bad ${R.bad} ${JSON.stringify(R.reasons)}  miss ${R.miss}`);
+  if (process.env.XR_DEBUG) console.log(JSON.stringify(R.badLog));
   info(`wrong directions: hit ${R.wrong.hit}  bad ${R.wrong.bad} ${JSON.stringify(R.wrong.reasons)}  miss ${R.wrong.miss}`);
-  check(c.state === 'playing', `still playing after ${PLAY_S + 12} s of real controller input (${c.state})`);
+  check(c.state === 'playing', `still playing after ${PLAY_S + 16} s of real controller input (${c.state})`);
   check(done >= 20 && R.hit >= done * 0.7, `≥ 70 % of the notes cut with real controller poses register as hits (${R.hit}/${done})`);
   check(R.pulses[0] > 0 && R.pulses[1] > 0, `haptic pulses reach both emulated controllers (${R.pulses.join(' / ')})`);
   const wd = R.wrong.hit + R.wrong.bad + R.wrong.miss;

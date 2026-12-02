@@ -119,7 +119,7 @@ vec3 caveEmit(vec3 p, vec4 info, vec3 col) {
   float L = uBase * (0.6 + 0.8 * info.y) * (1.0 + uSwell)
           + band * sp * (0.15 + 0.75 * info.w)
           + uWave * caveWave(p) * (0.45 + 0.55 * info.w)
-          + caveDrop(p) * 2.4;
+          + caveDrop(p) * 3.0;
   vec3 c = col * L;
   vec3 d0 = p - uHit0.xyz, d1 = p - uHit1.xyz;
   c += uHitC0 * (uHit0.w * 2.2 * exp(-dot(d0, d0) / 10.0));
@@ -186,7 +186,7 @@ void main() {
   // fake internal refraction: thin bright bands along the axis, shifted per facet and by the view angle
   float fh = vFacet;
   float tip = smoothstep(0.5, 1.0, vAx);
-  float facetLum = 0.3 + 1.0 * fh;                  // every facet catches the inner light differently
+  float facetLum = 0.2 + 1.2 * fh;                  // every facet catches the inner light differently
   float baseF = smoothstep(0.0, 0.45, vAx);
   // internal fracture veils: a few thin planes through the crystal, seen as sharp bright lines across the facets
   vec3 o = vObj * vec3(4.0, 7.0 + 6.0 * vInfo.y, 4.0);
@@ -194,7 +194,7 @@ void main() {
   float v2 = abs(sin(dot(o, vec3(-0.35, 0.8, 0.5)) * 0.7 + vInfo.y * 17.0));
   float veil = pow(1.0 - v1, 14.0) + 0.6 * pow(1.0 - v2, 18.0);
   // light gathers in the core and runs up to the termination; seen face-on, the core shows through
-  float core = 0.12 + 0.88 * ndv * ndv;
+  float core = 0.08 + 0.92 * ndv * ndv * ndv;
   float along = 0.18 + 0.82 * pow(vAx, 1.6);
   vec3 inner = em * facetLum * core * along * (0.55 + 1.6 * veil) * (0.3 + 0.7 * baseF) * 1.1;
   // dark glass body, faintly lit from above, with a sharp sheen of the vault's light
@@ -272,9 +272,9 @@ void main() {
   float n2 = wfNoise3(p * vec3(0.05, 0.19, 0.05) + 3.7);           // strata / flowstone
   float ridge = 1.0 - abs(2.0 * n1 - 1.0);
   float rock = 0.25 + 0.75 * (0.55 * ridge * ridge + 0.45 * n2 * n2) * 1.6;
-  float lw = exp(-max(p.y - WATER, 0.0) / 32.0);
+  float lw = exp(-max(p.y - WATER, 0.0) / 26.0);
   float side = smoothstep(10.0, 60.0, abs(p.x));
-  vec3 lit = vec3(0.006, 0.022, 0.028) * lw * (0.5 + 0.5 * side) * (1.0 + 0.9 * uBands.x + 1.5 * caveDrop(p) + uSwell);
+  vec3 lit = vec3(0.009, 0.034, 0.042) * lw * (0.5 + 0.5 * side) * (1.0 + 0.9 * uBands.x + 1.5 * caveDrop(p) + uSwell);
   float vault = smoothstep(20.0, 90.0, p.y);
   lit += mix(vec3(0.0035, 0.0045, 0.009), vec3(0.004, 0.009, 0.012), vault);    // glow-worm light on the vault
   lit += uWarm * uClear * 0.05 * lw;

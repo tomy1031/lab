@@ -262,10 +262,12 @@ void main() {
   float rays = (0.12 + 1.1 * r1.r) * (0.15 + 1.25 * r2.g * r2.g);
   // vertical profile: a sharp bright lower edge, rays fading upwards (ragged top where rays are strong)
   float top = 0.45 + 0.55 * r1.b;
-  float prof = smoothstep(0.0, 0.03 + 0.25 * uMirror, v) * (0.85 * exp(-v * 3.2) + 0.25) * (1.0 - smoothstep(top * 0.6, top, v));
+  float prof = smoothstep(0.0, 0.03 + 0.25 * uMirror, v) * (1.15 * exp(-v * 5.0) + 0.22) * (1.0 - smoothstep(top * 0.6, top, v));
+  rays = mix(0.55 + 0.45 * rays, rays, smoothstep(0.0, 0.12, v));   // a continuous luminous lower hem, rays above it
   vec3 c = mix(${v3(C.aurLow)}, ${v3(C.aurMid)}, smoothstep(0.0, 0.1, v));
   c = mix(c, ${v3(C.aurHigh)}, smoothstep(0.18, 0.5, v));
-  c = mix(c, ${v3(C.aurTop)}, smoothstep(0.32, 0.75, v) * uViolet);
+  float vio = smoothstep(0.3, 0.7, v) * uViolet;
+  c = mix(c, ${v3(C.aurTop)} * 1.8, vio);
   c += ${v3(C.aurFringe)} * (1.0 - smoothstep(0.0, 0.025, v)) * 0.35 * uViolet;
   float ends = smoothstep(0.0, 0.14, u) * (1.0 - smoothstep(0.86, 1.0, u));
   float surge = 0.55 + 0.45 * sin(u * 11.0 - uTime * 0.45 + uSeed * 5.0);
@@ -274,7 +276,7 @@ void main() {
   vec3 d = normalize(vWorld - cameraPosition);
   if (uMirror > 0.5) d.y = -d.y;
   float I = 0.6 * uAur * prof * rays * ends * surge * frontMask(d);
-  if (uMirror > 0.5) I *= 0.08 * (0.5 + 0.5 * r2.g);
+  if (uMirror > 0.5) I *= 0.06 * (0.5 + 0.5 * r2.g);
   c *= I;
   float l = dot(c, vec3(0.3, 0.5, 0.2));
   c = mix(c, ${v3(C.cold)} * l, uFail * 0.8);
@@ -866,7 +868,7 @@ export function create({ renderer, quality = 'high', palette }) {
   }
 
   // ---- snow ------------------------------------------------------------------------------------------------------------
-  const snowN = low ? 700 : 1400;
+  const snowN = low ? 500 : 1000;
   const snowU = { uTime: { value: 0 }, uHalfH: U.uHalfH, uBright: { value: 0.6 } };
   {
     const r = rng(77), pos = new Float32Array(snowN * 3), sd = new Float32Array(snowN);
