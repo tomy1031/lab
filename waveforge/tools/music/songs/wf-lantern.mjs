@@ -92,7 +92,7 @@ export default function build() {
   // ======================================================================================== verse (8 bars) — don-don-ka
   s.section('verse', { bars: 8, label: 'verse', energy: 0.55 }, (b) => {
     b.hit('crash', 0, { vel: 0.8 }).hit('down', 0, { dur: 4, vel: 0.6 });
-    b.hits('kick', 'X.....x.........').hits('taiko', '........X.X.....', { pitch: ['d2', 'a2'] }).hits('ka', '....x.......x...');
+    b.hits('kick', 'X.....x.........').hits('taiko', '........X.X.....', { bars: [0, 7], pitch: ['d2', 'a2'] }).hits('ka', '....x.......x...');
     b.hits('shaker', 'o.xoo.xo').hits('chh', '..x...x...x...x.', { bars: [4, 8] });
     b.hits('taiko', '........X.X.XXXX', { bars: [7, 8], pitch: ['d2', 'a2', 'g2', 'f2', 'd2', 'd2'] });
     b.notes('sub', 'R:3 F:1 |', { rep: 8, prog: P_VERSE, fold: 28, gate: 0.95 });
@@ -127,7 +127,7 @@ export default function build() {
     b.hit('crash', 0).hit('impact', 0).hit('crash', 32, { vel: 0.8 });
     b.auto('snare', 'gain', [[0, 0]]);
     b.hits('kick', 'X...X...X...X...').hits('clap', '....X.......X...');
-    b.hits('taiko', '..X.......X.....', { pitch: final ? ['e2', 'b2'] : ['d2', 'a2'], vel: 0.85 });
+    b.hits('taiko', '..X.......X.....', { bars: [0, 15], pitch: final ? ['e2', 'b2'] : ['d2', 'a2'], vel: 0.85 });
     b.hits('chh', 'x.xxx.xxx.xxx.xx', { vel: 0.8 }).hits('ohh', '......x.......x.');
     b.hits('ka', '...x.......x....', { bars: [8, 16] });
     sanSanNana(b, 6); sanSanNana(b, 14);

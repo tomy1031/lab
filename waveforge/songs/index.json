@@ -10,5 +10,41 @@
     "bpm": 128,
     "env": "nebula",
     "hue": 265
+  },
+  {
+    "id": "wf-aurora",
+    "title": "Aurora Veil",
+    "artist": "WAVEFORGE",
+    "genre": "メロディック・トランス",
+    "file": "wf-aurora.ogg",
+    "analysis": "wf-aurora.analysis.json",
+    "duration": 149.59,
+    "bpm": 138,
+    "env": "aurora",
+    "hue": 150
+  },
+  {
+    "id": "wf-abyss",
+    "title": "Abyssal Bloom",
+    "artist": "WAVEFORGE",
+    "genre": "リキッド・ドラムンベース",
+    "file": "wf-abyss.ogg",
+    "analysis": "wf-abyss.analysis.json",
+    "duration": 132.07,
+    "bpm": 172,
+    "env": "abyss",
+    "hue": 205
+  },
+  {
+    "id": "wf-lantern",
+    "title": "天灯祭",
+    "artist": "WAVEFORGE",
+    "genre": "和風エレクトロ",
+    "file": "wf-lantern.ogg",
+    "analysis": "wf-lantern.analysis.json",
+    "duration": 143.05,
+    "bpm": 124,
+    "env": "lantern",
+    "hue": 18
   }
 ]

@@ -49,7 +49,7 @@ export default function build() {
   s.track('stab', inst.synth({ unison: 7, detune: 30, spread: 0.9, cutoff: 5500, envAmt: 1.2, filt: [0.002, 0.2, 0.3, 0.1], amp: [0.003, 0.14, 0.6, 0.1] }),
     { gain: -15, duck: 0.6, hp: 280, rev: 0.25, eq: [['peak', 350, 1, -3]] });
   s.track('pad', inst.synth({ unison: 5, detune: 22, spread: 0.8, cutoff: 1300, envAmt: 0.8, filt: [0.6, 1.2, 0.7, 0.8], amp: [0.4, 0.6, 0.85, 1.2] }),
-    { gain: -17, duck: 0.55, hp: 200, rev: 0.5, chorus: true });
+    { gain: -17, duck: 0.55, hp: 220, rev: 0.5, chorus: true, eq: [['peak', 360, 1, -3]] });
   s.track('arp', inst.synth({ wave: 'saw', unison: 3, detune: 12, spread: 0.6, cutoff: 750, envAmt: 3.5, res: 0.2, filt: [0.001, 0.16, 0, 0.12], amp: [0.002, 0.22, 0, 0.12] }),
     { gain: -13.5, duck: 0.4, dly: 0.3, rev: 0.25, hp: 250 });
   s.track('bell', inst.fm({ ratio: 3.5, index: 1.4, indexDecay: 0.1, amp: [0.002, 0.6, 0, 0.4] }), { gain: -17, dly: 0.4, rev: 0.5, hp: 600, pan: 0.3 });
@@ -82,8 +82,8 @@ export default function build() {
   // ======================================================================================== verse (16 bars)
   s.section('verse', { bars: 16, label: 'verse', energy: 0.55 }, (b) => {
     b.hit('crash', 0).hit('down', 0, { dur: 4, vel: 0.7 }).hit('crash', 32, { vel: 0.7 });
-    b.hits('kick', 'X...X...X...X...').hits('clap', '....X.......X...');
-    b.hits('ohh', '..x...x...x...x.').hits('chh', 'x...x...x...x...', { bars: [0, 8] }).hits('chh', 'x..xx..xx..xx..x', { bars: [8, 16] });
+    b.hits('kick', 'X...X...X...X...').hits('clap', '....X.......X...', { vel: 0.85 });
+    b.hits('ohh', '..x...x...x...x.', { vel: 0.8 }).hits('chh', 'x...x...x...x...', { bars: [0, 8] }).hits('chh', 'x..xx..xx..xx..x', { bars: [8, 16] });
     b.hits('shaker', 'o.xoo.xo', { bars: [8, 16] });
     for (const bar of [1, 3, 5, 9, 11, 13]) b.hits('rim', '..........x..x..', { bars: [bar, bar + 1] });
     b.hits('tom', '............x.xx', { bars: [7, 8], pitch: ['d3', 'b2', 'f#2'], pan: [-0.4, 0, 0.4] });
@@ -92,7 +92,7 @@ export default function build() {
     b.auto('bass', 'cut', [[0, -0.6]]);
     b.arp('arp', P_VERSE, { pattern: [0, 1, 2, 1, 3, 2, 1, 2], octaves: 2, oct: 4, accent: 'x.oxo.xo', pan: [-0.5, 0.5] });
     b.auto('arp', 'cut', [[0, 0], [64, 0.6]]);
-    b.chords('pad', P_VERSE).auto('pad', 'cut', [[0, 0]]);
+    b.chords('pad', P_VERSE, { vel: 0.7 }).auto('pad', 'cut', [[0, 0]]);
     b.chords('stab', P_VERSE, { at: 32, rhythm: '..x...x...x...x.', dur: 0.3, vel: 0.6 }).auto('stab', 'cut', [[0, -1.5]]);
     b.notes('lead', VERSE, { lead: true, vel: 0.75 }).auto('lead', 'cut', [[0, -1.3], [64, -0.6]]);
     b.notes('lead', VERSE.split('|').slice(0, 4).join('|') + '| ' + VERSE2_END, { at: 32, lead: true, vel: 0.8 });
@@ -169,7 +169,7 @@ export default function build() {
     b.hits('kick', 'X...............', { bars: [0, 1] }).hits('kick', 'X...............', { bars: [2, 3] });
     b.hits('ohh', '..x...x...x...x.', { bars: [0, 2] }).auto('ohh', 'gain', [[0, 0], [8, -10]]);
     b.chords('pad', 'Bm:16', { gate: 1 }).auto('pad', 'cut', [[0, 0.5], [16, -1.5]]);
-    b.chords('saws', 'Bm:8', { gate: 1, vel: 0.7 }).auto('saws', 'cut', [[0, 0], [8, -2]]);
+    b.chords('saws', 'Bm:8', { gate: 1, vel: 0.55, oct: 5 }).auto('saws', 'cut', [[0, 0], [8, -2]]);
     b.notes('bass', 'b2:8', { gate: 0.97 });
     b.arp('bell', 'Bm:16', { rate: 0.5, pattern: [0, 1, 2, 3, 2, 1], octaves: 2, oct: 5, vel: 0.5, gate: 0.5 });
     b.notes('vox', 'f#5:3~ d5:3~ b4:9', { lead: true });

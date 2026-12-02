@@ -86,10 +86,11 @@ try {
   await frames(page, 4);
   const a = await page.evaluate(() => ({
     mode: WF.rig.mode, state: WF.state, menu: WF.menus.visible, errors: WF.errors.slice(), presenting: WF.rig.renderer.xr.isPresenting,
-    hands: WF.rig.hands.map((h) => h.connected), pageHidden: document.getElementById('page').hidden,
+    eyes: WF.rig.renderer.xr.getCamera().cameras.length, hands: WF.rig.hands.map((h) => h.connected), pageHidden: document.getElementById('page').hidden,
   }));
   check(a.mode === 'vr' && a.presenting, `the VR button enters an immersive session (mode ${a.mode})`);
   check(a.state === 'lobby' && a.menu, `lobby with the menu (${a.state})`);
+  check(a.eyes === 2, `the XR camera renders two eyes (${a.eyes})`);
   check(a.hands[0] && a.hands[1], 'both controllers connected');
   check(a.pageHidden, 'the DOM page is hidden in VR');
   check(a.errors.length === 0, `no errors on entering VR${a.errors.length ? ': ' + a.errors.join(' | ') : ''}`);
@@ -172,7 +173,9 @@ try {
     };
     session.on('hit', (h) => tally(h.entity, 'hit'));
     R.badLog = [];
-    session.on('bad', (b) => { tally(b.entity, 'bad', b.reason); R.badLog.push({ t: +b.entity.t.toFixed(3), at: +WF.audio.songTime.toFixed(3), hand: b.hand, noteHand: b.entity.hand, dir: b.entity.dir, reason: b.reason, v: b.velocity.toArray().map((x) => +x.toFixed(2)) }); });
+    const r3 = (v) => v.toArray().map((x) => +x.toFixed(3));
+    const kinOf = (i) => { const k = WF.kinematics.hands[i]; return { tip: r3(k.tip), prevTip: r3(k.prevTip), vel: r3(k.velocity), base: r3(k.baseVelocity), fresh: k.fresh }; };
+    session.on('bad', (b) => { tally(b.entity, 'bad', b.reason); R.badLog.push({ t: +b.entity.t.toFixed(3), at: +WF.audio.songTime.toFixed(3), hand: b.hand, noteHand: b.entity.hand, dir: b.entity.dir, reason: b.reason, v: b.velocity.toArray().map((x) => +x.toFixed(2)), k: kinOf(b.hand) }); });
     session.on('miss', (m) => tally(m.entity, 'miss'));
     // count haptic pulses that reach the emulated gamepads
     for (const h of WF.rig.hands) {

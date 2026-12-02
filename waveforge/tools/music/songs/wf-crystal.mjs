@@ -7,6 +7,8 @@
 import { Song, inst } from '../engine.mjs';
 
 const P_INTRO = 'G A F#m Bm G A D D', P_VERSE = 'D A/C# Bm F#m/A G D/F# Em A';
+const P_VBASS = 'D C# B A G F# E A';                     // the verse bass walks down: the roots of the slash chords
+const SUB_VERSE = 'd2:4 | c#2:4 | b1:4 | a1:4 | g1:4 | f#1:4 | e1:4 | a1:4 |';
 const P_PRE = 'Em F#m G A Em F#m G A';
 const P_CH = 'G A F#m Bm Em F#m G A G A F#m Bm Em A7 D D';
 const P_CH_UP = 'Ab Bb Gm Cm Fm Gm Ab Bb Ab Bb Gm Cm Fm Bb7 Eb Eb';
@@ -49,15 +51,15 @@ export default function build() {
   s.track('chip', inst.synth({ wave: 'square', pw: 0.25, cutoff: 6500, envAmt: 0.3, keytrack: 0.5, amp: [0.001, 0.05, 0.6, 0.02] }),
     { gain: -17, duck: 0.4, hp: 300, dly: 0.12, pan: 0 });                                                                 // 32nd-note arpeggios
   s.track('stab', inst.synth({ unison: 5, detune: 24, spread: 0.9, cutoff: 6000, envAmt: 1, filt: [0.002, 0.18, 0.3, 0.1], amp: [0.002, 0.12, 0.5, 0.08] }),
-    { gain: -14, duck: 0.6, hp: 250, rev: 0.2, chorus: { mix: 0.3 }, eq: [['peak', 350, 1, -3]] });
+    { gain: -12.5, duck: 0.6, hp: 250, rev: 0.2, chorus: { mix: 0.3 }, eq: [['peak', 350, 1, -3], ['hs', 6000, 0.7, 2]] });
   s.track('bell', inst.fm({ ratio: 3, index: 1.5, indexDecay: 0.07, amp: [0.002, 0.2, 0, 0.1] }), { gain: -14, dly: 0.3, rev: 0.3, hp: 300 });
   // ---- melody
   s.track('lead', inst.synth({ mono: true, wave: 'square', pw: 0.5, unison: 2, detune: 7, spread: 0.3, cutoff: 7000, envAmt: 0.4, glide: 0.015,
     amp: [0.002, 0.1, 0.8, 0.06], vib: [0.14, 6, 0.22] }), { gain: -10.5, duck: 0.2, dly: 0.18, rev: 0.15, hp: 220 });
   s.track('lead2', inst.synth({ mono: true, wave: 'square', pw: 0.125, cutoff: 6000, envAmt: 0.3, amp: [0.002, 0.1, 0.7, 0.06], vib: [0.1, 6, 0.3] }),
-    { gain: -16, duck: 0.2, dly: 0.2, rev: 0.15, hp: 250, pan: -0.25 });
+    { gain: -14.5, duck: 0.2, dly: 0.2, rev: 0.15, hp: 250, pan: -0.25 });
   s.track('counter', inst.synth({ mono: true, wave: 'square', pw: 0.25, cutoff: 4000, envAmt: 0.5, amp: [0.002, 0.15, 0.6, 0.08] }),
-    { gain: -16, duck: 0.3, dly: 0.15, rev: 0.2, hp: 250, pan: 0.3 });
+    { gain: -15, duck: 0.3, dly: 0.15, rev: 0.2, hp: 250, pan: 0.3 });
   s.track('vox', inst.vox({ vowels: 'aoie', double: 0.3 }), { gain: -12, rev: 0.4, dly: 0.2, chorus: { mix: 0.25 }, hp: 200, eq: [['peak', 3000, 1, 2]] });
   // ---- effects
   s.track('riser', inst.riser(), { gain: -14, rev: 0.2 });
@@ -77,23 +79,24 @@ export default function build() {
     b.hits('kick', 'X...X...X...X...', { bars: [6, 8] }).hits('snare', '....X.......X...', { bars: [6, 7] });
     b.hits('chh', 'x.x.x.x.x.x.x.x.', { bars: [6, 8] }).hits('snare', '....X...X.X.XXXX', { bars: [7, 8] });
     b.notes('sub', 'R:4 |', { at: 8, rep: 6, prog: 'A F#m Bm G A D', fold: 28, gate: 0.97, vel: 0.8 });
-    b.notes('lead', 'd5:.5 e5:.5 f#5:1 f#5:.5 g5:.5 f#5:1 | e5:1.5 c#5:.5 a4:2 | c#5:.5 d5:.5 e5:1 e5:.5 f#5:.5 e5:1 | d5:1.5 c#5:.5 b4:2 |', { at: 16, lead: true, vel: 0.85 });
+    b.notes('lead', 'd5:.5 e5:.5 f#5:1 f#5:.5 g5:.5 f#5:1 | e5:1.5 c#5:.5 a4:2 |', { at: 16, lead: true, vel: 0.85 });
     b.notes('lead', 'b4:1 d5:1 g5:1 b5:1 | a5:3 _:1 |', { at: 24, lead: true, vel: 0.85 });
   });
 
   // ======================================================================================== verse (16 bars)
   s.section('verse', { bars: 16, label: 'verse', energy: 0.55 }, (b) => {
     b.hit('crash', 0, { vel: 0.8 });
-    b.hits('kick', 'X.....X...X.....').hits('snare', '....X.......X...').hits('chh', 'x.x.x.x.x.x.x.x.');
+    b.hits('kick', 'X.....X...X.....', { bars: [0, 8] }).hits('snare', '....X.......X...', { bars: [0, 7] }).hits('snare', '....X.......X...', { bars: [8, 16] });
+    b.hits('chh', 'x.x.x.x.x.x.x.x.');
     b.hits('kick', 'X.....X...X...X.', { bars: [8, 16] }).hits('ohh', '..............x.', { bars: [8, 16] });
-    b.hits('snare', '....X.......X.XX', { bars: [7, 8] }).hits('tom', '........X.X.XXXX', { bars: [15, 16], pitch: ['a3', 'a3', 'f#3', 'e3', 'd3', 'd3'] });
-    b.notes('sub', 'R:4 |', { rep: 16, prog: P_VERSE, fold: 28, gate: 0.95 });
-    b.notes('bass', "R:.5 R':.5 _:.5 R:.5 R':.5 R:.5 F:.5 R':.5 |", { rep: 16, prog: P_VERSE, fold: 40 });
-    b.chords('stab', P_VERSE, { rhythm: '..x...x...x...x.', dur: 0.25, vel: 0.8 });
-    chip(b, P_VERSE, { bars: [8, 16], vel: 0.55 });
+    b.hits('snare', '....X.......X.XX', { bars: [7, 8], vel: 1 }).hits('tom', '........X.X.XXXX', { bars: [15, 16], pitch: ['a3', 'a3', 'f#3', 'e3', 'd3', 'd3'] });
+    b.notes('sub', SUB_VERSE, { rep: 2, gate: 0.95 });
+    b.notes('bass', "R:.5 R':.5 _:.5 R:.5 R':.5 R:.5 R:.5 R':.5 |", { rep: 16, prog: P_VBASS, fold: 40 });
+    b.chords('stab', P_VERSE, { rhythm: '..x...x...x...x.', dur: 0.25, vel: 0.65 });
+    chip(b, P_VERSE, { bars: [8, 16], vel: 0.45 });
     b.auto('chip', 'lp', [[0, 6000]]);
-    b.chords('pad', P_VERSE, { bars: [0, 8] });
-    b.notes('lead', VERSE, { lead: true });
+    b.chords('pad', P_VERSE, { rep: 1 });
+    b.notes('lead', VERSE, { lead: true, vel: 0.8 });
   });
 
   // ======================================================================================== pre-chorus build (8 bars)
@@ -116,9 +119,9 @@ export default function build() {
     const prog = up ? P_CH_UP : P_CH, tr = up ? 1 : 0;
     b.hit('crash', 0).hit('impact', 0).hit('crash', 32, { vel: 0.85 });
     b.auto('snare', 'gain', [[0, 0]]).auto('stab', 'cut', [[0, 0]]).auto('pad', 'cut', [[0, 0.5]]);
-    b.hits('kick', 'X...X...X...X...').hits('snare', '....X.......X...').hits('clap', '....X.......X...');
+    b.hits('kick', 'X...X...X...X...').hits('snare', '....X.......X...', { bars: [0, 7] }).hits('snare', '....X.......X...', { bars: [8, 16] }).hits('clap', '....X.......X...');
     b.hits('chh', 'x.xxx.xxx.xxx.xx', { vel: 0.85 }).hits('ohh', '..x...x...x...x.', { bars: [8, 16] });
-    b.hits('snare', '..........X.XXXX', { bars: [7, 8] }).hits('tom', '........X.X.XXXX', { bars: [15, 16], pitch: up ? ['bb3', 'bb3', 'g3', 'f3', 'eb3', 'eb3'] : ['a3', 'a3', 'f#3', 'e3', 'd3', 'd3'] });
+    b.hits('snare', '....X.....X.XXXX', { bars: [7, 8] }).hits('tom', '........X.X.XXXX', { bars: [15, 16], pitch: up ? ['bb3', 'bb3', 'g3', 'f3', 'eb3', 'eb3'] : ['a3', 'a3', 'f#3', 'e3', 'd3', 'd3'] });
     b.notes('sub', 'R:2 R:1 F:1 |', { rep: 16, prog, fold: 28, gate: 0.95 });
     b.notes('bass', "R:.5 R':.5 R:.25 R:.25 R':.5 R:.5 R':.5 F:.5 R':.5 |", { rep: 16, prog, fold: 40 });
     b.chords('stab', prog, { rhythm: '..x..x..x.x..x.x', dur: 0.25 });
@@ -136,9 +139,9 @@ export default function build() {
     b.hits('kick', 'X...............', { bars: [2, 8] }).hits('snare', '........x.......', { bars: [2, 8], vel: 0.8 });
     b.hits('chh', 'o...o...o...o...', { bars: [2, 8] });
     b.notes('sub', 'R:4 |', { rep: 8, prog: P_BREAK, fold: 28, gate: 0.97, vel: 0.75 });
-    b.chords('pad', P_BREAK).auto('pad', 'cut', [[0, -0.8], [32, 0.3]]);
+    b.chords('pad', P_BREAK).auto('pad', 'cut', [[0, -0.8], [32, 0.3]]).auto('pad', 'gain', [[0, -3]]);
     b.arp('bell', P_BREAK, { rate: 0.25, pattern: [0, 1, 2, 3, 2, 1, 2, 3], octaves: 2, oct: 5, accent: 'x.ox', pan: [-0.5, 0.5] });
-    b.notes('vox', BREAK_VOX, { lead: true });
+    b.notes('vox', BREAK_VOX, { lead: true, vel: 0.85 });
   });
 
   // ======================================================================================== build into the key change (4 bars)
@@ -149,8 +152,8 @@ export default function build() {
     b.notes('sub', 'R:4 |', { rep: 4, prog: P_BUILD2, fold: 28, gate: 0.95 });
     b.notes('bass', 'R:.5 R\' R R\' R R\' R R\' |', { rep: 3, prog: P_BUILD2, fold: 40 });
     b.chords('stab', 'G A Bb Bb:2', { rep: 1, rhythm: 'x.x.x.x.', dur: 0.22, vel: 0.75 }).auto('stab', 'cut', [[0, -2], [14, 0.5]]);
-    b.chords('pad', P_BUILD2).auto('pad', 'cut', [[0, 0], [14, 1]]);
-    chip(b, 'G A Bb Bb:2', { vel: 0.5, rep: 1 });
+    b.chords('pad', P_BUILD2).auto('pad', 'cut', [[0, 0], [14, 1]]).auto('pad', 'gain', [[0, 0]]);
+    chip(b, 'G A Bb Bb:2', { vel: 0.5, bars: [0, 3] });
     b.notes('lead', BUILD2_LEAD, { lead: true });
     b.hit('riser', 0, { dur: 14 }).hit('revcrash', 14, { dur: 2 });
   });
@@ -163,7 +166,7 @@ export default function build() {
     b.hits('kick', 'X.....X.X.......', { bars: [0, 1] }).hits('snare', '....X.......', { bars: [0, 1] });
     b.chords('pad', 'Ab:4 Bb:4 Eb:8', { rep: 1, gate: 1 }).auto('pad', 'cut', [[0, 0.3], [16, -1.5]]);
     b.notes('sub', 'ab1:4 bb1:4 eb1:8', { gate: 0.97 });
-    chip(b, 'Ab:4 Bb:4', { vel: 0.5, rep: 1 });
+    chip(b, 'Ab:4 Bb:4', { vel: 0.5, bars: [0, 2] });
     b.notes('lead', 'eb5:1 f5:1 g5:2 | f5:1 d5:1 bb4:2 | eb5:7', { lead: true });
     b.notes('bell', 'eb5:1 g5:1 bb5:1 eb6:5', { at: 8, vel: 0.7, gate: 1 });
   });

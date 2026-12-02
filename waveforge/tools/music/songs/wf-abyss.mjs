@@ -35,26 +35,26 @@ export default function build() {
   s.track('kick', inst.kick({ f: 52, sweep: 180, decay: 0.2, click: 0.6 }), { gain: -6, gt: 'kick', sidechain: true });
   s.track('snare', inst.snare({ f: 205, snap: 0.9, decay: 0.14 }), { gain: -8, gt: 'snare', rev: 0.18 });
   s.track('clap', inst.clap(), { gain: -11, gt: 'snare', rev: 0.2 });
-  s.track('chh', inst.hat(), { gain: -16.5, gt: 'hat', pan: 0.25, choke: 'hh' });
+  s.track('chh', inst.hat({ tone: 0.9 }), { gain: -14.5, gt: 'hat', pan: 0.25, choke: 'hh', eq: [['hs', 7000, 0.7, 2]] });
   s.track('ohh', inst.hat({ decay: 0.15, len: 0.45 }), { gain: -17, gt: 'hat', pan: 0.25, choke: 'hh' });
-  s.track('ride', inst.hat({ bp: 6500, hp: 4200, decay: 0.35, len: 0.9, bell: 0.3 }), { gain: -20, gt: 'hat', pan: -0.35 });
-  s.track('shaker', inst.shaker(), { gain: -19.5, gt: 'hat', pan: -0.4 });
+  s.track('ride', inst.hat({ bp: 6500, hp: 4200, decay: 0.35, len: 0.9, bell: 0.3 }), { gain: -17.5, gt: 'hat', pan: -0.35 });
+  s.track('shaker', inst.shaker(), { gain: -18, gt: 'hat', pan: -0.4 });
   s.track('rim', inst.rim(), { gain: -15, gt: 'perc', pan: 0.4, rev: 0.25 });
   s.track('tom', inst.tom(), { gain: -9, gt: 'perc', rev: 0.15 });
   s.track('crash', inst.crash(), { gain: -12.5, gt: 'perc', rev: 0.3 });
   // ---- bass
   s.track('sub', inst.synth({ mono: true, wave: 'sine', keytrack: 0, cutoff: 700, amp: [0.008, 0.1, 1, 0.08], glide: 0.07 }), { gain: -6.5, duck: 0.9 });
   s.track('mid', inst.synth({ mono: true, wave: 'saw', unison: 2, detune: 9, spread: 0, cutoff: 420, envAmt: 1, res: 0.15, poles: 4,
-    filt: [0.01, 0.3, 0.4, 0.1], amp: [0.006, 0.1, 0.8, 0.08], glide: 0.07, drive: 0.3 }), { gain: -14, duck: 0.75, hp: 90, eq: [['peak', 320, 1, -3]] });
+    filt: [0.01, 0.3, 0.4, 0.1], amp: [0.006, 0.1, 0.8, 0.08], glide: 0.07, drive: 0.3 }), { gain: -12, duck: 0.75, hp: 90, eq: [['peak', 320, 1, -3]] });
   // ---- harmony
-  s.track('keys', inst.fm({ ratio: 1, index: 1.6, indexDecay: 0.45, indexSus: 0.12, amp: [0.003, 1.4, 0.3, 0.5], detune: 4 }),
-    { gain: -12.5, duck: 0.45, hp: 180, rev: 0.35, chorus: { mix: 0.35 }, eq: [['peak', 320, 1, -2.5]] });
+  s.track('keys', inst.fm({ ratio: 1, index: 2.1, indexDecay: 0.45, indexSus: 0.12, amp: [0.003, 1.4, 0.3, 0.5], detune: 4 }),
+    { gain: -12.5, duck: 0.45, hp: 180, rev: 0.35, chorus: { mix: 0.35 }, eq: [['peak', 330, 0.9, -4.5], ['hs', 5000, 0.7, 2]] });
   s.track('pad', inst.synth({ unison: 5, detune: 18, spread: 0.8, cutoff: 1500, envAmt: 0.6, filt: [0.8, 1.5, 0.7, 1], amp: [0.6, 0.8, 0.85, 1.5] }),
-    { gain: -18, duck: 0.5, hp: 220, rev: 0.55, chorus: true });
-  s.track('pluck', inst.pluck({ decay: 1.0, bright: 0.55, damp: 0.55, pick: 0.25 }), { gain: -14, duck: 0.35, dly: 0.45, rev: 0.4, hp: 300 });
+    { gain: -18, duck: 0.5, hp: 280, rev: 0.55, chorus: true, eq: [['peak', 380, 1, -3]] });
+  s.track('pluck', inst.pluck({ decay: 1.0, bright: 0.55, damp: 0.55, pick: 0.25 }), { gain: -12.5, duck: 0.35, dly: 0.45, rev: 0.4, hp: 300, eq: [['hs', 4000, 0.7, 3]] });
   // ---- melody
   s.track('flute', inst.flute({ breath: 0.28 }), { gain: -10.5, duck: 0.15, rev: 0.45, dly: 0.25, hp: 250 });
-  s.track('vox', inst.vox({ vowels: 'ouoa', double: 0.3, scoop: [1.8, 0.08] }), { gain: -12.5, duck: 0.15, rev: 0.45, dly: 0.22, chorus: { mix: 0.25 }, hp: 180, eq: [['peak', 3000, 1, 1.5]] });
+  s.track('vox', inst.vox({ vowels: 'ouoa', double: 0.3, scoop: [1.8, 0.08] }), { gain: -12.5, duck: 0.15, rev: 0.45, dly: 0.22, chorus: { mix: 0.25 }, hp: 180, eq: [['peak', 3000, 1, 2.5]] });
   // ---- effects
   s.track('riser', inst.riser(), { gain: -13, rev: 0.25 });
   s.track('down', inst.riser({ from: 9000, to: 250, down: true, tone: 0, curve: 1.5 }), { gain: -11, rev: 0.3 });
@@ -79,13 +79,13 @@ export default function build() {
   // ======================================================================================== verse (16 bars)
   s.section('verse', { bars: 16, label: 'verse', energy: 0.55 }, (b) => {
     b.hit('crash', 0, { vel: 0.8 }).hit('crash', 32, { vel: 0.7 });
-    b.hits('kick', KICK).hits('snare', SNARE).hits('chh', HAT_V).hits('ohh', '..............x.', { bars: [8, 16] });
+    b.hits('kick', KICK).hits('snare', SNARE).hits('chh', HAT_V, { vel: 0.85 }).hits('ohh', '..............x.', { bars: [8, 16] });
     b.hits('rim', '..x.......x..x..', { bars: [8, 16], vel: 0.8 });
     b.hits('snare', '..........x.xxxx', { bars: [15, 16] });
-    b.notes('sub', SUB_V, { rep: 8, prog: P_VERSE, fold: 28 });
-    b.chords('keys', P_VERSE, { rhythm: 'X.....x...x.....', dur: 1.4 });
-    b.chords('pad', P_VERSE, { vel: 0.8 }).auto('pad', 'cut', [[0, -0.5]]);
-    arp(b, P_VERSE, { vel: 0.75 });
+    b.notes('sub', SUB_V, { rep: 8, prog: P_VERSE, fold: 28, vel: 0.85 });
+    b.chords('keys', P_VERSE, { rhythm: 'X.....x...x.....', dur: 1.4, vel: 0.7 });
+    b.chords('pad', P_VERSE, { vel: 0.6 }).auto('pad', 'cut', [[0, -0.5]]);
+    arp(b, P_VERSE, { vel: 0.65 });
     b.notes('flute', VERSE_A + ' ' + VERSE_B, { lead: true });
   });
 
@@ -129,7 +129,7 @@ export default function build() {
   s.section('break', { bars: 16, label: 'break', energy: 0.25 }, (b) => {
     b.hit('crash', 0, { vel: 0.8 }).hit('down', 0, { dur: 8 });
     b.chords('pad', P_BREAK).auto('pad', 'cut', [[0, -1], [64, 0.3]]);
-    b.chords('keys', P_BREAK, { rhythm: 'x...............', dur: 6, vel: 0.6 });
+    b.chords('keys', P_BREAK, { rhythm: 'x...............', dur: 6, vel: 0.5 });
     b.notes('sub', 'R:8 |', { rep: 8, prog: P_BREAK, fold: 28, gate: 0.97, vel: 0.75, at: 0 });
     b.notes('flute', BREAK_FL, { lead: true });
     b.notes('vox', BREAK_VOX, { at: 32, lead: true });
@@ -143,7 +143,7 @@ export default function build() {
     b.hits('snare', 'x.x.x.x.x.x.x.x.', { bars: [0, 2] }).hits('snare', 'xxxxxxxxxxxxxxxx', { bars: [2, 3] }).hits('snare', 'xxxxxxxX........', { bars: [3, 4] });
     b.auto('snare', 'gain', [[0, -5], [12, 3]]);
     b.hits('shaker', 'x.xo', { bars: [0, 3] });
-    b.notes('sub', 'R:2 R R R |', { rep: 1, prog: P_BUILD2, fold: 28 }).notes('sub', 'R:2 R R:3 |', { at: 8, prog: P_BUILD2, fold: 28, len: 8 });
+    b.notes('sub', 'R:2 R R R |', { rep: 1, prog: P_BUILD2, fold: 28 }).notes('sub', 'R:2 R R:3', { at: 8, prog: P_BUILD2, fold: 28, len: 8 });
     b.chords('keys', P_BUILD2, { rep: 1, rhythm: 'x.x.x.x.', dur: 0.4 });
     b.chords('pad', P_BUILD2, { rep: 1 }).auto('pad', 'cut', [[0, 0], [14, 1.5]]);
     b.notes('vox', BUILD2_VOX, { lead: true, vel: 0.85 });
