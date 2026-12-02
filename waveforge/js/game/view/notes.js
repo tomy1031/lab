@@ -659,7 +659,7 @@ export class NoteViews {
         _v.copy(f.pos).addScaledVector(f.vel, t * (1 - 0.35 * u));
         _q.setFromAxisAngle(f.axis, f.spin * t * (1 - 0.3 * u)).multiply(f.q);
         const sc = f.scale * (1 - 0.35 * u);
-        const fl = Math.pow(1 - u, 6) * 0.5;
+        const fl = Math.pow(1 - u, 6) * 0.25;
         this._crystal(this.b[f.fam], _v, _q, sc, f.col, 1.15, fl, smooth(0.3, 1.0, u) * 0.98, f.seed, f.plane, 1 - u * 0.7);
         break;
       }

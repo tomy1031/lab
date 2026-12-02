@@ -150,8 +150,8 @@ function animate(hand, w, t, mirror) {
     poseGrip(hand, [0.24 + 0.12 * x, 1.12 + 0.1 * y, -0.32], [0.95 * x, 0.35 + y, -0.6], [0.15, -0.5, 0.85], mirror);
   } else if (w === 'hammer') {
     const p = (t * 0.85 + ph) % 1;
-    const phi = p < 0.62 ? -0.5 + 2.4 * ease(p / 0.62) : 1.9 - 2.4 * Math.min(1, Math.pow((p - 0.62) / 0.14, 1.6));
-    poseGrip(hand, [0.27, 1.02 + 0.15 * Math.sin(phi), -0.32 - 0.1 * Math.cos(phi)], [0.12, Math.sin(phi), -Math.cos(phi)], [0, -Math.cos(phi), -Math.sin(phi)], mirror);
+    const phi = p < 0.62 ? -0.6 + 2.0 * ease(p / 0.62) : 1.4 - 2.0 * Math.min(1, Math.pow((p - 0.62) / 0.14, 1.6));
+    poseGrip(hand, [0.34, 1.0 + 0.15 * Math.sin(phi), -0.42 - 0.12 * Math.cos(phi)], [0.12, Math.sin(phi), -Math.cos(phi)], [0, -Math.cos(phi), -Math.sin(phi)], mirror);
   } else if (w === 'gauntlet') {
     const p = (t * 1.25 + ph) % 1;
     const e = p < 0.16 ? ease(p / 0.16) : 1 - ease((p - 0.16) / 0.5);
