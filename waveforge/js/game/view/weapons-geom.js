@@ -7,12 +7,14 @@
 //   aFx   (uint8 ×4)    emissive 0..1 · heat (0 = flat inlay, 1 = crystal: white-hot towards em = 1) ·
 //                       pulse (0 = breathes slowly, 1 = beats like a core) · side (0 = colour A, 1 = colour B)
 //   aEdge (uint8 ×4)    distance to the up-to-four hard edges of the face, in units of EDGE_RANGE (the shader
-//                       draws a thin worn highlight there: that is what makes the low-poly metal look bevelled)
+//                       draws a thin worn highlight there: that is what makes the low-poly metal look bevelled).
+//                       Distances are linear across a triangle, so the interpolation is exact as long as they are
+//                       not clamped: EDGE_RANGE is therefore much larger than the highlight itself.
 // `GlowKit` collects camera-facing glow cards (round sprites and round-ended "beams" along a segment).
 import * as THREE from 'three';
 
-/** Distance (m) that maps to 1.0 in the aEdge attribute. */
-export const EDGE_RANGE = 0.02;
+/** Distance (m) that maps to 1.0 in the aEdge attribute (faces up to this size get exact edge distances). */
+export const EDGE_RANGE = 0.12;
 
 const _m = new THREE.Matrix4();
 const _c = new THREE.Color();

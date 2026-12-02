@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAVEFORGE — VR menus (dev)</title>
+<script type="importmap">{ "imports": { "three": "../js/vendor/three.module.min.js" } }</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #04060d; overflow: hidden; color: #cfe; font: 13px/1.4 monospace; }
+  canvas { display: block; }
+  #info { position: fixed; left: 8px; bottom: 8px; background: rgba(0,0,0,.55); padding: 5px 9px; border-radius: 8px; white-space: pre; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="info"></div>
+<script type="module">
+// dev/ui.html — the VR menus with fakes of rig / audio / library and a real Settings.
+// The mouse is the right hand (ray from the eye through the cursor; button = trigger; wheel = thumbstick y).
+// URL parameters:
+//   screen=songs|loading|pause|results|message   tab=loadout|options|settings   songs=<count> (default 12; 0 = none)
+//   sel=<songId>   hover=<widget id | id#key>  (points the right hand there)   press=1 (trigger held on it)
+//   yaw=<deg> (+ = look right)   left=1 (left hand connected too, pointing at hover2=<ref>)   p=<0..1> (loading)
+//   newBest=1  fc=1  failed=1  (results)   reset=1 (clear saved settings first)
+// window.__ready, __menus, __events (emitted events), __settings, __lib, __rig, __calls (draw calls last frame).
+import * as THREE from 'three';
+import { Emitter } from '../js/core/events.js';
+import { Settings } from '../js/core/settings.js';
+import { Menus } from '../js/ui/menus.js';
+
+const q = new URLSearchParams(location.search);
+if (q.get('reset')) try { localStorage.clear(); } catch { /* ignore */ }
+
+// ---- fake library -------------------------------------------------------------------------------------------
+const BASE = [
+  { id: 'wf-ember', title: 'Ember Run', artist: 'WAVEFORGE', genre: 'シンセウェーブ', bpm: 128, duration: 142, hue: 28, env: 'lantern' },
+  { id: 'wf-tide', title: '潮騒のリズム', artist: 'WAVEFORGE', genre: '和風エレクトロ', bpm: 100, duration: 131, hue: 190, env: 'abyss' },
+  { id: 'wf-aurora', title: 'Northern Gate', artist: 'WAVEFORGE', genre: 'トランス', bpm: 138, duration: 158, hue: 160, env: 'aurora' },
+  { id: 'wf-pulsar', title: 'Pulsar Heart', artist: 'WAVEFORGE', genre: 'ドラムンベース', bpm: 174, duration: 149, hue: 300, env: 'nebula' },
+  { id: 'wf-geode', title: 'Geode', artist: 'WAVEFORGE', genre: 'ブレイクビーツ', bpm: 92, duration: 120, hue: 220, env: 'crystal' },
+  { id: 'wf-lumen', title: 'Lumen', artist: 'WAVEFORGE', genre: 'ハウス', bpm: 122, duration: 165, hue: 48, env: 'forge' },
+];
+const USER = [
+  { title: 'とても長い日本語の曲名がここに入ります〜夜明けの向こう側へ走り出す君の背中を追いかけて〜', artist: '名前の長いアーティスト feat. 誰か', bpm: 145.2, duration: 251, hue: 340 },
+  { title: 'demo_take_03.mp3', artist: '不明なアーティスト', bpm: 87, duration: 203, hue: 110, status: 'analyzing' },
+  { title: 'broken file.m4a', artist: '', bpm: 0, duration: 0, hue: 0, status: 'error', error: 'この形式は再生できません（デコードに失敗しました）' },
+  { title: 'Summer Rain', artist: 'Kaede', bpm: 118, duration: 188, hue: 200 },
+  { title: 'Midnight Drive', artist: 'Neon Fields', bpm: 104, duration: 222, hue: 260 },
+  { title: '風の歌', artist: 'あおい', bpm: 132, duration: 176, hue: 140 },
+];
+const ranks = ['SS', 'S', 'A', 'B', 'C', 'D'];
+function makeSongs(n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const b = i < BASE.length ? BASE[i] : USER[(i - BASE.length) % USER.length];
+    const user = i >= BASE.length;
+    const s = {
+      id: user ? `u-${i}` : b.id, title: user && i >= BASE.length + USER.length ? `${b.title} ${i}` : b.title, artist: b.artist,
+      source: user ? 'user' : 'builtin', duration: b.duration, bpm: b.bpm, hue: (b.hue + i * 7) % 360, status: b.status || 'ready',
+      error: b.error, addedAt: i, env: b.env, genre: b.genre, best: {},
+    };
+    if (s.status === 'ready' && i % 3 !== 2) {
+      for (const [k, d] of [['easy', 0], ['normal', 1], ['hard', 2]]) {
+        if (k === 'hard' && i % 2) continue;
+        s.best[k] = { score: 412345 - i * 9000 - d * 30000, percent: 0.9, rank: ranks[(i + d) % 6], fullCombo: (i + d) % 4 === 0, maxCombo: 300, loadout: 'blade+blade', date: 0 };
+      }
+    }
+    out.push(s);
+  }
+  return out;
+}
+class FakeLibrary extends Emitter {
+  constructor(n) { super(); this.songs = makeSongs(n); }
+  list() { return this.songs.slice(); }
+  get(id) { return this.songs.find((s) => s.id === id) || null; }
+}
+const lib = new FakeLibrary(q.has('songs') ? Number(q.get('songs')) : 12);
+
+// ---- fake audio / rig -----------------------------------------------------------------------------------------
+const sfxLog = [];
+const audio = { sfx(name) { sfxLog.push(name); } };
+function makeHand(index, connected) {
+  return {
+    index, connected, aimPosition: new THREE.Vector3(index ? 0.15 : -0.2, 1.35, -0.2), aimQuaternion: new THREE.Quaternion(),
+    position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), grip: new THREE.Object3D(), aim: new THREE.Object3D(),
+    trigger: 0, triggerDown: false, triggerUp: false, triggerHeld: false, stick: { x: 0, y: 0 },
+    pulses: 0, pulse() { this.pulses++; },
+  };
+}
+const rig = { hands: [makeHand(0, q.get('left') === '1'), makeHand(1, true)] };
+
+// ---- three ------------------------------------------------------------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+{
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#0a1024'); gr.addColorStop(0.55, '#141026'); gr.addColorStop(1, '#251409');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+}
+const HFOV = 80;
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 100);
+function fitFov() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = (2 * Math.atan(Math.tan((HFOV * Math.PI) / 360) / camera.aspect) * 180) / Math.PI;
+  camera.updateProjectionMatrix();
+}
+fitFov();
+camera.position.set(0, 1.6, 0);
+camera.rotation.y = (-Number(q.get('yaw') || 0) * Math.PI) / 180;
+camera.updateMatrixWorld();
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); fitFov(); });
+
+const settings = new Settings();
+const menus = new Menus({ rig, audio, library: lib, settings });
+scene.add(menus.group);
+const events = [];
+for (const type of ['play', 'resume', 'restart', 'quit', 'back', 'loadout', 'preview']) menus.on(type, (p) => events.push({ type, ...p }));
+
+const screen = q.get('screen') || 'songs';
+if (q.get('sel')) menus.sel.songId = q.get('sel');
+if (q.get('tab')) menus.sel.tab = q.get('tab');
+const data = {
+  loading: { title: 'Northern Gate', sub: 'むずかしい ・ 双剣 ・ 極光の社' },
+  results: {
+    song: lib.songs[2] || null, newBest: q.get('newBest') === '1',
+    results: {
+      score: 734512, maxScore: 812000, percent: 0.9046, rank: q.get('failed') ? 'F' : 'S', failed: !!q.get('failed'), fullCombo: q.get('fc') === '1', maxCombo: 412,
+      counts: { perfect: 301, great: 88, good: 19, bad: 3, miss: q.get('fc') === '1' ? 0 : 7 }, beads: 40, beadsTotal: 44, notesTotal: 418,
+      timing: { mean: 0.012, std: 0.03, early: 0.38, late: 0.62 }, difficulty: 'hard', loadout: { left: 'shield', right: 'blade' },
+    },
+  },
+  message: { title: '曲を読みこめませんでした', text: 'このファイルは解析中にエラーが起きました。VR に入る前のページで、もう一度取りこむか、別の形式（MP3 / AAC / WAV）を試してください。' },
+}[screen];
+menus.show(screen, data);
+if (screen === 'loading') menus.setProgress(Number(q.get('p') || 0.42), '譜面をつくっています');
+
+// ---- mouse = right hand -------------------------------------------------------------------------------------------
+const R = rig.hands[1];
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+let pend = { down: false, up: false }, wheelY = 0, aimLocked = false;
+function aimAt(hand, point) {
+  hand.aimPosition.copy(camera.position);
+  const dir = point.clone().sub(camera.position).normalize();
+  hand.aimQuaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
+}
+addEventListener('mousemove', (e) => {
+  aimLocked = false;
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  R.aimPosition.copy(ray.ray.origin);
+  R.aimQuaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), ray.ray.direction);
+});
+addEventListener('mousedown', (e) => { if (e.button === 0) pend.down = true; });
+addEventListener('mouseup', (e) => { if (e.button === 0) pend.up = true; });
+addEventListener('wheel', (e) => { wheelY = Math.max(-1, Math.min(1, -e.deltaY / 100)); }, { passive: true });
+
+let frame = 0, last = performance.now();
+const info = document.getElementById('info');
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  // trigger edges (a press and release within one frame still produce both edges over two frames)
+  R.triggerDown = false; R.triggerUp = false;
+  if (pend.down && !R.triggerHeld) { R.triggerDown = true; R.triggerHeld = true; pend.down = false; }
+  else if (pend.up && R.triggerHeld) { R.triggerUp = true; R.triggerHeld = false; pend.up = false; }
+  R.stick.y = wheelY;
+  wheelY *= Math.exp(-dt * 12);
+  if (Math.abs(wheelY) < 0.05) wheelY = 0;
+  if (frame === 1) {
+    if (q.get('hover')) { const p = menus.kit.locate(q.get('hover')); if (p) { aimAt(R, p); aimLocked = true; } }
+    if (q.get('left') === '1') { const p = menus.kit.locate(q.get('hover2') || 'play'); if (p) { rig.hands[0].aimPosition.set(-0.25, 1.3, -0.1); aimAt2(rig.hands[0], p); } }
+    if (q.get('press') === '1') pend.down = true;
+  }
+  menus.update(dt);
+  renderer.render(scene, camera);
+  window.__calls = renderer.info.render.calls;
+  if (frame % 10 === 0) info.textContent = `draw calls ${window.__calls}   hover hand ${menus.kit.hoverHand}   screen ${menus.screen}   events ${events.length}   sfx ${sfxLog.slice(-3).join(',')}`;
+  frame++;
+  if (frame === 8) window.__ready = true;
+  requestAnimationFrame(loop);
+}
+function aimAt2(hand, point) {
+  const dir = point.clone().sub(hand.aimPosition).normalize();
+  hand.aimQuaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
+}
+requestAnimationFrame(loop);
+Object.assign(window, { __menus: menus, __events: events, __settings: settings, __lib: lib, __rig: rig, __sfx: sfxLog, __camera: camera, THREE });
+</script>
+</body>
+</html>

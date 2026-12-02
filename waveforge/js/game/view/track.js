@@ -99,18 +99,20 @@ uniform float uPhase; uniform float uBeatFloor; uniform float uPlay; uniform flo
 varying float vAcross; varying float vD; varying float vSide;
 void main() {
   vec3 c = vSide < 0.0 ? uLeft : uRight;
-  float core = exp(-vAcross * vAcross * 5.0);
+  float core = exp(-vAcross * vAcross * 22.0);
   float fade = (1.0 - smoothstep(18.0, ${RAIL_LEN.toFixed(1)}, vD));
   float u = vD / ${SPACING.toFixed(1)} + uPhase;   // pulse k sits at u = k
   float n = floor(u);
   float f = u - n;
   float down = 1.0 - step(0.5, mod(uBeatFloor + n, 4.0));
-  float tailLen = mix(0.55, 1.1, down);
+  float tailLen = mix(1.0, 1.8, down);
   float pulse = exp(-f * ${SPACING.toFixed(1)} / tailLen) + exp(-(1.0 - f) * ${SPACING.toFixed(1)} / 0.06) * 0.8;
   pulse *= mix(0.55, 1.0, down) * (1.0 + 0.8 * exp(-vD / 1.5));
-  float base = 0.16 + 0.14 * uPlay;
-  vec3 col = c * base + mix(c, vec3(1.0), 0.45) * pulse * (0.15 + 0.85 * uPlay) * 0.9;
-  gl_FragColor = vec4(col * core * fade * uOpacity, 1.0);
+  float base = 0.07 + 0.08 * uPlay;
+  float pk = pulse * (0.15 + 0.85 * uPlay);
+  float wide = exp(-vAcross * vAcross * 4.0);                     // a pulse blooms wider than the rail
+  vec3 col = c * base * core + mix(c, vec3(1.0), 0.4) * pk * (core * 0.9 + wide * 0.45);
+  gl_FragColor = vec4(col * fade * uOpacity, 1.0);
   ${OUTPUT_GLSL}
 }`;
 
@@ -164,7 +166,7 @@ export class Track {
       const v0 = pos.length / 3;
       for (let i = 0; i <= N; i++) {
         const d = RAIL_LEN * Math.pow(i / N, 1.5);
-        const w = 0.022 + 0.0032 * d;              // widen with distance: constant apparent width, less shimmer
+        const w = 0.03 + 0.0065 * d;              // widen with distance: constant apparent width, less shimmer
         for (const a of [-1, 1]) {
           pos.push(s * RAIL_X + a * w, RAIL_Y, EDGE_Z - d);
           across.push(a); dist.push(d); side.push(s);
@@ -212,20 +214,19 @@ export class Track {
     const hz = kinds.map((k) => HIT_Z[k]);
     const same = kinds[0] === kinds[1];
     const yRows = [0, 1, 2].map((r) => laneY(r, this._eye));
-    const y0 = yRows[0] - 0.24, y1 = yRows[2] + 0.24;
+    const y0 = yRows[0] - 0.12, y1 = yRows[2] + 0.12;
     for (let h = 0; h < 2; h++) {
       if (kinds[h] === 'shot') continue;
       const s = h === 0 ? -1 : 1;
       c.setHex(h === 0 ? this._pal.left : this._pal.right);
       const z = hz[h];
       const xb = s * 0.93;
-      vline(xb, y0, y1, z, 0.0045, c, 0.42);
-      for (const y of yRows) hline(xb, xb - s * 0.075, y, z, 0.004, c, 0.6, 0.0);
+      vline(xb, y0, y1, z, 0.003, c, 0.22);
+      for (const y of yRows) hline(xb, xb - s * 0.06, y, z, 0.003, c, 0.4, 0.0);
       // lane ticks on the floor: own side only when the depths differ, coloured by side when shared
       for (let col4 = 0; col4 < 4; col4++) {
         const onSide = col4 < 2 ? 0 : 1;
         if (same && onSide !== h) continue;
-        if (!same && false) continue;
         floorDash(laneX(col4), z, 0.07, 0.006, c, same ? 0.55 : (onSide === h ? 0.55 : 0.28));
       }
     }

@@ -83,31 +83,35 @@ export function detectOnsets(sp, src) {
     }
     events.push(ev);
   }
-  // typing
+  // typing. Rises are compared with the loud events of the same band (nr ≈ 1 for the main hits of that band).
+  const p95 = [];
+  for (let b = 0; b < NBANDS; b++) {
+    const v = events.filter((e) => e.ratio[b] > 1).map((e) => e.rise[b]);
+    p95.push(percentile(v, 0.95) || 1e-12);
+  }
+  const lowP = percentile(events.filter((e) => Math.max(e.ratio[0], e.ratio[1]) > 1).map((e) => e.rise[0] + e.rise[1]), 0.95) || 1e-12;
   const out = [];
-  const dens = (ev, b) => ev.rise[b] / BW[b];
   for (const ev of events) {
-    const r = ev.ratio, rise = ev.rise;
+    const r = ev.ratio, rise = ev.rise, dec = ev.decay, flat = ev.flat;
+    const nr = (b) => rise[b] / p95[b];
     const lowRise = rise[0] + rise[1];
-    const decayLow = lowRise > 0 ? (ev.decay[0] * rise[0] + ev.decay[1] * rise[1]) / lowRise : 1;
+    ev.nr = Array.from(rise, (_, b) => nr(b));
     const types = [];
-    // kick: a low-band attack that decays (not a held bass note)
-    const isKick = Math.max(r[0], r[1]) > 1 && rise[0] > 0.3 * lowRise && decayLow < 0.6;
+    // kick: a strong low attack with a sub component whose low band dies fast (not a held / gliding bass note)
+    const isKick = Math.max(r[0], r[1]) > 1 && lowRise / lowP > 0.15 && rise[0] > 0.3 * lowRise && Math.min(dec[0], dec[1]) < 0.5;
+    // snare / clap: a strong noisy rise in 1.5–5 kHz with high-band content at a similar density
+    const d4 = rise[4] / BW[4], d3 = rise[3] / BW[3];
+    const isSnare = r[3] > 1.5 && flat[3] > 0.45 && nr(3) > 0.2 && dec[3] < 1.2 && d3 > 0.25 * d4;
+    // hat / cymbal / shaker: noise mostly above 5 kHz that dies fast (a kick's click alone has r3 ≈ 0.4·r4)
+    const isHat = !isSnare && r[4] > 1.5 && flat[4] > 0.35 && dec[4] < 0.35 && r[3] < 0.34 * r[4];
     if (isKick) types.push('kick');
-    // hat: a noisy rise mostly above 5 kHz that dies fast
-    const d4 = dens(ev, 4), d3 = dens(ev, 3), d2 = dens(ev, 2);
-    const isHat = r[4] > 1 && ev.flat[4] > 0.15 && ev.decay[4] < 0.5 && d4 > 3 * d3 && d4 > 3 * d2;
-    // snare / clap: a noisy broadband burst with mid body
-    const midRise = rise[2] + rise[3];
-    const isSnare = !isHat && r[3] > 1 && ev.flat[3] > 0.15 && ev.decay[3] < 0.55 && d3 * 4 > d4 &&
-      (!isKick || midRise > 0.15 * lowRise);
-    if (isHat) types.push('hat');
     if (isSnare) types.push('snare');
+    if (isHat) types.push('hat');
     if (!types.length) {
       // other percussion: a strong, fast-decaying attack in the low / mid bands
       let bb = 1;
       for (let b = 2; b <= 3; b++) if (r[b] > r[bb]) bb = b;
-      if (r[bb] > 1.5 && ev.decay[bb] < 0.35) types.push('perc');
+      if (r[bb] > 2 && dec[bb] < 0.35 && nr(bb) > 0.1 && (flat[bb] > 0.3 || dec[bb] < 0.15)) types.push('perc');
     }
     for (const type of types) out.push({ ev, type });
   }

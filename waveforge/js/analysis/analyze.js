@@ -1,0 +1,142 @@
+// js/analysis/analyze.js — the song analyser entry point (pure: runs in Node and in a Worker).
+// decoded PCM → mid / side at 22.05 kHz → one STFT pass (spectral.js) → percussive onsets (onsets.js) → tempo,
+// beats, downbeats (tempo.js) → lead line (melody.js) → energy curve and sections (sections.js) → `Analysis`.
+import { resample, roundTo } from './dsp.js';
+import { spectralPass } from './spectral.js';
+import { detectOnsets } from './onsets.js';
+import { onsetEnvelope, estimateTempo, trackBeats, beatGrid, plainGrid, downbeatsOf } from './tempo.js';
+import { extractMelody } from './melody.js';
+import { energyCurve, findSections } from './sections.js';
+
+export const ANALYSIS_VERSION = 1;
+
+/** Internal sample rate of the spectral paths. */
+const SR = 22050;
+
+/**
+ * Analyse decoded audio. Synchronous and CPU-heavy: call it in a worker.
+ * Never throws: on bad / silent / very short input it returns a valid sparse Analysis (120 BPM grid, confidence 0).
+ * @param {{sampleRate:number, channels:Float32Array[]}} input  1 or 2 channels of equal length, PCM −1..1
+ * @param {(fraction:number, stage:string)=>void} [onProgress]
+ * @returns {import('../core/types.js').Analysis}
+ */
+export function analyze(input, onProgress) {
+  const prog = progressReporter(onProgress);
+  let duration = 0;
+  try {
+    const sr = Number(input && input.sampleRate) || 44100;
+    const chs = (input && input.channels) || [];
+    duration = chs.length && chs[0] ? chs[0].length / sr : 0;
+    const res = analyzeStrict(input, prog);
+    prog(1, 'done');
+    return res;
+  } catch (e) {
+    if (typeof console !== 'undefined') console.error('[analysis] failed, returning a plain grid:', e);
+    prog(1, 'done');
+    return emptyAnalysis(duration);
+  }
+}
+
+/** A valid analysis with no content: a 120 BPM grid from 0. */
+export function emptyAnalysis(duration) {
+  duration = Math.max(0, duration || 0);
+  const beats = plainGrid(120, Math.max(duration, 0.001)).map((t) => roundTo(t, 4));
+  const downbeats = [];
+  for (let k = 0; k < beats.length; k += 4) downbeats.push(k);
+  const n = Math.max(1, Math.ceil(duration / 0.25));
+  return {
+    version: ANALYSIS_VERSION, duration: roundTo(duration, 4), bpm: 120, bpmConfidence: 0, beats, downbeats, meter: 4,
+    onsets: [], melody: [], sections: [{ t0: 0, t1: roundTo(duration, 4), energy: 0, label: 'verse' }],
+    energy: { step: 0.25, values: new Array(n).fill(0) },
+  };
+}
+
+function progressReporter(cb) {
+  if (typeof cb !== 'function') return () => {};
+  let last = -1;
+  return (p, stage) => {
+    p = Math.max(last, Math.min(1, p));
+    if (p - last >= 0.01 || p === 1) { last = p; try { cb(p, stage); } catch { /* the caller's problem */ } }
+  };
+}
+
+/** The analysis itself; may throw on programming errors (analyze() catches). */
+export function analyzeStrict(input, prog = () => {}) {
+  const srIn = Number(input.sampleRate);
+  if (!(srIn >= 8000 && srIn <= 384000)) throw new Error('bad sample rate');
+  let chs = (input.channels || []).filter((c) => c && c.length !== undefined);
+  if (!chs.length) throw new Error('no channels');
+  const n = Math.min(...chs.map((c) => c.length));
+  const duration = n / srIn;
+  if (n < srIn * 0.5) return emptyAnalysis(duration);
+  prog(0.01, 'prepare');
+  // clean copies of L / R (finite, DC removed), mid and side
+  const L = new Float32Array(n), R = chs.length > 1 ? new Float32Array(n) : null;
+  const clean = (src, dst) => {
+    let m = 0;
+    for (let i = 0; i < n; i++) { const v = src[i]; const c = Number.isFinite(v) ? Math.max(-4, Math.min(4, v)) : 0; dst[i] = c; m += c; }
+    m /= n;
+    if (Math.abs(m) > 1e-7) for (let i = 0; i < n; i++) dst[i] -= m;
+  };
+  clean(chs[0], L);
+  if (R) clean(chs[1], R);
+  let mid = L, side = null;
+  if (R) {
+    mid = new Float32Array(n); side = new Float32Array(n);
+    let es = 0, em = 0;
+    for (let i = 0; i < n; i++) { const a = L[i], b = R[i]; mid[i] = 0.5 * (a + b); side[i] = 0.5 * (a - b); em += mid[i] * mid[i]; es += side[i] * side[i]; }
+    if (es < 1e-6 * em) side = null;     // dual mono
+  }
+  // level normalisation (loud parts → RMS 0.1)
+  let acc = 0;
+  const blk = Math.max(1, Math.round(srIn * 0.4)), blocks = [];
+  for (let i = 0; i < n; i += blk) {
+    let s = 0;
+    const e = Math.min(n, i + blk);
+    for (let j = i; j < e; j++) s += mid[j] * mid[j];
+    blocks.push(s / (e - i)); acc += s;
+  }
+  blocks.sort((a, b) => a - b);
+  const loud = blocks[Math.floor(blocks.length * 0.9)] || 0;
+  if (!(loud > 1e-10)) return emptyAnalysis(duration);
+  const gain = 0.1 / Math.sqrt(loud);
+  prog(0.03, 'resample');
+  const m22 = srIn === SR ? mid : resample(mid, srIn, SR);
+  prog(0.08, 'resample');
+  const s22 = side ? (srIn === SR ? side : resample(side, srIn, SR)) : null;
+  prog(0.12, 'spectrum');
+  const sp = spectralPass(m22, s22, SR, gain, (f) => prog(0.12 + 0.5 * f, 'spectrum'));
+  prog(0.62, 'onsets');
+  const src = { channels: R ? [L, R] : [L], sampleRate: srIn, gain };
+  const { onsets } = detectOnsets(sp, src);
+  prog(0.7, 'tempo');
+  const odf = onsetEnvelope(sp);
+  const tempo = estimateTempo(odf, sp.frameRate);
+  prog(0.76, 'beats');
+  let beats, bpm = tempo.bpm, conf = tempo.conf;
+  if (tempo.ok) {
+    const bf = trackBeats(odf, tempo.period);
+    beats = beatGrid(bf, tempo.period, sp.frameRate, onsets, duration);
+  }
+  if (!beats || beats.length < 4) { beats = plainGrid(120, duration); bpm = 120; conf = 0; }
+  const db = downbeatsOf(beats, onsets, sp);
+  prog(0.82, 'melody');
+  const melody = extractMelody(sp);
+  prog(0.92, 'sections');
+  const energy = energyCurve(sp, duration);
+  const sections = findSections(beats, db.downbeats, onsets, sp, energy, duration);
+  prog(0.98, 'finish');
+  return {
+    version: ANALYSIS_VERSION,
+    duration: roundTo(duration, 4),
+    bpm: roundTo(bpm, 2),
+    bpmConfidence: roundTo(conf, 3),
+    beats: beats.map((t) => roundTo(t, 4)),
+    downbeats: db.downbeats,
+    meter: db.meter,
+    onsets: onsets.map((o) => ({ t: roundTo(o.t, 4), type: o.type, strength: roundTo(o.strength, 3), pan: roundTo(o.pan, 3) })),
+    melody: melody.map((m) => ({ t: roundTo(m.t, 4), dur: roundTo(m.dur, 4), pitch: roundTo(m.pitch, 2), strength: roundTo(m.strength, 3), vocal: roundTo(m.vocal, 3) })),
+    sections,
+    energy,
+  };
+}
