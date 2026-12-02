@@ -665,6 +665,17 @@ export function create({ renderer, quality = 'high', palette }) {
     }
   }
 
+  // colossal broken rings far away: scale and silhouettes against the galactic band
+  for (const c of [
+    { yaw: 150, d: 260, y: 70, R: 70, tube: 2.4, rx: 1.1, rz: 0.4, arc: 2.6, rot: 0.3 },
+    { yaw: -72, d: 420, y: -30, R: 110, tube: 3.5, rx: 0.3, rz: -0.5, arc: 2.0, rot: 2.2 },
+  ]) {
+    const [x, z] = polar(c.yaw, c.d);
+    const m = M(x, c.y, z, c.rx, c.yaw * DEG, c.rz).multiply(M(0, 0, 0, 0, 0, c.rot));
+    S.add(new THREE.TorusGeometry(c.R, c.tube, 6, 40, c.arc), m, DARK, 0, 0, true);
+    S.add(new THREE.TorusGeometry(c.R - c.tube * 0.9, c.tube * 0.12, 3, 40, c.arc * 0.92), m, DARK, -2.2);
+  }
+
   const solidMat = new THREE.ShaderMaterial({
     vertexShader: SOLID_VS, fragmentShader: SOLID_FS,
     uniforms: {
@@ -675,6 +686,23 @@ export function create({ renderer, quality = 'high', palette }) {
   const solid = new THREE.Mesh(S.build(), solidMat);
   solid.frustumCulled = false;
   group.add(solid);
+  const debris = new THREE.Mesh(debrisGeo, solidMat);
+  debris.frustumCulled = false;
+  debrisPivot.add(debris);
+
+  // debris slowly orbiting the furnace
+  const debrisPivot = new THREE.Group();
+  debrisPivot.position.copy(FORGE);
+  {
+    const D = new Merger(), r = rng(77);
+    const n = low ? 14 : 26;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + r() * 0.2, rad = RING_R + 2.6 + r() * 2.8, s = 0.12 + r() ** 2 * 0.45;
+      D.add(rockGeo(i + 3, 0, 0.7, 1.2), M(Math.cos(a) * rad, Math.sin(a) * rad, (r() - 0.5) * 2.5, r() * 6, r() * 6, 0, s), ROCK, 0, 0, true);
+    }
+    var debrisGeo = D.build();
+  }
+  group.add(debrisPivot);
 
   // ---- floor ring -------------------------------------------------------------------------------------------------
   const floorGeo = new THREE.RingGeometry(1.38, FLOOR_R + 0.02, 160, 8);
@@ -903,6 +931,7 @@ export function create({ renderer, quality = 'high', palette }) {
     starMat.uniforms.uGain.value = 0.85 + 0.15 * st.dim;
     skyMat.uniforms.uGain.value = 0.85 + 0.15 * st.dim;
     skyGroup.rotation.y = st.t * 0.0006;
+    debrisPivot.rotation.z = st.t * 0.012;
   }
 
   function spawnWave(a) {
