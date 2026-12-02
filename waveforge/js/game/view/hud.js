@@ -11,6 +11,8 @@ const RO_POPUP = 40;
 const REDRAW_MIN = 1 / 15; // seconds between redraws of a rolling number
 const WORDS = ['PERFECT', 'GREAT', 'GOOD', 'BAD', 'MISS'];
 const POP_LIFE = 0.45;
+/** Judgement words are placed at least this far (m) in front of the player. */
+const POP_MIN_DIST = 1.2;
 const POP_POOL = 24;
 const POP_H = 0.1;      // popup quad height (m): ≈ 7–8 cm tall letters
 
@@ -271,14 +273,15 @@ export class Hud {
     for (const p of this._pop) { if (!p.on) { best = p; break; } if (p.age > best.age) best = p; }
     best.on = true; best.age = 0;
     best.ox = point.x < 0 ? -1 : 1;
-    best.x = point.x + best.ox * 0.08; best.y = point.y + 0.14; best.z = point.z;
+    // never closer than POP_MIN_DIST to the eyes: a word in the player's face is huge and hard to read
+    best.x = point.x + best.ox * 0.08; best.y = point.y + 0.14; best.z = Math.min(point.z, -POP_MIN_DIST);
     if (word === 'MISS') {
       // a miss is reported once the note has passed: keep the word in front and pulled towards eye level
       best.y = point.y + (this._eye - 0.15 - point.y) * 0.5;
       best.x = point.x * 1.4 + best.ox * 0.1;
     }
     best.row = WORDS.length - 1 - WORDS.indexOf(word);
-    best.big = word === 'PERFECT' ? 1.1 : word === 'MISS' ? 0.8 : word === 'BAD' ? 0.9 : 1;
+    best.big = word === 'PERFECT' ? 1.1 : word === 'MISS' ? 0.7 : word === 'BAD' ? 0.9 : 1;
     best.color.setHex(color);
     this._popActive = true;
   }
@@ -320,7 +323,6 @@ export class Hud {
     on('bad', (b) => this._spawnPopup('BAD', b.point, 0x9aa0a8));
     on('miss', (m) => {
       const e = m.entity, p = this._tmp.copy(e.pos);
-      if (p.z > -0.4) p.z = -0.4;
       this._spawnPopup('MISS', p, HAZARD_COLOR);
     });
     on('combo', (c) => {

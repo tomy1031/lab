@@ -59,6 +59,15 @@ check(!swText.includes('__PRECACHE__') && swText.includes(`'${build}'`), 'sw.js 
 const precache = JSON.parse(/const PRECACHE = (\[.*\]);/.exec(swText)[1]);
 check(precache.length === files && precache[0] === './', `precache list has ${precache.length} entries`);
 check(!precache.some((u) => u === 'index.html' || u.endsWith('.LICENSE')), 'index.html (as ./) and *.LICENSE are not listed twice / at all');
+if (real) {
+  // every module the game may import lazily (worlds, sfx, the analysis worker) must be precached
+  const want = [];
+  const walk = (d) => { for (const f of fs.readdirSync(path.join(dist, d), { withFileTypes: true })) { const r = d + '/' + f.name; if (f.isDirectory()) walk(r); else if (/\.m?js$/.test(f.name)) want.push(r); } };
+  walk('js');
+  const pre = new Set(precache);
+  const missing = want.filter((f) => !pre.has(f) && !pre.has('./' + f));
+  check(want.length > 0 && missing.length === 0, `all ${want.length} js modules of the bundle are precached${missing.length ? ' — missing: ' + missing.join(', ') : ''}`);
+}
 const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
 check(html.indexOf('window.WAVEFORGE_BUILD') > 0 && html.indexOf('window.WAVEFORGE_BUILD') < html.indexOf('js/main.js'), 'index.html carries WAVEFORGE_BUILD before main.js');
 
