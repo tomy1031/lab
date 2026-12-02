@@ -98,9 +98,9 @@ void main() {
   float dust = smoothstep(0.42, 0.7, fbm5(d * 6.0 + 11.0)) * exp(-b * b * 90.0);
   float mw = band * (0.25 + clouds) * (1.0 - 0.85 * dust);
   float above = smoothstep(0.0, 0.25, e);
-  c += vec3(0.5, 0.58, 0.78) * mw * 0.03 * above;
+  c += vec3(0.5, 0.58, 0.78) * mw * 0.045 * above;
   // dense faint stars (the bright ones are a separate Points layer)
-  vec3 s = starLayer(d, 150.0, 0.12, 0.45, 0.035, 1.0) + starLayer(d, 70.0, 0.08, 0.4, 0.06, 7.0);
+  vec3 s = starLayer(d, 150.0, 0.12, 0.45, 0.035, 1.0) + starLayer(d, 110.0, 0.1, 0.3, 0.05, 7.0);
   c += s * above * (1.0 + 1.5 * band);
   if (d.y < 0.0) c = mix(${v3(C.horizon)} * 0.6, ${v3(C.ice)}, smoothstep(0.0, 0.2, -d.y));
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
@@ -427,7 +427,7 @@ void main() {
   a *= smoothstep(-0.3, 0.6, p.y) * (1.0 - smoothstep(12.0, 13.7, p.y));
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float dist = -mv.z;
-  a *= 1.0 - smoothstep(25.0, 38.0, dist);
+  a *= 1.0 - smoothstep(16.0, 30.0, dist);
   vA = a * uBright * (0.5 + 0.5 * fract(aSeed * 91.7));
   gl_PointSize = clamp(0.06 * projectionMatrix[1][1] * uHalfH / max(dist, 0.1), 1.0, 10.0);
   gl_Position = projectionMatrix * mv;

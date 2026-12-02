@@ -37,7 +37,7 @@ export default function build() {
   s.track('clap', inst.clap(), { gain: -8.5, gt: 'snare', rev: 0.2 });
   s.track('snare', inst.snare({ snap: 0.9 }), { gain: -8.5, gt: 'snare', rev: 0.14 });
   s.track('tebyo', inst.clap({ f: 1700, decay: 0.06, spread: 0.008 }), { gain: -10, gt: 'snare', pan: -0.25, rev: 0.2 });   // the matsuri hand claps
-  s.track('taiko', inst.tom({ f: 82, sweep: 0.5, sweepT: 0.06, decay: 0.32, len: 1.1, noise: 0.35 }), { gain: -11.5, gt: 'perc', rev: 0.22, eq: [['peak', 300, 1, -3]] });
+  s.track('taiko', inst.tom({ f: 82, sweep: 0.5, sweepT: 0.06, decay: 0.32, len: 1.1, noise: 0.35 }), { gain: -12.5, gt: 'perc', rev: 0.22, eq: [['peak', 300, 1, -3]] });
   s.track('ka', inst.rim({ f1: 1450, f2: 620, decay: 0.016 }), { gain: -12, gt: 'perc', pan: 0.3, rev: 0.2 });               // the taiko's rim
   s.track('chh', inst.hat(), { gain: -14.5, gt: 'hat', pan: 0.2, choke: 'hh' });
   s.track('ohh', inst.hat({ decay: 0.15, len: 0.45 }), { gain: -15, gt: 'hat', pan: 0.25, choke: 'hh' });
