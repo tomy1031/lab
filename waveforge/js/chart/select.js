@@ -94,6 +94,7 @@ export function planChains(tl, cfg, reserved, rng) {
     if (m.t < lastEnd + (calm ? 0.5 : CHAIN_REST[di]) * bl) continue;
     const tEnd = m.t + n * step;
     if (overlaps(reserved, m.t - 0.1, tEnd + 0.3)) continue;
+    if (tl.drops.some((d) => m.t < d.t + 0.1 && tEnd + 0.6 > d.t)) continue;      // both hands are needed at a drop
     const nx = mel[k + 1];
     const rowNext = nx && nx.t - (m.t + m.dur) < 1.5 * bl ? nx.row : clamp(m.row + (m.row > 1 ? -1 : 1), 0, 2);
     const blockEnd = tEnd + Math.max(0.6 * cfg.minGap[hand], 0.15);
@@ -179,11 +180,24 @@ export function selectNotes(tl, cfg, reserved, chains) {
       for (let i = p; i < ct.length && ct[i] - t < dblSpace; i++) if (cd[i]) return true;
       return false;
     };
+    // the hit that opens a drop goes in first (as a double), so that everything around it leaves it room
+    const taken = new Map();
+    for (const w of wins) for (const i of w.idx) {
+      const c = cands[i];
+      if (!c.force) break;
+      let dbl = c.dbl && c.t >= teachEnd, p = tryInsert(c.t, dbl);
+      if (p < 0 && dbl) { dbl = false; p = tryInsert(c.t, false); }
+      if (p < 0) continue;
+      ct.splice(p, 0, c.t); ci.splice(p, 0, i); cd.splice(p, 0, dbl);
+      taken.set(i, dbl ? 2 : 1);
+    }
     let carry = 0;
     for (const w of wins) {
       let need = w.target * scale[w.sec] + carry;
+      for (const i of w.idx) if (taken.has(i)) need -= taken.get(i); else if (!cands[i].force) break;
       for (const i of w.idx) {
         if (need < 0.5) break;
+        if (taken.has(i)) continue;
         const c = cands[i];
         let dbl = c.dbl && need >= 1.5 && c.t >= teachEnd && (c.force || !dblNear(c.t));
         let p = tryInsert(c.t, dbl);
@@ -263,20 +277,26 @@ export function selectNotes(tl, cfg, reserved, chains) {
     return kept;
   };
 
-  let notes = [];
-  for (let iter = 0; iter < 4; iter++) {
-    notes = capPeak(assign(pickPass()));
-    if (iter === 3) break;
+  // feedback: hands that were busy, doubles and rounding move the count away from the quota of a section;
+  // rescale the quotas a few times and keep the pass that fits best
+  let best = [], bestErr = Infinity;
+  for (let iter = 0; iter < 6; iter++) {
+    const notes = capPeak(assign(pickPass()));
     const got = sections.map(() => 0);
     for (const n of notes) got[n.c.sec]++;
-    let changed = false;
+    let err = 0, changed = false;
     for (let s = 0; s < sections.length; s++) {
       const want = secTarget[s];
-      if (want < 3 || Math.abs(got[s] / want - 1) <= 0.05) continue;
-      const next = clamp(scale[s] * clamp(want / Math.max(got[s], 0.3 * want), 0.6, 1.8), 0.4, 3);
+      if (want < 3) continue;
+      const dev = got[s] / want - 1;
+      err += want * Math.max(0, Math.abs(dev) - 0.04) ** 2;
+      if (Math.abs(dev) <= 0.04 || (dev < 0 && scale[s] >= 3)) continue;
+      const next = clamp(scale[s] * clamp(want / Math.max(got[s], 0.3 * want), 0.6, 1.8) ** 0.75, 0.4, 3);
       if (next !== scale[s]) { scale[s] = next; changed = true; }
     }
+    cfg.dbg.fit = (cfg.dbg.fit || '') + ' ' + err.toFixed(1);
+    if (err < bestErr) { best = notes; bestErr = err; }
     if (!changed) break;
   }
-  return notes;
+  return best;
 }

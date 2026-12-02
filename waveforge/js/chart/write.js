@@ -231,8 +231,8 @@ export function writeChart(tl, cfg, assigned, chains) {
   /** Beads along a sustained lead note: a smooth sweep from where the hand is towards where the melody goes next. */
   const placeChain = (ch, id) => {
     const h = ch.hand, kind = kinds[h], m = mel[ch.mi], n = ch.n, lo = h ? 1.2 : 0, hi = h ? 3 : 1.8;
-    const fresh = !st.has[h] || ch.t0 + ch.step - st.t[h] > 0.5;
-    const x0 = fresh ? (h ? 2.2 : 0.8) : clamp(st.x[h], lo, hi), y0 = fresh ? m.row : st.y[h];
+    const fresh = !st.has[h] || ch.t0 + ch.step - st.t[h] > 1.6;       // otherwise the chain starts where the hand is
+    const x0 = fresh ? (h ? 2.2 : 0.8) : st.x[h], y0 = fresh ? m.row : st.y[h];
     const span = Math.min(1.6, 0.3 + 0.18 * n);
     let xe = x0 + ch.sweep * span;
     if (xe < lo || xe > hi) { const alt = x0 - ch.sweep * span; xe = alt >= lo && alt <= hi ? alt : clamp(xe, lo, hi); }
