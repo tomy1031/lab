@@ -18,7 +18,7 @@ export const SAL_LO = 40, SAL_HI = 88, SAL_RES = 5;
 export const NCAND = 4;
 /** Lead-range prior: candidates below MIDI PC lose PH of their salience per octave; side / mid ratio at which a bin
  *  stops counting for the lead (wide synth leads are common, so only clearly side-only content is dropped). */
-const PC = 64, PH = 0.5, SIDE = 0.3;
+const PC = 64, PH = 0.5, SIDE = 1;
 
 /**
  * Run the STFT pass.
