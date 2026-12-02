@@ -99,12 +99,13 @@ export function detectOnsets(sp, src) {
     ev.nr = Array.from(rise, (_, b) => nr(b));
     const types = [];
     // kick: a strong low attack with a sub component whose low band dies fast (not a held / gliding bass note)
-    const isKick = Math.max(r[0], r[1]) > 1 && lowRise / lowP > 0.15 && rise[0] > 0.3 * lowRise && Math.min(dec[0], dec[1]) < 0.5;
+    const isKick = Math.max(r[0], r[1]) > 1 && lowRise / lowP > 0.15 && rise[0] > 0.3 * lowRise && Math.min(dec[0], dec[1]) < 0.5 &&
+      ev.jump[0] > 6;
     // snare / clap: a strong noisy rise in 1.5–5 kHz with high-band content at a similar density
     const d4 = rise[4] / BW[4], d3 = rise[3] / BW[3];
-    const isSnare = r[3] > 1.5 && flat[3] > 0.45 && nr(3) > 0.2 && dec[3] < 1.2 && d3 > 0.25 * d4;
+    const isSnare = r[3] > 1.5 && flat[3] > 0.45 && nr(3) > 0.2 && dec[3] < 1.2 && d3 > 0.25 * d4 && ev.jump[3] > 5;
     // hat / cymbal / shaker: noise mostly above 5 kHz that dies fast (a kick's click alone has r3 ≈ 0.4·r4)
-    const isHat = !isSnare && r[4] > 1.5 && flat[4] > 0.35 && dec[4] < 0.35 && r[3] < 0.34 * r[4];
+    const isHat = !isSnare && r[4] > 1.5 && flat[4] > 0.35 && dec[4] < 0.35 && r[3] < 0.34 * r[4] && ev.jump[4] > 8;
     if (isKick) types.push('kick');
     if (isSnare) types.push('snare');
     if (isHat) types.push('hat');
@@ -112,7 +113,7 @@ export function detectOnsets(sp, src) {
       // other percussion: a strong, fast-decaying attack in the low / mid bands
       let bb = 1;
       for (let b = 2; b <= 3; b++) if (r[b] > r[bb]) bb = b;
-      if (r[bb] > 2 && dec[bb] < 0.35 && nr(bb) > 0.1 && (flat[bb] > 0.3 || dec[bb] < 0.15)) types.push('perc');
+      if (r[bb] > 2 && dec[bb] < 0.35 && nr(bb) > 0.1 && ev.jump[bb] > 6 && (flat[bb] > 0.3 || dec[bb] < 0.15)) types.push('perc');
     }
     for (const type of types) out.push({ ev, type });
   }
