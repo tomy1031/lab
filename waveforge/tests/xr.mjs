@@ -200,10 +200,12 @@ try {
       while (i < list.length && list[i].t + E < now) i++;
       const prev = list[i - 1], next = list[i];
       if (next && now >= next.t - E) mid.lerpVectors(at(next, -1), at(next, 1), (now - (next.t - E)) / (2 * E));
-      else if (next && (!prev || now >= next.t - E - 0.25)) {
-        // move to the start of the next cut over the last 0.25 s before it, from where the previous one ended
+      else if (next) {
+        // move to the start of the next cut well before its timing window opens (frames are far apart: the game
+        // interpolates between two samples, so a late move would sweep through the note in the wrong direction)
         const from = prev ? at(prev, 1) : rest[h];
-        const k = prev ? Math.min(1, Math.max(0, (now - (next.t - E - 0.25)) / 0.25)) : 1;
+        const t1 = next.t - 0.45, t0 = Math.min(t1, Math.max(prev ? prev.t + 0.2 : -Infinity, next.t - 0.65));
+        const k = now >= t1 ? 1 : now <= t0 ? 0 : (now - t0) / (t1 - t0);
         mid.lerpVectors(from, at(next, -1), k);
       } else if (prev) mid.copy(at(prev, 1));
       else mid.copy(rest[h]);
