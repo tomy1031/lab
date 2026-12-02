@@ -376,7 +376,7 @@ try {
     const lib = new Library({ audio: { decode }, analyze: fakeAnalyze(), db: deadDb, readTags: () => ({}) });
     let initErr = null; try { await lib.init(); } catch (e) { initErr = e.message; }
     let imp = null; try { await lib.importFile(new File([makeWav({ seconds: 1 })], 'x.wav', { type: 'audio/wav' })); } catch (e) { imp = e.message; }
-    return { initErr, imp, n: lib.list().length };
+    return { initErr, imp, n: lib.list().filter((s) => s.source !== 'builtin').length };
   });
   check('db unavailable: init ok, uploads rejected with the db message', un.initErr === null && un.imp === 'このブラウザでは曲を保存できません' && un.n === 0, un);
 
@@ -391,7 +391,7 @@ try {
     const lib = new Library({ audio: { decode }, analyze: fakeAnalyze(), db: quotaDb });
     await lib.init();
     let msg = null; try { await lib.importFile(new File([makeWav({ seconds: 1 })], 'q.wav', { type: 'audio/wav' })); } catch (e) { msg = e.message; }
-    return { msg, listed: lib.list().length, stored: (await db.keys('songs')).length };
+    return { msg, listed: lib.list().filter((s) => s.source !== 'builtin').length, stored: (await db.keys('songs')).length };
   });
   check('quota: song removed again, rejects with the db message', qu.msg === '保存する場所がいっぱいです。使わない曲を削除してください' && qu.listed === 0 && qu.stored === 0, qu);
 

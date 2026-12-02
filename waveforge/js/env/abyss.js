@@ -8,7 +8,7 @@
 // All unlit: ShaderMaterials with depth fog computed in the shaders (colour fades to the water backdrop).
 // One draw call per layer (instanced / Points) — about 12 calls in total.
 import * as THREE from 'three';
-import { glowTexture, NOISE_GLSL, OUTPUT_GLSL, disposeObject } from '../gfx/common.js';
+import { NOISE_GLSL, OUTPUT_GLSL, disposeObject } from '../gfx/common.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Layout helpers (world space, player at the origin facing −Z, eyes at 1.6 m)
@@ -80,6 +80,7 @@ vec3 mood(vec3 c) {
   return c * (1.0 - 0.5 * uDim);
 }
 vec3 sideCol(float side, vec3 own) { return side < -0.5 ? uLeft : (side > 0.5 ? uRight : own); }
+float glowA(vec2 uv) { float r = length(uv - 0.5) * 2.0; float k = max(1.0 - r, 0.0); return k * k * (0.25 + 0.75 * k * k) + 0.6 * exp(-r * r * 40.0); }
 float sideHit(float side) { return side < -0.5 ? uHitL : (side > 0.5 ? uHitR : 0.0); }
 vec3 kelpSway(float ph, float v, float h) {
   float a = pow(v, 1.6) * (0.4 + h * 0.09) * (0.8 + 0.35 * uEnergy);
@@ -106,7 +107,7 @@ void main() {
     float c1 = texture2D(uCaus, uv + vec2(uFlow * 0.006, uFlow * 0.002)).r;
     float c2 = texture2D(uCaus, uv * 1.37 + vec2(-uFlow * 0.003, -uFlow * 0.007)).r;
     float k = smoothstep(0.15, 0.85, d.y);
-    col += uSurf * (c1 * 0.55 + c2 * 0.45) * k * (0.16 + 0.1 * uLevel + 0.25 * uClear + 0.12 * uBloom);
+    col += uSurf * pow(c1 * 0.55 + c2 * 0.45, 1.6) * k * (0.5 + 0.15 * uLevel + 0.25 * uClear + 0.12 * uBloom);
     float sw = smoothstep(0.86, 0.995, dot(d, uSunUp));
     col += uSurf * sw * (0.32 + 0.35 * uClear + 0.15 * uBloom) * (0.85 + 0.15 * c1);
   }
@@ -159,8 +160,8 @@ void main() {
   float ca = min(c1, c2) * 1.6 + c1 * c2 * 0.6;
   float fwd = p.z < 0.0 ? smoothstep(0.16, 0.5, abs(p.x) / (-p.z + 0.01)) : 1.0;
   fwd = mix(1.0, fwd, smoothstep(4.0, 10.0, dist));
-  float fade = exp(-dist / 15.0) * fwd;
-  col += uCausCol * ca * fade * (0.55 + 0.35 * uBass + 0.6 * uBloom + 0.5 * uClear);
+  float fade = exp(-dist / 11.0) * fwd;
+  col += uCausCol * ca * fade * (0.24 + 0.2 * uBass + 0.6 * uBloom + 0.5 * uClear);
   col = fogIt(col, p, 1.0);
   gl_FragColor = vec4(mood(col), 1.0);
   ${OUTPUT_GLSL}
@@ -232,11 +233,11 @@ void main() {
   vec3 dv = vW - cameraPosition; float dist = length(dv);
   vec3 rock = uRock * (0.45 + 0.55 * (n.y * 0.5 + 0.5)) * (0.55 + 0.7 * vV);
   rock += uUp * 0.5 * pow(clamp(dot(n, uSunUp), 0.0, 1.0), 2.0) * (0.3 + 0.7 * vV);
-  float nz = wfNoise3(vO * vec3(1.6, 0.9, 1.6) + vPh * 40.0);
-  float spot = smoothstep(0.7, 0.8, nz) * smoothstep(0.12, 0.35, vV);
+  float nz = wfNoise3(vO * vec3(6.0, 3.0, 6.0) + vPh * 40.0);
+  float spot = smoothstep(0.83, 0.86, nz) * smoothstep(0.12, 0.35, vV) * fogF(dist, 2.2);
   float tip = smoothstep(0.86, 1.0, vV);
   vec3 pc = sideCol(vCol.w, vCol.rgb);
-  float g = (spot * 0.8 + tip * 1.5) * (0.4 + 0.45 * uPulse + 0.25 * uDown + 0.3 * uEnergy + 1.3 * uBloom + 0.5 * uBuild + 0.9 * sideHit(vCol.w) + 0.5 * uClear);
+  float g = (spot * 0.6 + tip * 1.5) * (0.4 + 0.45 * uPulse + 0.25 * uDown + 0.3 * uEnergy + 1.3 * uBloom + 0.5 * uBuild + 0.9 * sideHit(vCol.w) + 0.5 * uClear);
   float f = fogF(dist, 1.0);
   vec3 col = mix(waterCol(dv / dist), rock, f) + pc * g * fogF(dist, 0.75);
   gl_FragColor = vec4(mood(col), 1.0);
@@ -320,7 +321,7 @@ void main() {
   } else {
     vec3 cr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 cu = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-    wp = centre + vec3(0.0, 0.25 * size, 0.0) + (cr * position.x + cu * position.y) * size * 3.2;
+    wp = centre + vec3(0.0, 0.25 * size, 0.0) + (cr * position.x + cu * position.y) * size * 2.6;
   }
   vW = (modelMatrix * vec4(wp, 1.0)).xyz;
   vUv = uv; vPart = aPart; vCol = iCol;
@@ -329,7 +330,6 @@ void main() {
 }`;
 const JELLY_FRAG = /* glsl */ `
 varying vec2 vUv; varying float vPart; varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying float vB;
-uniform sampler2D uGlow;
 ${HEAD}
 void main() {
   vec3 col;
@@ -343,7 +343,7 @@ void main() {
   } else if (vPart < 1.5) {
     col = vCol * 0.38 * pow(1.0 - vUv.y, 1.4) * (1.0 - abs(vUv.x) * 0.6);
   } else {
-    col = vCol * texture2D(uGlow, vUv).r * 0.16;
+    col = vCol * glowA(vUv) * 0.13;
   }
   gl_FragColor = vec4(mood(col * vB), 1.0);
   ${OUTPUT_GLSL}
@@ -436,10 +436,9 @@ void main() {
 }`;
 const GLOWP_FRAG = /* glsl */ `
 varying vec3 vCol;
-uniform sampler2D uGlow;
 ${HEAD}
 void main() {
-  float g = texture2D(uGlow, gl_PointCoord).r;
+  float g = glowA(gl_PointCoord);
   gl_FragColor = vec4(mood(vCol * g * 0.8), 1.0);
   ${OUTPUT_GLSL}
 }`;
@@ -468,7 +467,7 @@ void main() {
   vec3 wp = c + (Rt * lp.x + U * lp.y + T * lp.z) * iPar.w;
   vec3 w = (modelMatrix * vec4(wp, 1.0)).xyz;
   vZ = position.z;
-  vB = (0.55 + 0.3 * uPulse + 0.9 * uBloom + 0.6 * uScatter + 0.4 * uClear) * fogF(length(w - cameraPosition), 0.9);
+  vB = 0.4 * (0.55 + 0.3 * uPulse + 0.9 * uBloom + 0.6 * uScatter + 0.4 * uClear) * fogF(length(w - cameraPosition), 0.9);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }`;
 const FISH_FRAG = /* glsl */ `
@@ -522,7 +521,7 @@ void main() {
   if (m < 0.01) discard;
   vec3 dv = vW - cameraPosition; float dist = length(dv);
   vec3 w = waterCol(dv / dist);
-  vec3 col = mix(w, uDeep * 0.35, 0.75 * fogF(dist, 0.3));
+  vec3 col = mix(w, uDeep * 0.3, 0.3 + 0.45 * fogF(dist, 0.15));
   float dots = step(0.9, wfHash(floor(vP * vec2(40.0, 22.0)))) * (0.5 + 0.5 * sin(uTime * 0.8 + vP.x * 9.0));
   col += vec3(0.2, 0.8, 1.0) * dots * 0.18 * fogF(dist, 0.3);
   gl_FragColor = vec4(mood(col), m * uAlpha);
@@ -687,7 +686,6 @@ export function create({ renderer, quality = 'high', palette }) {
   const group = new THREE.Group();
   group.name = 'env-abyss';
   const caus = makeCaustics(256);
-  const glow = glowTexture();
   const col = (hex) => new THREE.Color(hex);
 
   // shared uniforms (the same {value} objects in every material)
@@ -752,7 +750,7 @@ export function create({ renderer, quality = 'high', palette }) {
     }
     g.computeBoundingSphere();
     const floor = new THREE.Mesh(g, mat(FLOOR_VERT, FLOOR_FRAG, {
-      uCaus: { value: caus }, uSand: { value: col(0x1b3d5c) }, uCausCol: { value: col(0x5fd0e6) },
+      uCaus: { value: caus }, uSand: { value: col(0x0b2036) }, uCausCol: { value: col(0x5fd0e6) },
     }));
     floor.frustumCulled = false;
     group.add(floor);
@@ -792,7 +790,7 @@ export function create({ renderer, quality = 'high', palette }) {
       const y = floorH(x, z) - 0.3;
       const ph = R() * 6.28;
       base.push(x, y, z);
-      par.push(h, 0.5 + R() * 0.9, ph, (R() - 0.5) * 5);
+      par.push(h, 0.8 + R() * 1.0, ph, (R() - 0.5) * 1.6);
       rot.push(R() * 6.28);
       // glowing bulbs at the tip and along the stem (only well off the forward view)
       const sideF = R() < 0.55 ? (x < 0 ? -1 : 1) : 0;
@@ -877,7 +875,7 @@ export function create({ renderer, quality = 'high', palette }) {
       if (y > 50) continue;
       if (y - len < floorH(x, z) + 0.8) continue;
       if (offAxis(x, y, z) < 22 + Math.atan(size * 3 / dist) * DEG) continue;
-      if (!clearOf(x, y, z, size + 1.8) || !clearOf(x, y - len, z, 1.8) || !clearOf(x, y - len * 0.5, z, 1.8)) continue;
+      if (!clearOf(x, y, z, size * 1.6 + 2.6) || !clearOf(x, y - len, z, 1.8) || !clearOf(x, y - len * 0.5, z, 1.8)) continue;
       pos.push(x, y, z);
       par.push(size, R() * 6.28, lenK, R() < 0.5 ? 1 : 0);
       const c = bioPick();
@@ -885,7 +883,7 @@ export function create({ renderer, quality = 'high', palette }) {
     }
     const g = jellyGeometry(low);
     g.setAttribute('iPos', inst(pos, 3)); g.setAttribute('iPar', inst(par, 4)); g.setAttribute('iCol', inst(cc, 3));
-    group.add(instanced(g, mat(JELLY_VERT, JELLY_FRAG, { uGlow: { value: glow } }, ADD), pos.length / 3, 2));
+    group.add(instanced(g, mat(JELLY_VERT, JELLY_FRAG, {}, ADD), pos.length / 3, 2));
   }
 
   // ---- light shafts -------------------------------------------------------------------------------------------
@@ -927,7 +925,7 @@ export function create({ renderer, quality = 'high', palette }) {
       const dirSign = R() < 0.5 ? 1 : -1;
       for (let i = 0; i < 90; i++) {
         sch.push(...s);
-        par.push(R() * 6.28, dirSign * (0.8 + R() * 0.4), (R() - 0.5) * 1.2, 0.12 + R() * 0.1);
+        par.push(R() * 6.28, dirSign * (0.8 + R() * 0.4), (R() - 0.5) * 1.2, 0.08 + R() * 0.06);
       }
     }
     const g = fishGeometry();
@@ -942,7 +940,7 @@ export function create({ renderer, quality = 'high', palette }) {
     g.setAttribute('aCol', new THREE.Float32BufferAttribute(gp.col, 3));
     g.setAttribute('aPar', new THREE.Float32BufferAttribute(gp.par, 4));
     g.setAttribute('aSide', new THREE.Float32BufferAttribute(gp.side, 1));
-    const pts = new THREE.Points(g, mat(GLOWP_VERT, GLOWP_FRAG, { uGlow: { value: glow } }, ADD));
+    const pts = new THREE.Points(g, mat(GLOWP_VERT, GLOWP_FRAG, {}, ADD));
     pts.frustumCulled = false; pts.renderOrder = 2;
     group.add(pts);
   }
@@ -990,9 +988,9 @@ export function create({ renderer, quality = 'high', palette }) {
     gs.active = true; gs.t = 0;
     gs.path = gs.count === 0 ? 0 : Math.floor(R() * PATHS.length);
     gs.count++;
-    const kind = R() < 0.55 ? 0 : 1;
+    const kind = R() < 0.7 ? 0 : 1;
     giantU.uKind.value = kind;
-    gs.size = kind ? 30 + R() * 8 : 22 + R() * 6;
+    gs.size = kind ? 52 + R() * 14 : 40 + R() * 10;
     gs.dur = 24 + R() * 6;
     const P = PATHS[gs.path];
     gA.fromArray(P.a); gB.fromArray(P.b);

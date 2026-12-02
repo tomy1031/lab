@@ -92,7 +92,7 @@ function bakeNoise(size) {
         return (v00 + (v10 - v00) * tx) + ((v01 + (v11 - v01) * tx) - (v00 + (v10 - v00) * tx)) * ty;
       };
       a += amp * val(0);
-      b += amp * (1 - Math.abs(2 * val(1) - 1));
+      b += amp * Math.abs(2 * val(1) - 1);                 // billows: round tops, creased valleys
       c += amp * val(2) * (f >= 16 ? 1.6 : 0.4);
       norm += amp; amp *= 0.5;
     }
@@ -245,20 +245,23 @@ function pine(parts, x, y, z, H, R) {
   }
 }
 
-/** A distant mountain rising out of the clouds (base hidden under them). */
-function peakGeo(x, z, H, R, seed) {
-  const g = new THREE.ConeGeometry(R, H + 320, 22, 10, true);
-  g.translate(0, (H + 320) / 2 - 320, 0);
+/** A distant karst spire rising out of the clouds (base hidden under them): steep concave flanks, ridges, a ragged crown. */
+function peakGeo(x, z, H, R, seed, lean = 0) {
+  const DEEP = 260;
+  const g = new THREE.CylinderGeometry(0.02, 1, H + DEEP, 30, 14, true);
+  g.translate(0, (H + DEEP) / 2 - DEEP, 0);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const px = p.getX(i), py = p.getY(i), pz = p.getZ(i);
-    const t = (py + 320) / (H + 320);
     const ang = Math.atan2(pz, px);
-    const n = vnoise(Math.cos(ang) * 2.2 + seed, py * 0.012, Math.sin(ang) * 2.2) - 0.5;
-    const ridge = Math.pow(Math.abs(Math.sin(ang * 3 + seed)), 3);
-    const k = 1 + 0.55 * n + 0.25 * ridge;
-    p.setX(i, px * k); p.setZ(i, pz * k);
-    p.setY(i, py + (t > 0.98 ? (vnoise(seed, 0, 0) - 0.5) * H * 0.15 : n * H * 0.06 * t));
+    const s = Math.max(0, Math.min(1, (py + 30) / (H + 30)));              // 0 at the cloud tops .. 1 at the summit
+    const n = vnoise(Math.cos(ang) * 2.4 + seed, py * 0.018 + seed, Math.sin(ang) * 2.4) - 0.5;
+    const n2 = vnoise(Math.cos(ang) * 6 + seed * 3, py * 0.05, Math.sin(ang) * 6) - 0.5;
+    const ridge = Math.pow(Math.abs(Math.sin(ang * 2.5 + seed + py * 0.004)), 4);
+    const prof = 0.05 + 0.95 * Math.pow(1 - s, 1.9) + (py < -30 ? (-30 - py) / DEEP * 0.6 : 0);
+    const rad = R * prof * (1 + 0.55 * n + 0.3 * n2 - 0.22 * ridge);
+    const sh = lean * (py + DEEP) / (H + DEEP);
+    p.setXYZ(i, Math.cos(ang) * rad + sh * R * 0.3, py + (s > 0.97 ? n2 * H * 0.12 : n * H * 0.05 * s), Math.sin(ang) * rad);
   }
   g.computeVertexNormals();
   g.translate(x, 0, z);
@@ -289,8 +292,8 @@ void main() {
     float r = length(uv);
     float disc = smoothstep(1.0, 0.965, r);
     float maria = wfFbm(uv * 1.7 + 3.0);
-    float sh = 0.82 - 0.38 * smoothstep(0.45, 0.7, maria) - 0.18 * r * r;
-    vec3 mc = vec3(0.80, 0.80, 0.76) * sh * uMoonGlow;
+    float sh = 0.86 - 0.26 * smoothstep(0.42, 0.72, maria) - 0.18 * r * r;
+    vec3 mc = vec3(0.92, 0.90, 0.84) * sh * uMoonGlow;
     mc = mix(mc, vec3(0.42, 0.44, 0.55) * dot(mc, vec3(0.33)) * 2.0, uFail * 0.6);
     mc *= mix(vec3(1.0), vec3(1.0, 0.80, 0.70), smoothstep(0.2, -1.0, uv.y) * 0.5);   // warmer low limb
     col = mix(col, mc, disc);
@@ -355,38 +358,44 @@ void main() {
   float r = length(vW.xz);
   vec2 hz = normalize(vW.xz + vec2(1e-4, 0.0));
   vec2 sxz = normalize(SUN_D.xz);
-  float a = texture2D(uNoise, vA).r;
+  vec4 tA = texture2D(uNoise, vA);
   float a2 = texture2D(uNoise, vA + sxz * 0.010).r;
 #ifdef LOW
-  float H = a * 0.75 + 0.25 * vH;
+  float H = tA.r * 0.75 + 0.25 * vH;
   float H2 = a2 * 0.75 + 0.25 * vH;
 #else
   float fb = 1.0 - smoothstep(700.0, 2600.0, r);
   float b = texture2D(uNoise, vB).g;
   float b2 = texture2D(uNoise, vB + sxz * 0.022).g;
-  float H = a * 0.6 + mix(0.5, b, fb) * 0.4;
+  float H = tA.r * 0.6 + mix(0.5, b, fb) * 0.4;
   float H2 = a2 * 0.6 + mix(0.5, b2, fb) * 0.4;
 #endif
-  float Hs = smoothstep(0.22, 0.82, H);
-  float lit = clamp(0.5 + (H - H2) * 9.0, 0.0, 1.0);      // slopes facing the sunset
-  vec3 col = mix(vec3(0.008, 0.008, 0.030), vec3(0.040, 0.036, 0.110), Hs);
+  float Hs = smoothstep(0.20, 0.85, H);
+  float slope = clamp((H - H2) * 9.0, -1.0, 1.0);          // + faces the sunset (left rear), − faces the moon
   float cs = dot(hz, sxz);
   float sunW = pow(0.5 + 0.5 * cs, 3.0);
-  col += vec3(0.62, 0.18, 0.05) * lit * Hs * (0.12 + 1.0 * sunW) * uHorizon;
-  col += vec3(0.75, 0.30, 0.10) * pow(sunW, 5.0) * Hs * 0.35;
   float mcs = max(dot(hz, normalize(MOON_D.xz)), 0.0);
-  col += vec3(0.07, 0.09, 0.20) * Hs * Hs * (0.22 + 1.5 * pow(mcs, 8.0));
-  col += vec3(0.20, 0.06, 0.10) * 0.12 * Hs * pow(max(-cs, 0.0), 2.0);        // the pink belt reflected
+  // body: deep indigo in the creases, cool lavender on the round tops (sky light from above)
+  vec3 col = mix(vec3(0.006, 0.006, 0.026), vec3(0.050, 0.050, 0.135), Hs);
+  col *= 0.75 + 0.5 * Hs * Hs;
+  // moonlight: silver on the slopes that face the moon, strongest toward it
+  col += vec3(0.10, 0.12, 0.26) * max(-slope, 0.0) * Hs * (0.35 + 1.4 * pow(mcs, 6.0));
+  // ember of the sunset on the slopes facing it
+  col += vec3(0.70, 0.20, 0.05) * max(slope, 0.0) * Hs * (0.06 + 0.9 * sunW) * uHorizon;
+  col += vec3(0.65, 0.24, 0.08) * pow(sunW, 5.0) * Hs * 0.30;
+  col += vec3(0.20, 0.06, 0.10) * 0.10 * Hs * pow(max(-cs, 0.0), 2.0);        // the pink belt reflected
   // lantern light lying on the cloud tops: swarms at the sides, the drop wave close by
-  float side = smoothstep(0.30, 0.75, abs(hz.x)) + 0.4 * smoothstep(0.2, 0.9, hz.y);
-  float pools = smoothstep(0.35, 0.85, texture2D(uNoise, vW.xz / 210.0 + 0.37).b);
-  float warm = uLantern * side * Hs * (0.05 + 0.5 * exp(-r / 420.0)) * (0.35 + 0.9 * pools);
+  float side = mix(0.5, smoothstep(0.05, 0.85, abs(hz.x)) + 0.4 * smoothstep(0.2, 0.9, hz.y), smoothstep(120.0, 600.0, r));
+  float pools = smoothstep(0.35, 0.85, tA.b);
+  float warm = uLantern * side * Hs * (0.04 + 0.22 * exp(-r / 500.0)) * (0.35 + 0.9 * pools);
   warm += uWave * smoothstep(0.35, 0.8, abs(hz.x)) * Hs * exp(-pow((r - uWaveR) / 45.0, 2.0)) * 0.8;
   col += vec3(0.95, 0.42, 0.10) * warm;
-  col *= 1.0 - 0.6 * fwdMask(hz) * (1.0 - smoothstep(1800.0, 3400.0, r));   // shadowed bank straight ahead
+  // the shadowed bank straight ahead (far only, so looking down shows no trench)
+  float fm = smoothstep(0.86, 0.99, -hz.y);
+  col *= 1.0 - 0.6 * fm * smoothstep(120.0, 500.0, r) * (1.0 - smoothstep(2000.0, 3400.0, r));
   float lum = dot(col, vec3(0.3, 0.5, 0.2));
   col = mix(col, vec3(0.45, 0.55, 0.75) * lum * 1.1, uFail * 0.85);
-  float f = 1.0 - exp(-r / 1500.0);
+  float f = 1.0 - exp(-r / 1800.0);
   f = max(f, smoothstep(2500.0, ${(CLOUD_FAR - 100).toFixed(1)}, r));
   col = mix(col, skyColor(vec3(hz.x, 0.0, hz.y)), f);
   gl_FragColor = vec4(col, 1.0);
@@ -412,17 +421,18 @@ void main() {
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(vW - cameraPosition);
   float dist = length(vW - cameraPosition);
-  vec3 base = vK < 0.5 ? vec3(0.020, 0.014, 0.034) : vK < 1.5 ? vec3(0.012, 0.008, 0.020) : vK < 2.5 ? vec3(0.008, 0.014, 0.020) : vec3(0.016, 0.013, 0.036);
+  vec3 base = vK < 0.5 ? vec3(0.010, 0.008, 0.024) : vK < 1.5 ? vec3(0.012, 0.008, 0.020) : vK < 2.5 ? vec3(0.008, 0.014, 0.020) : vec3(0.016, 0.013, 0.036);
   vec3 col = base;
   float sunL = max(dot(N, normalize(SUN_D + vec3(0.0, 0.25, 0.0))), 0.0);
   col += vec3(0.42, 0.12, 0.05) * pow(sunL, 3.0) * 0.22 * uHorizon;
   col += vec3(0.07, 0.08, 0.16) * pow(max(dot(N, MOON_D), 0.0), 2.0) * 0.35;
   col += vec3(0.012, 0.014, 0.04) * max(N.y, 0.0);
-  col += vec3(0.30, 0.11, 0.03) * max(-N.y, 0.0) * 0.30 * uLantern * (vK < 0.5 ? 1.0 : 0.3);   // warm bounce from below
+  col += vec3(0.30, 0.11, 0.03) * max(-N.y, 0.0) * 0.14 * uLantern * (vK < 0.5 ? 1.0 : 0.3);   // warm bounce from below
   float rim = pow(1.0 - abs(dot(N, V)), 4.0);
   col += skyColor(normalize(vec3(V.x, 0.06, V.z))) * rim * 0.12;
   float f = 1.0 - exp(-dist / 1700.0);
   col = mix(col, skyColor(V) * 0.72, clamp(f, 0.0, 0.66));
+  col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(0.8, 0.9, 1.1), uFail * 0.8);
   gl_FragColor = vec4(col, 1.0);
   ${OUTPUT_GLSL}
 }`;
@@ -691,7 +701,15 @@ export function create({ renderer, quality = 'high', palette } = {}) {
       [95, 1700, 230, 420], [150, 2400, 380, 640], [185, 2100, 300, 560], [215, 2600, 460, 820], [-100, 2300, 340, 640],
       [-75, 1500, 190, 380], [-28, 3100, 380, 760], [-150, 1900, 260, 500],
     ];
-    peaks.forEach(([yaw, d, h, r], i) => { const v = dirYP(yaw, 0); parts.push({ geo: peakGeo(v.x * d, v.z * d, h, r, i * 3.7 + 1), k: 3 }); });
+    peaks.forEach(([yaw, d, h, r], i) => {
+      // each peak is a small group of spires: the main one and two lower shoulders
+      const v = dirYP(yaw, 0), t = new THREE.Vector3(-v.z, 0, v.x);
+      parts.push({ geo: peakGeo(v.x * d, v.z * d, h * 1.9, r * 0.75, i * 3.7 + 1, (R() - 0.5) * 0.6), k: 3 });
+      for (const sd of [-1, 1]) {
+        const o = sd * r * (0.45 + 0.35 * R()), dd = d + (R() - 0.3) * r * 0.8;
+        parts.push({ geo: peakGeo(v.x * dd + t.x * o, v.z * dd + t.z * o, h * 1.9 * (0.35 + 0.35 * R()), r * (0.4 + 0.2 * R()), i * 5.3 + sd * 2, (R() - 0.5) * 0.8), k: 3 });
+      }
+    });
     const islands = [ // yaw, dist, top y, radius, kind
       [58, 105, 16, 13, 'pagoda'], [112, 215, 52, 24, 'temple'], [-74, 140, 6, 15, 'tower'],
       [-45, 330, 40, 22, 'moon'], [168, 250, 30, 19, 'grove'], [-140, 165, -4, 12, 'shrine'], [32, 420, 70, 18, 'grove'],
@@ -781,19 +799,19 @@ export function create({ renderer, quality = 'high', palette } = {}) {
     const list = [];
     const nFar = low ? 1400 : 2800, nMid = low ? 220 : 450;
     const clusters = [];
-    for (let c = 0; c < 11; c++) clusters.push([sideYaw(38), 320 + R() * 900]);
+    for (let c = 0; c < 11; c++) clusters.push([sideYaw(40), 320 + R() * 900]);
     const gauss = () => (R() + R() + R() - 1.5) / 1.5;
     for (let i = 0; i < nFar; i++) {
       let yaw, d;
-      if (R() < 0.68) { const c = clusters[i % clusters.length]; yaw = c[0] + gauss() * 9; d = c[1] + gauss() * 160; if (Math.abs(yaw) < 24) yaw = Math.sign(yaw) * (24 + R() * 6); }
-      else { yaw = sideYaw(24); d = 260 + Math.pow(R(), 0.8) * 1300; }
+      if (R() < 0.68) { const c = clusters[i % clusters.length]; yaw = c[0] + gauss() * 9; d = c[1] + gauss() * 160; if (Math.abs(yaw) < 28) yaw = Math.sign(yaw) * (28 + R() * 6); }
+      else { yaw = sideYaw(28); d = 260 + Math.pow(R(), 0.8) * 1300; }
       const v = dirYP(yaw, 0);
       const yMin = -90 - d * 0.03, range = 120 + d * (0.45 + 0.5 * R());
       list.push({ pos: [v.x * d, yMin + R() * range, v.z * d], P: [R(), 1.4 + 2.6 * R(), 2.6 + 1.6 * R(), yMin], Q: [range, 4 + 8 * R(), R(), 0] });
     }
     for (let i = 0; i < nMid; i++) {
       let x, z, yaw, d;
-      do { yaw = sideYaw(26); d = 28 + Math.pow(R(), 1.3) * 190; const v = dirYP(yaw, 0); x = v.x * d; z = v.z * d; } while (!outsideCorridor(x, 2, z, 3) || (Math.abs(x) < 9 && z > -95 && z < 3));
+      do { yaw = sideYaw(28); d = 28 + Math.pow(R(), 1.3) * 190; const v = dirYP(yaw, 0); x = v.x * d; z = v.z * d; } while (!outsideCorridor(x, 2, z, 3) || (Math.abs(x) < 9 && z > -95 && z < 3));
       const yMin = -50, range = 110 + d * 0.5;
       list.push({ pos: [x, yMin + R() * range, z], P: [R(), 0.5 + 1.1 * R(), 2.4 + 1.2 * R(), yMin], Q: [range, 0.8 + 1.5 * R(), R(), 0] });
     }
@@ -823,7 +841,7 @@ export function create({ renderer, quality = 'high', palette } = {}) {
     const behind = i >= NEAR - (low ? 2 : 4);
     const side = i % 2 ? 1 : -1;
     near.push({
-      x: side * (7 + R() * 11), z: behind ? 6 + R() * 14 : 2 - R() * 40, y0: R(), speed: 0.35 + 0.35 * R(),
+      x: side * (9 + R() * 11), z: behind ? 6 + R() * 14 : 3 - R() * 19, y0: R(), speed: 0.35 + 0.35 * R(),
       s: 1.1 + 0.6 * R(), ph: R() * 6.28, sway: 0.3 + 0.4 * R(),
     });
   }
@@ -875,7 +893,7 @@ export function create({ renderer, quality = 'high', palette } = {}) {
   // ---------------------------------------------------------------------------------------------------------------
   const S = {
     energy: 0.5, mood: 0.5, build: 0, buildT: 0, dropAge: 99, beatAge: 9, beatAmp: 0, fail: 0, failT: 0, clear: 0, clearT: 0,
-    clearAge: 0, waveT: 99, playing: false,
+    clearAge: 0, waveT: 99, playing: false, comboT: 0, miss: 0, bass: 0, inten: 0.5,
   };
   const M = new THREE.Matrix4(), Qt = new THREE.Quaternion(), Eu = new THREE.Euler(), Sc = new THREE.Vector3(), Ps = new THREE.Vector3();
   const smooth = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
@@ -888,17 +906,20 @@ export function create({ renderer, quality = 'high', palette } = {}) {
     S.fail = smooth(S.fail, S.failT, 0.8, dt);
     S.clear = smooth(S.clear, S.clearT, 0.7, dt);
     S.dropAge += dt; S.beatAge += dt; S.waveT += dt;
+    S.bass = smooth(S.bass, S.playing ? (frame.bass ?? 0) : 0, 5, dt);
+    S.inten = smooth(S.inten, frame.intensity ?? 0.5, 0.5, dt);
+    S.comboT = Math.max(0, S.comboT - dt * 0.4); S.miss = Math.max(0, S.miss - dt * 1.5);
     if (S.clearT > 0) S.clearAge += dt;
     const drop = S.dropAge < 30 ? Math.min(1, S.dropAge / 1.0) ** 2 * (3 - 2 * Math.min(1, S.dropAge)) * Math.exp(-Math.max(0, S.dropAge - 1.0) / 3.5) : 0;
     const beatEnv = S.beatAge < 0.08 ? S.beatAge / 0.08 : Math.exp(-(S.beatAge - 0.08) * 3.5);
     const idle = S.playing ? 1 : 0.35;
 
-    const rise = (S.playing ? 1 : 0.7) * (1 + 0.3 * S.energy + 0.4 * S.build + 1.4 * drop) * (1 - 0.6 * S.fail);
+    const rise = (S.playing ? 1 : 0.7) * (1 + 0.2 * S.inten + 0.3 * S.energy + 0.4 * S.build + 1.4 * drop) * (1 - 0.6 * S.fail);
     U.uTime.value = t;
     U.uRise.value += dt * rise;
-    const bright = (0.55 + 0.4 * S.energy + 0.35 * S.build + 0.9 * drop + 0.25 * S.clear) * (1 - 0.3 * S.fail);
+    const bright = (0.5 + 0.35 * S.energy + 0.12 * S.mood + 0.35 * S.build + 0.9 * drop + 0.25 * S.clear + 0.15 * S.comboT + 0.15 * S.bass) * (1 - 0.3 * S.fail) * (1 - 0.12 * S.miss);
     U.uBright.value = bright;
-    U.uBeat.value = beatEnv * S.beatAmp * idle * (0.6 + 0.4 * S.energy);
+    U.uBeat.value = Math.max(beatEnv * S.beatAmp, 0.6 * (frame.beatPulse ?? 0) * (S.playing ? 1 : 0)) * idle * (0.6 + 0.4 * S.energy);
     U.uFail.value = S.fail;
     U.uClear.value = S.clear;
     U.uHorizon.value = 1 + 0.08 * S.build + 0.18 * drop + 0.04 * U.uBeat.value + 0.1 * S.clear;
@@ -943,7 +964,7 @@ export function create({ renderer, quality = 'high', palette } = {}) {
   function onEvent(ev) {
     switch (ev.type) {
       case 'beat': S.beatAge = 0; S.beatAmp = ev.downbeat ? 1 : 0.55; break;
-      case 'section': S.buildT = ev.label === 'build' ? 1 : 0; break;
+      case 'section': S.buildT = ev.label === 'build' ? 1 : 0; S.mood = ev.energy ?? S.mood; break;
       case 'build': S.buildT = 1; break;
       case 'drop':
         S.buildT = 0;
@@ -951,6 +972,8 @@ export function create({ renderer, quality = 'high', palette } = {}) {
         if (S.waveT > 7) S.waveT = 0;
         break;
       case 'accent': S.beatAge = 0; S.beatAmp = Math.min(1, 0.6 + 0.4 * (ev.strength ?? 1)); break;
+      case 'combo': S.beatAge = 0; S.beatAmp = Math.max(S.beatAmp, 0.8); S.comboT = 1; break;
+      case 'miss': S.miss = 1; break;
       case 'fail': S.failT = 1; break;
       case 'clear': if (S.clearT === 0) S.clearAge = 0; S.clearT = 1; break;
       case 'start': S.failT = 0; S.clearT = 0; S.clearAge = 0; S.buildT = 0; S.dropAge = 99; S.waveT = 99; break;

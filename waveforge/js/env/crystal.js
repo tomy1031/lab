@@ -12,11 +12,11 @@ import { glowTexture, NOISE_GLSL, OUTPUT_GLSL, disposeObject } from '../gfx/comm
 // ---------------------------------------------------------------------------------------------------------------
 // Layout (world space, player at the origin facing −Z)
 // ---------------------------------------------------------------------------------------------------------------
-const WATER = -0.6;                                   // lake surface (the game's platform floats above it at y = 0)
+const WATER = -1.6;                                   // lake surface (the game's platform floats above it at y = 0)
 const SHELL_C = new THREE.Vector3(0, -12, -105);      // cave shell: an ellipsoid, displaced
 const SHELL_R = new THREE.Vector3(125, 105, 230);
 const FAR = new THREE.Vector3(0, 18, -255);           // the drop cascade starts here
-const CRACK_Z0 = -215, CRACK_Z1 = -148;               // the crack in the vault (far ahead-above)
+const CRACK_Z0 = -138, CRACK_Z1 = -74;                // the crack in the vault (far ahead-above)
 const DEG = Math.PI / 180;
 const f3 = (x) => x.toFixed(4);
 
@@ -27,7 +27,7 @@ function rng(seed) {
 }
 
 /** x of the crack line at depth z (same formula as in the shell shader, without the noise wobble). */
-function crackX(z) { return -6 + 10 * Math.sin(z * 0.045); }
+function crackX(z) { return -15 + 6 * Math.sin(z * 0.06); }
 
 /** Height of the shell's vault above (x, z) (undisplaced ellipsoid), or null outside. */
 function shellTop(x, z) {
@@ -137,7 +137,7 @@ float caveCone(vec3 p) {
 float caveFog(vec3 p) { return 1.0 - exp(-length(p - EYE) / 230.0); }
 vec3 caveFogCol(vec3 p) {
   float m = exp(-max(p.y - WATER, 0.0) / 9.0) * smoothstep(60.0, 200.0, length(p.xz));
-  return (vec3(0.003, 0.005, 0.011) + vec3(0.012, 0.022, 0.03) * m) * uMaster;
+  return (vec3(0.001, 0.002, 0.004) + vec3(0.006, 0.012, 0.016) * m) * uMaster;
 }
 `;
 
@@ -152,6 +152,7 @@ varying vec3 vWP, vN, vCol;
 varying vec4 vInfo;
 varying vec2 vEdge;
 varying float vAx, vFacet;
+varying vec3 vObj;
 void main() {
   mat4 M = modelMatrix * instanceMatrix;
   vec4 wp = M * vec4(position, 1.0);
@@ -161,7 +162,8 @@ void main() {
     float dd = max(0.0, ${f3(WATER)} - wp.y);
     wp.x += (sin(wp.z * 0.33 + uTime * 0.6) * 0.04 + sin(wp.z * 1.7 - uTime * 0.9) * 0.012) * dd;
   }
-  vWP = wp.xyz; vCol = aCol; vInfo = aInfo; vEdge = aEdge; vAx = position.y; vFacet = aFacet;
+  vWP = wp.xyz; vCol = aCol; vInfo = aInfo; vEdge = aEdge; vAx = position.y; vObj = position;
+  vFacet = fract(sin(aFacet * 12.9898 + aInfo.y * 78.233) * 43758.5453);   // per-facet hash (constant over the facet)
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 
@@ -171,6 +173,7 @@ varying vec3 vWP, vN, vCol;
 varying vec4 vInfo;
 varying vec2 vEdge;
 varying float vAx, vFacet;
+varying vec3 vObj;
 ${LIGHT_GLSL}
 void main() {
   if (uMirror < 0.5 ? vWP.y < WATER : vWP.y > WATER) discard;
@@ -181,26 +184,34 @@ void main() {
   float fres = pow(1.0 - ndv, 3.0);
   vec3 em = caveEmit(vWP, vInfo, vCol);
   // fake internal refraction: thin bright bands along the axis, shifted per facet and by the view angle
-  float fh = fract(sin(vFacet * 12.9898 + vInfo.y * 78.233) * 43758.5453);
-  float st = 0.5 + 0.5 * sin(vAx * (6.0 + vInfo.y * 8.0) + vFacet * 2.3 + vInfo.y * 21.0 + ndv * 5.0);
-  st = st * st * st;
+  float fh = vFacet;
   float tip = smoothstep(0.5, 1.0, vAx);
-  float facetLum = 0.35 + 0.9 * fh;                 // every facet catches the inner light differently
-  vec3 inner = em * (0.12 + 0.55 * st) * facetLum * (0.25 + 0.75 * ndv * ndv) * (0.5 + 1.1 * tip);
+  float facetLum = 0.3 + 1.0 * fh;                  // every facet catches the inner light differently
+  float baseF = smoothstep(0.0, 0.45, vAx);
+  // internal fracture veils: a few thin planes through the crystal, seen as sharp bright lines across the facets
+  vec3 o = vObj * vec3(4.0, 7.0 + 6.0 * vInfo.y, 4.0);
+  float v1 = abs(sin(dot(o, vec3(0.62, 0.55, 0.3)) + vInfo.y * 31.0));
+  float v2 = abs(sin(dot(o, vec3(-0.35, 0.8, 0.5)) * 0.7 + vInfo.y * 17.0));
+  float veil = pow(1.0 - v1, 14.0) + 0.6 * pow(1.0 - v2, 18.0);
+  // light gathers in the core and runs up to the termination; seen face-on, the core shows through
+  float core = 0.12 + 0.88 * ndv * ndv;
+  float along = 0.18 + 0.82 * pow(vAx, 1.6);
+  vec3 inner = em * facetLum * core * along * (0.55 + 1.6 * veil) * (0.3 + 0.7 * baseF) * 1.1;
   // dark glass body, faintly lit from above, with a sharp sheen of the vault's light
-  vec3 body = vec3(0.003, 0.007, 0.016) + vCol * 0.01 * fh + vec3(0.008, 0.015, 0.026) * max(N.y, 0.0);
+  vec3 body = vec3(0.0015, 0.003, 0.007) + vCol * 0.004 * fh + vec3(0.003, 0.006, 0.01) * max(N.y, 0.0);
   vec3 R = reflect(-V, N);
   float spec = pow(max(dot(R, normalize(vec3(-0.05, 0.85, -0.5))), 0.0), 24.0) * (0.4 + 0.6 * fh);
-  vec3 specC = vec3(0.35, 0.5, 0.6) * spec * 0.35 * uMaster;
+  vec3 specC = vec3(0.35, 0.5, 0.6) * spec * 0.12 * uMaster;
   // bright facet edges and a fresnel sheen
   float m = min(vEdge.x, vEdge.y);
   float e = 1.0 - smoothstep(0.0, fwidth(m) * 1.4 + 0.008, m);
-  vec3 edgeC = e * (vec3(0.04, 0.07, 0.1) * uMaster + em * 0.7);
-  vec3 rim = fres * (vec3(0.02, 0.045, 0.07) * uMaster + em * 0.3);
+  vec3 edgeC = e * (vec3(0.012, 0.022, 0.032) * uMaster + em * (0.5 + 0.6 * tip)) * (0.4 + 0.6 * baseF);
+  vec3 rim = fres * (vec3(0.006, 0.012, 0.02) * uMaster + em * 0.25);
   vec3 col = (body * uMaster + inner + edgeC + rim + specC) * caveCone(vWP);
   float fog = caveFog(vWP);
   if (uMirror > 0.5) {
-    col *= 0.3 * exp(-(WATER - vWP.y) / 22.0) * (1.0 - fog);
+    col -= edgeC * 0.7;
+    col *= 0.1 * exp(-(WATER - vWP.y) / 14.0) * (1.0 - fog);
   } else {
     col = mix(col, caveFogCol(vWP), fog);
   }
@@ -227,10 +238,10 @@ void main() {
   if (iInfo.x > 2.5) {
     c = iCol * (0.85 + 0.15 * sin(uTime * 0.4 + iInfo.y * 9.0)) * uMaster * (1.0 + 0.6 * caveDrop(iPos)) * (1.0 - 0.7 * uCold);
   } else {
-    c = caveEmit(iPos, iInfo, iCol) * 0.55;
+    c = caveEmit(iPos, iInfo, iCol) * 0.3;
   }
   c *= caveCone(iPos) * (1.0 - caveFog(iPos) * 0.85);
-  if (iSize.y > 0.5) c *= 0.3;
+  if (iSize.y > 0.5) c *= 0.14;
   vColor = c;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
@@ -263,20 +274,21 @@ void main() {
   float rock = 0.25 + 0.75 * (0.55 * ridge * ridge + 0.45 * n2 * n2) * 1.6;
   float lw = exp(-max(p.y - WATER, 0.0) / 32.0);
   float side = smoothstep(10.0, 60.0, abs(p.x));
-  vec3 lit = vec3(0.03, 0.12, 0.13) * lw * (0.5 + 0.5 * side) * (1.0 + 0.9 * uBands.x + 1.5 * caveDrop(p) + uSwell);
+  vec3 lit = vec3(0.006, 0.022, 0.028) * lw * (0.5 + 0.5 * side) * (1.0 + 0.9 * uBands.x + 1.5 * caveDrop(p) + uSwell);
   float vault = smoothstep(20.0, 90.0, p.y);
-  lit += mix(vec3(0.018, 0.022, 0.045), vec3(0.02, 0.05, 0.06), vault);    // glow-worm light on the vault
+  lit += mix(vec3(0.0035, 0.0045, 0.009), vec3(0.004, 0.009, 0.012), vault);    // glow-worm light on the vault
   lit += uWarm * uClear * 0.05 * lw;
   vec3 col = rock * lit;
   // the crack in the vault
-  float cx = -6.0 + 10.0 * sin(p.z * 0.045) + (n2 - 0.5) * 7.0;
+  float cx = -15.0 + 6.0 * sin(p.z * 0.06) + (n2 - 0.5) * 6.0 + (n1 - 0.5) * 3.0;
   float zw = smoothstep(${f3(CRACK_Z0)}, ${f3(CRACK_Z0 + 18)}, p.z) * (1.0 - smoothstep(${f3(CRACK_Z1 - 18)}, ${f3(CRACK_Z1)}, p.z));
   float hi = smoothstep(55.0, 85.0, p.y);
   float dx = abs(p.x - cx);
-  float crack = exp(-dx * dx / 1.4) * zw * hi;
-  float halo = exp(-dx / 16.0) * zw * hi;
+  float w = 0.25 + 1.3 * n1 * n1;
+  float crack = exp(-dx * dx / w) * zw * hi * (0.5 + 0.8 * n2);
+  float halo = exp(-dx / 22.0) * zw * hi;
   vec3 crackC = vec3(0.75, 0.88, 1.0);
-  col += crackC * (crack * 1.4 + halo * 0.06 * (0.4 + rock));
+  col += crackC * (crack * 2.0 + halo * 0.05 * (0.3 + rock));
   col *= uMaster * mix(1.0, 0.5, uCold) * caveCone(p);
   col *= exp(-length(p - EYE) / 420.0);
   gl_FragColor = vec4(col, 1.0);
@@ -297,10 +309,10 @@ void main() {
   float r = wfNoise(p.xz * 0.35 + vec2(-uTime * 0.05, uTime * 0.04));
   float dist = length(p.xz - vec2(0.0, -20.0));
   vec3 col = vec3(0.0015, 0.003, 0.007);
-  col += vec3(0.006, 0.024, 0.032) * graze * (0.6 + 0.8 * n * r) * (1.0 + 0.6 * uBands.x + caveDrop(p));
+  col += vec3(0.002, 0.008, 0.011) * graze * (0.6 + 0.8 * n * r) * (1.0 + 0.6 * uBands.x + caveDrop(p));
   // mist hugging the far water
   float mist = smoothstep(60.0, 230.0, dist) * (0.55 + 0.45 * n);
-  col += vec3(0.012, 0.022, 0.03) * mist * (1.0 + 0.4 * caveDrop(p) + uSwell);
+  col += vec3(0.005, 0.01, 0.014) * mist * (1.0 + 0.4 * caveDrop(p) + uSwell);
   col += uWarm * uClear * 0.012 * mist;
   // a faint dark ring of calm water around the platform
   col *= mix(1.0, 0.6, exp(-dot(p.xz, p.xz) / 20.0));
@@ -319,7 +331,7 @@ ${LIGHT_GLSL}
 void main() {
   vec4 mv = viewMatrix * modelMatrix * vec4(position, 1.0);
   float tw = 0.55 + 0.45 * sin(uTime * (0.25 + aW.x * 0.5) + aW.x * 60.0);
-  vec3 c = mix(vec3(0.35, 0.95, 0.85), vec3(0.55, 0.75, 1.0), aW.w) * tw * (0.6 + 0.25 * uBands.z + 0.6 * caveDrop(position) + 0.3 * uSwell);
+  vec3 c = mix(vec3(0.2, 1.0, 0.8), vec3(0.45, 0.8, 1.0), aW.w * aW.w) * tw * (0.6 + 0.25 * uBands.z + 0.6 * caveDrop(position) + 0.3 * uSwell);
   c = mix(c, vec3(1.0, 0.75, 0.5), uClear * 0.4);
   c *= uMaster * (1.0 - 0.6 * uCold) * caveCone(position);
   if (aW.z > 0.5) c *= 0.22;
@@ -378,9 +390,9 @@ ${LIGHT_GLSL}
 void main() {
   vec3 V = normalize(cameraPosition - vWP);
   float ndv = abs(dot(normalize(vN), V));
-  float a = ndv * ndv * smoothstep(0.0, 0.12, vV) * (1.0 - smoothstep(0.45, 1.0, vV));
+  float a = pow(ndv, 4.0) * smoothstep(0.0, 0.2, vV) * (1.0 - smoothstep(0.3, 1.0, vV));
   float drift = 0.75 + 0.25 * sin(vV * 9.0 - uTime * 0.35 + vWP.x * 0.05);
-  vec3 col = vec3(0.55, 0.72, 0.9) * a * drift * 0.05 * (1.0 + 0.8 * caveDrop(vWP) + 0.6 * uSwell + uClear * 0.5);
+  vec3 col = vec3(0.55, 0.72, 0.9) * a * drift * 0.045 * (1.0 + 0.8 * caveDrop(vWP) + 0.6 * uSwell + uClear * 0.5);
   col *= uMaster * (1.0 - 0.8 * uCold) * caveCone(vWP);
   gl_FragColor = vec4(col, 1.0);
   ${OUTPUT_GLSL}
@@ -392,9 +404,9 @@ void main() {
 const TINTS = [
   [0.40, 0x19d9c4],   // teal
   [0.30, 0x86dcff],   // ice
-  [0.12, 0x3f86ff],   // deep blue
-  [0.13, 0x8f63ff],   // violet
-  [0.05, 0xffaa78],   // rose-gold vein
+  [0.13, 0x3f86ff],   // deep blue
+  [0.14, 0x8f63ff],   // violet
+  [0.03, 0xc98a6a],   // rose-gold vein
 ];
 function pickTint(r) {
   let acc = 0;
@@ -464,7 +476,19 @@ export function create({ renderer, quality = 'high', palette }) {
    * A cluster at `site` growing along `axis`. size: 'giant' | 'big' | 'mid' | 'small'.
    * ceiling: crystals hang (axis points down).
    */
-  function cluster(site, axis, size, ceiling = false) {
+  function cluster(site, axis, size, mode = 'floor') {
+    const ceiling = mode === 'ceil';
+    /** Put a base point back onto the surface the cluster grows from (vault / wall), offsets taken in its plane. */
+    const anchor = (b) => {
+      if (ceiling) { const top = shellTop(b.x, b.z); if (top === null) return false; b.y = top * 0.995 + 1; }
+      else if (mode === 'wall') {
+        b.y = site.y + (b.x - site.x);                     // horizontal x offset reused as a vertical one
+        const u = 1 - ((b.y - SHELL_C.y) / SHELL_R.y) ** 2 - ((b.z - SHELL_C.z) / SHELL_R.z) ** 2;
+        if (u <= 0.02) return false;
+        b.x = Math.sign(site.x) * (SHELL_R.x * Math.sqrt(u) * 0.985 - 0.5);
+      }
+      return true;
+    };
     const spec = {
       giant: { n: [1, 3], r: [2.6, 6.5], l: [34, 92], med: [4, 8], sm: [8, 16], spread: 7 },
       big: { n: [1, 2], r: [1.2, 2.6], l: [12, 30], med: [3, 6], sm: [6, 12], spread: 5 },
@@ -477,13 +501,15 @@ export function create({ renderer, quality = 'high', palette }) {
     for (let i = 0; i < nBig; i++) {
       for (let k = 0; k < 8; k++) {
         base.copy(site).add(tmpV.set(R(-1, 1) * spec.spread * 0.4, 0, R(-1, 1) * spec.spread * 0.4));
+        if (!anchor(base)) continue;
         if (place(base, jitterDir(axis, 14), R(spec.l[0], spec.l[1]), R(spec.r[0], spec.r[1]), size === 'giant' ? 1 : 0.8, 0)) break;
       }
     }
-    const nMed = Math.round(R(spec.med[0], spec.med[1]));
+    const nMed = Math.round(R(spec.med[0], spec.med[1]) * 0.7);
     for (let i = 0; i < nMed; i++) {
       for (let k = 0; k < 6; k++) {
         base.copy(site).add(tmpV.set(R(-1, 1) * spec.spread, 0, R(-1, 1) * spec.spread));
+        if (!anchor(base)) continue;
         const s = size === 'giant' ? 1 : size === 'big' ? 0.7 : 0.45;
         if (place(base, jitterDir(axis, 38), R(4, 14) * s, R(0.45, 1.3) * s, 0.5, rand() < 0.7 ? 1 : 0)) break;
       }
@@ -493,9 +519,9 @@ export function create({ renderer, quality = 'high', palette }) {
       for (let k = 0; k < 5; k++) {
         const a = rand() * Math.PI * 2, d = spec.spread * (0.4 + 1.1 * Math.sqrt(rand()));
         base.copy(site).add(tmpV.set(Math.cos(a) * d, 0, Math.sin(a) * d));
-        if (ceiling) { const top = shellTop(base.x, base.z); if (top === null) continue; base.y = top * 0.995 + 1; }
+        if (!anchor(base)) continue;
         // small ones lean away from the cluster centre, like a druse
-        const out = tmpA.set(Math.cos(a), 0, Math.sin(a)).multiplyScalar(0.6).add(axis).normalize().clone();
+        const out = (mode === 'wall' ? tmpA.set(0, Math.cos(a), Math.sin(a)) : tmpA.set(Math.cos(a), 0, Math.sin(a))).multiplyScalar(0.6).add(axis).normalize().clone();
         if (place(base, jitterDir(out, 30), R(0.7, 3.6), R(0.1, 0.42), 0.15, rand() < 0.75 ? 2 : sideBand)) break;
       }
     }
@@ -513,7 +539,7 @@ export function create({ renderer, quality = 'high', palette }) {
     }
   }
   // (2) clusters scattered over the lake, further out
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 34; i++) {
     const s = rand() < 0.5 ? -1 : 1;
     site.set(s * R(20, 108), WATER - 1.2, R(-300, 90));
     if (shellK(site.x, 0, site.z) > 0.9) { i--; continue; }
@@ -534,10 +560,10 @@ export function create({ renderer, quality = 'high', palette }) {
     const top = shellTop(x, z);
     if (top === null || top < 40) { i--; continue; }
     site.set(x, top * 0.995 + 2, z);
-    cluster(site, new THREE.Vector3(R(-0.3, 0.3), -1, R(-0.3, 0.3)).normalize(), rand() < 0.35 ? 'giant' : 'big', true);
+    cluster(site, new THREE.Vector3(R(-0.3, 0.3), -1, R(-0.3, 0.3)).normalize(), rand() < 0.35 ? 'giant' : 'big', 'ceil');
   }
   // (5) growing out of the side walls, pointing inwards (the geode lining)
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 0; i++) {   // (disabled: wall clusters read as floating debris against the dark shell)
     const a = R(0.15, 0.85) * Math.PI * (rand() < 0.5 ? 1 : -1);   // around the cave (not straight ahead / behind)
     const z = R(-270, 70), y = R(8, 70);
     const s = Math.sign(a);
@@ -546,8 +572,8 @@ export function create({ renderer, quality = 'high', palette }) {
     if (u <= 0.05) continue;
     const x = s * SHELL_R.x * Math.sqrt(u) * 0.985;
     site.set(x, y, z);
-    const inward = new THREE.Vector3(-s, R(-0.1, 0.6), R(-0.3, 0.3)).normalize();
-    cluster(site, inward, rand() < 0.5 ? 'big' : 'mid');
+    const inward = new THREE.Vector3(-s, R(0.7, 1.6), R(-0.3, 0.3)).normalize();
+    cluster(site, inward, rand() < 0.6 ? 'giant' : 'big', 'wall');
   }
 
   // ---- crystals: instanced meshes ----------------------------------------------------------------------------
@@ -586,7 +612,7 @@ export function create({ renderer, quality = 'high', palette }) {
   for (const c of crystals) {
     const p = c.cls >= 0.8 ? 1 : c.cls >= 0.5 ? 0.45 : 0.12;
     if (rand() > p) continue;
-    const size = c.cls >= 0.8 ? c.r * 5 : c.cls >= 0.5 ? c.r * 4.5 : c.r * 6;
+    const size = c.cls >= 0.8 ? c.r * 2.6 : c.cls >= 0.5 ? c.r * 3 : c.r * 5;
     glows.push({ pos: c.tip, size, col: c.col, info: c.info, mir: 0 });
     if (!low && c.pos.y < 10 && c.tip.y > WATER) glows.push({ pos: new THREE.Vector3(c.tip.x, 2 * WATER - c.tip.y, c.tip.z), size, col: c.col, info: c.info, mir: 1 });
   }
@@ -594,7 +620,7 @@ export function create({ renderer, quality = 'high', palette }) {
   for (let i = 0; i < 4; i++) {
     const z = THREE.MathUtils.lerp(CRACK_Z0 + 12, CRACK_Z1 - 12, i / 3);
     const top = shellTop(crackX(z), z);
-    glows.push({ pos: new THREE.Vector3(crackX(z), top - 3, z), size: 40, col: new THREE.Color(0.25, 0.32, 0.4), info: new THREE.Vector4(3, i / 4, 0, 1), mir: 0 });
+    glows.push({ pos: new THREE.Vector3(crackX(z), top - 3, z), size: 22, col: new THREE.Color(0.06, 0.085, 0.11), info: new THREE.Vector4(3, i / 4, 0, 1), mir: 0 });
   }
   const gGeo = new THREE.InstancedBufferGeometry();
   const quad = new THREE.PlaneGeometry(1, 1);
@@ -661,7 +687,7 @@ export function create({ renderer, quality = 'high', palette }) {
       if (forbidden(x, y, z, 2, 15)) continue;
       // clumping: keep fewer where a slow pattern is low
       if (Math.sin(x * 0.05) * Math.sin(z * 0.04 + 1.1) + 0.4 < rand() * 1.2 - 0.4) continue;
-      const ph = rand(), sz = R(0.25, 0.7) * (rand() < 0.06 ? 2.2 : 1), tint = rand();
+      const ph = rand(), sz = R(0.35, 0.9) * (rand() < 0.06 ? 2.0 : 1), tint = rand();
       pos.push(x, y, z); aw.push(ph, sz, 0, tint);
       if (rand() < 0.6) { pos.push(x, 2 * WATER - y, z); aw.push(ph, sz, 1, tint); }
     }
@@ -703,8 +729,8 @@ export function create({ renderer, quality = 'high', palette }) {
   // ---- shafts ----------------------------------------------------------------------------------------------------
   {
     const shafts = low
-      ? [[-200, -1, 62, -150], [-170, 1, 58, -128]]
-      : [[-205, -1, 64, -160], [-188, 1, 58, -140], [-172, -1, 52, -118], [-160, 1, 70, -122]];
+      ? [[-122, -1, 46, -62], [-96, -1, 62, -96]]
+      : [[-128, -1, 50, -78], [-112, -1, 40, -46], [-96, -1, 66, -100], [-86, 1, 34, -58]];
     const sg = new THREE.CylinderGeometry(0.45, 1, 1, 18, 1, true).translate(0, -0.5, 0);
     const mesh = new THREE.InstancedMesh(sg, new THREE.ShaderMaterial({
       vertexShader: SHAFT_VERT, fragmentShader: SHAFT_FRAG, uniforms: U, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -762,8 +788,8 @@ export function create({ renderer, quality = 'high', palette }) {
     U.uTime.value = time;
     U.uBeat.value = frame.beat || 0;
     U.uBands.value.set(st.bass * 0.9, st.mid * 0.7, st.treble * 0.8);
-    U.uBase.value = THREE.MathUtils.lerp(0.14 + 0.12 * breath, 0.1 + 0.22 * st.energy, st.act) + 0.12 * st.build;
-    U.uWave.value = THREE.MathUtils.lerp(0.22, 0.35 + 0.75 * st.energy, st.act) * (1 + 0.6 * st.build);
+    U.uBase.value = THREE.MathUtils.lerp(0.05 + 0.04 * breath, 0.04 + 0.08 * st.energy, st.act) + 0.08 * st.build;
+    U.uWave.value = THREE.MathUtils.lerp(0.16, 0.3 + 0.6 * st.energy, st.act) * (1 + 0.6 * st.build);
     U.uDropT.value = st.dropAge;
     U.uDropAmp.value = st.dropAge < 20 ? 1 : 0;
     U.uSwell.value = 0.25 * st.build + 0.35 * st.sectionSwell + 0.12 * (frame.beatPulse || 0) * st.act;

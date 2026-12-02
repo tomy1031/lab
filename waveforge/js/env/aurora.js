@@ -40,10 +40,9 @@ const v3 = (c) => `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})
 /** frontMask: 0 in the calm cone straight ahead near the horizon, 1 to the sides and high up (elevation > ~28°). */
 const COMMON_GLSL = /* glsl */ `
 float frontMask(vec3 d) {
-  float h = length(d.xz) + 1e-4;
-  float fwd = -d.z / h;
-  float side = 1.0 - smoothstep(0.45, 0.92, fwd);
-  return max(side, smoothstep(0.36, 0.54, d.y));
+  // round, soft-edged calm zone around the horizon straight ahead (no boxy corners): 0 inside ~16°, 1 beyond ~40°
+  float c = dot(d, vec3(0.0, 0.0, -1.0));
+  return 1.0 - smoothstep(0.76, 0.96, c);
 }
 // broad skylight of the aurora (where the curtains are): elevation band with slow azimuthal variation
 float skyGlow(vec3 d, float t) {
@@ -101,8 +100,8 @@ void main() {
   float above = smoothstep(0.0, 0.25, e);
   c += vec3(0.5, 0.58, 0.78) * mw * 0.03 * above;
   // dense faint stars (the bright ones are a separate Points layer)
-  vec3 s = starLayer(d, 260.0, 0.32, 0.55, 0.05, 1.0) + starLayer(d, 130.0, 0.2, 0.6, 0.07, 7.0);
-  c += s * above * (1.0 + 2.5 * band);
+  vec3 s = starLayer(d, 150.0, 0.12, 0.45, 0.035, 1.0) + starLayer(d, 70.0, 0.08, 0.4, 0.06, 7.0);
+  c += s * above * (1.0 + 1.5 * band);
   if (d.y < 0.0) c = mix(${v3(C.horizon)} * 0.6, ${v3(C.ice)}, smoothstep(0.0, 0.2, -d.y));
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
   ${OUTPUT_GLSL}
@@ -168,10 +167,11 @@ uniform float uAur, uFar, uFail, uBake;
 ${NOISE_GLSL}
 void main() {
   float az = atan(vWorld.x, vWorld.z);
-  float n = wfNoise(vec2(az * 260.0, vWorld.y * 0.045));
-  float snow = smoothstep(0.3, 0.75, vV + (n - 0.5) * 0.6) * (0.25 + 0.75 * vShade);
-  vec3 c = mix(${v3(C.rock)}, ${v3(C.snow)} * 0.22, snow);
-  c += ${v3(C.glow)} * snow * vShade * 0.03 * uAur;               // aurora light on the snow
+  float n = wfNoise(vec2(az * 70.0, vWorld.y * 0.02)) * 0.65 + wfNoise(vec2(az * 240.0, vWorld.y * 0.06)) * 0.35;
+  float snow = smoothstep(0.35, 0.8, vV + (n - 0.5) * 0.5) * (0.3 + 0.7 * vShade);
+  snow *= 0.7 + 0.3 * vV;
+  vec3 c = mix(${v3(C.rock)}, ${v3(C.snow)} * 0.5, snow);
+  c += ${v3(C.glow)} * snow * vShade * 0.06 * uAur;               // aurora light on the snow
   c = mix(c, ${v3(C.haze)}, pow(1.0 - vV, 3.0) * 0.7);            // mist at the foot
   c = mix(c, ${v3(C.horizon)} * 0.7, uFar);                         // aerial perspective (far range)
   float l = dot(c, vec3(0.3, 0.5, 0.2));
@@ -208,7 +208,7 @@ void main() {
   vec3 refl = s.rgb * s.rgb;
   float fres = 0.1 + 0.9 * pow(1.0 - abs(d.y), 6.0);
   float patchy = 0.55 + 0.45 * smoothstep(0.25, 0.75, t2.b);       // clear black ice vs. frosted patches
-  vec3 c = ${v3(C.ice)} * (0.7 + 0.6 * t2.r) + refl * fres * patchy;
+  vec3 c = ${v3(C.ice)} * (0.6 + 0.6 * t2.r) + refl * fres * patchy * 0.8;
   // aurora sheen: the bright sky high above reflects in the ice near the player
   float g = skyGlow(rd, uTime) * frontMask(rd);
   c += ${v3(C.glow)} * g * (0.012 * uAur + 0.03 * uDrop) * (0.4 + 0.6 * patchy);
@@ -259,21 +259,22 @@ void main() {
   float u = vUv.x, v = vUv.y;
   vec3 r1 = texture2D(uRays, vec2(u * uRayScale + uTime * 0.0035 + uSeed, 0.5), uMirror * 2.0).rgb;
   vec3 r2 = texture2D(uRays, vec2(u * uRayScale * 0.21 - uTime * 0.005 + uSeed * 0.3, 0.5)).rgb;
-  float rays = (0.3 + 0.9 * r1.r) * (0.45 + 0.9 * r2.g);
+  float rays = (0.12 + 1.1 * r1.r) * (0.15 + 1.25 * r2.g * r2.g);
   // vertical profile: a sharp bright lower edge, rays fading upwards (ragged top where rays are strong)
   float top = 0.45 + 0.55 * r1.b;
-  float prof = smoothstep(0.0, 0.03, v) * (0.85 * exp(-v * 3.2) + 0.25) * (1.0 - smoothstep(top * 0.6, top, v));
+  float prof = smoothstep(0.0, 0.03 + 0.25 * uMirror, v) * (0.85 * exp(-v * 3.2) + 0.25) * (1.0 - smoothstep(top * 0.6, top, v));
   vec3 c = mix(${v3(C.aurLow)}, ${v3(C.aurMid)}, smoothstep(0.0, 0.1, v));
   c = mix(c, ${v3(C.aurHigh)}, smoothstep(0.18, 0.5, v));
-  c = mix(c, ${v3(C.aurTop)}, smoothstep(0.45, 0.85, v) * uViolet);
+  c = mix(c, ${v3(C.aurTop)}, smoothstep(0.32, 0.75, v) * uViolet);
   c += ${v3(C.aurFringe)} * (1.0 - smoothstep(0.0, 0.025, v)) * 0.35 * uViolet;
   float ends = smoothstep(0.0, 0.14, u) * (1.0 - smoothstep(0.86, 1.0, u));
   float surge = 0.55 + 0.45 * sin(u * 11.0 - uTime * 0.45 + uSeed * 5.0);
+  surge *= 0.25 + 0.75 * smoothstep(-0.4, 0.7, sin(u * 4.3 + uTime * 0.06 + uSeed * 2.0));   // the curtain thins and thickens along its length
   surge *= 1.0 + uEdge * exp(-v * 12.0);
   vec3 d = normalize(vWorld - cameraPosition);
   if (uMirror > 0.5) d.y = -d.y;
-  float I = uAur * prof * rays * ends * surge * frontMask(d);
-  if (uMirror > 0.5) I *= 0.3 * (0.5 + 0.5 * r2.g);
+  float I = 0.6 * uAur * prof * rays * ends * surge * frontMask(d);
+  if (uMirror > 0.5) I *= 0.08 * (0.5 + 0.5 * r2.g);
   c *= I;
   float l = dot(c, vec3(0.3, 0.5, 0.2));
   c = mix(c, ${v3(C.cold)} * l, uFail * 0.8);
@@ -289,7 +290,7 @@ uniform float uBeat, uBeatAmp, uBase, uDrop, uHitL, uHitR, uFail, uClear;
 uniform vec3 uLeft, uRight;
 float gateWave(float z) { float w = fract(uBeat + (-z) / ${WAVE_L.toFixed(1)}); return exp(-w * 4.0) + 0.5 * exp(-(1.0 - w) * 16.0); }
 float gatePhase(float z) { return fract(uBeat + (-z) / ${WAVE_L.toFixed(1)}); }
-float gateFade(float z) { return 1.0 - smoothstep(30.0, 125.0, abs(z)); }
+float gateFade(float z) { return 1.0 - smoothstep(26.0, 80.0, abs(z)); }
 vec3 gateColor(float side) { return side < 0.0 ? uLeft : uRight; }
 float gateLight(float z, float side) {
   float hit = (side < 0.0 ? uHitL : uHitR) * (1.0 - smoothstep(10.0, 45.0, abs(z)));
@@ -344,9 +345,9 @@ void main() {
   float climb = exp(-pow(vH - ph * 1.6, 2.0) * 40.0) * exp(-ph * 2.0) * uBeatAmp;   // light runs up after the beat
   float I = gateLight(vZ, vSide) * (0.75 + 0.25 * vH) + climb * 1.2;
   vec3 c = gateColor(vSide);
-  c = mix(c, vec3(1.0), clamp(I - 1.0, 0.0, 0.6));
+  c = mix(c, vec3(1.0), clamp(I - 1.0, 0.0, 0.35));
   c *= I * gateFade(vZ);
-  if (uMirror > 0.5) c *= 0.3 * exp(vY * 0.22);
+  if (uMirror > 0.5) c *= 0.22 * exp(vY * 0.35);
   gl_FragColor = vec4(c, 1.0);
   ${OUTPUT_GLSL}
 }`;
@@ -373,7 +374,7 @@ uniform sampler2D uTex;
 varying vec3 vCol;
 varying float vA;
 void main() {
-  float a = texture2D(uTex, gl_PointCoord).r;
+  float a = texture2D(uTex, gl_PointCoord).a;
   gl_FragColor = vec4(vCol * a * vA, 1.0);
   ${OUTPUT_GLSL}
 }`;
@@ -484,7 +485,7 @@ function bakeSky(renderer, size, extra) {
 /** Seamless 1-D ray texture: R fine rays, G coarse brightness, B ray length. Sums of sines with integer frequencies. */
 function makeRayTexture() {
   const W = 1024, data = new Uint8Array(W * 4), r = rng(7);
-  const chans = [[24, 140, 22], [2, 14, 7], [10, 70, 14]];
+  const chans = [[10, 52, 18], [2, 14, 7], [6, 34, 12]];
   const comps = chans.map(([lo, hi, n]) => Array.from({ length: n }, () => [lo + Math.floor(r() * (hi - lo)), r() * 6.283, 0.3 + r()]));
   for (let x = 0; x < W; x++) {
     for (let c = 0; c < 3; c++) {
@@ -705,7 +706,8 @@ export function create({ renderer, quality = 'high', palette }) {
   const low = quality === 'low';
   const group = new THREE.Group();
   group.name = 'env-aurora';
-  const owned = [];   // render targets / shared textures to dispose
+  const owned = [];
+  const DBG_DROP = Number((globalThis.location && new URLSearchParams(location.search).get('dbgdrop')) || 0);   // render targets / shared textures to dispose
 
   // shared uniforms
   const U = {
@@ -717,12 +719,12 @@ export function create({ renderer, quality = 'high', palette }) {
   owned.push(rays);
 
   // ---- mountains (built first: they are baked into the sky cube for the ice mirror) ----------------------------
-  const nearH = ridgeProfile(21, [[9, 0.55], [23, 0.3], [61, 0.15], [140, 0.06]]);
-  const farH = ridgeProfile(37, [[7, 0.5], [17, 0.35], [47, 0.18], [120, 0.07]]);
+  const nearH = ridgeProfile(21, [[9, 0.55], [23, 0.3], [61, 0.1]]);
+  const farH = ridgeProfile(37, [[7, 0.5], [17, 0.35], [47, 0.12]]);
   const frontDip = (az) => { const a = Math.atan2(Math.sin(az), Math.cos(az)); return 0.28 + 0.72 * THREE.MathUtils.smoothstep(Math.abs(a), 0.25, 0.9); };
   const mtnU = (far) => ({ uAur: U.uAur, uFail: U.uFail, uFar: { value: far }, uBake: { value: 0 } });
-  const mtnGeoN = mountainGeometry(900, low ? 360 : 600, (az) => 8 + 120 * nearH(az) * frontDip(az));
-  const mtnGeoF = mountainGeometry(1300, low ? 360 : 600, (az) => 20 + 260 * farH(az) * frontDip(az));
+  const mtnGeoN = mountainGeometry(900, low ? 360 : 600, (az) => 12 + 190 * nearH(az) * frontDip(az));
+  const mtnGeoF = mountainGeometry(1300, low ? 360 : 600, (az) => 40 + 380 * farH(az) * frontDip(az));
   const mkMtn = (geo, far, bake) => {
     const u = mtnU(far); u.uBake.value = bake ? 1 : 0; if (bake) { u.uAur = { value: 0.7 }; u.uFail = { value: 0 }; }
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: MTN_VERT, fragmentShader: MTN_FRAG, uniforms: u }));
@@ -895,6 +897,7 @@ export function create({ renderer, quality = 'high', palette }) {
   const sz = new THREE.Vector2();
 
   function update(dt, frame) {
+    if (DBG_DROP && !st.dbg && frame.time >= DBG_DROP) { st.dbg = 1; onEvent({ type: 'drop', energy: 1 }); }
     dt = Math.min(dt || 0, 0.05);
     const playing = !!frame.playing;
     st.act = approach(st.act, playing ? 1 : 0.3, 0.8, dt);
@@ -973,5 +976,10 @@ export function create({ renderer, quality = 'high', palette }) {
     for (const o of owned) o.dispose();
   }
 
+  // DEBUGHIDE
+  { const h = (globalThis.location && new URLSearchParams(location.search).get('hide')) || '';
+    const map = { ice, mist, sky, mtn: mtnN, mtnf: mtnF, mirror, stones, lines: lineMesh, glows };
+    for (const k of h.split(',')) if (map[k]) map[k].visible = false;
+    if (h.includes('cur')) for (const c of curtains) c.visible = false; }
   return { group, update, onEvent, setPalette, dispose };
 }
