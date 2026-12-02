@@ -223,7 +223,7 @@ export function buildShield(g = WEAPONS.shield.geom) {
   k.lathe([
     [-0.022, 0.066, m1], [0.0, 0.07], [0.014, 0.062, m2], [0.026, 0.046, (kk) => kk.metal(STEEL, 0.95)],
     [0.032, 0.03, (kk) => kk.light(1, 0.9, 1)], [0.045, 0],
-  ], 8, { phase: PI / 8, capA: true });
+  ], 8, { phase: PI / 8, capA: (kk) => kk.metal(DARKSTEEL, 0.6) });
   band(k, 0.003, 0.0705, 0.0025, 8, 0.8);
   // bracket back to the hand
   k.metal(GUNMETAL, 0.85).box(0, 0, -0.05, 0.034, 0.05, 0.06, 0.008, { lit: 0.002 });
