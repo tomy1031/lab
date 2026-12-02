@@ -32,7 +32,7 @@ export function detectOnsets(sp, src) {
   const refr = Math.round(0.04 * fr);
   for (let b = 0; b < NBANDS; b++) {
     const f = flux[b];
-    const th = threshold(f, fr, 2.0, 0.06);
+    const th = threshold(f, fr, 3.0, 0.06);
     ths.push(th);
     let last = -1e9, lastV = 0;
     for (let i = 3; i < nFrames - 3; i++) {

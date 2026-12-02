@@ -24,10 +24,14 @@ export function analyze(input, onProgress) {
   const prog = progressReporter(onProgress);
   let duration = 0;
   try {
-    const sr = Number(input && input.sampleRate) || 44100;
-    const chs = (input && input.channels) || [];
-    duration = chs.length && chs[0] ? chs[0].length / sr : 0;
-    const res = analyzeStrict(input, prog);
+    const sr = Number(input && input.sampleRate);
+    const chs = input && Array.isArray(input.channels) ? input.channels.filter((c) => c && typeof c.length === 'number' && c.length >= 0 && typeof c !== 'string') : [];
+    duration = chs.length && sr > 0 ? Math.min(...chs.map((c) => c.length)) / sr : 0;
+    if (!(sr >= 8000 && sr <= 384000) || !chs.length || !chs.every((c) => ArrayBuffer.isView(c) || Array.isArray(c))) {
+      prog(1, 'done');
+      return emptyAnalysis(duration);
+    }
+    const res = analyzeStrict({ sampleRate: sr, channels: chs.slice(0, 2) }, prog);
     prog(1, 'done');
     return res;
   } catch (e) {
@@ -109,10 +113,10 @@ export function analyzeStrict(input, prog = () => {}) {
   prog(0.62, 'onsets');
   const src = { channels: R ? [L, R] : [L], sampleRate: srIn, gain };
   const { onsets } = detectOnsets(sp, src);
-  prog(0.7, 'tempo');
+  prog(0.67, 'tempo');
   const odf = onsetEnvelope(sp);
   const tempo = estimateTempo(odf, sp.frameRate);
-  prog(0.76, 'beats');
+  prog(0.72, 'beats');
   let beats, bpm = tempo.bpm, conf = tempo.conf;
   if (tempo.ok) {
     beats = beatGrid(trackBeats(odf, tempo.period), tempo.period, sp.frameRate, onsets, duration);
@@ -124,13 +128,15 @@ export function analyzeStrict(input, prog = () => {}) {
     }
   }
   if (!beats || beats.length < 4) { beats = plainGrid(120, duration); bpm = 120; conf = 0; }
+  prog(0.77, 'downbeats');
   const db = downbeatsOf(beats, onsets, sp);
-  prog(0.82, 'melody');
+  prog(0.8, 'melody');
   const melody = extractMelody(sp);
-  prog(0.92, 'sections');
+  prog(0.85, 'sections');
   const energy = energyCurve(sp, duration);
+  prog(0.9, 'sections');
   const sections = findSections(beats, db.downbeats, onsets, sp, energy, duration);
-  prog(0.98, 'finish');
+  prog(0.95, 'finish');
   return {
     version: ANALYSIS_VERSION,
     duration: roundTo(duration, 4),

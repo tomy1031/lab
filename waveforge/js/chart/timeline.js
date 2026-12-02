@@ -1,0 +1,216 @@
+// js/chart/timeline.js — steps 1–2 of the chart pipeline (pure): make any Analysis safe to read, put every onset and
+// melody note on the beat grid and turn them into weighted note candidates. A candidate keeps the time of the real
+// sound; the grid only says how strong its metrical position is and where the bars are.
+
+const fin = (v) => typeof v === 'number' && Number.isFinite(v);
+/** Clamp v to [a, b]. */
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+/** First index i with arr[i] > t (arr ascending). */
+export function upperBound(arr, t) {
+  let lo = 0, hi = arr.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] > t) hi = mid; else lo = mid + 1; }
+  return lo;
+}
+
+const LABELS = new Set(['intro', 'verse', 'chorus', 'bridge', 'break', 'drop', 'build', 'outro']);
+const DRUMS = new Set(['kick', 'snare', 'hat', 'perc']);
+const TYPE_W = { kick: 1, snare: 0.95, perc: 0.5, hat: 0.36, melody: 0.7 };      // musical weight (vocal: by likelihood)
+const ACCENT = { kick: 1, snare: 1, vocal: 0.9, melody: 0.8, perc: 0.7, hat: 0.5 };
+const TIME_PRIO = { kick: 5, snare: 5, perc: 4, hat: 3, vocal: 1, melody: 1 };    // merged sounds keep the sharpest attack's time
+const SRC_PRIO = { kick: 6, snare: 5, vocal: 4, melody: 3, perc: 2, hat: 1 };
+const METRIC_FLOOR = [0.08, 0.25, 0.5, 0.62];   // how much of a weight survives on the weakest metrical position
+const DBL_STRENGTH = [9, 0.9, 0.8, 0.72];       // accent needed for a double, by difficulty
+const DBL_METRIC = [9, 1, 0.85, 0.75];          // … and how strong the metrical position must be
+const MERGE = 0.035;                            // sounds this close (s) are one event
+
+/**
+ * Read an Analysis defensively and build the timeline the other steps work on.
+ * @param {import('../core/types.js').Analysis} a   may be sparse, unsorted or partly broken
+ * @param {number} di   difficulty index 0..3
+ * @returns {object} { duration, g (beat grid covering the song), starts (bar starts as grid indices), meter, beatLen,
+ *   conf, sections, drops, secOf(t), energyAt(t), mel (lead notes with row / contour / beats), cands (time-sorted) }
+ */
+export function prepare(a, di) {
+  a = a || {};
+  const onsets = (Array.isArray(a.onsets) ? a.onsets : []).filter((o) => o && fin(o.t) && o.t >= 0).slice().sort((x, y) => x.t - y.t);
+  const melSrc = (Array.isArray(a.melody) ? a.melody : []).filter((m) => m && fin(m.t) && m.t >= 0).slice().sort((x, y) => x.t - y.t);
+  const rawBeats = Array.isArray(a.beats) ? a.beats : [];
+  const sortedBeats = rawBeats.filter(fin).slice().sort((x, y) => x - y);
+  let duration = fin(a.duration) && a.duration > 0 ? a.duration : 0;
+  if (!duration) {
+    for (const o of onsets) duration = Math.max(duration, o.t + 1);
+    for (const m of melSrc) duration = Math.max(duration, m.t + (fin(m.dur) ? m.dur : 0) + 1);
+    if (sortedBeats.length) duration = Math.max(duration, sortedBeats[sortedBeats.length - 1] + 1);
+  }
+
+  // ---- beat grid: clean, then extended so that it covers 0..duration
+  let g = [];
+  for (const b of sortedBeats) if (!g.length || b - g[g.length - 1] > 0.12) g.push(b);
+  let synthetic = false;
+  if (g.length < 2) {
+    const bpm = fin(a.bpm) && a.bpm >= 40 && a.bpm <= 300 ? a.bpm : 120, iv = 60 / bpm;
+    const s = g.length ? ((g[0] % iv) + iv) % iv : 0;
+    g = [];
+    for (let i = 0; s + i * iv <= duration + iv || i < 2; i++) g.push(s + i * iv);
+    synthetic = true;
+  }
+  const iv0 = g[1] - g[0], ivN = g[g.length - 1] - g[g.length - 2];
+  const pre = g[0] > 1e-6 ? Math.min(4000, Math.ceil(g[0] / iv0 - 1e-9)) : 0;
+  if (pre) { const head = []; for (let i = pre; i >= 1; i--) head.push(g[0] - i * iv0); g = head.concat(g); }
+  for (let k = 0; g[g.length - 1] < duration + ivN && k < 100000; k++) g.push(g[g.length - 1] + ivN);
+
+  // ---- bars
+  const meter = fin(a.meter) && a.meter >= 2 && a.meter <= 12 ? Math.round(a.meter) : 4;
+  const nearest = (t) => { const i = upperBound(g, t); if (i <= 0) return 0; if (i >= g.length) return g.length - 1; return t - g[i - 1] <= g[i] - t ? i - 1 : i; };
+  const dbIdx = (Array.isArray(a.downbeats) ? a.downbeats : []).filter((d) => Number.isInteger(d) && d >= 0 && d < rawBeats.length && fin(rawBeats[d]));
+  let marks = synthetic ? [] : Array.from(new Set(dbIdx.map((d) => nearest(rawBeats[d])))).sort((x, y) => x - y);
+  if (!marks.length) marks = [Math.min(pre, g.length - 1)];
+  const startSet = new Set([0]);
+  for (let i = marks[0]; i >= 0; i -= meter) startSet.add(i);
+  for (let k = 0; k < marks.length; k++) {
+    const m1 = k + 1 < marks.length ? marks[k + 1] : g.length + meter;
+    for (let i = marks[k]; i < m1 - 0.6 * meter && i < g.length; i += meter) startSet.add(i);
+  }
+  const starts = Array.from(startSet).sort((x, y) => x - y);
+  const posInBar = new Int32Array(g.length), barOf = new Int32Array(g.length);
+  for (let i = 0, b = -1, s = 0; i < g.length; i++) {
+    if (b + 1 < starts.length && starts[b + 1] === i) { b++; s = i; }
+    posInBar[i] = i - s; barOf[i] = b;
+  }
+  const ivs = [];
+  for (let i = 1; i < g.length; i++) ivs.push(g[i] - g[i - 1]);
+  ivs.sort((x, y) => x - y);
+  const beatLen = ivs[ivs.length >> 1] || 0.5;
+  const conf = fin(a.bpmConfidence) ? clamp(a.bpmConfidence, 0, 1) : 1;
+
+  /** Metrical position of time t → out { m: strength 0..1, beat: grid index, bar, slot: 12ths of a beat in the bar, bl }. */
+  const metric = (t, out) => {
+    let i = upperBound(g, t) - 1;
+    if (i < 0) i = 0;
+    if (i > g.length - 2) i = g.length - 2;
+    const iv = g[i + 1] - g[i], f = (t - g[i]) / iv, tol = clamp(0.035 / iv, 0.04, 0.1);
+    let m, sub, bi = i;
+    if (f < tol || f > 1 - tol) { if (f > 0.5) bi = i + 1; const p = posInBar[bi]; m = p === 0 ? 1 : (meter === 4 && p === 2) ? 0.85 : 0.75; sub = 0; }
+    else if (Math.abs(f - 0.5) < tol) { m = 0.5; sub = 6; }
+    else if (Math.abs(f - 0.25) < tol) { m = 0.28; sub = 3; }
+    else if (Math.abs(f - 0.75) < tol) { m = 0.28; sub = 9; }
+    else if (Math.abs(f - 1 / 3) < tol) { m = 0.3; sub = 4; }
+    else if (Math.abs(f - 2 / 3) < tol) { m = 0.3; sub = 8; }
+    else { m = 0.15; sub = clamp(Math.floor(f * 12), 0, 11); }
+    out.m = m; out.beat = bi; out.bar = barOf[bi]; out.slot = posInBar[bi] * 12 + sub; out.bl = iv;
+    return out;
+  };
+
+  // ---- sections: contiguous, covering 0..duration
+  const secSrc = (Array.isArray(a.sections) ? a.sections : [])
+    .filter((s) => s && fin(s.t0) && fin(s.t1) && s.t1 > s.t0 && s.t0 < duration && s.t1 > 0).slice().sort((x, y) => x.t0 - y.t0);
+  const sections = [];
+  for (const s of secSrc) {
+    const prev = sections[sections.length - 1];
+    const t0 = prev ? Math.max(s.t0, prev.t0 + 0.01) : 0, t1 = Math.min(duration, s.t1);
+    if (t1 <= t0 + 0.01) continue;
+    if (prev) prev.t1 = t0;
+    sections.push({ t0, t1, energy: clamp(fin(s.energy) ? s.energy : 0.6, 0, 1), label: LABELS.has(s.label) ? s.label : 'verse' });
+  }
+  if (!sections.length) sections.push({ t0: 0, t1: duration, energy: 0.7, label: 'verse' });
+  sections[sections.length - 1].t1 = Math.max(duration, sections[sections.length - 1].t0);
+  const secT0 = sections.map((s) => s.t0);
+  const secOf = (t) => Math.max(0, upperBound(secT0, t) - 1);
+  const drops = [];
+  for (let k = 1; k < sections.length; k++) {
+    const p = sections[k - 1], s = sections[k];
+    if (s.label === 'drop' || s.energy - p.energy >= 0.25 || (s.label === 'chorus' && p.label === 'build')) drops.push({ t: s.t0, energy: s.energy, k });
+  }
+
+  // ---- energy curve (null when there is none, or when it is flat zero and therefore says nothing)
+  const en = a.energy && fin(a.energy.step) && a.energy.step > 0 && Array.isArray(a.energy.values) && a.energy.values.length ? a.energy : null;
+  let flat = true;
+  if (en) for (const v of en.values) if (v > 0.05) { flat = false; break; }
+  const energyAt = (t) => (en && !flat ? clamp(+en.values[Math.min(en.values.length - 1, Math.max(0, Math.floor(t / en.step)))] || 0, 0, 1) : null);
+
+  // ---- lead line: pitch → row within the range of the phrase around it, contour against the previous note
+  const M = { m: 0, beat: 0, bar: 0, slot: 0, bl: beatLen };
+  const mel = melSrc.map((m) => ({
+    t: m.t, dur: fin(m.dur) && m.dur > 0 ? m.dur : 0.2, pitch: fin(m.pitch) ? m.pitch : 60,
+    strength: clamp(fin(m.strength) ? m.strength : 0.6, 0, 1), vocal: clamp(fin(m.vocal) ? m.vocal : 0, 0, 1), row: 1, contour: 0, beats: 0,
+  }));
+  for (let k = 0; k < mel.length; k++) {
+    const m = mel[k];
+    let lo = m.pitch, hi = m.pitch;
+    for (let j = Math.max(0, k - 6); j <= Math.min(mel.length - 1, k + 6); j++) {
+      if (Math.abs(mel[j].t - m.t) > 8) continue;
+      lo = Math.min(lo, mel[j].pitch); hi = Math.max(hi, mel[j].pitch);
+    }
+    if (hi - lo < 4) { const mid = (hi + lo) / 2; lo = mid - 2; hi = mid + 2; }
+    m.row = clamp(2 * (m.pitch - lo) / (hi - lo), 0, 2);
+    const p = mel[k - 1];
+    if (p && m.t - p.t < 2.5) { const d = m.pitch - p.pitch; m.contour = d > 0.5 ? 1 : d < -0.5 ? -1 : 0; }
+    m.beats = m.dur / metric(m.t, M).bl;
+  }
+
+  // ---- candidates: every sound, sounds that coincide merged into one event
+  const raw = [];
+  for (const o of onsets) raw.push({ t: o.t, ty: DRUMS.has(o.type) ? o.type : 'perc', s: clamp(fin(o.strength) ? o.strength : 0.5, 0, 1), pan: clamp(fin(o.pan) ? o.pan : 0, -1, 1), mi: -1 });
+  mel.forEach((m, k) => raw.push({ t: m.t, ty: m.vocal >= 0.5 ? 'vocal' : 'melody', s: m.strength, pan: 0, mi: k }));
+  raw.sort((x, y) => x.t - y.t);
+  const floor = METRIC_FLOOR[di] + (1 - METRIC_FLOOR[di]) * 0.6 * (1 - conf);
+  const blank = { kick: false, snare: false, hat: false, perc: false, dbl: false, force: false };
+  const cands = [];
+  for (let i = 0; i < raw.length;) {
+    let j = i + 1;
+    while (j < raw.length && raw[j].t - raw[i].t <= MERGE) j++;
+    let tp = raw[i], sp = raw[i], base = 0, acc = 0, mi = -1, panS = 0, panW = 0, kinds = 0;
+    const c = { t: 0, src: '', strength: 0, w: 0, m: 0, slot: 0, beat: 0, bar: 0, bl: beatLen, pan: 0, mi: -1, sec: 0, ...blank };
+    for (let k = i; k < j; k++) {
+      const r = raw[k];
+      const tw = r.ty === 'vocal' ? 0.6 + 0.35 * mel[r.mi].vocal : TYPE_W[r.ty];
+      base = Math.max(base, tw * (0.45 + 0.55 * r.s));
+      acc = Math.max(acc, r.s * ACCENT[r.ty]);
+      if (TIME_PRIO[r.ty] > TIME_PRIO[tp.ty] || (TIME_PRIO[r.ty] === TIME_PRIO[tp.ty] && r.s > tp.s)) tp = r;
+      if (SRC_PRIO[r.ty] > SRC_PRIO[sp.ty]) sp = r;
+      if (r.mi >= 0) { if (mi < 0 || mel[r.mi].strength > mel[mi].strength) mi = r.mi; kinds |= 16; }
+      else { panS += r.pan * (r.s + 0.1); panW += r.s + 0.1; c[r.ty] = true; kinds |= r.ty === 'kick' ? 1 : r.ty === 'snare' ? 2 : r.ty === 'hat' ? 4 : 8; }
+    }
+    let nk = 0;
+    for (let b = kinds; b; b >>= 1) nk += b & 1;
+    metric(tp.t, M);
+    c.t = tp.t; c.src = sp.ty; c.mi = mi;
+    c.strength = clamp(acc + ((c.kick || c.snare) && mi >= 0 ? 0.1 : 0), 0, 1);
+    c.w = (base + 0.12 * Math.min(2, nk - 1)) * (floor + (1 - floor) * M.m);
+    c.m = M.m; c.slot = M.slot; c.beat = M.beat; c.bar = M.bar; c.bl = M.bl;
+    c.pan = panW ? panS / panW : 0; c.sec = secOf(tp.t);
+    c.dbl = di >= 1 && (c.kick || c.snare) && M.m >= DBL_METRIC[di] && c.strength >= DBL_STRENGTH[di];
+    cands.push(c);
+    i = j;
+  }
+
+  // ---- plain beat-following fallback where the analysis has nothing (holes of 4+ beats while the music plays)
+  const rt = raw.map((r) => r.t);
+  for (let i = 0; i < g.length; i++) {
+    const t = g[i];
+    if (t < 0 || t > duration) continue;
+    const k = upperBound(rt, g[Math.max(0, i - 2)] - 1e-9);
+    if (k < rt.length && rt[k] <= g[Math.min(g.length - 1, i + 2)]) continue;
+    const e = energyAt(t);
+    if (e !== null && e < 0.1) continue;
+    metric(t, M);
+    cands.push({ t, src: 'beat', strength: M.m >= 1 ? 0.7 : 0.45, w: 0.3 * (floor + (1 - floor) * M.m), m: M.m, slot: M.slot, beat: i, bar: barOf[i], bl: M.bl, pan: 0, mi: -1, sec: secOf(t), ...blank });
+  }
+  cands.sort((x, y) => x.t - y.t);
+
+  // ---- a drop begins with a double: the strongest hit right on its first beat
+  if (di >= 1) {
+    for (const d of drops) {
+      let best = null;
+      for (let k = upperBound(rt, d.t - 0.3 * beatLen), n = 0; n < 1; n++) void k;
+      for (const c of cands) {
+        if (c.t < d.t - 0.3 * beatLen) continue;
+        if (c.t > d.t + 0.3 * beatLen) break;
+        if (!best || c.w > best.w) best = c;
+      }
+      if (best) { best.force = true; best.dbl = true; }
+    }
+  }
+
+  return { duration, g, pre, starts, posInBar, barOf, meter, beatLen, conf, synthetic, sections, drops, secOf, energyAt, mel, cands, metric };
+}

@@ -59,7 +59,7 @@ export function findSections(beats, downbeats, onsets, sp, energy, duration) {
     const w = d >= NBANDS + 4 ? 0.5 : 1;
     for (const v of feats) v[d] = s > 1e-6 ? ((v[d] - m) / s) * w : 0;
   }
-  const nb = bars.length, W = 4;
+  const nb = bars.length, W = 2;
   const nov = new Float64Array(nb);
   for (let i = 2; i <= nb - 2; i++) {
     const a0 = Math.max(0, i - W), b1 = Math.min(nb, i + W);
@@ -85,7 +85,7 @@ export function findSections(beats, downbeats, onsets, sp, energy, duration) {
   }
   cands.sort((a, b) => nov[b] - nov[a]);
   const chosen = [];
-  for (const c of cands) if (chosen.every((q) => Math.abs(q - c) >= 4) && c >= 3 && nb - c >= 3) chosen.push(c);
+  for (const c of cands) if (chosen.every((q) => Math.abs(q - c) >= 4) && c >= 2 && nb - c >= 2) chosen.push(c);
   chosen.sort((a, b) => a - b);
   const bounds = [0, ...chosen.map((i) => bars[i][0]), duration];
   const secs = [];
