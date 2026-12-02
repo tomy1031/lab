@@ -475,6 +475,7 @@ export function create({ renderer, quality = 'high', palette }) {
   skyGroup.add(sky);
 
   // crisp twinkling stars
+  let starMat;
   {
     const n = low ? 900 : 1800;
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), sz = new Float32Array(n * 2);
@@ -500,7 +501,7 @@ export function create({ renderer, quality = 'high', palette }) {
       uniforms: { uTime: shared.uTime, uPx: { value: 270 }, uGain: { value: 1 } } });
     const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = -99;
     skyGroup.add(pts);
-    var starMat = m;
+    starMat = m;
   }
 
   // ---- solid structure: one merged mesh --------------------------------------------------------------------------

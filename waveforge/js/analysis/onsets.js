@@ -59,7 +59,7 @@ export function detectOnsets(sp, src) {
   const events = [];
   for (const cl of clusters) {
     const f = cl.i;
-    const ev = { frame: f, t: f / fr, ratio: new Float32Array(NBANDS), rise: new Float32Array(NBANDS), decay: new Float32Array(NBANDS), flat: new Float32Array(NBANDS) };
+    const ev = { frame: f, t: f / fr, ratio: new Float32Array(NBANDS), rise: new Float32Array(NBANDS), decay: new Float32Array(NBANDS), flat: new Float32Array(NBANDS), jump: new Float32Array(NBANDS) };
     for (let b = 0; b < NBANDS; b++) {
       // flux ratio and flatness around the event
       let best = 0, bi = f;
@@ -79,6 +79,7 @@ export function detectOnsets(sp, src) {
       after = na ? after / na : 0;
       const rise = Math.max(0, pk - pre);
       ev.rise[b] = rise;
+      ev.jump[b] = 10 * Math.log10((pk + 1e-12) / (pre + 1e-12));
       ev.decay[b] = rise > 0 ? clamp((after - pre) / rise, 0, 2) : 1;
     }
     events.push(ev);

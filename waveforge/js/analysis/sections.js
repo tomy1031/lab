@@ -103,11 +103,13 @@ export function findSections(beats, downbeats, onsets, sp, energy, duration) {
   const n = secs.length;
   secs.forEach((s, k) => {
     const prev = secs[k - 1], next = secs[k + 1];
-    if (s.energy >= 0.75) s.label = prev && prev.energy < s.energy - 0.35 && s.dens > 0.6 * md ? 'drop' : 'chorus';
+    const isBuild = next && next.energy >= 0.75 && next.energy >= s.energy + 0.1 && k > 0 &&
+      (rising(energy, s.t0, s.t1) || s.t1 - s.t0 <= 0.6 * (next.t1 - next.t0));
+    if (s.energy >= 0.75 && !isBuild) s.label = prev && (prev.label === 'build' || prev.label === 'break') && s.dens > 0.6 * md ? 'drop' : 'chorus';
     else if (k === 0 && s.energy < 0.6 && n > 1) s.label = 'intro';
     else if (k === n - 1 && s.energy < 0.6 && n > 1) s.label = 'outro';
-    else if (next && next.energy >= 0.75 && rising(energy, s.t0, s.t1)) s.label = 'build';
     else if (prev && s.energy < prev.energy - 0.3) s.label = 'break';
+    else if (isBuild) s.label = 'build';
     else s.label = 'verse';
   });
   return secs.map((s) => ({ t0: r3(s.t0), t1: r3(s.t1), energy: r3(s.energy), label: s.label }));

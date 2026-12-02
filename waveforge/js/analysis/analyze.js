@@ -57,10 +57,13 @@ export function emptyAnalysis(duration) {
 
 function progressReporter(cb) {
   if (typeof cb !== 'function') return () => {};
-  let last = -1;
+  let last = -1, lastStage = '';
   return (p, stage) => {
     p = Math.max(last, Math.min(1, p));
-    if (p - last >= 0.01 || p === 1) { last = p; try { cb(p, stage); } catch { /* the caller's problem */ } }
+    if (p - last >= 0.01 || p === 1 || stage !== lastStage) {
+      last = p; lastStage = stage;
+      try { cb(p, stage); } catch { /* the caller's problem */ }
+    }
   };
 }
 
