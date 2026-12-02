@@ -314,7 +314,7 @@ const flip = (chart, f) => ({ ...chart, notes: chart.notes.map(f) });
     'head inside a wall → wall event, combo break, drain', `walls ${r.log.walls} breaks ${r.log.breaks} drain ${drain.toFixed(3)}`);
 }
 { // a mine in the path of a stroke; and judging is not quantised to frames
-  const c = chartOf(blades, { notes: [[2, 1, 2, 1, S]], mines: [[2.02, 2, 0]] });
+  const c = chartOf(blades, { notes: [[2, 1, 2, 1, S]], mines: [[2.03, 2, 0.5]] });
   const r = play(c, {});
   ok(r.log.bads.some((b) => b.reason === 'mine') && r.results.mineHits === 1, 'a mine in the swing → bad: mine', `${r.log.bads.map((b) => b.reason)}`);
   const one = chartOf(blades, { notes: [[2, 1, 2, 1, S], [3, 1, 3, 1, E], [4, 0, 1, 2, N]] });

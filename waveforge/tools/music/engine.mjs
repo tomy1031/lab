@@ -64,8 +64,8 @@ class Section {
     const t = s.time(ab), dur = durBeats * s.spb, pan = clamp(x.pan ?? 0, -1, 1);
     vel = clamp(vel, 0.02, 1);
     tr.events.push({ t, dur, pitch, vel, pan });
-    if (tr.mix.gt) s.onsets.push({ t, type: tr.mix.gt, strength: vel, pan: clamp(tr.mix.pan + pan, -1, 1) });
-    if (x.lead) s.melody.push({ t, dur, pitch: pitch + 12 * (tr.inst.oct || 0), strength: vel, vocal: x.vocal ?? (tr.inst.vocal ? 1 : 0) });
+    if (tr.mix.gt) s.onsets.push({ t, beat: ab, track, type: tr.mix.gt, strength: vel, pan: clamp(tr.mix.pan + pan, -1, 1) });
+    if (x.lead) s.melody.push({ t, beat: ab, track, dur, pitch: pitch + 12 * (tr.inst.oct || 0), strength: vel, vocal: x.vocal ?? (tr.inst.vocal ? 1 : 0) });
   }
   _human(h) { return 1 + (this.song.rng() - 0.5) * 2 * h; }
   /**
@@ -80,13 +80,13 @@ class Section {
       const v = VEL[pat[i % pat.length]];
       if (!v) continue;
       const pitch = Array.isArray(o.pitch) ? o.pitch[k % o.pitch.length] : o.pitch, pan = Array.isArray(o.pan) ? o.pan[k % o.pan.length] : o.pan;
-      this._add(track, b0 * meter + i * step, o.dur ?? step, note(pitch ?? 60), v * (o.vel ?? 1) * this._human(o.human ?? 0.06), { pan });
+      this._add(track, b0 * meter + i * step, o.dur ?? step, pitch != null ? note(pitch) : undefined, v * (o.vel ?? 1) * this._human(o.human ?? 0.06), { pan });
       k++;
     }
     return this;
   }
   /** One event (crash, impact, riser …). o: { dur (beats), vel, pitch, pan }. */
-  hit(track, beat, o = {}) { this._add(track, beat, o.dur ?? 1, note(o.pitch ?? 60), o.vel ?? 0.9, { pan: o.pan }); return this; }
+  hit(track, beat, o = {}) { this._add(track, beat, o.dur ?? 1, o.pitch != null ? note(o.pitch) : undefined, o.vel ?? 0.9, { pan: o.pan }); return this; }
   /**
    * Notes: a mini-notation string (theory.mjs → parseSeq) or [[beat, beats, pitch, vel?], …].
    * o: { at (beat offset), rep (repeats), len (beats of one repeat; default: the sequence rounded up to whole bars),
@@ -181,10 +181,17 @@ function autoCurve(points, N, song, log) {
   }
   return out;
 }
+/** Value of an automation point list at a beat (linear between points, held outside). */
+function autoAt(points, beat) {
+  const pts = [...points].sort((a, b) => a[0] - b[0]);
+  if (beat <= pts[0][0]) return pts[0][1];
+  for (let k = 1; k < pts.length; k++) if (beat < pts[k][0]) return pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * (beat - pts[k - 1][0]) / (pts[k][0] - pts[k - 1][0]);
+  return pts[pts.length - 1][1];
+}
 const dbStr = (x) => (x <= 0 ? '-inf' : gainToDb(x).toFixed(1));
 
 /**
- * Render a song. Returns { L, R, N, duration, analysis, stats, report (text), remaster(masterOptions) }.
+ * Render a song. Returns { L, R, N, duration, analysis, stats, report (text), remaster(masterOptions), mix: { L, R } (before the master) }.
  * `remaster` runs only the mastering chain again on the stored mix (used to trim loudness / ceiling after encoding).
  */
 export function renderSong(song) {
@@ -294,7 +301,7 @@ export function renderSong(song) {
     const report = ['tracks (post-fader, before the master):', ...lines, 'sections (after the master):', ...secs].join('\n');
     return { L: m.L, R: m.R, N, duration: N / SR, analysis, stats, report };
   };
-  return { ...finish({}), remaster: finish };
+  return { ...finish({}), remaster: finish, mix: { L: mixL, R: mixR } };
 }
 
 /**
@@ -330,14 +337,16 @@ function buildAnalysis(song, N, L, R) {
   const { meta, spb } = song, duration = N / SR, r4 = (x) => Math.round(x * 1e4) / 1e4, r3 = (x) => Math.round(x * 1e3) / 1e3;
   const beats = []; for (let i = 0; meta.t0 + i * spb < duration; i++) beats.push(r4(meta.t0 + i * spb));
   const downbeats = []; for (let i = 0; i < beats.length; i += meta.meter) downbeats.push(i);
-  const raw = [...song.onsets].sort((a, b) => a.t - b.t || a.type.localeCompare(b.type)), onsets = [], last = {}, max = {};
+  // a hit's strength is its velocity as it sounds: gain automation (a snare-roll crescendo) counts (amplitude = velocity^1.5)
+  const eff = (e) => { const g = song.tracks.get(e.track).autos.gain; return g ? Math.min(1.25, e.strength * Math.pow(10, autoAt(g, e.beat) / 30)) : e.strength; };
+  const raw = song.onsets.map((o) => ({ t: o.t, type: o.type, strength: eff(o), pan: o.pan })).sort((a, b) => a.t - b.t || a.type.localeCompare(b.type)), onsets = [], last = {}, max = {};
   for (const o of raw) {                               // layered hits of one type (snare + clap) are one onset
     const p = last[o.type];
     if (p && o.t - p.t < 0.012) { if (o.strength > p.strength) { p.strength = o.strength; p.pan = o.pan; } continue; }
     const c = { ...o }; onsets.push(c); last[o.type] = c;
   }
   for (const o of onsets) max[o.type] = Math.max(max[o.type] || 0, o.strength);
-  const melody = [...song.melody].sort((a, b) => a.t - b.t).map((m) => ({ t: r4(m.t), dur: r4(m.dur), pitch: m.pitch, strength: r3(m.strength), vocal: m.vocal }));
+  const melody = [...song.melody].sort((a, b) => a.t - b.t).map((m) => ({ t: r4(m.t), dur: r4(m.dur), pitch: m.pitch, strength: r3(Math.min(1, eff(m))), vocal: m.vocal }));
   const sections = song.sections.map((s, i) => ({
     t0: i === 0 ? 0 : r4(song.time(s.beat0)), t1: i === song.sections.length - 1 ? r4(duration) : r4(song.time(song.sections[i + 1].beat0)),
     energy: s.energy, label: s.label }));
@@ -345,6 +354,6 @@ function buildAnalysis(song, N, L, R) {
   for (let a = 0; a < N; a += hop) { let s = 0; const b = Math.min(N, a + hop); for (let i = a; i < b; i++) { const m = (L[i] + R[i]) * 0.5; s += m * m; } values.push(Math.sqrt(s / (b - a))); }
   const vm = Math.max(...values, 1e-9);
   return { version: 1, duration: r4(duration), bpm: meta.bpm, bpmConfidence: 1, beats, downbeats, meter: meta.meter,
-    onsets: onsets.map((o) => ({ t: r4(o.t), type: o.type, strength: r3(o.strength / max[o.type]), pan: r3(o.pan) })),
+    onsets: onsets.map((o) => ({ t: r4(o.t), type: o.type, strength: Math.max(0.001, r3(o.strength / max[o.type])), pan: r3(o.pan) })),
     melody, sections, energy: { step, values: values.map((v) => r3(v / vm)) } };
 }

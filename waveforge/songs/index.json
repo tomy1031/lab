@@ -1,0 +1,14 @@
+[
+  {
+    "id": "wf-ignition",
+    "title": "Ignition",
+    "artist": "WAVEFORGE",
+    "genre": "エレクトロ・ハウス",
+    "file": "wf-ignition.ogg",
+    "analysis": "wf-ignition.analysis.json",
+    "duration": 146,
+    "bpm": 128,
+    "env": "nebula",
+    "hue": 265
+  }
+]

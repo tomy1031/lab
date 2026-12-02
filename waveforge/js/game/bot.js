@@ -5,8 +5,11 @@
 // speed profile (rest → cosine ramp → constant speed through the contact → cosine ramp → rest). The stroke is timed
 // so that the FIRST CONTACT (what the game judges and the player hears) falls on note.t; the working point reaches
 // the centre a few milliseconds later. Between strokes the hand glides (minimum jerk) from the end of one stroke to
-// the start of the next and waits there; with nothing to do for a while it returns to a rest pose outside the lanes.
-// All motion is a function of song time, so the Bot plays the same at any update rate.
+// the start of the next and arrives just in time; when there is a breath it waits in a READY pose near the body, and
+// with nothing to do for a while (or when a mine comes by) in a SAFE pose that is clear of every lane. While it
+// plans, the Bot checks every wait against the mines and the other hand's notes and picks a way to wait that touches
+// neither (`conflicts` counts the waits where that was impossible). All motion is a function of song time, so the
+// Bot plays the same at any update rate.
 //
 //   blade    the blade points from the hand at the note; the wrist turns it through the lane line, the hand follows a little
 //   hammer   the head passes through the note; the shaft swings from "up and back" to "down and forward"
@@ -23,16 +26,23 @@ import * as THREE from 'three';
 import { laneX, laneY, shotX, shotY, HIT_Z, RADIUS, DIR_VECTORS, DEFAULT_EYE_HEIGHT } from '../core/constants.js';
 import { WEAPONS, normalizeLoadout, weaponForHand } from '../core/weapons.js';
 import { sortedByTime } from './scoring.js';
+import { closestOnSegment, distToDisc, makeContactOut } from './collision.js';
 
 /** Hands never move faster than this (m/s); a chart that needs more is not playable. */
 export const MAX_HAND_SPEED = 12;
 /** The first contact is aimed this much (s) before note.t when the exact compensation would cramp the arm. */
 const EARLY = 0.012;
 const GRIP_HALF = 0.25;        // staff: each grip this far from the centre of the rod
-const REST_GAP = 1.1;          // s without work before a weapon returns to its rest pose
+const REST_GAP = 1.1;          // s without work before a weapon returns to its safe pose (outside every lane)
+const SAFE_OUT = 0.3;          // s to reach the safe pose after a stroke
+const SAFE_IN = 0.34;          // s from the safe pose to the start of a stroke
+const JIT = 0.02;              // s a weapon is at the start of its stroke before the stroke begins
 const HOLD = 0.04;             // s a blaster stays on its target after the shot
 const AIM_AHEAD = 0.1;         // s a blaster is on its target before the shot
 const MODEL = { swing: 0, push: 1, staff: 2, staff2: 3 };
+/** How a weapon spends the time between two strokes (0 = by the length of the gap). */
+const WAIT = { late: 1, early: 2, ready: 3, safe: 4 };
+const _out = makeContactOut();
 
 const V = () => new THREE.Vector3();
 const _m = new THREE.Matrix4();
@@ -128,32 +138,48 @@ function strokePose(st, s, pos, axis) {
 
 function newStroke(model, t, tc, v, Ta, Tc, Tc2, Td) {
   return {
-    model, t, tc, v, Ta, Tc, Tc2, Td, cPre: 1, cPost: 1, t0: 0, t1: 0, trans: 0.2,
+    model, t, tc, v, Ta, Tc, Tc2, Td, cPre: 1, cPost: 1, t0: 0, t1: 0, trans: 0.2, mode: 0,
     P: V(), d: V(), aN: V(), rho: 0, kappa: 0, Cn: V(), sigma: 1, P2: V(), d2: V(),
     startPos: V(), startAxis: V(), endPos: V(), endAxis: V(),
   };
 }
 
-/** Squeeze strokes that are too close in time, then fix their time span, end poses and the glide before each. */
+/** A bead is touched in passing: a short, slow stroke along its chain. */
+function beadStroke(model, it) {
+  const k = clamp(0.1 * it.cg, 0.006, 0.02);
+  return newStroke(model, it.t, it.t, clamp(it.cv, 0.4, 2.5), k, k, k, k);
+}
+
+/** Time span and end poses of a stroke from its (possibly squeezed) profile. */
+function spanOf(st) {
+  st.t0 = st.tc - st.cPre * (st.Tc + st.Ta);
+  st.t1 = st.tc + st.cPost * (st.Tc2 + st.Td);
+  strokePose(st, strokeS(st, st.t0 - st.tc), st.startPos, st.startAxis);
+  strokePose(st, strokeS(st, st.t1 - st.tc), st.endPos, st.endAxis);
+}
+
+/** How far the hand has to go from the end of stroke a to the start of stroke b (a turn of the weapon counts too). */
+function travel(a, b) { return b.startPos.distanceTo(a.endPos) + 0.4 * b.startAxis.distanceTo(a.endAxis); }
+
+/**
+ * Squeeze strokes that follow each other too closely (shorter follow-through and wind-up, same speed at the
+ * contact) so that the hand has time to travel between them, then fix their time span, end poses and the glide
+ * before each.
+ */
 function finalize(strokes, minC) {
   strokes.sort((a, b) => a.tc - b.tc);
+  for (let i = 0; i < strokes.length; i++) spanOf(strokes[i]);
   for (let i = 0; i + 1 < strokes.length; i++) {
     const a = strokes[i], b = strokes[i + 1];
-    const need = a.Tc2 + a.Td + b.Tc + b.Ta + 0.03;
+    const work = a.Tc2 + a.Td + b.Tc + b.Ta;
+    const go = clamp(0.25 * travel(a, b), 0.03, 0.3);
     const avail = b.tc - a.tc;
-    if (need > avail) { const c = Math.max(minC, avail / need); a.cPost = c; b.cPre = c; }
+    if (work + go > avail) { const c = clamp((avail - go) / work, minC, 1); a.cPost = c; b.cPre = c; }
   }
   for (let i = 0; i < strokes.length; i++) {
     const st = strokes[i];
-    st.t0 = st.tc - st.cPre * (st.Tc + st.Ta);
-    st.t1 = st.tc + st.cPost * (st.Tc2 + st.Td);
-    strokePose(st, strokeS(st, st.t0 - st.tc), st.startPos, st.startAxis);
-    strokePose(st, strokeS(st, st.t1 - st.tc), st.endPos, st.endAxis);
-    if (i > 0) {
-      const p = strokes[i - 1];
-      const dist = st.startPos.distanceTo(p.endPos) + 0.4 * st.startAxis.distanceTo(p.endAxis);
-      st.trans = clamp(dist / 2.2, 0.1, 0.32);
-    }
+    spanOf(st);
+    if (i > 0) st.trans = clamp(travel(strokes[i - 1], st) / 2.2, 0.1, 0.32);
   }
   return strokes;
 }
@@ -174,21 +200,31 @@ function actorPose(actor, time, pos, axis) {
   while (i < n && S[i].t1 < time) i++;
   actor.idx = i;
   if (i < n && time >= S[i].t0) { strokePose(S[i], strokeS(S[i], time - S[i].tc), pos, axis); return; }
-  if (i === 0) {                                    // before the first stroke
+  // Between strokes the weapon arrives at the start of the next stroke just in time: a weapon parked on a lane
+  // would be in the way of the other hand's notes.
+  if (i === 0) {                                    // before the first stroke: from the safe pose
     const w = S[0].t0;
-    blend(rp, ra, S[0].startPos, S[0].startAxis, smoother((time - (w - 0.45)) / 0.35), pos, axis);
-  } else if (i === n) {                             // after the last
+    blend(rp, ra, S[0].startPos, S[0].startAxis, smoother((time - (w - SAFE_IN - JIT)) / SAFE_IN), pos, axis);
+  } else if (i === n) {                             // after the last: back to the safe pose
     const p = S[n - 1];
-    blend(p.endPos, p.endAxis, rp, ra, smoother((time - p.t1) / 0.35), pos, axis);
+    blend(p.endPos, p.endAxis, rp, ra, smoother((time - p.t1) / SAFE_OUT), pos, axis);
   } else {
     const p = S[i - 1], st = S[i];
     const e = p.t1, w = st.t0, gap = w - e;
-    if (gap > REST_GAP) {
-      if (time < e + 0.35) blend(p.endPos, p.endAxis, rp, ra, smoother((time - e) / 0.35), pos, axis);
-      else blend(rp, ra, st.startPos, st.startAxis, smoother((time - (w - 0.45)) / 0.35), pos, axis);
-    } else {
+    let mode = st.mode;                              // set by Bot._avoid() when the default would touch something
+    if (!mode) mode = gap > REST_GAP ? WAIT.safe : gap > actor.tOut + actor.tIn + 2 * JIT ? WAIT.ready : WAIT.late;
+    if (mode === WAIT.safe || mode === WAIT.ready) { // out to the safe / ready pose, back just in time
+      const safe = mode === WAIT.safe;
+      const qp = safe ? rp : actor.readyPos, qa = safe ? ra : actor.readyAxis;
+      // unhurried: about 0.4 s per metre of hand travel (a turn of the weapon counts too), but never more than the gap allows
+      const dOut = p.endPos.distanceTo(qp) + 0.5 * p.endAxis.distanceTo(qa), dIn = qp.distanceTo(st.startPos) + 0.5 * qa.distanceTo(st.startAxis);
+      const tOut = Math.min(0.45 * gap, Math.max(0.12, 0.4 * dOut)), tIn = Math.min(0.45 * gap, Math.max(0.14, 0.4 * dIn));
+      const back = w - tIn - Math.min(JIT, 0.05 * gap);
+      if (time < back) blend(p.endPos, p.endAxis, qp, qa, smoother((time - e) / tOut), pos, axis);
+      else blend(qp, qa, st.startPos, st.startAxis, smoother((time - back) / tIn), pos, axis);
+    } else {                                         // straight on: as late as possible, or at once
       const tr = Math.min(gap, st.trans);
-      blend(p.endPos, p.endAxis, st.startPos, st.startAxis, smoother((time - e) / tr), pos, axis);
+      blend(p.endPos, p.endAxis, st.startPos, st.startAxis, smoother((time - (mode === WAIT.early ? e : w - tr)) / tr), pos, axis);
     }
   }
 }
@@ -218,6 +254,8 @@ export class Bot {
     this._walls = sortedByTime(chart.walls);
     this._wallStart = 0;
     this._last = null;
+    /** Waits between strokes in which a mine or a note of the other hand would be touched whatever the Bot does. */
+    this.conflicts = 0;
     this._actors = [];
     if (this.loadout.left === 'staff') this._actors.push(this._buildStaff());
     else { this._actors.push(this._buildHand(0)); this._actors.push(this._buildHand(1)); }
@@ -350,6 +388,87 @@ export class Bot {
   // planning
   // ---------------------------------------------------------------------------------------------------------------
 
+  /**
+   * What a waiting weapon must not touch: mines, and the melee notes of the other hand (their inner core, until
+   * that hand has hit them). hand = −1: mines only (the staff).
+   */
+  _hazards(hand) {
+    const eye = this.eyeHeight, sp = this.speed, H = [];
+    for (const m of sortedByTime(this.chart.mines)) {
+      H.push({ t: m.t, x: laneX(m.x), y: laneY(m.y, eye), z: HIT_Z.slash, R: RADIUS.mine, end: m.t + (0.3 - HIT_Z.slash) / sp });
+    }
+    if (hand >= 0) {
+      const kind = WEAPONS[weaponForHand(this.loadout, 1 - hand)].kind;
+      if (kind !== 'shot') {
+        for (const n of this._notes) {
+          if ((n.hand === 1 ? 1 : 0) === hand) continue;
+          H.push({ t: n.t, x: laneX(n.x), y: laneY(n.y, eye), z: HIT_Z[kind], R: RADIUS[kind] * 0.6, end: n.t + 0.015 });
+        }
+      }
+    }
+    return H.sort((a, b) => a.t - b.t);
+  }
+
+  /** Distance (m) from a point to the collider of an actor in the pose (pos, axis). */
+  _gapTo(a, pos, axis, x, y, z) {
+    if (a.type === 'staff') {
+      const g = WEAPONS.staff.geom;
+      let d = Infinity;
+      for (let k = -1; k <= 1; k += 2) {
+        d = Math.min(d, closestOnSegment(pos.x + axis.x * g.handle * k, pos.y + axis.y * g.handle * k, pos.z + axis.z * g.handle * k,
+          pos.x + axis.x * g.halfLength * k, pos.y + axis.y * g.halfLength * k, pos.z + axis.z * g.halfLength * k, x, y, z, _out));
+      }
+      return d - g.radius;
+    }
+    const g = WEAPONS[a.weapon].geom;
+    switch (a.weapon) {
+      case 'blade': {
+        const r0 = g.start, r1 = g.start + g.length;
+        return closestOnSegment(pos.x + axis.x * r0, pos.y + axis.y * r0, pos.z + axis.z * r0,
+          pos.x + axis.x * r1, pos.y + axis.y * r1, pos.z + axis.z * r1, x, y, z, _out) - g.radius;
+      }
+      case 'hammer':
+        return Math.hypot(pos.x + axis.x * g.headCenter - x, pos.y + axis.y * g.headCenter - y, pos.z + axis.z * g.headCenter - z) - g.headRadius;
+      case 'shield':
+        return distToDisc(pos.x, pos.y, pos.z, axis.x, axis.y, axis.z, g.radius, x, y, z, _out) - 0.015;
+      default:
+        return Math.hypot(pos.x - x, pos.y - y, pos.z - z) - g.radius;
+    }
+  }
+
+  /** Would the actor touch one of the hazards while it waits between two strokes (song time e … w)? */
+  _touches(a, e, w, H, from) {
+    const sp = this.speed;
+    for (let k = from; k < H.length && H[k].t - 0.16 < w; k++) {
+      const h = H[k];
+      const t1 = Math.min(w, h.end);
+      for (let time = Math.max(e, h.t - 0.16); time <= t1; time += 0.005) {
+        actorPose(a, time, _pos, _axis);
+        if (this._gapTo(a, _pos, _axis, h.x, h.y, h.z - (h.t - time) * sp) < h.R + 0.03) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Choose, for every wait between two strokes, a way to wait that touches no mine and no note of the other hand. */
+  _avoid(a, H) {
+    const S = a.strokes;
+    if (H.length === 0) return;
+    let from = 0;
+    for (let i = 1; i < S.length; i++) {
+      const e = S[i - 1].t1, w = S[i].t0;
+      if (w - e < 0.01) continue;
+      while (from < H.length && H[from].t + 0.3 < e) from++;
+      let near = false;
+      for (let k = from; k < H.length && H[k].t - 0.16 < w; k++) if (H[k].end > e) { near = true; break; }
+      if (!near) continue;
+      let found = false;
+      for (let m = 0; m <= 4 && !found; m++) { S[i].mode = m; found = !this._touches(a, e, w, H, from); }
+      if (!found) { S[i].mode = 0; this.conflicts++; }
+    }
+    a.idx = 0;
+  }
+
   /** Notes and beads of one hand as work items in time order. */
   _items(hand) {
     const eye = this.eyeHeight, out = [];
@@ -374,8 +493,9 @@ export class Bot {
         if (o) { cx = laneX(b.x) - laneX(o.x); cy = laneY(b.y, eye) - laneY(o.y, eye); }
       }
       const l = Math.hypot(cx, cy);
+      const cg = o ? Math.max(0.03, Math.abs(o.t - b.t)) : 0.15;   // time to the neighbour in the chain, and the chain's speed
       if (l > 1e-4) { cx /= l; cy /= l; } else { cx = 0; cy = -1; }
-      out.push({ t: b.t, x: b.x, y: b.y, dir: 8, bead: true, cx, cy });
+      out.push({ t: b.t, x: b.x, y: b.y, dir: 8, bead: true, cx, cy, cg, cv: l / cg });
     }
     out.sort((p, q) => p.t - q.t);
     return out;
@@ -386,7 +506,8 @@ export class Bot {
     const kind = WEAPONS[weapon].kind;
     const eye = this.eyeHeight, side = hand ? 1 : -1;
     const items = this._items(hand);
-    const actor = { type: 'swing', hand, weapon, kind, strokes: [], idx: 0, restPos: V(), restAxis: V() };
+    // restPos / restAxis: the safe pose (clear of every lane); readyPos / readyAxis: where it waits between nearby notes
+    const actor = { type: 'swing', hand, weapon, kind, strokes: [], idx: 0, restPos: V(), restAxis: V(), readyPos: V(), readyAxis: V(), tOut: 0.16, tIn: 0.2 };
     if (kind === 'shot') {
       actor.type = 'aim';
       actor.restPos.set(side * 0.24, eye - 0.3, -0.3);
@@ -399,18 +520,29 @@ export class Bot {
     const shoulder = new THREE.Vector3(side * 0.2, eye - 0.22, 0);
     let prev = null;
     if (kind === 'slash' || kind === 'smash') {
-      actor.restPos.set(side * 0.42, 0.45 * eye, -0.1);
-      if (kind === 'slash') actor.restAxis.set(side * 0.3, -0.35, -0.89).normalize();
-      else actor.restAxis.set(side * 0.25, -0.6, -0.76).normalize();
+      actor.restPos.set(side * 0.42, 0.45 * eye, -0.1);           // low at the side, pointing down and out
+      if (kind === 'slash') {
+        actor.restAxis.set(side * 0.3, -0.35, -0.89).normalize();
+        actor.readyPos.set(side * 0.3, eye - 0.48, -0.16);        // on guard: blade up in front of the shoulder
+        actor.readyAxis.set(side * 0.18, 0.85, -0.5).normalize();
+      } else {
+        actor.restAxis.set(side * 0.25, -0.6, -0.76).normalize();
+        actor.readyPos.set(side * 0.28, eye - 0.42, 0);           // the hammer rests on the shoulder, head behind
+        actor.readyAxis.set(side * 0.1, 0.45, 0.89).normalize();
+        actor.tOut = 0.2; actor.tIn = 0.24;
+      }
       for (const it of items) { prev = this._swingStroke(it, weapon, shoulder, prev); actor.strokes.push(prev); }
       finalize(actor.strokes, kind === 'slash' ? 0.62 : 0.55);
     } else {
       actor.type = 'push';
-      actor.restPos.set(side * 0.26, 0.66 * eye, -0.16);
-      actor.restAxis.set(0, 0, -1);
+      actor.readyPos.set(side * 0.26, 0.66 * eye, -0.16);         // guard in front of the chest
+      actor.readyAxis.set(0, 0, -1);
+      if (kind === 'guard') { actor.restPos.set(side * 0.45, 0.5 * eye, -0.02); actor.restAxis.set(side, 0, 0); } // edge-on between the lanes
+      else { actor.restPos.set(side * 0.45, 0.375 * eye, 0); actor.restAxis.set(0, -0.6, -0.8); }              // arm down at the side
       for (const it of items) actor.strokes.push(this._pushStroke(it, weapon));
       finalize(actor.strokes, 0.5);
     }
+    this._avoid(actor, this._hazards(hand));
     return actor;
   }
 
@@ -419,7 +551,7 @@ export class Bot {
     const eye = this.eyeHeight, sp = this.speed, hammer = weapon === 'hammer';
     let st, zc;
     if (it.bead) {
-      st = newStroke(MODEL.swing, it.t, it.t, hammer ? 1.0 : 1.2, 0.04, 0.012, 0.012, 0.04);
+      st = beadStroke(MODEL.swing, it);
       st.d.set(it.cx, it.cy, 0);
       zc = hammer ? HIT_Z.smash : HIT_Z.slash;
     } else if (hammer) {
@@ -431,7 +563,7 @@ export class Bot {
     } else {
       const v = 5.6;
       const lead = (RADIUS.slash + WEAPONS.blade.geom.radius - 0.005) / v; // the blade enters the note sideways
-      st = newStroke(MODEL.swing, it.t, it.t + lead, v, 0.07, 0.045, 0.012, 0.08);
+      st = newStroke(MODEL.swing, it.t, it.t + lead, v, 0.07, 0.045, 0.012, 0.055);
       if (it.dir < 8) st.d.set(DIR_VECTORS[it.dir][0], DIR_VECTORS[it.dir][1], 0);
       else if (prev && !prev.bead && it.t - prev.t < 0.8) st.d.copy(prev.d).negate(); // cut back the way the blade came
       else st.d.set(0, -1, 0);
@@ -444,8 +576,9 @@ export class Bot {
       _t.set(shoulder.x + 0.5 * (st.P.x - shoulder.x), shoulder.y + 0.5 * (st.P.y - shoulder.y) - 0.12, -0.22);
       st.aN.subVectors(st.P, _t).normalize();
     } else {
+      // the hand stays near the body and the outer half of the blade does the cutting: little of it pokes past the note
       st.kappa = 0.35;
-      _t.set(shoulder.x + 0.6 * (st.P.x - shoulder.x), shoulder.y + 0.55 * (st.P.y - shoulder.y), -0.33);
+      _t.set(shoulder.x + 0.45 * (st.P.x - shoulder.x), shoulder.y + 0.42 * (st.P.y - shoulder.y), -0.15);
       st.aN.subVectors(st.P, _t);
       st.rho = st.aN.length();
       st.aN.normalize();
@@ -458,19 +591,19 @@ export class Bot {
     const eye = this.eyeHeight, sp = this.speed, shield = weapon === 'shield';
     let st;
     if (it.bead) {
-      st = newStroke(MODEL.push, it.t, it.t, 1.0, 0.04, 0.012, 0.012, 0.04);
-      st.d.set(0, 0, -1); st.aN.set(0, 0, -1);
-      st.P.set(laneX(it.x), laneY(it.y, eye), shield ? HIT_Z.guard : HIT_Z.punch);
+      st = beadStroke(MODEL.push, it);
+      st.d.set(it.cx, it.cy, 0); st.aN.set(0, 0, -1);
+      st.P.set(laneX(it.x), laneY(it.y, eye), shield ? HIT_Z.guard + 0.06 : HIT_Z.punch);
     } else if (shield) {
-      st = newStroke(MODEL.push, it.t, it.t, 1.5, 0.1, 0.03, 0.02, 0.1);
+      st = newStroke(MODEL.push, it.t, it.t, 1.5, 0.1, 0.03, 0.01, 0.06);
       st.d.set(0, 0, -1); st.aN.set(0, 0, -1);
-      st.P.set(laneX(it.x), laneY(it.y, eye), HIT_Z.guard);
+      st.P.set(laneX(it.x), laneY(it.y, eye), HIT_Z.guard + 0.06); // the bolt lands a few ms before note.t
     } else {
-      const v = 3.4;
+      const v = 3.5;
       const straight = it.dir >= 8;
       const rel = straight ? sp + v : Math.hypot(sp, v);
       const lead = Math.max(0, (RADIUS.punch + WEAPONS.gauntlet.geom.radius) / rel - EARLY);
-      st = newStroke(MODEL.push, it.t, it.t + lead, v, 0.09, 0.03, 0.012, 0.08);
+      st = newStroke(MODEL.push, it.t, it.t + lead, v, 0.07, 0.03, 0.012, 0.07);
       if (straight) { st.d.set(0, 0, -1); st.aN.set(0, 0, -1); }
       else { st.d.set(DIR_VECTORS[it.dir][0], DIR_VECTORS[it.dir][1], 0); st.aN.copy(st.d).addScaledVector(_t.set(0, 0, -1), 0.7).normalize(); }
       st.P.set(laneX(it.x), laneY(it.y, eye), HIT_Z.punch + sp * lead);
@@ -481,9 +614,11 @@ export class Bot {
 
   _buildStaff() {
     const eye = this.eyeHeight, sp = this.speed;
-    const actor = { type: 'staff', hand: 1, weapon: 'staff', kind: 'slash', strokes: [], idx: 0, restPos: V(), restAxis: V() };
-    actor.restPos.set(0, eye - 0.5, -0.32);
-    actor.restAxis.set(1, 0.15, 0).normalize();
+    const actor = { type: 'staff', hand: 1, weapon: 'staff', kind: 'slash', strokes: [], idx: 0, restPos: V(), restAxis: V(), readyPos: V(), readyAxis: V(), tOut: 0.18, tIn: 0.22 };
+    actor.readyPos.set(0, eye - 0.5, -0.32);            // across the chest
+    actor.readyAxis.set(1, 0.15, 0).normalize();
+    actor.restPos.set(0.45, eye - 0.5, -0.08);          // upright at the right side, between the lanes
+    actor.restAxis.set(0.04, 1, 0).normalize();
     const all = this._items(0).map((it) => ((it.hand = 0), it)).concat(this._items(1).map((it) => ((it.hand = 1), it)));
     all.sort((a, b) => a.t - b.t || a.bead - b.bead);
     const noteTimes = all.filter((it) => !it.bead).map((it) => it.t);
@@ -520,8 +655,7 @@ export class Bot {
       } else {
         const v = it.bead ? 1.2 : 5.6;
         const lead = it.bead ? 0 : Math.max(0, R / Math.hypot(sp, v) - EARLY);
-        st = it.bead ? newStroke(MODEL.staff, it.t, it.t, v, 0.04, 0.012, 0.012, 0.04)
-          : newStroke(MODEL.staff, it.t, it.t + lead, v, 0.08, 0.03, 0.012, 0.08);
+        st = it.bead ? beadStroke(MODEL.staff, it) : newStroke(MODEL.staff, it.t, it.t + lead, v, 0.08, 0.03, 0.012, 0.08);
         st.sigma = it.hand ? 1 : -1;
         st.kappa = 0.25;
         st.d.copy(pick(it));
@@ -546,6 +680,7 @@ export class Bot {
       actor.strokes.push(st);
     }
     finalize(actor.strokes, 0.62);
+    this._avoid(actor, this._hazards(-1));
     return actor;
   }
 }

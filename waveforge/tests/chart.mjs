@@ -71,7 +71,7 @@ function verify(chart, a, info) {
   for (const n of notes) {
     const base = Number.isFinite(n.t) && (n.hand === 0 || n.hand === 1) && n.kind === kinds[n.hand] && Number.isInteger(n.dir) && n.dir >= 0 && n.dir <= 8
       && n.x >= 0 && n.x <= 3 && n.y >= 0 && n.y <= 2 && n.strength >= 0 && n.strength <= 1 && SRC.has(n.src);
-    let rule = n.hand === 0 ? n.x <= 2 : n.x >= 1;                                  // each hand keeps to its side
+    let rule = n.hand === 0 ? n.x <= (di < 2 ? 1 : 2) : n.x >= (di < 2 ? 2 : 1);     // each hand keeps to its side (strictly on easy / normal)
     if (n.kind === 'shot' || n.kind === 'guard') rule = rule && n.dir === 8;
     if (n.kind === 'smash') rule = rule && (n.dir === 8 || n.dir === DIR.S) && n.y <= 1;
     if (n.kind === 'punch') rule = rule && (n.dir === 8 ? (n.x === 1 || n.x === 2) && n.y >= 1 : n.dir === DIR.N ? n.y === 0 : n.dir === (n.hand ? DIR.W : DIR.E) && n.x === (n.hand ? 3 : 0));
@@ -88,7 +88,7 @@ function verify(chart, a, info) {
       const p = last[n.hand];
       if (p && n.t - p.t < minGap[n.hand] - 1e-6) why = `hand ${n.hand}: ${p.t.toFixed(3)} → ${n.t.toFixed(3)} (< ${minGap[n.hand].toFixed(3)})`;
       last[n.hand] = n;
-      if (n.t !== prevT) { if (n.t - prevT < R.ANY_GAP[di] - 1e-6) why2 = `${prevT.toFixed(3)} → ${n.t.toFixed(3)}`; prevT = n.t; }
+      if (n.t !== prevT) { if (n.t - prevT < R.anyGapFor(loadout, di) - 1e-6) why2 = `${prevT.toFixed(3)} → ${n.t.toFixed(3)}`; prevT = n.t; }
     }
     ok('hand-min-gap', !why, why); ok('any-gap', !why2, why2); }
 
@@ -136,7 +136,7 @@ function verify(chart, a, info) {
   const beatLen = median((a && Array.isArray(a.beats) ? a.beats : []).filter(Number.isFinite).map((b, i, arr) => (i ? b - arr[i - 1] : NaN)).filter((d) => d > 0.12));
   const blockWin = Math.min(0.9 * beatLen, 0.6);
   let hidden = 0, doubles = 0;
-  { let why = '';
+  { let why = '', crossed = '';
     for (let i = 0; i < notes.length; i++) {
       const p = notes[i];
       for (let j = i + 1; j < notes.length && notes[j].t - p.t <= blockWin; j++) {
@@ -151,10 +151,13 @@ function verify(chart, a, info) {
             if (swingDist(Rn, L, 0.45) < (L.kind === 'slash' && L.dir < 8 ? 0.3 : 0.4) - 1e-6 || swingDist(L, Rn, 0.45) < (Rn.kind === 'slash' && Rn.dir < 8 ? 0.3 : 0.4) - 1e-6) why = `swing through the other note at ${p.t.toFixed(2)}`;
             if (L.kind === 'slash' && Rn.kind === 'slash' && L.dir < 8 && Rn.dir < 8 && DIR_VECTORS[L.dir][0] > DIR_VECTORS[Rn.dir][0] + 1e-9) why = `cuts converge at ${p.t.toFixed(2)}`;
           }
-        } else if (Math.abs(p.x - q.x) < 0.5 && Math.abs(p.y - q.y) < 0.5) hidden++;
+        } else {
+          if (Math.abs(p.x - q.x) < 0.5 && Math.abs(p.y - q.y) < 0.5) hidden++;
+          if (p.hand !== q.hand && q.t - p.t <= (di === 3 ? 0.25 : 0.45) && (p.hand === 0 ? p.x > q.x : q.x > p.x)) crossed = `arms cross at speed at ${q.t.toFixed(2)}`;
+        }
       }
     }
-    ok('no-tangle', !why, why);
+    ok('no-tangle', !why, why); ok('no-crossing-at-speed', !crossed, crossed);
     ok('vision-blocks<1%', hidden <= 0.01 * notes.length, () => `${hidden} hidden notes of ${notes.length}`); }
 
   // beads: chains of 3–12, ≥ 60 ms apart, one hand, never overlapping; no note of that hand during a chain
@@ -190,7 +193,7 @@ function verify(chart, a, info) {
       for (const b of beads) if (kinds[b.hand] !== 'shot' && Math.abs(b.t - m.t) <= 0.4 && mDist(m, b) < 0.45 - 1e-6) mw = `mine at ${m.t.toFixed(2)} on a bead chain`;
     }
     ok('mines-clear', !mw, mw);
-    const allowW = di >= 2 && info.walls !== false, allowM = di >= 2 && info.mines !== false && !(kinds[0] === 'shot' && kinds[1] === 'shot');
+    const allowW = di >= 2 && info.walls !== false, allowM = di >= 2 && info.mines !== false && !(kinds[0] === 'shot' && kinds[1] === 'shot') && !staff;
     ok('hazards-by-difficulty', (allowW || !walls.length) && (allowM || !mines.length), `walls ${walls.length} mines ${mines.length}`); }
 
   // time bounds

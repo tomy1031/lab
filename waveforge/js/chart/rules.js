@@ -1,6 +1,6 @@
 // js/chart/rules.js — the playability numbers of the chart generator and the geometry that goes with them (pure).
 // The generator writes to these limits; tests/chart.mjs and tools/chart-dump.mjs check against the same tables.
-import { GRID, DEFAULT_EYE_HEIGHT, HIT_Z, shotX, shotY, DIFFICULTIES, SCORE } from '../core/constants.js';
+import { GRID, DEFAULT_EYE_HEIGHT, HIT_Z, shotX, shotY, DIFFICULTIES, SCORE, DIR_VECTORS } from '../core/constants.js';
 import { WEAPONS, kindForHand } from '../core/weapons.js';
 
 export const DIFF_IDS = Object.freeze(DIFFICULTIES.map((d) => d.id));
@@ -17,6 +17,12 @@ export const KIND_GAP = Object.freeze({ slash: 1, punch: 1, guard: 1.2, smash: 1
 export const STAFF_GAP = 1.3;
 /** Minimum time (s) between any two notes that are not simultaneous, by difficulty index. */
 export const ANY_GAP = Object.freeze([0.38, 0.22, 0.14, 0.095]);
+/** … and for the staff, whose rod has to turn back between any two cuts. */
+export const STAFF_ANY_GAP = Object.freeze([0.45, 0.28, 0.22, 0.17]);
+/** The staff gets this share of the slash density: a rod cannot change its turn as fast as two blades alternate. */
+export const STAFF_DENSITY = 0.75;
+/** Minimum time (s) between any two non-simultaneous notes for a loadout. */
+export function anyGapFor(loadout, di) { return loadout.left === 'staff' ? Math.max(ANY_GAP[di], STAFF_ANY_GAP[di]) : ANY_GAP[di]; }
 /** Hand travel speed limit (m/s, lane geometry at the default eye height) between consecutive things of one hand. */
 export const MELEE_SPEED = Object.freeze([1.8, 2.6, 3.6, 4.6]);
 export const KIND_SPEED = Object.freeze({ slash: 1, punch: 1, smash: 0.8, guard: 0.6 });
@@ -42,7 +48,7 @@ export function handMinGap(weapon, di) {
 
 /** Target notes per second of a full-energy section for this difficulty object and loadout (both hands together). */
 export function scaledNps(difficulty, loadout) {
-  return difficulty.nps * (KIND_DENSITY[kindForHand(loadout, 0)] + KIND_DENSITY[kindForHand(loadout, 1)]) / 2;
+  return difficulty.nps * (KIND_DENSITY[kindForHand(loadout, 0)] + KIND_DENSITY[kindForHand(loadout, 1)]) / 2 * (loadout.left === 'staff' ? STAFF_DENSITY : 1);
 }
 
 /** Distance (m) between two lane positions of melee notes. */
@@ -70,6 +76,27 @@ export function segDist(px, py, ax, ay, bx, by) {
   let u = l2 > 0 ? (X * dx + Y * dy) / l2 : 0;
   u = u < 0 ? 0 : u > 1 ? 1 : u;
   return Math.hypot(X - u * dx, Y - u * dy);
+}
+
+/** Distance (m) from lane point p to the segment that starts at lane point a and runs (ox, oy) metres from it. */
+export function segDistOff(px, py, ax, ay, ox, oy) {
+  const X = (px - ax) * COL_M, Y = (py - ay) * ROW_M, l2 = ox * ox + oy * oy;
+  let u = l2 > 0 ? (X * ox + Y * oy) / l2 : 0;
+  u = u < 0 ? 0 : u > 1 ? 1 : u;
+  return Math.hypot(X - u * ox, Y - u * oy);
+}
+
+const SWING = [0, 0, 0, 0];
+/**
+ * Where a weapon comes from and goes to around its note, in metres relative to the note: [approachX, approachY,
+ * exitX, exitY] (a reused array), or null when the note is not swung through (shield, shot, straight punch, round gem).
+ */
+export function swingOf(kind, dir) {
+  if (kind === 'smash') { SWING[0] = 0; SWING[1] = 0.9; SWING[2] = 0; SWING[3] = -0.35; return SWING; }   // wind-up above, blow down
+  if (dir >= 8 || (kind !== 'slash' && kind !== 'punch')) return null;
+  const v = DIR_VECTORS[dir], r = kind === 'slash' ? 0.6 : 0.45;
+  SWING[0] = -v[0] * r; SWING[1] = -v[1] * r; SWING[2] = v[0] * r; SWING[3] = v[1] * r;
+  return SWING;
 }
 
 /** Best possible score: notes and beads merged by time (notes first at equal times), combo multiplier as in SCORE. */

@@ -13,7 +13,7 @@ const AFFINITY = {
 };
 const DBL_SPACING = [99, 4, 2, 1];        // least beats between doubles, by difficulty
 const DBL_SHARE = [1, 0.06, 0.1, 0.14];   // about this share of the notes may be part of a double
-const CHAIN_REST = [6, 3, 2, 1.5];        // beats of rest between bead chains outside calm parts
+const CHAIN_REST = [8, 6, 4, 3];          // beats of rest between bead chains outside calm parts
 const TEACH = 10;                         // seconds after the first possible note in which the chart teaches
 
 /** Density of a section relative to the difficulty's nps: breaks open up, drops and choruses peak. */
@@ -91,7 +91,7 @@ export function planChains(tl, cfg, reserved, rng) {
     if (n < 3) continue;
     const sec = sections[tl.secOf(m.t)], calm = sec.label === 'break' || sec.energy <= 0.4;
     if (cfg.staff && !calm) continue;
-    if (m.t < lastEnd + (calm ? 0.5 : CHAIN_REST[di]) * bl) continue;
+    if (m.t < lastEnd + (calm ? 1 : CHAIN_REST[di]) * bl) continue;
     const tEnd = m.t + n * step;
     if (overlaps(reserved, m.t - 0.1, tEnd + 0.3)) continue;
     if (tl.drops.some((d) => m.t < d.t + 0.1 && tEnd + 0.6 > d.t)) continue;      // both hands are needed at a drop

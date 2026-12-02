@@ -332,15 +332,15 @@ const FQ = [4, 9, 11, 12];
  * portamento between legato notes, a scoop into the first note of a phrase.
  * p: { vowels (string cycled per note, e.g. 'aoae'), glide s, scoop [semitones, s], vib [semitones, Hz, delay s], breath,
  *      amp [a,d,s,r], tilt Hz (source brightness), bright (level of the upper formants), double 0..1 (detuned second voice),
- *      shift (formant scale; < 1 darker / bigger), body, oct, gain }
+ *      shift (formant scale; < 1 darker / bigger), body, level (RMS the voice is levelled to before its envelope), oct, gain }
  */
 export function vox(p = {}) {
   const o = { vowels: 'aoae', glide: 0.07, scoop: [1.6, 0.06], vib: [0.38, 5.6, 0.22], breath: 0.05, amp: [0.03, 0.15, 0.9, 0.18],
-    tilt: 4200, double: 0.3, shift: 1, bright: 1, body: 0.2, oct: 0, gain: 1, ...p };
+    tilt: 4200, double: 0.3, shift: 1, bright: 1, body: 0.2, level: 0.42, oct: 0, gain: 1, ...p };
   let count = 0;
   return { mono: true, vocal: 1, oct: o.oct, render(ctx, ev) {
     const notes = ev.notes, gate = ev.gate, n = gate + Math.ceil(o.amp[3] * SR) + CR, nc = Math.ceil(n / CR), nz = ctx.noise;
-    const aenv = phraseEnv(nc, notes, gate, o.amp, true), b = new Float32Array(n), dt = CR / SR;
+    const aenv = phraseEnv(nc, notes, gate, o.amp, true), b = new Float32Array(n), ae = new Float32Array(n), dt = CR / SR;
     const kg = 1 - Math.exp(-dt / (Math.max(o.glide, 0.003) / 3)), km = 1 - Math.exp(-dt / 0.035), kt = 1 - Math.exp(-TAU * o.tilt / SR);
     const fl = [new SVF(), new SVF(), new SVF(), new SVF()], cf = new Float64Array(4), cg = new Float64Array(4);
     let vw = VOWELS[o.vowels[count % o.vowels.length]] || VOWELS.a;
@@ -374,8 +374,16 @@ export function vox(p = {}) {
         const x = g1 + (nz.next() - hn) * puff * (0.6 + 0.4 * (1 - ph));
         const y = fl[0].bp(x) * cg[0] + fl[1].bp(x) * cg[1] + fl[2].bp(x) * cg[2] + fl[3].bp(x) * cg[3] + bd * o.body;
         pa += da;
-        b[i + j] = y * pa;
+        b[i + j] = y; ae[i + j] = pa;
       }
+    }
+    // level the voice: formants make some vowel / pitch pairs 10 dB louder than others — divide by the RMS of a
+    // centred 60 ms window (offline, so no pumping), then apply the amplitude envelope
+    const W = 1440, ps = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) ps[i + 1] = ps[i] + b[i] * b[i];
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - W), z = Math.min(n, i + W), rms = Math.sqrt((ps[z] - ps[a]) / (z - a) + 1e-9);
+      b[i] *= clamp(o.level / rms, 0.2, 8) * ae[i];
     }
     fadeOut(b, n, 64);
     mixMono(ctx, b, n, ev.i0, o.gain * 1.6, ev.pan);

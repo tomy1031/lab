@@ -131,11 +131,12 @@ function showWorld() {
   if (env) env.group.visible = rig.mode !== 'ar';
 }
 
-function setLoadout(loadout) {
+function setLoadout(loadout, inRun = false) {
   const l = normalizeLoadout(loadout);
   kinematics.setLoadout(l);
   kinematics.reset();
-  weaponsView.setLoadout(l);
+  // on a desktop the weapon would lie along the mouse ray and hide the menu: empty hands in the lobby there
+  weaponsView.setLoadout(rig.mode === 'desktop' && !inRun ? null : l);
   track.setLoadout(l);
   feedback.setLoadout(l);
 }
@@ -299,7 +300,7 @@ function beginRun() {
   const { chart, song } = run;
   const speedScale = settings.get('speedScale');
   eyeHeight = measureEyeHeight();
-  setLoadout(chart.loadout);
+  setLoadout(chart.loadout, true);
   track.setEyeHeight(eyeHeight);
   track.setVisible(true);
   session = new GameSession({ chart, eyeHeight, speedScale, noFail: settings.get('noFail') });
@@ -519,11 +520,13 @@ addEventListener('keydown', (e) => {
   if (state === 'playing') pause(); else if (state === 'paused') resume();
 });
 
+Object.defineProperties(WF, {
+  env: { get: () => env },
+  run: { get: () => run },
+  bot: { get: () => bot },
+});
 Object.assign(WF, {
   rig, audio, library, settings, menus, kinematics, dom, hud, track, notesView, weaponsView, THREE,
-  get env() { return env; },
-  get run() { return run; },
-  get bot() { return bot; },
   /** Start a song directly (tests): { songId, difficulty, loadout, envId, autoplay } */
   startSong(o) { if (o && o.autoplay !== undefined) autoplay = !!o.autoplay; return startSong(o); },
   setAutoplay(v) { autoplay = !!v; },

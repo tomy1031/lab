@@ -8,7 +8,7 @@
 import { difficultyById } from '../core/constants.js';
 import { normalizeLoadout, kindForHand, loadoutKey } from '../core/weapons.js';
 import { makeRng, hashString } from '../core/rng.js';
-import { diffIndex, handMinGap, scaledNps, ANY_GAP, KIND_DENSITY } from './rules.js';
+import { diffIndex, handMinGap, scaledNps, anyGapFor, KIND_DENSITY } from './rules.js';
 import { prepare } from './timeline.js';
 import { planWalls, planChains, selectNotes } from './select.js';
 import { writeChart } from './write.js';
@@ -33,10 +33,11 @@ export function generateChart(analysis, opts = {}) {
   const dens = [KIND_DENSITY[kinds[0]], KIND_DENSITY[kinds[1]]];
   const cfg = {
     di, diff, loadout, kinds, staff: loadout.left === 'staff', seedInt: hashString(seedStr) | 0,
-    minGap, solo: [minGap[0] * 1.5, minGap[1] * 1.5], anyGap: ANY_GAP[di], G: Math.max(minGap[0], minGap[1]),
+    minGap, solo: [minGap[0] * 1.5, minGap[1] * 1.5], anyGap: anyGapFor(loadout, di), G: Math.max(minGap[0], minGap[1]),
     share: [dens[0] / (dens[0] + dens[1]), dens[1] / (dens[0] + dens[1])], fullNps: scaledNps(diff, loadout),
     walls: di >= 2 && opts.walls !== false,
-    mines: di >= 2 && opts.mines !== false && !(kinds[0] === 'shot' && kinds[1] === 'shot'),
+    // no mines for two blasters (nothing would ever touch them) nor for the staff (its rod sweeps the whole plane)
+    mines: di >= 2 && opts.mines !== false && !(kinds[0] === 'shot' && kinds[1] === 'shot') && loadout.left !== 'staff',
     dbg: { dropped: 0, relaxed: 0 },
   };
   const tl = prepare(analysis, di);

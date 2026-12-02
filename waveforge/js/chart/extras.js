@@ -1,7 +1,6 @@
 // js/chart/extras.js — steps 6–8 of the chart pipeline (pure): mines beside the flow, cues for the world, stats.
-import { DIR_VECTORS } from '../core/constants.js';
 import { upperBound } from './timeline.js';
-import { FIRST_NOTE, PEAK_WINDOW, COL_M, ROW_M, meleeDist, segDist, maxScoreOf } from './rules.js';
+import { FIRST_NOTE, PEAK_WINDOW, meleeDist, segDist, segDistOff, swingOf, maxScoreOf } from './rules.js';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const MINE_CELLS = [[0, 2], [3, 2], [0, 0], [3, 0], [0, 1], [3, 1], [1, 2], [2, 2]];
@@ -23,30 +22,28 @@ export function placeMines(tl, cfg, notes, beads, reserved, rng) {
   for (const b of beads) items[b.hand].push(b);
   for (const arr of items) arr.sort((x, y) => x.t - y.t);
   const itemT = items.map((arr) => arr.map((o) => o.t));
-  const W = 0.42;
+  const W = 0.45, CLEAR = { slash: 0.45, punch: 0.45, smash: 0.6, guard: 0.68 };
   const clear = (x, y, t) => {
-    for (let i = upperBound(nt, t - 0.62); i < notes.length && notes[i].t <= t + 0.62; i++) {
+    for (let i = upperBound(nt, t - 0.72); i < notes.length && notes[i].t <= t + 0.72; i++) {
       const n = notes[i];
       if (n.kind === 'shot') continue;
       if (Math.abs(n.x - x) < 0.5 && Math.abs(n.y - y) < 0.5) return false;          // would hide a note / hide behind it
+      if (n.kind === 'smash' && Math.abs(n.x - x) < 2) return false;                 // a hammer needs its whole side
       if (Math.abs(n.t - t) > W) continue;
-      if (n.kind === 'slash' && n.dir < 8) {
-        const v = DIR_VECTORS[n.dir], ux = v[0] * 0.6 / COL_M, uy = v[1] * 0.6 / ROW_M;
-        if (segDist(x, y, n.x - ux, n.y - uy, n.x + ux, n.y + uy) < 0.5) return false;
-      } else if (meleeDist(x, y, n.x, n.y) < 0.55) return false;
+      if (meleeDist(x, y, n.x, n.y) < (n.kind === 'guard' ? 0.68 : 0.55)) return false;
+      const sw = swingOf(n.kind, n.dir);
+      if (sw && segDistOff(x, y, n.x, n.y, sw[0], sw[1]) < 0.5) return false;        // the way in
+      if (sw && segDistOff(x, y, n.x, n.y, sw[2], sw[3]) < 0.5) return false;        // the way out
     }
     for (let i = upperBound(bt, t - W); i < beads.length && beads[i].t <= t + W; i++) {
       const b = beads[i];
-      if (melee[b.hand] && meleeDist(x, y, b.x, b.y) < 0.45) return false;
+      if (melee[b.hand] && meleeDist(x, y, b.x, b.y) < 0.5) return false;
     }
-    for (let h = 0; h < 2; h++) {
+    for (let h = 0; h < 2; h++) {                                                    // where each hand waits and travels
       if (!melee[h]) continue;
-      const arr = items[h];
-      for (let i = Math.max(0, upperBound(itemT[h], t - W) - 1); i + 1 < arr.length && arr[i].t <= t + W; i++) {
-        const p = arr[i], q = arr[i + 1];
-        if (q.t < t - W || q.t - p.t > 1.2) continue;
-        if (segDist(x, y, p.x, p.y, q.x, q.y) < 0.4) return false;                   // the hand passes here
-      }
+      const arr = items[h], k = upperBound(itemT[h], t), p = arr[k - 1], q = arr[k], lim = CLEAR[cfg.kinds[h]];
+      if (p && q) { if (segDist(x, y, p.x, p.y, q.x, q.y) < lim) return false; }
+      else if (p || q) { const o = p || q; if (Math.abs(o.t - t) < 4 && meleeDist(x, y, o.x, o.y) < lim) return false; }
     }
     return true;
   };

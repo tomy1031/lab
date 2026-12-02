@@ -148,7 +148,8 @@ export class GameSession extends Emitter {
     this._despawn(now);
 
     const s = this.score;
-    s.percent = s.maxSoFar > 0 ? s.score / s.maxSoFar : 1;
+    // (a bead taken a moment before a note can lift the score a little above the nominal maximum)
+    s.percent = s.maxSoFar > 0 ? Math.min(1, s.score / s.maxSoFar) : 1;
     s.rank = rankForPercent(s.percent);
     s.multiplierProgress = multiplierProgress(s.combo);
     if (s.energy <= 0 && !this.noFail) {
@@ -165,7 +166,7 @@ export class GameSession extends Emitter {
   results() {
     const s = this.score;
     const failed = this.state === 'failed';
-    const percent = s.maxScore > 0 ? s.score / s.maxScore : 0;
+    const percent = s.maxScore > 0 ? Math.min(1, s.score / s.maxScore) : 0;
     const n = this._tn;
     const mean = n ? this._tsum / n : 0;
     return {
@@ -564,7 +565,7 @@ export class GameSession extends Emitter {
   _energy(delta) {
     const s = this.score;
     const v = s.energy + delta;
-    s.energy = v < 0 ? 0 : v > 1 ? 1 : v;
+    s.energy = v < 1e-9 ? 0 : v > 1 ? 1 : v; // (0.5 − 5 × 0.1 must be exactly empty)
   }
 
   // ---------------------------------------------------------------------------------------------------------------
