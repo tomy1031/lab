@@ -94,14 +94,14 @@ void main() {
   vec3 n = normalize(vec3(0.3, 0.45, -0.84));
   float b = dot(d, n);
   float band = exp(-b * b * 22.0);
-  float clouds = fbm5(d * 3.5) * fbm5(d * 11.0 + 3.0) * 2.2;
+  float clouds = fbm5(d * 3.5) * (0.4 + 0.6 * fbm5(d * 11.0 + 3.0)) * 2.2;
   float dust = smoothstep(0.42, 0.7, fbm5(d * 6.0 + 11.0)) * exp(-b * b * 90.0);
   float mw = band * (0.25 + clouds) * (1.0 - 0.85 * dust);
   float above = smoothstep(0.0, 0.25, e);
   c += vec3(0.5, 0.58, 0.78) * mw * 0.045 * above;
   // dense faint stars (the bright ones are a separate Points layer)
   vec3 s = starLayer(d, 150.0, 0.12, 0.45, 0.035, 1.0) + starLayer(d, 110.0, 0.1, 0.3, 0.05, 7.0);
-  c += s * above * (1.0 + 1.5 * band);
+  c += s * above * (1.0 + 0.5 * band);
   if (d.y < 0.0) c = mix(${v3(C.horizon)} * 0.6, ${v3(C.ice)}, smoothstep(0.0, 0.2, -d.y));
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
   ${OUTPUT_GLSL}
@@ -708,8 +708,7 @@ export function create({ renderer, quality = 'high', palette }) {
   const low = quality === 'low';
   const group = new THREE.Group();
   group.name = 'env-aurora';
-  const owned = [];
-  const DBG_DROP = Number((globalThis.location && new URLSearchParams(location.search).get('dbgdrop')) || 0);   // render targets / shared textures to dispose
+  const owned = [];   // render targets / shared textures to dispose
 
   // shared uniforms
   const U = {
@@ -893,13 +892,12 @@ export function create({ renderer, quality = 'high', palette }) {
   const st = {
     act: 0, energy: 0.3, energyT: 0.5, bass: 0, kick: 0, beatAmp: 0.5, beatT: 0.5,
     build: 0, buildT: 0, buildTimer: 0, dropAge: 99, drop: 0, fail: 0, failT: 0, clear: 0, clearT: 0,
-    hitL: 0, hitR: 0, shimmer: 0, t: 0, snowT: 0,
+    hitL: 0, hitR: 0, shimmer: 0, miss: 0, t: 0, snowT: 0,
   };
   const approach = (v, target, rate, dt) => v + (target - v) * (1 - Math.exp(-rate * dt));
   const sz = new THREE.Vector2();
 
   function update(dt, frame) {
-    if (DBG_DROP && !st.dbg && frame.time >= DBG_DROP) { st.dbg = 1; onEvent({ type: 'drop', energy: 1 }); }
     dt = Math.min(dt || 0, 0.05);
     const playing = !!frame.playing;
     st.act = approach(st.act, playing ? 1 : 0.3, 0.8, dt);
@@ -907,6 +905,7 @@ export function create({ renderer, quality = 'high', palette }) {
     st.bass = approach(st.bass, (frame.bass || 0) * st.act, 8, dt);
     st.kick = approach(st.kick, 0, 1.6, dt);
     st.shimmer = approach(st.shimmer, 0, 1.0, dt);
+    st.miss = approach(st.miss, 0, 1.5, dt);
     st.beatAmp = approach(st.beatAmp, st.beatT, 3, dt);
     if (st.buildTimer > 0) st.buildTimer -= dt;
     st.build = approach(st.build, st.buildTimer > 0 ? st.buildT : 0, st.buildTimer > 0 ? 0.35 : 1.2, dt);
@@ -922,7 +921,7 @@ export function create({ renderer, quality = 'high', palette }) {
     // the sky clock runs faster with energy, builds and drops (accumulated: never jumps)
     st.t += dt * (0.6 + 0.5 * st.energy * st.act + 0.9 * st.build + 1.3 * st.drop) * (1 - 0.5 * st.fail);
     U.uTime.value = st.t;
-    const aur = (0.45 + 0.45 * st.energy * st.act + 0.2 * st.bass + 0.12 * st.kick + 0.25 * st.shimmer + 0.45 * st.build + 1.2 * st.drop + 0.5 * st.clear) * (1 - 0.8 * st.fail);
+    const aur = (0.45 + 0.45 * st.energy * st.act + 0.2 * st.bass + 0.12 * st.kick + 0.25 * st.shimmer + 0.45 * st.build + 1.2 * st.drop + 0.5 * st.clear) * (1 - 0.8 * st.fail) * (1 - 0.2 * st.miss);
     U.uAur.value = aur;
     U.uDrop.value = st.drop * (1 - st.fail);
     U.uFail.value = st.fail;
@@ -965,6 +964,7 @@ export function create({ renderer, quality = 'high', palette }) {
       case 'drop': st.dropAge = 0; st.buildTimer = 0; st.energyT = Math.max(st.energyT, e.energy ?? 1); break;
       case 'accent': st.shimmer = Math.max(st.shimmer, 0.4 * (e.strength ?? 1)); break;
       case 'hit': if (e.hand === 0) st.hitL = Math.min(0.8, st.hitL + 0.3); else st.hitR = Math.min(0.8, st.hitR + 0.3); break;
+      case 'miss': st.miss = Math.min(1, st.miss + 0.5); break;
       case 'combo': st.shimmer = Math.max(st.shimmer, 0.6); break;
       case 'fail': st.failT = 1; st.clearT = 0; break;
       case 'clear': st.clearT = 1; st.failT = 0; break;
@@ -978,10 +978,5 @@ export function create({ renderer, quality = 'high', palette }) {
     for (const o of owned) o.dispose();
   }
 
-  // DEBUGHIDE
-  { const h = (globalThis.location && new URLSearchParams(location.search).get('hide')) || '';
-    const map = { ice, mist, sky, mtn: mtnN, mtnf: mtnF, mirror, stones, lines: lineMesh, glows };
-    for (const k of h.split(',')) if (map[k]) map[k].visible = false;
-    if (h.includes('cur')) for (const c of curtains) c.visible = false; }
   return { group, update, onEvent, setPalette, dispose };
 }

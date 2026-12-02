@@ -112,7 +112,7 @@ float caveDrop(vec3 p) {
   float t = uDropT - length(p - vec3(${f3(FAR.x)}, ${f3(FAR.y)}, ${f3(FAR.z)})) / 170.0;
   return uDropAmp * smoothstep(0.0, 0.35, t) * exp(-max(t, 0.0) * 0.42);
 }
-// info: x band (0 bass, 1 mid, 2 treble), y random 0..1, z unused, w size class 0..1
+// info: x band (0 bass, 1 mid, 2 treble), y random 0..1, z 1 = rose-gold vein crystal, w size class 0..1
 vec3 caveEmit(vec3 p, vec4 info, vec3 col) {
   float band = info.x < 0.5 ? uBands.x : (info.x < 1.5 ? uBands.y : uBands.z);
   float sp = info.x > 1.5 ? 0.55 + 0.45 * sin(uTime * (1.3 + info.y * 1.4) + info.y * 37.0) : 1.0;
@@ -197,6 +197,7 @@ void main() {
   float core = 0.08 + 0.92 * ndv * ndv * ndv;
   float along = 0.18 + 0.82 * pow(vAx, 1.6);
   vec3 inner = em * facetLum * core * along * (0.55 + 1.6 * veil) * (0.3 + 0.7 * baseF) * 1.1;
+  inner *= mix(1.0, 0.12 + 2.2 * veil, vInfo.z);     // rose-gold: dark glass with glowing veins
   // dark glass body, faintly lit from above, with a sharp sheen of the vault's light
   vec3 body = vec3(0.0015, 0.003, 0.007) + vCol * 0.004 * fh + vec3(0.003, 0.006, 0.01) * max(N.y, 0.0);
   vec3 R = reflect(-V, N);
@@ -288,7 +289,7 @@ void main() {
   float crack = exp(-dx * dx / w) * zw * hi * (0.5 + 0.8 * n2);
   float halo = exp(-dx / 22.0) * zw * hi;
   vec3 crackC = vec3(0.75, 0.88, 1.0);
-  col += crackC * (crack * 2.0 + halo * 0.05 * (0.3 + rock));
+  col += crackC * (crack * 2.0 + halo * 0.11 * (0.3 + rock));
   col *= uMaster * mix(1.0, 0.5, uCold) * caveCone(p);
   col *= exp(-length(p - EYE) / 420.0);
   gl_FragColor = vec4(col, 1.0);
@@ -392,7 +393,7 @@ void main() {
   float ndv = abs(dot(normalize(vN), V));
   float a = pow(ndv, 4.0) * smoothstep(0.0, 0.2, vV) * (1.0 - smoothstep(0.3, 1.0, vV));
   float drift = 0.75 + 0.25 * sin(vV * 9.0 - uTime * 0.35 + vWP.x * 0.05);
-  vec3 col = vec3(0.55, 0.72, 0.9) * a * drift * 0.045 * (1.0 + 0.8 * caveDrop(vWP) + 0.6 * uSwell + uClear * 0.5);
+  vec3 col = vec3(0.55, 0.72, 0.9) * a * drift * 0.07 * (1.0 + 0.8 * caveDrop(vWP) + 0.6 * uSwell + uClear * 0.5);
   col *= uMaster * (1.0 - 0.8 * uCold) * caveCone(vWP);
   gl_FragColor = vec4(col, 1.0);
   ${OUTPUT_GLSL}
@@ -406,7 +407,7 @@ const TINTS = [
   [0.30, 0x86dcff],   // ice
   [0.13, 0x3f86ff],   // deep blue
   [0.14, 0x8f63ff],   // violet
-  [0.03, 0xc98a6a],   // rose-gold vein
+  [0.03, 0xff9f7c],   // rose-gold vein (light only in the fracture veils: info.z = 1)
 ];
 function pickTint(r) {
   let acc = 0;
@@ -446,7 +447,7 @@ export function create({ renderer, quality = 'high', palette }) {
   function place(base, axis, len, r, cls, band) {
     for (let i = 0; i <= 10; i++) {
       const t = i / 10;
-      const rad = r * (t < 0.74 ? 1 : 1 - (t - 0.74) / 0.26) + 0.25;
+      const rad = r * 1.18 * (t < 0.74 ? 1 : 1 - (t - 0.74) / 0.26) + 0.25;   // 1.18: the instance's squash
       tmpV.copy(base).addScaledVector(axis, len * t);
       if (tmpV.y < WATER - 0.5 && i > 0 && axis.y < 0) break;           // ceiling crystal dipping into the lake: ignore the rest
       if (forbidden(tmpV.x, tmpV.y, tmpV.z, rad, 17)) return false;
@@ -457,9 +458,10 @@ export function create({ renderer, quality = 'high', palette }) {
     twist.setFromAxisAngle(up, rand() * Math.PI);
     quat.multiply(twist);
     const sq = R(0.75, 1.15);
+    const tr = rand(), col = pickTint(tr);
     crystals.push({
       pos: base.clone(), quat, scale: new THREE.Vector3(r * sq, len, r / sq),
-      col: pickTint(rand()), info: new THREE.Vector4(band, rand(), 0, cls),
+      col, info: new THREE.Vector4(band, rand(), tr >= 0.97 ? 1 : 0, cls),
       tip: base.clone().addScaledVector(axis, len * 0.97), len, r, cls,
     });
     return true;
@@ -601,8 +603,8 @@ export function create({ renderer, quality = 'high', palette }) {
   const crystalMesh = mkMesh(crystals, false);
   crystalMesh.renderOrder = 0;
   group.add(crystalMesh);
-  // reflections: on low, small crystals are not mirrored
-  const mirrored = crystals.filter((c) => (!low || c.cls > 0.3) && c.pos.y < 10);
+  // reflections (the costliest layer: additive overdraw): on low only the giant columns are mirrored
+  const mirrored = crystals.filter((c) => (low ? c.cls >= 0.8 : c.cls > 0.1) && c.pos.y < 10);
   const mirrorMesh = mkMesh(mirrored, true);
   mirrorMesh.renderOrder = -50;
   group.add(mirrorMesh);
@@ -753,7 +755,7 @@ export function create({ renderer, quality = 'high', palette }) {
   // ---- state --------------------------------------------------------------------------------------------------
   const st = {
     bass: 0, mid: 0, treble: 0, energy: 0.3, energyT: 0.5, act: 0, dropAge: 99, build: 0, buildTimer: 0,
-    swell: 0, sectionSwell: 0, cold: 0, coldT: 0, clear: 0, clearT: 0, hit: [0, 0], lastBeat: 0,
+    swell: 0, sectionSwell: 0, dip: 0, cold: 0, coldT: 0, clear: 0, clearT: 0, hit: [0, 0], lastBeat: 0,
   };
   const approach = (v, t, rate, dt) => v + (t - v) * (1 - Math.exp(-rate * dt));
   const v2 = new THREE.Vector2();
@@ -782,6 +784,7 @@ export function create({ renderer, quality = 'high', palette }) {
     st.sectionSwell = approach(st.sectionSwell, 0, 0.5, dt);
     st.cold = approach(st.cold, st.coldT, 0.6, dt);
     st.clear = approach(st.clear, st.clearT, 0.5, dt);
+    st.dip = approach(st.dip, 0, 1.2, dt);
     st.hit[0] = approach(st.hit[0], 0, 2.5, dt); st.hit[1] = approach(st.hit[1], 0, 2.5, dt);
 
     const breath = 0.5 + 0.5 * Math.sin(time * 0.55);
@@ -793,7 +796,7 @@ export function create({ renderer, quality = 'high', palette }) {
     U.uDropT.value = st.dropAge;
     U.uDropAmp.value = st.dropAge < 20 ? 1 : 0;
     U.uSwell.value = 0.25 * st.build + 0.35 * st.sectionSwell + 0.12 * (frame.beatPulse || 0) * st.act;
-    U.uMaster.value = 1 - 0.82 * st.cold;
+    U.uMaster.value = (1 - 0.82 * st.cold) * (1 - 0.25 * st.dip);
     U.uCold.value = st.cold;
     U.uClear.value = st.clear;
     U.uHit0.value.w = st.hit[0]; U.uHit1.value.w = st.hit[1];
@@ -815,6 +818,8 @@ export function create({ renderer, quality = 'high', palette }) {
         st.hit[h] = 1;
         break;
       }
+      case 'miss': st.dip = 1; break;
+      case 'combo': st.sectionSwell = Math.max(st.sectionSwell, Math.min(0.6, 0.2 + 0.05 * (e.value ?? 2))); break;
       case 'fail': st.coldT = 1; st.clearT = 0; break;
       case 'clear': st.clearT = 1; st.coldT = 0; break;
       case 'start': st.coldT = 0; st.clearT = 0; st.dropAge = 99; st.buildTimer = 0; break;

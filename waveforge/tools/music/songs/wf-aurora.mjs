@@ -138,8 +138,8 @@ export default function build() {
   // ======================================================================================== break (12 bars)
   s.section('break', { bars: 12, label: 'break', energy: 0.3 }, (b) => {
     b.hit('crash', 0, { vel: 0.8 }).hit('down', 0, { dur: 8 });
-    b.chords('pad', P_BREAK).auto('pad', 'cut', [[0, -1], [48, 0.3]]);
-    b.notes('bass', 'R:4 |', { rep: 12, prog: P_BREAK, fold: 43, gate: 0.97, vel: 0.7 }).auto('bass', 'cut', [[0, -1.5]]);
+    b.chords('pad', P_BREAK, { vel: 0.85 }).auto('pad', 'cut', [[0, -1], [48, 0.3]]);
+    b.notes('bass', 'R:4 |', { at: 16, rep: 8, prog: P_BREAK, fold: 43, gate: 0.97, vel: 0.6 }).auto('bass', 'cut', [[0, -1.5]]);
     b.arp('bell', P_BREAK, { rate: 0.5, pattern: [0, 1, 2, 3, 2, 1], octaves: 2, oct: 5, vel: 0.55, gate: 0.5 });
     b.notes('vox', BREAK_VOX, { lead: true });
     b.hits('shaker', 'x.o.', { bars: [4, 12], vel: 0.8 }).hits('rim', '....x.......x...', { bars: [4, 12] });
