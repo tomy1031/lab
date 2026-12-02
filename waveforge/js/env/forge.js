@@ -195,6 +195,12 @@ void main() {
   float slow = (0.15 + 0.85 * hs * hs) * (0.55 + 0.45 * sin(uTime * 0.35 + hs * 6.28)) * (0.6 + 0.4 * sin(r * 0.8 - uTime * 0.5));
   float wv = uWaves.y * exp(-abs(r - uWaves.x) * 2.2) + uWaves.w * exp(-abs(r - uWaves.z) * 2.2);
   col += uWarm * sg * (0.015 + 0.2 * slow * uSeam + wv) * smoothstep(${FLOOR_R.toFixed(1)}, 7.6, r);
+  // a channel of molten metal circling the workshop, fed from the crucible behind
+  float chd = abs(r - 4.05);
+  float flow = wfNoise(vec2(a * 30.0 + uTime * 0.6, r * 6.0 - uTime * 0.2));
+  col *= 1.0 - 0.7 * smoothstep(0.16, 0.1, chd);
+  col += mix(vec3(0.5, 0.07, 0.01), vec3(1.0, 0.45, 0.1), flow) * smoothstep(0.075, 0.03, chd) * (0.22 + 0.25 * flow) * (uSeam * 0.6 + 0.4);
+  col += uWarm * exp(-chd * 18.0) * 0.012;
   // engraved rune circle around the game's platform (cool)
   float ring = exp(-abs(r - 1.62) * 90.0) + exp(-abs(r - 2.05) * 90.0);
   float dots = smoothstep(0.035, 0.0, abs(fract(a / 6.28318 * 36.0 + uTime * 0.01) - 0.5) * 0.17 + abs(r - 1.83) * 0.5);
