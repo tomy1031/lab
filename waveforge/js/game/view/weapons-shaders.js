@@ -61,12 +61,12 @@ void main() {
   vec3 tint = mix(uColA, uColB, vFx.w);
   vec3 metal = alb * (0.05 + 0.45 * diff)
              + alb * env * (0.5 + 1.6 * gloss)
-             + vec3(spec) * (0.1 + 1.1 * gloss)
+             + mix(alb * 3.0, vec3(1.0), 0.45) * spec * (0.04 + 0.55 * gloss)
              + fill * vec3(0.03, 0.05, 0.09)
              + fres * (tint * 0.22 + vec3(0.04));
   float e = min(min(vEdge.x, vEdge.y), min(vEdge.z, vEdge.w)) * ${EDGE_RANGE.toFixed(4)};
   float bev = 1.0 - smoothstep(0.0006, 0.0028, e);
-  metal += bev * (0.10 + 0.55 * max(ndl, 0.0) + 0.3 * fres) * mix(vec3(0.85, 0.88, 0.95), tint, 0.3);
+  metal += bev * (0.03 + 0.22 * max(ndl, 0.0) + 0.12 * fres) * mix(vec3(0.85, 0.88, 0.95), tint, 0.35);
   float em = vFx.x;
   float breathe = 0.84 + 0.16 * sin(uTime * 1.6 + vZ * 5.0);
   float beat = 0.72 + 0.28 * sin(uTime * 5.0);
@@ -161,7 +161,8 @@ export function makeGlowMaterial(colA, colB) {
       uMap: { value: glowTexture() },
     },
     vertexShader: GLOW_VS, fragmentShader: GLOW_FS,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    // double-sided: the cards are wound in view space, and the left hand's mirrored models would cull them
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });
 }
 
@@ -183,12 +184,13 @@ varying vec2 vT;
 varying float vI;
 void main() {
   float u = vT.x, v = vT.y;
+  float edge = exp(-pow((1.0 - v) * 16.0, 2.0));
   float across = uMode < 0.5
-    ? pow(v, 2.2) * (1.0 - smoothstep(0.93, 1.0, v)) + 0.9 * exp(-pow((1.0 - v) * 18.0, 2.0))
-    : pow(max(1.0 - abs(v * 2.0 - 1.0), 0.0), 1.5);
-  float lead = exp(-u * 9.0);
-  float a = vI * across;
-  vec3 col = mix(uCol, vec3(1.0), clamp(lead * 0.75 * across + 0.15, 0.0, 1.0)) * a * uGain * (0.8 + 1.2 * lead);
+    ? pow(v, 5.0) * 0.35 + edge * 0.9
+    : pow(max(1.0 - abs(v * 2.0 - 1.0), 0.0), 2.0) * 0.8;
+  float lead = exp(-u * 7.0);
+  float a = vI * across * (0.35 + 0.65 * lead);
+  vec3 col = mix(uCol, vec3(1.0), clamp(lead * 0.7 * (uMode < 0.5 ? edge : across), 0.0, 1.0)) * a * uGain;
   gl_FragColor = vec4(col, 1.0);
   ${OUTPUT_GLSL}
 }`;
@@ -241,7 +243,7 @@ void main() {
   float d = length(vP - uRip.xy);
   float front = uRip.z * 0.85;
   float ring = exp(-pow((d - front) / 0.035, 2.0)) * uRip.w * max(0.0, 1.0 - uRip.z / 0.55);
-  float inten = 0.025 + lines * (0.10 + 0.35 * rim + 0.9 * ring) * shimmer + rim * rim * 0.22 + fres * 0.08
+  float inten = 0.002 + lines * (0.022 + 0.2 * rim * rim + 0.9 * ring) * shimmer + pow(rim, 4.0) * 0.16 + fres * 0.012
               + ring * 0.35 + uFlash * (0.15 + 0.4 * lines);
   vec3 col = mix(uCol, vec3(1.0), clamp(ring * 0.6 + uFlash * 0.3, 0.0, 1.0)) * inten;
   float g = dot(col, vec3(0.3, 0.59, 0.11));

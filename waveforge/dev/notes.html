@@ -10,6 +10,7 @@
     end=mix|hit|bad|miss   flight endings     kinds=slash,smash,...   flight kinds    quality=high|low
     perfect=1    all hits perfect             rate=<n> flight spawns / s (default 4)
                 cam=far                 flight: camera looks further down the lane
+    only=<kind>  fx: six hits of one kind
     seed=<n>     random seed                  palette=<id>            from PALETTES
   Shows renderer.info draw calls / triangles. Sets window.__ready after the first rendered frame (or the freeze).
 -->
@@ -137,6 +138,8 @@ function fxSetup() {
     ['slash', 0, 0, 'hit'], ['slash', 1, 2, 'hit'], ['slash', 0, 8, 'hit'], ['smash', 1, 8, 'hit'], ['punch', 0, 8, 'hit'],
     ['guard', 1, 8, 'hit'], ['shot', 0, 8, 'hit'], ['bead', 1, 8, 'collect'], ['slash', 1, 5, 'bad'], ['mine', 0, 8, 'bad'], ['slash', 0, 3, 'miss'],
   ];
+  const only = P.get('only');
+  if (only) { list.length = 0; for (let i = 0; i < 6; i++) list.push([only, i % 2, only === 'slash' ? [0, 2, 1, 8, 5, 3][i] : only === 'punch' ? [8, 2, 6, 0, 8, 8][i] : 8, 'hit']); camera.position.set(0, 1.6, 0.2); }
   list.forEach(([k, h, d, how], i) => {
     const row = i < 6 ? 0 : 1, col = row ? i - 6 : i;
     const e = makeEntity(k === 'bead' ? { type: 'bead', kind: 'slash', hand: h, chain: 9, t: 0 } : k === 'mine' ? { type: 'mine', dir: 8 } : { kind: k, hand: h, dir: d, timeToHit: 0 });
@@ -232,7 +235,7 @@ if (freezeT != null) {
   });
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (frozen) render(); });
-window.views = views;
+window.views = views; window.__render = render;
 </script>
 </body>
 </html>

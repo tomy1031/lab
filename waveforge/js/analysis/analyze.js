@@ -4,7 +4,7 @@
 import { resample, roundTo } from './dsp.js';
 import { spectralPass } from './spectral.js';
 import { detectOnsets } from './onsets.js';
-import { onsetEnvelope, estimateTempo, trackBeats, beatGrid, plainGrid, downbeatsOf } from './tempo.js';
+import { onsetEnvelope, estimateTempo, trackBeats, beatGrid, plainGrid, downbeatsOf, snareOctave } from './tempo.js';
 import { extractMelody } from './melody.js';
 import { energyCurve, findSections } from './sections.js';
 
@@ -115,8 +115,13 @@ export function analyzeStrict(input, prog = () => {}) {
   prog(0.76, 'beats');
   let beats, bpm = tempo.bpm, conf = tempo.conf;
   if (tempo.ok) {
-    const bf = trackBeats(odf, tempo.period);
-    beats = beatGrid(bf, tempo.period, sp.frameRate, onsets, duration);
+    beats = beatGrid(trackBeats(odf, tempo.period), tempo.period, sp.frameRate, onsets, duration);
+    const f = snareOctave(beats, onsets, bpm);
+    if (f !== 1) {
+      const t2 = estimateTempo(odf, sp.frameRate, bpm * f);
+      const b2 = beatGrid(trackBeats(odf, t2.period), t2.period, sp.frameRate, onsets, duration);
+      if (b2.length >= 4) { beats = b2; bpm = t2.bpm; conf = Math.min(conf, t2.conf); }
+    }
   }
   if (!beats || beats.length < 4) { beats = plainGrid(120, duration); bpm = 120; conf = 0; }
   const db = downbeatsOf(beats, onsets, sp);

@@ -686,9 +686,6 @@ export function create({ renderer, quality = 'high', palette }) {
   const solid = new THREE.Mesh(S.build(), solidMat);
   solid.frustumCulled = false;
   group.add(solid);
-  const debris = new THREE.Mesh(debrisGeo, solidMat);
-  debris.frustumCulled = false;
-  debrisPivot.add(debris);
 
   // debris slowly orbiting the furnace
   const debrisPivot = new THREE.Group();
@@ -700,7 +697,9 @@ export function create({ renderer, quality = 'high', palette }) {
       const a = (i / n) * Math.PI * 2 + r() * 0.2, rad = RING_R + 2.6 + r() * 2.8, s = 0.12 + r() ** 2 * 0.45;
       D.add(rockGeo(i + 3, 0, 0.7, 1.2), M(Math.cos(a) * rad, Math.sin(a) * rad, (r() - 0.5) * 2.5, r() * 6, r() * 6, 0, s), ROCK, 0, 0, true);
     }
-    var debrisGeo = D.build();
+    const debris = new THREE.Mesh(D.build(), solidMat);
+    debris.frustumCulled = false;
+    debrisPivot.add(debris);
   }
   group.add(debrisPivot);
 

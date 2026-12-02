@@ -451,8 +451,8 @@ export class Kit {
     this.hover.renderOrder = RO_PANEL + 2;
     this.hover.visible = false;
     this._hr = { x: 0, y: 0, w: 0, h: 0, alpha: 0 };
-    this._colAmber = new THREE.Color(0xffb347);
-    this._colCyan = new THREE.Color(0x4fd6ff);
+    this._colAmber = new THREE.Color(0xfff1d0);
+    this._colCyan = new THREE.Color(0xbfefff);
   }
 
   _makePointer(i) {

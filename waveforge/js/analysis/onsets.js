@@ -32,7 +32,7 @@ export function detectOnsets(sp, src) {
   const refr = Math.round(0.04 * fr);
   for (let b = 0; b < NBANDS; b++) {
     const f = flux[b];
-    const th = threshold(f, fr, 3.0, 0.07);
+    const th = threshold(f, fr, 2.0, 0.06);
     ths.push(th);
     let last = -1e9, lastV = 0;
     for (let i = 3; i < nFrames - 3; i++) {
@@ -136,7 +136,7 @@ export function detectOnsets(sp, src) {
 
 const FILT = {
   kick: [['lowpass', 220]],
-  snare: [['highpass', 700]],
+  snare: [['highpass', 1800], ['highpass', 1800]],
   hat: [['highpass', 5000], ['highpass', 5000]],
   perc: [['highpass', 150]],
 };
@@ -180,6 +180,21 @@ function refineAll(list, src) {
     const lvl = lo + 0.25 * (pk - lo);
     let j = pi;
     while (j > b0 && env[j - 1] > lvl) j--;
+    // multi-burst attacks (claps, flams): an earlier burst within 25 ms that reaches 30 % of the peak starts the hit
+    for (let rep = 0; rep < (type === 'kick' ? 0 : 3); rep++) {
+      const e0 = Math.max(b0, j - Math.round(0.025 * sr));
+      let m = 0, mi = -1;
+      for (let q = e0; q < j - 1; q++) if (env[q] > m) { m = env[q]; mi = q; }
+      if (mi < 0 || m < lo + 0.3 * (pk - lo) || m <= env[j - 1] * 1.05) break;
+      let mn = Infinity;
+      for (let q = Math.max(b0, mi - Math.round(0.012 * sr)); q < mi; q++) if (env[q] < mn) mn = env[q];
+      if (!(mn < 0.5 * m)) break;                      // a tail of an earlier sound, not a burst of this one
+      const l2 = lo + 0.25 * (m - lo);
+      let q = mi;
+      while (q > b0 && env[q - 1] > l2) q--;
+      if (q >= j) break;
+      j = q;
+    }
     const at = s0 + j - W * 0.5;
     // pan from the energy rise per channel
     const k0 = j, k1 = Math.min(len, j + Math.round(0.025 * sr)), m0 = Math.max(0, j - Math.round(0.03 * sr)), m1 = Math.max(m0 + 1, j - Math.round(0.004 * sr));

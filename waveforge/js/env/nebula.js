@@ -265,7 +265,7 @@ void main() {
   vec3 tint = mix(vec3(0.80, 0.68, 0.56), vec3(0.62, 0.56, 0.68), wfNoise(vec2(r * 37.0, 3.0)));
   tint = mix(tint, vec3(0.95, 0.80, 0.62), smoothstep(1.98, 2.1, r) * 0.4);
   float lit = 0.25 + 0.75 * abs(dot(uL, uA));
-  vec3 col = tint * (0.08 + 1.1 * lit * sh) * (0.7 + 0.3 * dens);
+  vec3 col = tint * (0.07 + 0.9 * lit * sh) * (0.7 + 0.3 * dens);
   col *= 1.0 + 0.5 * uGold;
   float l = dot(col, vec3(0.3, 0.5, 0.2));
   col = mix(col, vec3(0.42, 0.52, 0.72) * l * 0.7, uCold);
@@ -286,7 +286,7 @@ vec3 rot(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c +
 void main() {
   float z = uZNear - mod(aPos.w - uTravel * aScl.w, uLen);
   float az = abs(min(z, 0.0));
-  float edge = max(2.4 + 0.04 * min(az, 90.0), 0.15 * az);
+  float edge = max(2.4 + 0.04 * min(az, 90.0), 0.21 * az);  // far rocks stay out of the 12° cone ahead
   float rad = max(aScl.x, max(aScl.y, aScl.z));
   vec3 c = vec3(aPos.x * (edge + aPos.y + rad), aPos.z + 1.6 * sin(z * 0.021 + aPos.x * 1.7 + aPos.y * 0.15), z);
   float ang = uTime * aRot.w + aPos.w;
@@ -399,7 +399,7 @@ varying float vT; varying float vS;
 uniform vec3 uCol; uniform float uI;
 void main() {
   float at = abs(vT);
-  float a = pow(1.0 - at, 1.8) * exp(-vS * vS * 3.5) * smoothstep(0.0, 0.04, at + 0.01);
+  float a = pow(1.0 - at, 1.8) * exp(-vS * vS * 2.5) * smoothstep(0.0, 0.04, at + 0.01);
   gl_FragColor = vec4(mix(uCol, vec3(1.0), exp(-vS * vS * 20.0) * (1.0 - at)) * a * uI, 1.0);
 }`;
 
@@ -525,7 +525,7 @@ export function create({ renderer, quality = 'high', palette }) {
   const pGlow = new THREE.Sprite(spriteMat(0x7fb8ff, 0.5));
   pGlow.scale.setScalar(260);
   for (const s of [pCore, pGlow]) { s.position.copy(pulsarPos); s.renderOrder = -90; group.add(s); }
-  const bU = { uCenter: { value: pulsarPos.clone() }, uAxis: { value: new THREE.Vector3(0, 1, 0) }, uLen: { value: 760 }, uW: { value: 70 }, uCol: { value: new THREE.Color(0.4, 0.7, 1) }, uI: { value: 0.8 } };
+  const bU = { uCenter: { value: pulsarPos.clone() }, uAxis: { value: new THREE.Vector3(0, 1, 0) }, uLen: { value: 680 }, uW: { value: 130 }, uCol: { value: new THREE.Color(0.4, 0.7, 1) }, uI: { value: 0.8 } };
   const beams = new THREE.Mesh(stripGeometry([-1, 0, 1]), new THREE.ShaderMaterial({ vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG, uniforms: bU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   beams.frustumCulled = false;
   beams.renderOrder = -89;
@@ -579,7 +579,7 @@ export function create({ renderer, quality = 'high', palette }) {
   const bigU = rockU(0x2e2834, 0xb05848, 0, 80, 420);
   bigU.uLen.value = 480; bigU.uZNear.value = 60;
   const bigRocks = instanced(rockGeometry(low ? 2 : 3, 0.3, 2, true), rockMat(bigU), nBig,
-    streamAttrs(nBig, 37, { off0: 28, offW: 60, offPow: 1.0, y0: 4, yW: 60, yGrow: 0, len: 480, spin: 0.25, s0: 2.5, sW: 4, sPow: 1.5, v0: 0.25, vW: 0.2 }));
+    streamAttrs(nBig, 37, { off0: 40, offW: 60, offPow: 1.0, y0: 4, yW: 60, yGrow: 0, len: 480, spin: 0.25, s0: 2.5, sW: 4, sPow: 1.5, v0: 0.25, vW: 0.2 }));
   group.add(bigRocks);
 
   // ---- star lanes -------------------------------------------------------------------------------------------------
@@ -687,7 +687,7 @@ export function create({ renderer, quality = 'high', palette }) {
     bU.uAxis.value.copy(spin).multiplyScalar(Math.cos(MAG)).addScaledVector(tmpA, Math.sin(MAG)).normalize();
     const throb = 0.5 + 0.5 * st.bass + 0.35 * pulse;
     bU.uI.value = (0.9 + 0.6 * throb + 0.9 * st.drop) * (1 - 0.6 * st.cold);
-    pGlow.scale.setScalar(200 + 110 * throb + 120 * st.drop);
+    pGlow.scale.setScalar(260 + 120 * throb + 140 * st.drop);
     pGlow.material.opacity = (0.32 + 0.3 * throb + 0.2 * st.drop) * (1 - 0.5 * st.cold);
     pCore.scale.setScalar(34 + 10 * throb);
 

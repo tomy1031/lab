@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAVEFORGE — weapons (dev)</title>
+<script type="importmap">{ "imports": { "three": "../js/vendor/three.module.min.js" } }</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #cfe; font: 12px/1.4 monospace; }
+  canvas { display: block; }
+  #info { position: fixed; left: 8px; bottom: 8px; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; white-space: pre; pointer-events: none; }
+  .lab { position: fixed; color: #9ab; font: 12px system-ui, sans-serif; transform: translateX(-50%); pointer-events: none; letter-spacing: .08em; }
+</style>
+</head>
+<body>
+<div id="info"></div>
+<script type="module">
+// dev/weapons.html — the weapon views with a fake rig, fake kinematics and a fake session.
+//
+//   ?mode=gallery            every weapon large, 3/4 view, left (warm) and right (cool) copies   (default)
+//   ?mode=gallery&w=blade    one weapon, larger
+//   ?mode=motion             first-person from (0, 1.6, 0): both weapons swinging (trails, events fire by themselves)
+//   &loadout=blade,shield | <preset id>   (motion; default dual blades)
+//   &t=1.3                   frozen time: simulate up to t at 90 Hz, render once
+//   &ev=hit|guard|shot|bad|collect   fire that event 40 ms before t (with t) / every second (without)
+//   &palette=ember  &quality=high|low  &tilt=0  &auto=0 (no automatic events in motion mode)
+// window.__ready once the first frame is drawn; window.__stats = { calls, tris } of the weapons alone (motion).
+import * as THREE from 'three';
+import { WeaponViews } from '../js/game/view/weapons.js';
+import { WEAPONS, LOADOUT_PRESETS, normalizeLoadout } from '../js/core/weapons.js';
+import { PALETTES } from '../js/core/constants.js';
+import { Emitter } from '../js/core/events.js';
+
+const Q = new URLSearchParams(location.search);
+const mode = Q.get('mode') || 'gallery';
+const palette = PALETTES[Q.get('palette')] || PALETTES.ember;
+const quality = Q.get('quality') === 'low' ? 'low' : 'high';
+const tilt = Number(Q.get('tilt') || 0);
+const frozen = Q.has('t') ? Number(Q.get('t')) : null;
+const ev = Q.get('ev');
+const auto = Q.get('auto') !== '0';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+{
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#141a2a'); gr.addColorStop(0.55, '#0a0c14'); gr.addColorStop(1, '#040406');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+}
+const camera = new THREE.PerspectiveCamera(mode === 'motion' ? 80 : 32, innerWidth / innerHeight, 0.05, 200);
+const extras = [];
+
+// ---- fakes ------------------------------------------------------------------------------------------------------
+function makeRig(parent) {
+  const hands = [0, 1].map((i) => {
+    const grip = new THREE.Object3D(), aim = new THREE.Object3D();
+    parent.add(grip, aim);
+    return { index: i, grip, aim, connected: true };
+  });
+  return { hands };
+}
+
+const _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
+const AIM_FROM_GRIP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -50 * Math.PI / 180);
+const GRIP_FROM_AIM = AIM_FROM_GRIP.clone().invert();
+/** Pose a grip: rod direction D (grip −Z), forearm F (≈ grip +Y). mirror = left hand. The aim follows. */
+function poseGrip(hand, pos, D, F, mirror) {
+  const s = mirror ? -1 : 1;
+  hand.grip.position.set(pos[0] * s, pos[1], pos[2]);
+  _z.set(-D[0] * s, -D[1], -D[2]).normalize();
+  _y.set(F[0] * s, F[1], F[2]); _y.addScaledVector(_z, -_y.dot(_z)).normalize();
+  _x.crossVectors(_y, _z);
+  hand.grip.quaternion.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
+  hand.aim.position.copy(hand.grip.position).add(_x.set(0, 0.01, -0.05).applyQuaternion(hand.grip.quaternion));
+  hand.aim.quaternion.copy(hand.grip.quaternion).multiply(AIM_FROM_GRIP);
+}
+/** Pose by the aim instead (blaster): aim at direction A from pos. */
+function poseAim(hand, pos, A, mirror) {
+  const s = mirror ? -1 : 1;
+  hand.aim.position.set(pos[0] * s, pos[1], pos[2]);
+  _z.set(pos[0] * s + A[0] * s, pos[1] + A[1], pos[2] + A[2]);
+  _m.lookAt(hand.aim.position, _z, _y.set(0, 1, 0));
+  hand.aim.quaternion.setFromRotationMatrix(_m);
+  hand.grip.quaternion.copy(hand.aim.quaternion).multiply(GRIP_FROM_AIM);
+  hand.grip.position.copy(hand.aim.position).add(_x.set(0, -0.01, 0.05).applyQuaternion(hand.grip.quaternion));
+}
+
+/** The WeaponKinematics interface, computed with the same geometry maths as js/game/kinematics.js should use. */
+class FakeKinematics {
+  constructor(rig) {
+    this.rig = rig;
+    const st = () => ({ weapon: 'blade', kind: 'slash', active: true, base: new THREE.Vector3(), tip: new THREE.Vector3(), prevBase: new THREE.Vector3(), prevTip: new THREE.Vector3(), velocity: new THREE.Vector3(), speed: 0, radius: 0, normal: new THREE.Vector3(), rayOrigin: new THREE.Vector3(), rayDir: new THREE.Vector3(), trigger: false, _n: 0 });
+    this.hands = [st(), st()];
+    this.staff = { active: false, center: new THREE.Vector3(), axis: new THREE.Vector3(1, 0, 0) };
+    this.tilt = 0;
+  }
+  setLoadout(l) { for (let h = 0; h < 2; h++) { const w = h ? l.right : l.left; this.hands[h].weapon = w; this.hands[h].kind = WEAPONS[w].kind; this.hands[h]._n = 0; } }
+  update(dt) {
+    const th = this.tilt * Math.PI / 180, d = new THREE.Vector3(0, -Math.sin(th), -Math.cos(th));
+    const staff = this.hands[0].weapon === 'staff';
+    for (let h = 0; h < 2; h++) {
+      const s = this.hands[h], { grip, aim } = this.rig.hands[h], w = s.weapon, g = WEAPONS[w].geom;
+      grip.updateWorldMatrix(true, false); aim.updateWorldMatrix(true, false);
+      s.prevBase.copy(s.base); s.prevTip.copy(s.tip);
+      if (w === 'blade') { s.base.copy(d).multiplyScalar(g.start); grip.localToWorld(s.base); s.tip.copy(d).multiplyScalar(g.start + g.length); grip.localToWorld(s.tip); s.radius = g.radius; }
+      else if (w === 'hammer') { s.base.set(0, 0, 0); grip.localToWorld(s.base); s.tip.copy(d).multiplyScalar(g.headCenter); grip.localToWorld(s.tip); s.radius = g.headRadius; }
+      else if (w === 'gauntlet') { s.tip.fromArray(g.center); grip.localToWorld(s.tip); s.base.copy(s.tip); s.radius = g.radius; }
+      else if (w === 'shield') { s.tip.fromArray(g.center); grip.localToWorld(s.tip); s.base.copy(s.tip); s.normal.fromArray(g.normal).transformDirection(grip.matrixWorld); s.radius = g.radius; }
+      else if (w === 'blaster') { s.tip.fromArray(g.muzzle); aim.localToWorld(s.tip); s.base.copy(s.tip); s.rayOrigin.copy(s.tip); s.rayDir.set(0, 0, -1).transformDirection(aim.matrixWorld); }
+    }
+    if (staff) {
+      const g = WEAPONS.staff.geom, L = new THREE.Vector3(), R = new THREE.Vector3();
+      this.rig.hands[0].grip.getWorldPosition(L); this.rig.hands[1].grip.getWorldPosition(R);
+      this.staff.active = true;
+      this.staff.center.addVectors(L, R).multiplyScalar(0.5);
+      if (L.distanceTo(R) < g.minHands) this.staff.axis.set(0, 0, -1).transformDirection(this.rig.hands[1].grip.matrixWorld);
+      else this.staff.axis.subVectors(R, L).normalize();
+      for (let h = 0; h < 2; h++) {
+        const s = this.hands[h], sg = h ? 1 : -1;
+        s.base.copy(this.staff.center).addScaledVector(this.staff.axis, sg * g.handle);
+        s.tip.copy(this.staff.center).addScaledVector(this.staff.axis, sg * g.halfLength);
+        s.radius = g.radius;
+      }
+    } else this.staff.active = false;
+    for (const s of this.hands) {
+      if (s._n++ === 0 || dt <= 0) { s.prevBase.copy(s.base); s.prevTip.copy(s.tip); s.velocity.set(0, 0, 0); }
+      else s.velocity.lerp(_x.subVectors(s.tip, s.prevTip).divideScalar(dt), 0.6);
+      s.speed = s.velocity.length();
+    }
+  }
+}
+
+// ---- motion -------------------------------------------------------------------------------------------------------
+const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+/** Animate the right-hand pose of weapon w at time t (mirror for the left; phase shifts it). */
+function animate(hand, w, t, mirror) {
+  const ph = mirror ? 0.5 : 0;
+  if (w === 'blade') {
+    const a = (t * 2.3 + ph * Math.PI * 2);
+    const x = Math.sin(a), y = Math.sin(2 * a) * 0.55;
+    poseGrip(hand, [0.24 + 0.12 * x, 1.12 + 0.1 * y, -0.32], [0.95 * x, 0.35 + y, -0.6], [0.15, -0.5, 0.85], mirror);
+  } else if (w === 'hammer') {
+    const p = (t * 0.85 + ph) % 1;
+    const phi = p < 0.62 ? -0.5 + 2.4 * ease(p / 0.62) : 1.9 - 2.4 * Math.min(1, Math.pow((p - 0.62) / 0.14, 1.6));
+    poseGrip(hand, [0.27, 1.02 + 0.15 * Math.sin(phi), -0.32 - 0.1 * Math.cos(phi)], [0.12, Math.sin(phi), -Math.cos(phi)], [0, -Math.cos(phi), -Math.sin(phi)], mirror);
+  } else if (w === 'gauntlet') {
+    const p = (t * 1.25 + ph) % 1;
+    const e = p < 0.16 ? ease(p / 0.16) : 1 - ease((p - 0.16) / 0.5);
+    poseGrip(hand, [0.2 - 0.08 * e, 1.3 + 0.03 * e, -0.15 - 0.42 * e], [0.05, 1, 0.1], [0, 0, 1], mirror);
+  } else if (w === 'shield') {
+    poseGrip(hand, [0.12 + 0.06 * Math.sin(t * 1.3 + ph * 6), 1.3 + 0.05 * Math.sin(t * 0.9), -0.38], [0.3, 1, 0.08], [0.05, -0.1, 1], mirror);
+  } else if (w === 'blaster') {
+    poseAim(hand, [0.2, 1.22, -0.3], [0.08 + 0.12 * Math.sin(t * 0.8 + ph * 4), 0.06 + 0.06 * Math.cos(t * 1.1), -1], mirror);
+  }
+}
+function animateStaff(rig, t) {
+  const a = t * 5.2;
+  const C = [0.02 * Math.sin(t), 1.2 + 0.03 * Math.sin(t * 2), -0.38];
+  const ax = new THREE.Vector3(Math.cos(a), Math.sin(a), 0.18 * Math.sin(t * 1.3)).normalize();
+  const D = [ax.x, ax.y, ax.z];
+  poseGrip(rig.hands[1], [C[0] + ax.x * 0.13, C[1] + ax.y * 0.13, C[2] + ax.z * 0.13], D, [0, 0, 1], false);
+  poseGrip(rig.hands[0], [C[0] - ax.x * 0.13, C[1] - ax.y * 0.13, C[2] - ax.z * 0.13], D, [0, 0, 1], false);
+}
+
+function parseLoadout(s) {
+  const p = LOADOUT_PRESETS.find((q) => q.id === s);
+  if (p) return normalizeLoadout(p);
+  if (s && s.includes(',')) { const [left, right] = s.split(','); return normalizeLoadout({ left, right }); }
+  if (s && WEAPONS[s]) return normalizeLoadout({ left: s, right: s });
+  return normalizeLoadout({ left: 'blade', right: 'blade' });
+}
+
+const info = document.getElementById('info');
+const stepAll = [];   // (dt, t) → void
+let measure = null;
+
+if (mode === 'motion') {
+  const loadout = parseLoadout(Q.get('loadout'));
+  camera.position.set(0, 1.6, 0);
+  camera.lookAt(0, 1.15, -1.2);
+  const player = new THREE.Group(); scene.add(player);
+  const rig = makeRig(player);
+  const views = new WeaponViews({ rig, palette, quality });
+  views.setTilt(tilt);
+  views.setLoadout(loadout);
+  scene.add(views.group);
+  const kin = new FakeKinematics(rig); kin.tilt = tilt; kin.setLoadout(loadout);
+  const session = new Emitter();
+  views.bind(session);
+  // a dim floor ring for orientation
+  const floor = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.3, 64), new THREE.MeshBasicMaterial({ color: 0x1a2230 }));
+  floor.rotation.x = -Math.PI / 2; scene.add(floor); extras.push(floor);
+  const fire = (type, h) => {
+    const s = kin.hands[h], w = s.weapon;
+    if (type === 'shot' || (type === 'hit' && w === 'blaster')) {
+      const end = s.rayOrigin.clone().addScaledVector(s.rayDir, 9.5);
+      session.emit('shot', { hand: h, origin: s.rayOrigin.clone(), dir: s.rayDir.clone(), end, entity: type === 'hit' || Math.random() < 2 ? { id: 1 } : null });
+      return;
+    }
+    const kind = WEAPONS[w].kind;
+    const point = (w === 'blade' || w === 'staff') ? s.base.clone().lerp(s.tip, 0.7) : s.tip.clone();
+    if (w === 'shield') point.add(new THREE.Vector3(0.08, 0.06, 0).applyQuaternion(rig.hands[h].grip.getWorldQuaternion(new THREE.Quaternion())));
+    if (type === 'bad') session.emit('bad', { entity: { kind }, hand: h, reason: 'direction', point, velocity: s.velocity.clone() });
+    else if (type === 'collect') session.emit('collect', { entity: { kind }, hand: h, point, points: 10 });
+    else session.emit('hit', { entity: { kind }, hand: h, judgement: 'perfect', quality: 1, timingError: 0, points: 100, point, velocity: s.velocity.clone(), speed: s.speed, combo: 1, multiplier: 1 });
+  };
+  let lastEv = 0;
+  const step = (dt, t) => {
+    if (loadout.left === 'staff') animateStaff(rig, t);
+    else { animate(rig.hands[0], loadout.left, t, true); animate(rig.hands[1], loadout.right, t, false); }
+    kin.update(dt);
+    if (frozen !== null) { if (ev && t < frozen - 0.04 && t + dt >= frozen - 0.04) { fire(ev === 'guard' ? 'hit' : ev, 1); fire(ev === 'guard' ? 'hit' : ev, 0); } }
+    else if (auto && t - lastEv > 0.7) {
+      lastEv = t;
+      const h = Math.floor(t / 0.7) % 2;
+      fire(ev || (loadout.left === 'blaster' || loadout.right === 'blaster' ? 'shot' : 'hit'), h);
+    }
+    views.update(dt, kin);
+  };
+  stepAll.push(step);
+  measure = () => {
+    for (const e of extras) e.visible = false;
+    const bg = scene.background; scene.background = null;
+    renderer.render(scene, camera);
+    const r = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, loadout: `${loadout.left}+${loadout.right}` };
+    for (const e of extras) e.visible = true;
+    scene.background = bg;
+    window.__stats = r;
+    info.textContent = `${r.loadout}  weapons: ${r.calls} calls · ${r.tris} tris  (${quality})`;
+  };
+  window.__views = views; window.__session = session; window.__kin = kin;
+} else {
+  // gallery: one cell per weapon, left and right copies
+  const only = Q.get('w');
+  const ids = only && WEAPONS[only] ? [only] : ['blade', 'hammer', 'gauntlet', 'shield', 'blaster', 'staff'];
+  const S = { blade: 1.0, hammer: 1.5, gauntlet: 3.6, shield: 1.9, blaster: 4.2, staff: 0.62 };
+  const cols = ids.length === 1 ? 1 : 3;
+  const cw = 2.95, ch = 2.45;
+  camera.position.set(0, 0, ids.length === 1 ? 4.2 : 8.6);
+  camera.lookAt(0, 0, 0);
+  ids.forEach((id, i) => {
+    const cx = ids.length === 1 ? 0 : ((i % cols) - 1) * cw;
+    const cy = ids.length === 1 ? 0 : (i < 3 ? 0.62 : -1.52) * ch / 2 + 0.05;
+    const root = new THREE.Group(); scene.add(root);
+    const rig = makeRig(root);
+    const views = new WeaponViews({ rig, palette, quality });
+    views.setTilt(tilt);
+    views.setLoadout({ left: id, right: id });
+    root.add(views.group);
+    const kin = new FakeKinematics(rig); kin.setLoadout({ left: id, right: id }); kin.tilt = tilt;
+    const sc = ids.length === 1 ? ({ staff: 1.45, gauntlet: 4.2 }[id] || S[id] * 1.25) : S[id];
+    for (const h of rig.hands) { h.grip.scale.setScalar(sc); h.aim.scale.setScalar(sc); }
+    const mir = (h) => h === 0;
+    const pose = (t) => {
+      for (let h = 0; h < 2; h++) {
+        const hand = rig.hands[h], m = mir(h) ? -1 : 1;
+        const off = [cx + m * 0.42 * (id === 'shield' ? 1.5 : 1), cy, 0];
+        if (id === 'blade' || id === 'hammer') {
+          const base = id === 'blade' ? -0.55 : -0.45;
+          poseGrip(hand, [m * 0.0 + 0, 0, 0], [0.16, 1, 0.1], [0.95, -0.05, 0.6], mir(h));
+          hand.grip.position.set(off[0] - m * 0.12, cy + base, 0);
+        } else if (id === 'gauntlet') {
+          poseGrip(hand, [0, 0, 0], [0.2, 1, 0.3], [-0.45, -0.3, -1], mir(h));
+          hand.grip.position.set(off[0], cy - 0.05, 0);
+        } else if (id === 'shield') {
+          poseGrip(hand, [0, 0, 0], [0.15, 1, 0.25], [-0.6, -0.1, -1], mir(h));
+          hand.grip.position.set(off[0] - m * 0.35, cy + 0.2, 0);
+        } else if (id === 'blaster') {
+          poseAim(hand, [0, 0, 0], [1, 0.12, 0.75], mir(h));
+          hand.aim.position.set(off[0] + m * 0.35, cy - 0.05, 0);
+          hand.grip.position.copy(hand.aim.position);
+        }
+      }
+      if (id === 'staff') {
+        const ax = new THREE.Vector3(1, 0.5, 0.5).normalize();
+        for (let h = 0; h < 2; h++) poseGrip(rig.hands[h], [cx + (h ? 1 : -1) * ax.x * 0.13, cy + (h ? 1 : -1) * ax.y * 0.13, (h ? 1 : -1) * ax.z * 0.13], [ax.x, ax.y, ax.z], [-0.5, 0.75, 0.25], false);
+      }
+    };
+    stepAll.push((dt, t) => { pose(t); kin.update(dt); views.update(dt, kin); if (id === 'staff') views._staff.scale.setScalar(sc); });
+    const lab = document.createElement('div'); lab.className = 'lab';
+    lab.textContent = `${WEAPONS[id].name}  ${WEAPONS[id].en}`;
+    const v = new THREE.Vector3(cx, cy - ch * 0.42, 0).project(camera);
+    lab.style.left = `${(v.x * 0.5 + 0.5) * 100}%`; lab.style.top = `${(-v.y * 0.5 + 0.5) * 100}%`;
+    document.body.appendChild(lab);
+    window.__views = views;
+  });
+  info.textContent = `gallery · ${Object.keys(PALETTES).find((k) => PALETTES[k] === palette)} · tilt ${tilt}`;
+}
+
+// ---- run ---------------------------------------------------------------------------------------------------------
+function frame(dt, t) { for (const s of stepAll) s(dt, t); }
+if (frozen !== null) {
+  const DT = 1 / 90;
+  let t = Math.max(0, frozen - 1.2);
+  frame(0, t);
+  while (t < frozen - 1e-9) { const dt = Math.min(DT, frozen - t); t += dt; frame(dt, t); }
+  if (measure) measure();
+  renderer.render(scene, camera);
+  window.__ready = true;
+} else {
+  let last = performance.now(), t = 0, n = 0;
+  renderer.setAnimationLoop(() => {
+    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+    frame(dt, t);
+    if (measure && n % 60 === 0) measure();
+    renderer.render(scene, camera);
+    if (++n === 2) window.__ready = true;
+  });
+}
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>

@@ -46,8 +46,7 @@ function interp(a, x) {
 
 /** Comb score of a beat period L (frames) on an autocorrelation. */
 function combScore(ac, L) {
-  return interp(ac, L) + 0.5 * interp(ac, 2 * L) + 0.25 * interp(ac, 3 * L) + 0.25 * interp(ac, 4 * L) -
-    0.35 * Math.max(0, interp(ac, L / 2)) * 0 + 0.0;
+  return interp(ac, L) + 0.5 * interp(ac, 2 * L) + 0.25 * interp(ac, 3 * L) + 0.25 * interp(ac, 4 * L);
 }
 
 const prior = (bpm) => Math.exp(-0.5 * Math.pow(Math.log2(bpm / 120) / 0.9, 2));
@@ -56,7 +55,7 @@ const prior = (bpm) => Math.exp(-0.5 * Math.pow(Math.log2(bpm / 120) / 0.9, 2));
  * Estimate the global and local tempo.
  * @returns {{bpm:number, conf:number, period:Float32Array, ok:boolean}} period = frames per beat, per frame
  */
-export function estimateTempo(odf, fr) {
+export function estimateTempo(odf, fr, forceBpm = 0) {
   const n = odf.length;
   const win = Math.min(n, Math.round(8 * fr)), hopW = Math.round(2 * fr);
   const maxLag = Math.min(Math.round(fr * 60 / 30 * 2), win - 1);   // up to 2 beats at 30 BPM (≈ 4 s) bounded by the window
@@ -87,6 +86,12 @@ export function estimateTempo(odf, fr) {
   // octave preference: 70–180
   if (bestBpm < 70 && scoreAt(bestBpm * 2) > 0.4 * scoreAt(bestBpm)) bestBpm *= 2;
   if (bestBpm > 180 && scoreAt(bestBpm / 2) > 0.4 * scoreAt(bestBpm)) bestBpm /= 2;
+  // the double tempo wins when (nearly) every half beat carries the pulse too (174 vs 87, half-time grooves)
+  if (bestBpm * 2 <= 182 && !forceBpm) {
+    const Lb = (60 * fr) / bestBpm;
+    if (interp(g, Lb / 2) >= 0.75 * interp(g, Lb)) bestBpm *= 2;
+  }
+  if (forceBpm) bestBpm = forceBpm;
   // refine the global peak
   let L0 = (60 * fr) / bestBpm;
   {
@@ -288,4 +293,29 @@ export function downbeatsOf(beats, onsets, sp) {
   const downbeats = [];
   for (let k = phase; k < nb; k += meter) downbeats.push(k);
   return { meter, downbeats, phase };
+}
+
+/**
+ * Octave check from the snares: a backbeat sits on every second beat. Snares mostly on half beats → the tempo is
+ * twice as fast; snares only on every fourth beat → half as fast (when that stays ≥ 70 BPM).
+ * @returns {number} factor 2, 0.5 or 1
+ */
+export function snareOctave(beats, onsets, bpm) {
+  const sn = onsets.filter((o) => o.type === 'snare' && o.strength > 0.4);
+  if (sn.length < 8 || beats.length < 8) return 1;
+  let on = 0, off = 0, k = 0;
+  const idx = [];
+  for (const o of sn) {
+    while (k + 2 < beats.length && beats[k + 1] <= o.t) k++;
+    const p = (o.t - beats[k]) / (beats[k + 1] - beats[k]);
+    if (p < 0.12 || p > 0.88) { on++; idx.push(p > 0.5 ? k + 1 : k); }
+    else if (Math.abs(p - 0.5) < 0.12) off++;
+  }
+  if (off > 0.6 * sn.length && bpm * 2 <= 200) return 2;
+  if (on > 0.6 * sn.length && bpm / 2 >= 70) {
+    let g4 = 0, g2 = 0;
+    for (let i = 1; i < idx.length; i++) { const g = idx[i] - idx[i - 1]; if (g % 4 === 0) g4++; else if (g % 2 === 0) g2++; }
+    if (g4 > 0.75 * (idx.length - 1) && g2 === 0) return 0.5;
+  }
+  return 1;
 }

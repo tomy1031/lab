@@ -85,7 +85,7 @@ export class Trail {
         P[i * 6 + 3 + c] = c0 * this._b[k0 * 3 + c] + c1 * this._b[k1 * 3 + c] + c2 * this._b[k2 * 3 + c] + c3 * this._b[k3 * 3 + c];
       }
       const s = this._s[k1] + (this._s[k2] - this._s[k1]) * f;
-      const v = s * Math.pow(Math.max(0, fade), 1.4);
+      const v = s * Math.pow(Math.max(0, fade), 2.0);
       I[i * 2] = v; I[i * 2 + 1] = v;
       if (v > peak) peak = v;
     }

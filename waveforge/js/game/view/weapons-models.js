@@ -75,9 +75,9 @@ export function buildBlade(g = WEAPONS.blade.geom) {
       [-t * 0.13, topY + yo, z, 0.75 * emS],
       [-t / 2, topY + yo, z, 0],
       [-t * 0.48, mid + w * 0.2 + yo, z, 0],
-      [-t * 0.4, mid - w * 0.04 + yo, z, 0.38 * emS],
+      [-t * 0.4, mid - w * 0.04 + yo, z, 0.22 * emS],
       [0, botY + yo, z, 1],
-      [t * 0.4, mid - w * 0.04 + yo, z, 0.38 * emS],
+      [t * 0.4, mid - w * 0.04 + yo, z, 0.22 * emS],
       [t * 0.48, mid + w * 0.2 + yo, z, 0],
     ]);
   }
@@ -114,10 +114,10 @@ export function buildHammer(g = WEAPONS.hammer.geom) {
   k.pop();
   // the head: an octagonal drum along grip Y (local Z after rotateX(π/2) = grip −Y)
   k.push().translate(0, 0, zc).rotateX(PI / 2);
-  const face = (kk) => kk.light(1, 0.55, 1);
+  const face = (kk) => kk.light(0.85, 0.3, 1);
   const metalA = (kk) => kk.metal(GUNMETAL, 0.9);
   const metalB = (kk) => kk.metal(DARKSTEEL, 0.7);
-  const core = (kk) => kk.light(1, 0.85, 1);
+  const core = (kk) => kk.light(1, 0.55, 1);
   const prof = [
     [-hl - 0.002, 0.044, metalA], [-hl, 0.064, metalA], [-hl + 0.008, 0.08], [-hl + 0.02, 0.098], [-hl + 0.045, 0.098, metalB],
     [-hl + 0.052, 0.084], [-0.034, 0.084, metalA], [-0.028, 0.072, core], [0.028, 0.072, metalA], [0.034, 0.084, metalB],
@@ -263,7 +263,7 @@ export function buildBlaster(g = WEAPONS.blaster.geom) {
   // shroud over the barrel
   k.metal(DARKSTEEL, 0.75).box(mx, my + 0.006, -0.11, 0.034, 0.036, 0.06, 0.009, { lit: 0.002 });
   // chamber: a hexagonal glowing cell through the body, showing on both sides
-  k.push().translate(mx, my + 0.014, 0.022).rotateY(PI / 2).light(1, 0.9, 1);
+  k.push().translate(mx, my + 0.014, 0.022).rotateY(PI / 2).metal(OBSIDIAN, 0.9).light(0.9, 0.35, 1);
   k.slab(ngon(6, 0.016, PI / 6), -0.025, 0.025, 0.003);
   k.pop();
   // energy cell under the barrel

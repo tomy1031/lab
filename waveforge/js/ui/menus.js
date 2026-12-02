@@ -16,9 +16,9 @@ const HAND_COL = [THEME.amber, THEME.cyan];
 const HAND_JP = ['左手', '右手'];
 const PANEL_Y = 1.45;
 const EYE_Y = 1.6;
-const SIDE_YAW = 35;
-const SIDE_DIST = 2.45;
-const CENTER_DIST = 2.3;
+const SIDE_YAW = 35.5;
+const SIDE_DIST = 2.3;
+const CENTER_DIST = 2.2;
 const PICKS = [...ONE_HANDED, 'staff'];
 const COUNT_ROWS = [
   ['perfect', 'PERFECT', '#9dffd8'], ['great', 'GREAT', '#6fdcff'], ['good', 'GOOD', '#ffd28a'],
@@ -265,7 +265,7 @@ export class Menus extends Emitter {
       drawLabel(ctx, jp, en, x + 12, y + 52, { size: 30, enSize: 24, color: THEME.dim });
       drawText(ctx, `${n}`, x + w - 12, y + 52, { size: 28, color: THEME.faint, align: 'right' });
     } });
-    const row = (s) => ({ key: s.id, h: 120, song: s, disabled: s.status !== 'ready', onClick: (key) => this._select(key), draw: (ctx, x, y, w, h, it) => this._drawRow(ctx, x, y, w, h, it.song) });
+    const row = (s) => ({ key: s.id, h: 126, song: s, disabled: s.status !== 'ready', onClick: (key) => this._select(key), draw: (ctx, x, y, w, h, it) => this._drawRow(ctx, x, y, w, h, it.song) });
     if (builtin.length) {
       items.push(header('付属曲', 'BUILT-IN', builtin.length));
       for (const s of builtin) items.push(row(s));
@@ -295,13 +295,13 @@ export class Menus extends Emitter {
     else { ctx.fillStyle = THEME.line; ctx.fillRect(x + 24, y + h - 2, w - 48, 2); }
     drawGem(ctx, x + 60, cy, 36, s.hue || 0, { glow: sel, sat: ready ? 88 : 22 });
     const tx = x + 116, rightW = 250;
-    drawText(ctx, s.title || '（無題）', tx, y + 54, { size: 36, weight: 700, color: ready ? THEME.text : THEME.dim, maxW: w - 116 - rightW });
+    drawText(ctx, s.title || '（無題）', tx, y + 56, { size: 40, weight: 700, color: ready ? THEME.text : THEME.dim, maxW: w - 116 - rightW });
     if (s.status === 'error') {
-      drawIcon(ctx, 'warn', tx + 14, y + 85, 28, THEME.danger);
-      drawText(ctx, s.error || '読みこめませんでした', tx + 40, y + 96, { size: 28, color: THEME.danger, maxW: w - 116 - 50 - 20 });
+      drawIcon(ctx, 'warn', tx + 14, y + 91, 28, THEME.danger);
+      drawText(ctx, s.error || '読みこめませんでした', tx + 40, y + 102, { size: 30, color: THEME.danger, maxW: w - 116 - 50 - 20 });
       return;
     }
-    drawText(ctx, s.artist || '—', tx, y + 96, { size: 28, color: THEME.dim, maxW: w - 116 - rightW });
+    drawText(ctx, s.artist || '—', tx, y + 102, { size: 30, color: THEME.dim, maxW: w - 116 - rightW });
     const rx = x + w - 20;
     if (s.status === 'analyzing') {
       drawText(ctx, '解析中…', rx, cy + 11, { size: 30, weight: 700, color: THEME.amber, align: 'right' });
@@ -311,8 +311,8 @@ export class Menus extends Emitter {
     const best = s.best && s.best[this.settings.get('difficulty')];
     drawRank(ctx, best ? best.rank : '', rx - 44, cy, 52, { glow: !!(best && best.fullCombo) });
     if (best && best.fullCombo) drawText(ctx, 'FC', rx - 44, cy + 48, { size: 20, weight: 800, color: THEME.amber, align: 'center', ls: 2 });
-    drawText(ctx, s.bpm > 0 ? `${Math.round(s.bpm)} BPM` : '— BPM', rx - 104, y + 54, { size: 28, color: THEME.dim, align: 'right' });
-    drawText(ctx, fmtTime(s.duration), rx - 104, y + 96, { size: 28, color: THEME.dim, align: 'right' });
+    drawText(ctx, s.bpm > 0 ? `${Math.round(s.bpm)} BPM` : '— BPM', rx - 104, y + 56, { size: 30, color: THEME.dim, align: 'right' });
+    drawText(ctx, fmtTime(s.duration), rx - 104, y + 102, { size: 30, color: THEME.dim, align: 'right' });
   }
 
   _buildList(p, ctx) {
@@ -478,12 +478,12 @@ export class Menus extends Emitter {
     // how-to of the chosen weapons
     const y = 1016;
     card(ctx, X, y, IW, 272, { r: 20, fill: 'rgba(255,179,71,0.05)' });
-    const entries = lo.left === 'staff' ? [['両手', 'staff', THEME.amber]] : [[HAND_JP[0], lo.left, HAND_COL[0]], [HAND_JP[1], lo.right, HAND_COL[1]]];
+    const entries = lo.left === lo.right ? [[lo.left === 'staff' ? '両手' : '両手とも', lo.left, THEME.amber]] : [[HAND_JP[0], lo.left, HAND_COL[0]], [HAND_JP[1], lo.right, HAND_COL[1]]];
     let ty = y + 50;
     for (const [jp, id, col] of entries) {
       const W = WEAPONS[id];
       drawText(ctx, `${jp}・${W.name}`, X + 28, ty, { size: 30, weight: 700, color: col });
-      ty = drawParagraph(ctx, W.how, X + 28, ty + 42, IW - 56, { size: 29, color: THEME.text, lineHeight: 38, maxLines: entries.length > 1 ? 2 : 4 }) + 10;
+      ty = drawParagraph(ctx, W.how, X + 28, ty + 42, IW - 56, { size: 30, color: THEME.text, lineHeight: 40, maxLines: entries.length > 1 ? 2 : 4 }) + 10;
     }
   }
 
@@ -556,7 +556,8 @@ export class Menus extends Emitter {
 
   _showLoading() {
     const d = this.data;
-    const p = this._transientPanel('loading', 1434, 880);
+    const lo0 = this._loadout();
+    const p = this._transientPanel('loading', 1434, lo0.left === lo0.right ? 730 : 880);
     p.setBuild((pp, ctx) => {
       const X = 64, IW = pp.w - 128;
       drawText(ctx, 'NOW LOADING', X, 96, { size: 26, weight: 700, color: THEME.amber, ls: 4 });
@@ -671,6 +672,7 @@ export class Menus extends Emitter {
     const rp = this.kit.addPanel({ width: 520, height: 440, glass: false, name: 'rank' });
     this._transient.push(rp);
     p.mesh.add(rp.mesh);
+    rp.mesh.renderOrder = 51;               // over the results glass (same plane band)
     p.local(X_RANK, 500, rp.mesh.position, 0.004);
     rp.setBuild((pp, ctx) => {
       const col = RANK_COLORS[rank] || THEME.text;

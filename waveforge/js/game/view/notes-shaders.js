@@ -172,7 +172,7 @@ vec3 billboard(vec3 c, vec3 axisWorld, float w, vec2 q) {
   vec3 ax = mat3(modelViewMatrix) * axisWorld;
   float al = length(ax);
   if (al < 1e-5) return c + vec3(q * w, 0.0);
-  vec3 cr = cross(ax, c);
+  vec3 cr = cross(c, ax);   // keeps the quad front-facing
   float cl = length(cr);
   vec3 side = cl > 1e-7 ? cr / cl : vec3(1.0, 0.0, 0.0);
   return c + ax * q.y + side * (w * q.x);
