@@ -8,10 +8,17 @@ import { RealFFT, hannWindow } from './fft.js';
 /** Onset bands in Hz: sub, low, low-mid, mid, high. */
 export const BANDS = [[25, 120], [120, 300], [300, 1500], [1500, 5000], [5000, 10000]];
 export const NBANDS = BANDS.length;
+/** Finer bands for drum typing only (onsets.js): sub, kick body, snare body, low-mid, clap, presence, hat low, air
+ *  (energy and log flux per frame). */
+export const FBANDS = [[30, 90], [90, 180], [180, 400], [400, 900], [900, 1800], [1800, 3600], [3600, 7000], [7000, 11000]];
+export const NFB = FBANDS.length;
 /** Pitch salience grid: MIDI SAL_LO..SAL_HI in steps of 1/SAL_RES semitone. */
 export const SAL_LO = 40, SAL_HI = 88, SAL_RES = 5;
 /** Number of pitch candidates kept per melody frame. */
 export const NCAND = 4;
+/** Lead-range prior: candidates below MIDI PC lose PH of their salience per octave; side / mid ratio at which a bin
+ *  stops counting for the lead (wide synth leads are common, so only clearly side-only content is dropped). */
+const PC = 64, PH = 0.5, SIDE = 0.3;
 
 /**
  * Run the STFT pass.
@@ -41,7 +48,14 @@ export function spectralPass(mid, side, sr, gain, progress) {
   for (let b = 0; b < NBANDS; b++) {
     bandE.push(new Float32Array(nFrames)); flux.push(new Float32Array(nFrames)); fluxSq.push(new Float32Array(nFrames));
   }
+  const fLo = [], fHi = [];
+  for (let b = 0; b < NFB; b++) { const lo = Math.max(1, binOf(FBANDS[b][0])); fLo.push(lo); fHi.push(Math.max(lo, Math.min(half - 1, binOf(FBANDS[b][1]) - 1))); }
+  // fine-band energy and log flux
+  const fE = [], fFlux = [];
+  for (let b = 0; b < NFB; b++) { fE.push(new Float32Array(nFrames)); fFlux.push(new Float32Array(nFrames)); }
   const rms = new Float32Array(nFrames);
+  const dpos = new Float64Array(nb);
+  const dLo = Math.min(bandLo[0], fLo[0]), dHi = Math.max(bandHi[NBANDS - 1], fHi[NFB - 1]);
   // melody / chroma frames (every second frame)
   const nM = Math.ceil(nFrames / 2);
   const cand = new Float32Array(nM * NCAND * 2);       // [midi, salience] × NCAND
@@ -81,16 +95,23 @@ export function spectralPass(mid, side, sr, gain, progress) {
       bandE[b][i] = s;
     }
     if (i >= 2) {
+      // positive log difference per bin against the max of its neighbours two frames back (shared by both band sets)
+      for (let k = dLo; k <= dHi; k++) {
+        let pm = P[k];
+        if (P[k - 1] > pm) pm = P[k - 1];
+        if (P[k + 1] > pm) pm = P[k + 1];
+        const d = Y[k] - pm;
+        dpos[k] = d > 0 ? d : 0;
+      }
       for (let b = 0; b < NBANDS; b++) {
         let s = 0, s2 = 0;
-        for (let k = bandLo[b]; k <= bandHi[b]; k++) {
-          let pm = P[k];
-          if (P[k - 1] > pm) pm = P[k - 1];
-          if (P[k + 1] > pm) pm = P[k + 1];
-          const d = Y[k] - pm;
-          if (d > 0) { s += d; s2 += d * d; }
-        }
+        for (let k = bandLo[b]; k <= bandHi[b]; k++) { const d = dpos[k]; s += d; s2 += d * d; }
         flux[b][i] = s; fluxSq[b][i] = s2;
+      }
+      for (let b = 0; b < NFB; b++) {
+        let s = 0, e2 = 0;
+        for (let k = fLo[b]; k <= fHi[b]; k++) { s += dpos[k]; e2 += mag[k] * mag[k]; }
+        fFlux[b][i] = s; fE[b][i] = e2;
       }
     }
     // melody / chroma every second frame
@@ -104,7 +125,7 @@ export function spectralPass(mid, side, sr, gain, progress) {
         fft.magnitudes(buf, magS, scale);
         for (let k = 0; k < nb; k++) {
           const r = magS[k] / (mag[k] + 1e-12);
-          const w = r >= 0.3 ? 0 : 1 - r / 0.3;
+          const w = r >= SIDE ? 0 : 1 - r / SIDE;
           mw[k] = mag[k] * w;
         }
       } else {
@@ -167,7 +188,7 @@ export function spectralPass(mid, side, sr, gain, progress) {
         const den = sal[g - 1] - 2 * v + sal[g + 1];
         const p = den < 0 ? (0.5 * (sal[g - 1] - sal[g + 1])) / den : 0;
         const midi = SAL_LO + (g + p) / SAL_RES;
-        const pr = midi < 50 ? 0.6 + 0.04 * (midi - 40) : 1;
+        const pr = Math.min(midi < 50 ? 0.6 + 0.04 * (midi - 40) : 1, midi < PC ? Math.max(0.4, 1 - (PH * (PC - midi)) / 12) : 1);
         const sv = v * pr;
         // insert into sorted top list
         let slot = -1;
@@ -181,5 +202,5 @@ export function spectralPass(mid, side, sr, gain, progress) {
     if (progress && i - lastP > nFrames / 50) { lastP = i; progress(i / nFrames); }
   }
   const bandBins = bandLo.map((lo, b) => bandHi[b] - lo + 1);
-  return { N, hop, sr, frameRate: sr / hop, nFrames, bandE, flux, fluxSq, bandBins, rms, nM, cand, chroma, mEnergy, harm };
+  return { N, hop, sr, frameRate: sr / hop, nFrames, bandE, flux, fluxSq, bandBins, fE, fFlux, rms, nM, cand, chroma, mEnergy, harm };
 }

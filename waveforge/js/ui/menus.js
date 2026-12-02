@@ -545,7 +545,7 @@ export class Menus extends Emitter {
     }));
     sl({ id: 'eyeHeightCm', y: 730, h: 128, label: '手動の目の高さ', en: 'CM', min: 100, max: 200, step: 1, fmt: (v) => `${Math.round(v)} cm`,
       disabled: () => st.get('heightMode') !== 'manual' });
-    sl({ id: 'bladeTiltDeg', y: 870, h: 128, label: '刃の角度', en: 'BLADE TILT', min: -30, max: 60, step: 5, mark: 0, fmt: (v) => signed(v, '°') });
+    sl({ id: 'bladeTiltDeg', y: 870, h: 128, label: '刃の角度', en: 'BLADE TILT', min: -30, max: 60, step: 5, mark: 20, fmt: (v) => signed(v, '°') });
     sl({ id: 'haptics', y: 1010, h: 128, label: '振動', en: 'VIBRATION', min: 0, max: 1, step: 0.1, fmt: (v) => (v > 0 ? pct(v) : 'オフ') });
     drawText(ctx, '自動：曲の始まりにヘッドセットの高さを測ります', X + 4, 1196, { size: 28, color: THEME.faint, maxW: IW });
   }

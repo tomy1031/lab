@@ -19,6 +19,7 @@ const FAR = new THREE.Vector3(0, 18, -255);           // the drop cascade starts
 const CRACK_Z0 = -138, CRACK_Z1 = -74;                // the crack in the vault (far ahead-above)
 const DEG = Math.PI / 180;
 const f3 = (x) => x.toFixed(4);
+const v3c = (v) => `vec3(${f3(v.x)}, ${f3(v.y)}, ${f3(v.z)})`;
 
 /** Small seeded PRNG (mulberry32) so the cave is the same every time. */
 function rng(seed) {
@@ -280,6 +281,26 @@ void main() {
   lit += mix(vec3(0.0035, 0.0045, 0.009), vec3(0.004, 0.009, 0.012), vault);    // glow-worm light on the vault
   lit += uWarm * uClear * 0.05 * lw;
   vec3 col = rock * lit;
+  // faint rock relief so the cave reads as an enclosed geode: the ellipsoid normal, bumped by a third noise tap
+  // (screen-space derivatives, no extra taps), lit by a dim blue-grey ambient, the crystals below and the crack above
+  vec3 N = -normalize((p - ${v3c(SHELL_C)}) / ${v3c(SHELL_R.clone().multiply(SHELL_R))});
+  float n3 = wfNoise3(p * vec3(0.16, 0.24, 0.16) + 9.1);
+  float h = 0.5 * ridge + 0.3 * n2 + 0.45 * (1.0 - abs(2.0 * n3 - 1.0));   // ridged: crags and ledges, not clouds
+  vec3 dpx = dFdx(p), dpy = dFdy(p);
+  vec3 r1 = cross(dpy, N), r2 = cross(N, dpx);
+  float det = dot(dpx, r1);
+  vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  N = normalize(abs(det) * N - 8.0 * grad);
+  vec3 toCrack = vec3(-15.0, 92.0, -105.0) - p;
+  float dc = length(toCrack);
+  float crackL = max(dot(N, toCrack / dc), 0.0) * exp(-dc / 70.0) * (1.0 + 0.6 * uBands.z);
+  vec3 toLake = vec3(0.0, WATER + 4.0, clamp(p.z, -170.0, -10.0)) - p;
+  float crysL = max(dot(N, normalize(toLake)), 0.0) * lw * (1.0 + 0.9 * uBands.x + 1.5 * caveDrop(p) + uSwell);
+  float relief = 0.35 + 0.65 * max(dot(N, normalize(EYE + vec3(0.0, 40.0, -60.0) - p)), 0.0);
+  vec3 rockC = vec3(0.0032, 0.0042, 0.0068) * relief * (0.55 + 0.6 * h)
+             + vec3(0.008, 0.024, 0.03) * crysL
+             + vec3(0.07, 0.085, 0.11) * crackL;
+  col += rockC * (0.7 + 0.5 * rock);
   // the crack in the vault
   float cx = -15.0 + 6.0 * sin(p.z * 0.06) + (n2 - 0.5) * 6.0 + (n1 - 0.5) * 3.0;
   float zw = smoothstep(${f3(CRACK_Z0)}, ${f3(CRACK_Z0 + 18)}, p.z) * (1.0 - smoothstep(${f3(CRACK_Z1 - 18)}, ${f3(CRACK_Z1)}, p.z));

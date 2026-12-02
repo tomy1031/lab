@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   speedScale: 1.0,         // 0.7..1.4 note approach speed multiplier
   heightMode: 'auto',      // 'auto' = eye height measured from the headset when a song starts | 'manual'
   eyeHeightCm: 160,        // used when heightMode is 'manual' (100..200)
-  bladeTiltDeg: 0,         // −30..60: tilts blades / hammer shafts forward about the grip's X axis
+  bladeTiltDeg: 20,        // −30..60: tilts blades / hammer shafts forward about the grip's X axis (20 ≈ blade 25° above the pointing ray on Quest)
   haptics: 1.0,            // 0..1 vibration strength
   noFail: false,           // true = energy never ends the run
   walls: true,             // barriers to dodge (hard / expert charts)

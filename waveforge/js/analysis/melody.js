@@ -5,6 +5,11 @@
 import { NCAND } from './spectral.js';
 import { percentile, median, clamp } from './dsp.js';
 
+/** Harmonicity gate (peak / mean salience: HA → unvoiced, HA + HB → fully voiced), sub-octave correction ratio,
+ *  onset check (salience rise ONSET_RISE× over ONSET_LB..ONSET_LB−4 frames before), onset back-tracking (BACK frames,
+ *  to HALF of the note's level). */
+const HA = 2, HB = 3, OCT = 0.8, ONSET_RISE = 1.3, ONSET_LB = 10, BACK = 5, HALF = 0.5;
+
 /**
  * @param {ReturnType<import('./spectral.js').spectralPass>} sp
  * @param {{onsetBias?: number}} [opts]
@@ -24,7 +29,7 @@ export function extractMelody(sp, opts = {}) {
   const back = new Uint8Array(nM * S);
   const obs = (i, s) => {
     if (s === UV) return uvCost;
-    const hv = sp.harm ? Math.min(1, Math.max(0, (sp.harm[i] - 3) / 4)) : 1;
+    const hv = sp.harm ? Math.min(1, Math.max(0, (sp.harm[i] - HA) / HB)) : 1;
     const v = cand[(i * NCAND + s) * 2 + 1] * hv;
     if (!(v > 0)) return Infinity;
     return -Math.log(Math.max(1e-4, v / ref));
@@ -58,6 +63,7 @@ export function extractMelody(sp, opts = {}) {
     if (s !== UV) { pitch[i] = cand[(i * NCAND + s) * 2]; sal[i] = cand[(i * NCAND + s) * 2 + 1] / ref; }
     s = i > 0 ? back[i * S + s] : s;
   }
+  if (opts.debug) { opts.debug.pitch = pitch; opts.debug.sal = sal; }
   // salience dips inside voiced runs → split points
   const split = new Uint8Array(nM);
   for (let i = 3; i < nM - 3; i++) {
@@ -91,12 +97,46 @@ export function extractMelody(sp, opts = {}) {
     } else cur.devAt = -1;
   }
   close(nM);
+  // a lead note starts with an attack: its pitch's salience rises at the start. A note that only takes over while the
+  // previous one fades (a pad or chord tone that was sounding underneath) is not a new lead note.
+  const salAt = (i, p) => {
+    let v = 0;
+    if (i < 0 || i >= nM) return 0;
+    for (let q = 0; q < NCAND; q++) {
+      const c = (i * NCAND + q) * 2;
+      if (Math.abs(cand[c] - p) < 0.6 && cand[c + 1] > v) v = cand[c + 1];
+    }
+    return v;
+  };
+  const kept = [];
+  for (const nt of notes) {
+    const ps = [];
+    for (let i = nt.a; i < Math.min(nt.b, nt.a + 6); i++) if (!isNaN(pitch[i])) ps.push(pitch[i]);
+    const p0 = median(ps);
+    let pre = 0, post = 0;
+    for (let i = nt.a - ONSET_LB; i <= nt.a - ONSET_LB + 4; i++) pre = Math.max(pre, salAt(i, p0));
+    for (let i = nt.a; i <= nt.a + 3; i++) post = Math.max(post, salAt(i, p0));
+    if (!(post > ONSET_RISE * pre)) continue;
+    // the new pitch often rises under the previous note's tail (reverb, legato): start where it reaches half its level
+    let a = nt.a;
+    const lo = Math.max(kept.length ? kept[kept.length - 1].a + 3 : 0, nt.a - BACK);
+    while (a > lo && salAt(a - 1, p0) >= HALF * post) a--;
+    nt.a = a;
+    kept.push(nt);
+  }
+  notes.length = 0; notes.push(...kept);
   const out = [];
   for (const { a, b } of notes) {
     const ps = [];
     for (let i = a; i < b; i++) if (!isNaN(pitch[i])) ps.push(pitch[i]);
     const body = ps.length > 6 ? ps.slice(2) : ps;
-    const pm = median(body);
+    let pm = median(body);
+    // sub-octave errors: the octave above carries as much salience over the note → take it
+    for (let k = 0; k < 2; k++) {
+      let cur = 0, up = 0;
+      for (let i = a; i < b; i++) { cur += salAt(i, pm); up += salAt(i, pm + 12); }
+      if (up > OCT * cur) pm += 12; else break;
+    }
     // vibrato / glide: detrended spread of the body, scoop into the note
     let sx = 0, sy = 0, sxx = 0, sxy = 0;
     body.forEach((v, x) => { sx += x; sy += v; sxx += x * x; sxy += x * v; });

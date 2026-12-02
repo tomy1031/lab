@@ -244,7 +244,9 @@ void main() {
              + sin(u * 41.0 + t * 0.5 + uSeed * 3.1) * 2.5 * uSway;
   p += aTan * sway * (0.7 + 0.5 * v);
   p += aTan * v * v * 40.0 * sin(u * 3.0 + t * 0.07 + uSeed);   // curtains lean and fold higher up
-  p.y += v * uHeight * (1.0 + 0.3 * uDrop);
+  // taper the height towards both ends so a curtain ends as a thinning ribbon, never as a vertical edge
+  float taper = smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(0.7, 1.0, u));
+  p.y += v * uHeight * (1.0 + 0.3 * uDrop) * (0.25 + 0.75 * taper);
   vec4 w = modelMatrix * vec4(p, 1.0);
   vWorld = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
@@ -269,7 +271,8 @@ void main() {
   float vio = smoothstep(0.3, 0.7, v) * uViolet;
   c = mix(c, ${v3(C.aurTop)} * 1.8, vio);
   c += ${v3(C.aurFringe)} * (1.0 - smoothstep(0.0, 0.025, v)) * 0.35 * uViolet;
-  float ends = smoothstep(0.0, 0.14, u) * (1.0 - smoothstep(0.86, 1.0, u));
+  float ends = smoothstep(0.0, 0.32, u) * (1.0 - smoothstep(0.68, 1.0, u));
+  ends *= ends;   // a long, soft fade: the ends dissolve into the sky instead of meeting their neighbours in a seam
   float surge = 0.55 + 0.45 * sin(u * 11.0 - uTime * 0.45 + uSeed * 5.0);
   surge *= 0.25 + 0.75 * smoothstep(-0.4, 0.7, sin(u * 4.3 + uTime * 0.06 + uSeed * 2.0));   // the curtain thins and thickens along its length
   surge *= 1.0 + uEdge * exp(-v * 12.0);
@@ -692,8 +695,8 @@ const CURTAINS = [
   // path points [x, z] (metres), base altitude, height, ray scale, seed
   { pts: [[-950, -150], [-520, -420], [-60, -470], [420, -380], [900, -120]], base: 230, height: 420, rays: 9, seed: 0.0 },
   { pts: [[-760, 620], [-380, 180], [-60, -120], [380, -300], [720, -260]], base: 260, height: 380, rays: 7, seed: 1.7 },
-  { pts: [[-520, -620], [-640, -160], [-600, 260], [-420, 640]], base: 120, height: 380, rays: 6, seed: 3.1 },
-  { pts: [[560, -560], [660, -80], [600, 380], [380, 700]], base: 130, height: 360, rays: 6, seed: 4.4 },
+  { pts: [[-300, -760], [-600, -380], [-700, 80], [-560, 500], [-260, 760]], base: 120, height: 380, rays: 6, seed: 3.1 },
+  { pts: [[340, -740], [640, -320], [710, 140], [540, 560], [240, 780]], base: 130, height: 360, rays: 6, seed: 4.4 },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

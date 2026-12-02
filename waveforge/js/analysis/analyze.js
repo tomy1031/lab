@@ -68,7 +68,7 @@ function progressReporter(cb) {
 }
 
 /** The analysis itself; may throw on programming errors (analyze() catches). */
-export function analyzeStrict(input, prog = () => {}) {
+export function analyzeStrict(input, prog = () => {}, debug = null) {
   const srIn = Number(input.sampleRate);
   if (!(srIn >= 8000 && srIn <= 384000)) throw new Error('bad sample rate');
   let chs = (input.channels || []).filter((c) => c && c.length !== undefined);
@@ -117,7 +117,8 @@ export function analyzeStrict(input, prog = () => {}) {
   const sp = spectralPass(m22, s22, SR, gain, (f) => prog(0.12 + 0.5 * f, 'spectrum'));
   prog(0.62, 'onsets');
   const src = { channels: R0 ? [L0, R0] : [L0], means: [mL, mR], sampleRate: srIn, gain };
-  const { onsets } = detectOnsets(sp, src);
+  const { onsets, events } = detectOnsets(sp, src);
+  if (debug) { debug.events = events; debug.sp = sp; }
   prog(0.67, 'tempo');
   const odf = onsetEnvelope(sp);
   const tempo = estimateTempo(odf, sp.frameRate);

@@ -150,9 +150,9 @@ try {
     await page.click('#set-noFail');
     await page.click('#set-palette [data-value="gold"]');
     await page.click('#set-quality [data-value="low"]');
-    await page.fill('#set-bladeTiltDeg', '20');
+    await page.fill('#set-bladeTiltDeg', '35');
     const s1 = await page.evaluate(() => ['musicVolume', 'noFail', 'palette', 'quality', 'bladeTiltDeg'].map((k) => window.__settings.get(k)));
-    check('controls write to Settings', JSON.stringify(s1) === JSON.stringify([0.85, true, 'gold', 'low', 20]), JSON.stringify(s1));
+    check('controls write to Settings', JSON.stringify(s1) === JSON.stringify([0.85, true, 'gold', 'low', 35]), JSON.stringify(s1));
 
     check('manual eye height disabled while auto', await page.evaluate(() => document.getElementById('set-eyeHeightCm').disabled));
     await page.click('#set-heightMode [data-value="manual"]');

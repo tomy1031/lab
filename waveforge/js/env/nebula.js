@@ -280,7 +280,7 @@ const ROCK_VERT = /* glsl */ `
 attribute vec4 aPos;    // side, offset from the corridor edge, y, z phase
 attribute vec4 aRot;    // tumble axis xyz, spin speed
 attribute vec4 aScl;    // scale xyz, speed multiplier
-uniform float uTravel, uTime, uLen, uZNear;
+uniform float uTravel, uTime, uLen, uZNear, uExt;
 varying vec3 vN; varying vec3 vW; varying float vSeed; varying vec3 vP;
 vec3 rot(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c); }
 void main() {
@@ -289,6 +289,20 @@ void main() {
   float edge = max(2.4 + 0.04 * min(az, 90.0), 0.21 * az);  // far rocks stay out of the 12° cone ahead
   float rad = max(aScl.x, max(aScl.y, aScl.z));
   vec3 c = vec3(aPos.x * (edge + aPos.y + rad), aPos.z + 1.6 * sin(z * 0.021 + aPos.x * 1.7 + aPos.y * 0.15), z);
+  // keep the two HUD panel spots clear (|x| 2.2–4.7, y 0.6–2.5, z −4.5…−9): rocks passing there slide outward,
+  // up or down — whichever is nearest, chosen once per rock so the path stays smooth — and slide back after
+  float r = rad * uExt;
+  float zw = smoothstep(-14.0, -9.5, z) * (1.0 - smoothstep(-4.0, -1.0, z));
+  if (zw > 0.0) {
+    float x0 = 2.67 + aPos.y + rad;                        // the rock's |x| at the panels (edge at z ≈ −6.75)
+    float dOut = 4.75 + r - x0, dUp = 2.55 + r - aPos.z, dDn = aPos.z - 0.55 + r;
+    float ax = abs(c.x);
+    float mx = smoothstep(2.15 - r - 0.8, 2.15 - r, ax) * (1.0 - smoothstep(4.75 + r, 4.75 + r + 0.8, ax));
+    float my = smoothstep(0.55 - r - 0.8, 0.55 - r, c.y) * (1.0 - smoothstep(2.55 + r, 2.55 + r + 0.8, c.y));
+    if (dOut <= dUp && dOut <= dDn) c.x += aPos.x * max(0.0, 4.75 + r - ax) * zw * my;
+    else if (dUp <= dDn) c.y += max(0.0, 2.55 + r - c.y) * zw * mx;
+    else c.y -= max(0.0, c.y - 0.55 + r) * zw * mx;
+  }
   float ang = uTime * aRot.w + aPos.w;
   vec3 k = normalize(aRot.xyz);
   // grow in at the far end of the stream so nothing pops
@@ -538,7 +552,7 @@ export function create({ renderer, quality = 'high', palette }) {
 
   // ---- rocks, shards, big rocks ------------------------------------------------------------------------------------
   const rockU = (base, rimC, ice, fogNear, fogFar) => ({
-    uTravel: { value: 0 }, uTime: { value: 0 }, uLen: { value: 300 }, uZNear: { value: 30 },
+    uTravel: { value: 0 }, uTime: { value: 0 }, uLen: { value: 300 }, uZNear: { value: 30 }, uExt: { value: 1.3 },
     uL: { value: SUN.clone() }, uBase: { value: col3(base) }, uRimC: { value: col3(rimC) },
     uAmbL: { value: new THREE.Color(0.07, 0.02, 0.08) }, uAmbR: { value: new THREE.Color(0.08, 0.035, 0.02) },
     uFog: { value: new THREE.Color(0.006, 0.003, 0.014) }, uPulsarDir: { value: PULSAR_DIR.clone() }, uPulsarC: { value: new THREE.Color(0.4, 0.7, 1) },
@@ -569,6 +583,7 @@ export function create({ renderer, quality = 'high', palette }) {
 
   const nShards = low ? 220 : 460;
   const shardsU = rockU(0x8fb4e0, 0xbfe0ff, 1, 30, 160);
+  shardsU.uExt.value = 1.7; // the octahedron is 1.6× taller than its scale
   shardsU.uAmbL.value.setRGB(0.25, 0.15, 0.35); shardsU.uAmbR.value.setRGB(0.2, 0.25, 0.4);
   const shardGeo = new THREE.OctahedronGeometry(1, 0); shardGeo.scale(0.35, 1.6, 0.35);
   const shards = instanced(shardGeo, rockMat(shardsU), nShards,

@@ -242,6 +242,9 @@ for (const name of Object.keys(charts)) {
 }
 expectPerfect('dual-blades', charts['dual-blades'], { hz: 120, jitter: 0 });
 expectPerfect('dual-blades', charts['dual-blades'], { hz: 72, tilt: 25 });
+for (const tilt of [20, -30, 60]) { // the default tilt (20) and both ends of the settings range, for every tilted weapon
+  for (const name of Object.keys(charts)) expectPerfect(name, charts[name], { hz: 72, tilt });
+}
 expectPerfect('dual-blades', charts['dual-blades'], { hz: 72, speedScale: 1.3 });
 expectPerfect('twin-staff', charts['twin-staff'], { hz: 72, speedScale: 0.8 });
 expectPerfect('fists', charts.fists, { hz: 45, speedScale: 1.2 });
