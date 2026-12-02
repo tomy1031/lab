@@ -46,5 +46,17 @@
     "bpm": 124,
     "env": "lantern",
     "hue": 18
+  },
+  {
+    "id": "wf-crystal",
+    "title": "Crystal Circuit",
+    "artist": "WAVEFORGE",
+    "genre": "チップチューン・ポップ",
+    "file": "wf-crystal.ogg",
+    "analysis": "wf-crystal.analysis.json",
+    "duration": 123.5,
+    "bpm": 160,
+    "env": "crystal",
+    "hue": 190
   }
 ]

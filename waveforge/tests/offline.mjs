@@ -149,6 +149,34 @@ try {
     check(r.rangeStatus === 206 && r.rangeBytes === 100 && r.contentRange === `bytes 100-199/${sizeAudio}`, `offline: Range request answered with 206 ${r.contentRange}`);
     check(/seeked/.test(r.audioEl), `offline: <audio> loads and seeks (${r.audioEl})`);
   }
+  if (real && song) {
+    // ---- the game itself offline: import a file (analysis worker), then play a built-in song in desktop mode
+    // (stage world modules, sfx, audio and analysis all from the cache) ----
+    const failedReq = [];
+    page.on('requestfailed', (q) => failedReq.push(q.url()));
+    const songId = await page.evaluate(() => (WF.library.list().find((s) => s.source === 'builtin' && s.status === 'ready') || {}).id);
+    const tmpSong = path.join(work, 'Offline Upload.ogg');
+    fs.copyFileSync(path.join(dist, song.audio), tmpSong);
+    await page.setInputFiles('#file-input', tmpSong);
+    const imp = await page.waitForFunction(() => {
+      const s = WF.library.list().find((x) => x.source === 'user');
+      return s && s.status !== 'analyzing' && { id: s.id, status: s.status, bpm: s.bpm, error: s.error || null };
+    }, null, { timeout: 180000 }).then((h) => h.jsonValue()).catch((e) => ({ status: 'timeout ' + e.message }));
+    check(imp.status === 'ready', `offline: a file is imported and analysed by the worker (${JSON.stringify(imp)})`);
+    await page.evaluate(() => WF.rig.enter('desktop'));
+    await page.waitForFunction(() => WF.state === 'lobby', null, { timeout: 60000 });
+    await page.evaluate((id) => WF.startSong({ songId: id, difficulty: 'normal', loadout: { left: 'blade', right: 'blade' }, envId: 'auto', autoplay: true }), songId);
+    await page.waitForFunction(() => WF.state === 'playing' || WF.errors.length, null, { timeout: 120000 }).catch(() => {});
+    await page.waitForFunction(() => WF.audio.songTime > 6 || WF.state !== 'playing', null, { timeout: 90000 }).catch(() => {});
+    const g = await page.evaluate(() => {
+      const s = WF.session && WF.session.score;
+      return { state: WF.state, env: WF.env && WF.env.id, t: WF.audio.songTime, errors: WF.errors.slice(), done: s ? s.notesDone : 0, hits: s ? s.counts.perfect + s.counts.great + s.counts.good : 0 };
+    });
+    check(g.state === 'playing' && g.t > 6, `offline: ${songId} plays in desktop mode (${g.state}, world ${g.env}, song time ${g.t.toFixed(1)} s)`);
+    check(g.hits >= g.done * 0.95, `offline: the demo bot hits (${g.hits}/${g.done})`);
+    check(g.errors.length === 0 && failedReq.length === 0, `offline: no game errors and no failed requests${g.errors.length + failedReq.length ? ': ' + [...g.errors, ...failedReq].join(' | ') : ''}`);
+    await page.evaluate(() => WF.quit());
+  }
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {
   check(false, 'test aborted: ' + (e && e.stack || e));
