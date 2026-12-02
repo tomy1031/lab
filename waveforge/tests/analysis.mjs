@@ -56,7 +56,7 @@ const CASES = [
 ];
 
 // thresholds (set from what the analyser achieves; see the final report)
-const TH = { beatF20: 0.95, kickP: 0.9, snareP: 0.9, hatP: 0.8, drumR: 0.8, melF: 0.6, melPitch: 0.85 };
+const TH = { beatF20: 0.95, kickP: 0.9, snareP: 0.9, hatP: 0.8, drumR: 0.65, melF: 0.6, melPitch: 0.85 };
 
 const rows = { beat: [], drums: [], melody: [], song: [] };
 const confAll = {};

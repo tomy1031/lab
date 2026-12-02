@@ -381,7 +381,7 @@ export class NoteViews {
     switch (kind) {
       case 'slash': {
         if (e.dir < 8) {
-          this._crystal(this.b.shard, pos, q, sc * 1.08, _c, bright, flash, dis, r.seed, null);
+          this._crystal(this.b.shard, pos, q, sc * 0.95, _c, bright, flash, dis, r.seed, null);
           // a little extra glow ahead of the tip: the leading point reads first
           const dv = DIR_VECTORS[e.dir];
           const tx = pos.x + dv[0] * sc * 1.1, ty = pos.y + dv[1] * sc * 1.1;
@@ -519,7 +519,7 @@ export class NoteViews {
 
     if (kind === 'slash') {
       const fam = e.dir < 8 ? 'shard' : 'gem';
-      const scale = R * st * (fam === 'shard' ? 1.08 : 0.92);
+      const scale = R * st * (fam === 'shard' ? 0.95 : 0.92);
       const qn = this._orient(e, seed, this._time, new THREE.Quaternion());  // ending records keep their own copy
       const n = (h.normal && h.normal.lengthSq() > 0.5) ? h.normal : _v.set(-vel.y, vel.x, 0).normalize();
       if (n.lengthSq() < 0.5) n.set(1, 0, 0);
@@ -687,7 +687,7 @@ export class NoteViews {
         e.pos.y -= 0.6 * t * t;
         const fam = e.kind === 'slash' ? (e.dir < 8 ? 'shard' : 'gem') : e.kind === 'smash' ? 'ore' : e.kind === 'punch' ? 'orb' : e.kind === 'shot' ? 'gem' : 'pearl';
         const R = e.radius || RADIUS[e.kind] || 0.2;
-        const mul = fam === 'shard' ? 1.08 : fam === 'gem' ? (e.kind === 'shot' ? 0.4 : 0.92) : fam === 'orb' ? 0.86 : fam === 'pearl' ? 0.62 : 1;
+        const mul = fam === 'shard' ? 0.95 : fam === 'gem' ? (e.kind === 'shot' ? 0.4 : 0.92) : fam === 'orb' ? 0.86 : fam === 'pearl' ? 0.62 : 1;
         _c.copy(GREY);
         _q.setFromAxisAngle(X_AXIS, u * 0.6).multiply(f.q);
         this._crystal(this.b[fam], e.pos, _q, R * mul * (1 - 0.15 * u), _c, 0.9, 0, 0.15 + u * 0.85, f.seed, null, -1);

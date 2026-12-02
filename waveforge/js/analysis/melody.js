@@ -19,7 +19,7 @@ export function extractMelody(sp, opts = {}) {
   if (!(ref > 0)) return [];
   // Viterbi: states 0..NCAND−1 voiced candidates, NCAND = unvoiced
   const S = NCAND + 1, UV = NCAND;
-  const theta = opts.theta ?? 0.2, uvCost = -Math.log(theta), switchCost = 1.2;
+  const theta = opts.theta ?? 0.25, uvCost = -Math.log(theta), switchCost = 1.2;
   const D = new Float64Array(S), D2 = new Float64Array(S);
   const back = new Uint8Array(nM * S);
   const obs = (i, s) => {
@@ -74,7 +74,7 @@ export function extractMelody(sp, opts = {}) {
   const bias = opts.onsetBias ?? -0.012;
   let cur = null;
   const close = (end) => {
-    if (cur && end - cur.a >= 5) notes.push({ a: cur.a, b: end });
+    if (cur && end - cur.a >= 7) notes.push({ a: cur.a, b: end });
     cur = null;
   };
   for (let i = 0; i < nM; i++) {

@@ -375,8 +375,8 @@ async function showResults(results) {
   audio.stop();
   endRun();
   setState('results');
+  // the results screen plays its own reveal sounds
   menus.show('results', { results, song: library.get(run.song.id) || run.song, newBest: !!saved.newBest });
-  audio.sfx(saved.newBest ? 'new_best' : 'rank');
 }
 
 function pause() {

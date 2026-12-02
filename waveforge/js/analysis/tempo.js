@@ -216,6 +216,28 @@ export function beatGrid(beatFrames, period, fr, onsets, duration) {
     if (!isNaN(snapped[k]) && Math.abs(snapped[k] - t) < 0.012) t = 0.5 * (t + snapped[k]);
     out[k] = t;
   }
+  // stretches without attacks (intros, breaks, outros): interpolate between / extrapolate from the anchored beats
+  const anch = [];
+  for (let k = 0; k < out.length; k++) if (!isNaN(snapped[k])) anch.push(k);
+  if (anch.length >= 8 && anch.length >= 0.3 * out.length) {
+    const localP = (from, dir) => {
+      const d = [];
+      for (let q = 0; q < anch.length - 1 && d.length < 8; q++) {
+        const i = dir > 0 ? q : anch.length - 2 - q;
+        const a = anch[i], b = anch[i + 1];
+        d.push((out[b] - out[a]) / (b - a));
+      }
+      return median(d);
+    };
+    const fa = anch[0], la = anch[anch.length - 1];
+    if (fa > 0) { const p = localP(fa, 1); for (let k = fa - 1; k >= 0; k--) out[k] = out[fa] - (fa - k) * p; }
+    if (la < out.length - 1) { const p = localP(la, -1); for (let k = la + 1; k < out.length; k++) out[k] = out[la] + (k - la) * p; }
+    for (let q = 0; q + 1 < anch.length; q++) {
+      const a = anch[q], b = anch[q + 1];
+      if (b - a < 3) continue;
+      for (let k = a + 1; k < b; k++) out[k] = out[a] + ((k - a) * (out[b] - out[a])) / (b - a);
+    }
+  }
   // keep it monotonic
   for (let k = 1; k < out.length; k++) if (out[k] <= out[k - 1] + 0.1) out[k] = out[k - 1] + 0.1;
   // extrapolate through the start and the end

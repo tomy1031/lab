@@ -274,7 +274,7 @@ export function synth(p = {}) {
  */
 export function fm(p = {}) {
   const o = { ratio: 2, index: 2.5, indexDecay: 0.18, indexSus: 0.15, amp: [0.002, 0.5, 0, 0.2], detune: 5, oct: 0, gain: 1, ...p };
-  return { render(ctx, ev) {
+  return { oct: o.oct, render(ctx, ev) {
     const gate = ev.gate, n = gate + Math.ceil(o.amp[3] * SR), e = adsr(n, gate, o.amp[0], o.amp[1], o.amp[2], o.amp[3]);
     const bl = new Float32Array(n), br = new Float32Array(n), f = mtof(ev.pitch + o.oct * 12), dt = Math.pow(2, o.detune / 2400);
     const ix = o.index * (0.4 + 0.6 * ev.vel), g = velGain(ev.vel) * o.gain * 0.5;
@@ -294,7 +294,7 @@ export function fm(p = {}) {
  */
 export function pluck(p = {}) {
   const o = { decay: 1.6, bright: 0.65, damp: 0.5, pick: 0.2, buzz: 0, rel: 0, body: 4, oct: 0, gain: 1, ...p };
-  return { render(ctx, ev) {
+  return { oct: o.oct, render(ctx, ev) {
     const f = mtof(ev.pitch + o.oct * 12), P = SR / f, d = clamp(o.damp, 0, 1) * 0.5, D = P - d;
     const full = Math.ceil(Math.min(o.decay * 1.3, 6) * SR), n = o.rel > 0 ? Math.min(full, ev.gate + Math.ceil(o.rel * SR)) : full;
     const M = Math.ceil(P) + 4, line = new Float32Array(M), b = new Float32Array(n), nz = ctx.noise;

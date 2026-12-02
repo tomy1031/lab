@@ -237,14 +237,14 @@ void main() {
   float edge = 0.5 - max(dot(ga, s * 0.5), ga.x);
   float lines = 1.0 - smoothstep(0.015, 0.07, edge);
   float r = length(vP) / uRadius;
-  float rim = smoothstep(0.7, 1.0, r);
+  float rim = smoothstep(0.8, 1.0, r);
   float fres = pow(1.0 - abs(dot(normalize(vN), normalize(-vV))), 2.0);
   float shimmer = 0.75 + 0.25 * sin(uTime * 1.3 - r * 7.0);
   float d = length(vP - uRip.xy);
   float front = uRip.z * 0.85;
   float ring = exp(-pow((d - front) / 0.035, 2.0)) * uRip.w * max(0.0, 1.0 - uRip.z / 0.55);
-  float inten = 0.002 + lines * (0.022 + 0.2 * rim * rim + 0.9 * ring) * shimmer + pow(rim, 4.0) * 0.16 + fres * 0.012
-              + ring * 0.35 + uFlash * (0.15 + 0.4 * lines);
+  float inten = 0.002 + lines * (0.016 + 0.12 * rim * rim + 0.9 * ring) * shimmer + pow(rim, 4.0) * 0.16 + fres * 0.012
+              + ring * 0.35 + uFlash * (0.03 + 0.25 * lines);
   vec3 col = mix(uCol, vec3(1.0), clamp(ring * 0.6 + uFlash * 0.3, 0.0, 1.0)) * inten;
   float g = dot(col, vec3(0.3, 0.59, 0.11));
   col = mix(col, vec3(g * 0.5), uGrey);

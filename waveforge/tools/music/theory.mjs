@@ -76,7 +76,8 @@ export function voiceLead(notes, center = 64) {
  *   :beats : duration in beats (decimals or a fraction like 1/3); kept for the following tokens
  *   flags  : ! accent · ? soft · ~ slur into the next note (legato / glide on mono instruments)
  *   |      : bar line — ignored, but warns when it is not on a bar boundary (catches wrong durations)
- * o: { key, scale, oct (octave of degree 1 / chord root), meter, chordAt(beat) → progression entry }
+ * o: { key, scale, oct (octave of degree 1 / chord root), meter, chordAt(beat) → progression entry,
+ *      fold (MIDI: chord roots are folded into [fold, fold + 12) — keeps a bass line in its sweet spot) }
  */
 export function parseSeq(str, o = {}) {
   const { key = 'a', scale = 'minor', oct = 4, meter = 4 } = o, out = [];
@@ -87,7 +88,8 @@ export function parseSeq(str, o = {}) {
     if (m) return degree(+m[1], key, scale, oct) + (m[2] === 'b' ? -1 : m[2] === '#' ? 1 : 0) + octMarks(m[3]);
     m = /^([RTFS])([',]*)$/.exec(p);
     if (m && o.chordAt) {
-      const c = o.chordAt(pos).chord, n = c.notes, sh = 12 * (oct - Math.floor(c.root / 12) + 1);
+      const c = o.chordAt(pos).chord, n = c.notes;
+      const sh = o.fold != null ? o.fold + ((((n[0] - o.fold) % 12) + 12) % 12) - n[0] : 12 * (oct - Math.floor(c.root / 12) + 1);
       const v = m[1] === 'R' ? n[0] : m[1] === 'T' ? n[1] : m[1] === 'F' ? (n[2] ?? n[0] + 7) : (n[3] ?? n[0] + 12);
       return v + sh + octMarks(m[2]);
     }

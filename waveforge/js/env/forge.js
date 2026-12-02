@@ -172,7 +172,7 @@ void main() {
   float seam = min(dR, dA);
   float h = wfHash(vec2(band, floor(sa)) * 7.13 + 1.3);
   float hn = wfNoise(p * 3.0);
-  vec3 base = vec3(0.03, 0.032, 0.04) * (0.75 + 0.5 * h) * (0.85 + 0.3 * hn);
+  vec3 base = vec3(0.03, 0.032, 0.04) * (0.9 + 0.2 * h) * (0.8 + 0.4 * hn);
   vec3 lit = uAmb * 0.7;
   for (int i = 0; i < ${NL}; i++) {
     vec3 Lv = uLP[i].xyz - vW; float d2 = dot(Lv, Lv);
@@ -184,7 +184,9 @@ void main() {
   // polished plates mirror the furnace a little
   vec3 V = normalize(vW - cameraPosition); vec3 R = vec3(V.x, -V.y, V.z);
   vec3 F = normalize(uLP[0].xyz - vW);
-  col += uLC[0] * 0.05 * pow(max(dot(R, F), 0.0), 24.0) * (0.5 + 0.5 * hn) * (0.6 + 0.8 * h);
+  float gl = max(dot(R, F), 0.0);
+  col += uLC[0] * (0.012 * pow(gl, 12.0) + 0.05 * pow(gl, 90.0)) * (0.6 + 0.4 * hn) * (0.7 + 0.6 * h);
+  col += uAmb * 0.35 * pow(1.0 - abs(V.y), 4.0);
   // grooves and glowing seams
   col *= 0.55 + 0.45 * smoothstep(0.0, 0.05, seam);
   float sg = exp(-seam * 70.0);
@@ -195,8 +197,8 @@ void main() {
   col += uWarm * sg * (0.015 + 0.2 * slow * uSeam + wv) * smoothstep(${FLOOR_R.toFixed(1)}, 7.6, r);
   // engraved rune circle around the game's platform (cool)
   float ring = exp(-abs(r - 1.62) * 90.0) + exp(-abs(r - 2.05) * 90.0);
-  float dots = smoothstep(0.22, 0.05, abs(fract(a / 6.28318 * 36.0 + uTime * 0.01) - 0.5) * 2.0 - 0.6) * smoothstep(0.12, 0.0, abs(r - 1.83));
-  col += uCyan * (0.06 * ring + 0.05 * dots) * (0.8 + 0.2 * sin(uTime * 0.7));
+  float dots = smoothstep(0.035, 0.0, abs(fract(a / 6.28318 * 36.0 + uTime * 0.01) - 0.5) * 0.17 + abs(r - 1.83) * 0.5);
+  col += uCyan * (0.05 * ring + 0.12 * dots) * (0.8 + 0.2 * sin(uTime * 0.7));
   float d = length(vW - cameraPosition);
   col = mix(col, uHaze, 1.0 - exp(-d * uHazeK));
   gl_FragColor = vec4(col * uDim, 1.0);
@@ -220,7 +222,7 @@ void main() {
   vec2 q = mat2(cs, -sn, sn, cs) * vP;
   float n1 = wfNoise(q * 3.4 + vec2(uTime * 0.06, -uTime * 0.09));
 #ifdef LOW
-  float n2 = fract(n1 * 3.7 + uTime * 0.05);
+  float n2 = 0.5 + 0.5 * sin(n1 * 9.0 + uTime * 0.4 + r * 6.0);
 #else
   float n2 = wfNoise(q * 5.5 + n1 * 1.6 - uTime * 0.09);
 #endif
@@ -717,7 +719,6 @@ export function create({ renderer, quality = 'high', palette }) {
   // ---- furnace core plasma and the rune / waveform ring ----------------------------------------------------------
   const coreMat = new THREE.ShaderMaterial({
     vertexShader: CORE_VS, fragmentShader: CORE_FS, defines: low ? { LOW: 1 } : {},
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { uTime: shared.uTime, uGain: { value: 0.6 }, uWave: { value: 0 }, uLevel: { value: 0 }, uCyan: shared.uCyan },
   });
   const core = new THREE.Mesh(new THREE.CircleGeometry(RING_R - TUBE * 0.6, 72), coreMat);
@@ -845,10 +846,10 @@ export function create({ renderer, quality = 'high', palette }) {
   // ---- embers ----------------------------------------------------------------------------------------------------
   const emitters = [];
   const E = (x, y, z, rad, h, speed, size, n) => emitters.push({ x, y, z, rad, h, speed, size, n: low ? Math.ceil(n / 2) : n });
-  for (const b of braziers) E(b.x, 1.15, b.z, 0.25, 5.5, 0.7, 0.022, 60);
-  E(crucible.x, 1.6, crucible.z, 0.45, 6, 0.6, 0.025, 60);
-  E(FORGE.x, FORGE.y - RING_R - 0.5, FORGE.z, 4.5, 16, 0.9, 0.06, 240);
-  for (const yaw of [100, 140, 180, -140, -100]) { const [x, z] = polar(yaw, 7.5); E(x, -1.5, z, 2.5, 12, 0.45, 0.025, 30); }
+  for (const b of braziers) E(b.x, 1.15, b.z, 0.25, 5.5, 0.7, 0.035, 60);
+  E(crucible.x, 1.6, crucible.z, 0.45, 6, 0.6, 0.038, 60);
+  E(FORGE.x, FORGE.y - RING_R - 0.5, FORGE.z, 4.5, 16, 0.9, 0.1, 240);
+  for (const yaw of [100, 140, 180, -140, -100]) { const [x, z] = polar(yaw, 7.5); E(x, -1.5, z, 2.5, 12, 0.45, 0.04, 30); }
   const emberN = emitters.reduce((s, e) => s + e.n, 0);
   const ePos = new Float32Array(emberN * 3), eR = new Float32Array(emberN * 4), eE = new Float32Array(emberN * 4);
   {
