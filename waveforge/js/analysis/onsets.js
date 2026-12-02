@@ -1,11 +1,12 @@
 // js/analysis/onsets.js — percussive onset detection and drum typing (pure).
 // Per-band adaptive peak picking on the spectral flux of spectral.js, clustering of simultaneous band peaks into
-// events, typing from the attack (band rises, decay, noise-vs-tonal flux flatness), then refinement of every hit to
-// its attack on the full-rate signal and its stereo pan from the L / R energy of the attack.
-import { NBANDS, BANDS, NFB } from './spectral.js';
+// events (an event just before a stronger one is the same sound entering the window early and is dropped), multi-label
+// typing from the attack (coarse-band rises relative to the song's loudest, decay, noise-vs-tonal flux flatness, and
+// fine-band jumps / levels / decays: layered kick + snare + hat hits are common in real mixes), then refinement of every
+// hit to its attack on the full-rate signal (a kick under a loud bass by its click) and its pan from the L / R attack.
+import { NBANDS, NFB } from './spectral.js';
 import { movingPercentile, percentile, biquadCoeffs, biquad, clamp } from './dsp.js';
 
-const BW = BANDS.map(([a, b]) => b - a);
 /** Clustering window of band peaks (frames), ghost window (frames), hat attack floor (dB), snare noise floor (dB),
  *  sustain limit of a snare on a kick (fd 1.8–3.6 kHz + 3.6–7 kHz). */
 const CLW = 3, GHOST = 5, HJ = 1.5, NU = 1.5, SQ = 2.2;
