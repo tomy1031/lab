@@ -285,6 +285,7 @@ try {
     engine.setSong(makeTone(engine.ctx, 60, 3, 0.7)); engine.play();
     let peak = { bass: 0, mid: 0, treble: 0, level: 0 };
     for (let i = 0; i < 60; i++) { await frame(); const b = engine.bands(); for (const k in peak) peak[k] = Math.max(peak[k], b[k]); }
+    const steady = { ...engine.bands() };
     const same = engine.bands() === engine.bands();
     engine.stop();
     for (let i = 0; i < 120; i++) { await frame(); engine.bands(); }
@@ -293,10 +294,11 @@ try {
     engine.setSong(makeTone(engine.ctx, 80, 3, 0.05)); engine.play();
     let quiet = 0; for (let i = 0; i < 90; i++) { await frame(); quiet = Math.max(quiet, engine.bands().bass); }
     engine.stop();
-    return { zero, peak, after, same, quiet };
+    return { zero, peak, steady, after, same, quiet };
   });
   check(Object.values(bd.zero).every((v) => v === 0), 'bands(): all zero before anything plays');
-  check(bd.peak.bass > 0.6 && bd.peak.treble < 0.3 && bd.peak.level > 0.4, 'bands(): a loud 60 Hz tone raises bass (not treble)', Object.entries(bd.peak).map(([k, v]) => `${k} ${f2(v)}`).join(' '));
+  check(bd.peak.bass > 0.6 && bd.steady.bass > 0.6 && bd.steady.mid < 0.35 && bd.steady.treble < 0.2 && bd.steady.level > 0.4, 'bands(): a loud 60 Hz tone raises bass (not mid / treble once the onset is past)',
+    'peak ' + Object.entries(bd.peak).map(([k, v]) => `${k} ${f2(v)}`).join(' ') + ' · steady ' + Object.entries(bd.steady).map(([k, v]) => `${k} ${f2(v)}`).join(' '));
   check(Object.values(bd.after).every((v) => v === 0), 'bands(): back to 0 after stop');
   check(bd.same, 'bands(): returns the same object every call');
   check(bd.quiet > 0.25, 'bands(): a quiet (−26 dB) tone still moves the bass', `bass ${f2(bd.quiet)}`);

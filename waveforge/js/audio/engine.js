@@ -44,39 +44,47 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const isPos = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
 /**
- * Smoothed estimate of an audio context's clock as a function of performance.now().
- * A type-2 loop (phase + rate): every update predicts the context time from the last estimate, compares it with
- * the quantised ctx.currentTime and moves a fraction (1 − e^(−dt/τ)) of the error; the rate term absorbs the drift
- * between the audio and the system clock. Errors larger than `resetErr` (a glitch, a suspended context, a long
- * gap) re-anchor at once. Pure: no browser APIs, so it can be tested in Node.
+ * Smoothed estimate of an audio clock as a function of performance.now().
+ * A type-2 loop (phase + rate): every update predicts the clock from the last estimate, compares it with the
+ * observation and moves a fraction (1 − e^(−dt/τ)) of the error; the rate term absorbs the drift between the audio
+ * and the system clock. The loop adapts to the observation: `grain` is the mean absolute deviation of each
+ * observation step from real time (≈ 0.05 ms for output timestamps, ≈ 0.4 × the burst for the ctx.currentTime
+ * staircase: 4 ms for 10 ms bursts); τ = clamp(250 × grain, tau, 2 s) and the re-anchor threshold is
+ * max(resetErr, 6 × grain). Errors above it (a glitch, a long stall) re-anchor at once. Pure: no browser APIs.
  */
 export class ContextClock {
-  /** @param {{ tau?: number, driftTau?: number, resetErr?: number }} [opts] τ in seconds, resetErr in seconds. */
-  constructor({ tau = 0.4, driftTau = 3, resetErr = 0.06 } = {}) {
+  /** @param {{ tau?: number, driftTau?: number, resetErr?: number }} [opts] seconds. */
+  constructor({ tau = 0.3, driftTau = 30, resetErr = 0.05 } = {}) {
     this.tau = tau; this.driftTau = driftTau; this.resetErr = resetErr;
     this.reset();
   }
 
   /** Forget everything; the next update anchors on its sample. */
-  reset() { this.est = 0; this.p = 0; this.drift = 0; this.ready = false; this.resets = 0; }
+  reset() { this.est = 0; this.p = 0; this.drift = 0; this.ready = false; this.resets = 0; this.grain = 0; this._obs = 0; this.n = 0; }
 
   /**
    * Feed one observation and get the estimate.
-   * @param {number} ct ctx.currentTime (s) @param {number} p performance.now() (ms)
-   * @param {boolean} running whether the context clock is advancing (state 'running')
-   * @returns {number} estimated context time at p (s)
+   * @param {number} obs observed clock (s) @param {number} p performance.now() (ms)
+   * @param {boolean} running whether the clock is advancing (context state 'running'); if not, the estimate = obs
+   * @returns {number} estimated clock at p (s)
    */
-  update(ct, p, running) {
-    if (!this.ready || !running) { this.est = ct; this.p = p; this.ready = true; return ct; }
+  update(obs, p, running) {
+    if (!this.ready || !running) { this.est = obs; this.p = p; this._obs = obs; this.ready = true; return obs; }
     const dt = (p - this.p) / 1000;
     if (dt <= 0) return this.est;
+    const dev = Math.abs(obs - this._obs - dt);
+    this._obs = obs;
+    const a = this.n === 0 ? 1 : 1 - Math.exp(-dt / 2);
+    this.grain += (Math.min(dev, 0.1) - this.grain) * a;
     const pred = this.est + dt * (1 + this.drift);
-    const err = ct - pred;
+    const err = obs - pred;
     this.p = p;
-    if (Math.abs(err) > this.resetErr) { this.est = ct; this.resets++; return ct; }
-    const k = 1 - Math.exp(-dt / this.tau);
+    // until the grain is known (first ~20 samples) only a gross error re-anchors
+    const lim = this.n++ < 20 ? 0.2 : Math.max(this.resetErr, 6 * this.grain);
+    if (Math.abs(err) > lim) { this.est = obs; this.resets++; return obs; }
+    const k = 1 - Math.exp(-dt / clamp(250 * this.grain, this.tau, 2));
     this.est = pred + k * err;
-    this.drift = clamp(this.drift + k * err / this.driftTau, -0.003, 0.003);
+    this.drift = clamp(this.drift + k * err / this.driftTau, -0.001, 0.001);
     return this.est;
   }
 }
@@ -130,7 +138,7 @@ export class AudioEngine extends Emitter {
     this._estP = -1; this._est = 0;
     this._lastOut = -Infinity; this._lastOutP = 0;
     this._outLat = this._readOutputLatency(); this._latReadAt = 0;
-    this._tsSeen = false;
+    this._tsSeen = false; this._latN = 0;
     /** Which observation fed the clock last: 'timestamp' | 'currentTime' (debug / tests). */
     this.clockSource = 'currentTime';
     this._graphDelay = DEFAULT_GRAPH_DELAY;
@@ -342,17 +350,21 @@ export class AudioEngine extends Emitter {
         if (l > -0.005 && l < 0.6) {
           obs = h;
           // L follows the mean of (staircase − heard clock); first sample sets it
-          this._outLat = this._tsSeen ? this._outLat + (l - this._outLat) * (1 - Math.exp(-dt / 1.0)) : l;
+          // (a plain mean over the first samples, then an exponential mean with τ = 3 s)
+          const k = this._tsSeen ? Math.max(1 / ++this._latN, 1 - Math.exp(-dt / 3.0)) : 1;
+          if (!this._tsSeen) this._latN = 1;
+          this._outLat += (l - this._outLat) * k;
           this._tsSeen = true;
         }
       }
     }
-    if (obs === obs) this.clockSource = 'timestamp';
-    else {
+    let source = 'timestamp';
+    if (obs !== obs) {
       if (!this._tsSeen && now - this._latReadAt > LATENCY_REREAD_MS) { this._latReadAt = now; this._outLat = this._readOutputLatency(); }
       obs = ct - this._outLat;
-      this.clockSource = 'currentTime';
+      source = 'currentTime';
     }
+    if (source !== this.clockSource && running) { this.clockSource = source; this._clock.reset(); }   // re-anchor; the output guard slews the step
     this._est = this._clock.update(obs, now, running);
     return this._est;
   }
@@ -591,7 +603,7 @@ export class AudioEngine extends Emitter {
   bands() {
     const out = this._bands;
     const now = performance.now();
-    const dt = this._bandsP ? clamp((now - this._bandsP) / 1000, 0, 0.1) : 0.016;
+    const dt = this._bandsP ? clamp((now - this._bandsP) / 1000, 0, 2) : 0.016;   // a long gap fully releases
     this._bandsP = now;
     const sounding = this.ctx.state === 'running' && ((this._mode === 'playing' && this._src) || (this._pv && this._el && !this._el.paused));
     let tb = 0, tm = 0, tt = 0, tl = 0;
@@ -634,7 +646,7 @@ export class AudioEngine extends Emitter {
   _smooth(v, target, dt) {
     const tau = target > v ? 0.03 : 0.2;
     v += (target - v) * (1 - Math.exp(-dt / tau));
-    return v < 1e-3 && target === 0 ? 0 : v;
+    return v < 2e-3 && target === 0 ? 0 : v;
   }
 
   // ---------------------------------------------------------------------------------------------------------
