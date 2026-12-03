@@ -482,7 +482,6 @@ function stepCalib() {
   v.ring.scale.setScalar(1 + 2.2 * u);
   v.ring.material.opacity = 0.3 + 0.6 * (1 - u);
   v.disc.material.opacity = 0.12 + 0.75 * flash;
-  if (rig.mode === 'vr' || rig.mode === 'ar') v.g.quaternion.identity();
 }
 
 menus.on('calibrate', () => startCalib());
