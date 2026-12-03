@@ -58,7 +58,7 @@ function nearest(list, t, tol = TOL) {
   return best;
 }
 const med = (v) => { if (!v.length) return NaN; const s = v.slice().sort((a, b) => a - b); return s[s.length >> 1]; };
-const f2 = (v, w = 5) => (Number.isFinite(v) ? v.toFixed(2) : '  -').padStart(w);
+XX
 const SRC_TRUE = { kick: 'kick', snare: 'snare', hat: 'hat', perc: 'perc', vocal: 'melody', melody: 'melody' };
 
 /** chain heads from the beads of a chart: one step before the first bead of every chain */
@@ -101,7 +101,7 @@ const files = existsSync(songDir) ? readdirSync(songDir).filter((x) => /^wf-.*\.
 const total = { n: 0, al: 0, off: {} };
 if (files.length && (!extra.length || filterArg)) {   // with --file only, the songs run only when a filter names them
   console.log(`chart alignment vs ground truth (±${TOL * 1000} ms; ${useTruth ? 'TRUTH analyses' : 'analyser output'}; loadouts blade+blade, hammer+shield summed)`);
-  console.log('song       diff    notes   nps  ×tc |   al  src  beat | head al (n) | kick+snare cov | analysis');
+  console.log('song       diff    notes   nps  ×tc |    al  src  beat | head al (n) | kick+snare cov | analysis');
   for (const f of files) {
     const truthFile = path.join(songDir, f.replace(/\.ogg$/, '.analysis.json'));
     if (!existsSync(truthFile)) continue;
@@ -129,7 +129,7 @@ if (files.length && (!extra.length || filterArg)) {   // with --file only, the s
       }
       const al = agg.al / Math.max(1, agg.n), dur = Math.max(1, (truth.duration - 2.5)) * LOADOUTS.length;
       if (al < 0.97) fail++;
-      console.log(`${f.replace(/\.ogg$/, '').padEnd(10)} ${d.padEnd(6)} ${String(agg.n).padStart(6)} ${f2(agg.n / dur)} ${f2(agg.n / Math.max(1, agg.nTc), 4)} | ${f2(al, 4)} ${f2(agg.src / Math.max(1, agg.n), 4)} ${f2(agg.beat / Math.max(1, agg.n), 4)} | ${f2(agg.headsAl / Math.max(1, agg.heads), 4)} (${String(agg.heads).padStart(3)}) | ${agg.cov.length ? agg.cov.map((c) => c.toFixed(2)).join(' ') : '         '}      | ${d === 'easy' && Number.isFinite(ms) ? (ms / 1000).toFixed(2) + ' s' : ''}`);
+      console.log(`${f.replace(/\.ogg$/, '').padEnd(10)} ${d.padEnd(6)} ${String(agg.n).padStart(6)} ${f2(agg.n / dur)} ${f2(agg.n / Math.max(1, agg.nTc), 4)} | ${f2(al, 5, 3)} ${f2(agg.src / Math.max(1, agg.n), 4)} ${f2(agg.beat / Math.max(1, agg.n), 4)} | ${f2(agg.headsAl / Math.max(1, agg.heads), 4)} (${String(agg.heads).padStart(3)}) | ${agg.cov.length ? agg.cov.map((c) => c.toFixed(2)).join(' ') : '         '}      | ${d === 'easy' && Number.isFinite(ms) ? (ms / 1000).toFixed(2) + ' s' : ''}`);
     }
     console.log(`  median offset ms: ${Object.entries(songOff).map(([k, v]) => `${k} ${(1000 * med(v)).toFixed(1)} (${v.length})`).join(' · ')}`);
   }
