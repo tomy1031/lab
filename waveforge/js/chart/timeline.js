@@ -25,6 +25,8 @@ const MERGE = 0.035;                            // sounds this close (s) are one
 /** Analyser confidence (0..1, missing = 1) an event needs before it may carry a note: drums, lead notes. A lead note
  *  below its floor still shapes height / contour but never places a note (or a bead chain) of its own. */
 export const DRUM_FLOOR = 0.8, MEL_FLOOR = 0.8;
+const WEAK_FLOOR = 0.5;                         // … and a weaker detection that may still fill a sparse part on the grid
+const RISE_MIN = 0.04;                          // grid fillers: least local onset strength (beatRise), strongest used first
 const HAT_RUN = 4;                              // a lone hat carries no note: only runs of this many confident hats
 const confOf = (x) => (fin(x.confidence) ? clamp(x.confidence, 0, 1) : 1);
 
@@ -154,6 +156,120 @@ export function prepare(a, di) {
     m.beats = m.dur / metric(m.t, M).bl;
   }
 
+  // ---- local onset strength on the quarter-beat grid of the analysis (analyser output only; null otherwise)
+  const aBeats = rawBeats.filter(fin);
+  const rise = Array.isArray(a.beatRise) && aBeats.length >= 2 && a.beatRise.length >= 4 * aBeats.length - 3 ? a.beatRise : null;
+  /** beatRise at time t when t is within ±25 ms of a quarter-beat of the analysis grid (else 0) */
+  const riseAt = (t) => {
+    if (!rise) return 0;
+    let i = upperBound(aBeats, t) - 1;
+    if (i < 0) i = 0;
+    if (i > aBeats.length - 2) i = aBeats.length - 2;
+    const iv = aBeats[i + 1] - aBeats[i], k = Math.round((t - aBeats[i]) / iv * 4);
+    if (Math.abs(aBeats[i] + k * iv / 4 - t) > 0.025) return 0;
+    const v = rise[4 * i + k];
+    return fin(v) ? clamp(v, 0, 1) : 0;
+  };
+  /** distance (s) of t to the nearest half- or quarter-beat of the grid */
+  const gridDist = (t) => {
+    let i = upperBound(g, t) - 1;
+    if (i < 0) i = 0;
+    if (i > g.length - 2) i = g.length - 2;
+    const iv = g[i + 1] - g[i], k = Math.round((t - g[i]) / iv * 4);
+    return Math.abs(g[i] + k * iv / 4 - t);
+  };
+
+  /**
+   * Fillers for music whose confident events are too few for the density target, in the order they are used
+   * (tier): 1 lower-confidence detected onsets / lead notes on the grid (±25 ms of a quarter-beat); 2 the kick /
+   * snare pattern of a section, carried over to its bars where the pattern is missing but the onset strength at
+   * that position shows a rise; 3 grid positions with a clear local onset (on-beat; half-beat from normal; quarter-
+   * beat on expert); 5 the bare grid of a loud part (energy ≥ 0.5) without usable onsets. Tiers 2, 3 and 5 carry
+   * src 'beat' (they follow the grid, not a detected sound) and need the analyser's beatRise.
+   */
+  function fillCandidates() {
+    const busy = cands.map((c) => c.t).sort((x, y) => x - y);
+    const near = (t, d) => { const k = upperBound(busy, t - d - 1e-9); return k < busy.length && busy[k] <= t + d; };
+    const add = (c) => { cands.push(c); busy.splice(upperBound(busy, c.t), 0, c.t); };
+    const mk = (t, src, strength, w, tier, flags = {}) => {
+      metric(t, M);
+      return { t, src, strength, w: w * (floor + (1 - floor) * M.m), m: M.m, slot: M.slot, beat: M.beat, bar: M.bar, bl: M.bl, pan: 0, mi: -1, sec: secOf(t), tier, ...blank, ...flags };
+    };
+    // 1: weak detections on the grid
+    const weak = [];
+    for (const o of weakOnsets) weak.push({ t: o.t, ty: DRUMS.has(o.type) ? o.type : 'perc', s: clamp(fin(o.strength) ? o.strength : 0.5, 0, 1), cf: confOf(o), mi: -1 });
+    mel.forEach((m, k) => { if (m.conf < MEL_FLOOR) weak.push({ t: m.t, ty: m.vocal >= 0.5 ? 'vocal' : 'melody', s: m.strength, cf: m.conf, mi: k }); });
+    weak.sort((x, y) => x.t - y.t);
+    for (const r of weak) {
+      if (r.cf < WEAK_FLOOR || gridDist(r.t) > 0.025 || near(r.t, MERGE)) continue;
+      const tw = r.ty === 'vocal' ? 0.6 + 0.35 * mel[r.mi].vocal : TYPE_W[r.ty];
+      const c = mk(r.t, r.ty, r.s * ACCENT[r.ty], tw * (0.45 + 0.55 * r.s) * (0.5 + 0.5 * r.cf), 1);
+      if (r.mi >= 0) c.mi = r.mi; else c[r.ty] = true;
+      add(c);
+    }
+    if (!rise) return;                 // an exact analysis (built-in songs): its events are all there is
+    patternAndGrid(near, add, mk);
+    // 5: a part that plays out loud (energy ≥ 0.5) but shows no usable onset at all still gets the grid (on-beat;
+    // half-beat from normal; quarter-beat on expert), the weakest choice of all
+    for (let si = 0; si < sections.length; si++) {
+      const s = sections[si];
+      if (s.energy < 0.5 || (s.label === 'break' && di < 2)) continue;     // hard / expert: for the gap rule
+      for (let i = upperBound(g, s.t0 - 1e-9); i + 1 < g.length && g[i] < s.t1; i++) {
+        for (let q = 0; q < 4; q++) {
+          if ((q === 2 && di < 1) || ((q & 1) && di < 3)) continue;
+          const t = g[i] + q * (g[i + 1] - g[i]) / 4;
+          if (t >= s.t1 || t > duration || near(t, 0.06)) continue;
+          add(mk(t, 'beat', 0.4, 0.1 * (0.5 + riseAt(t)), 5));
+        }
+      }
+    }
+  }
+  /** tiers 2 and 3 (need the analyser's beatRise) */
+  function patternAndGrid(near, add, mk) {
+    // 2: the section's kick / snare pattern (16th slots), where the onset strength supports it
+    const bars = new Map();          // bar → { sec, slots: Set('k'|'s' + slot) }
+    for (const c of cands) {
+      if (c.tier !== 0 || !(c.kick || c.snare) || c.slot % 3) continue;
+      let b = bars.get(c.bar);
+      if (!b) bars.set(c.bar, b = new Set());
+      if (c.kick) b.add('k' + c.slot);
+      if (c.snare) b.add('s' + c.slot);
+    }
+    for (let si = 0; si < sections.length; si++) {
+      const s = sections[si];
+      const b0 = Math.max(0, upperBound(starts.map((x) => g[x]), s.t0 - 0.05) - 1);
+      const inSec = [];
+      for (let b = b0; b < starts.length && g[starts[b]] < s.t1 - 0.05; b++) if (g[starts[b]] >= s.t0 - 0.05) inSec.push(b);
+      const full = inSec.filter((b) => bars.has(b) && bars.get(b).size >= 2);
+      if (full.length < 2) continue;
+      const cnt = new Map();
+      for (const b of full) for (const k of bars.get(b)) cnt.set(k, (cnt.get(k) || 0) + 1);
+      const pat = Array.from(cnt).filter(([, v]) => v >= Math.max(2, 0.6 * full.length)).map(([k]) => k);
+      for (const b of inSec) {
+        const i0 = starts[b];
+        for (const k of pat) {
+          const slot = +k.slice(1), bi = i0 + Math.floor(slot / 12);
+          if (bi + 1 >= g.length) continue;
+          const t = g[bi] + (slot % 12) / 12 * (g[bi + 1] - g[bi]);
+          if (t < s.t0 || t >= s.t1 || near(t, 0.06)) continue;
+          const rv = riseAt(t);
+          if (rv < 0.12) continue;
+          add(mk(t, 'beat', 0.55 + 0.3 * rv, 0.55 * (0.5 + 0.5 * rv), 2, k[0] === 'k' ? { kick: true } : { snare: true }));
+        }
+      }
+    }
+    // 3: grid positions with a clear onset
+    for (let i = 0; i + 1 < aBeats.length; i++) {
+      const iv = aBeats[i + 1] - aBeats[i];
+      for (let q = 0; q < 4; q++) {
+        if ((q === 2 && di < 1) || ((q & 1) && di < 3)) continue;
+        const t = aBeats[i] + q * iv / 4, rv = rise[4 * i + q];
+        if (!(rv >= RISE_MIN) || t < 0 || t > duration || near(t, 0.06)) continue;
+        add(mk(t, 'beat', 0.4 + 0.3 * rv, 0.3 * rv, 3));
+      }
+    }
+  }
+
   // ---- candidates: every sound, sounds that coincide merged into one event
   // only confident events carry notes; a hat only inside a run of confident hats (a lone one is often a false one)
   const raw = [], heard = [];
@@ -165,10 +281,11 @@ export function prepare(a, di) {
     if (j - i >= HAT_RUN) for (let k = i; k < j; k++) hatOk.add(hatT[k]);
     i = j;
   }
+  const weakOnsets = [];
   for (const o of onsets) {
     heard.push(o.t);
     const cf = confOf(o);
-    if (cf < DRUM_FLOOR || (o.type === 'hat' && !hatOk.has(o.t))) continue;
+    if (cf < DRUM_FLOOR || (o.type === 'hat' && !hatOk.has(o.t))) { weakOnsets.push(o); continue; }
     raw.push({ t: o.t, ty: DRUMS.has(o.type) ? o.type : 'perc', s: clamp(fin(o.strength) ? o.strength : 0.5, 0, 1), pan: clamp(fin(o.pan) ? o.pan : 0, -1, 1), mi: -1, cf });
   }
   // a weak lead note only lends its contour to a sound it coincides with
@@ -185,7 +302,7 @@ export function prepare(a, di) {
     for (let k = i; k < j; k++) if (!raw[k].weak) { lead = k; break; }
     if (lead < 0) { i = j; continue; }                 // nothing here but weak lead notes
     let tp = raw[lead], sp = raw[lead], base = 0, acc = 0, mi = -1, panS = 0, panW = 0, kinds = 0;
-    const c = { t: 0, src: '', strength: 0, w: 0, m: 0, slot: 0, beat: 0, bar: 0, bl: beatLen, pan: 0, mi: -1, sec: 0, ...blank };
+    const c = { t: 0, src: '', strength: 0, w: 0, m: 0, slot: 0, beat: 0, bar: 0, bl: beatLen, pan: 0, mi: -1, sec: 0, tier: 0, ...blank };
     for (let k = i; k < j; k++) {
       const r = raw[k];
       if (r.weak) { if (mi < 0) mi = r.mi; continue; }
@@ -220,8 +337,9 @@ export function prepare(a, di) {
     const e = energyAt(t);
     if (e !== null && e < 0.1) continue;
     metric(t, M);
-    cands.push({ t, src: 'beat', strength: M.m >= 1 ? 0.7 : 0.45, w: 0.3 * (floor + (1 - floor) * M.m), m: M.m, slot: M.slot, beat: i, bar: barOf[i], bl: M.bl, pan: 0, mi: -1, sec: secOf(t), ...blank });
+    cands.push({ t, src: 'beat', strength: M.m >= 1 ? 0.7 : 0.45, w: 0.3 * (floor + (1 - floor) * M.m), m: M.m, slot: M.slot, beat: i, bar: barOf[i], bl: M.bl, pan: 0, mi: -1, sec: secOf(t), tier: rise ? 4 : 0, ...blank });
   }
+  fillCandidates();
   cands.sort((x, y) => x.t - y.t);
 
   // ---- a drop begins with a double: the strongest hit right on its first beat
@@ -231,11 +349,11 @@ export function prepare(a, di) {
       for (const c of cands) {
         if (c.t < d.t - 0.3 * beatLen) continue;
         if (c.t > d.t + 0.3 * beatLen) break;
-        if (!best || c.w > best.w) best = c;
+        if (!best || c.tier < best.tier || (c.tier === best.tier && c.w > best.w)) best = c;
       }
       if (best) { best.force = true; best.dbl = true; }
     }
   }
 
-  return { duration, g, pre, starts, posInBar, barOf, meter, beatLen, conf, synthetic, sections, drops, secOf, energyAt, mel, cands, metric };
+  return { duration, g, pre, starts, posInBar, barOf, meter, beatLen, conf, synthetic, sections, drops, secOf, energyAt, mel, cands, metric, riseAt, hasRise: !!rise };
 }

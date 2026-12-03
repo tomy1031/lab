@@ -10,7 +10,7 @@ import { detectOnsets } from './onsets.js';
 import { onsetEnvelope, estimateTempo, trackBeats, beatGrid, plainGrid, downbeatsOf, snareOctave } from './tempo.js';
 import { extractMelody } from './melody.js';
 import { energyCurve, findSections } from './sections.js';
-import { gridDistance, onsetConfidence, melodyConfidence } from './confidence.js';
+import { gridDistance, onsetConfidence, melodyConfidence, beatRiseOf } from './confidence.js';
 
 export const ANALYSIS_VERSION = 1;
 
@@ -147,6 +147,7 @@ export function analyzeStrict(input, prog = () => {}, debug = null) {
   onsetConfidence(onsets, grid, conf);
   melodyConfidence(melody, onsets, events, grid, conf, src);
   if (debug) debug.melody = melody;
+  const rise = beatRiseOf(beats, odf, sp.frameRate);
   prog(0.85, 'sections');
   const energy = energyCurve(sp, duration);
   prog(0.9, 'sections');
@@ -164,5 +165,6 @@ export function analyzeStrict(input, prog = () => {}, debug = null) {
     melody: melody.map((m) => ({ t: roundTo(m.t, 4), dur: roundTo(m.dur, 4), pitch: roundTo(m.pitch, 2), strength: roundTo(m.strength, 3), vocal: roundTo(m.vocal, 3), confidence: roundTo(m.confidence, 3) })),
     sections,
     energy,
+    beatRise: rise.map((v) => roundTo(v, 2)),
   };
 }

@@ -39,6 +39,7 @@ export function generateChart(analysis, opts = {}) {
     // no mines for two blasters (nothing would ever touch them) nor for the staff (its rod sweeps the whole plane)
     mines: di >= 2 && opts.mines !== false && !(kinds[0] === 'shot' && kinds[1] === 'shot') && loadout.left !== 'staff',
     dbg: { dropped: 0, relaxed: 0 },
+    tiers: opts.debug ? [] : null,
   };
   const tl = prepare(analysis, di);
   const { walls, reserved } = planWalls(tl, cfg, rng);
@@ -47,7 +48,9 @@ export function generateChart(analysis, opts = {}) {
   const { notes, beads } = writeChart(tl, cfg, assigned, chains);
   const mines = placeMines(tl, cfg, notes, beads, reserved, rng);
   const events = buildEvents(tl, analysis, assigned);
-  if (opts.debug) Object.assign(opts.debug, cfg.dbg, { candidates: tl.cands.length, chains: chains.length });
+  // debug.tiers: per note, what placed it (0 a confident sound; 1 a weaker detection on the grid; 2 the section's
+  // drum pattern; 3 a grid position with a clear onset; 4 beat fallback in a hole; 5 gap closing on the beat)
+  if (opts.debug) Object.assign(opts.debug, cfg.dbg, { candidates: tl.cands.length, chains: chains.length, tiers: cfg.tiers });
   return {
     version: 1, difficulty: diff.id, loadout, speed: diff.speed, lead: diff.lead, duration: tl.duration,
     notes, beads, walls, mines, events, stats: computeStats(notes, beads),

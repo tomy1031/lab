@@ -1,5 +1,6 @@
 // js/ui/dom.js — the 2D page the player sees before putting the headset on (and in the Quest browser's flat window):
-// start buttons, the song library (preview, rename, re-analyse, delete), the import of the player's own music with
+// start buttons, the song library (preview, rename, re-analyse, export the analysis file, delete), the import of the
+// player's own music — ① audio only (analysed here) or ② audio + analysis file (.wfa.json, not analysed here) — with
 // its progress, storage use, the settings, and the offline status. It fills the static markup of index.html.
 //
 // It talks only to the documented interfaces of `library` (js/store/library.js), `settings` (js/core/settings.js) and
@@ -21,6 +22,10 @@ const STAGES = {
   done: { label: '完了', a: 1, b: 1 },
   error: { label: 'エラー', a: 0, b: 0 },
 };
+
+/** Stages of an import with an analysis file (nothing is analysed): saving, decoding (length check + alignment). */
+const FILE_STAGES = { waiting: [0, 0], saving: [0, 0.3], decoding: [0.3, 1], done: [1, 1], error: [0, 0] };
+const ANALYSIS_EXT = /\.json$/i;
 
 const KIND_VERB = { slash: '斬る', smash: '叩く', punch: '打つ', shot: '撃つ', guard: '受ける' };
 const WEAPON_ORDER = ['blade', 'staff', 'hammer', 'gauntlet', 'blaster', 'shield'];
@@ -294,8 +299,17 @@ export class DomUI extends Emitter {
 
     if (mode === 'rename') { card.append(this._renameForm(s)); return card; }
 
+    const fromFile = s.analysisSource === 'file';
+    const showSrc = user && s.status === 'ready';
+    const aligned = fromFile && s.info && Number(s.info.alignedMs) ? Math.round(Number(s.info.alignedMs)) : 0;
     const meta = el('p', { class: 'song-meta' },
       s.genre ? el('span', { class: 'chip', text: s.genre }) : null,
+      showSrc ? el('span', {
+        class: `chip chip-src${fromFile ? ' file' : ''}`, dataset: { src: fromFile ? 'file' : 'device' },
+        title: fromFile ? '解析ファイルの解析を使っています（この端末では解析していません）' : 'この端末で解析しました',
+        text: fromFile ? `解析ファイル${s.analyzerName ? `（${s.analyzerName}）` : ''}` : '端末で解析',
+      }) : null,
+      showSrc && aligned ? el('span', { class: 'chip chip-src aligned', dataset: { src: 'aligned' }, title: '音源に合わせて、解析ファイルの時刻を自動でずらしました', text: `時刻を ${signed(aligned, ' ms')} 補正` }) : null,
       s.bpm > 0 ? el('span', { class: 'meta', text: `${Math.round(s.bpm)} BPM` }) : null,
       s.duration > 0 ? el('span', { class: 'meta', text: formatTime(s.duration) }) : null);
 
@@ -335,7 +349,7 @@ export class DomUI extends Emitter {
         text: busy ? '解析中は試聴できません' : playing ? '■ 停止' : '♪ 試聴',
         on: { click: () => this._togglePreview(s) },
       }));
-      if (user) {
+      if (user || typeof this.library.exportAnalysis === 'function') {
         actions.append(el('button', {
           type: 'button', class: `btn btn-small btn-ghost btn-more${mode === 'menu' ? ' on' : ''}`, dataset: { action: 'menu' },
           'aria-expanded': mode === 'menu' ? 'true' : 'false', 'aria-label': 'この曲のメニュー', title: 'この曲のメニュー',
@@ -346,11 +360,27 @@ export class DomUI extends Emitter {
     }
     card.append(actions);
 
+    const exportBtn = !busy && s.status === 'ready' && typeof this.library.exportAnalysis === 'function'
+      ? el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'export' }, text: '解析ファイルを書き出す', title: 'この曲の解析を .wfa.json ファイルに保存します（②で音源といっしょに取りこめます）', on: { click: () => this._exportAnalysis(s) } })
+      : null;
     if (mode === 'menu' && user) {
       card.append(el('div', { class: 'song-menu', role: 'group', 'aria-label': 'この曲の操作' },
         el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'rename' }, text: '名前を変える', on: { click: () => this._setMode(s.id, 'rename') } }),
-        busy ? null : el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'reanalyze' }, text: 'もう一度解析', on: { click: () => this._reanalyze(s) } }),
+        busy ? null : fromFile
+          ? el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'replace' }, text: 'この端末の解析で置きかえる', on: { click: () => this._setMode(s.id, 'replace') } })
+          : el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'reanalyze' }, text: 'もう一度解析', on: { click: () => this._reanalyze(s) } }),
+        exportBtn,
         el('button', { type: 'button', class: 'btn btn-small btn-danger-ghost', dataset: { action: 'delete' }, text: '削除', on: { click: () => this._setMode(s.id, 'confirm') } })));
+    }
+    if (mode === 'menu' && !user) {
+      card.append(el('div', { class: 'song-menu', role: 'group', 'aria-label': 'この曲の操作' }, exportBtn));
+    }
+    if (mode === 'replace') {
+      card.append(el('div', { class: 'song-confirm', role: 'alertdialog', 'aria-label': '解析の置きかえの確認' },
+        el('p', { text: `「${s.title}」の解析ファイルの解析をやめて、この端末で解析しなおしますか？ もとに戻すには、解析ファイルをもう一度②で取りこみます。` }),
+        el('div', { class: 'row' },
+          el('button', { type: 'button', class: 'btn btn-small btn-primary', dataset: { action: 'confirm-replace' }, text: '置きかえる', on: { click: () => this._reanalyze(s) } }),
+          el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'cancel' }, text: 'やめる', on: { click: () => this._setMode(s.id, '') } }))));
     }
     if (mode === 'confirm') {
       card.append(el('div', { class: 'song-confirm', role: 'alertdialog', 'aria-label': '削除の確認' },
@@ -405,7 +435,7 @@ export class DomUI extends Emitter {
     for (const [k, m] of [...this._mode]) if (k !== id && m === 'menu') this._mode.delete(k);
     this._renderSongs();
     const card = this.root.querySelector(`.song[data-id="${CSS.escape(id)}"]`);
-    const target = card && (mode === 'confirm' ? card.querySelector('[data-action="cancel"]')
+    const target = card && (mode === 'confirm' || mode === 'replace' ? card.querySelector('[data-action="cancel"]')
       : mode === 'menu' ? card.querySelector('.song-menu button') : mode === '' ? card.querySelector('[data-action="menu"], [data-action="preview"]') : null);
     if (target && mode !== 'rename') target.focus();
   }
@@ -419,6 +449,22 @@ export class DomUI extends Emitter {
     } catch (e) {
       this.toast(`「${s.title}」：${friendlyError(e)}`, 'error');
     }
+  }
+
+  /** Download the song's analysis file (.wfa.json). */
+  async _exportAnalysis(s) {
+    this._mode.delete(s.id);
+    this._renderSongs();
+    try {
+      const { fileName, blob } = await this.library.exportAnalysis(s.id);
+      const url = URL.createObjectURL(blob);
+      const a = el('a', { href: url, download: fileName, hidden: true });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      this.toast(`解析ファイル「${fileName}」を書き出しました`, 'ok');
+    } catch (e) { this.toast(`書き出せませんでした：${friendlyError(e)}`, 'error'); }
   }
 
   async _remove(s) {
@@ -503,6 +549,7 @@ export class DomUI extends Emitter {
 
   _initImport() {
     const input = this._$('file-input'), pick = this._$('pick'), drop = this._$('drop');
+    const pairInput = this._$('pair-input'), pickPair = this._$('pick-pair'), dropPair = this._$('drop-pair');
     this._known = new Set();
     pick?.addEventListener('click', () => input && input.click());
     input?.addEventListener('change', () => {
@@ -510,8 +557,14 @@ export class DomUI extends Emitter {
       input.value = '';
       this.addFiles(files);
     });
-    if (drop) {
-      drop.addEventListener('click', (e) => { if (e.target === drop || e.target.closest('.drop-icon, .drop-title')) input && input.click(); });
+    pickPair?.addEventListener('click', () => pairInput && pairInput.click());
+    pairInput?.addEventListener('change', () => {
+      const files = [...(pairInput.files || [])];
+      pairInput.value = '';
+      this.addFilesWithAnalysis(files);
+    });
+    for (const [zone, inp] of [[drop, input], [dropPair, pairInput]]) {
+      zone?.addEventListener('click', (e) => { if (e.target === zone || e.target.closest('.drop-icon, .drop-title')) inp && inp.click(); });
     }
     // drag & drop anywhere on the page; the drop zone lights up
     let depth = 0;
@@ -525,24 +578,74 @@ export class DomUI extends Emitter {
       depth = 0;
       document.body.classList.remove('dragging');
       if (this.root.hidden) return;
-      this.addFiles([...(e.dataTransfer.files || [])]);
+      // ② when dropped on its card or when any analysis file is among the files; otherwise ① (audio only)
+      const files = [...(e.dataTransfer.files || [])];
+      const onPair = dropPair && e.target instanceof Node && dropPair.contains(e.target);
+      if (onPair || files.some((f) => ANALYSIS_EXT.test(f.name))) this.addFilesWithAnalysis(files);
+      else this.addFiles(files);
     });
     this._$('persist')?.addEventListener('click', () => this._persist());
   }
 
-  /** Queue files for import (also used by drag & drop). Non-audio files are refused with a message. */
+  /** Is this a usable audio file? Toasts why not. */
+  _audioOk(f) {
+    const audio = (f.type && f.type.startsWith('audio/')) || AUDIO_EXT.test(f.name) || f.type === 'video/webm' || f.type === 'video/mp4';
+    if (!audio) { this.toast(`「${f.name}」は音声ファイルではないようです`, 'error'); return false; }
+    if (f.size > MAX_BYTES) { this.toast(`「${f.name}」は大きすぎます（${formatBytes(f.size)}）。80 MB までの曲をえらんでください`, 'error'); return false; }
+    return true;
+  }
+
+  /** ① Queue audio files for import with analysis on this device (also used by drag & drop). */
   addFiles(files) {
     let added = 0;
     for (const f of files) {
-      const audio = (f.type && f.type.startsWith('audio/')) || AUDIO_EXT.test(f.name) || f.type === 'video/webm' || f.type === 'video/mp4';
-      if (!audio) { this.toast(`「${f.name}」は音声ファイルではないようです`, 'error'); continue; }
-      if (f.size > MAX_BYTES) { this.toast(`「${f.name}」は大きすぎます（${formatBytes(f.size)}）。80 MB までの曲をえらんでください`, 'error'); continue; }
+      if (!this._audioOk(f)) continue;
       const item = { key: ++this._queueKey, file: f, name: f.name, size: f.size, stage: 'waiting', p: 0, id: null, done: false, li: null };
       this._queue.push(item);
       this._renderQueueItem(item);
       added++;
     }
     if (added > 1) this.toast(`${added} 曲を順番に取りこみます`);
+    this._pump();
+  }
+
+  /**
+   * ② Audio files together with their analysis files (.wfa.json): paired by library.pairFiles; pairs are imported
+   * without analysis; audio without an analysis file waits with 「この端末で解析して追加」; an analysis file without
+   * audio is shown as 「音源が見つかりません」.
+   */
+  async addFilesWithAnalysis(files) {
+    const usable = files.filter((f) => ANALYSIS_EXT.test(f.name) || f.type === 'application/json' || this._audioOk(f));
+    if (!usable.length) return;
+    let r;
+    try { r = await this.library.pairFiles(usable); } catch (e) { this.toast(friendlyError(e), 'error'); return; }
+    for (const { audio, analysis } of r.pairs) {
+      const item = { key: ++this._queueKey, file: audio, analysis, name: `${audio.name} ＋ ${analysis.name}`, size: audio.size, stage: 'waiting', p: 0, id: null, done: false, li: null };
+      this._queue.push(item);
+      this._renderQueueItem(item);
+    }
+    for (const f of r.audioOnly) {
+      const item = { key: ++this._queueKey, file: f, name: f.name, size: f.size, stage: 'unpaired', p: 0, id: null, done: true, li: null,
+        message: '解析ファイルが見つかりません。解析ファイルもいっしょにえらぶか、この端末で解析して追加できます。' };
+      this._queue.push(item);
+      this._renderQueueItem(item);
+    }
+    for (const f of r.analysisOnly) {
+      const item = { key: ++this._queueKey, file: null, analysisName: f.name, name: f.name, size: f.size, stage: 'error', p: 1, id: null, done: true, li: null,
+        message: `音源が見つかりません。解析ファイル「${f.name}」に合う音源をいっしょにえらんでください。` };
+      this._queue.push(item);
+      this._renderQueueItem(item);
+    }
+    if (r.pairs.length > 1) this.toast(`${r.pairs.length} 曲を解析ファイルといっしょに順番に取りこみます`);
+    this._pump();
+  }
+
+  /** An audio-only item of ② → ① (analyse on this device). */
+  _analyseHere(item) {
+    item.stage = 'waiting'; item.done = false; item.message = '';
+    this._queue.splice(this._queue.indexOf(item), 1);
+    this._queue.push(item);
+    this._renderQueueItem(item);
     this._pump();
   }
 
@@ -558,7 +661,7 @@ export class DomUI extends Emitter {
     item.stage = 'saving'; item.p = 0;
     this._renderQueueItem(item);
     try {
-      const meta = await this.library.importFile(item.file);
+      const meta = item.analysis ? await this.library.importWithAnalysis(item.file, item.analysis) : await this.library.importFile(item.file);
       item.stage = 'done'; item.p = 1; item.done = true;
       if (meta && meta.id) { item.id = meta.id; this._progress.delete(meta.id); }
       this._renderQueueItem(item);
@@ -567,10 +670,11 @@ export class DomUI extends Emitter {
     } catch (e) {
       item.stage = 'error'; item.done = true;
       item.message = friendlyError(e);
+      item.problems = Array.isArray(e && e.problems) && e.problems.length > 1 ? e.problems.slice(0, 6) : null;
       this._renderQueueItem(item);
       this.toast(`「${item.name}」：${item.message}`, 'error');
     }
-    item.file = null;
+    item.file = null; item.analysis = null;
     // finished items go to the end of the list so that the next one runs at the front
     this._queue.splice(this._queue.indexOf(item), 1);
     this._queue.push(item);
@@ -589,22 +693,31 @@ export class DomUI extends Emitter {
     const list = this._$('queue');
     if (!list) return;
     const { stage } = item;
-    const value = stage === 'waiting' ? 0 : stage === 'error' ? 1 : overall(stage, item.p);
-    const li = el('li', { class: `qitem q-${stage}`, dataset: { key: String(item.key), stage } },
+    const withFile = !!(item.analysis || item.analysisName);
+    const fr = FILE_STAGES[stage];
+    const value = stage === 'waiting' || stage === 'unpaired' ? 0 : stage === 'error' ? 1
+      : withFile && fr ? fr[0] + (fr[1] - fr[0]) * Math.max(0, Math.min(1, item.p || 0)) : overall(stage, item.p);
+    const steps = withFile ? ['saving', 'decoding', 'done'] : ['saving', 'decoding', 'analyzing', 'done'];
+    const stageLabel = stage === 'error' ? 'エラー' : stage === 'unpaired' ? '解析ファイルなし' : withFile && stage === 'decoding' ? '長さを確認中' : stageText(stage, item.p);
+    const li = el('li', { class: `qitem q-${stage}${withFile ? ' q-file' : ''}`, dataset: { key: String(item.key), stage, kind: withFile ? 'file' : 'audio' } },
       el('div', { class: 'q-row' },
         el('span', { class: 'q-name', text: item.name }),
         el('span', { class: 'q-size', text: formatBytes(item.size) })),
       el('div', { class: 'q-row' },
-        el('span', { class: 'q-stage', text: stage === 'error' ? 'エラー' : stageText(stage, item.p) }),
+        el('span', { class: 'q-stage', text: stageLabel }),
+        stage === 'unpaired' ? el('button', { type: 'button', class: 'btn btn-small btn-primary', dataset: { action: 'q-analyse-here' }, text: 'この端末で解析して追加', on: { click: () => this._analyseHere(item) } }) : null,
         stage === 'waiting' ? el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'q-cancel' }, text: '取り消す', on: { click: () => this._dropQueueItem(item) } }) : null,
-        stage === 'error' || stage === 'done' ? el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'q-close' }, text: '閉じる', on: { click: () => this._dropQueueItem(item) } }) : null),
+        stage === 'error' || stage === 'done' || stage === 'unpaired' ? el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'q-close' }, text: '閉じる', on: { click: () => this._dropQueueItem(item) } }) : null),
       stage === 'error' ? el('p', { class: 'q-error', role: 'alert', text: item.message || '取りこめませんでした' }) : null,
+      stage === 'error' && item.problems ? el('ul', { class: 'q-problems' }, item.problems.slice(1).map((t) => el('li', { text: t }))) : null,
+      stage === 'unpaired' ? el('p', { class: 'q-note', text: item.message }) : null,
       el('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(value * 100)), 'aria-label': `${item.name} の進み具合` },
         el('span', { style: { width: `${(value * 100).toFixed(1)}%` } })),
       el('ol', { class: 'q-steps', 'aria-hidden': 'true' },
-        ['saving', 'decoding', 'analyzing', 'done'].map((st, i, arr) => {
+        steps.map((st, i, arr) => {
           const cur = arr.indexOf(stage);
-          return el('li', { class: cur > i || stage === 'done' ? 'past' : cur === i ? 'now' : '', text: STAGES[st].label.replace('中', '') });
+          const text = withFile && st === 'decoding' ? '長さの確認' : STAGES[st].label.replace('中', '');
+          return el('li', { class: cur > i || stage === 'done' ? 'past' : cur === i ? 'now' : '', text });
         })));
     if (item.li && item.li.isConnected) item.li.replaceWith(li); else list.append(li);
     item.li = li;

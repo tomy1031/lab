@@ -222,6 +222,7 @@ export function writeChart(tl, cfg, assigned, chains) {
     st.x[h] = x; st.y[h] = y; st.t[h] = n.t; st.dir[h] = dir < 8 ? dir : -1; st.has[h] = true; st.lastAny = n.t; st.lastHand = h;
     recent.push(rec);
     notes.push({ t: n.t, hand: h, kind, x, y, dir, strength: Math.round(n.c.strength * 100) / 100, src: n.c.src });
+    if (cfg.tiers) cfg.tiers.push(n.c.tier || 0);
     return rec;
   };
 

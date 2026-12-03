@@ -148,3 +148,30 @@ export function melodyConfidence(melody, onsets, events, grid, bpmConf, src) {
     }
   }
 }
+
+/**
+ * Local onset strength at every quarter-beat of the grid: `beatRise[4·i + q]` belongs to beats[i] + q/4 of that beat
+ * (the last beat uses the interval before it). 0..1: the largest onset-envelope value within ±25 ms, over the song's
+ * strong onsets (98th percentile of the envelope's peaks), with the local floor taken off. The chart generator fills
+ * sparse parts from it (positions where something audibly starts even if the drum typing found nothing confident).
+ * @param {number[]} beats
+ * @param {Float32Array} odf  onset envelope (tempo.js), at frameRate
+ */
+export function beatRiseOf(beats, odf, frameRate) {
+  const n = beats.length, out = new Array(Math.max(0, 4 * n)).fill(0);
+  if (n < 2 || !odf || !odf.length) return out;
+  const peaks = [];
+  for (let i = 1; i < odf.length - 1; i++) if (odf[i] > 0 && odf[i] >= odf[i - 1] && odf[i] > odf[i + 1]) peaks.push(odf[i]);
+  const ref = percentile(peaks, 0.98) || 1;
+  const w = Math.max(1, Math.round(0.025 * frameRate));
+  for (let i = 0; i < n; i++) {
+    const iv = i + 1 < n ? beats[i + 1] - beats[i] : beats[i] - beats[i - 1];
+    for (let q = 0; q < 4; q++) {
+      const c = Math.round((beats[i] + (q * iv) / 4) * frameRate);
+      let m = 0;
+      for (let k = Math.max(0, c - w); k <= Math.min(odf.length - 1, c + w); k++) if (odf[k] > m) m = odf[k];
+      out[4 * i + q] = clamp(m / ref, 0, 1);
+    }
+  }
+  return out;
+}

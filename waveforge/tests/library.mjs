@@ -425,6 +425,162 @@ try {
     check('no analyser module: error status, readable message, version fallback 1', na.msg === '解析プログラムを読みこめませんでした' && na.status === 'error' && na.version === 1, na);
   }
 
+  // ---------------------------------------------------------------------------------------------------------------
+  // 12. audio + analysis file (importWithAnalysis), auto-align, export round-trip, pairFiles
+  // ---------------------------------------------------------------------------------------------------------------
+  await fresh(page);
+  await page.evaluate(() => {
+    /** An analysis file for the makeWav click track (a click every 0.25 s), all times + shift; hits: override onset times. */
+    window.makeAnaFile = (seconds, shift = 0, extra = {}) => {
+      const beats = [], onsets = [];
+      for (let k = 0; k * 0.25 < seconds - 0.1; k++) {
+        const t = Math.round((k * 0.25 + shift) * 1e4) / 1e4;
+        if (k % 2 === 0) beats.push(t);
+        onsets.push({ t, type: k % 2 ? 'snare' : 'kick', strength: 1, pan: 0 });
+      }
+      const hits = extra.hits;
+      return {
+        format: 'waveforge-analysis', formatVersion: 1, title: extra.title || 'ファイルの曲', artist: 'PC',
+        audio: { fileName: 'click.wav', duration: extra.duration || seconds }, analyzer: { name: 'pc-precise', version: '2' },
+        analysis: {
+          version: 1, duration: extra.duration || seconds, bpm: 120, bpmConfidence: 1, beats, downbeats: [0, 4], meter: 4,
+          onsets: hits ? hits.map((t) => ({ t, type: 'kick', strength: 1, pan: 0 })) : onsets,
+          melody: [{ t: 1 + shift, dur: 0.4, pitch: 69, strength: 1, vocal: 0.8 }],
+          sections: [{ t0: 0, t1: extra.duration || seconds, energy: 0.6, label: 'verse' }],
+          energy: { step: 0.25, values: new Array(Math.ceil((extra.duration || seconds) / 0.25)).fill(0.5) },
+        },
+      };
+    };
+    window.jsonFile = (obj, name) => new File([JSON.stringify(obj)], name, { type: 'application/json' });
+  });
+  const wf = await page.evaluate(async () => {
+    const { Library, makeWav, fakeAnalyze, decode, db } = window.WFL;
+    const fake = fakeAnalyze();
+    const lib = new Library({ audio: { decode }, analyze: fake }); await lib.init();
+    window.lib = lib; window.fakeLog = fake.log;
+    const wav = new File([makeWav({ seconds: 20 })], 'click.wav', { type: 'audio/wav' });
+    window.clickWav = wav;
+    const out = {};
+    // a. valid, unshifted file → ready at once, no analyser
+    const stages = []; let firstStatus = null;
+    lib.on('progress', (p) => stages.push(p.stage));
+    const offc = lib.on('change', () => { const s = lib.list()[0]; if (s && !firstStatus) firstStatus = s.status; });
+    const f0 = window.makeAnaFile(20, 0);
+    const s0 = await lib.importWithAnalysis(wav, window.jsonFile(f0, 'click.wfa.json'));
+    offc();
+    const a0 = await lib.getAnalysis(s0.id);
+    out.a = { song: JSON.parse(JSON.stringify(s0)), stages: [...new Set(stages)], firstStatus, analysed: fake.log.length,
+      same: JSON.stringify(a0) === JSON.stringify(f0.analysis), dbSong: (await db.get('songs', s0.id)).analysisSource, audio: !!(await db.get('audio', s0.id)) };
+    // b. every time + 40 ms against the audio → aligned
+    const f40 = window.makeAnaFile(20, 0.04, { title: 'ずれた曲' });
+    const s40 = await lib.importWithAnalysis(wav, f40);
+    const a40 = await lib.getAnalysis(s40.id);
+    const errs = a40.onsets.map((o, i) => o.t - i * 0.25);
+    out.b = { alignedMs: s40.info.alignedMs, maxErr: Math.max(...errs.map(Math.abs)), meanErr: errs.reduce((x, y) => x + y, 0) / errs.length,
+      beat0: a40.beats[0], melody: a40.melody[0].t };
+    // c. hits unrelated to the audio → no clear peak → left alone
+    let seed = 3; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const hits = []; for (let t = 0.33; t < 19; t += 0.2 + rnd() * 0.5) hits.push(Math.round(t * 1e4) / 1e4);
+    const fr = window.makeAnaFile(20, 0, { hits, title: 'あいまい' });
+    const sr = await lib.importWithAnalysis(wav, fr);
+    out.c = { alignedMs: sr.info.alignedMs, same: JSON.stringify(await lib.getAnalysis(sr.id)) === JSON.stringify(fr.analysis) };
+    out.analysedAfter = fake.log.length;
+    return out;
+  });
+  check('analysis file: ready without the analyser, stages saving → decoding → done', wf.a.song.status === 'ready' && wf.a.analysed === 0
+    && wf.a.stages.join() === 'saving,decoding,done' && wf.a.firstStatus === 'ready', wf.a);
+  check('analysis file: meta (source file, analyzer, title from the file, duration from the audio, bpm)', wf.a.song.analysisSource === 'file' && wf.a.song.analyzerName === 'pc-precise'
+    && wf.a.song.title === 'ファイルの曲' && wf.a.song.artist === 'PC' && Math.abs(wf.a.song.duration - 20) < 0.01 && wf.a.song.bpm === 120 && wf.a.dbSong === 'file' && wf.a.audio, wf.a.song);
+  check('analysis file: unshifted analysis stored unchanged, no alignedMs', wf.a.same && wf.a.song.info.alignedMs === undefined, wf.a.song.info);
+  console.log(`info auto-align (+40 ms file vs click track): alignedMs ${wf.b.alignedMs}, residual mean ${(wf.b.meanErr * 1000).toFixed(2)} ms, max ${(wf.b.maxErr * 1000).toFixed(2)} ms`);
+  check('auto-align: +40 ms file corrected to within ±6 ms', wf.b.alignedMs <= -34 && wf.b.alignedMs >= -46 && wf.b.maxErr <= 0.006
+    && Math.abs(wf.b.beat0) <= 0.006 && Math.abs(wf.b.melody - 1) <= 0.006, wf.b);
+  check('auto-align: no clear peak → left alone', wf.c.alignedMs === undefined && wf.c.same, wf.c);
+  check('analysis file: the analyser never ran', wf.analysedAfter === 0, wf.analysedAfter);
+
+  const rejW = await page.evaluate(async () => {
+    const { db } = window.WFL; const lib = window.lib; const wav = window.clickWav;
+    const counts = async () => [(await db.keys('songs')).length, (await db.keys('audio')).length, (await db.keys('analysis')).length, lib.list().length].join();
+    const before = await counts();
+    const out = {};
+    const tryIt = async (name, ana, audio = wav) => {
+      try { await lib.importWithAnalysis(audio, ana); out[name] = 'resolved'; } catch (e) { out[name] = e.message; out[name + 'P'] = e.problems; }
+    };
+    const f = () => window.makeAnaFile(20, 0);
+    await tryIt('format', window.jsonFile({ ...f(), format: 'something-else' }, 'x.wfa.json'));
+    await tryIt('version', { ...f(), formatVersion: 7 });
+    await tryIt('mismatch', window.makeAnaFile(20, 0, { duration: 146.4 }));
+    const m = f(); m.analysis.beats = ['0', '0.5', '1', '1.5', '2']; await tryIt('beats', m);
+    const m2 = f(); m2.analysis.onsets = 'none'; await tryIt('onsets', m2);
+    await tryIt('json', new File(['{ not json'], 'y.wfa.json', { type: 'application/json' }));
+    const big = new File(['{}'], 'big.wfa.json'); Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 }); await tryIt('big', big);
+    await tryIt('notaudio', f(), new File(['hello'], 'a.txt', { type: 'text/plain' }));
+    out.same = (await counts()) === before; out.before = before; out.after = await counts();
+    return out;
+  });
+  check('rejected: wrong format', /WAVEFORGE の解析ファイルではありません/.test(rejW.format), rejW.format);
+  check('rejected: newer formatVersion', /新しい形式/.test(rejW.version), rejW.version);
+  check('rejected: duration mismatch with both lengths', rejW.mismatch === '解析ファイルと音源の長さが合いません（音源 0:20／解析 2:26）', rejW.mismatch);
+  check('rejected: malformed arrays / JSON / too big / not audio, in Japanese', /拍（beats）/.test(rejW.beats) && /onsets/.test(rejW.onsets) && /JSON/.test(rejW.json)
+    && /5 MB/.test(rejW.big) && rejW.notaudio === '音声ファイルではないようです' && Array.isArray(rejW.beatsP), rejW);
+  check('rejected: nothing stored', rejW.same, [rejW.before, rejW.after]);
+
+  // export → import round-trip; init skips 'file' songs; reanalyze switches them to 'device'
+  const rt = await page.evaluate(async () => {
+    const lib = window.lib; const wav = window.clickWav;
+    const src = lib.list().find((s) => s.title === 'ずれた曲');
+    const ex = await lib.exportAnalysis(src.id);
+    const text = await ex.blob.text(); const doc = JSON.parse(text);
+    const back = await lib.importWithAnalysis(wav, new File([text], ex.fileName, { type: 'application/json' }));
+    const same = JSON.stringify(await lib.getAnalysis(back.id)) === JSON.stringify(await lib.getAnalysis(src.id));
+    // a device-analysed song as well
+    const dev = await lib.importFile(new File([window.WFL.makeWav({ seconds: 2 })], 'device song.wav', { type: 'audio/wav' }));
+    const exDev = JSON.parse(await (await lib.exportAnalysis(dev.id)).blob.text());
+    return { fileName: ex.fileName, doc: { format: doc.format, v: doc.formatVersion, analyzer: doc.analyzer.name, audio: doc.audio, title: doc.title },
+      same, back: { src: back.analysisSource, aligned: back.info.alignedMs, title: back.title }, devAnalyzer: exDev.analyzer.name, devSource: dev.analysisSource, fileId: src.id, devId: dev.id };
+  });
+  check('export: .wfa.json named after the title, format / analyzer / audio filled', rt.fileName === 'ずれた曲.wfa.json' && rt.doc.format === 'waveforge-analysis' && rt.doc.v === 1
+    && rt.doc.analyzer === 'pc-precise' && rt.doc.audio.fileName === 'click.wav' && rt.doc.audio.bytes > 0 && Math.abs(rt.doc.audio.duration - 20) < 0.01 && rt.doc.title === 'ずれた曲', rt);
+  check('export → import round-trip: identical analysis, no second alignment', rt.same && rt.back.src === 'file' && rt.back.aligned === undefined, rt.back);
+  check('export of a device-analysed song: analyzer waveforge-dsp', rt.devAnalyzer === 'waveforge-dsp' && rt.devSource === 'device', rt);
+  await page.reload(); await page.waitForFunction(() => window.__ready);
+  const vb = await page.evaluate(async ({ fileId, devId }) => {
+    const { Library, decode, fakeAnalyze } = window.WFL;
+    const fake = fakeAnalyze({ bpm: 77 });
+    const lib = new Library({ audio: { decode }, analyze: fake, analysisVersion: 2 }); await lib.init();
+    await new Promise((r) => setTimeout(r, 50));
+    for (let i = 0; i < 100 && lib.list().some((s) => s.status === 'analyzing'); i++) await new Promise((r) => setTimeout(r, 50));
+    const fileSongs = lib.list().filter((s) => s.analysisSource === 'file');
+    const out = { fileStatuses: fileSongs.map((s) => s.status + ':' + s.bpm), analysed: fake.log.filter((l) => l.phase === 'start').length, dev: lib.get(devId).bpm };
+    await lib.reanalyze(fileId);
+    const s = lib.get(fileId);
+    out.re = { source: s.analysisSource, analyzer: s.analyzerName, bpm: s.bpm, aligned: s.info.alignedMs };
+    return out;
+  }, rt);
+  check('init after a version bump: file songs are not re-analysed, device songs are', vb.fileStatuses.length === 4 && vb.fileStatuses.every((x) => x === 'ready:120')
+    && vb.analysed === 1 && vb.dev === 77, vb);
+  check('reanalyze on a file song: works and switches it to the device', vb.re.source === 'device' && vb.re.analyzer === undefined && vb.re.bpm === 77 && vb.re.aligned === undefined, vb.re);
+
+  const pf = await page.evaluate(async () => {
+    const { pairFiles } = await import('../js/store/library.js');
+    const F = (name, body = 'x', type = '') => new File([body], name, { type });
+    const ana = (fileName, name) => F(name, JSON.stringify({ format: 'waveforge-analysis', audio: { fileName } }), 'application/json');
+    const names = (r) => ({ pairs: r.pairs.map((p) => p.audio.name + '+' + p.analysis.name).sort(), audioOnly: r.audioOnly.map((f) => f.name), analysisOnly: r.analysisOnly.map((f) => f.name) });
+    return {
+      inner: names(await pairFiles([F('Track 01.mp3'), F('other.ogg'), ana('Track 01.mp3', 'export (3).wfa.json')])),
+      base: names(await pairFiles([F('Song A.MP3'), F('song b.ogg'), F('song a.wfa.json', '{oops'), F('Song B.json', 'not json')])),
+      one: names(await pairFiles([F('a.flac'), F('totally different.json', '{}')])),
+      none: names(await pairFiles([F('a.flac'), F('b.flac'), F('c.wfa.json', '{}')])),
+      orphan: names(await pairFiles([F('lonely.wfa.json', '{}')])),
+      empty: names(await pairFiles([])),
+    };
+  });
+  check('pairFiles: by audio.fileName inside the file', JSON.stringify(pf.inner) === JSON.stringify({ pairs: ['Track 01.mp3+export (3).wfa.json'], audioOnly: ['other.ogg'], analysisOnly: [] }), pf.inner);
+  check('pairFiles: by base name (case, extensions, .wfa ignored)', JSON.stringify(pf.base.pairs) === JSON.stringify(['Song A.MP3+song a.wfa.json', 'song b.ogg+Song B.json']) && !pf.base.audioOnly.length, pf.base);
+  check('pairFiles: exactly one audio + one analysis file', pf.one.pairs.join() === 'a.flac+totally different.json', pf.one);
+  check('pairFiles: unmatched files listed apart', !pf.none.pairs.length && pf.none.audioOnly.length === 2 && pf.none.analysisOnly.join() === 'c.wfa.json'
+    && pf.orphan.analysisOnly.join() === 'lonely.wfa.json' && !pf.empty.pairs.length, pf);
+
   const bad2 = unexpected(errors);
   check('no unexpected console errors', bad2.length === 0, bad2);
   check('no unhandled rejections', (await page.evaluate(() => window.__unhandled.length)) === 0);
