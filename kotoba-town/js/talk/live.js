@@ -12,15 +12,17 @@
 //   ← { toolCall: { functionCalls: [{ id, name, args }] } } · { goAway } · { usageMetadata }
 
 /**
- * Models, newest first (same order as nexmax-academy's src/lib/ai/models.ts, checked 2026-09).
- * gemini-3.8-live is GA; it rejects thinkingConfig / enableAffectiveDialog / proactivity:false, so
- * none of those are ever sent.
+ * Models, newest first (checked 2026-12).
+ * gemini-4-live is the default (runs fast voice conversations when thinkingConfig is omitted;
+ * affective dialog is not supported). gemini-3.8-live also rejects thinkingConfig /
+ * enableAffectiveDialog / proactivity:false, so none of those are sent by default.
  */
 /** Live model that reasons in the background before it answers (used for interview evaluation). */
 export const THINKING_MODEL = 'gemini-3.8-live-extended-thinking';
 export const isThinkingModel = (m) => /extended-thinking/.test(m || '');
 
 export const LIVE_MODELS = [
+  'gemini-4-live',
   'gemini-3.8-live',
   'gemini-3.1-flash-live-preview',
   'gemini-2.5-flash-native-audio-preview-12-2025',
