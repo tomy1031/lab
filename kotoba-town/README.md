@@ -56,7 +56,7 @@ VR の まちで、日本語を **声に 出して** 練習する アプリで�
 
 1. [Google AI Studio](https://aistudio.google.com/apikey) で Gemini API キーを 作る（無料枠で 使えます）
 2. アプリの 最初の 画面で **せってい · Settings** を 押す
-3. **Gemini API key** の 欄に 貼り付けて **つながるか テスト** → `✓ OK — gemini-3.8-live` と 出れば OK
+3. **Gemini API key** の 欄に 貼り付けて **つながるか テスト** → `✓ OK — gemini-4-live` と 出れば OK
 4. **ほぞん · Save**
 
 - キーは **その ブラウザの localStorage（`kotoba.geminiKey`）だけ**に 保存され、Google の Gemini Live API（`generativelanguage.googleapis.com`）以外には 送りません。サーバーや GitHub には 置きません
@@ -87,7 +87,7 @@ freetalk.json ── フリートークの 相手（20 人）・話題（おし�
 ```
 
 - **判定は Gemini Live**（関数呼び出し `judge_reply` / `final_report`）。プロンプトと 関数の 定義は `js/talk/judge.js`、つなぎ方は `js/talk/live.js`・`js/talk/brain.js`
-- モデルは `gemini-3.8-live` → `gemini-3.1-flash-live-preview` → `gemini-2.5-flash-native-audio-preview-12-2025` → `gemini-2.5-flash-live` の 順に ためします（せっていで 固定も できます）
+- モデルは `gemini-4-live` → `gemini-3.8-live` → `gemini-3.1-flash-live-preview` → `gemini-2.5-flash-native-audio-preview-12-2025` → `gemini-2.5-flash-live` の 順に ためします（せっていで 固定も できます）
 - **本物の API で 確かめました**（nexmax-academy の ワークフロー `Kotoba Town e2e`）
   - self-check：ブラウザ用の コード（`js/talk/*.js`）を Node で 動かし、Live TTS で 作った 学習者の 声を マイクと 同じ 形で 流す。
     自己紹介・名前だけ・「もう いちど おねがいします」・英語・相手への 質問の どれも 正しい 分岐に なり、
@@ -160,7 +160,7 @@ NEXT MAKE の ロボット **ネクマックス** が 案内役です（モデ�
 面接は 面接官の 目で 評価します。答えるたびに（れんしゅう）、または 最後に まとめて（ほんばん）、
 8 つの 基準（入退室・あいさつ／結論から／具体的に／会社と 結びつける／ことばづかい／長さ・わかりやすさ／前向きな 姿勢／落ち着き）で
 良かった 点・直す 点・言い直しの 例を 出し、最後に「つぎに すすめそう／もう 一歩／まだ きびしい」の 判定と 基準ごとの 点を 出します。
-判定も 評価も Gemini Live（`gemini-3.8-live`）です。Live の Extended Thinking モデル（`gemini-3.8-live-extended-thinking`）は
+判定も 評価も Gemini Live（`gemini-4-live`）です。Live の Extended Thinking モデル（`gemini-3.8-live-extended-thinking`）は
 いまは 関数呼び出しが 届かない（最新の google-genai 3.4.0 でも 同じ）ため ふだんは 使いません（せっていの `liveThinking` で ためせます）。
 
 調査メモ（出典つき）は `docs/research/`、台本の 書き方は `docs/SCENARIO_SPEC.md`（みんなの日本語編）と

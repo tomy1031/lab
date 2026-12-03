@@ -109,9 +109,9 @@ async function runBrain(decide, opts) {
 }
 
 await test('Live: falls back to the next model, judges, keeps quiet on "nothing"', async () => {
-  const g = await runBrain('nothing', { rejectModels: ['gemini-3.8-live'] });
+  const g = await runBrain('nothing', { rejectModels: ['gemini-4-live'] });
   assert.ok(g.ok);
-  assert.equal(g.model, 'gemini-3.1-flash-live-preview');
+  assert.equal(g.model, 'gemini-3.8-live');
   assert.equal(g.judged.branch, 'name_only');
   assert.equal(g.audio, 0);
   assert.equal(g.sent.find((m) => m.toolResponse).toolResponse.functionResponses[0].response.say, 'nothing');
