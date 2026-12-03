@@ -5,7 +5,8 @@
 //     "title"?: string, "artist"?: string,                                   (≤ 200 chars each)
 //     "audio": { "fileName"?: string, "bytes"?: number, "duration": seconds },
 //     "analyzer"?: { "name"?: string, "version"?: string, "createdAt"?: ISO time, "notes"?: string },
-//     "analysis": Analysis (js/core/types.js; optional `confidence` 0..1 on onsets and melody notes) }
+//     "analysis": Analysis (js/core/types.js; optional `confidence` 0..1 on onsets and melody notes, optional
+//                 `beatRise`: onset strength 0..1 at every quarter-beat, 4 per beat) }
 //   Times are seconds from the first sample of the decoded audio. UTF-8 JSON, ≤ 5 MB.
 //
 // validateAnalysisFile() checks a parsed file strictly and returns a clean copy built only from the known fields
@@ -223,9 +224,23 @@ function cleanAnalysis(a, audioDuration, bad) {
     }
     out.energy = { step, values: vals };
   }
-  // the key order of js/core/types.js (so that a file → library → file round-trip is byte-identical)
+  // beatRise (optional): onset strength 0..1 at every quarter-beat, beatRise[4·i + q] ↔ beats[i] + q/4 of that beat
+  const rise = own(a, 'beatRise');
+  let beatRise;
+  if (rise !== undefined) {
+    if (!Array.isArray(rise)) return bad('拍の中の強さ（beatRise）が配列ではありません');
+    if (rise.length > 4 * out.beats.length + 4) return bad('拍の中の強さ（beatRise）が拍の数に合いません');
+    beatRise = new Array(rise.length);
+    for (let i = 0; i < rise.length; i++) {
+      if (!fin(rise[i])) return bad(`拍の中の強さ（beatRise）の ${i + 1} 番目が数値ではありません`);
+      beatRise[i] = clamp(rise[i], 0, 1);
+    }
+  }
+  // the key order of the analyser (so that a file → library → file round-trip is byte-identical)
   const { version: v, duration: d, bpm: b, bpmConfidence: c, beats: bt, downbeats: dbs, meter: m, onsets: on, melody: ml, sections: sc, energy: en } = out;
-  return { version: v, duration: d, bpm: b, bpmConfidence: c, beats: bt, downbeats: dbs, meter: m, onsets: on, melody: ml, sections: sc, energy: en };
+  const res = { version: v, duration: d, bpm: b, bpmConfidence: c, beats: bt, downbeats: dbs, meter: m, onsets: on, melody: ml, sections: sc, energy: en };
+  if (beatRise) res.beatRise = beatRise;
+  return res;
 }
 
 /** Stable sort by t when not already in order (the order does not matter to the meaning of these lists). */
@@ -377,6 +392,7 @@ export function shiftAnalysis(a, dt) {
   for (const t of a.beats) { const u = r4(t + dt); if (u < 0) dropped++; else beats.push(u); }
   out.beats = beats;
   out.downbeats = (a.downbeats || []).map((k) => k - dropped).filter((k) => k >= 0 && k < beats.length);
+  if (Array.isArray(a.beatRise)) out.beatRise = a.beatRise.slice(4 * dropped);
   out.onsets = (a.onsets || []).map((o) => ({ ...o, t: r4(o.t + dt) })).filter((o) => o.t >= 0);
   out.melody = (a.melody || []).map((m) => ({ ...m, t: r4(m.t + dt) })).filter((m) => m.t >= 0);
   const secs = a.sections || [];

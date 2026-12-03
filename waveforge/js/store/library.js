@@ -53,8 +53,40 @@ const MSG = {
   noAnalysisFile: '解析ファイルがありません',
   analysisFileBig: '解析ファイルが大きすぎます（5 MB まで）',
   analysisFileRead: '解析ファイルを読みこめませんでした',
+  duplicate: 'この曲はすでに入っています',
   mismatch: (audio, file) => `解析ファイルと音源の長さが合いません（音源 ${fmtDuration(audio)}／解析 ${fmtDuration(file)}）`,
 };
+
+/** 16 hex chars of a 64-bit FNV-1a of a string (fallback content hash). */
+function fnv64hex(text) {
+  let h1 = 0x811c9dc5, h2 = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x01000193) ^ (h1 >>> 13);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * The song's content hash: the first 16 hex chars of the SHA-256 of the audio file's bytes (stable across imports —
+ * it seeds the chart, so the same file always gets the same chart). Without crypto.subtle (an insecure http page)
+ * a hash of name + size is used instead (+ duration only when the caller passes it; the library does not, so that a
+ * hash made before decoding and one made later from the stored Blob agree).
+ * @param {ArrayBuffer} bytes  @param {string} name  @param {number} [duration]
+ */
+export async function contentHashOf(bytes, name, duration) {
+  try {
+    const subtle = globalThis.crypto && globalThis.crypto.subtle;
+    if (subtle && bytes) {
+      const d = new Uint8Array(await subtle.digest('SHA-256', bytes));
+      let hex = '';
+      for (let i = 0; i < 8; i++) hex += d[i].toString(16).padStart(2, '0');
+      return hex;
+    }
+  } catch (e) { /* fall back */ }
+  return fnv64hex(`${String(name || '')}|${bytes ? bytes.byteLength : 0}|${duration > 0 ? Math.round(duration * 10) / 10 : ''}`);
+}
 
 /** Is this File an analysis file (.wfa.json / .json)? */
 export function isAnalysisFile(file) {
@@ -243,6 +275,9 @@ export class Library extends Emitter {
       if (song.analysisSource === 'file' && song.status !== 'analyzing') continue;
       if (song.status === 'analyzing' || v == null || v < version) pending.push(song.id);
     }
+    // content hashes of uploads stored before they existed: in the background, one at a time (on the import queue)
+    const unhashed = [...this._songs.values()].filter((s) => s.source === 'user' && !s.contentHash).map((s) => s.id);
+    if (unhashed.length) setTimeout(() => { this._queue = this._queue.then(() => this._hashMissing(unhashed)).catch(() => {}); }, 0);
     if (pending.length) {
       setTimeout(() => {
         for (const id of pending) {
@@ -254,6 +289,27 @@ export class Library extends Emitter {
         this.emit('change', {});
       }, 0);
     }
+  }
+
+  async _hashMissing(ids) {
+    for (const id of ids) {
+      const song = this._songs.get(id);
+      if (!song || song.contentHash) continue;
+      try {
+        const blob = await this._getBlob(id);
+        const h = await contentHashOf(await blob.arrayBuffer(), song.fileName || song.title);
+        if (this._songs.get(id) !== song) continue;
+        song.contentHash = h;
+        await this._putSong(song);
+        this.emit('change', {});
+      } catch (e) { /* no audio: leave it */ }
+    }
+  }
+
+  /** A stored upload with this content hash (not in error), or null. */
+  _byHash(hash, exceptId) {
+    for (const s of this._songs.values()) if (s.source === 'user' && s.contentHash === hash && s.id !== exceptId && s.status !== 'error') return s;
+    return null;
   }
 
   async _loadVersion() {
@@ -434,10 +490,15 @@ export class Library extends Emitter {
     } catch (e) { tags = {}; }
     const title = (typeof tags.title === 'string' && tags.title.trim()) || titleFromName(file.name);
     const artist = (typeof tags.artist === 'string' && tags.artist.trim()) || '';
+    let contentHash;
+    try { contentHash = await contentHashOf(await file.arrayBuffer(), file.name); } catch (e) { throw makeError(MSG.decode, 'read', e); }
+    // the same file again: no second copy (no await between this check and listing the new song)
+    const dup = this._byHash(contentHash);
+    if (dup) return { ...dup, best: { ...dup.best }, duplicate: true, message: MSG.duplicate };
     const id = newId();
     const song = {
       id, title, artist, source: 'user', duration: 0, bpm: 0, hue: hueOf(title), status: 'analyzing',
-      addedAt: Date.now(), best: {}, analysisSource: 'device', fileName: String(file.name || ''), bytes: file.size,
+      addedAt: Date.now(), best: {}, analysisSource: 'device', fileName: String(file.name || ''), bytes: file.size, contentHash,
     };
     this._songs.set(id, song);
     this.emit('change', {});
@@ -501,14 +562,18 @@ export class Library extends Emitter {
       this.emit('progress', ev);
     };
     let stored = false;
+    let existing = null;
     try {
       progress('saving', 0);
-      await this._db.put('audio', file, id);
-      stored = true;
+      let data = await file.arrayBuffer();
+      const contentHash = await contentHashOf(data, file.name);
+      // the same audio is already in the library: replace its analysis with the file's (keeps id, title, scores)
+      existing = this._byHash(contentHash);
+      if (!existing) { await this._db.put('audio', file, id); stored = true; }
       progress('saving', 1);
       progress('decoding', 0);
       let buffer;
-      try { buffer = await this.audio.decode(await file.arrayBuffer()); } catch (e) {
+      try { buffer = await this.audio.decode(data); data = null; } catch (e) {
         throw makeError((e && e.message) || MSG.decode, 'decode', e);
       }
       if (!buffer || !(buffer.duration > 0)) throw makeError(MSG.decode, 'decode');
@@ -529,12 +594,26 @@ export class Library extends Emitter {
       } catch (e) { /* alignment is best effort */ }
       buffer = null;
       progress('decoding', 1);
+      if (existing) {
+        const ex = existing;
+        if (this._songs.get(ex.id) !== ex) throw makeError(MSG.removed, 'removed');
+        await this._db.put('analysis', analysis, ex.id);
+        ex.duration = duration;
+        ex.bpm = Math.round((Number(analysis.bpm) || 0) * 10) / 10;
+        ex.analysisSource = 'file'; ex.analyzerName = v.analyzerName || '';
+        ex.info = { ...infoOf(analysis), ...(alignedMs ? { alignedMs } : {}) };
+        ex.status = 'ready'; delete ex.error;
+        await this._putSong(ex);
+        progress('done', 1);
+        this.emit('change', {});
+        return { ...ex, best: { ...ex.best }, replaced: true };
+      }
       await this._db.put('analysis', analysis, id);
       const song = {
         id, title: String(title).slice(0, 200), artist: String(artist).slice(0, 200), source: 'user', duration,
         bpm: Math.round((Number(analysis.bpm) || 0) * 10) / 10, hue: hueOf(title), status: 'ready', addedAt: Date.now(), best: {},
         analysisSource: 'file', analyzerName: v.analyzerName || '', fileName: String(file.name || ''), bytes: file.size,
-        info: { ...infoOf(analysis), ...(alignedMs ? { alignedMs } : {}) },
+        info: { ...infoOf(analysis), ...(alignedMs ? { alignedMs } : {}) }, contentHash,
       };
       this._songs.set(id, song);
       await this._putSong(song);

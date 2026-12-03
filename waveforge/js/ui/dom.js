@@ -665,7 +665,10 @@ export class DomUI extends Emitter {
       item.stage = 'done'; item.p = 1; item.done = true;
       if (meta && meta.id) { item.id = meta.id; this._progress.delete(meta.id); }
       this._renderQueueItem(item);
-      this.toast(`「${(meta && meta.title) || item.name}」を取りこみました`, 'ok');
+      const t = (meta && meta.title) || item.name;
+      if (meta && meta.duplicate) { item.note = 'この曲はすでに入っています'; this._renderQueueItem(item); this.toast(`「${t}」：この曲はすでに入っています`); }
+      else if (meta && meta.replaced) { item.note = 'すでに入っている曲の解析を、解析ファイルのものに置きかえました'; this._renderQueueItem(item); this.toast(`「${t}」の解析を解析ファイルのものに置きかえました`, 'ok'); }
+      else this.toast(`「${t}」を取りこみました`, 'ok');
       setTimeout(() => this._dropQueueItem(item), 5000);
     } catch (e) {
       item.stage = 'error'; item.done = true;
@@ -711,6 +714,7 @@ export class DomUI extends Emitter {
       stage === 'error' ? el('p', { class: 'q-error', role: 'alert', text: item.message || '取りこめませんでした' }) : null,
       stage === 'error' && item.problems ? el('ul', { class: 'q-problems' }, item.problems.slice(1).map((t) => el('li', { text: t }))) : null,
       stage === 'unpaired' ? el('p', { class: 'q-note', text: item.message }) : null,
+      stage === 'done' && item.note ? el('p', { class: 'q-note', dataset: { note: '1' }, text: item.note }) : null,
       el('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(value * 100)), 'aria-label': `${item.name} の進み具合` },
         el('span', { style: { width: `${(value * 100).toFixed(1)}%` } })),
       el('ol', { class: 'q-steps', 'aria-hidden': 'true' },

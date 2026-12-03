@@ -102,25 +102,58 @@ try {
   await page.evaluate(() => WF.rig.exit());
   await page.waitForFunction(() => WF.state === 'title', null, { timeout: 30000 });
 
-  // ----------------------------------------------------------------------------- ① the same audio, analysed here
-  const before2 = (await userSongs(page)).map((s) => s.id);
-  const watch2 = watchNew(page, before2);
+  // ----------------------------------------------------------------------------- ① the same audio again → duplicate
+  const nBefore = (await userSongs(page)).length;
   await page.setInputFiles('#file-input', ogg);
-  const r2 = await watch2;
-  const s2 = await page.evaluate((id) => { const s = WF.library.get(id); return s && JSON.parse(JSON.stringify(s)); }, r2.id);
+  await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('この曲はすでに入っています')), null, { timeout: 30000 });
+  check((await userSongs(page)).length === nBefore, '① the same file while it is in the library: 「この曲はすでに入っています」, no second copy');
+  await page.evaluate((id) => WF.library.remove(id), r.id);
+
+  // ----------------------------------------------------------------------------- ① the same audio, analysed here
+  /** The chart the game makes for a song (hard, blade + blade): notes of WF.run.chart after WF.startSong. */
+  async function chartOf(id) {
+    await page.evaluate(() => WF.rig.enter('desktop'));
+    await page.waitForFunction(() => WF.state === 'lobby', null, { timeout: 60000 });
+    await page.evaluate((id) => WF.startSong({ songId: id, difficulty: 'hard', loadout: { left: 'blade', right: 'blade' }, envId: 'auto' }), id);
+    await page.waitForFunction(() => (WF.run && WF.run.chart && WF.state === 'playing') || WF.errors.length, null, { timeout: 120000 });
+    const notes = await page.evaluate(() => JSON.stringify(WF.run.chart.notes));
+    await page.evaluate(() => WF.quit());
+    await page.waitForFunction(() => WF.state === 'lobby', null, { timeout: 60000 });
+    await page.evaluate(() => WF.rig.exit());
+    await page.waitForFunction(() => WF.state === 'title', null, { timeout: 30000 });
+    return notes;
+  }
+  async function importA() {
+    const before2 = (await userSongs(page)).map((s) => s.id);
+    const watch2 = watchNew(page, before2);
+    await page.setInputFiles('#file-input', ogg);
+    const r2 = await watch2;
+    const s2 = await page.evaluate((id) => { const s = WF.library.get(id); return s && JSON.parse(JSON.stringify(s)); }, r2.id);
+    return { r2, s2 };
+  }
+  const { r2, s2 } = await importA();
   info(`① import time (real analyser): ${(r2.ms / 1000).toFixed(1)} s; statuses ${r2.statuses.join(' → ')}`);
   check(s2 && s2.status === 'ready' && s2.analysisSource === 'device' && r2.statuses[0] === 'analyzing' && r2.saw解析中, `① analysed on the device (${r2.statuses.join(' → ')})`);
   check(s2 && Math.abs(s2.bpm - truth.bpm) < 1, `① bpm ≈ ${truth.bpm} (${s2 && s2.bpm})`);
+  check(s2 && /^[0-9a-f]{16}$/.test(s2.contentHash), `① content hash ${s2 && s2.contentHash}`);
   const chip2 = await page.evaluate((id) => [...document.querySelectorAll(`#songs-user .song[data-id="${CSS.escape(id)}"] .chip-src`)].map((c) => c.textContent).join('|'), r2.id);
   check(chip2 === '端末で解析', `① card chip: ${chip2}`);
+  const chart1 = await chartOf(r2.id);
 
-  // both survive a reload with their source
+  // survives a reload with its source
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.WF && WF.ready, null, { timeout: 90000 });
   const after = await userSongs(page);
-  check(after.length === 2 && after.some((s) => s.id === r.id && s.source === 'file' && s.status === 'ready') && after.some((s) => s.id === r2.id && s.source === 'device' && s.status === 'ready'),
-    `after a reload: ${JSON.stringify(after.map((s) => s.source + ':' + s.status))}`);
-  for (const s of after) await page.evaluate((id) => WF.library.remove(id), s.id);
+  check(after.length === 1 && after[0].id === r2.id && after[0].source === 'device' && after[0].status === 'ready', `after a reload: ${JSON.stringify(after.map((s) => s.source + ':' + s.status))}`);
+
+  // removed and imported again: a new id, the same content hash, the identical chart
+  await page.evaluate((id) => WF.library.remove(id), r2.id);
+  const { r2: r3, s2: s3 } = await importA();
+  const chart2 = await chartOf(r3.id);
+  const n1 = JSON.parse(chart1).length;
+  check(r3.id !== r2.id && s3.contentHash === s2.contentHash && n1 > 50 && chart1 === chart2,
+    `the same file imported twice (removed in between): new id, same hash, identical hard blade+blade chart (${n1} notes, ${chart1 === chart2 ? 'identical' : 'DIFFERENT'})`);
+  await page.evaluate((id) => WF.library.remove(id), r3.id);
 
   const end = await page.evaluate(() => WF.errors.slice());
   const pageErrors = errors.filter((e) => !/favicon|sw\.js|manifest/.test(e));

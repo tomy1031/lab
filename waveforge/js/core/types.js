@@ -18,6 +18,10 @@ export {};
  * @property {AnalysisNote[]} melody     the lead line (voice or lead instrument) as note events, in time order
  * @property {AnalysisSection[]} sections contiguous parts covering 0..duration
  * @property {{step:number, values:number[]}} energy  loudness 0..1 every `step` seconds (step ≈ 0.25)
+ * @property {number[]} [beatRise]       optional (the device analyser writes it): local onset strength 0..1 at every
+ *                                       quarter-beat — beatRise[4·i + q] belongs to beats[i] + q/4 of that beat (the last beat
+ *                                       uses the interval before it); length 4 · beats.length. The chart generator fills sparse
+ *                                       parts from it (js/analysis/confidence.js beatRiseOf, js/chart/timeline.js)
  */
 /**
  * @typedef {Object} AnalysisOnset
@@ -25,6 +29,7 @@ export {};
  * @property {'kick'|'snare'|'hat'|'perc'} type   kick = low drum, snare = snare / clap, hat = hi-hat / cymbal / shaker, perc = other
  * @property {number} strength           0..1 (relative to the loudest hits of the same type in the song)
  * @property {number} pan                −1 (left) .. 1 (right)
+ * @property {number} [confidence]       0..1 how surely this is a real event (missing = 1)
  */
 /**
  * @typedef {Object} AnalysisNote
@@ -33,6 +38,7 @@ export {};
  * @property {number} pitch              MIDI note number (float; 60 = middle C)
  * @property {number} strength           0..1
  * @property {number} vocal              0..1 likelihood that this is a singing voice (1 = certainly a voice)
+ * @property {number} [confidence]       0..1 how surely this is a real lead note (missing = 1)
  */
 /**
  * @typedef {Object} AnalysisSection
@@ -231,7 +237,13 @@ export {};
  * @property {string} [env]              environment id that suits the song (built-in songs)
  * @property {string} [genre]            short label, e.g. '和風エレクトロ'
  * @property {Object<string, SongBest>} best   by difficulty id
- * @property {{melodyNotes:number, vocalRatio:number, onsets:number}} [info]  a few numbers of the analysis for display
+ * @property {{melodyNotes:number, vocalRatio:number, onsets:number, alignedMs?:number}} [info]  a few numbers of the analysis
+ *                                       for display; alignedMs: the constant shift (ms) applied to an analysis file's times
+ * @property {'device'|'file'} [analysisSource]  uploads: analysed on this device, or taken from an analysis file (.wfa.json)
+ * @property {string} [analyzerName]     analysisSource 'file': the analyzer.name written in the file
+ * @property {string} [contentHash]      uploads: first 16 hex chars of the SHA-256 of the audio file (seeds the chart; finds duplicates)
+ * @property {string} [fileName]         uploads: the original file name
+ * @property {number} [bytes]            uploads: the original file size
  */
 /**
  * @typedef {Object} SongBest

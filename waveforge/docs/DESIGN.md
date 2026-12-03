@@ -100,7 +100,7 @@ requests for other modules.
 - **Shape says which weapon / how to hit** (the kind):
   | kind | name | shape | reads as |
   |---|---|---|---|
-  | slash | 刃晶 edge shard | an elongated, flattened crystal like an arrowhead / kite; its sharp tip points the way the cut must travel; `dir = ANY` is a round brilliant-cut gem with a ring | "cut along the point" |
+  | slash | 刃晶 edge shard | a faceted gem whose large flat face (a bevelled shield ≈ 0.37 × 0.43 m, pointed towards the cut) always faces the player: coloured bevel, dark tinted field, ONE white-hot solid wedge with a dark outline pointing where the weapon must travel, plus a broad bar on the entry side; `dir = ANY` is an octagonal face with a big white dot and a ring | "cut the way the wedge points" |
   | smash | 鉱核 ore core | a chunky rock-like polyhedron with glowing cracks and a heavy orbiting ring | "break me hard" |
   | punch | 衝球 impact orb | a smooth glowing sphere with a ring facing the player; ◎ in the middle for a straight punch, a curved arrow for hook (E / W) or uppercut (N) | "punch through" |
   | guard | 光弾 bolt | a comet: bright head, long tail, flying straight at the player | "catch on the shield" |
@@ -168,6 +168,9 @@ playing ⇄ paused → results → lobby`.
   build the stage world, measure the eye height, make `GameSession`.
 - **playing**: every frame `rig.update → kinematics.update → session.update(audio.songTime, …) → views.update →
   env.update → render`. The song starts after a count-in (song time is negative during it).
+  The game runs on display time (`audio.songTime + rig.displayLead`: what is on screen when the frame is shown);
+  hit sounds are delayed / pre-scheduled so that they are heard on the note's time (`js/game/feedback.js`), and the
+  player's audio / visual offset comes from the calibration (`js/audio/calibration.js`, settings `audioOffsetMs`).
 - **paused**: hold B or Y for 0.5 s, or the headset menu / taking the headset off. Menu: つづける / やりなおす /
   やめる. Resuming rewinds nothing; a 3-beat count-in, then audio and notes continue.
 - **results**: score, rank, counts, timing; saved as the best of that song + difficulty if better.
@@ -653,7 +656,12 @@ export class Library extends Emitter {
   tags, else the file name; id `u-` + time + random; the song appears at once with status `analyzing`, and
   survives a reload in that state (then the analysis restarts). Free the decoded buffer after the analysis.
 - SongMeta (uploads) also has `analysisSource: 'device' | 'file'`, `analyzerName` (file), `fileName`, `bytes`,
-  `info.alignedMs` (file, when aligned). Songs with `analysisSource: 'file'` are never re-analysed at `init()`;
+  `info.alignedMs` (file, when aligned) and `contentHash` (first 16 hex of the SHA-256 of the audio file; a hash of
+  name + size without crypto.subtle; computed in the background at `init()` for older uploads). js/main.js seeds the
+  chart with `contentHash || id`, so the same file always gets the same chart. Importing a file whose hash is already
+  in the library: `importFile` stores nothing and resolves with a copy of the existing song + `duplicate: true`,
+  `message: 'この曲はすでに入っています'`; `importWithAnalysis` validates, decodes and aligns as usual, then replaces that
+  song's analysis (id, title, scores kept; becomes 'file') and resolves with `replaced: true`. Songs with `analysisSource: 'file'` are never re-analysed at `init()`;
   `reanalyze()` on them works and makes them 'device'.
 - Analysis file (`js/store/analysis-file.js`, pure; `validateAnalysisFile(obj) → { ok, analysis, title, artist,
   analyzerName, audio, problems }` never throws, Japanese problems): `<name>.wfa.json`, UTF-8 JSON ≤ 5 MB,

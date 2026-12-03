@@ -138,6 +138,10 @@ try {
       const names = window.__lib.calls.filter((c) => c[0] === 'importFile').map((c) => c[1]);
       return names.slice(-2).join() === 'a.ogg,b.wav';
     }));
+    await page.setInputFiles('#file-input', [{ name: 'dupe.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(64) }]);
+    await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('この曲はすでに入っています')), null, { timeout: 15000 });
+    check('a duplicate import says 「この曲はすでに入っています」 on the queue item', await page.evaluate(() => [...document.querySelectorAll('#queue .qitem')]
+      .some((li) => li.textContent.includes('dupe.mp3') && li.querySelector('[data-note]') && li.textContent.includes('この曲はすでに入っています'))));
     check('no page errors (import)', errors.length === 0, errors.join(' | '));
     await page.close();
   }

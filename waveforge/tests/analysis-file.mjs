@@ -141,6 +141,18 @@ for (const [name, input, re] of rejects) {
   }
 }
 
+// ----------------------------------------------------------------------------------------------------- beatRise
+{
+  const f = sample(); f.analysis.beatRise = f.analysis.beats.flatMap(() => [0.9, 0.1, 0.5, 0.2]);
+  const v = validateAnalysisFile(clone(f));
+  check('beatRise kept (round-trip identical)', v.ok && JSON.stringify(v.analysis) === JSON.stringify(f.analysis), v.problems);
+  const g = clone(f); g.analysis.beatRise[3] = 'x';
+  const h = clone(f); h.analysis.beatRise = h.analysis.beatRise.concat(new Array(50).fill(0));
+  check('beatRise: a string or too many values → rejected', !validateAnalysisFile(g).ok && !validateAnalysisFile(h).ok);
+  const sh = shiftAnalysis(v.analysis, -0.6);
+  check('shift drops 4 beatRise values per dropped beat', sh.beatRise.length === v.analysis.beatRise.length - 4);
+}
+
 // ----------------------------------------------------------------------------------------------------- shift
 {
   const a = sample().analysis;

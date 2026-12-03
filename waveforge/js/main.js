@@ -252,7 +252,8 @@ function makeChart() {
   run.chart = generateChart(analysis, {
     difficulty: opts.difficulty,
     loadout: opts.loadout,
-    seed: `${song.id}|${opts.difficulty}|${loadoutKey(opts.loadout)}`,
+    // the content hash for uploads: the same audio file always gets the same chart, whatever its upload id
+    seed: `${song.contentHash || song.id}|${opts.difficulty}|${loadoutKey(opts.loadout)}`,
     walls: settings.get('walls'),
     mines: settings.get('mines'),
   });

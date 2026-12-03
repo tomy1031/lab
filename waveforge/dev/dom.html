@@ -94,6 +94,7 @@ class FakeLibrary extends Emitter {
   async importFile(file) {
     this.calls.push(['importFile', file.name]);
     if (/huge/i.test(file.name)) throw new Error('12 分より長い曲は取りこめません（この曲は 14:20）');
+    if (/dupe/i.test(file.name)) { const ex = this.songs.find((x) => x.id === 'u-2'); return { ...ex, duplicate: true, message: 'この曲はすでに入っています' }; }
     const title = file.name.replace(/\.[^.]+$/, '');
     const s = { id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title, artist: '', source: 'user', duration: 0, bpm: 0, hue: Math.round(Math.random() * 360), status: 'analyzing', addedAt: Date.now(), best: {} };
     await this._stages(s, { failAt: /fail/i.test(file.name) ? 'decoding' : null });
