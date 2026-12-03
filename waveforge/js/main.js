@@ -18,6 +18,7 @@ import { WeaponKinematics } from './game/kinematics.js';
 import { GameSession } from './game/session.js';
 import { Bot } from './game/bot.js';
 import { Feedback } from './game/feedback.js';
+import { Calibration, CAL_TAPS, fmtMs, appliedOffset } from './audio/calibration.js';
 import { NoteViews } from './game/view/notes.js';
 import { WeaponViews } from './game/view/weapons.js';
 import { Hud } from './game/view/hud.js';
@@ -79,7 +80,10 @@ let session = null;
 /** @type {Bot | null} */
 let bot = null;
 let sessionOffs = [];
+/** Song time of the picture being built (display time, see stepPlay). The session and the views run on it. */
 let lastSongTime = 0;
+/** Display lead (s) used in the last frame: lastSongTime − audio.songTime while playing. */
+let displayLead = 0;
 let countShown = 0;
 let resumeLeft = 0;
 let eyeHeight = DEFAULT_EYE_HEIGHT;
@@ -216,6 +220,7 @@ async function enter(mode) {
 }
 
 async function toLobby() {
+  endCalib();
   endRun();
   setState('lobby');
   hud.setVisible(false);
@@ -227,6 +232,7 @@ async function toLobby() {
 }
 
 function toTitle() {
+  endCalib();
   endRun();
   clearTimers();
   audio.stop();
@@ -309,6 +315,7 @@ function beginRun() {
   notesView.bind(session);
   weaponsView.bind(session);
   hud.bind(session);
+  feedback.setAutoplay(autoplay);
   feedback.bind(session);
   sessionOffs = [
     session.on('cue', (c) => { if (env) env.onEvent(c); }),
@@ -325,7 +332,7 @@ function beginRun() {
   const delay = Math.max(2.6, chart.lead / speedScale + 0.8 - firstTime(chart));
   audio.setSong(run.buffer);
   audio.play({ from: 0, delay });
-  lastSongTime = -delay;
+  lastSongTime = -delay - audio.soundDelay;
   countShown = 4;
   beatIndex = 0; sectionIndex = 0;
   hold[0] = hold[1] = 0;
@@ -417,19 +424,99 @@ function countIn(secondsLeft) {
   const n = secondsLeft > 1.5 ? 4 : secondsLeft > 1.0 ? 3 : secondsLeft > 0.5 ? 2 : secondsLeft > 0 ? 1 : 0;
   if (n === countShown) return;
   countShown = n;
-  if (n >= 1 && n <= 3) { hud.showCountdown(n); audio.sfx('count'); } else hud.showCountdown(null);
+  // shown when the frame is seen; the click is held back so that it is heard then too (lead − sound delay)
+  if (n >= 1 && n <= 3) { hud.showCountdown(n); audio.sfx('count', { delay: Math.max(0, Math.min(0.1, displayLead - audio.soundDelay)) }); } else hud.showCountdown(null);
 }
+
+// ------------------------------------------------------------------------------------------------------------
+// timing calibration in VR (state 'calibrating', inside the lobby): a pulsing ring 2 m ahead closes on each click
+// (js/audio/calibration.js); either trigger taps; a small panel shows the count, then 適用 / やりなおす / やめる
+// ------------------------------------------------------------------------------------------------------------
+const calib = new Calibration({ audio, settings });
+let calibView = null;
+
+function makeCalibView() {
+  const g = new THREE.Group();
+  g.name = 'calibration';
+  const mat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
+  const target = new THREE.Mesh(new THREE.RingGeometry(0.115, 0.13, 64), mat(0xffa033, 0.9));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.115, 0.13, 64), mat(0x33ccff, 0.9));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.1, 48), mat(0xffc477, 0.2));
+  g.add(target, ring, disc);
+  rig.scene.add(g);
+  return { g, ring, disc };
+}
+
+function calibText() {
+  if (calib.state === 'running') return `カチッという音に合わせて、どちらかのトリガーを ${CAL_TAPS} 回引いてください（${calib.taps} / ${CAL_TAPS}）。輪が閉じる瞬間が、ゲームが思っている音の瞬間です。`;
+  const r = calib.result;
+  if (!r) return 'うまく測れませんでした。もう一度どうぞ。';
+  return `${fmtMs(r.ms)}　→ 適用するとタイミング補正は ${appliedOffset(settings.get('audioOffsetMs'), r.ms)} ms になります（今は ${settings.get('audioOffsetMs')} ms）。`;
+}
+
+function startCalib() {
+  if (state !== 'lobby' && state !== 'calibrating') return;
+  audio.stopPreview();
+  if (!calibView) calibView = makeCalibView();
+  calibView.g.position.set(0, measureEyeHeight(), -2);
+  calibView.g.visible = true;
+  calib.start();
+  setState('calibrating');
+  menus.show('calibrate', { text: calibText, phase: () => (calib.state === 'result' ? 'result' : 'running'), canApply: () => !!calib.result });
+}
+
+function endCalib() {
+  calib.cancel();
+  if (calibView) calibView.g.visible = false;
+}
+
+calib.on('tap', () => menus.refreshCalib());
+calib.on('result', () => menus.refreshCalib());
+
+function stepCalib() {
+  // a trigger press is read in this frame; it happened, on average, half a frame earlier
+  for (let i = 0; i < 2; i++) if (rig.hands[i].triggerDown) calib.tap(performance.now() - 500 * (rig.frameInterval || 0));
+  const v = calibView;
+  if (!v) return;
+  const { u, flash } = calib.pulse(rig.displayLead || 0);
+  v.ring.scale.setScalar(1 + 2.2 * u);
+  v.ring.material.opacity = 0.3 + 0.6 * (1 - u);
+  v.disc.material.opacity = 0.12 + 0.75 * flash;
+  if (rig.mode === 'vr' || rig.mode === 'ar') v.g.quaternion.identity();
+}
+
+menus.on('calibrate', () => startCalib());
+menus.on('calib', ({ action }) => {
+  if (state !== 'calibrating') return;
+  if (action === 'retry') { startCalib(); return; }
+  if (action === 'apply') calib.apply();
+  endCalib();
+  setState('lobby');
+  menus.show('songs');
+});
 
 // ------------------------------------------------------------------------------------------------------------
 // the frame
 // ------------------------------------------------------------------------------------------------------------
 const tiltOpts = { bladeTiltDeg: 0 };
+/** The last playing frame's clocks (tests / debug): heard song time, display lead, display time. */
+const clock = { heard: 0, lead: 0, display: 0 };
 
+/**
+ * One playing frame. Everything runs on DISPLAY time: tDisplay = audio.songTime (heard now) + rig.displayLead (until
+ * this frame is seen; in XR the controller poses are predicted for that moment too). So a note is drawn where it is
+ * when the player sees it, and a hit judged against it is judged at the moment it is seen. The demo bot is advanced
+ * over (prev, tDisplay].
+ */
 function stepPlay(dt) {
-  const now = audio.songTime;
+  displayLead = rig.displayLead || 0;
+  const heard = audio.songTime;
+  const now = heard + displayLead;
+  clock.heard = heard; clock.lead = displayLead; clock.display = now;
   const prev = Math.min(lastSongTime, now);
   const span = now - prev;
   if (bot) {
+    feedback.schedule(dt); // its hit sounds are known in advance: scheduled on the audio clock to be heard on note.t
     // the demo player is advanced in small steps so that it plays the same at any frame rate
     const n = clamp(Math.ceil(span * 90), 1, 30);
     for (let i = 1; i <= n && state === 'playing'; i++) {
@@ -460,6 +547,7 @@ function step(dt) {
   runTimers(dt);
   tiltOpts.bladeTiltDeg = settings.get('bladeTiltDeg');
   if (state === 'playing') stepPlay(dt);
+  else if (state === 'calibrating') { kinematics.update(dt, rig.hands, tiltOpts); stepCalib(); }
   else {
     kinematics.update(dt, rig.hands, tiltOpts);
     if (state === 'resuming') {
@@ -516,6 +604,7 @@ settings.on('change', ({ key, value }) => {
 });
 
 addEventListener('keydown', (e) => {
+  if (state === 'calibrating' && (e.key === ' ' || e.code === 'Space') && !e.repeat) { e.preventDefault(); calib.tap(e.timeStamp); return; }
   if (e.key !== 'Escape' || rig.mode !== 'desktop') return;
   if (state === 'playing') pause(); else if (state === 'paused') resume();
 });
@@ -526,7 +615,7 @@ Object.defineProperties(WF, {
   bot: { get: () => bot },
 });
 Object.assign(WF, {
-  rig, audio, library, settings, menus, kinematics, dom, hud, track, notesView, weaponsView, THREE,
+  rig, audio, library, settings, menus, kinematics, dom, hud, track, notesView, weaponsView, THREE, feedback, calib, clock,
   /** Start a song directly (tests): { songId, difficulty, loadout, envId, autoplay } */
   startSong(o) { if (o && o.autoplay !== undefined) autoplay = !!o.autoplay; return startSong(o); },
   setAutoplay(v) { autoplay = !!v; },

@@ -1,6 +1,7 @@
 // js/game/view/notes-shaders.js — the unlit materials of the notes and their effects (faked lighting only).
 //   crystalMaterial : cut gemstone lit from inside (flat facets, fresnel rim, ray-traced core line, banding,
-//                     glowing cracks, cut plane with a white-hot band and a molten inside, noise dissolve)
+//                     glowing cracks, cut plane with a white-hot band and a molten inside, noise dissolve);
+//                     `face` = the 刃晶 gem face: dark table with one big white direction wedge / ANY dot
 //   ringMaterial    : thin additive orbit rings      decalMaterial : flat glyphs (shot sigil + timing ring, punch marks)
 //   glowMaterial    : ONE camera-facing batch for every halo, flash, streak, comet tail and bead ribbon
 //   sparkMaterial   : GPU sparks (birth time + velocity in the vertex shader, streaked along their velocity)
@@ -51,6 +52,8 @@ uniform float uCrack;    // glowing cracks
 uniform float uDark;     // 1 = dark body (mine) — colour lives in the rim and core only
 uniform float uGloss;    // smooth orb: softer bands
 uniform vec3 uMolten;
+uniform float uFace;     // 1 = 刃晶 face with a direction wedge (+Y), 2 = face with a "no direction" dot (ANY)
+uniform float uTableZ;   // object z of the flat table that carries the mark
 varying vec3 vObj;
 varying vec3 vEyeObj;
 varying vec3 vN;
@@ -59,6 +62,14 @@ varying vec4 vColor;
 varying vec4 vParams;
 varying vec4 vPlane;
 ${NOISE_GLSL}
+// signed distance (approx.) to a convex triangle a b c (counter-clockwise), < 0 inside
+float sdTri(vec2 p, vec2 a, vec2 b, vec2 c) {
+  vec2 e0 = normalize(b - a), e1 = normalize(c - b), e2 = normalize(a - c);
+  float d0 = (p.x - a.x) * e0.y - (p.y - a.y) * e0.x;
+  float d1 = (p.x - b.x) * e1.y - (p.y - b.y) * e1.x;
+  float d2 = (p.x - c.x) * e2.y - (p.y - c.y) * e2.x;
+  return max(d0, max(d1, d2));
+}
 float raySegDist(vec3 p, vec3 d, vec3 a, vec3 b) {
   vec3 e = b - a; vec3 w = p - a;
   float ee = dot(e, e), de = dot(d, e), we = dot(w, e), dw = dot(d, w);
@@ -108,6 +119,34 @@ void main() {
     float vein = 1.0 - smoothstep(0.0, 0.045, abs(nzc - 0.5));
     col = mix(col * 0.45, base * 2.2 + vec3(0.6), vein * uCrack * (0.7 + 0.3 * shimmer));
   }
+  if (uFace > 0.0) {
+    // forged gem face: saturated coloured bevel frame, the table a dark field with ONE big white-hot mark
+    col = base * (0.42 + 0.55 * lam) * shimmer + base * fres * 1.2 + vec3(fres * fres * 0.25);
+    if (vObj.z > uTableZ - 0.004) {
+      vec2 q = vObj.xy;
+      float m, aa;
+      vec3 field = base * (0.2 + 0.06 * sin(uTime * 2.3 + vParams.z * 20.0 + q.y * 2.0));
+      if (uFace < 1.5) {
+        // solid notched wedge pointing +Y (where the weapon must travel), and a bar on the entry edge
+        // tall isosceles (apex ≈ 42°) so the point can't be mistaken for a base corner when the note is rolled
+        // ONE white-hot mark: a tall solid wedge (apex ≈ 36°) whose sharp point leads, and a broad bar across the
+        // entry side. Together they read as one arrow even when they blur into a single blob (mass at the tail).
+        float tri = sdTri(q, vec2(-0.4, -0.27), vec2(0.4, -0.27), vec2(0.0, 0.94));
+        vec2 bq = abs(q - vec2(0.0, -0.5)) - vec2(0.4, 0.085);
+        float bar = length(max(bq, 0.0)) + min(max(bq.x, bq.y), 0.0);
+        m = min(tri, bar);
+        aa = fwidth(m) * 0.75 + 1e-4;
+      } else {
+        m = length(q) - 0.36;                                     // big dot: "any direction"
+        aa = fwidth(m) * 0.75 + 1e-4;
+        field += mix(base, vec3(1.0), 0.3) * (1.0 - smoothstep(-aa, aa, abs(length(q) - 0.6) - 0.045)) * 0.9;
+      }
+      float ink = 1.0 - smoothstep(-aa, aa, m);                   // the mark itself
+      float rim = 1.0 - smoothstep(0.11 - aa, 0.11 + aa, m);       // its dark outline
+      col = mix(field, vec3(0.01, 0.008, 0.015), rim);
+      col = mix(col, mix(vec3(1.0, 0.98, 0.94), base, 0.08) * 1.25, ink);
+    }
+  }
   if (uDark > 0.0) {
     vec3 body = vec3(0.025, 0.012, 0.03) + vec3(0.06, 0.05, 0.08) * band;
     col = mix(col, body + base * (fres * 2.2 + core * 1.4 * shimmer), uDark);
@@ -123,7 +162,7 @@ void main() {
 
 /**
  * Crystal material. One instance per shape family (same program, own uniforms).
- * @param {object} o {coreA, coreB, coreW, grad:[lo,hi,tipLo,tipHi], tip, crack, dark, gloss, glitch} + shared uTime
+ * @param {object} o {coreA, coreB, coreW, grad:[lo,hi,tipLo,tipHi], tip, crack, dark, gloss, glitch, face, tableZ} + shared uTime
  */
 export function crystalMaterial(uTime, o = {}) {
   return new THREE.ShaderMaterial({
@@ -139,6 +178,8 @@ export function crystalMaterial(uTime, o = {}) {
       uDark: { value: o.dark || 0 },
       uGloss: { value: o.gloss || 0 },
       uMolten: { value: new THREE.Color(1.0, 0.45, 0.12) },
+      uFace: { value: o.face || 0 },
+      uTableZ: { value: o.tableZ || 0 },
     },
     vertexShader: CRYSTAL_VS,
     fragmentShader: CRYSTAL_FS,
@@ -295,7 +336,8 @@ export function debrisMaterial(uTime) {
   });
 }
 
-/** Flat glyphs facing the player. aColor (rgb, intensity), aDecal (type 0 sigil | 1 ◎ | 2 arrow, extent S, param, param2). */
+/** Flat glyphs facing the player. aColor (rgb, intensity), aDecal (type 0 sigil | 1 ◎ | 2 curved arrow, extent S, param, param2).
+ * Premultiplied blend: the sigil is additive; the punch marks darken the orb's face and draw a bold outlined mark. */
 export function decalMaterial(uTime) {
   return new THREE.ShaderMaterial({
     uniforms: { uTime },
@@ -313,6 +355,14 @@ export function decalMaterial(uTime) {
       float stroke(float d, float w) { float aa = fwidth(d) * 1.2 + 1e-4; return 1.0 - smoothstep(w - aa, w + aa, d); }
       float sdSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
       vec2 rot2(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+      float sdTriAny(vec2 p, vec2 a, vec2 b, vec2 c) {   // approx. signed distance to a triangle (any winding)
+        float o = sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+        vec2 e0 = normalize(b - a), e1 = normalize(c - b), e2 = normalize(a - c);
+        float d0 = ((p.x - a.x) * e0.y - (p.y - a.y) * e0.x) * o;
+        float d1 = ((p.x - b.x) * e1.y - (p.y - b.y) * e1.x) * o;
+        float d2 = ((p.x - c.x) * e2.y - (p.y - c.y) * e2.x) * o;
+        return max(d0, max(d1, d2));
+      }
       float tri(vec2 p, float r) {   // distance to the outline of an equilateral triangle (inradius r)
         float d = -1e3;
         for (int k = 0; k < 3; k++) { float a = 1.5708 + float(k) * 2.0944; d = max(d, dot(p, vec2(cos(a), sin(a)))); }
@@ -342,32 +392,43 @@ export function decalMaterial(uTime) {
           float rw = mix(0.035, 0.12, urg);
           float ring = stroke(abs(r - rr), rw) * (1.0 + late * (0.5 + 0.5 * sin(uTime * 40.0)));
           col += mix(c * 1.2, vec3(1.3), urg) * ring * (0.8 + urg * 1.5);
-        } else if (type < 1.5) {
-          // ◎ straight punch
-          float g = stroke(abs(r - 0.62), 0.07) + stroke(r, 0.2);
-          col = mix(c, vec3(1.0), 0.65) * g * 1.4;
         } else {
-          // curved arrow: an arc bulging up, travelling towards +x, rotated to the direction (param2 = angle, param = mirror)
-          vec2 q = rot2(p, -vDecal.w);
-          q.y *= vDecal.z;
-          vec2 ce = vec2(-0.1, -0.55);
-          vec2 d = q - ce;
-          float a = atan(d.y, d.x);
-          float arc = abs(length(d) - 0.78);
-          float inA = step(0.55, a) * step(a, 2.75);
-          vec2 e0 = ce + 0.78 * vec2(cos(0.55), sin(0.55)), e1 = ce + 0.78 * vec2(cos(2.75), sin(2.75));
-          float dArc = inA > 0.5 ? arc : min(length(q - e0), length(q - e1));
-          vec2 tg = normalize(vec2(sin(0.55), -cos(0.55)));         // travel direction at the head
-          vec2 nb = vec2(-tg.y, tg.x);
-          vec2 tip = e0 + tg * 0.22;
-          float head = min(sdSeg(q, tip, tip - tg * 0.42 + nb * 0.36), sdSeg(q, tip, tip - tg * 0.42 - nb * 0.36));
-          float g = stroke(min(dArc, head), 0.1);
-          col = mix(c, vec3(1.0), 0.75) * g * 1.8 - c * 0.0;
+          // punch marks: a darkened face on the orb, ONE bold white mark with a dark outline (premultiplied blend)
+          float m;
+          if (type < 1.5) {
+            m = min(abs(r - 0.6) - 0.12, r - 0.27);                  // ◎ straight punch: thick ring + big dot
+          } else {
+            // curved arrow (hook E / W, uppercut N): a thick arc and a big solid head, travelling towards +x
+            vec2 q = rot2(p, -vDecal.w);
+            q.y *= vDecal.z;
+            vec2 ce = vec2(-0.05, -0.62);
+            vec2 d = q - ce;
+            float a = atan(d.y, d.x);
+            float a0 = 0.62, a1 = 2.62;
+            vec2 e0 = ce + 0.86 * vec2(cos(a0), sin(a0)), e1 = ce + 0.86 * vec2(cos(a1), sin(a1));
+            float arc = (a > a0 && a < a1) ? abs(length(d) - 0.86) : min(length(q - e0), length(q - e1));
+            vec2 tg = vec2(sin(a0), -cos(a0));                         // travel direction at the head
+            vec2 nb = vec2(-tg.y, tg.x);
+            m = min(arc - 0.12, sdTriAny(q, e0 + tg * 0.5, e0 - tg * 0.04 + nb * 0.36, e0 - tg * 0.04 - nb * 0.36));
+          }
+          float aa = fwidth(m) * 0.75 + 1e-4;
+          float ink = 1.0 - smoothstep(-aa, aa, m);
+          float rim = 1.0 - smoothstep(0.1 - aa, 0.1 + aa, m);
+          float disc = 1.0 - smoothstep(0.9, 0.96, r);
+          float alpha = max(disc * 0.55, rim * 0.92);
+          col = mix(vec3(1.0, 0.97, 0.92), c, 0.08) * 1.2 * ink;
+          gl_FragColor = vec4(col * vColor.a, alpha * vColor.a);
+          ${OUTPUT_GLSL}
+          return;
         }
-        gl_FragColor = vec4(col * vColor.a, 1.0);
+        gl_FragColor = vec4(col * vColor.a, 0.0);   // alpha 0 = purely additive (premultiplied blend)
         ${OUTPUT_GLSL}
       }`,
-    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    // premultiplied: rgb is added, alpha darkens what is behind (the sigil uses alpha 0 → additive glow)
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    transparent: true, depthWrite: false,
   });
 }
 

@@ -17,41 +17,33 @@ function fromTris(tris) {
 /** Deterministic pseudo random in 0..1 from an integer. */
 function rnd(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
+/** Outline of the 刃晶 face (object units, radius ≈ 1): a bevelled shield pointing +Y (the cut direction). */
+export const SHARD_OUTLINE = Object.freeze([[0, 1.36], [0.96, 0.28], [0.86, -0.6], [0.46, -0.96], [-0.46, -0.96], [-0.86, -0.6], [-0.96, 0.28]]);
+/** Height (object z) of the flat table that faces the player; the shaders draw the direction mark on it. */
+export const FACE_TABLE_Z = 0.3;
+
 /**
- * 刃晶 edge shard: a flattened kite / arrowhead, tip at +Y, long tail to −Y, a ridge on both faces (±Z),
- * plus two small chevrons trailing behind the tail. About 2.9 units long, 1.15 wide, 0.6 deep.
+ * 刃晶 edge shard: a faceted gem whose large flat table (z = FACE_TABLE_Z, in the XY plane) faces the player.
+ * `pointed` = the shield outline above (tip at +Y, flat entry edge at −Y; the note is rolled so +Y = cut direction);
+ * otherwise a regular octagon (dir ANY). Table → bevel crown → girdle (z = 0) → pavilion point behind (z = −0.62).
+ * 4 n triangles (28 / 32). The table is inset 0.76 so the coloured bevel frames the dark field and its mark.
  */
-export function shardGeometry() {
-  const T = [0, 1.08, 0], SR = [0.56, 0.18, 0], WR = [0.25, -0.32, 0], TR = [0.11, -0.98, 0], TE = [0, -1.22, 0];
-  const TL = [-0.11, -0.98, 0], WL = [-0.25, -0.32, 0], SL = [-0.56, 0.18, 0];
+export function faceGeometry(pointed = true) {
+  const G = pointed ? SHARD_OUTLINE : Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) / 8 * Math.PI * 2; return [Math.cos(a) * 1.02, Math.sin(a) * 1.02]; });
+  const n = G.length, cy = pointed ? 0.04 : 0, k = 0.76;
+  const gir = G.map(([x, y]) => [x, y, 0]);
+  const tab = G.map(([x, y]) => [x * k, cy + (y - cy) * k, FACE_TABLE_Z]);
+  const top = [0, cy, FACE_TABLE_Z], cul = [0, cy, -0.62];
   const tris = [];
-  const face = (zs) => {
-    const F1 = [0, 0.22, 0.3 * zs], F2 = [0, -0.6, 0.15 * zs];
-    const add = (a, b, c) => tris.push(zs > 0 ? [a, b, c] : [a, c, b]);
-    add(T, F1, SR); add(SR, F1, WR); add(WR, F1, F2); add(WR, F2, TR); add(TR, F2, TE);
-    add(TE, F2, TL); add(TL, F2, WL); add(WL, F2, F1); add(WL, F1, SL); add(SL, F1, T);
-  };
-  face(1); face(-1);
-  // chevrons ("^" pointing the same way as the tip), each a thin flat prism
-  const chevron = (y, s) => {
-    const w = 0.5 * s, h = 0.26 * s, th = 0.13 * s, d = 0.07;
-    const outer = [[-w, y - h], [0, y], [w, y - h]], inner = [[-w + th * 0.9, y - h - th * 0.25], [0, y - th], [w - th * 0.9, y - h - th * 0.25]];
-    for (const zs of [1, -1]) {
-      for (let i = 0; i < 2; i++) {
-        const a = [outer[i][0], outer[i][1], d * zs], b = [outer[i + 1][0], outer[i + 1][1], d * zs];
-        const c = [inner[i + 1][0], inner[i + 1][1], d * zs], e = [inner[i][0], inner[i][1], d * zs];
-        if (zs > 0) { tris.push([a, e, b], [b, e, c]); } else { tris.push([a, b, e], [b, c, e]); }
-      }
-    }
-    // outer rim (gives a lit edge in silhouette)
-    for (let i = 0; i < 2; i++) {
-      const a = [outer[i][0], outer[i][1], d], b = [outer[i + 1][0], outer[i + 1][1], d];
-      const a2 = [outer[i][0], outer[i][1], -d], b2 = [outer[i + 1][0], outer[i + 1][1], -d];
-      tris.push([a, b, b2], [a, b2, a2]);
-    }
-  };
-  chevron(-1.3, 1.0); chevron(-1.62, 0.78);
-  return fromTris(tris);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    tris.push([top, tab[i], tab[j]]);            // table (flat, faces +Z)
+    tris.push([tab[i], gir[i], gir[j]]);         // crown bevel
+    tris.push([tab[i], gir[j], tab[j]]);
+    tris.push([cul, gir[j], gir[i]]);            // pavilion
+  }
+  // every triangle must face away from the body's centre (0, cy, 0)
+  return fromTris(tris.map((t) => orientOut(t.map((v) => [v[0], v[1] - cy, v[2]])).map((v) => [v[0], v[1] + cy, v[2]])));
 }
 
 /** Round brilliant-cut gem (dir ANY / shot core): table faces +Z (the player), pavilion point at −Z. */

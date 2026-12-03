@@ -1,4 +1,22 @@
 // tests/analysis-metrics.mjs — scoring helpers for the analysis tests (Node, pure JS).
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+/** Decode an audio file to 48 kHz stereo with ffmpeg (cached as raw f32 in `cache` when given). */
+export function decodeAudio(file, cache = null) {
+  let buf;
+  const cf = cache && path.join(cache, path.basename(file) + '.f32');
+  if (cf && existsSync(cf)) buf = readFileSync(cf);
+  else {
+    buf = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'f32le', '-ac', '2', '-ar', '48000', '-'], { maxBuffer: 1 << 30 });
+    if (cf) { mkdirSync(cache, { recursive: true }); writeFileSync(cf, buf); }
+  }
+  const all = new Float32Array(buf.buffer, buf.byteOffset, buf.length >> 2);
+  const n = all.length >> 1, L = new Float32Array(n), R = new Float32Array(n);
+  for (let i = 0; i < n; i++) { L[i] = all[2 * i]; R[i] = all[2 * i + 1]; }
+  return { sampleRate: 48000, channels: [L, R] };
+}
 
 /**
  * One-to-one matching of two sorted time lists within ±tol seconds (greedy by time, nearest first).

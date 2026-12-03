@@ -1,6 +1,6 @@
 // js/chart/select.js — step 3 of the chart pipeline (pure): where the walls go, which sustained lead notes become bead
 // chains, which candidates become notes (density curve met greedily by musical weight) and which hand plays each.
-import { clamp, upperBound } from './timeline.js';
+import { clamp, upperBound, MEL_FLOOR } from './timeline.js';
 import { FIRST_NOTE, END_CLEAR, WALL_CLEAR, PEAK_WINDOW, hash01 } from './rules.js';
 
 /** How well each note kind suits each sound (used to split the music between two different weapons). */
@@ -81,7 +81,7 @@ export function planChains(tl, cfg, reserved, rng) {
   let lastEnd = -99, hand = rng.chance(0.5) ? 1 : 0;
   for (let k = 0; k < mel.length; k++) {
     const m = mel[k];
-    if (m.beats < minBeats || m.t < FIRST_NOTE + 0.2) continue;
+    if (m.beats < minBeats || m.t < FIRST_NOTE + 0.2 || m.conf < MEL_FLOOR) continue;   // the head must be a real onset
     const bl = m.dur / m.beats;
     let step = bl * 0.25;
     if (step < 0.09) step *= 2;

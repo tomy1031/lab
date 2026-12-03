@@ -7,6 +7,7 @@
 import { Emitter } from '../core/events.js';
 import { DIFFICULTIES, PALETTES } from '../core/constants.js';
 import { WEAPONS } from '../core/weapons.js';
+import { Calibration, CAL_TAPS, fmtMs, appliedOffset } from '../audio/calibration.js';
 
 const MAX_BYTES = 80 * 1024 * 1024;
 const AUDIO_EXT = /\.(mp3|m4a|mp4|aac|ogg|oga|opus|wav|wave|flac|webm|weba|aif|aiff)$/i;
@@ -33,7 +34,7 @@ const SETTING_GROUPS = [
     title: '音', rows: [
       { key: 'musicVolume', type: 'range', label: '音楽の音量', min: 0, max: 1, step: 0.05, fmt: pct, hint: '曲の大きさ。' },
       { key: 'sfxVolume', type: 'range', label: '効果音の音量', min: 0, max: 1, step: 0.05, fmt: pct, hint: '斬ったとき・当てたときの音の大きさ。' },
-      { key: 'audioOffsetMs', type: 'range', label: 'タイミング補正', min: -200, max: 200, step: 5, fmt: (v) => signed(v, ' ms'), hint: '音が遅れて聞こえるときは ＋ へ。Bluetooth イヤホンは ＋150〜200 ms が目安です。' },
+      { key: 'audioOffsetMs', type: 'range', label: 'タイミング補正', min: -300, max: 300, step: 5, fmt: (v) => signed(v, ' ms'), calib: true, hint: '音が遅れて聞こえるときは ＋ へ。いちばん確かなのは下の『タイミングを合わせる』（音の機器を変えたら一度ずつ）。Bluetooth イヤホンは ＋150〜200 ms が目安です。' },
     ],
   },
   {
@@ -740,8 +741,82 @@ export class DomUI extends Emitter {
       this._settingCtl.set(row.key, { update, input: group, row });
     }
     wrap.append(hint);
+    if (row.calib) wrap.append(this._calibBlock());
     update(get());
     return wrap;
+  }
+
+  // -------------------------------------------------------------------------------------------------------------
+  // Timing calibration (js/audio/calibration.js): tap along with a click, the median lag is added to the offset
+  // -------------------------------------------------------------------------------------------------------------
+
+  _calibBlock() {
+    const audio = this.audio;
+    const believed = el('p', { class: 'set-hint calib-believed', id: 'calib-believed' });
+    const showBelieved = () => {
+      const ms = audio && Number.isFinite(audio.latency) ? Math.round(audio.latency * 1000) : null;
+      believed.textContent = `音の遅れ（機器の申告）: ${ms === null ? '—' : ms + ' ms'}`;
+    };
+    showBelieved();
+    setInterval(showBelieved, 1000);
+    const startBtn = el('button', { type: 'button', id: 'calib-start', class: 'btn btn-cyan btn-small', text: 'タイミングを合わせる' });
+    const ring = el('div', { class: 'calib-ring', 'aria-hidden': 'true' });
+    const dot = el('div', { class: 'calib-dot', 'aria-hidden': 'true' });
+    const pad = el('div', { class: 'calib-pad', id: 'calib-pad', role: 'button', tabindex: '0', 'aria-label': 'ここをタップ' }, ring, dot);
+    const count = el('p', { class: 'calib-count', id: 'calib-count' });
+    const result = el('p', { class: 'calib-result', id: 'calib-result', 'aria-live': 'polite' });
+    const apply = el('button', { type: 'button', id: 'calib-apply', class: 'btn btn-primary btn-small', text: '適用' });
+    const retry = el('button', { type: 'button', id: 'calib-retry', class: 'btn btn-small', text: 'やりなおす' });
+    const cancel = el('button', { type: 'button', id: 'calib-cancel', class: 'btn btn-ghost btn-small', text: 'やめる' });
+    const box = el('div', { class: 'calib', id: 'calib', hidden: true },
+      el('p', { class: 'calib-how', text: `カチッという音に合わせて、スペースキー・クリック・タップで ${CAL_TAPS} 回たたいてください。輪が閉じる瞬間が、ゲームが思っている音の瞬間です（目より耳を信じて）。` }),
+      pad, count, result, el('div', { class: 'calib-btns' }, apply, retry, cancel));
+    const cal = new Calibration({ audio, settings: this.settings });
+    this.calibration = cal;
+    let raf = 0, lastP = 0, iv = 1 / 60;
+    const frame = (p) => {
+      if (lastP) iv += (Math.min(0.1, (p - lastP) / 1000) - iv) * 0.1;
+      lastP = p;
+      // the pulse is drawn for the moment this frame is seen (≈ 1.5 frames from now)
+      const { u, flash } = cal.pulse(Math.min(0.04, Math.max(0.008, 1.5 * iv)));
+      ring.style.transform = `scale(${(1 + 2.2 * u).toFixed(4)})`;
+      ring.style.opacity = String(0.35 + 0.65 * (1 - u));
+      dot.style.opacity = String(0.25 + 0.75 * flash);
+      if (cal.state === 'running') raf = requestAnimationFrame(frame);
+    };
+    const render = () => {
+      const st = cal.state;
+      box.hidden = st === 'idle';
+      startBtn.hidden = st !== 'idle';
+      pad.classList.toggle('on', st === 'running');
+      count.textContent = st === 'running' ? `${cal.taps} / ${CAL_TAPS}` : '';
+      const r = cal.result;
+      if (st === 'result') {
+        result.textContent = r ? `${fmtMs(r.ms)}（適用すると ${appliedOffset(this.settings.get('audioOffsetMs'), r.ms)} ms）` : 'うまく測れませんでした。もう一度どうぞ。';
+      } else result.textContent = '';
+      apply.hidden = !(st === 'result' && r);
+      retry.hidden = st !== 'result';
+    };
+    const start = () => { cal.start(); render(); cancelAnimationFrame(raf); lastP = 0; raf = requestAnimationFrame(frame); };
+    startBtn.addEventListener('click', start);
+    retry.addEventListener('click', start);
+    cancel.addEventListener('click', () => { cal.cancel(); render(); });
+    apply.addEventListener('click', () => {
+      const v = cal.apply();
+      render();
+      if (v !== null) this.toast(`タイミング補正を ${signed(v, ' ms')} にしました`);
+    });
+    pad.addEventListener('pointerdown', (e) => { if (cal.state === 'running') { e.preventDefault(); cal.tap(e.timeStamp); } });
+    addEventListener('keydown', (e) => {
+      if (cal.state !== 'running' || (e.key !== ' ' && e.code !== 'Space') || e.repeat || this.root.hidden) return;
+      e.preventDefault();
+      cal.tap(e.timeStamp);
+    });
+    addEventListener('keyup', (e) => { if (cal.state === 'running' && (e.key === ' ' || e.code === 'Space')) e.preventDefault(); });
+    cal.on('tap', render);
+    cal.on('state', render);
+    render();
+    return el('div', { class: 'calib-wrap' }, believed, startBtn, box);
   }
 
   _syncDepends() {

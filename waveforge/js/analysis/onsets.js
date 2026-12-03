@@ -158,14 +158,14 @@ export function detectOnsets(sp, src) {
   for (const o of refined) (byType[o.type] ||= []).push(o.raw);
   const norm = {};
   for (const k in byType) norm[k] = percentile(byType[k], 0.9) || 1;
-  const onsets = refined.map((o) => ({ t: o.t, type: o.type, strength: clamp(o.raw / norm[o.type], 0.05, 1), pan: o.pan }))
+  const onsets = refined.map((o) => ({ t: o.t, type: o.type, strength: clamp(o.raw / norm[o.type], 0.05, 1), pan: o.pan, ev: o.ev }))
     .sort((a, b) => a.t - b.t);
   // de-duplicate same-type hits closer than 30 ms
   const res = [];
   const lastOf = {};
   for (const o of onsets) {
     const l = lastOf[o.type];
-    if (l && o.t - l.t < 0.03) { if (o.strength > l.strength) { l.t = o.t; l.strength = o.strength; l.pan = o.pan; } continue; }
+    if (l && o.t - l.t < 0.03) { if (o.strength > l.strength) { l.t = o.t; l.strength = o.strength; l.pan = o.pan; l.ev = o.ev; } continue; }
     res.push(o); lastOf[o.type] = o;
   }
   return { onsets: res, events };
@@ -176,7 +176,11 @@ const FILT = {
   snare: [['highpass', 1800], ['highpass', 1800]],
   hat: [['highpass', 5000], ['highpass', 5000]],
   perc: [['highpass', 150]],
+  mel: [['highpass', 250]],
 };
+
+/** Refine events ({ev: {t}, type}) to their attack on the full-rate signal → [{t, type, pan, raw, ev}]. */
+export function refineAttacks(list, src) { return refineAll(list, src); }
 
 /** Refine each typed event to its attack on the full-rate signal; pan from the L / R energy rise. */
 function refineAll(list, src) {
@@ -266,7 +270,7 @@ function refineAll(list, src) {
     const dL = Math.max(0, eL - pL * sc), dR = Math.max(0, eR - pR * sc);
     const pan = dL + dR > 0 ? clamp((4 / Math.PI) * Math.atan2(Math.sqrt(dR), Math.sqrt(dL)) - 1, -1, 1) : 0;
     const raw = Math.sqrt(Math.max(0, pk - lo)) ;
-    out.push({ t: Math.max(0, at / sr), type, pan, raw: raw * src.gain });
+    out.push({ t: Math.max(0, at / sr), type, pan, raw: raw * src.gain, ev });
   }
   return out;
 }

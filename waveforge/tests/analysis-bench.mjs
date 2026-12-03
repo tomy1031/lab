@@ -3,9 +3,8 @@
 // (beats F20 ≥ 0.95 with the right tempo, any-onset precision ≥ 0.9, no throw).
 // Usage: node tests/analysis-bench.mjs [song-filter] [--cache dir] [--diag kick|snare|hat|perc|melody]
 import { analyze } from '../js/analysis/analyze.js';
-import { scoreBeats, scoreDrums, scoreMelody, scoreSections, matchTimes, fmt } from './analysis-metrics.mjs';
-import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { scoreBeats, scoreDrums, scoreMelody, scoreSections, matchTimes, fmt, decodeAudio } from './analysis-metrics.mjs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -17,23 +16,15 @@ const diag = opt('--diag');
 const filter = new RegExp(args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--'))) || '.');
 const songDir = path.join(ROOT, 'songs');
 
-function decode(file) {
-  let buf;
-  const cf = cache && path.join(cache, path.basename(file) + '.f32');
-  if (cf && existsSync(cf)) buf = readFileSync(cf);
-  else {
-    buf = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'f32le', '-ac', '2', '-ar', '48000', '-'], { maxBuffer: 1 << 30 });
-    if (cf) { mkdirSync(cache, { recursive: true }); writeFileSync(cf, buf); }
-  }
-  const all = new Float32Array(buf.buffer, buf.byteOffset, buf.length >> 2);
-  const n = all.length >> 1, L = new Float32Array(n), R = new Float32Array(n);
-  for (let i = 0; i < n; i++) { L[i] = all[2 * i]; R[i] = all[2 * i + 1]; }
-  return { sampleRate: 48000, channels: [L, R] };
-}
+const decode = (file) => decodeAudio(file, cache);
 
 const sel = (os, ty) => os.filter((o) => o.type === ty).map((o) => o.t);
 const files = existsSync(songDir) ? readdirSync(songDir).filter((x) => /^wf-.*\.ogg$/.test(x) && filter.test(x)).sort() : [];
 let fail = 0;
+// calibration of `confidence`: share of the events with confidence ≥ c within ±25 ms of a true drum / lead-note onset
+const CAL = [0.3, 0.5, 0.7, 0.8, 0.9];
+const calib = { onset: CAL.map(() => [0, 0]), melody: CAL.map(() => [0, 0]) };
+const nearAny = (list, t, tol) => { let lo = 0, hi = list.length; while (lo < hi) { const m = (lo + hi) >> 1; if (list[m] < t) lo = m + 1; else hi = m; } return (lo < list.length && list[lo] - t <= tol) || (lo > 0 && t - list[lo - 1] <= tol); };
 const H = 'song       beat  tmp  anyP  anyR | kick P/R/F      | snare P/R/F     | hat P/R   | perc P/R  | k>s s>k | mel n/true  F50  pit | secP secR | time';
 console.log(H);
 for (const f of files) {
@@ -52,6 +43,15 @@ for (const f of files) {
   const T = d.types, c = d.confusion;
   const pr = (x) => `${fmt(x.p, 4)}/${fmt(x.r, 4).trim()}`;
   console.log(`${f.replace(/\.ogg$/, '').padEnd(10)} ${fmt(b.f20, 4)} ${b.tempo.padStart(4)} ${fmt(d.all.p, 5)} ${fmt(d.all.r, 5)} | ${pr(T.kick)}/${T.kick.f.toFixed(2)} | ${pr(T.snare)}/${T.snare.f.toFixed(2)} | ${pr(T.hat)} | ${pr(T.perc)} | ${fmt(c.kick.snare, 3, 0)} ${fmt(c.snare.kick, 3, 0)} | ${fmt(m.nEst, 4, 0)}/${fmt(m.nRef, 4, 0)} ${fmt(m.f, 5)} ${fmt(m.pitchAcc, 4)} | ${fmt(sc.p, 4)} ${fmt(sc.r, 4)} | ${(ms / 1000).toFixed(2)}s`);
+  {
+    const all = [...truth.onsets.map((o) => o.t), ...truth.melody.map((n) => n.t)].sort((x, y) => x - y);
+    for (const [k, list] of [['onset', a.onsets], ['melody', a.melody]]) {
+      for (const e of list) {
+        const c = e.confidence ?? 1, hit = nearAny(all, e.t, 0.025);
+        CAL.forEach((th, i) => { if (c >= th) { calib[k][i][0]++; if (hit) calib[k][i][1]++; } });
+      }
+    }
+  }
   if (!(b.f20 >= 0.95 && b.tempo === 'ok')) { console.log(`  FAIL beats ${f}`); fail++; }
   if (!(d.all.p >= 0.9)) { console.log(`  FAIL any-onset precision ${f}`); fail++; }
   if (diag && f.includes(opt('--song') || '')) {
@@ -73,5 +73,6 @@ for (const f of files) {
     }
   }
 }
+for (const k of ['onset', 'melody']) console.log(`confidence ${k.padEnd(6)} ` + CAL.map((th, i) => `≥${th}: P ${(calib[k][i][1] / Math.max(1, calib[k][i][0])).toFixed(3)} n ${calib[k][i][0]}`).join(' · '));
 console.log(fail ? `\n${fail} FAILED` : '\nbench ok');
 process.exit(fail ? 1 : 0);

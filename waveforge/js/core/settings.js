@@ -6,7 +6,7 @@ const KEY = 'waveforge.settings.v1';
 
 /** Every setting with its default. Ranges are enforced by the UIs that edit them. */
 export const DEFAULT_SETTINGS = Object.freeze({
-  audioOffsetMs: 0,        // −200..200. Positive = the sound reaches the ears later than the game thinks (e.g. Bluetooth)
+  audioOffsetMs: 0,        // −300..300. Positive = the sound reaches the ears later than the game thinks (e.g. Bluetooth); set by the calibration (js/audio/calibration.js)
   musicVolume: 0.8,        // 0..1
   sfxVolume: 0.9,          // 0..1
   speedScale: 1.0,         // 0.7..1.4 note approach speed multiplier

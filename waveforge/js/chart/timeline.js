@@ -22,6 +22,11 @@ const METRIC_FLOOR = [0.08, 0.25, 0.5, 0.62];   // how much of a weight survives
 const DBL_STRENGTH = [9, 0.9, 0.8, 0.72];       // accent needed for a double, by difficulty
 const DBL_METRIC = [9, 1, 0.85, 0.75];          // … and how strong the metrical position must be
 const MERGE = 0.035;                            // sounds this close (s) are one event
+/** Analyser confidence (0..1, missing = 1) an event needs before it may carry a note: drums, lead notes. A lead note
+ *  below its floor still shapes height / contour but never places a note (or a bead chain) of its own. */
+export const DRUM_FLOOR = 0.7, MEL_FLOOR = 0.8;
+const HAT_RUN = 4;                              // a lone hat carries no note: only runs of this many confident hats
+const confOf = (x) => (fin(x.confidence) ? clamp(x.confidence, 0, 1) : 1);
 
 /**
  * Read an Analysis defensively and build the timeline the other steps work on.
@@ -133,6 +138,7 @@ export function prepare(a, di) {
   const mel = melSrc.map((m) => ({
     t: m.t, dur: fin(m.dur) && m.dur > 0 ? m.dur : 0.2, pitch: fin(m.pitch) ? m.pitch : 60,
     strength: clamp(fin(m.strength) ? m.strength : 0.6, 0, 1), vocal: clamp(fin(m.vocal) ? m.vocal : 0, 0, 1), row: 1, contour: 0, beats: 0,
+    conf: confOf(m),
   }));
   for (let k = 0; k < mel.length; k++) {
     const m = mel[k];
@@ -149,26 +155,46 @@ export function prepare(a, di) {
   }
 
   // ---- candidates: every sound, sounds that coincide merged into one event
-  const raw = [];
-  for (const o of onsets) raw.push({ t: o.t, ty: DRUMS.has(o.type) ? o.type : 'perc', s: clamp(fin(o.strength) ? o.strength : 0.5, 0, 1), pan: clamp(fin(o.pan) ? o.pan : 0, -1, 1), mi: -1 });
-  mel.forEach((m, k) => raw.push({ t: m.t, ty: m.vocal >= 0.5 ? 'vocal' : 'melody', s: m.strength, pan: 0, mi: k }));
+  // only confident events carry notes; a hat only inside a run of confident hats (a lone one is often a false one)
+  const raw = [], heard = [];
+  const hatT = onsets.filter((o) => o.type === 'hat' && confOf(o) >= DRUM_FLOOR).map((o) => o.t);
+  const hatOk = new Set();
+  for (let i = 0; i < hatT.length;) {
+    let j = i + 1;
+    while (j < hatT.length && hatT[j] - hatT[j - 1] <= 1.05 * beatLen) j++;
+    if (j - i >= HAT_RUN) for (let k = i; k < j; k++) hatOk.add(hatT[k]);
+    i = j;
+  }
+  for (const o of onsets) {
+    heard.push(o.t);
+    const cf = confOf(o);
+    if (cf < DRUM_FLOOR || (o.type === 'hat' && !hatOk.has(o.t))) continue;
+    raw.push({ t: o.t, ty: DRUMS.has(o.type) ? o.type : 'perc', s: clamp(fin(o.strength) ? o.strength : 0.5, 0, 1), pan: clamp(fin(o.pan) ? o.pan : 0, -1, 1), mi: -1, cf });
+  }
+  // a weak lead note only lends its contour to a sound it coincides with
+  mel.forEach((m, k) => { heard.push(m.t); raw.push({ t: m.t, ty: m.vocal >= 0.5 ? 'vocal' : 'melody', s: m.strength, pan: 0, mi: k, cf: m.conf, weak: m.conf < MEL_FLOOR }); });
   raw.sort((x, y) => x.t - y.t);
+  heard.sort((x, y) => x - y);
   const floor = METRIC_FLOOR[di] + (1 - METRIC_FLOOR[di]) * 0.6 * (1 - conf);
   const blank = { kick: false, snare: false, hat: false, perc: false, dbl: false, force: false };
   const cands = [];
   for (let i = 0; i < raw.length;) {
     let j = i + 1;
     while (j < raw.length && raw[j].t - raw[i].t <= MERGE) j++;
-    let tp = raw[i], sp = raw[i], base = 0, acc = 0, mi = -1, panS = 0, panW = 0, kinds = 0;
+    let lead = -1;
+    for (let k = i; k < j; k++) if (!raw[k].weak) { lead = k; break; }
+    if (lead < 0) { i = j; continue; }                 // nothing here but weak lead notes
+    let tp = raw[lead], sp = raw[lead], base = 0, acc = 0, mi = -1, panS = 0, panW = 0, kinds = 0;
     const c = { t: 0, src: '', strength: 0, w: 0, m: 0, slot: 0, beat: 0, bar: 0, bl: beatLen, pan: 0, mi: -1, sec: 0, ...blank };
     for (let k = i; k < j; k++) {
       const r = raw[k];
+      if (r.weak) { if (mi < 0) mi = r.mi; continue; }
       const tw = r.ty === 'vocal' ? 0.6 + 0.35 * mel[r.mi].vocal : TYPE_W[r.ty];
-      base = Math.max(base, tw * (0.45 + 0.55 * r.s));
+      base = Math.max(base, tw * (0.45 + 0.55 * r.s) * r.cf);
       acc = Math.max(acc, r.s * ACCENT[r.ty]);
       if (TIME_PRIO[r.ty] > TIME_PRIO[tp.ty] || (TIME_PRIO[r.ty] === TIME_PRIO[tp.ty] && r.s > tp.s)) tp = r;
       if (SRC_PRIO[r.ty] > SRC_PRIO[sp.ty]) sp = r;
-      if (r.mi >= 0) { if (mi < 0 || mel[r.mi].strength > mel[mi].strength) mi = r.mi; kinds |= 16; }
+      if (r.mi >= 0) { if (mi < 0 || mel[mi].conf < MEL_FLOOR || mel[r.mi].strength > mel[mi].strength) mi = r.mi; kinds |= 16; }
       else { panS += r.pan * (r.s + 0.1); panW += r.s + 0.1; c[r.ty] = true; kinds |= r.ty === 'kick' ? 1 : r.ty === 'snare' ? 2 : r.ty === 'hat' ? 4 : 8; }
     }
     let nk = 0;
@@ -185,12 +211,12 @@ export function prepare(a, di) {
   }
 
   // ---- plain beat-following fallback where the analysis has nothing (holes of 4+ beats while the music plays)
-  const rt = raw.map((r) => r.t);
+  const rt = heard, hole = Math.max(2, meter);
   for (let i = 0; i < g.length; i++) {
     const t = g[i];
     if (t < 0 || t > duration) continue;
-    const k = upperBound(rt, g[Math.max(0, i - 2)] - 1e-9);
-    if (k < rt.length && rt[k] <= g[Math.min(g.length - 1, i + 2)]) continue;
+    const k = upperBound(rt, g[Math.max(0, i - hole)] - 1e-9);
+    if (k < rt.length && rt[k] <= g[Math.min(g.length - 1, i + hole)]) continue;
     const e = energyAt(t);
     if (e !== null && e < 0.1) continue;
     metric(t, M);

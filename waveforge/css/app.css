@@ -442,3 +442,18 @@ body.page-hidden { overflow: hidden; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* timing calibration (settings → タイミング補正) */
+.calib-wrap { margin-top: 10px; display: grid; gap: 8px; justify-items: start; }
+.calib-wrap [hidden] { display: none !important; }
+.calib-believed { margin: 0; color: var(--ink-2); }
+.calib { width: 100%; display: grid; gap: 10px; justify-items: center; padding: 14px; border-radius: 14px; background: var(--chip); border: 1px solid var(--edge); }
+.calib-how { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.6; justify-self: stretch; }
+.calib-pad { position: relative; width: min(220px, 60vw); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; background: radial-gradient(circle, rgba(51, 204, 255, 0.08), transparent 70%); }
+.calib-pad:not(.on) { opacity: 0.5; cursor: default; }
+.calib-ring { position: absolute; width: 30%; height: 30%; border-radius: 50%; border: 3px solid var(--cyan); will-change: transform; }
+.calib-dot { width: 30%; height: 30%; border-radius: 50%; background: var(--amber); opacity: 0.25; }
+.calib-count { margin: 0; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.calib-result { margin: 0; font-size: 22px; font-weight: 800; color: var(--amber-hi); font-variant-numeric: tabular-nums; }
+.calib-result:empty, .calib-count:empty { display: none; }
+.calib-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }

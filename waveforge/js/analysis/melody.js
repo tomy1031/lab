@@ -117,6 +117,7 @@ export function extractMelody(sp, opts = {}) {
     for (let i = nt.a - ONSET_LB; i <= nt.a - ONSET_LB + 4; i++) pre = Math.max(pre, salAt(i, p0));
     for (let i = nt.a; i <= nt.a + 3; i++) post = Math.max(post, salAt(i, p0));
     if (!(post > ONSET_RISE * pre)) continue;
+    nt.rise = post / (pre + 1e-9 * ref); nt.post = post / ref;
     // the new pitch often rises under the previous note's tail (reverb, legato): start where it reaches half its level
     let a = nt.a;
     const lo = Math.max(kept.length ? kept[kept.length - 1].a + 3 : 0, nt.a - BACK);
@@ -126,7 +127,7 @@ export function extractMelody(sp, opts = {}) {
   }
   notes.length = 0; notes.push(...kept);
   const out = [];
-  for (const { a, b } of notes) {
+  for (const { a, b, rise, post } of notes) {
     const ps = [];
     for (let i = a; i < b; i++) if (!isNaN(pitch[i])) ps.push(pitch[i]);
     const body = ps.length > 6 ? ps.slice(2) : ps;
@@ -152,7 +153,7 @@ export function extractMelody(sp, opts = {}) {
     for (let i = a; i < b; i++) st += sal[i];
     out.push({
       t: Math.max(0, a / mfr + bias), dur: (b - a) / mfr, pitch: pm,
-      strength: clamp(st / (b - a), 0, 1), vocalRaw: clamp(0.1 + 0.7 * vib + 0.5 * sc, 0, 1),
+      strength: clamp(st / (b - a), 0, 1), vocalRaw: clamp(0.1 + 0.7 * vib + 0.5 * sc, 0, 1), rise, post,
     });
   }
   // the singer is consistent: smooth the vocal likelihood over neighbouring notes (±3)
