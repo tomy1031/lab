@@ -40,6 +40,8 @@ const sum = (a, b, sb = 1) => ({ sampleRate: a.sampleRate, channels: a.channels.
 
 // vocals-stem notes first; mix notes fill the gaps where the vocals stem has no note (±0.15 s)
 const vocFirst = (voc, mix) => [...voc, ...mix.filter((x) => !voc.some((v) => x.t + x.dur > v.t - 0.15 && x.t < v.t + v.dur + 0.15))].sort((a, b) => a.t - b.t);
+// mix onsets plus the drums-stem onsets of a type the mix has none of within ±30 ms
+const union = (mix, dr) => [...mix, ...dr.filter((o) => !mix.some((x) => x.type === o.type && Math.abs(x.t - o.t) < 0.03))].sort((a, b) => a.t - b.t);
 const files =filt.includes('/') ? [filt] : readdirSync(path.join(ROOT, 'songs')).filter((x) => /^wf-.*\.ogg$/.test(x) && new RegExp(filt).test(x)).sort().map((x) => path.join(ROOT, 'songs', x));
 const pr = (x) => `${fmt(x.p, 4)}/${fmt(x.r, 4).trim()}/${x.f.toFixed(2)}`;
 console.log('song        variant        beat  anyP  anyR | kick P/R/F     | snare P/R/F    | hat P/R/F      | mel n/true  F50  pit');
@@ -61,7 +63,8 @@ for (const f of files) {
     ['mel:other', A.mix.onsets, A.other.melody, A.mix],
     ['mel:voc+oth', A.mix.onsets, A['voc+oth'].melody, A.mix],
     ['mel:voc>mix', A.mix.onsets, vocFirst(A.vocals.melody, A.mix.melody), A.mix],
-    ['best-combo', A.drums.onsets, vocFirst(A.vocals.melody, A.mix.melody), A.mix],
+    ['drums-union', union(A.mix.onsets, A.drums.onsets), A.mix.melody, A.mix],
+    ['best-combo', union(A.mix.onsets, A.drums.onsets), vocFirst(A.vocals.melody, A.mix.melody), A.mix],
   ];
   for (const [name, on, mel, bt] of variants) {
     const cnt = (ty) => on.filter((o) => o.type === ty).length;
