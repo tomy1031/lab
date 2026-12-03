@@ -597,8 +597,12 @@ export class DomUI extends Emitter {
 Events: `enter` `{ mode: 'vr' | 'ar' | 'desktop' }`.
 Page (Japanese, phone-to-desktop responsive, comfortable in the Quest browser's 2D window, big touch targets):
 title and one-line pitch; the three start buttons; **曲ライブラリ** — built-in and uploaded songs (title, artist,
-BPM, length, best ranks; rename, delete, re-analyse for uploads); **曲を追加** — file picker (`accept="audio/*"`,
-multiple) and drag & drop; each import shows its stages and progress (保存 → デコード → 解析 %) and ends as a
+BPM, length, best ranks; rename, delete, re-analyse for uploads); **曲を追加** — two separate cards: ① 「音源だけを追加」 (file picker `accept="audio/*"`,
+multiple → `importFile`) and ② 「音源＋解析ファイルを追加」 (audio + `.json`, multiple → `pairFiles` →
+`importWithAnalysis`; audio without a file offers 「この端末で解析して追加」, a file without audio says 「音源が見つかりません」);
+a drop anywhere goes to ② when a .json is among the files or it lands on card ②, else to ①; cards show a chip
+「端末で解析」 / 「解析ファイル（name）」 (+ 「時刻を ±N ms 補正」) and the menu has 「解析ファイルを書き出す」 (all songs) and,
+for file songs, 「この端末の解析で置きかえる」 (asks first); each import shows its stages and progress (保存 → デコード → 解析 %) and ends as a
 ready card or a clear error; storage use and a 「保存を保護」 (persist) state; settings (same keys as the VR
 settings); a short how-to with the six weapons; offline status ("オフラインで遊べます" once the service worker
 controls the page). Uses only `library` / `settings` / `audio` methods of this contract.
@@ -628,6 +632,15 @@ export class Library extends Emitter {
   getAudioUrl(id): Promise<string>            // a URL an <audio> can play (relative URL or object URL — cached per song)
   getAnalysis(id): Promise<Analysis>
   importFile(file: File): Promise<SongMeta>   // saves, decodes, analyses; emits 'progress' and 'change'; resolves when ready
+  importWithAnalysis(audio: File, analysis: File | object): Promise<SongMeta>  // audio + .wfa.json: no analysis here;
+                                              // checks the file strictly, decodes once (length within 1 s, else rejects and stores
+                                              // nothing), auto-aligns a constant offset (±80 ms, kick/snare vs an onset envelope of the
+                                              // first 90 s; applied when the peak is clear and ≥ 8 ms → info.alignedMs); listed only when
+                                              // ready; progress 'saving' → 'decoding' → 'done'; same one-at-a-time queue; e.problems
+  exportAnalysis(id): Promise<{ fileName, blob }>  // '<title>.wfa.json' of any song (built-in too)
+  pairFiles(files: File[]): Promise<{ pairs: {audio, analysis}[], audioOnly: File[], analysisOnly: File[] }>
+                                              // by audio.fileName in the file, else equal base name (case, extensions, '.wfa'
+                                              // ignored), else exactly one of each (also exported as a module function)
   reanalyze(id): Promise<void>; remove(id): Promise<void>; rename(id, { title?, artist? }): Promise<void>
   saveResult(id, results: Results): Promise<{ newBest: boolean, best: SongBest }>
   // events: 'change' {} (the list or any song changed) · 'progress' { id, stage: 'saving'|'decoding'|'analyzing'|'done'|'error', p: 0..1, message? }
@@ -639,6 +652,18 @@ export class Library extends Emitter {
 - Import: reject files over 80 MB or longer than 12 minutes with a readable Japanese message; the title from
   tags, else the file name; id `u-` + time + random; the song appears at once with status `analyzing`, and
   survives a reload in that state (then the analysis restarts). Free the decoded buffer after the analysis.
+- SongMeta (uploads) also has `analysisSource: 'device' | 'file'`, `analyzerName` (file), `fileName`, `bytes`,
+  `info.alignedMs` (file, when aligned). Songs with `analysisSource: 'file'` are never re-analysed at `init()`;
+  `reanalyze()` on them works and makes them 'device'.
+- Analysis file (`js/store/analysis-file.js`, pure; `validateAnalysisFile(obj) → { ok, analysis, title, artist,
+  analyzerName, audio, problems }` never throws, Japanese problems): `<name>.wfa.json`, UTF-8 JSON ≤ 5 MB,
+  `{ format: 'waveforge-analysis', formatVersion: 1 (higher → rejected), title?, artist? (≤ 200 chars),
+  audio: { fileName?, bytes?, duration (s, required) }, analyzer?: { name?, version?, createdAt?, notes? },
+  analysis: Analysis }` (optional `confidence` 0..1 on onsets / melody notes). Times are seconds from the first
+  decoded sample, sorted, within 0…duration + 1 s; beats strictly increasing, ≥ 4; onset types kick / snare / hat /
+  perc; strengths / pans / confidences clamped; at most 20 000 beats, 60 000 onsets, 30 000 melody notes, 500
+  sections; unknown fields ignored; missing downbeats / meter / energy / bpmConfidence get defaults.
+  `tools/make-analysis-file.mjs <audio> [out]` writes one with the device analyser (the template for PC tools).
 - Everything must work with the network off.
 
 ### 5.12 Built-in songs — `tools/music/`, `songs/` (Node)
