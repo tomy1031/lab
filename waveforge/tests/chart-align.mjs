@@ -58,7 +58,7 @@ function nearest(list, t, tol = TOL) {
   return best;
 }
 const med = (v) => { if (!v.length) return NaN; const s = v.slice().sort((a, b) => a - b); return s[s.length >> 1]; };
-XX
+const f2 = (v, w = 5, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : '  -').padStart(w);
 const SRC_TRUE = { kick: 'kick', snare: 'snare', hat: 'hat', perc: 'perc', vocal: 'melody', melody: 'melody' };
 
 /** chain heads from the beads of a chart: one step before the first bead of every chain */
@@ -138,22 +138,23 @@ if (files.length && (!extra.length || filterArg)) {   // with --file only, the s
 }
 
 // ---- files without truth: counts, density, spot check against the waveform -------------------------------------------
-/** energy rise (dB) at t: the largest jump of 5 ms band energy within ±25 ms, against the 20 ms before it (any of 3 bands) */
+/** energy rise (dB) at t: the largest jump of 5 ms band energy within ±25 ms, against the 20 ms before it (any of 4 bands) */
 function makeRise(input) {
   const sr = input.sampleRate, L = input.channels[0], R = input.channels[1] || L, n = L.length;
   const hop = Math.round(0.001 * sr), win = Math.round(0.005 * sr), nf = Math.floor(n / hop);
-  const bands = [[], [], []];   // broadband, < 200 Hz (one-pole LP), > 2 kHz (one-pole HP)
-  const E = bands.map(() => new Float32Array(nf));
-  let lp = 0, hpPrev = 0, hp = 0;
-  const aL = Math.exp(-2 * Math.PI * 200 / sr), aH = Math.exp(-2 * Math.PI * 2000 / sr);
-  const x2 = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+  // broadband, < 200 Hz (one-pole LP), > 2 kHz (one-pole HP), > 6 kHz (two one-pole HPs: hats)
+  const NB = 4, E = Array.from({ length: NB }, () => new Float32Array(nf));
+  let lp = 0, hpPrev = 0, hp = 0, h6p = 0, h6 = 0, h6bp = 0, h6b = 0;
+  const aL = Math.exp(-2 * Math.PI * 200 / sr), aH = Math.exp(-2 * Math.PI * 2000 / sr), a6 = Math.exp(-2 * Math.PI * 6000 / sr);
+  const x2 = Array.from({ length: NB }, () => new Float32Array(n));
   for (let i = 0; i < n; i++) {
     const x = 0.5 * (L[i] + R[i]);
     lp = (1 - aL) * x + aL * lp;
     hp = aH * (hp + x - hpPrev); hpPrev = x;
-    x2[0][i] = x * x; x2[1][i] = lp * lp; x2[2][i] = hp * hp;
+    h6 = a6 * (h6 + x - h6p); h6p = x; h6b = a6 * (h6b + h6 - h6bp); h6bp = h6;
+    x2[0][i] = x * x; x2[1][i] = lp * lp; x2[2][i] = hp * hp; x2[3][i] = h6b * h6b;
   }
-  for (let b = 0; b < 3; b++) {
+  for (let b = 0; b < NB; b++) {
     let acc = 0;
     const s = x2[b];
     for (let i = 0; i < n; i++) { acc += s[i]; if (i >= win) acc -= s[i - win]; if (i % hop === 0 && i / hop < nf) E[b][i / hop] = acc / win + 1e-12; }
@@ -161,7 +162,7 @@ function makeRise(input) {
   return (t) => {
     const c = Math.round(t * 1000);
     let best = -99;
-    for (let b = 0; b < 3; b++) {
+    for (let b = 0; b < NB; b++) {
       for (let k = c - 25; k <= c + 25; k++) {
         if (k - 25 < 0 || k + 5 >= nf) continue;
         let pre = 0;
@@ -174,7 +175,7 @@ function makeRise(input) {
     return best;
   };
 }
-const RISE_DB = 3;
+const RISE_DB = 6;   // built-in songs: 87–97 % of true kick / snare / lead onsets pass (hats 75–87 %), 14–19 % of instants ≥ 50 ms from any event
 for (const file of extra) {
   if (!existsSync(file)) { console.log(`${file}: missing`); continue; }
   const input = decodeAudio(file, cache);
@@ -194,8 +195,8 @@ for (const file of extra) {
     const step = Math.max(1, ch.notes.length / spotN);
     for (let k = 0; k < spotN && Math.floor(k * step) < ch.notes.length; k++) pick.push(ch.notes[Math.floor(k * step)]);
     const rs = pick.map((n) => rise(n.t));
-    const ok = rs.filter((v) => v >= RISE_DB).length;
-    console.log(`  ${d.padEnd(6)} notes ${String(ch.notes.length).padStart(4)} (${Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(', ')}) · nps ${(ch.notes.length / Math.max(1, a.duration - 2.5)).toFixed(2)} · beads ${ch.beads.length} · spot ${ok}/${pick.length} with an attack ≥ ${RISE_DB} dB (random instants: ${(rh / 2).toFixed(0)} %)`);
+    const ok = rs.filter((v) => v >= RISE_DB).length, allOk = ch.notes.filter((n) => rise(n.t) >= RISE_DB).length;
+    console.log(`  ${d.padEnd(6)} notes ${String(ch.notes.length).padStart(4)} (${Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(', ')}) · nps ${(ch.notes.length / Math.max(1, a.duration - 2.5)).toFixed(2)} · beads ${ch.beads.length} · spot ${ok}/${pick.length} with an attack ≥ ${RISE_DB} dB (all notes ${(100 * allOk / Math.max(1, ch.notes.length)).toFixed(0)} %, random instants ${(rh / 2).toFixed(0)} %)`);
     if (d === 'hard') console.log(`    rises dB: ${pick.map((n, i) => `${n.t.toFixed(2)}${n.src[0]}:${rs[i].toFixed(1)}`).join(' ')}`);
   }
 }

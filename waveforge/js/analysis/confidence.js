@@ -7,7 +7,7 @@
 // its adaptive threshold, the relative strength. Lead notes take their onset time from a coinciding percussive onset
 // (±30 ms), else from a coinciding spectral-flux event (refined to the attack); a lead note with no energy onset at
 // its start (a pitch that only takes over, a glide, a tail) gets a low confidence and keeps its time.
-import { clamp } from './dsp.js';
+import { clamp, percentile } from './dsp.js';
 import { refineAttacks } from './onsets.js';
 
 /** Window (s) in which a lead note and an energy onset are the same event. */
@@ -39,19 +39,25 @@ export function gridDistance(beats, onsets) {
     }
   }
   const trip = on3 > 0.12 * (on3 + on4);
-  return (t) => {
+  const dist = (t) => {
     if (n < 2) return 0;
     const { f, iv } = phase(t);
     let d = dq(f, 4) * iv;
     if (trip) d = Math.min(d, dq(f, 6) * iv);
     return d;
   };
+  // how tight the playing is: a quantised track sits within a few ms of the grid, a live drummer spreads wider — the
+  // on-grid width follows (from the 70th percentile of the hits' distances)
+  const ds = onsets.map((o) => dist(o.t)).filter((d) => d < 0.06);
+  dist.width = clamp(1.5 * (percentile(ds, 0.7) || 0), 0.014, 0.035);
+  return dist;
 }
 
-/** 1 on the grid, falling to 0 between grid lines (`soft` 0..1 blends towards neutral when the beat is uncertain). */
-function onGrid(d, soft) {
-  const g = 1 - clamp((d - 0.014) / 0.012, 0, 1);
-  return soft * 0.5 + (1 - soft) * g;
+/** 1 on the grid, falling to 0 between grid lines. `soft` 0..1: the beat is uncertain, the grid says less (→ 1: no
+ *  evidence either way, so a song without a steady beat keeps its hits). */
+function onGrid(d, soft, width = 0.014) {
+  const g = 1 - clamp((d - width) / 0.012, 0, 1);
+  return soft + (1 - soft) * g;
 }
 
 const DRUM_BASE = { kick: 0.995, snare: 0.99, hat: 0.985, perc: 0.6 };
@@ -67,12 +73,12 @@ export function onsetConfidence(onsets, grid, bpmConf) {
   const soft = clamp(1 - bpmConf / 0.5, 0, 1);
   for (const o of onsets) {
     const base = DRUM_BASE[o.type] ?? 0.6, off = DRUM_OFF[o.type] ?? 0.3;
-    const g = onGrid(grid(o.t), soft);
+    const g = onGrid(grid(o.t), soft, grid.width);
     let c = off + (base - off) * g;
     const r = o.ev ? o.ev.rmax : 3;
     if (o.type === 'hat') {
       // soft hats barely over the threshold: shakers, noise, a cymbal's swell
-      if (r < 2.5) c *= 0.95;
+      if (r < 2.5) c *= o.ev && o.ev.nr && o.ev.nr[4] < 0.06 ? 0.75 : 0.95;   // … and far softer than the song's hats
       if (o.strength < 0.5) c *= 0.96;
     } else if (o.type === 'kick' && r < 4) c *= 0.95;
     o.confidence = clamp(c, 0, 1);
@@ -112,7 +118,7 @@ export function melodyConfidence(melody, onsets, events, grid, bpmConf, src) {
         // a mid-band (300 Hz – 5 kHz) flux rise over its threshold marks a played note, not a pitch taking over
         const x = Math.max(e.ratio[2], e.ratio[3]);
         const b = x >= 1.5 ? 0.92 : x >= 1 ? 0.87 : x >= 0.7 ? 0.55 : 0.3;
-        const g = onGrid(grid(e.t), soft);
+        const g = onGrid(grid(e.t), soft, grid.width);
         c = b * (0.05 + 0.95 * g);
         toRefine.push({ m, ev: e });
       } else c = 0.05;

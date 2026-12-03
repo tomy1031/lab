@@ -1,6 +1,9 @@
 // js/analysis/analyze.js — the song analyser entry point (pure: runs in Node and in a Worker).
 // decoded PCM → mid / side at 22.05 kHz → one STFT pass (spectral.js) → percussive onsets (onsets.js) → tempo,
-// beats, downbeats (tempo.js) → lead line (melody.js) → energy curve and sections (sections.js) → `Analysis`.
+// beats, downbeats (tempo.js) → lead line (melody.js) → confidence of every onset / lead note, lead-note onsets moved
+// onto the energy onset at their start (confidence.js) → energy curve and sections (sections.js) → `Analysis`.
+// Onsets and melody notes carry an optional `confidence` 0..1 (calibrated: confidence ≥ c ⇒ ≈ c or more of them sit
+// within ±25 ms of a real drum hit / lead-note onset); analyses without it (the built-in songs) mean confidence 1.
 import { resample, roundTo } from './dsp.js';
 import { spectralPass } from './spectral.js';
 import { detectOnsets } from './onsets.js';

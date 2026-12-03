@@ -24,7 +24,7 @@ const DBL_METRIC = [9, 1, 0.85, 0.75];          // … and how strong the metric
 const MERGE = 0.035;                            // sounds this close (s) are one event
 /** Analyser confidence (0..1, missing = 1) an event needs before it may carry a note: drums, lead notes. A lead note
  *  below its floor still shapes height / contour but never places a note (or a bead chain) of its own. */
-export const DRUM_FLOOR = 0.7, MEL_FLOOR = 0.8;
+export const DRUM_FLOOR = 0.8, MEL_FLOOR = 0.8;
 const HAT_RUN = 4;                              // a lone hat carries no note: only runs of this many confident hats
 const confOf = (x) => (fin(x.confidence) ? clamp(x.confidence, 0, 1) : 1);
 

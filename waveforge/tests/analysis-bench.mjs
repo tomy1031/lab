@@ -1,6 +1,7 @@
 // tests/analysis-bench.mjs — benchmark of the song analyser on the built-in songs (songs/wf-*.ogg vs their exact
 // ground truth). One compact table per run; exits non-zero only on a regression of the hard requirements
-// (beats F20 ≥ 0.95 with the right tempo, any-onset precision ≥ 0.9, no throw).
+// (beats F20 ≥ 0.95 with the right tempo, any-onset precision ≥ 0.9, no throw). The last lines show the calibration of
+// `confidence`: the share of onsets / lead notes with confidence ≥ c within ±25 ms of a true drum or lead-note onset.
 // Usage: node tests/analysis-bench.mjs [song-filter] [--cache dir] [--diag kick|snare|hat|perc|melody]
 import { analyze } from '../js/analysis/analyze.js';
 import { scoreBeats, scoreDrums, scoreMelody, scoreSections, matchTimes, fmt, decodeAudio } from './analysis-metrics.mjs';
