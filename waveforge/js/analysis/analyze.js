@@ -1,12 +1,16 @@
 // js/analysis/analyze.js — the song analyser entry point (pure: runs in Node and in a Worker).
 // decoded PCM → mid / side at 22.05 kHz → one STFT pass (spectral.js) → percussive onsets (onsets.js) → tempo,
-// beats, downbeats (tempo.js) → lead line (melody.js) → energy curve and sections (sections.js) → `Analysis`.
+// beats, downbeats (tempo.js) → lead line (melody.js) → confidence of every onset / lead note, lead-note onsets moved
+// onto the energy onset at their start (confidence.js) → energy curve and sections (sections.js) → `Analysis`.
+// Onsets and melody notes carry an optional `confidence` 0..1 (calibrated: confidence ≥ c ⇒ ≈ c or more of them sit
+// within ±25 ms of a real drum hit / lead-note onset); analyses without it (the built-in songs) mean confidence 1.
 import { resample, roundTo } from './dsp.js';
 import { spectralPass } from './spectral.js';
 import { detectOnsets } from './onsets.js';
 import { onsetEnvelope, estimateTempo, trackBeats, beatGrid, plainGrid, downbeatsOf, snareOctave } from './tempo.js';
 import { extractMelody } from './melody.js';
 import { energyCurve, findSections } from './sections.js';
+import { gridDistance, onsetConfidence, melodyConfidence, beatRiseOf } from './confidence.js';
 
 export const ANALYSIS_VERSION = 1;
 
@@ -118,7 +122,7 @@ export function analyzeStrict(input, prog = () => {}, debug = null) {
   prog(0.62, 'onsets');
   const src = { channels: R0 ? [L0, R0] : [L0], means: [mL, mR], sampleRate: srIn, gain };
   const { onsets, events } = detectOnsets(sp, src);
-  if (debug) { debug.events = events; debug.sp = sp; }
+  if (debug) { debug.events = events; debug.sp = sp; debug.onsets = onsets; }
   prog(0.67, 'tempo');
   const odf = onsetEnvelope(sp);
   const tempo = estimateTempo(odf, sp.frameRate);
@@ -138,6 +142,12 @@ export function analyzeStrict(input, prog = () => {}, debug = null) {
   const db = downbeatsOf(beats, onsets, sp, odf);
   prog(0.8, 'melody');
   const melody = extractMelody(sp);
+  prog(0.83, 'confidence');
+  const grid = gridDistance(beats, onsets);
+  onsetConfidence(onsets, grid, conf);
+  melodyConfidence(melody, onsets, events, grid, conf, src);
+  if (debug) debug.melody = melody;
+  const rise = beatRiseOf(beats, odf, sp.frameRate);
   prog(0.85, 'sections');
   const energy = energyCurve(sp, duration);
   prog(0.9, 'sections');
@@ -151,9 +161,10 @@ export function analyzeStrict(input, prog = () => {}, debug = null) {
     beats: beats.map((t) => roundTo(t, 4)),
     downbeats: db.downbeats,
     meter: db.meter,
-    onsets: onsets.map((o) => ({ t: roundTo(o.t, 4), type: o.type, strength: roundTo(o.strength, 3), pan: roundTo(o.pan, 3) })),
-    melody: melody.map((m) => ({ t: roundTo(m.t, 4), dur: roundTo(m.dur, 4), pitch: roundTo(m.pitch, 2), strength: roundTo(m.strength, 3), vocal: roundTo(m.vocal, 3) })),
+    onsets: onsets.map((o) => ({ t: roundTo(o.t, 4), type: o.type, strength: roundTo(o.strength, 3), pan: roundTo(o.pan, 3), confidence: roundTo(o.confidence, 3) })),
+    melody: melody.map((m) => ({ t: roundTo(m.t, 4), dur: roundTo(m.dur, 4), pitch: roundTo(m.pitch, 2), strength: roundTo(m.strength, 3), vocal: roundTo(m.vocal, 3), confidence: roundTo(m.confidence, 3) })),
     sections,
     energy,
+    beatRise: rise.map((v) => roundTo(v, 2)),
   };
 }

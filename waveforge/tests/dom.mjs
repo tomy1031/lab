@@ -138,7 +138,96 @@ try {
       const names = window.__lib.calls.filter((c) => c[0] === 'importFile').map((c) => c[1]);
       return names.slice(-2).join() === 'a.ogg,b.wav';
     }));
+    await page.setInputFiles('#file-input', [{ name: 'dupe.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(64) }]);
+    await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('この曲はすでに入っています')), null, { timeout: 15000 });
+    check('a duplicate import says 「この曲はすでに入っています」 on the queue item', await page.evaluate(() => [...document.querySelectorAll('#queue .qitem')]
+      .some((li) => li.textContent.includes('dupe.mp3') && li.querySelector('[data-note]') && li.textContent.includes('この曲はすでに入っています'))));
     check('no page errors (import)', errors.length === 0, errors.join(' | '));
+    await page.close();
+  }
+
+  // ----- two ways to add a song: ① audio only, ② audio + analysis file; source chips; export -----
+  {
+    const { page, errors } = await openPage(browser, `${base}?fast=1`);
+    await page.waitForFunction(() => window.__ready);
+    const ways = await page.evaluate(() => {
+      const a = document.getElementById('drop'), b = document.getElementById('drop-pair');
+      return { a: a && a.textContent, b: b && b.textContent, accA: document.getElementById('file-input').accept, accB: document.getElementById('pair-input').accept,
+        multi: document.getElementById('pair-input').multiple, btnB: document.getElementById('pick-pair').textContent };
+    });
+    check('two cards: ① 音源だけを追加 and ② 音源＋解析ファイルを追加', /①音源だけを追加/.test(ways.a) && /この端末でテンポ・ドラム・メロディを解析/.test(ways.a)
+      && /②音源＋解析ファイルを追加/.test(ways.b) && /この端末では解析しません/.test(ways.b), JSON.stringify(ways).slice(0, 300));
+    check('② explains the file (export / make-analysis-file / choose both)', /解析ファイルを書き出す/.test(ways.b) && ways.b.includes('node tools/make-analysis-file.mjs') && /いっしょに/.test(ways.b));
+    check('② accepts audio + .json, multiple; ① audio only', ways.accB.includes('.json') && ways.accB.includes('audio/*') && ways.multi && !ways.accA.includes('json'), ways.accB);
+
+    // chips
+    const chips = await page.evaluate(() => Object.fromEntries(['u-1', 'u-2', 'wf-ember'].map((id) => [id, [...document.querySelectorAll(`.song[data-id="${id}"] .chip-src`)].map((c) => c.textContent)])));
+    check('chip: 解析ファイル（name） + 時刻を +12 ms 補正', chips['u-1'].join('|') === '解析ファイル（pc-precise）|時刻を +12 ms 補正', JSON.stringify(chips));
+    check('chip: 端末で解析; none on built-in songs', chips['u-2'].join('|') === '端末で解析' && chips['wf-ember'].length === 0, JSON.stringify(chips));
+
+    // pairing through card ②: one pair, an audio without analysis, an analysis file without audio
+    await page.setInputFiles('#pair-input', [
+      { name: 'Sunrise.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(256) },
+      { name: 'sunrise.wfa.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"waveforge-analysis","audio":{"duration":200}}') },
+      { name: 'Lonely Audio.ogg', mimeType: 'audio/ogg', buffer: Buffer.alloc(256) },
+      { name: 'orphan.wfa.json', mimeType: 'application/json', buffer: Buffer.from('{}') },
+    ]);
+    await page.waitForSelector('#queue .q-done', { timeout: 15000 });
+    const pr = await page.evaluate(() => {
+      const items = [...document.querySelectorAll('#queue .qitem')].map((li) => ({ stage: li.dataset.stage, kind: li.dataset.kind, text: li.textContent }));
+      const card = [...document.querySelectorAll('#songs-user .song')].find((c) => c.querySelector('.song-title').textContent === 'Sunrise');
+      return { items, calls: window.__lib.calls.map((c) => c.join(':')), card: card && card.dataset.status, chip: card && [...card.querySelectorAll('.chip-src')].map((c) => c.textContent).join('|') };
+    });
+    check('② pair imported through importWithAnalysis, never importFile', pr.calls.includes('importWithAnalysis:Sunrise.mp3:sunrise.wfa.json') && !pr.calls.some((c) => c.startsWith('importFile')), pr.calls.join(', '));
+    check('② pair: steps without 解析, ends ready with the file chip', pr.items.some((i) => i.stage === 'done' && i.kind === 'file' && !/解析中/.test(i.text) && /長さの確認/.test(i.text))
+      && pr.card === 'ready' && pr.chip === '解析ファイル（pc-tool）|時刻を −8 ms 補正', JSON.stringify(pr));
+    check('② audio without analysis: listed with 「この端末で解析して追加」', pr.items.some((i) => i.stage === 'unpaired' && i.text.includes('Lonely Audio.ogg') && i.text.includes('この端末で解析して追加')), JSON.stringify(pr.items));
+    check('② analysis without audio: 「音源が見つかりません」', pr.items.some((i) => i.stage === 'error' && i.text.includes('orphan.wfa.json') && i.text.includes('音源が見つかりません')), JSON.stringify(pr.items));
+    await page.click('#queue .q-unpaired [data-action="q-analyse-here"]');
+    await page.waitForFunction(() => window.__lib.songs.some((s) => s.title === 'Lonely Audio' && s.status === 'ready'), null, { timeout: 15000 });
+    check('「この端末で解析して追加」 → importFile', await page.evaluate(() => window.__lib.calls.some((c) => c[0] === 'importFile' && c[1] === 'Lonely Audio.ogg')));
+
+    // validation problems and the length check shown on the queue item
+    await page.setInputFiles('#pair-input', [
+      { name: 'x.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(64) }, { name: 'x-bad.wfa.json', mimeType: 'application/json', buffer: Buffer.from('{}') }]);
+    await page.waitForFunction(() => [...document.querySelectorAll('#queue .q-error')].some((li) => li.textContent.includes('x-bad')), null, { timeout: 15000 });
+    await page.setInputFiles('#pair-input', [
+      { name: 'short.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(64) }, { name: 'short.wfa.json', mimeType: 'application/json', buffer: Buffer.from('{}') }]);
+    await page.waitForFunction(() => [...document.querySelectorAll('#queue .q-error')].some((li) => li.textContent.includes('short.mp3')), null, { timeout: 15000 });
+    const pe = await page.evaluate(() => [...document.querySelectorAll('#queue .q-error')].map((li) => li.textContent).join(' || '));
+    check('validation problems in Japanese on the queue item (all of them)', pe.includes('kick / snare / hat / perc') && pe.includes('拍（beats）が少なすぎます'), pe);
+    check('length mismatch shown on the queue item', pe.includes('解析ファイルと音源の長さが合いません（音源 3:33／解析 2:26）'), pe);
+
+    // dropping files on the page: audio alone → ①, with a .wfa.json → ②
+    const drop = async (files) => page.evaluate((files) => {
+      const dt = new DataTransfer();
+      for (const [name, type, body] of files) dt.items.add(new File([body], name, { type }));
+      document.getElementById('settings').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    }, files);
+    await drop([['Dropped.mp3', 'audio/mpeg', 'x']]);
+    await drop([['Pair Drop.mp3', 'audio/mpeg', 'x'], ['Pair Drop.wfa.json', 'application/json', '{}']]);
+    await page.waitForFunction(() => window.__lib.songs.some((s) => s.title === 'Pair Drop') && window.__lib.songs.some((s) => s.title === 'Dropped' && s.status === 'ready'), null, { timeout: 20000 });
+    const dc = await page.evaluate(() => window.__lib.calls.map((c) => c.join(':')));
+    check('drop: audio alone → ①, with an analysis file → ②', dc.includes('importFile:Dropped.mp3') && dc.includes('importWithAnalysis:Pair Drop.mp3:Pair Drop.wfa.json'), dc.join(', '));
+
+    // export from the menu (built-in and uploaded); replace a file analysis after confirming
+    await page.click('.song[data-id="wf-ember"] [data-action="menu"]');
+    const dl = page.waitForEvent('download');
+    await page.click('.song[data-id="wf-ember"] [data-action="export"]');
+    const d = await dl;
+    check('export of a built-in song downloads <title>.wfa.json', d.suggestedFilename() === 'Ember Anvil.wfa.json', d.suggestedFilename());
+    await page.click('.song[data-id="u-1"] [data-action="menu"]');
+    const menu = await page.evaluate(() => [...document.querySelectorAll('.song[data-id="u-1"] .song-menu button')].map((b) => b.dataset.action));
+    check('menu of a file song: export and 「この端末の解析で置きかえる」, no plain re-analyse', menu.includes('export') && menu.includes('replace') && !menu.includes('reanalyze'), menu.join());
+    await page.click('.song[data-id="u-1"] [data-action="replace"]');
+    const conf = await page.evaluate(() => ({ dialog: !!document.querySelector('.song[data-id="u-1"] .song-confirm'), calls: window.__lib.calls.filter((c) => c[0] === 'reanalyze').length }));
+    check('replace asks first', conf.dialog && conf.calls === 0, JSON.stringify(conf));
+    await page.click('.song[data-id="u-1"] [data-action="confirm-replace"]');
+    await page.waitForFunction(() => window.__lib.songs.find((s) => s.id === 'u-1').analysisSource === 'device', null, { timeout: 15000 });
+    await page.waitForTimeout(100);
+    check('confirmed → reanalyze, chip becomes 端末で解析', await page.evaluate(() => window.__lib.calls.some((c) => c[0] === 'reanalyze' && c[1] === 'u-1')
+      && document.querySelector('.song[data-id="u-1"] .chip-src').textContent === '端末で解析'));
+    check('no page errors (two ways)', errors.length === 0, errors.join(' | '));
     await page.close();
   }
 

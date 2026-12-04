@@ -1,6 +1,6 @@
 // js/chart/select.js — step 3 of the chart pipeline (pure): where the walls go, which sustained lead notes become bead
 // chains, which candidates become notes (density curve met greedily by musical weight) and which hand plays each.
-import { clamp, upperBound } from './timeline.js';
+import { clamp, upperBound, MEL_FLOOR } from './timeline.js';
 import { FIRST_NOTE, END_CLEAR, WALL_CLEAR, PEAK_WINDOW, hash01 } from './rules.js';
 
 /** How well each note kind suits each sound (used to split the music between two different weapons). */
@@ -15,6 +15,7 @@ const DBL_SPACING = [99, 4, 2, 1];        // least beats between doubles, by dif
 const DBL_SHARE = [1, 0.06, 0.1, 0.14];   // about this share of the notes may be part of a double
 const CHAIN_REST = [8, 6, 4, 3];          // beats of rest between bead chains outside calm parts
 const TEACH = 10;                         // seconds after the first possible note in which the chart teaches
+const GAP_BEATS = 2;                      // hard / expert: longest gap (beats) in a section with energy ≥ 0.5
 
 /** Density of a section relative to the difficulty's nps: breaks open up, drops and choruses peak. */
 export function sectionFactor(s) {
@@ -23,6 +24,7 @@ export function sectionFactor(s) {
   else if (s.label === 'intro' || s.label === 'outro') f *= 0.8;
   else if (s.label === 'build') f *= 0.92;
   else if (s.label === 'drop' || s.label === 'chorus') f = Math.max(f, 0.95);
+  if (s.energy >= 0.5 && s.label !== 'break') f = Math.max(f, 0.92);   // a part that plays out loud is never thin
   return clamp(f, 0.15, 1);
 }
 /** The first seconds teach rather than test: density ramps from 55 % to 100 %. */
@@ -81,7 +83,7 @@ export function planChains(tl, cfg, reserved, rng) {
   let lastEnd = -99, hand = rng.chance(0.5) ? 1 : 0;
   for (let k = 0; k < mel.length; k++) {
     const m = mel[k];
-    if (m.beats < minBeats || m.t < FIRST_NOTE + 0.2) continue;
+    if (m.beats < minBeats || m.t < FIRST_NOTE + 0.2 || m.conf < MEL_FLOOR) continue;   // the head must be a real onset
     const bl = m.dur / m.beats;
     let step = bl * 0.25;
     if (step < 0.09) step *= 2;
@@ -127,9 +129,11 @@ function buildWindows(tl, cfg, reserved, usable) {
       for (const r of reserved) len -= Math.max(0, Math.min(t1, r[1]) - Math.max(t0, r[0]));
       const tc = (t0 + t1) / 2, sec = tl.secOf(tc), idx = [];
       while (p < cands.length && cands[p].t < t1) { if (usable[p]) idx.push(p); p++; }
-      idx.sort((x, y) => (cands[y].w + (cands[y].force ? 2 : 0)) - (cands[x].w + (cands[x].force ? 2 : 0)) || x - y);
+      // confident sounds first, fillers (tiers 1–4, see timeline.js) only for what they leave of the quota
+      const key = (c) => (c.force ? 100 : 0) - 10 * c.tier + c.w;
+      idx.sort((x, y) => key(cands[y]) - key(cands[x]) || x - y);
       let mass = 0;
-      for (const k of idx) mass += cands[k].w;
+      for (const k of idx) if (!cands[k].tier) mass += cands[k].w;
       wins.push({ t0, t1, sec, idx, len: Math.max(0, len), mass, base: 0, target: cfg.fullNps * sectionFactor(sections[sec]) * teachFactor(tc) * Math.max(0, len) });
     }
   }
@@ -161,6 +165,10 @@ export function selectNotes(tl, cfg, reserved, chains) {
   const cap = Math.max(3, Math.floor(1.7 * cfg.fullNps * PEAK_WINDOW));
   const chainByMel = new Map(chains.map((ch) => [ch.mi, ch]));
   const kickHand = sections.map((s, i) => (hash01(cfg.seedInt, i, 77) < 0.5 ? 0 : 1));
+
+  // hard / expert: no gap longer than GAP_BEATS in a section with energy ≥ 0.5 (closed from the candidates, the grid
+  // positions of tier 5 included)
+  const gapSecs = di >= 2 ? sections.map((s, i) => i).filter((i) => sections[i].energy >= 0.5) : [];
 
   /** Greedy pick by weight inside each window; spacing rules guarantee that a hand is free for every pick. */
   const pickPass = () => {
@@ -208,8 +216,50 @@ export function selectNotes(tl, cfg, reserved, chains) {
       }
       carry = clamp(need, -1, 0.5);
     }
+    if (gapSecs.length) fillGaps(ct, ci, cd, tryInsert);
     return { ci, cd };
   };
+
+  /** Close the gaps longer than GAP_BEATS (sections with energy ≥ 0.5): the best candidate near each gap's middle. */
+  const fillGaps = (ct, ci, cd, tryInsert) => {
+    const taken = new Set(ci);
+    const busyIv = [...reserved, ...chains.map((ch) => [ch.t0, ch.tEnd])];
+    for (let pass = 0; pass < 8; pass++) {
+      let added = 0;
+      for (const si of gapSecs) {
+        const s = sections[si];
+        const a0 = Math.max(s.t0, FIRST_NOTE), a1 = Math.min(s.t1, duration - END_CLEAR);
+        if (a1 - a0 < GAP_BEATS * beatLen) continue;
+        // occupied instants and spans inside the section
+        const occ = [[a0, a0], [a1, a1]];
+        for (let i = upperBound(ct, a0 - 1e-9); i < ct.length && ct[i] <= a1; i++) occ.push([ct[i], ct[i]]);
+        for (const r of busyIv) if (r[1] > a0 && r[0] < a1) occ.push([Math.max(a0, r[0]), Math.min(a1, r[1])]);
+        occ.sort((x, y) => x[0] - y[0]);
+        let prev = occ[0][1];
+        for (let q = 1; q < occ.length; q++) {
+          const nx = occ[q][0];
+          if (nx - prev > GAP_BEATS * beatLen * 1.05) {
+            const mid = (prev + nx) / 2, opts = [];
+            for (let k = 0; k < cands.length; k++) {
+              const c = cands[k];
+              if (c.t <= prev + 0.05 || c.t >= nx - 0.05 || !usable[k] || taken.has(k)) continue;
+              opts.push([-2 * c.tier + c.w - Math.abs(c.t - mid) / beatLen, k]);
+            }
+            opts.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
+            for (const [, k] of opts) {
+              const p = tryInsert(cands[k].t, false);
+              if (p < 0) continue;
+              ct.splice(p, 0, cands[k].t); ci.splice(p, 0, k); cd.splice(p, 0, false); taken.add(k); added++;
+              break;
+            }
+          }
+          prev = Math.max(prev, occ[q][1]);
+        }
+      }
+      if (!added) break;
+    }
+  };
+
 
   /** Hands in time order: alternate in streams, follow the sound otherwise, keep each weapon's share. */
   const assign = ({ ci, cd }) => {

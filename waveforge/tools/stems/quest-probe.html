@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stems Probe</title>
+<!-- tools/stems/quest-probe.html — study only (docs/STEMS.md). Open on the Quest 3S browser to measure what in-browser
+     HT-Demucs would cost there: platform facts + the time of one 7.8 s model segment (synthetic audio) on WASM and,
+     if present, WebGPU. Serve with COOP/COEP for threads: node tools/stems/probe-serve.mjs (then http://<pc-ip>:8787). -->
+<style>
+  :root { --bg: #101418; --fg: #e8eef2; --dim: #8fa3b0; }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #f6f8fa; --fg: #182028; --dim: #52606b; } }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 16px; }
+  button { font-size: 18px; padding: 8px 16px; margin: 4px 8px 4px 0; }
+  pre { white-space: pre-wrap; word-break: break-word; color: var(--fg); }
+  small { color: var(--dim); }
+</style>
+</head>
+<body>
+<h1>Stems probe</h1>
+<small>Downloads onnxruntime-web 1.31.1 (jsDelivr) and the 180 MB HT-Demucs model (Hugging Face) once.</small><br>
+<button id="wasm">Run 1 segment: WASM</button><button id="gpu">Run 1 segment: WebGPU</button>
+<pre id="out"></pre>
+<script type="module">
+const out = document.getElementById('out');
+const log = (s) => { out.textContent += s + '\n'; console.log(s); };
+const facts = {
+  ua: navigator.userAgent, crossOriginIsolated: self.crossOriginIsolated, sharedArrayBuffer: typeof SharedArrayBuffer !== 'undefined',
+  hardwareConcurrency: navigator.hardwareConcurrency, deviceMemoryGB: navigator.deviceMemory, webgpu: !!navigator.gpu,
+};
+if (navigator.gpu) { try { const a = await navigator.gpu.requestAdapter(); facts.webgpuAdapter = a ? (a.info ? `${a.info.vendor} ${a.info.architecture}` : 'yes') : 'null'; facts.shaderF16 = a ? a.features.has('shader-f16') : false; } catch (e) { facts.webgpuAdapter = 'error ' + e.message; } }
+try { const e = await navigator.storage.estimate(); facts.storageQuotaGB = +(e.quota / 1e9).toFixed(1); facts.persisted = await navigator.storage.persisted(); } catch {}
+log(JSON.stringify(facts, null, 1));
+const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+const DEMUCS = 'https://cdn.jsdelivr.net/npm/demucs-web@1.0.2/src/index.js';
+const MODEL = 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx';
+let modelBuf = null;
+async function model() {
+  if (modelBuf) return modelBuf;
+  const cache = await caches.open('stems-probe');
+  let res = await cache.match(MODEL);
+  if (!res) { log('downloading model…'); const t = performance.now(); res = await fetch(MODEL); await cache.put(MODEL, res.clone()); log(`model fetched in ${((performance.now() - t) / 1000).toFixed(1)} s`); }
+  modelBuf = await res.arrayBuffer();
+  return modelBuf;
+}
+async function run(ep) {
+  try {
+    const ort = await import(ORT + (ep === 'webgpu' ? 'ort.webgpu.min.mjs' : 'ort.min.mjs'));
+    ort.env.wasm.wasmPaths = ORT;
+    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 4) : 1;
+    const { DemucsProcessor, CONSTANTS } = await import(DEMUCS);
+    const buf = await model();
+    const t0 = performance.now();
+    const p = new DemucsProcessor({ ort, sessionOptions: { executionProviders: [ep], graphOptimizationLevel: 'all', enableCpuMemArena: false, enableMemPattern: false } });
+    await p.loadModel(buf.slice(0));
+    const t1 = performance.now();
+    const n = CONSTANTS.TRAINING_SAMPLES, L = new Float32Array(n), R = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const t = i / 44100; L[i] = R[i] = 0.3 * Math.sin(2 * Math.PI * 220 * t) + (i % 22050 < 400 ? 0.5 * (Math.random() - 0.5) : 0); }
+    await p.separate(L, R);
+    const t2 = performance.now();
+    const seg = (t2 - t1) / 1000, segAudio = n / 44100 * 0.75;   // 25 % overlap: each segment advances 5.85 s
+    const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) + ' MB JS heap' : 'n/a';
+    log(`${ep}: threads ${ort.env.wasm.numThreads}, session ${((t1 - t0) / 1000).toFixed(1)} s, one segment ${seg.toFixed(1)} s → ≈ ${(seg * 180 / segAudio / 60).toFixed(1)} min for a 3-min song (${(segAudio / seg).toFixed(2)}× real time), ${mem}`);
+  } catch (e) { log(`${ep}: FAILED ${e && e.message || e}`); }
+}
+document.getElementById('wasm').onclick = () => run('wasm');
+document.getElementById('gpu').onclick = () => run('webgpu');
+if (new URLSearchParams(location.search).has('auto')) { await run('wasm'); log('done'); }
+</script>
+</body>
+</html>

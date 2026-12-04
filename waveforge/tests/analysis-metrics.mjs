@@ -1,4 +1,24 @@
 // tests/analysis-metrics.mjs — scoring helpers for the analysis tests (Node, pure JS).
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+/** Decode an audio file to stereo f32 at `rate` (default 48 kHz) with ffmpeg, optionally through an ffmpeg audio
+ *  filter (`af`, e.g. 'volume=-6dB'); cached as raw f32 in `cache` when given. */
+export function decodeAudio(file, cache = null, rate = 48000, af = '') {
+  let buf;
+  const tag = (rate === 48000 ? '' : `.${rate}`) + (af ? `.${af.replace(/[^a-z0-9]+/gi, '_')}` : '');
+  const cf = cache && path.join(cache, path.basename(file) + tag + '.f32');
+  if (cf && existsSync(cf)) buf = readFileSync(cf);
+  else {
+    buf = execFileSync('ffmpeg', ['-v', 'error', '-i', file, ...(af ? ['-af', af] : []), '-f', 'f32le', '-ac', '2', '-ar', String(rate), '-'], { maxBuffer: 1 << 30 });
+    if (cf) { mkdirSync(cache, { recursive: true }); writeFileSync(cf, buf); }
+  }
+  const all = new Float32Array(buf.buffer, buf.byteOffset, buf.length >> 2);
+  const n = all.length >> 1, L = new Float32Array(n), R = new Float32Array(n);
+  for (let i = 0; i < n; i++) { L[i] = all[2 * i]; R[i] = all[2 * i + 1]; }
+  return { sampleRate: rate, channels: [L, R] };
+}
 
 /**
  * One-to-one matching of two sorted time lists within ±tol seconds (greedy by time, nearest first).

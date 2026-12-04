@@ -34,6 +34,7 @@
 import { Emitter } from '../js/core/events.js';
 import { Settings } from '../js/core/settings.js';
 import { DomUI } from '../js/ui/dom.js';
+import { pairFiles } from '../js/store/library.js';
 
 const q = new URLSearchParams(location.search);
 const fast = q.get('fast') === '1';
@@ -54,8 +55,8 @@ const SONGS = [
   { id: 'wf-aurora', title: '極光の祈り', artist: 'WAVEFORGE', source: 'builtin', duration: 158, bpm: 96, hue: 165, status: 'ready', addedAt: 2, env: 'aurora', genre: '和風エレクトロ', best: { normal: best('A', 0.84) } },
   { id: 'wf-abyss', title: 'Abyssal Bloom', artist: 'WAVEFORGE', source: 'builtin', duration: 131, bpm: 174, hue: 200, status: 'ready', addedAt: 3, env: 'abyss', genre: 'ドラムンベース', best: {} },
   { id: 'wf-lantern', title: '天灯 — Sky Lanterns', artist: 'WAVEFORGE', source: 'builtin', duration: 165, bpm: 110, hue: 340, status: 'ready', addedAt: 4, env: 'lantern', genre: 'シティポップ', best: {} },
-  { id: 'u-1', title: '夜明けのドライブ', artist: 'Hikari Band', source: 'user', duration: 241, bpm: 132, hue: 48, status: 'ready', addedAt: now - 5e6, best: { hard: best('S', 0.91, true) } },
-  { id: 'u-2', title: 'Long Title Of A Song That Somebody Uploaded (Extended Club Mix) feat. Someone', artist: '', source: 'user', duration: 402, bpm: 124, hue: 270, status: 'ready', addedAt: now - 6e6, best: {} },
+  { id: 'u-1', title: '夜明けのドライブ', artist: 'Hikari Band', source: 'user', duration: 241, bpm: 132, hue: 48, status: 'ready', addedAt: now - 5e6, best: { hard: best('S', 0.91, true) }, analysisSource: 'file', analyzerName: 'pc-precise', info: { melodyNotes: 300, vocalRatio: 0.5, onsets: 900, alignedMs: 12 } },
+  { id: 'u-2', title: 'Long Title Of A Song That Somebody Uploaded (Extended Club Mix) feat. Someone', artist: '', source: 'user', duration: 402, bpm: 124, hue: 270, status: 'ready', addedAt: now - 6e6, best: {}, analysisSource: 'device' },
   { id: 'u-3', title: 'Rainy Afternoon', artist: 'Mio', source: 'user', duration: 198, bpm: 0, hue: 210, status: 'analyzing', addedAt: now - 1e6, best: {} },
   { id: 'u-4', title: 'broken-file', artist: '', source: 'user', duration: 0, bpm: 0, hue: 0, status: 'error', error: 'このファイルは読みこめませんでした。形式が対応していないか、ファイルがこわれています。', addedAt: now - 2e6, best: {} },
 ];
@@ -93,11 +94,42 @@ class FakeLibrary extends Emitter {
   async importFile(file) {
     this.calls.push(['importFile', file.name]);
     if (/huge/i.test(file.name)) throw new Error('12 分より長い曲は取りこめません（この曲は 14:20）');
+    if (/dupe/i.test(file.name)) { const ex = this.songs.find((x) => x.id === 'u-2'); return { ...ex, duplicate: true, message: 'この曲はすでに入っています' }; }
     const title = file.name.replace(/\.[^.]+$/, '');
     const s = { id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title, artist: '', source: 'user', duration: 0, bpm: 0, hue: Math.round(Math.random() * 360), status: 'analyzing', addedAt: Date.now(), best: {} };
     await this._stages(s, { failAt: /fail/i.test(file.name) ? 'decoding' : null });
     return { ...s };
   }
+  /** Like the real library: 'saving' → 'decoding' → 'done'; listed only when ready. Names with 'bad' fail validation, 'short' the length check. */
+  async importWithAnalysis(audio, analysis) {
+    this.calls.push(['importWithAnalysis', audio.name, analysis.name]);
+    if (/bad/i.test(analysis.name)) {
+      const e = new Error('ドラムの打点（onsets）の 3 番目の種類（type）は kick / snare / hat / perc のどれかにしてください');
+      e.problems = [e.message, '拍（beats）が少なすぎます（4 つ以上必要です）'];
+      throw e;
+    }
+    const s = { id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title: audio.name.replace(/\.[^.]+$/, ''), artist: '', source: 'user', duration: 0, bpm: 0,
+      hue: Math.round(Math.random() * 360), status: 'ready', addedAt: Date.now(), best: {}, analysisSource: 'file', analyzerName: 'pc-tool', info: { alignedMs: -8 } };
+    for (const [stage, steps] of [['saving', 2], ['decoding', 3]]) {
+      for (let i = 0; i <= steps; i++) { this.emit('progress', { id: s.id, stage, p: i / steps }); await new Promise((r) => setTimeout(r, tick)); }
+    }
+    if (/short/i.test(audio.name)) {
+      const message = '解析ファイルと音源の長さが合いません（音源 3:33／解析 2:26）';
+      this.emit('progress', { id: s.id, stage: 'error', p: 0, message });
+      throw new Error(message);
+    }
+    s.bpm = 128; s.duration = 200;
+    this.songs.push(s);
+    this.emit('progress', { id: s.id, stage: 'done', p: 1 });
+    this.emit('change', {});
+    return { ...s };
+  }
+  async exportAnalysis(id) {
+    this.calls.push(['exportAnalysis', id]);
+    const s = this.songs.find((x) => x.id === id);
+    return { fileName: `${s.title}.wfa.json`, blob: new Blob([JSON.stringify({ format: 'waveforge-analysis', formatVersion: 1, title: s.title })], { type: 'application/json' }) };
+  }
+  pairFiles(files) { return pairFiles(files); }
   async reanalyze(id) {
     this.calls.push(['reanalyze', id]);
     const s = this.songs.find((x) => x.id === id);
@@ -105,6 +137,8 @@ class FakeLibrary extends Emitter {
     s.status = 'analyzing'; delete s.error;
     this.emit('change', {});
     await this._stages(s);
+    s.analysisSource = 'device'; delete s.analyzerName;
+    this.emit('change', {});
   }
   async remove(id) { this.calls.push(['remove', id]); this.songs = this.songs.filter((s) => s.id !== id); this.emit('change', {}); }
   async rename(id, { title, artist } = {}) {

@@ -65,16 +65,26 @@
   <section id="import" class="panel" aria-labelledby="import-h">
     <div class="panel-head">
       <h2 id="import-h"><span class="en">IMPORT</span>曲を追加</h2>
-      <p class="panel-lead">テンポ・ドラム・歌やメロディを端末の中で解析して、譜面を自動で作ります。曲のデータは端末の外に出ません。</p>
+      <p class="panel-lead">曲のテンポ・ドラム・歌やメロディの解析から、譜面を自動で作ります。追加のしかたは 2 とおり。曲のデータは端末の外に出ません。</p>
     </div>
 
-    <div id="drop" class="drop">
-      <div class="drop-icon" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-      <p class="drop-title">曲のファイルをここにドロップ</p>
-      <p class="drop-or">または</p>
-      <button type="button" id="pick" class="btn btn-primary">ファイルをえらぶ</button>
-      <input type="file" id="file-input" class="visually-hidden" tabindex="-1" aria-label="曲のファイル" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.flac,.webm" multiple>
-      <p class="drop-hint">いくつでも一度にえらべます。1 曲ずつ順番に取りこみます。</p>
+    <div class="ways">
+      <div id="drop" class="drop way way-a" aria-labelledby="way-a-h">
+        <div class="drop-icon" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        <h3 id="way-a-h" class="drop-title"><span class="way-no" aria-hidden="true">①</span>音源だけを追加</h3>
+        <p class="way-desc">この端末でテンポ・ドラム・メロディを解析します（1 曲 数秒〜数十秒）。</p>
+        <button type="button" id="pick" class="btn btn-primary">音源をえらぶ</button>
+        <input type="file" id="file-input" class="visually-hidden" tabindex="-1" aria-label="曲のファイル（音源だけ）" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.flac,.webm" multiple>
+        <p class="drop-hint">ここにドロップしても OK。いくつでも一度にえらべます。1 曲ずつ順番に取りこみます。</p>
+      </div>
+      <div id="drop-pair" class="drop way way-b" aria-labelledby="way-b-h">
+        <div class="drop-icon pair-icon" aria-hidden="true"><span></span><span></span><span></span><i>＋</i><b></b></div>
+        <h3 id="way-b-h" class="drop-title"><span class="way-no" aria-hidden="true">②</span>音源＋解析ファイルを追加</h3>
+        <p class="way-desc">音源と、その解析ファイル（.wfa.json）をいっしょにえらびます。この端末では解析しません。PC などで作った、より正確な解析を使えます。</p>
+        <button type="button" id="pick-pair" class="btn btn-primary btn-pair">音源と解析ファイルをえらぶ</button>
+        <input type="file" id="pair-input" class="visually-hidden" tabindex="-1" aria-label="曲のファイル（音源と解析ファイル）" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.flac,.webm,.json,application/json" multiple>
+        <p class="drop-hint way-note">解析ファイルは、曲のテンポ・ドラム・メロディの時刻を書いたファイルです。ライブラリの曲の「…」→「解析ファイルを書き出す」か、PC で <code>node tools/make-analysis-file.mjs 曲.mp3</code> を実行すると作れます。<b>音源と解析ファイルは必ずいっしょに</b>えらんでください（同じ名前にしておくと確実です）。</p>
+      </div>
     </div>
 
     <ol id="queue" class="queue" aria-live="polite" aria-label="取りこみの順番"></ol>

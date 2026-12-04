@@ -4,11 +4,15 @@
 // instanced batches (one draw call per shape family). Sparks and debris are GPU particles: written once when they
 // are emitted (origin, velocity, birth time) and animated entirely in the vertex shader.
 //
-// Draw calls (at most, all batches busy): shard, gem, ore, band, orb, pearl, mine, ring, decal, wall, glow, sparks,
-// debris = 13. Empty batches are hidden.
+// Draw calls (at most, all batches busy): shard, facet, gem, ore, band, orb, pearl, mine, ring, decal, wall, glow,
+// sparks, debris = 14. Empty batches are hidden.
+//
+// 刃晶 legibility: a slash note is a gem whose big flat table faces the player; one solid white wedge on its dark
+// field points where the weapon must travel (bar on the entry edge, silhouette pointed the same way). dir ANY:
+// an octagonal face with a big white dot. Slash notes only get a thin rim glow so nothing washes the mark out.
 import * as THREE from 'three';
 import { RADIUS, HAZARD_COLOR, DIR_VECTORS, dirAngle } from '../../core/constants.js';
-import { shardGeometry, gemGeometry, oreGeometry, sphereGeometry, spikeGeometry, ringGeometry, chunkGeometry, quadGeometry } from './notes-geom.js';
+import { faceGeometry, FACE_TABLE_Z, gemGeometry, oreGeometry, sphereGeometry, spikeGeometry, ringGeometry, chunkGeometry, quadGeometry } from './notes-geom.js';
 import { crystalMaterial, ringMaterial, glowMaterial, sparkMaterial, debrisMaterial, decalMaterial, wallMaterial } from './notes-shaders.js';
 
 const EYE = new THREE.Vector3(0, 1.6, 0);
@@ -23,7 +27,6 @@ const GREY = new THREE.Color(0.32, 0.31, 0.33);
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
-const _q3 = new THREE.Quaternion();
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
@@ -159,7 +162,8 @@ export class NoteViews {
     const U = this._uTime;
     const CR = { aColor: 4, aParams: 4, aPlane: 4 };
     this.b = {
-      shard: new Batch(shardGeometry(), crystalMaterial(U, { coreA: [0, -0.9, 0], coreB: [0, 0.8, 0], coreW: 0.075, grad: [-1.3, 0.5, 0.62, 1.08], tip: 1.1 }), 96, CR, 10),
+      shard: new Batch(faceGeometry(true), crystalMaterial(U, { coreW: 0.001, face: 1, tableZ: FACE_TABLE_Z }), 96, CR, 10),
+      facet: new Batch(faceGeometry(false), crystalMaterial(U, { coreW: 0.001, face: 2, tableZ: FACE_TABLE_Z }), 48, CR, 10),
       gem: new Batch(gemGeometry(), crystalMaterial(U, { coreW: 0.38 }), 96, CR, 10),
       ore: new Batch(oreGeometry(), crystalMaterial(U, { coreW: 0.32, crack: 1 }), 64, CR, 10),
       band: new Batch(ringGeometry(0.085, 4, 22, true), crystalMaterial(U, { coreW: 0.01, grad: [0, 0, 0, 0] }), 64, CR, 10),
@@ -316,9 +320,8 @@ export class NoteViews {
   _orient(e, seed, now, out) {
     const kind = e.type === 'note' ? e.kind : e.type;
     if (kind === 'slash') {
-      if (e.dir < 8) return out.setFromAxisAngle(Z_AXIS, -dirAngle(e.dir));
-      _q2.setFromAxisAngle(X_AXIS, 0.28);
-      return out.setFromAxisAngle(Z_AXIS, now * 0.7 + seed * 6.28).premultiply(_q2);
+      // the face stays square to the player (XY plane); ANY turns slowly in its plane (it has no direction)
+      return out.setFromAxisAngle(Z_AXIS, e.dir < 8 ? -dirAngle(e.dir) : now * 0.5 + seed * 6.28);
     }
     if (kind === 'smash' || kind === 'mine') {
       _v3.set(0.35, 1, 0.2).normalize();
@@ -380,18 +383,10 @@ export class NoteViews {
     }
     switch (kind) {
       case 'slash': {
-        if (e.dir < 8) {
-          this._crystal(this.b.shard, pos, q, sc * 0.95, _c, bright, flash, dis, r.seed, null);
-          // a little extra glow ahead of the tip: the leading point reads first
-          const dv = DIR_VECTORS[e.dir];
-          const tx = pos.x + dv[0] * sc * 1.1, ty = pos.y + dv[1] * sc * 1.1;
-          this._glow(tx, ty, pos.z, sc * 0.55, (_c.r * 0.6 + 0.4) * hi * 1.5, (_c.g * 0.6 + 0.4) * hi * 1.5, (_c.b * 0.6 + 0.4) * hi * 1.5, 0);
-        } else {
-          this._crystal(this.b.gem, pos, q, sc * 0.92, _c, bright, flash, dis, r.seed, null);
-          _q2.setFromAxisAngle(X_AXIS, 1.15).premultiply(_q3.setFromAxisAngle(Z_AXIS, now * 1.4 + r.seed * 6));
-          this._ring(pos, _q2, sc * 1.32, _c, 0.9 * fade * bright, 3.0, r.seed * 6);
-        }
-        this._glow(pos.x, pos.y, pos.z, halo, _c.r * hi, _c.g * hi, _c.b * hi, 0);
+        // the face carries the direction; only a thin coloured rim glow (the face itself hides the halo's centre)
+        this._crystal(this.b[e.dir < 8 ? 'shard' : 'facet'], pos, q, sc * 0.95, _c, bright, flash, dis, r.seed, null);
+        const rk = hi * 0.55;
+        this._glow(pos.x, pos.y, pos.z, sc * (1.5 + Math.min(dist * 0.02, 0.35)), _c.r * rk, _c.g * rk, _c.b * rk, 0);
         break;
       }
       case 'smash': {
@@ -420,7 +415,7 @@ export class NoteViews {
             if (mirror < 0) this.b.decal.set4('aDecal', i, 2, 1, -1, -ang + Math.PI);
           }
         }
-        this._glow(pos.x, pos.y, pos.z, halo, _c.r * hi, _c.g * hi, _c.b * hi, 0);
+        this._glow(pos.x, pos.y, pos.z, halo * 0.85, _c.r * hi * 0.6, _c.g * hi * 0.6, _c.b * hi * 0.6, 0);
         break;
       }
       case 'guard': {
@@ -518,8 +513,8 @@ export class NoteViews {
     else this._flash(h.point || pos, R * 0.8, R * 2.0, col, 0.8, 0.13);
 
     if (kind === 'slash') {
-      const fam = e.dir < 8 ? 'shard' : 'gem';
-      const scale = R * st * (fam === 'shard' ? 0.95 : 0.92);
+      const fam = e.dir < 8 ? 'shard' : 'facet';
+      const scale = R * st * 0.95;
       const qn = this._orient(e, seed, this._time, new THREE.Quaternion());  // ending records keep their own copy
       const n = (h.normal && h.normal.lengthSq() > 0.5) ? h.normal : _v.set(-vel.y, vel.x, 0).normalize();
       if (n.lengthSq() < 0.5) n.set(1, 0, 0);
@@ -685,9 +680,9 @@ export class NoteViews {
         const t = u * f.dur;
         e.pos.copy(f.p0).addScaledVector(f.vel, t);
         e.pos.y -= 0.6 * t * t;
-        const fam = e.kind === 'slash' ? (e.dir < 8 ? 'shard' : 'gem') : e.kind === 'smash' ? 'ore' : e.kind === 'punch' ? 'orb' : e.kind === 'shot' ? 'gem' : 'pearl';
+        const fam = e.kind === 'slash' ? (e.dir < 8 ? 'shard' : 'facet') : e.kind === 'smash' ? 'ore' : e.kind === 'punch' ? 'orb' : e.kind === 'shot' ? 'gem' : 'pearl';
         const R = e.radius || RADIUS[e.kind] || 0.2;
-        const mul = fam === 'shard' ? 0.95 : fam === 'gem' ? (e.kind === 'shot' ? 0.4 : 0.92) : fam === 'orb' ? 0.86 : fam === 'pearl' ? 0.62 : 1;
+        const mul = fam === 'shard' || fam === 'facet' ? 0.95 : fam === 'gem' ? (e.kind === 'shot' ? 0.4 : 0.92) : fam === 'orb' ? 0.86 : fam === 'pearl' ? 0.62 : 1;
         _c.copy(GREY);
         _q.setFromAxisAngle(X_AXIS, u * 0.6).multiply(f.q);
         this._crystal(this.b[fam], e.pos, _q, R * mul * (1 - 0.15 * u), _c, 0.9, 0, 0.15 + u * 0.85, f.seed, null, -1);

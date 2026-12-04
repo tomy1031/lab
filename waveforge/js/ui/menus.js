@@ -67,7 +67,9 @@ export class Menus extends Emitter {
 
   /**
    * Show a screen (replaces the current one).
-   * @param {'songs'|'loading'|'pause'|'results'|'message'} screen
+   * @param {'songs'|'loading'|'pause'|'results'|'message'|'calibrate'} screen
+   *   calibrate: data { text: () => string, phase: () => 'running'|'result', canApply: () => boolean }; buttons emit
+   *   'calib' { action: 'apply' | 'retry' | 'cancel' } (main.js owns the calibration)
    * @param {object} [data]
    */
   show(screen, data = {}) {
@@ -84,6 +86,7 @@ export class Menus extends Emitter {
     else if (screen === 'pause') this._showPause();
     else if (screen === 'results') this._showResults();
     else if (screen === 'message') this._showMessage();
+    else if (screen === 'calibrate') this._showCalib();
     else if (!onSongs) throw new Error(`unknown menu screen: ${screen}`);
     this.group.visible = true;
     this._visible = true;
@@ -98,6 +101,12 @@ export class Menus extends Emitter {
     this._clearTransient();
     if (this.pL) this.pL.visible = this.pC.visible = this.pR.visible = false;
     this.screen = null;
+  }
+
+  /** Redraw the calibration panel (its text / buttons follow the data getters). */
+  refreshCalib() {
+    const p = this._transient.find((q) => q.name === 'calibrate');
+    if (p) p.invalidate();
   }
 
   /** Loading progress (0..1) and an optional stage label. */
@@ -534,8 +543,10 @@ export class Menus extends Emitter {
     const sl = (o) => p.add(slider({ x: X, w: IW, get: () => st.get(o.id), set: (v) => this._set(o.id, v), ...o }));
     sl({ id: 'musicVolume', y: 176, h: 128, label: '音楽の音量', en: 'MUSIC', min: 0, max: 1, step: 0.05, fmt: pct });
     sl({ id: 'sfxVolume', y: 316, h: 128, label: '効果音の音量', en: 'SFX', min: 0, max: 1, step: 0.05, fmt: pct });
-    sl({ id: 'audioOffsetMs', y: 456, h: 166, label: 'タイミング調整', en: 'OFFSET', min: -200, max: 200, step: 5, mark: 0,
-      desc: '音が遅れて聞こえるとき（Bluetooth など）は＋へ', fmt: (v) => signed(v, ' ms') });
+    const lat = this.audio && Number.isFinite(this.audio.latency) ? `${Math.round(this.audio.latency * 1000)} ms` : '—';
+    sl({ id: 'audioOffsetMs', y: 456, h: 166, w: IW - 356, label: 'タイミング調整', en: 'OFFSET', min: -300, max: 300, step: 5, mark: 0,
+      desc: `音の遅れ（機器の申告）: ${lat}　遅れて聞こえたら＋`, fmt: (v) => signed(v, ' ms') });
+    p.add(button({ id: 'calibrate', x: X + IW - 340, y: 456, w: 340, h: 166, label: 'タイミングを合わせる', en: 'CALIBRATE', size: 28, onClick: () => this.emit('calibrate', {}) }));
     drawLabel(ctx, '目の高さ', 'EYE HEIGHT', X + 4, 690, { size: 32, enSize: 24 });
     p.add(segmented({
       id: 'heightMode', x: X + IW - 520, y: 640, w: 520, h: 76, gap: 10, size: 30,
@@ -590,6 +601,29 @@ export class Menus extends Emitter {
       pp.add(button({ id: 'resume', x: bx, y: 214, w: bw, h: 172, style: 'primary', icon: 'play', label: 'つづける', en: 'RESUME', size: 50, onClick: () => this.emit('resume', {}) }));
       pp.add(button({ id: 'restart', x: bx, y: 412, w: bw, h: 172, icon: 'retry', label: 'やりなおす', en: 'RESTART', size: 46, onClick: () => this.emit('restart', {}) }));
       pp.add(button({ id: 'quit', x: bx, y: 610, w: bw, h: 172, icon: 'x', label: 'やめる', en: 'QUIT', size: 46, sound: 'ui_back', onClick: () => this.emit('quit', {}) }));
+    });
+  }
+
+  _showCalib() {
+    const d = this.data;
+    // low and close, under the pulsing ring that main.js shows ~2 m ahead at eye height
+    const p = this.kit.addPanel({ width: 1228, height: 560, name: 'calibrate' }).placeArc(0, 1.9, 0.95, EYE_Y);
+    this._transient.push(p);
+    p.setBuild((pp, ctx) => {
+      const X = 64, IW = pp.w - 128;
+      const phase = d.phase ? d.phase() : 'running';
+      drawLabel(ctx, 'タイミングを合わせる', 'CALIBRATE', X, 96, { size: 46, enSize: 26 });
+      drawParagraph(ctx, d.text ? d.text() : '', X, 170, IW, { size: 34, lineHeight: 48, maxLines: 4, color: THEME.text });
+      const act = (action) => () => this.emit('calib', { action });
+      if (phase === 'result') {
+        const canApply = d.canApply ? d.canApply() : false;
+        const bw = (IW - 40) / 3;
+        if (canApply) pp.add(button({ id: 'calib-apply', x: X, y: 380, w: bw, h: 130, style: 'primary', label: '適用', size: 46, onClick: act('apply') }));
+        pp.add(button({ id: 'calib-retry', x: X + bw + 20, y: 380, w: bw, h: 130, icon: 'retry', label: 'やりなおす', size: 40, onClick: act('retry') }));
+        pp.add(button({ id: 'calib-cancel', x: X + 2 * (bw + 20), y: 380, w: bw, h: 130, label: 'やめる', size: 40, sound: 'ui_back', onClick: act('cancel') }));
+      } else {
+        pp.add(button({ id: 'calib-cancel', x: (pp.w - 400) / 2, y: 380, w: 400, h: 130, label: 'やめる', size: 40, sound: 'ui_back', onClick: act('cancel') }));
+      }
     });
   }
 

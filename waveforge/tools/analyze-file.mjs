@@ -28,5 +28,7 @@ console.log(`duration  ${fmtT(a.duration)} (${a.duration.toFixed(2)} s)`);
 console.log(`tempo     ${a.bpm} BPM, confidence ${a.bpmConfidence}, meter ${a.meter}, ${a.beats.length} beats, ${a.downbeats.length} bars, first beat ${a.beats[0].toFixed(3)} s`);
 console.log(`onsets    ${a.onsets.length}: ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 console.log(`melody    ${a.melody.length} notes, ${md.toFixed(1)} s voiced, vocal share ${(md ? vd / md : 0).toFixed(2)}, pitch ${a.melody.length ? Math.min(...a.melody.map((m) => m.pitch)).toFixed(0) + '–' + Math.max(...a.melody.map((m) => m.pitch)).toFixed(0) : '-'}`);
+const confident = (list) => list.filter((e) => (e.confidence ?? 1) >= 0.8).length;
+console.log(`confident ${confident(a.onsets)} of ${a.onsets.length} onsets, ${confident(a.melody)} of ${a.melody.length} lead notes (confidence ≥ 0.8: may carry chart notes)`);
 console.log(`sections  ${a.sections.map((s) => `${fmtT(s.t0)} ${s.label} (${s.energy.toFixed(2)})`).join(' | ')}`);
 console.log(`time      ${(ms / 1000).toFixed(2)} s analysis${out ? `, written ${out}` : ''}`);

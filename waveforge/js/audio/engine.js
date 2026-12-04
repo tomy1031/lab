@@ -372,6 +372,28 @@ export class AudioEngine extends Emitter {
   /** Smoothed estimate of ctx.currentTime now (Ĥ + L) — for tests / debug. */
   get contextTimeEstimate() { return this._tick() + this._outLat; }
 
+  /**
+   * Seconds from starting a sound now until the game believes it is heard: latency + settings.audioOffsetMs
+   * (the offset is the device delay the browser does not report). Never negative.
+   */
+  get soundDelay() { return Math.max(0, this.latency + this._offset); }
+
+  /**
+   * The `delay` to pass to sfx() NOW so that the effect is heard together with song position `t` (exact on the
+   * audio clock: an effect started at context time T is heard with the song sample that enters the graph at T).
+   * Negative when that moment can no longer be reached. Only meaningful while the song is playing.
+   */
+  delayFor(t) { return this._startCtx + (t - this._from) - this.ctx.currentTime; }
+
+  /**
+   * performance.now() (ms) at which the game believes a sound started at context time `ctxTime` is heard
+   * (ctxTime + latency + offset on the smoothed context clock). Used by the calibration.
+   */
+  heardPerfTime(ctxTime) {
+    const now = performance.now();
+    return now + (ctxTime + this.latency + this._offset - this.contextTimeEstimate) * 1000;
+  }
+
   _readOutputLatency() {
     const c = this.ctx;
     if (isPos(c.outputLatency)) return c.outputLatency;

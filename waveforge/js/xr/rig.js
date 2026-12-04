@@ -11,6 +11,9 @@
 //   3. hands: XR → inputSources of this XRFrame (gripSpace / targetRaySpace poses, gamepad buttons);
 //            desktop → the mouse is the right hand; overrides (setOverride) win over both
 //   4. loop(dt, time)
+//      displayLead (s): how long from "now" (when loop runs) until the picture being built is seen — XR: the XRFrame's
+//      predictedDisplayTime − performance.now() (0…60 ms; controller poses are predicted for that time too);
+//      otherwise / desktop: 1.5 × the smoothed frame interval (8…40 ms). Low-passed (τ ≈ 0.5 s) so it never jitters.
 //   5. renderer.render(scene, camera)
 import * as THREE from 'three';
 import { Emitter } from '../core/events.js';
@@ -21,6 +24,9 @@ const TRIGGER_ON = 0.55;     // value crossing this upwards = triggerDown / sque
 const TRIGGER_OFF = 0.35;    // value falling below this = triggerUp (hysteresis)
 const STICK_DEAD = 0.12;     // thumbstick dead zone (rescaled outside it)
 const MAX_DT = 0.05;
+const LEAD_TAU = 0.5;        // s, low-pass of displayLead
+const LEAD_XR_MAX = 0.06;
+const LEAD_MIN = 0.008, LEAD_MAX = 0.04;
 
 const _m = new THREE.Matrix4();
 const _v = new THREE.Vector3();
@@ -165,6 +171,13 @@ export class XRRig extends Emitter {
     this.mode = 'none';
     this.frames = 0;
     this.fps = 0;
+    /** Smoothed frame interval (s). */
+    this.frameInterval = 1 / 60;
+    /** Seconds from the game loop's "now" until this frame is on the display (smoothed; see the header). */
+    this.displayLead = 1.5 / 60;
+    /** 'xr' when displayLead follows predictedDisplayTime, 'frames' when it is estimated from the frame interval. */
+    this.leadSource = 'frames';
+    this._leadInit = false;
     /** Desktop mode: the mouse as the right hand (created on first use). */
     this.desktop = null;
 
@@ -310,6 +323,8 @@ export class XRRig extends Emitter {
     if (this._last >= 0 && now > this._last) {
       const inst = 1000 / (now - this._last);
       this.fps = this.fps ? this.fps + (inst - this.fps) * 0.1 : inst;
+      const iv = Math.min(0.1, (now - this._last) / 1000);
+      this.frameInterval += (iv - this.frameInterval) * 0.1;
     }
     this._last = now;
     this.frames++;
@@ -345,10 +360,25 @@ export class XRRig extends Emitter {
       if (o) this._applyOverride(this.hands[i], o);
     }
 
+    this._updateLead(frame && xr.isPresenting ? frame : null, dt);
     if (this._loop) {
       try { this._loop(dt, now / 1000); } catch (e) { console.error('[rig loop]', e); }
     }
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** displayLead for this frame (see the header). */
+  _updateLead(frame, dt) {
+    let raw = NaN;
+    const pdt = frame && frame.predictedDisplayTime;
+    if (typeof pdt === 'number' && pdt > 0) {
+      const l = (pdt - performance.now()) / 1000;
+      if (l > -0.05 && l < 0.2) raw = Math.min(LEAD_XR_MAX, Math.max(0, l));
+    }
+    const src = raw === raw ? 'xr' : 'frames';
+    if (raw !== raw) raw = Math.min(LEAD_MAX, Math.max(LEAD_MIN, 1.5 * this.frameInterval));
+    if (!this._leadInit || src !== this.leadSource) { this.displayLead = raw; this._leadInit = true; this.leadSource = src; return; }
+    this.displayLead += (raw - this.displayLead) * (1 - Math.exp(-Math.max(0, dt) / LEAD_TAU));
   }
 
   _updateXR(frame) {

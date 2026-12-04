@@ -87,7 +87,9 @@ try {
   const a = await page.evaluate(() => ({
     mode: WF.rig.mode, state: WF.state, menu: WF.menus.visible, errors: WF.errors.slice(), presenting: WF.rig.renderer.xr.isPresenting,
     eyes: WF.rig.renderer.xr.getCamera().cameras.length, hands: WF.rig.hands.map((h) => h.connected), pageHidden: document.getElementById('page').hidden,
+    lead: WF.rig.displayLead, leadSource: WF.rig.leadSource,
   }));
+  check(a.lead >= 0 && a.lead <= 0.06, `display lead in XR ${(a.lead * 1000).toFixed(1)} ms (source: ${a.leadSource})`);
   check(a.mode === 'vr' && a.presenting, `the VR button enters an immersive session (mode ${a.mode})`);
   check(a.state === 'lobby' && a.menu, `lobby with the menu (${a.state})`);
   check(a.eyes === 2, `the XR camera renders two eyes (${a.eyes})`);

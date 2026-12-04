@@ -100,7 +100,7 @@ requests for other modules.
 - **Shape says which weapon / how to hit** (the kind):
   | kind | name | shape | reads as |
   |---|---|---|---|
-  | slash | 刃晶 edge shard | an elongated, flattened crystal like an arrowhead / kite; its sharp tip points the way the cut must travel; `dir = ANY` is a round brilliant-cut gem with a ring | "cut along the point" |
+  | slash | 刃晶 edge shard | a faceted gem whose large flat face (a bevelled shield ≈ 0.37 × 0.43 m, pointed towards the cut) always faces the player: coloured bevel, dark tinted field, ONE white-hot solid wedge with a dark outline pointing where the weapon must travel, plus a broad bar on the entry side; `dir = ANY` is an octagonal face with a big white dot and a ring | "cut the way the wedge points" |
   | smash | 鉱核 ore core | a chunky rock-like polyhedron with glowing cracks and a heavy orbiting ring | "break me hard" |
   | punch | 衝球 impact orb | a smooth glowing sphere with a ring facing the player; ◎ in the middle for a straight punch, a curved arrow for hook (E / W) or uppercut (N) | "punch through" |
   | guard | 光弾 bolt | a comet: bright head, long tail, flying straight at the player | "catch on the shield" |
@@ -168,6 +168,9 @@ playing ⇄ paused → results → lobby`.
   build the stage world, measure the eye height, make `GameSession`.
 - **playing**: every frame `rig.update → kinematics.update → session.update(audio.songTime, …) → views.update →
   env.update → render`. The song starts after a count-in (song time is negative during it).
+  The game runs on display time (`audio.songTime + rig.displayLead`: what is on screen when the frame is shown);
+  hit sounds are delayed / pre-scheduled so that they are heard on the note's time (`js/game/feedback.js`), and the
+  player's audio / visual offset comes from the calibration (`js/audio/calibration.js`, settings `audioOffsetMs`).
 - **paused**: hold B or Y for 0.5 s, or the headset menu / taking the headset off. Menu: つづける / やりなおす /
   やめる. Resuming rewinds nothing; a 3-beat count-in, then audio and notes continue.
 - **results**: score, rank, counts, timing; saved as the best of that song + difficulty if better.
@@ -597,8 +600,12 @@ export class DomUI extends Emitter {
 Events: `enter` `{ mode: 'vr' | 'ar' | 'desktop' }`.
 Page (Japanese, phone-to-desktop responsive, comfortable in the Quest browser's 2D window, big touch targets):
 title and one-line pitch; the three start buttons; **曲ライブラリ** — built-in and uploaded songs (title, artist,
-BPM, length, best ranks; rename, delete, re-analyse for uploads); **曲を追加** — file picker (`accept="audio/*"`,
-multiple) and drag & drop; each import shows its stages and progress (保存 → デコード → 解析 %) and ends as a
+BPM, length, best ranks; rename, delete, re-analyse for uploads); **曲を追加** — two separate cards: ① 「音源だけを追加」 (file picker `accept="audio/*"`,
+multiple → `importFile`) and ② 「音源＋解析ファイルを追加」 (audio + `.json`, multiple → `pairFiles` →
+`importWithAnalysis`; audio without a file offers 「この端末で解析して追加」, a file without audio says 「音源が見つかりません」);
+a drop anywhere goes to ② when a .json is among the files or it lands on card ②, else to ①; cards show a chip
+「端末で解析」 / 「解析ファイル（name）」 (+ 「時刻を ±N ms 補正」) and the menu has 「解析ファイルを書き出す」 (all songs) and,
+for file songs, 「この端末の解析で置きかえる」 (asks first); each import shows its stages and progress (保存 → デコード → 解析 %) and ends as a
 ready card or a clear error; storage use and a 「保存を保護」 (persist) state; settings (same keys as the VR
 settings); a short how-to with the six weapons; offline status ("オフラインで遊べます" once the service worker
 controls the page). Uses only `library` / `settings` / `audio` methods of this contract.
@@ -628,6 +635,15 @@ export class Library extends Emitter {
   getAudioUrl(id): Promise<string>            // a URL an <audio> can play (relative URL or object URL — cached per song)
   getAnalysis(id): Promise<Analysis>
   importFile(file: File): Promise<SongMeta>   // saves, decodes, analyses; emits 'progress' and 'change'; resolves when ready
+  importWithAnalysis(audio: File, analysis: File | object): Promise<SongMeta>  // audio + .wfa.json: no analysis here;
+                                              // checks the file strictly, decodes once (length within 1 s, else rejects and stores
+                                              // nothing), auto-aligns a constant offset (±80 ms, kick/snare vs an onset envelope of the
+                                              // first 90 s; applied when the peak is clear and ≥ 8 ms → info.alignedMs); listed only when
+                                              // ready; progress 'saving' → 'decoding' → 'done'; same one-at-a-time queue; e.problems
+  exportAnalysis(id): Promise<{ fileName, blob }>  // '<title>.wfa.json' of any song (built-in too)
+  pairFiles(files: File[]): Promise<{ pairs: {audio, analysis}[], audioOnly: File[], analysisOnly: File[] }>
+                                              // by audio.fileName in the file, else equal base name (case, extensions, '.wfa'
+                                              // ignored), else exactly one of each (also exported as a module function)
   reanalyze(id): Promise<void>; remove(id): Promise<void>; rename(id, { title?, artist? }): Promise<void>
   saveResult(id, results: Results): Promise<{ newBest: boolean, best: SongBest }>
   // events: 'change' {} (the list or any song changed) · 'progress' { id, stage: 'saving'|'decoding'|'analyzing'|'done'|'error', p: 0..1, message? }
@@ -639,6 +655,23 @@ export class Library extends Emitter {
 - Import: reject files over 80 MB or longer than 12 minutes with a readable Japanese message; the title from
   tags, else the file name; id `u-` + time + random; the song appears at once with status `analyzing`, and
   survives a reload in that state (then the analysis restarts). Free the decoded buffer after the analysis.
+- SongMeta (uploads) also has `analysisSource: 'device' | 'file'`, `analyzerName` (file), `fileName`, `bytes`,
+  `info.alignedMs` (file, when aligned) and `contentHash` (first 16 hex of the SHA-256 of the audio file; a hash of
+  name + size without crypto.subtle; computed in the background at `init()` for older uploads). js/main.js seeds the
+  chart with `contentHash || id`, so the same file always gets the same chart. Importing a file whose hash is already
+  in the library: `importFile` stores nothing and resolves with a copy of the existing song + `duplicate: true`,
+  `message: 'この曲はすでに入っています'`; `importWithAnalysis` validates, decodes and aligns as usual, then replaces that
+  song's analysis (id, title, scores kept; becomes 'file') and resolves with `replaced: true`. Songs with `analysisSource: 'file'` are never re-analysed at `init()`;
+  `reanalyze()` on them works and makes them 'device'.
+- Analysis file (`js/store/analysis-file.js`, pure; `validateAnalysisFile(obj) → { ok, analysis, title, artist,
+  analyzerName, audio, problems }` never throws, Japanese problems): `<name>.wfa.json`, UTF-8 JSON ≤ 5 MB,
+  `{ format: 'waveforge-analysis', formatVersion: 1 (higher → rejected), title?, artist? (≤ 200 chars),
+  audio: { fileName?, bytes?, duration (s, required) }, analyzer?: { name?, version?, createdAt?, notes? },
+  analysis: Analysis }` (optional `confidence` 0..1 on onsets / melody notes). Times are seconds from the first
+  decoded sample, sorted, within 0…duration + 1 s; beats strictly increasing, ≥ 4; onset types kick / snare / hat /
+  perc; strengths / pans / confidences clamped; at most 20 000 beats, 60 000 onsets, 30 000 melody notes, 500
+  sections; unknown fields ignored; missing downbeats / meter / energy / bpmConfidence get defaults.
+  `tools/make-analysis-file.mjs <audio> [out]` writes one with the device analyser (the template for PC tools).
 - Everything must work with the network off.
 
 ### 5.12 Built-in songs — `tools/music/`, `songs/` (Node)

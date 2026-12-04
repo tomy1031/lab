@@ -2,7 +2,7 @@
 <!--
   dev/notes.html — NoteViews test bench (notes-view). Fake session (an Emitter + entities moved here).
   Parameters:
-    mode=gallery | flight (default) | fx
+    mode=gallery | flight (default) | fx | read
       gallery : every kind × hand × direction, large, static (shot rings frozen at tth=param `tth`, default 0.35)
       flight  : a looping stream at `speed` m/s (default 13) on the real paths, ended by fake hit / bad / miss / collect
       fx      : one of each ending fired at once (slash hit ×3 planes, smash, punch, guard, shot, bead, bad, miss, mine)
@@ -11,6 +11,13 @@
     perfect=1    all hits perfect             rate=<n> flight spawns / s (default 4)
                 cam=far                 flight: camera looks further down the lane
     only=<kind>  fx: six hits of one kind
+      read    : legibility check. A 9 × 2 grid (N NE E SE S SW W NW ANY × left / right hand) of slash notes, all at one
+                distance `dist` (m, default 14) straight ahead of the eyes (1.6 m), facing the player like in play.
+                fov=<deg> camera FOV (default 80; 13.5 at 960×540 = 40 px/° → downscale ×2 ≈ Quest 3S 20 px/°)
+                kinds=punch  a row of punch notes instead (ANY, E, W, N per hand)   shuffle=<n> permute the directions
+                key=1        print the (shuffled) direction names in the info text      hud=0 hides the info text
+    env=<id>     a real world behind the notes (js/env/<id>.js, e.g. lantern)   bg=bright  a bright busy test card
+    fov=<deg>    camera field of view (all modes)
     seed=<n>     random seed                  palette=<id>            from PALETTES
   Shows renderer.info draw calls / triangles. Sets window.__ready after the first rendered frame (or the freeze).
 -->
@@ -41,7 +48,7 @@ const speed = parseFloat(P.get('speed') || '13');
 const kinds = (P.get('kinds') || 'slash,smash,punch,guard,shot').split(',');
 const quality = P.get('quality') === 'low' ? 'low' : 'high';
 const allPerfect = P.get('perfect') === '1';
-const palette = PALETTES[P.get('palette') || 'ember'] || PALETTES.ember;
+const palette = { ...(PALETTES[P.get('palette') || 'ember'] || PALETTES.ember) };
 let seed = parseInt(P.get('seed') || '7', 10);
 const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 Math.random = rand;   // deterministic effects for screenshots
@@ -60,13 +67,32 @@ const scene = new THREE.Scene();
   g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
 }
-const camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 500);
+if (P.get('bg') === 'bright') { // worst case: a bright, busy test card (dusk gradient + blotches + stripes)
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#4a5a9a'); gr.addColorStop(0.45, '#d58aa0'); gr.addColorStop(0.7, '#ffc77a'); gr.addColorStop(1, '#6a4a6a');
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+  let s2 = 3; const r2 = () => { s2 = (s2 * 16807) % 2147483647; return s2 / 2147483647; };
+  for (let i = 0; i < 140; i++) { g.fillStyle = `hsla(${Math.floor(r2() * 360)},70%,${50 + r2() * 40}%,${0.25 + r2() * 0.5})`; g.beginPath(); g.arc(r2() * 512, r2() * 256, 2 + r2() * 14, 0, 7); g.fill(); }
+  g.globalAlpha = 0.25; g.fillStyle = '#fff'; for (let i = 0; i < 24; i++) g.fillRect(i * 22, 0, 6, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+}
+const camera = new THREE.PerspectiveCamera(parseFloat(P.get('fov') || '80'), innerWidth / innerHeight, 0.05, 4000);
 camera.position.set(0, 1.6, 0);
 camera.lookAt(0, P.get('cam') === 'far' ? 1.5 : 1.35, -10);
 { // a faint floor grid for depth
   const grid = new THREE.GridHelper(40, 40, 0x1c2238, 0x111526); grid.position.set(0, 0, -15); scene.add(grid);
 }
 
+let env = null;
+const envFrame = { time: 0, playing: true, songTime: 0, beat: 0, beatPulse: 0, bass: 0.3, mid: 0.3, treble: 0.2, level: 0.4, energy: 0.7, intensity: 0.5 };
+if (P.get('env')) {
+  const { createEnvironment, envById } = await import('../js/env/index.js');
+  const def = envById(P.get('env'));
+  env = await createEnvironment(P.get('env'), { renderer, quality, palette: def ? def.palette : palette });
+  scene.add(env.group);
+  if (!P.get('palette') && def) Object.assign(palette, def.palette);
+}
 const views = new NoteViews({ palette, quality });
 scene.add(views.group);
 const session = new Emitter();
@@ -149,6 +175,28 @@ function fxSetup() {
 }
 let fxFired = false;
 
+// ------------------------------------------------------------------ read (legibility at a distance)
+let readKey = '';
+function readSetup() {
+  const dist = parseFloat(P.get('dist') || '14');
+  const cy = laneY(1, EYE_H);
+  camera.position.set(0, EYE_H, 0);
+  camera.lookAt(0, cy, -dist);
+  const dirs = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  if (P.has('shuffle')) { let s3 = parseInt(P.get('shuffle'), 10) || 1; for (let i = dirs.length - 1; i > 0; i--) { s3 = (s3 * 16807) % 2147483647; const j = s3 % (i + 1); [dirs[i], dirs[j]] = [dirs[j], dirs[i]]; } }
+  const punch = kinds[0] === 'punch';
+  const names = [];
+  for (let h = 0; h < 2; h++) {
+    const list = punch ? [8, 2, 6, 0, 8, h ? 6 : 2] : dirs;
+    list.forEach((d, i) => {
+      const e = makeEntity({ kind: punch ? 'punch' : 'slash', hand: h, dir: d, strength: 0.5, timeToHit: dist / speed });
+      e.pos.set((i - (list.length - 1) / 2) * 0.48, cy + (0.5 - h) * 0.5, -dist); e.static = true;
+      if (h === 0) names.push(DIRNAMES[d]);
+    });
+  }
+  readKey = names.join(' ');
+}
+
 // ------------------------------------------------------------------ flight
 const lead = 1.6;
 let nextSpawn = 0.2, chainId = 100;
@@ -207,16 +255,19 @@ function step(dt) {
     for (const e of session.entities) if (e.state === 'missed') { e.pos.z += 13 * dt; }
   }
   views.update(dt, simT);
+  if (env) { envFrame.time += dt; envFrame.songTime += dt; envFrame.beat = envFrame.time * 2; envFrame.beatPulse = Math.exp(-(envFrame.beat % 1) * 5); env.update(dt, envFrame); }
 }
 function render() {
   renderer.render(scene, camera);
   const ri = renderer.info.render;
-  info.textContent = `mode ${mode}  t ${simT.toFixed(2)}  quality ${quality}\ndraw calls ${ri.calls}  triangles ${ri.triangles}  entities ${session.entities.length}`;
+  info.textContent = `mode ${mode}  t ${simT.toFixed(2)}  quality ${quality}\ndraw calls ${ri.calls}  triangles ${ri.triangles}  entities ${session.entities.length}` + (P.get('key') === '1' ? `\n${readKey}` : '');
   window.__stats = { calls: ri.calls, triangles: ri.triangles, entities: session.entities.length };
 }
 
 if (mode === 'gallery') gallery();
 if (mode === 'fx') fxSetup();
+if (mode === 'read') readSetup();
+if (P.get('hud') === '0') info.style.display = 'none';
 if (freezeT != null) {
   const dt = 1 / 60;
   let t = 0;
