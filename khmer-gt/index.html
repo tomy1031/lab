@@ -4,9 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <title>KHMER GT — カンボジア リアルVRグランプリ</title>
-  <meta name="description" content="プノンペン・アンコールワット・裏アンコールワット（サイバーパンク2099）・ボコー山・カンポットを駆けるグランツーリスモ風リアル対戦カーレーシング。WebXR VR＆ハンドジェスチャーでコントローラー不要の完全操作に対応。">
+  <meta name="description" content="プノンペン・アンコールワット・裏アンコールワット（サイバーパンク2099）・ボコー山・カンポットを駆けるグランツーリスモ風リアル対戦カーレーシング。WebXR VR＆ハンドジェスチャー対応・オフラインPWA対応。">
+  <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0b0e14">
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="KHMER GT">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
@@ -34,6 +41,8 @@
 
       <div>
         <div class="header-actions">
+          <button id="btn-pwa-update" class="action-btn active hidden" type="button">新しい版に更新</button>
+          <button id="btn-pwa-install" class="action-btn hidden" type="button">アプリを追加</button>
           <button id="btn-vr" class="action-btn vr-btn" type="button">VRモードで遊ぶ (WebXR)</button>
           <button id="btn-hand" class="action-btn" type="button">ハンドジェスチャー操作</button>
           <button id="btn-guide" class="action-btn" type="button">操作ガイド</button>

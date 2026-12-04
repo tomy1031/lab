@@ -103,8 +103,11 @@ export class InputManager {
 
     // Priority arbitration: manual keyboard/gamepad overrides hands momentarily if pressed, otherwise hands drive seamlessly
     if (kActive) {
-      const rate = 1 - Math.exp(-11 * dt);
+      // Smooth turn-in, ultra-snappy return-to-center / countersteer when releasing or reversing keys
+      const returning = kSteer === 0 || (kSteer * this._steerSm < 0);
+      const rate = 1 - Math.exp(-(returning ? 32 : 13) * dt);
       this._steerSm += (kSteer - this._steerSm) * rate;
+      if (kSteer === 0 && Math.abs(this._steerSm) < 0.015) this._steerSm = 0;
       o.steer = clamp(this._steerSm, -1, 1);
       o.throttle = kThrottle;
       o.brake = kBrake;
@@ -136,8 +139,9 @@ export class InputManager {
       o.drift = hCtl.drift;
       o.source = 'hand-camera';
     } else {
-      const rate = 1 - Math.exp(-10 * dt);
+      const rate = 1 - Math.exp(-32 * dt);
       this._steerSm += (0 - this._steerSm) * rate;
+      if (Math.abs(this._steerSm) < 0.015) this._steerSm = 0;
       o.steer = clamp(this._steerSm, -1, 1);
       o.throttle = 0;
       o.brake = 0;

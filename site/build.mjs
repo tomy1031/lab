@@ -477,13 +477,20 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
-// 18 KHMER GT — Gran Turismo inspired Cambodia VR & hand-gesture racing (three.js / WebXR / MediaPipe).
+// 18 KHMER GT — Gran Turismo inspired Cambodia VR & hand-gesture racing (three.js / WebXR / MediaPipe, offline PWA).
 {
   const dest = path.join(out, 'khmer-gt');
   try {
     const src = exportDir(refs.khmergt, 'khmer-gt');
-    fs.mkdirSync(dest, { recursive: true });
-    for (const f of ['index.html', 'css', 'js', 'img']) if (fs.existsSync(path.join(src, f))) copy(path.join(src, f), path.join(dest, f));
+    if (fs.existsSync(path.join(src, 'tools', 'bundle.mjs'))) {
+      const { bundle } = await import(pathToFileURL(path.join(src, 'tools', 'bundle.mjs')).href);
+      const build = sh(`git -C "${root}" rev-parse "${refs.khmergt}:khmer-gt"`).slice(0, 12);
+      const r = bundle(src, dest, build);
+      console.log(`khmer-gt build ${r.build}: ${r.files} files`);
+    } else {
+      fs.mkdirSync(dest, { recursive: true });
+      for (const f of ['index.html', 'css', 'js', 'img']) if (fs.existsSync(path.join(src, f))) copy(path.join(src, f), path.join(dest, f));
+    }
     const preview = path.join(src, 'docs', 'preview.jpg');
     if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'khmer-gt.jpg'));
   } catch (e) {

@@ -65,7 +65,8 @@ export class TrackSpline {
       const t1 = prev.tangent;
       const t2 = next.tangent;
       const ds = Math.max(1, (this.length / this.N) * 6);
-      const crossY = t1.z * t2.x - t1.x * t2.z; // + when turning right
+      // Right turn (+X from -Z): t1=(0,0,-1), t2=(+sin,0,-cos) => t1.x*t2.z - t1.z*t2.x = +sin > 0
+      const crossY = t1.x * t2.z - t1.z * t2.x; // + when turning right, - when turning left
       curr.curvature = crossY / ds;
     }
 

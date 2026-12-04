@@ -153,32 +153,39 @@ export class RaceCar {
     // Steering & Realistic GT Grip / Slip Angle
     const steerSensitivity = 1.0 / (1.0 + Math.pow(Math.max(0, this.speed) / 48, 1.45));
     const targetSteer = steerIn * sp.steerRate * (0.48 + 0.52 * steerSensitivity);
-    this.steerAngle += (targetSteer - this.steerAngle) * (1 - Math.exp(-12 * dt));
+    const steerReturning = Math.abs(targetSteer) < Math.abs(this.steerAngle) || (targetSteer * this.steerAngle < 0);
+    this.steerAngle += (targetSteer - this.steerAngle) * (1 - Math.exp(-(steerReturning ? 26 : 14) * dt));
+    if (Math.abs(steerIn) < 0.01 && Math.abs(this.steerAngle) < 0.01) this.steerAngle = 0;
 
     // Yaw rate from steering + cornering grip
     const speedFactor = clamp(Math.abs(this.speed) / 14, 0, 1);
     const yawRate = this.steerAngle * speedFactor * (this.speed >= 0 ? 1 : -1) * (driftHeld ? 1.28 : 1.0);
 
-    // Track curvature induces apparent heading change relative to spline tangent
+    // Track curvature induces apparent heading change relative to spline tangent:
+    // On a right turn (curvature > 0), going straight makes heading negative (drifting toward outside left)
     const ds = this.speed * Math.cos(this.heading) * dt;
     this.heading += yawRate * dt - frame.curvature * ds;
 
-    // Lateral grip pulls slip back into line; hard turns + drift build thrilling controlled slip
+    // Crisp self-aligning stability on straights when steering is returned to center (prevents drifting in last-turned direction)
+    this.heading = clamp(this.heading, -0.82, 0.82);
+    if (Math.abs(steerIn) < 0.05 && Math.abs(this.speed) > 2) {
+      // Only damp residual slip heading on near-straight segments; in curves curvature naturally pushes outward unless steered
+      const straightness = clamp(1 - Math.abs(frame.curvature) * 180, 0.15, 1.0);
+      this.heading *= Math.exp(-5.8 * straightness * dt);
+      if (Math.abs(this.heading) < 0.002) this.heading = 0;
+    }
+
+    // Lateral velocity follows car heading smoothly according to tire grip (no double-counting)
     const downforceGrip = 1.0 + sp.downforce * speedRatio * 0.45;
     const effectiveGrip = (driftHeld ? sp.driftGrip : sp.grip) * surfGrip * downforceGrip;
-    const lateralPull = this.speed * Math.sin(this.heading);
-    this.latVel += (lateralPull - this.latVel) * clamp(effectiveGrip * 5.2 * dt, 0, 1);
-
-    // Gentle self-aligning torque so driving with hands feels super natural and never spins out uncontrollably
-    this.heading = clamp(this.heading, -0.82, 0.82);
-    if (Math.abs(steerIn) < 0.08 && Math.abs(this.speed) > 4) {
-      this.heading *= Math.exp(-2.8 * dt);
-    }
+    const lateralTarget = this.speed * Math.sin(this.heading);
+    const latRate = driftHeld ? effectiveGrip * 4.5 : effectiveGrip * 9.5;
+    this.latVel += (lateralTarget - this.latVel) * (1 - Math.exp(-latRate * dt));
 
     // Advance along track spline
     const prevS = this.s;
     this.s = spline.wrapS(this.s + ds);
-    this.d += (this.latVel * 0.72 + Math.sin(this.heading) * this.speed * 0.38) * dt;
+    this.d += this.latVel * dt;
     this.totalDist += ds;
 
     // Guardrail collision with bounce & sparks
