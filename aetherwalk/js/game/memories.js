@@ -1,9 +1,9 @@
 // js/game/memories.js — Immersive 3D Spatial Memory Flashbacks (蒼風の記憶 — Memories of the Azure Wind).
-// Instead of walls of text, touching a Memory Echo Pillar materializes luminous translucent 3D spectral actors
-// (Polyfork animated ghosts) right in the world around you, playing out the past with particles, chimes, and
-// crisp cinematic subtitles.
+// Six cinematic 3D memories chronicling the Great Stillness 10 years ago, the sacrifice of Aria the Wind Maiden,
+// and why you (the Azure Knight) slept for a decade on Awakening Hill. Supports JA/EN and Gemini Live voice playback.
 import * as THREE from 'three';
 import { heightAt, fx, flash, emit, toast, playerPos } from './util.js';
+import { isEn, t } from '../core/i18n.js';
 
 const DEG = Math.PI / 180;
 
@@ -11,118 +11,250 @@ export const MEMORIES = [
   {
     id: 'mem_awakening',
     num: 'I',
-    title: '目覚めの約束',
-    en: 'PROMISE OF AWAKENING',
+    title: '十年前の約束',
+    en: 'THE TEN-YEAR PROMISE',
+    era: '十年前 — 空の巨輪「蒼天の環」が砕けた夜',
+    eraEn: '10 YEARS AGO — THE NIGHT THE SKY-RING SHATTERED',
     place: '目覚めの丘・村の入口',
+    placeEn: 'Awakening Hill · Village Path',
     region: 'meadow',
     x: -7.5, z: 504.0,
     clue: '目覚めの石舞台から風見の村へ下る小道のほとり。',
+    clueEn: 'Along the path leading down from Awakening Hill to Windhaven Village.',
     actors: [
       { id: 'aria', model: 'char_oracle', color: 0x5ceeff, offset: [-0.9, -1.6], yaw: 140, scale: 1.02 },
       { id: 'towa', model: 'char_mage', color: 0xffd76a, offset: [1.1, -1.8], yaw: 225, scale: 0.92 },
     ],
     beats: [
-      { dur: 3.8, speaker: 'アリア', en: 'ARIA', line: '……島の風が完全に止まる前に、このパラセールと剣をここに置いていくわ。', clip: { aria: 'Idle', towa: 'Walk' }, fx: 'shard' },
-      { dur: 3.8, speaker: 'トワ', en: 'TOWA', line: 'お姉ちゃん、どこへ行くの！？ まだ四つの鐘も止まったままなのに！', clip: { aria: 'Idle', towa: 'Idle' }, fx: 'gust' },
-      { dur: 4.4, speaker: 'アリア', en: 'ARIA', line: '大丈夫。いつか必ず、この丘で目を覚ました旅人が風を取り戻してくれるから――', clip: { aria: 'Walk', towa: 'Idle' }, fx: 'petal' },
+      {
+        dur: 5.8, who: 'aria', voiceId: 'mem_1_0',
+        speaker: 'アリア（風の巫女）', en: 'ARIA · WIND MAIDEN',
+        line: '空の環が砕けて、黒い霧が島を飲み込んだ……私を庇って倒れたあなたは、この丘の眠りで必ず助かるわ。',
+        lineEn: 'The Sky-Ring shattered and the black mist swallowed our island... You fell protecting me, so this sacred slumber will save your life.',
+        clip: { aria: 'Idle', towa: 'Walk' }, fx: 'shard',
+      },
+      {
+        dur: 5.4, who: 'towa', voiceId: 'mem_1_1',
+        speaker: 'トワ（アリアの妹）', en: 'TOWA · ARIA\'S SISTER',
+        line: 'お姉ちゃん、一人で湖へ行くの！？ 騎士様が目覚めるまで、私がずっとこの丘で待ってるから！',
+        lineEn: 'Sister, you are going to the lake alone?! I promise I will wait right here on this hill until the knight wakes up!',
+        clip: { aria: 'Idle', towa: 'Idle' }, fx: 'gust',
+      },
+      {
+        dur: 6.2, who: 'aria', voiceId: 'mem_1_2',
+        speaker: 'アリア（風の巫女）', en: 'ARIA · WIND MAIDEN',
+        line: 'お願い、目を覚ましたら――四つの鐘の塔を鳴らして、湖の奥で待つ私を助けに来て。剣と翼はここに残すわ。',
+        lineEn: 'Please, when you awaken... ring the four Bell Towers and come save me at the heart of the lake. I leave your sword and glider here.',
+        clip: { aria: 'Walk', towa: 'Idle' }, fx: 'petal',
+      },
     ],
   },
   {
     id: 'mem_forge',
     num: 'II',
-    title: '最後の鍛造',
-    en: 'THE LAST FORGING',
+    title: '出陣前夜の剣',
+    en: 'THE BLADE BEFORE BATTLE',
+    era: '十年前 — 決戦前夜、風見の村の鍛冶場',
+    eraEn: '10 YEARS AGO — EVE OF BATTLE AT WINDHAVEN FORGE',
     place: '風見の村・鍛冶場前',
+    placeEn: 'Windhaven Village · Smithy',
     region: 'meadow',
     x: -36.5, z: 463.5,
-    clue: '風見の村、ガンド爺の鍛冶場のすぐそば。',
+    clue: '風見の村、老鍛冶屋ガンドの鍛冶場のすぐそば。',
+    clueEn: 'Right outside Old Gando\'s smithy in Windhaven Village.',
     actors: [
       { id: 'gando', model: 'char_smith', color: 0xffb347, offset: [-1.1, -1.5], yaw: 110, scale: 1.0 },
       { id: 'aria', model: 'char_oracle', color: 0x5ceeff, offset: [0.9, -1.6], yaw: 250, scale: 1.02 },
       { id: 'kuro', model: 'char_guard', color: 0x9fd0ff, offset: [0.0, -2.7], yaw: 180, scale: 1.0 },
     ],
     beats: [
-      { dur: 3.8, speaker: 'ガンド爺', en: 'GANDO', line: 'アリア、この剣は走る勢いを力に変える。だがお前一人じゃ危険すぎるぞ。', clip: { gando: 'Idle', aria: 'Idle', kuro: 'Idle' }, fx: 'ember' },
-      { dur: 3.8, speaker: 'アリア', en: 'ARIA', line: '村のみんなが逃げる時間さえ稼げればいいの。焚き火の明かりを絶やさないで。', clip: { gando: 'Idle', aria: 'Walk', kuro: 'Idle' }, fx: 'shard' },
-      { dur: 4.2, speaker: 'ガンド爺', en: 'GANDO', line: '……必ず戻ってこいよ。お前の剣は、ここでいつまでも待ってるからな。', clip: { gando: 'Walk', aria: 'Idle', kuro: 'Idle' }, fx: 'ember' },
+      {
+        dur: 5.8, who: 'gando', voiceId: 'mem_2_0',
+        speaker: 'ガンド爺（鍛冶屋）', en: 'OLD GANDO · SMITH',
+        line: '騎士よ、お前の愛剣を打ち直したぞ。馬に跨ればランスに変わり、体力が満ちれば光の斬撃を放つ名剣だ。',
+        lineEn: 'Knight, I have reforged your blade. Mount a steed and it becomes a lance; at full strength, it fires a beam of azure wind.',
+        clip: { gando: 'Idle', aria: 'Idle', kuro: 'Idle' }, fx: 'ember',
+      },
+      {
+        dur: 5.4, who: 'aria', voiceId: 'mem_2_1',
+        speaker: 'アリア（風の巫女）', en: 'ARIA · WIND MAIDEN',
+        line: 'ガンド爺、クロ、村のみんなをお願い。私たち二人で湖へ行き、暴走した光の核を必ず封じてくるわ。',
+        lineEn: 'Gando, Kuro, please keep the villagers safe. The two of us will ride to the lake and seal the runaway core.',
+        clip: { gando: 'Idle', aria: 'Walk', kuro: 'Idle' }, fx: 'shard',
+      },
+      {
+        dur: 5.6, who: 'gando', voiceId: 'mem_2_2',
+        speaker: 'ガンド爺（鍛冶屋）', en: 'OLD GANDO · SMITH',
+        line: '約束だぞ、二人とも生きて戻ってこい。村の焚き火は、お前たちが帰る日まで絶対に絶やさん！',
+        lineEn: 'Swear you will both come back alive. We will never let the village bonfires go out until the day you return!',
+        clip: { gando: 'Walk', aria: 'Idle', kuro: 'Idle' }, fx: 'ember',
+      },
     ],
   },
   {
     id: 'mem_forest',
     num: 'III',
-    title: '大樹の誓い',
-    en: 'OATH OF THE ELDER TREE',
+    title: '森の聖獣と核の正体',
+    en: 'THE STAG AND THE CORE',
+    era: '十年前 — 囁きの森、木漏れ日の集落',
+    eraEn: '10 YEARS AGO — CANOPY HAMLET IN WHISPERING FOREST',
     place: '木漏れ日の集落・古祠前',
+    placeEn: 'Canopy Hamlet · Old Shrine',
     region: 'forest',
     x: -310.5, z: 34.5,
-    clue: '囁きの森、木漏れ日の集落の古祠の前。',
+    clue: '西の囁きの森、木漏れ日の集落にある古祠の前。',
+    clueEn: 'Before the mossy shrine in Canopy Hamlet, western forest.',
     actors: [
       { id: 'aria', model: 'char_oracle', color: 0x5ceeff, offset: [-1.1, -1.8], yaw: 120, scale: 1.02 },
       { id: 'sera', model: 'char_dryad', color: 0x8fd98a, offset: [1.1, -1.8], yaw: 240, scale: 0.98 },
       { id: 'stag', model: 'stag', color: 0x7fe9ff, offset: [0.0, -3.4], yaw: 180, scale: 1.1 },
     ],
     beats: [
-      { dur: 3.8, speaker: 'セラ', en: 'SERA', line: '森の動物たちまで怯えています。空の大きな輪は、どうして壊れてしまったのですか？', clip: { aria: 'Idle', sera: 'Idle', stag: 'Idle' }, fx: 'petal' },
-      { dur: 4.0, speaker: 'アリア', en: 'ARIA', line: 'あれはただの災難じゃないの……壊れた輪の心臓が、湖の奥で独りぼっちで泣いているの。', clip: { aria: 'Idle', sera: 'Idle', stag: 'Walk' }, fx: 'shard' },
-      { dur: 4.2, speaker: 'アリア', en: 'ARIA', line: '森の鐘がもう一度鳴る日、大樹の鹿がきっと真実への道を照らしてくれるわ。', clip: { aria: 'Walk', sera: 'Idle', stag: 'Idle' }, fx: 'gust' },
+      {
+        dur: 5.5, who: 'sera', voiceId: 'mem_3_0',
+        speaker: 'セラ（森の守り手）', en: 'SERA · FOREST KEEPER',
+        line: 'アリア様、森の風が止まり、動物たちまで怯えています。空の環はなぜ落ちてしまったのですか？',
+        lineEn: 'Lady Aria, the forest winds have died and even the animals are trembling. Why did the Sky-Ring fall?',
+        clip: { aria: 'Idle', sera: 'Idle', stag: 'Idle' }, fx: 'petal',
+      },
+      {
+        dur: 6.0, who: 'aria', voiceId: 'mem_3_1',
+        speaker: 'アリア（風の巫女）', en: 'ARIA · WIND MAIDEN',
+        line: '湖に落ちた「風の心臓」は、邪悪な怪物じゃないの。砕けてひとりぼっちになり、苦しんで黒い霧を吐いているだけ。',
+        lineEn: 'The Windheart that fell into the lake is not an evil monster. It was shattered and left alone, weeping dark mist in pain.',
+        clip: { aria: 'Idle', sera: 'Idle', stag: 'Walk' }, fx: 'shard',
+      },
+      {
+        dur: 5.6, who: 'aria', voiceId: 'mem_3_2',
+        speaker: 'アリア（風の巫女）', en: 'ARIA · WIND MAIDEN',
+        line: 'だから滅ぼすのではなく、四つの鐘の音で心を鎮めるの。森の鐘が再び鳴る日を信じていて。',
+        lineEn: 'So we must not destroy it—we must soothe it with the four Bell Towers. Hold faith until the forest bell rings again.',
+        clip: { aria: 'Walk', sera: 'Idle', stag: 'Idle' }, fx: 'gust',
+      },
     ],
   },
   {
     id: 'mem_canyon',
     num: 'IV',
-    title: '茜の別れ',
-    en: 'CRIMSON PARTING',
+    title: '紅の峡谷の防衛線',
+    en: 'STAND AT CRIMSON CANYON',
+    era: '十年前 — 魔物の大群が迫った茜の峡谷',
+    eraEn: '10 YEARS AGO — THE SIEGE OF MADDER CANYON',
     place: '茜の隊商宿・広場',
+    placeEn: 'Madder Outpost · Square',
     region: 'canyon',
     x: 334.5, z: 24.5,
-    clue: '茜の峡谷、隊商宿の焚き火と市場のあいだ。',
+    clue: '東の茜の峡谷、隊商宿の焚き火と市場のあいだ。',
+    clueEn: 'Between the bonfire and market stalls at Madder Outpost.',
     actors: [
       { id: 'ruka', model: 'char_merchant', color: 0xffc46a, offset: [-1.3, -1.7], yaw: 115, scale: 1.0 },
       { id: 'zaji', model: 'char_climber', color: 0xff8f5a, offset: [1.2, -1.7], yaw: 245, scale: 1.0 },
       { id: 'aria', model: 'char_oracle', color: 0x5ceeff, offset: [0.0, -2.5], yaw: 180, scale: 1.02 },
     ],
     beats: [
-      { dur: 3.6, speaker: 'ルカ', en: 'RUKA', line: 'アリア！ 隊商のみんなはまだ谷を抜けきっていないんだ！', clip: { ruka: 'Walk', zaji: 'Idle', aria: 'Idle' }, fx: 'dust' },
-      { dur: 3.8, speaker: 'ザジ', en: 'ZAJI', line: '俺が崖の上から見張って道を作る。あんたは湖へ向かってくれ！', clip: { ruka: 'Idle', zaji: 'Run', aria: 'Idle' }, fx: 'gust' },
-      { dur: 4.2, speaker: 'アリア', en: 'ARIA', line: 'みんなの明かりを守って……私は湖の奥で、暴走した心臓を止めてくる！', clip: { ruka: 'Idle', zaji: 'Idle', aria: 'Run' }, fx: 'shard' },
+      {
+        dur: 5.2, who: 'ruka', voiceId: 'mem_4_0',
+        speaker: 'ルカ（隊商長）', en: 'RUKA · CARAVAN MASTER',
+        line: 'アリア、騎士よ！ 黒い魔物の群れが谷を塞いだ！ まだ避難しきれない仲間がいるんだ！',
+        lineEn: 'Aria! Knight! A horde of shadow beasts has blocked the canyon, and our people are still evacuating!',
+        clip: { ruka: 'Walk', zaji: 'Idle', aria: 'Idle' }, fx: 'dust',
+      },
+      {
+        dur: 5.2, who: 'zaji', voiceId: 'mem_4_1',
+        speaker: 'ザジ（崖登りの名人）', en: 'ZAJI · MOUNTAINEER',
+        line: '俺が崖の上へ道を作って皆を逃がす！ あんたたちは馬を飛ばして、湖の心臓を止めに行ってくれ！',
+        lineEn: 'I will lead everyone up the cliffs to safety! Ride your horses straight to the lake and stop that core!',
+        clip: { ruka: 'Idle', zaji: 'Run', aria: 'Idle' }, fx: 'gust',
+      },
+      {
+        dur: 5.5, who: 'aria', voiceId: 'mem_4_2',
+        speaker: 'アリア（風の巫女）', en: 'ARIA · WIND MAIDEN',
+        line: 'ありがとう、二人とも！ さあ行こう――私たちの背中を信じてくれたみんなの明日のために！',
+        lineEn: 'Thank you both! Come, my knight—for the tomorrow of everyone who trusted our backs!',
+        clip: { ruka: 'Idle', zaji: 'Idle', aria: 'Run' }, fx: 'shard',
+      },
     ],
   },
   {
     id: 'mem_peaks',
     num: 'V',
-    title: '白銀の祈り',
-    en: 'SILVER VIGIL',
+    title: '白銀の古文書',
+    en: 'THE FROZEN CODEX',
+    era: '十年前 — 北の雪山、白銀の観測所',
+    eraEn: '10 YEARS AGO — FROST WATCH OBSERVATORY',
     place: '白銀の観測所',
+    placeEn: 'Frost Watch Observatory',
     region: 'peaks',
     x: 24.5, z: -295.5,
-    clue: '霜の峰、青い屋根の観測所のそば。',
+    clue: '北の霜の峰、青い屋根の観測所のそば。',
+    clueEn: 'Beside the blue-roofed observatory on the northern Frost Peaks.',
     actors: [
       { id: 'yukime', model: 'char_scout', color: 0xdceeff, offset: [-1.0, -1.8], yaw: 130, scale: 1.0 },
       { id: 'aria', model: 'char_oracle', color: 0x5ceeff, offset: [1.0, -1.8], yaw: 230, scale: 1.02 },
     ],
     beats: [
-      { dur: 3.8, speaker: 'ユキメ', en: 'YUKIME', line: '四つの鐘が止まれば、島の時間もやがて凍りついてしまいます……。', clip: { yukime: 'Idle', aria: 'Idle' }, fx: 'gust' },
-      { dur: 4.0, speaker: 'アリア', en: 'ARIA', line: '凍りついても、記憶は風に溶けて残る。誰かが歩き、登り、翔ぶ限り。', clip: { yukime: 'Idle', aria: 'Walk' }, fx: 'petal' },
-      { dur: 4.4, speaker: 'アリア', en: 'ARIA', line: 'その旅人が来たら伝えて――『凪の心臓を倒すな、風で抱きしめて』と。', clip: { yukime: 'Idle', aria: 'Idle' }, fx: 'shard' },
+      {
+        dur: 5.6, who: 'yukime', voiceId: 'mem_5_0',
+        speaker: 'ユキメ（雪山の観測者）', en: 'YUKIME · FROST OBSERVER',
+        line: '古い星図の解読が終わりました。四つの鐘の塔が同時に響けば、湖へ光の橋が架かり、封印を解けます。',
+        lineEn: 'I finished decoding the ancient star chart. When all four Bell Towers chime together, a bridge of light opens across the lake.',
+        clip: { yukime: 'Idle', aria: 'Idle' }, fx: 'gust',
+      },
+      {
+        dur: 5.8, who: 'aria', voiceId: 'mem_5_1',
+        speaker: 'アリア（風の巫女）', en: 'ARIA · WIND MAIDEN',
+        line: 'でも、今の私ひとりでは封印を維持するのが精一杯。いつか騎士が目覚めたときのために、この記録を残して。',
+        lineEn: 'Right now, holding the seal takes everything I have. Leave this record for the day my knight awakens.',
+        clip: { yukime: 'Idle', aria: 'Walk' }, fx: 'petal',
+      },
+      {
+        dur: 5.6, who: 'aria', voiceId: 'mem_5_2',
+        speaker: 'アリア（風の巫女）', en: 'ARIA · WIND MAIDEN',
+        line: '伝えてほしいの――『どうか自分を責めないで。四つの風を連れて、もう一度会いに来て』と。',
+        lineEn: 'Tell them this: "Please do not blame yourself. Bring the four winds back, and come see me once more."',
+        clip: { yukime: 'Idle', aria: 'Idle' }, fx: 'shard',
+      },
     ],
   },
   {
     id: 'mem_pier',
     num: 'VI',
-    title: '凪の真実',
-    en: 'TRUTH OF THE STILLHEART',
+    title: '湖畔の別れと真実',
+    en: 'FAREWELL AT THE PIER',
+    era: '十年前 — 封印の瞬間、祈りの桟橋',
+    eraEn: '10 YEARS AGO — THE SEALING AT PRAYER PIER',
     place: '祈りの桟橋',
+    placeEn: 'Prayer Pier · Mirror Lake',
     region: 'lake',
     x: 3.5, z: 145.0,
     clue: '鏡の湖を見渡す祈りの桟橋のたもと。',
+    clueEn: 'At the foot of Prayer Pier overlooking Mirror Lake.',
     actors: [
       { id: 'aria', model: 'char_oracle', color: 0x5ceeff, offset: [0.0, -2.2], yaw: 0, scale: 1.05 },
       { id: 'knight', model: 'char_knight', color: 0xffd76a, offset: [-1.4, -2.5], yaw: 45, scale: 1.0 },
     ],
     beats: [
-      { dur: 3.8, speaker: 'アリア', en: 'ARIA', line: '……これが最後の記憶。聞こえているのね、新しい風渡り。', clip: { aria: 'Idle', knight: 'Idle' }, fx: 'shard' },
-      { dur: 4.2, speaker: 'アリア', en: 'ARIA', line: '湖の向こうにいる『凪の心臓』は、砕けた天環の欠片。風が途絶えて寂しかっただけ。', clip: { aria: 'Walk', knight: 'Idle' }, fx: 'petal' },
-      { dur: 4.6, speaker: 'アリア', en: 'ARIA', line: '四つの鐘を鳴らし、みんなの声とあなたの歩みで、もう一度あの子に風を届けて――', clip: { aria: 'Idle', knight: 'Idle' }, fx: 'gust' },
+      {
+        dur: 5.8, who: 'aria', voiceId: 'mem_6_0',
+        speaker: 'アリア（風の巫女）', en: 'ARIA · WIND MAIDEN',
+        line: '……これが最後の記憶。あの日、暴走した光の刃から私を庇って、あなたはここで倒れたの。',
+        lineEn: '...This is our final memory. That day, you stepped in front of the runaway blade of light and fell right here to save me.',
+        clip: { aria: 'Idle', knight: 'Idle' }, fx: 'shard',
+      },
+      {
+        dur: 6.0, who: 'aria', voiceId: 'mem_6_1',
+        speaker: 'アリア（風の巫女）', en: 'ARIA · WIND MAIDEN',
+        line: '十年もの間、私は湖の中央で凪の心臓を抱きしめ続けてきたわ。あなたが目を覚まし、風を運んでくれると信じて。',
+        lineEn: 'For ten long years, I have held the Stillheart at the center of the lake—believing you would wake and carry the wind back.',
+        clip: { aria: 'Walk', knight: 'Idle' }, fx: 'petal',
+      },
+      {
+        dur: 6.0, who: 'aria', voiceId: 'mem_6_2',
+        speaker: 'アリア（風の巫女）', en: 'ARIA · WIND MAIDEN',
+        line: 'さあ、光の橋を渡って来て。あなたの歩みと四つの鐘の音で、今こそユラ島に本当の朝を取り戻しましょう！',
+        lineEn: 'Now cross the bridge of light. With your footsteps and the four bells, let us bring a true dawn back to Yura Island!',
+        clip: { aria: 'Idle', knight: 'Idle' }, fx: 'gust',
+      },
     ],
   },
 ];
@@ -216,7 +348,6 @@ export function createMemories(ctx, G) {
 
     clearStage();
     playerPos(ctx, _p);
-    // Anchor the spectral scene right in front of the player (if replaying from menu) or at the pillar itself
     const distToPillar = Math.hypot(_p.x - def.x, _p.z - def.z);
     const usePlayerFront = replay || distToPillar > 12;
     const yaw = ctx.input?.head?.yaw ?? (ctx.player?.yaw || 0);
@@ -228,7 +359,6 @@ export function createMemories(ctx, G) {
     const pf = ctx.world && ctx.world.polyfork;
     const actors = [];
 
-    // Ground memory halo right under the spectral scene
     const halo = new THREE.Mesh(
       new THREE.RingGeometry(1.8, 2.35, 32).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x5ceeff, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
@@ -255,7 +385,6 @@ export function createMemories(ctx, G) {
           entry.ghost = g;
           holder.add(g.root);
         } else {
-          // Spawn fallback and upgrade if model loads mid-scene
           const fb = makeFallbackGhost(a.color);
           entry.ghost = fb;
           holder.add(fb.root);
@@ -276,7 +405,11 @@ export function createMemories(ctx, G) {
     active = { def, beatIdx: -1, beatT: 0, actors, halo, anchor: new THREE.Vector3(ax, ay, az), replay };
     flash(ctx, _v.set(ax, ay + 1.8, az), { color: 0x5ceeff, size: 6, life: 0.7 });
     fx(ctx, 'petal', _v.set(ax, ay + 2.2, az), { count: 36, speed: 2.0, life: 4 });
-    emit(ctx, 'memory:start', { id: def.id, num: def.num, title: def.title, en: def.en });
+    emit(ctx, 'memory:start', {
+      id: def.id, num: def.num,
+      title: isEn(ctx) ? def.en : def.title, en: def.en,
+      era: isEn(ctx) ? def.eraEn : def.era,
+    });
     advanceBeat();
     return true;
   }
@@ -290,16 +423,24 @@ export function createMemories(ctx, G) {
       stop(true);
       return;
     }
+    let speakerPos = active.anchor.clone();
+    speakerPos.y += 1.5;
     for (const a of active.actors) {
       const c = beat.clip && beat.clip[a.def.id];
       if (c && a.ghost && a.ghost.play) a.ghost.play(c);
+      if (a.def.id === beat.who) speakerPos = a.pos.clone().setY(a.pos.y + 1.5);
     }
     if (beat.fx) {
       fx(ctx, beat.fx, _v.copy(active.anchor).setY(active.anchor.y + 1.5), { count: 22, speed: 2.2, life: 3 });
     }
+    const enMode = isEn(ctx);
     emit(ctx, 'memory:beat', {
-      id: active.def.id, num: active.def.num, title: active.def.title, en: active.def.en,
-      speaker: beat.speaker, speakerEn: beat.en, line: beat.line,
+      id: active.def.id, num: active.def.num,
+      title: enMode ? active.def.en : active.def.title, en: active.def.en,
+      era: enMode ? active.def.eraEn : active.def.era,
+      who: beat.who, voiceId: beat.voiceId, pos: speakerPos,
+      speaker: enMode ? beat.en : beat.speaker, speakerEn: beat.en,
+      line: enMode ? (beat.lineEn || beat.line) : beat.line,
       i: active.beatIdx, of: active.def.beats.length,
     });
   }
@@ -314,15 +455,23 @@ export function createMemories(ctx, G) {
     if (completed) {
       const list = foundSet();
       const firstTime = !list.includes(def.id);
+      const titleStr = t(ctx, def.title, def.en);
       if (firstTime) {
         list.push(def.id);
         G.vitals && G.vitals.addStamina(60);
         G.vitals && G.vitals.heal(4);
-        emit(ctx, 'ui:title', { text: `記憶 ${def.num}「${def.title}」`, sub: `MEMORY RECOVERED · ${list.length} / ${MEMORIES.length}`, ms: 3400 });
-        toast(ctx, `蒼風の記憶を取り戻した（${list.length}/${MEMORIES.length}）`, '追い風が満ちた · メニュー「記憶」でいつでも振り返れます', 'quest', 5000);
+        emit(ctx, 'ui:title', {
+          text: t(ctx, `記憶 ${def.num}「${def.title}」`, `Memory ${def.num}: ${def.en}`),
+          sub: `MEMORY RECOVERED · ${list.length} / ${MEMORIES.length}`,
+          ms: 3400,
+        });
+        toast(ctx,
+          t(ctx, `蒼風の記憶を取り戻した（${list.length}/${MEMORIES.length}）`, `Memory Recovered (${list.length}/${MEMORIES.length})`),
+          t(ctx, '追い風が満ちた · メニュー「記憶・物語」でいつでも振り返れます', 'Tailwind restored · Replay anytime from the Memories tab'),
+          'quest', 5000);
         G.requestSave && G.requestSave(true);
       } else if (wasReplay) {
-        toast(ctx, `記憶「${def.title}」を振り返った`, def.en, 'info', 2500);
+        toast(ctx, t(ctx, `記憶「${titleStr}」を振り返った`, `Replayed "${titleStr}"`), def.en, 'info', 2500);
       }
     }
   }
@@ -340,7 +489,6 @@ export function createMemories(ctx, G) {
     fxClock += dt;
     playerPos(ctx, _p);
 
-    // Animate world Memory Echo Pillars & check proximity
     let closest = null, bestD = 4.6;
     for (const p of pillars) {
       const found = isFound(p.def.id);
@@ -356,21 +504,21 @@ export function createMemories(ctx, G) {
       p.ringMat.color.setHex(found ? 0x5ceeff : 0xffd76a);
       p.beamMat.opacity = (found ? 0.08 : 0.16) + 0.04 * Math.sin(fxClock * 3 + p.def.z);
       if (d < bestD) { bestD = d; closest = p.def; }
-      // Auto-resonate when walking directly into an undiscovered memory pillar!
       if (!active && !found && d < 2.2) {
         play(p.def.id);
       }
     }
     if ((closest && closest.id) !== (nearMem && nearMem.id)) {
       nearMem = closest;
-      emit(ctx, 'memory:near', closest ? { id: closest.id, num: closest.num, title: closest.title, en: closest.en, found: isFound(closest.id) } : { id: null });
+      emit(ctx, 'memory:near', closest ? {
+        id: closest.id, num: closest.num,
+        title: t(ctx, closest.title, closest.en), en: closest.en, found: isFound(closest.id),
+      } : { id: null });
     }
 
-    // Active 3D Spatial Memory Flashback tick
     if (active) {
       active.beatT += dt;
       const beat = active.def.beats[active.beatIdx];
-      // Subtle floating shimmer on spectral actors
       const pulse = 0.54 + 0.12 * Math.sin(fxClock * 4.0);
       for (const a of active.actors) {
         if (a.ghost) {
@@ -379,13 +527,16 @@ export function createMemories(ctx, G) {
         }
       }
       if (active.halo) active.halo.rotation.z += dt * 0.4;
-      // VR skip/advance with trigger
       const inp = ctx.input;
       if (inp && inp.justPressed && active.beatT > 0.45) {
         if (inp.justPressed('triggerR') || inp.justPressed('triggerL')) advanceBeat();
         else if (inp.justPressed('b')) stop(false);
       }
-      if (beat && active.beatT >= beat.dur) advanceBeat();
+      if (beat) {
+        const vDur = beat.voiceId ? (ctx.audio?.voices?.duration?.(beat.voiceId) || 0) : 0;
+        const holdDur = Math.max(beat.dur, vDur > 0 ? vDur + 0.9 : beat.dur);
+        if (active.beatT >= holdDur) advanceBeat();
+      }
     }
   }
 

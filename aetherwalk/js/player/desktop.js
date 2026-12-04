@@ -247,9 +247,8 @@ export function createDesktop(ctx, P, holsters) {
         else P.turn(ctx.settings.get('snapAngle'));
         break;
       case 'KeyC':
-        if (P.riding) P.horse_?.dismount?.(false);
-        else if (P.climbing) P.climbing_?.pcGrab();
-        else V.setDuck(true);
+        if (P.climbing) P.climbing_?.pcGrab();
+        else if (!P.riding) V.setDuck(true);
         break;
       case 'KeyZ': case 'KeyX':
         V.setLean(e.code === 'KeyZ' ? -1 : 1);
@@ -265,6 +264,7 @@ export function createDesktop(ctx, P, holsters) {
         break;
       case 'KeyE':
         if (ctx.game?.memories?.tryInteract?.()) break;
+        if (P.riding) { P.horse_?.setPcDismountHold?.(true); break; }
         if (P.horse_?.toggleMount?.()) break;
         if (!P.climbing_?.pcGrab()) grabNearest('right');
         break;
@@ -302,6 +302,7 @@ export function createDesktop(ctx, P, holsters) {
       const s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
       P.climbing_?.setPcStrafe?.(s);
     }
+    if (e.code === 'KeyE') P.horse_?.setPcDismountHold?.(false);
     if (e.code === 'KeyC') V.setDuck(false);
   }
   function onMouseMove(e) {
@@ -325,7 +326,11 @@ export function createDesktop(ctx, P, holsters) {
       try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed here */ }
       return;
     }
-    if (e.button === 0) { mouse.left = true; mouse.moved = 0; mouse.ox = 0; mouse.oy = 0; }
+    if (e.button === 0) {
+      mouse.left = true; mouse.moved = 0; mouse.ox = 0; mouse.oy = 0;
+      const rightId = ctx.items?.held?.right?.id;
+      if (rightId === 'sword' || rightId === 'spear') V.hold('triggerR', true);
+    }
     if (e.button === 2) {
       mouse.right = true;
       const leftId = ctx.items?.held?.left?.id;
@@ -348,6 +353,7 @@ export function createDesktop(ctx, P, holsters) {
     if (!enabled) return;
     if (e.button === 0 && mouse.left) {
       mouse.left = false;
+      V.hold('triggerR', false);
       if (mouse.moved <= 6) {
         const rightId = ctx.items?.held?.right?.id;
         if (rightId === 'hookshot') ctx.items.hookshot?.fire?.('right');

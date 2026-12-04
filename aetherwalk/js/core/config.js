@@ -32,20 +32,20 @@ export const STEP = {
 
 // §4.3 holsters: body frame (x right, y up, z back), H = standing head height
 export const HOLSTERS = {
-  backR: { x: 0.18, y: (H) => H - 0.08, z: 0.20, r: 0.16, cats: ['weapon', 'shield', 'bow'] },
-  backL: { x: -0.18, y: (H) => H - 0.08, z: 0.20, r: 0.16, cats: ['weapon', 'shield', 'bow'] },
-  hipR: { x: 0.24, y: (H) => H * 0.56, z: 0.02, r: 0.14, cats: ['tool', 'weapon'] },
-  hipL: { x: -0.24, y: (H) => H * 0.56, z: 0.02, r: 0.14, cats: ['tool', 'weapon'] },
-  chest: { x: 0, y: (H) => H * 0.74, z: -0.16, r: 0.13, cats: ['food'] },
-  belt: { x: 0, y: (H) => H * 0.56, z: -0.16, r: 0.13, cats: ['throwable'] },
+  backR: { x: 0.20, y: (H) => H - 0.06, z: 0.20, r: 0.24, cats: ['weapon', 'shield', 'bow'] },
+  backL: { x: -0.20, y: (H) => H - 0.06, z: 0.20, r: 0.24, cats: ['weapon', 'shield', 'bow'] },
+  hipR: { x: 0.24, y: (H) => H * 0.56, z: 0.02, r: 0.16, cats: ['tool', 'weapon'] },
+  hipL: { x: -0.24, y: (H) => H * 0.56, z: 0.02, r: 0.16, cats: ['tool', 'weapon'] },
+  chest: { x: 0, y: (H) => H * 0.74, z: -0.16, r: 0.14, cats: ['food'] },
+  belt: { x: 0, y: (H) => H * 0.56, z: -0.16, r: 0.14, cats: ['throwable'] },
 };
 export const SLOT_IDS = ['backR', 'backL', 'hipR', 'hipL', 'chest', 'belt'];
 // game-less fallback: what each holster hands out forever when there is no inventory (§10.9)
 export const SLOT_FALLBACK = { backR: 'sword', backL: 'shield', hipR: 'windfan', hipL: 'torch', chest: 'apple', belt: 'bomb' };
 
-// §5.1 haptics
+// §5.1 haptics (tuned for crisp, moderate, non-fatiguing feedback; scaled by settings.haptics)
 export const HAPTIC = {
-  weak: [0.4, 40], strong: [0.8, 70], armor: [1.0, 25], whiff: [0.1, 15], zone: [0.2, 20], grab: [0.35, 25],
+  weak: [0.28, 30], strong: [0.48, 48], armor: [0.44, 24], whiff: [0.08, 14], zone: [0.14, 16], grab: [0.24, 22],
 };
 
 // §10.9 projectiles

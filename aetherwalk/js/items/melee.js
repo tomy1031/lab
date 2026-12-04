@@ -269,6 +269,40 @@ export function createMelee(ctx, I) {
     T.mesh.geometry.attributes.color.needsUpdate = true;
   }
 
+  function makeHandStateExtra(st) {
+    st.chargeT = 0;
+    st.chargeReady = false;
+    st.chargeFxT = 0;
+    return st;
+  }
+  makeHandStateExtra(H.left);
+  makeHandStateExtra(H.right);
+
+  const CHARGE_TIME = 0.65;
+  const _beamDir = new THREE.Vector3();
+
+  /** Morph held sword ↔ mounted Azure Wind Lance seamlessly when mounting/dismounting a horse! */
+  function syncLanceMorph(inst, hand) {
+    if (!inst || inst.id !== 'sword') return false;
+    const wantLance = !!(ctx.player && ctx.player.riding);
+    if (!!inst.state.lanceMode !== wantLance) {
+      inst.state.lanceMode = wantLance;
+      inst.mesh.geometry = I.models.geometry(wantLance ? 'lance' : 'sword');
+      inst.mesh.name = wantLance ? 'item-lance' : 'item-sword';
+      I.fx('spark', inst.pos, { count: 14, color: wantLance ? 0x5ceeff : 0xffd76a, speed: 3.5 });
+      I.flash(inst.pos, { color: 0x5ceeff, size: 1.8, life: 0.25 });
+      input.haptic(hand, 0.30, 35);
+      ctx.events.emit('weapon:morph', { hand, form: wantLance ? 'lance' : 'sword' });
+    }
+    return wantLance;
+  }
+
+  function isFullHp() {
+    const v = ctx.game?.vitals;
+    if (!v || ctx.game.isStub) return true;
+    return v.hp >= v.maxHp;
+  }
+
   function update(dt) {
     const now = ctx.clock.time;
     const rdt = clamp(input.rawDt || dt, 1e-3, 0.1);
@@ -276,46 +310,86 @@ export function createMelee(ctx, I) {
     rig.updateMatrixWorld();
     _rq.copy(rig.quaternion);
     const tier = ctx.game?.vitals?.tier | 0;
+    const riding = !!(ctx.player && ctx.player.riding);
+    const horseSpd = riding ? Math.abs(ctx.player.horse_?.speed || ctx.player.speed || 0) : 0;
+
     for (const hand of HANDS) {
       const st = H[hand];
       const inst = I.held[hand];
       if (!inst || !inst.def.melee) {
         st.inst = null; st.has = false; st.speed = 0; st.vel.set(0, 0, 0); st.armed = true;
+        st.chargeT = 0; st.chargeReady = false;
         if (st.trail && st.trail.mesh.visible) updateTrail(st, null, false, tier, now);
         continue;
       }
+      // Automatically morph Sword ↔ Mounted Azure Wind Lance!
+      const isLance = syncLanceMorph(inst, hand);
+
       const hd = input.hands[hand];
-      if (st.inst !== inst) { st.inst = inst; st.has = false; st.lastHit.clear(); }
-      // current blade points: grip space → rig space
-      const n = samples(inst, st.curL);
+      if (st.inst !== inst) { st.inst = inst; st.has = false; st.lastHit.clear(); st.chargeT = 0; st.chargeReady = false; }
+
+      // Blade sample points (extended to 2.15 m when morphed into Mounted Lance!)
+      const m = inst.def.melee;
+      let n;
+      if (isLance) {
+        const from = 0.22, to = 2.15;
+        n = clamp(Math.ceil((to - from) / 0.2) + 1, 2, MAXP);
+        for (let i = 0; i < n; i++) st.curL[i].set(0, 0, -(from + ((to - from) * i) / (n - 1))).applyQuaternion(inst.holdQuat).add(inst.holdPos);
+      } else {
+        n = samples(inst, st.curL);
+      }
       st.n = n;
       for (let i = 0; i < n; i++) st.curL[i].applyQuaternion(hd.localQuat).add(hd.localPos);
       if (!st.has) {
         for (let i = 0; i < n; i++) st.prevL[i].copy(st.curL[i]);
         st.has = true;
       }
-      // world positions of both poses with the *current* rig transform (no snap-turn / walking sweep)
       for (let i = 0; i < n; i++) {
         st.prevW[i].copy(st.prevL[i]).applyMatrix4(rig.matrixWorld);
         st.curW[i].copy(st.curL[i]).applyMatrix4(rig.matrixWorld);
       }
-      // tip velocity relative to the body (world axes), EMA 60 ms
       _v.copy(st.curL[n - 1]).sub(st.prevL[n - 1]).divideScalar(rdt).applyQuaternion(_rq);
       st.raw = _v.length();
       st.vel.lerp(_v, ema(0.06, rdt));
-      st.speed = st.vel.length();
+      // Mounted Lance couched charge adds horseback gallop velocity so couching the lance strikes hard!
+      st.speed = st.vel.length() + (isLance && horseSpd > 3.5 ? horseSpd * 0.75 : 0);
+
       if (dt > 0) {
-        const m = inst.def.melee;
         // swing start / end
         if (st.armed && st.speed > 3) {
           st.armed = false; st.swingStart = now; st.swingHit = false; st.goldSwing = false;
-          ctx.events.emit('swing', { hand, itemId: inst.id, speed: st.speed, type: m.type });
+          ctx.events.emit('swing', { hand, itemId: isLance ? 'lance' : inst.id, speed: st.speed, type: isLance ? 'thrust' : m.type });
           haptic(hand, 'whiff');
         } else if (!st.armed && st.speed < 2) st.armed = true;
-        // hits
-        const rad = m.radius;
-        if (sweptHits(st, rad)) for (let k = 0; k < st.nh; k++) strike(hand, st, inst, st.hits[k], now);
-        // sparks on rock / walls (blades pass through the world, §5.1)
+
+        // hits (lance gets extra reach radius & mounted gallop charge multiplier)
+        const rad = isLance ? 0.11 : m.radius;
+        if (sweptHits(st, rad)) {
+          for (let k = 0; k < st.nh; k++) {
+            const h = st.hits[k];
+            if (isLance && horseSpd > 4.5) {
+              // Mounted Lance Charge Strike!
+              const last = st.lastHit.get(h.target);
+              if (last != null && now - last < m.cooldown) continue;
+              st.lastHit.set(h.target, now);
+              const mul = clamp(1.25 + horseSpd * 0.08, 1.35, 2.2);
+              const dmg = (m.base + 3 + temperOf(inst.id)) * mul * I.damageMul();
+              _hitDir.copy(st.curW[n - 1]).sub(st.curW[0]).normalize();
+              I.hitTarget(h.target, {
+                source: 'player', itemId: 'lance', type: 'thrust', damage: dmg, element: 'wind', stun: 1.1,
+                point: h.point, dir: _hitDir, speed: st.speed + horseSpd, hand, part: h.sphere.part || 'body',
+              });
+              st.swingHit = true; st.goldSwing = true;
+              input.haptic(hand, 0.58, 60);
+              I.fx('spark', h.point, { count: 18, color: 0x5ceeff, dir: _hitDir, speed: 5 });
+              I.fx('ring', h.point, { color: 0xffe394, size: 0.9 });
+            } else {
+              strike(hand, st, inst, h, now);
+            }
+          }
+        }
+
+        // sparks on rock / walls
         if (st.speed >= m.strongSpeed && now - st.sparkT > 0.25 && ctx.world?.raycastSolid) {
           _rayDir.copy(st.curW[n - 1]).sub(st.prevW[n - 1]);
           const len = _rayDir.length();
@@ -325,21 +399,68 @@ export function createMelee(ctx, I) {
             if (r && (r.kind === 'rock' || r.kind === 'structure' || r.kind === 'ground')) {
               st.sparkT = now;
               I.fx('spark', r.point, { count: 10, color: 0xfff1d6 });
-              input.haptic(hand, 0.6, 20);
+              input.haptic(hand, 0.35, 20);
             }
           }
         }
-        // wind blade: trigger held, ≥ 5 m/s, tailwind ≥ 50 (costs 30)
-        if (inst.def.use === 'gale' && st.speed >= 5 && now - st.galeT > 0.6 && input.pressed(hand === 'left' ? 'triggerL' : 'triggerR')) {
-          const v = ctx.game?.vitals;
-          if (v && !ctx.game.isStub && (v.stamina ?? 0) >= 50 && v.spendStamina?.(30) !== false) {
-            st.galeT = now;
-            _d.copy(st.vel).normalize();
-            I.proj.fireGale(st.curW[n - 1], _d, hand);
+
+        // ── Zelda-Style Full-HP Charge Attack (hold Trigger on Sword / Lance when HP is FULL!) ──
+        const trigKey = hand === 'left' ? 'triggerL' : 'triggerR';
+        const trigHeld = input.pressed(trigKey) && !ctx.ui?.menuOpen;
+        if (inst.id === 'sword' && isFullHp()) {
+          if (trigHeld) {
+            const prevReady = st.chargeReady;
+            st.chargeT = Math.min(CHARGE_TIME, st.chargeT + dt);
+            st.chargeReady = st.chargeT >= CHARGE_TIME;
+            st.chargeFxT -= dt;
+            if (st.chargeFxT <= 0) {
+              st.chargeFxT = st.chargeReady ? 0.14 : 0.12;
+              const k = st.chargeT / CHARGE_TIME;
+              I.fx('shard', st.curW[n - 1], { count: st.chargeReady ? 4 : 2, color: st.chargeReady ? 0xffe394 : 0x5ceeff, speed: 1.5 });
+              input.haptic(hand, 0.08 + k * 0.14, 14);
+            }
+            if (!prevReady && st.chargeReady) {
+              // Charge complete flash + tactile pop!
+              I.flash(st.curW[n - 1], { color: 0x7fe9ff, size: 1.6, life: 0.22 });
+              I.fx('ring', st.curW[n - 1], { color: 0xffe394, size: 0.45 });
+              input.haptic(hand, 0.40, 35);
+              ctx.events.emit('sword:chargeReady', { hand, pos: st.curW[n - 1].clone() });
+            }
+            // In VR, swinging strongly while fully charged also fires the Sword Beam immediately!
+            if (st.chargeReady && st.raw > 4.2 && now - st.galeT > 0.45) {
+              st.galeT = now;
+              st.chargeT = 0; st.chargeReady = false;
+              _beamDir.set(0, 0, -1).applyQuaternion(ctx.flags.xr ? inst.quat : ctx.camera.quaternion).normalize();
+              I.proj.fireSwordBeam(st.curW[n - 1], _beamDir, hand, isLance ? 13 : 11);
+              input.haptic(hand, 0.50, 50);
+            }
+          } else {
+            if (st.chargeReady && now - st.galeT > 0.35) {
+              // Trigger released while fully charged -> unleash Zelda Sword Beam!
+              st.galeT = now;
+              if (!ctx.flags.xr && ctx.camera) ctx.camera.getWorldDirection(_beamDir);
+              else _beamDir.set(0, 0, -1).applyQuaternion(inst.quat).normalize();
+              I.proj.fireSwordBeam(st.curW[n - 1], _beamDir, hand, isLance ? 13 : 11);
+              input.haptic(hand, 0.50, 50);
+            }
+            st.chargeT = 0;
+            st.chargeReady = false;
+          }
+        } else {
+          st.chargeT = 0;
+          st.chargeReady = false;
+          // Standard tailwind wind blade when HP is not full
+          if (inst.def.use === 'gale' && st.speed >= 5 && now - st.galeT > 0.6 && trigHeld) {
+            const v = ctx.game?.vitals;
+            if (v && !ctx.game.isStub && (v.stamina ?? 0) >= 50 && v.spendStamina?.(30) !== false) {
+              st.galeT = now;
+              _d.copy(st.vel).normalize();
+              I.proj.fireGale(st.curW[n - 1], _d, hand);
+            }
           }
         }
       }
-      updateTrail(st, inst, st.speed >= 2.5 && dt > 0, tier, now);
+      updateTrail(st, inst, (st.speed >= 2.5 || st.chargeReady) && dt > 0, st.chargeReady ? 2 : tier, now);
       for (let i = 0; i < n; i++) st.prevL[i].copy(st.curL[i]);
     }
   }
@@ -347,11 +468,18 @@ export function createMelee(ctx, I) {
   return {
     update,
     tipSpeed: (hand) => H[hand]?.speed || 0,
+    get chargeRatio() {
+      return Math.max(H.left.chargeT, H.right.chargeT) / CHARGE_TIME;
+    },
+    get chargeReady() {
+      return !!(H.left.chargeReady || H.right.chargeReady);
+    },
     /** blade capsule (world) of a hand for blocking projectiles: { a, b, radius, speed } or null */
     blade(hand) {
       const st = H[hand];
       if (!st.inst || !st.has) return null;
-      return { a: st.curW[0], b: st.curW[st.n - 1], radius: st.inst.def.melee.radius, speed: st.speed, inst: st.inst };
+      const reachRad = st.inst.state?.lanceMode ? 0.11 : st.inst.def.melee.radius;
+      return { a: st.curW[0], b: st.curW[st.n - 1], radius: reachRad, speed: st.speed, inst: st.inst };
     },
     drawCalls() { let n = 0; for (const h of HANDS) if (H[h].trail?.mesh.visible) n++; return n; },
     H,

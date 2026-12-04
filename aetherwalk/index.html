@@ -330,15 +330,32 @@
   #aw-back:hover { color: var(--gold); border-color: var(--gold); }
   body.desktop #aw-back { display: block; }
   body.aw-nohud #aw-back { display: none; }
+  #aw-lang-top {
+    position: fixed; right: 16px; top: 14px; z-index: 12;
+    font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.1em;
+    background: var(--panel); color: var(--aqua);
+    border: 1px solid var(--aqua-line); border-radius: 3px; padding: 6px 14px;
+    cursor: pointer; backdrop-filter: blur(8px);
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }
+  #aw-lang-top:hover { background: rgba(92, 238, 255, 0.16); color: var(--ink); border-color: var(--aqua); }
+  body:not(.landing) #aw-lang-top { display: none; }
+  .aw-tab-link {
+    display: inline-flex; align-items: center; text-decoration: none;
+    color: var(--gold-hi); border-color: var(--gold-line-hi);
+    background: rgba(232, 208, 142, 0.12);
+  }
+  .aw-tab-link:hover { border-color: var(--aqua); color: var(--aqua); background: rgba(92, 238, 255, 0.14); }
 </style>
 </head>
 <body>
 <div id="aw-stage"></div>
 <div id="aw-overlay"></div>
 <div id="aw-reticle"></div>
-<div id="aw-hint"><strong>クリックで旅をはじめる — CLICK TO PLAY</strong><br><small>W 歩く ・ Shift 走る ・ Space 跳ぶ/パラセール ・ E 話す/崖登り/回想 ・ Tab 装備BOX(時間停止)</small></div>
+<div id="aw-hint"><strong>クリックで旅をはじめる — CLICK TO PLAY</strong><br><small>W 歩く ・ Shift 走る ・ Space 跳ぶ/パラセール ・ E 話す/乗馬(長押し下馬)/木・崖登り ・ Tab 装備BOX</small></div>
 <div id="aw-resume">クリックで視点操作に戻る — CLICK TO RESUME</div>
 <button id="aw-back" type="button">← タイトル TITLE</button>
+<button id="aw-lang-top" type="button" aria-label="Switch language">🌐 日本語 / EN</button>
 
 <main id="aw-landing">
   <div class="aw-hero">
@@ -346,8 +363,9 @@
       <div class="aw-kicker">MEMORIES OF THE AZURE WIND</div>
       <h1>WINDWALKER</h1>
       <div class="aw-rule"><span></span><i></i><span></span></div>
-      <h2>蒼風の記憶</h2>
-      <p>砕けた天環の下、風が止まった島ユラ。<br>その場で踏み出す一歩が風を呼び、空を翔び、島の記憶を辿る。</p>
+      <h2 data-ja="蒼風の記憶" data-en="MEMORIES OF THE AZURE WIND">蒼風の記憶</h2>
+      <p data-ja="十年前、砕けた蒼天の環と黒い霧が島の風を止めた。<br>長い眠りから目覚めた騎士よ――四つの鐘を鳴らし、湖で待つ巫女アリアを救い出せ。"
+         data-en="Ten years ago, the shattered Sky-Ring stilled the winds of Yura Island.<br>Awakened from a decade of slumber—ring the four Bell Towers and save Aria at Mirror Lake.">十年前、砕けた蒼天の環と黒い霧が島の風を止めた。<br>長い眠りから目覚めた騎士よ――四つの鐘を鳴らし、湖で待つ巫女アリアを救い出せ。</p>
     </header>
 
     <div class="aw-deck">
@@ -355,63 +373,64 @@
         <div class="aw-choices" role="radiogroup" aria-label="はじめかた START">
           <label class="aw-choice" id="aw-choice-continue">
             <input type="radio" name="aw-start" value="continue" checked>
-            <span class="aw-choice-body"><b>つづきから</b><em>CONTINUE</em><small id="aw-save-summary"></small></span>
+            <span class="aw-choice-body"><b data-ja="つづきから" data-en="Continue">つづきから</b><em>CONTINUE</em><small id="aw-save-summary"></small></span>
           </label>
           <label class="aw-choice" id="aw-choice-new">
             <input type="radio" name="aw-start" value="new">
-            <span class="aw-choice-body"><b>はじめから</b><em>NEW GAME</em><small>記録を消して、目覚めの丘から旅立つ</small></span>
+            <span class="aw-choice-body"><b data-ja="はじめから" data-en="New Game">はじめから</b><em>NEW GAME</em><small data-ja="記録を消して、目覚めの丘から旅立つ" data-en="Erase save and awaken anew on Awakening Hill">記録を消して、目覚めの丘から旅立つ</small></span>
           </label>
         </div>
         <div id="aw-confirm" class="aw-confirm" role="alertdialog" aria-modal="true" aria-labelledby="aw-confirm-q" hidden>
-          <p id="aw-confirm-q">記録を消して、はじめから始めますか？</p>
+          <p id="aw-confirm-q" data-ja="記録を消して、はじめから始めますか？" data-en="Erase your saved progress and start a new journey?">記録を消して、はじめから始めますか？</p>
           <div class="aw-confirm-btns">
-            <button type="button" id="aw-confirm-yes">はい</button>
-            <button type="button" id="aw-confirm-no">いいえ</button>
+            <button type="button" id="aw-confirm-yes" data-ja="はい" data-en="Yes">はい</button>
+            <button type="button" id="aw-confirm-no" data-ja="いいえ" data-en="No">いいえ</button>
           </div>
         </div>
       </section>
       <div class="aw-note" id="aw-start-note" role="status"></div>
 
       <div class="aw-actions">
-        <button id="enter-vr" type="button" disabled>VR をはじめる<small>ENTER VR</small></button>
-        <button id="pc-preview" type="button">PC で旅立つ<small>PLAY ON PC</small></button>
+        <button id="enter-vr" type="button" disabled><span data-ja="VR をはじめる" data-en="Enter VR">VR をはじめる</span><small>ENTER VR</small></button>
+        <button id="pc-preview" type="button"><span data-ja="PC で旅立つ" data-en="Play on PC">PC で旅立つ</span><small>PLAY ON PC</small></button>
       </div>
       <div class="aw-progress"><div id="aw-progress-bar"></div></div>
       <div class="aw-note" id="aw-progress-label">読み込み中 loading…</div>
       <div class="aw-note" id="aw-vr-note"></div>
 
       <nav class="aw-tabs" aria-label="ガイドと設定">
-        <button class="aw-tab" type="button" data-drawer="controls" aria-expanded="false">遊び方<small>CONTROLS</small></button>
-        <button class="aw-tab" type="button" data-drawer="safety" aria-expanded="false">安全のために<small>SAFETY</small></button>
-        <button class="aw-tab" type="button" data-drawer="settings" aria-expanded="false">設定<small>SETTINGS</small></button>
+        <a class="aw-tab aw-tab-link" id="aw-story-link" href="story.html"><span data-ja="物語と世界観" data-en="Story &amp; World">物語と世界観</span><small>STORY</small></a>
+        <button class="aw-tab" type="button" data-drawer="controls" aria-expanded="false"><span data-ja="遊び方" data-en="Controls">遊び方</span><small>CONTROLS</small></button>
+        <button class="aw-tab" type="button" data-drawer="safety" aria-expanded="false"><span data-ja="安全のために" data-en="Safety">安全のために</span><small>SAFETY</small></button>
+        <button class="aw-tab" type="button" data-drawer="settings" aria-expanded="false"><span data-ja="設定" data-en="Settings">設定</span><small>SETTINGS</small></button>
       </nav>
 
       <section class="aw-drawer" id="aw-drawer-controls" hidden>
-        <h3>遊び方と操作<small>HOW TO PLAY</small></h3>
+        <h3><span data-ja="遊び方と操作" data-en="How to Play &amp; Controls">遊び方と操作</span><small>HOW TO PLAY</small></h3>
         <div class="aw-cols">
           <div>
             <ul>
-              <li><b>VR（Meta Quest）</b>：その場で足踏みで移動、速く踏むほど走る。</li>
-              <li><b>パラセール滑空</b>：空中で両腕を広げるか <b>A ボタン</b> で開く。上昇気流で高く舞い上がる。</li>
-              <li><b>フックショット＆ブーメラン</b>：装備ボックスから左右どちらの手にも装備可能。トリガーで発射・投擲。</li>
-              <li><b>乗馬＆自由な崖登り</b>：鞍のついた馬のそばで <b>X</b> で騎乗。急な崖はグリップで掴んで自由に登れる。</li>
-              <li><b>装備ボックス（時間停止）</b>：<b>Y ボタン</b> または左手首を見る。時間を止めて右手・左手の装備を選択。</li>
+              <li><b>VR（Meta Quest）</b>：その場で足踏みで移動。右肩後ろに剣、左肩後ろに盾を収納・抜刀。</li>
+              <li><b>レーザー装備BOX（時間停止）</b>：<b>Yボタン</b>で開き、両手のレーザービームで右手・左手を直感選択。</li>
+              <li><b>騎乗＆馬上ランス変形</b>：馬のそばで <b>X / A / グリップ</b> で簡単騎乗。剣が<b>蒼風のランス</b>に変形！降りるときは <b>X長押し</b> または <b>両グリップ長押し</b>。</li>
+              <li><b>満タンHPチャージ斬撃</b>：体力MAXで剣のトリガーを長押し→離すと<b>蒼風のソードビーム</b>発射！</li>
+              <li><b>フックショット＆木登り・崖登り</b>：木・建物・岩・崖へフックショットで飛び移り、木も崖も掴んで登れる。</li>
             </ul>
           </div>
           <div>
             <ul>
-              <li><b>PC 操作</b>：<kbd>W</kbd> 歩く <kbd>Shift</kbd> 走る <kbd>A</kbd><kbd>D</kbd> 旋回/騎乗・崖移動 <kbd>マウス</kbd> 見回す</li>
-              <li><kbd>Space</kbd> ジャンプ ／ <b>空中でパラセール</b> ／ 馬ジャンプ＆飛び降り滑空</li>
-              <li><kbd>E</kbd> 話す・<b>馬に乗る/降りる</b>・光の記憶・崖登り ／ <kbd>V</kbd> <b>口笛で馬を呼ぶ</b></li>
-              <li><kbd>Tab</kbd> / <kbd>I</kbd> <b>アイテムBOX（時間停止）</b>・右手/左手装備 <kbd>M</kbd> 地図 <kbd>J</kbd> 記憶</li>
-              <li><kbd>左クリック</kbd>/<kbd>右クリック</kbd> 武器・<b>フックショット・ブーメラン</b>・盾・弓 <kbd>F</kbd> 使う</li>
+              <li><b>PC Controls</b>: <kbd>W</kbd> Walk <kbd>Shift</kbd> Sprint <kbd>A</kbd><kbd>D</kbd> Turn / Steer <kbd>Mouse</kbd> Look</li>
+              <li><kbd>Space</kbd> Jump / <b>Paraglider</b> / Horse Vault · <kbd>V</kbd> Whistle for Horse</li>
+              <li><kbd>E</kbd> Talk / Mount Horse (<b>Hold E</b> to Dismount) / Memory Pillar / <b>Climb Trees &amp; Cliffs</b></li>
+              <li><kbd>Tab</kbd> / <kbd>I</kbd> <b>Time-Stop Item Box</b> · <kbd>M</kbd> Map · <kbd>J</kbd> Memories · Settings for <b>JA/EN &amp; Haptics</b></li>
+              <li><kbd>LMB</kbd> Attack (<b>Hold at Full HP</b> for Sword Beam) / Hookshot / Boomerang · <kbd>RMB</kbd> Shield / Bow</li>
             </ul>
           </div>
         </div>
       </section>
 
       <section class="aw-drawer" id="aw-drawer-safety" hidden>
-        <h3>安全のために<small>SAFETY</small></h3>
+        <h3><span data-ja="安全のために" data-en="Play Safely">安全のために</span><small>SAFETY</small></h3>
         <ul>
           <li>広さは <b>1.5 m × 1.5 m</b>。前後に歩く場面はなく、その場で足踏みして進みます。</li>
           <li>まわりを片づけ、腕を伸ばして一回りし、何にも当たらないことを確かめてください。</li>
@@ -421,7 +440,7 @@
       </section>
 
       <section class="aw-drawer" id="aw-drawer-settings" hidden>
-        <h3>設定<small>SETTINGS</small></h3>
+        <h3><span data-ja="設定" data-en="Settings">設定</span><small>SETTINGS</small></h3>
         <form id="aw-settings" onsubmit="return false"></form>
         <button class="aw-small-btn" id="aw-settings-reset" type="button">初期値に戻す RESET</button>
       </section>
@@ -449,6 +468,32 @@
       if (target) target.hidden = !on;
     }
   });
+
+  // Bilingual JA/EN toggle synced with localStorage & in-game settings
+  (function initLandingLang() {
+    const btn = document.getElementById('aw-lang-top');
+    const storyLink = document.getElementById('aw-story-link');
+    function readLang() {
+      try {
+        const q = new URLSearchParams(location.search).get('lang');
+        if (q === 'en' || q === 'ja') return q;
+        return localStorage.getItem('windwalker.lang') === 'en' ? 'en' : 'ja';
+      } catch { return 'ja'; }
+    }
+    function applyLang(lang) {
+      document.documentElement.lang = lang;
+      try { localStorage.setItem('windwalker.lang', lang); } catch {}
+      for (const el of document.querySelectorAll('[data-ja][data-en]')) {
+        el.innerHTML = lang === 'en' ? el.dataset.en : el.dataset.ja;
+      }
+      if (btn) btn.textContent = lang === 'en' ? '🌐 日本語へ' : '🌐 English';
+      if (storyLink) storyLink.href = 'story.html?lang=' + lang;
+      try { window.AW?.ctx?.settings?.set?.('lang', lang); } catch {}
+    }
+    let cur = readLang();
+    applyLang(cur);
+    if (btn) btn.addEventListener('click', () => { cur = cur === 'en' ? 'ja' : 'en'; applyLang(cur); });
+  })();
 </script>
 <script type="module" src="js/main.js"></script>
 </body>

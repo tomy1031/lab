@@ -1,9 +1,13 @@
 // js/core/settings.js — player settings (§10.12, OPUS-A). Saved as aetherwalk.settings.v1 unless ?fresh.
 // set() validates against the defaults' type / allowed values and emits 'settings:change' { key, value }.
 
+import { getSavedLang, setSavedLang } from './i18n.js';
+
 export const SETTINGS_KEY = 'aetherwalk.settings.v1';
 
 export const SETTING_DEFS = {
+  lang: { def: 'ja', options: ['ja', 'en'], label: '言語 / Language', en: 'LANGUAGE', names: { ja: '日本語', en: 'English' } },
+  haptics: { def: 0.65, min: 0, max: 1, step: 0.1, label: 'コントローラー振動', en: 'HAPTICS' },
   turnMode: { def: 'snap', options: ['snap', 'smooth'], label: '向きを変える', en: 'TURN' },
   snapAngle: { def: 30, options: [30, 45], label: 'スナップ角度', en: 'SNAP °' },
   smoothTurnSpeed: { def: 90, min: 30, max: 240, label: 'スムーズターン', en: 'SMOOTH °/s' },
@@ -29,7 +33,6 @@ export const SETTING_DEFS = {
   volSfx: { def: 1.0, min: 0, max: 1, step: 0.05, label: '効果音', en: 'SFX' },
   volMusic: { def: 0.7, min: 0, max: 1, step: 0.05, label: '音楽', en: 'MUSIC' },
   runBeat: { def: true, label: '走りの拍', en: 'RUN BEAT' },
-  haptics: { def: 1.0, min: 0, max: 1, step: 0.1, label: '振動', en: 'HAPTICS' },
   // v2 (DESIGN_V2 §5.3)
   jumpView: { def: 'full', options: ['full', 'soft'], label: 'ジャンプの視点', en: 'JUMP VIEW', names: { full: 'そのまま', soft: '控えめ' } },
   gestureJump: { def: false, label: '身ぶりジャンプ', en: 'GESTURE JUMP' },
@@ -42,6 +45,7 @@ export const SETTING_DEFS = {
 export function createSettings({ events = null, fresh = false } = {}) {
   const values = {};
   for (const k of Object.keys(SETTING_DEFS)) values[k] = SETTING_DEFS[k].def;
+  values.lang = getSavedLang();
   const overrides = {};            // session-only values (e.g. ?quality=)
 
   if (!fresh) {
@@ -51,6 +55,9 @@ export function createSettings({ events = null, fresh = false } = {}) {
         const saved = JSON.parse(raw);
         for (const k of Object.keys(saved || {})) if (k in SETTING_DEFS) { const v = coerce(k, saved[k]); if (v !== undefined) values[k] = v; }
       }
+      // URL ?lang= or title screen toggle takes precedence
+      const savedLang = getSavedLang();
+      if (savedLang) values.lang = savedLang;
     } catch { /* storage blocked */ }
   }
 
@@ -86,6 +93,7 @@ export function createSettings({ events = null, fresh = false } = {}) {
       delete overrides[key];
       if (values[key] === v) return true;
       values[key] = v;
+      if (key === 'lang') setSavedLang(v);
       persist();
       events?.emit('settings:change', { key, value: v });
       return true;

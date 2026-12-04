@@ -258,6 +258,7 @@ export async function createItems(ctx) {
     defs,
     handlesXButton: true,          // the X button rings the waybell here (ui checks this flag)
     models,                        // shared item geometries (holster marks reuse them)
+    melee,
     boomerang,
     hookshot,
     get radiance() { return I.radiance; },   // the enchanted sword's glow (tests / tuning)

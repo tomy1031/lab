@@ -6,13 +6,14 @@ import { createSfx } from './sfx.js';
 import { createStingers } from './stingers.js';
 import { createAmbience } from './ambience.js';
 import { createMusic } from './music.js';
+import { createVoices } from './voices.js';
 
 export async function createAudio(ctx) {
   const nosound = !!(ctx.flags && ctx.flags.nosound) || !!(ctx.params && ctx.params.has && ctx.params.has('nosound'));
   if (nosound) {
     return { nosound: true, muted: true, resume() {}, setMuted() {}, play() {}, update() {} };
   }
-  let ac = null, S = null, buses = null, pool = null, sfx = null, sting = null, amb = null, music = null, muted = false;
+  let ac = null, S = null, buses = null, pool = null, sfx = null, sting = null, amb = null, music = null, voices = null, muted = false;
   const _p = new THREE.Vector3(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion();
   let runFor = 0, runGrace = 0, beatN = 0, combat = false, combatOff = 0, combatT = 0, vistaT = 0, lastVista = null, stepN = 0;
 
@@ -42,10 +43,19 @@ export async function createAudio(ctx) {
     sting = createStingers(S, buses);
     amb = createAmbience(S, buses, ctx, sfx);
     music = createMusic(S, buses, ctx);
+    voices = createVoices(ac, buses, ctx);
     applyVolumes();
     return true;
   }
   const live = () => !!ac && ac.state === 'running';
+
+  /** Subtle, comfortable dual-hand or single-hand haptic pulse (automatically scaled by settings.haptics) */
+  function pulseBoth(intensity, ms) {
+    try {
+      ctx.input?.haptic?.('left', intensity, ms);
+      ctx.input?.haptic?.('right', intensity, ms);
+    } catch {}
+  }
 
   /** play(name, { pos, gain, pitch }) — names: any sfx key, or 'sting:<name>' */
   function play(name, opts = {}) {
@@ -64,6 +74,7 @@ export async function createAudio(ctx) {
     get context() { return ac; },
     get muted() { return muted; },
     get music() { return music; },
+    get voices() { return voices; },
     resume() {
       if (!init()) return;
       if (ac.state !== 'running') ac.resume().catch(() => {});
@@ -75,7 +86,6 @@ export async function createAudio(ctx) {
 
   function update(dt) {
     if (!live()) return;
-    // the listener is the head
     const cam = ctx.camera;
     if (cam) {
       cam.getWorldPosition(_p);
@@ -92,10 +102,8 @@ export async function createAudio(ctx) {
     try { amb.update(dt); } catch (e) { /* ignore */ }
     try { music && music.update(dt); } catch (e) { /* ignore */ }
     const pl = ctx.player;
-    // running ≥ 30 s → a quiet beat in step with you (settings.runBeat)
     if (pl && (pl.gait === 'jog' || pl.gait === 'sprint')) { runFor += dt; runGrace = 1.5; }
     else if ((runGrace -= dt) <= 0) runFor = 0;
-    // combat start / end stingers
     combatT -= dt;
     if (combatT <= 0) {
       combatT = 0.5;
@@ -104,7 +112,6 @@ export async function createAudio(ctx) {
       if (now && !combat) { combat = true; combatOff = 0; play('sting:combatStart', { gain: 0.8 }); }
       else if (!now && combat) { combatOff += 0.5; if (combatOff > 3) { combat = false; play('sting:combatEnd', { gain: 0.8 }); } }
       else combatOff = 0;
-      // standing at a vista
       vistaT -= 0.5;
       const vs = ctx.world && ctx.world.vistas;
       if (vs && pl && pl.pos && vistaT <= 0) {
@@ -116,8 +123,9 @@ export async function createAudio(ctx) {
     }
   }
 
-  // ── events → sounds ──
+  // ── events → sounds & balanced controller haptics ──
   const on = (n, f) => ctx.events && ctx.events.on(n, (p) => { if (live()) { try { f(p || {}); } catch (e) { /* ignore */ } } });
+  const onAny = (n, f) => ctx.events && ctx.events.on(n, (p) => { try { f(p || {}); } catch (e) { /* ignore */ } });
   on('settings:change', (p) => { if (/^vol/.test(p.key)) applyVolumes(); });
   ctx.events?.on?.('pause', () => { if (buses) applyVolumes(); music?.syncPause?.(); });
   ctx.events?.on?.('xr:start', () => A.resume());
@@ -138,20 +146,36 @@ export async function createAudio(ctx) {
     play('hit', { type, strong: (p.damage || 0) >= 7 || p.killed, pos: p.point });
   });
   on('block', (p) => play(p.itemId === 'deflect' ? 'deflect' : 'block', { parry: !!p.parry }));
+  onAny('block', (p) => { ctx.input?.haptic?.('left', p.parry ? 0.45 : 0.34, p.parry ? 42 : 30); });
   on('enemy:telegraph', (p) => play('telegraph', { type: p.type, duration: p.duration || 1, pos: p.pos, dur: (p.duration || 1) + 0.2 }));
   on('enemy:attack', (p) => { const e = findEnemy(p.id); play('attack', { pos: e ? e.center : undefined }); });
   on('player:damage', () => play('hurt'));
+  // Tactile incoming damage shock on both controllers (scales smoothly with damage, never harsh)
+  onAny('player:damage', (p) => {
+    const heavy = (p.amount || 1) >= 3;
+    pulseBoth(heavy ? 0.64 : 0.48, heavy ? 110 : 80);
+  });
   on('player:dodge', () => play('dodge'));
   on('player:death', () => play('death'));
+  onAny('player:death', () => pulseBoth(0.65, 160));
   on('player:respawn', () => play('respawn'));
   on('player:heal', (p) => { if ((p.amount || 0) >= 2) play('heal'); });
   on('enemy:death', (p) => play('enemyDeath', { pos: p.pos }));
+  onAny('enemy:death', () => pulseBoth(0.28, 36));
   on('explosion', (p) => play('explosion', { pos: p.pos, dur: 1.2 }));
+  onAny('explosion', (p) => {
+    const pl = ctx.player?.pos;
+    if (!p.pos || !pl) return;
+    const d = Math.hypot(p.pos.x - pl.x, p.pos.z - pl.z);
+    if (d < 16) pulseBoth(Math.max(0.14, 0.46 * (1 - d / 16)), 75);
+  });
   on('projectile:fire', (p) => {
     if (p.kind === 'arrow' && (p.by === 'player' || !p.by)) play('bowRelease');
     else if (p.kind === 'bolt') play('bolt', { pos: p.pos });
-    else if (p.kind === 'gale') play('fan');
+    else if (p.kind === 'gale') play(p.charged ? 'sting:seed' : 'fan', { gain: p.charged ? 0.85 : 1 });
   });
+  on('sword:chargeReady', () => play('bellSmall'));
+  on('weapon:morph', () => play('shard'));
   on('item:grab', (p) => { if (p.from === 'holster') play('holsterOut'); if (p.itemId === 'bow' && p.from === 'holster') play('bowDraw'); });
   on('item:release', (p) => { if (p.to === 'holster' || p.to === 'bag') play('holsterIn'); });
   on('item:consume', (p) => play(p.how === 'drink' || p.itemId === 'flask' ? 'drink' : 'eat'));
@@ -171,12 +195,15 @@ export async function createAudio(ctx) {
   on('fire:lit', (p) => play('fireLit', { pos: p.pos }));
   on('fire:catching', (p) => play('catching', { pos: p.pos }));
   on('item:extinguish', (p) => { if (p.itemId === 'torch') play('fizzle'); });
-  // the counter flow (DESIGN_V2 §4.2): the ambience dips for the perfect parry's slow moment
   const hums = new Map();
   const stopHum = (id) => { const f = hums.get(id); if (f) { f(); hums.delete(id); } };
   on('parry:perfect', () => {
     play('parryPerfect');
     try { const g = buses.amb.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.15, t, 0.03); g.setTargetAtTime(vol('volSfx', 1) * 0.75, t + 0.3, 0.15); } catch (e) { /* ignore */ }
+  });
+  onAny('parry:perfect', () => {
+    pulseBoth(0.50, 45);
+    setTimeout(() => pulseBoth(0.32, 30), 65);
   });
   on('enemy:break', (p) => {
     stopHum(p.id);
@@ -188,11 +215,17 @@ export async function createAudio(ctx) {
   on('guard:break', () => play('guardBreak'));
   on('enemy:cue', (p) => play('cue', { pos: p.pos }));
   on('dodge:just', () => play('justDodge'));
-  on('npc:talk', (p) => { if (p.line) play('voice', { pitch: p.pitch || 1, n: Math.max(2, Math.min(7, Math.round(p.line.length / 4))), pos: p.pos }); });
-  // a Nagi recoiling at a fire's edge: a short hiss and a crackle where it turned back
+  onAny('dodge:just', () => pulseBoth(0.26, 26));
+  // NPC talk: prefer Gemini Live voiceover when available, fallback to synth voice
+  on('npc:talk', (p) => {
+    if (p.voiceId && voices && voices.play(p.voiceId)) return;
+    if (p.line) play('voice', { pitch: p.pitch || 1, n: Math.max(2, Math.min(7, Math.round(p.line.length / 4))), pos: p.pos });
+  });
+  on('npc:end', () => { voices?.stop?.(); });
   on('enemy:recoil', (p) => { play('fizzle', { pos: p.pos }); play('crackle', { pos: p.pos }); });
   on('tower:lift', (p) => { if (ctx.game && ctx.game.towers && ctx.game.towers.onLift) play('lift', { ratio: p.ratio || 0 }); });
   on('tower:awake', () => { play('towerBell'); setTimeout(() => play('sting:bell'), 900); });
+  onAny('tower:awake', () => pulseBoth(0.36, 70));
   on('bell:ring', (p) => { if (!p.strong) play('bellSmall', { pos: p.pos }); else if (String(p.id).startsWith('seed')) play('bellSmall', { pos: p.pos }); else play('towerBell'); });
   on('shrine:start', () => play('sting:quest', { gain: 0.8 }));
   on('shrine:beat', () => play('tick'));
@@ -207,8 +240,13 @@ export async function createAudio(ctx) {
   on('quest:stage', (p) => { if (p.stage > 0) play('sting:quest'); });
   on('boss:defeated', () => play('sting:ending'));
   on('memory:start', () => play('sting:memoryStart', { gain: 0.9 }));
-  on('memory:beat', (p) => { if (p && p.i > 0) play('sting:memoryBeat', { gain: 0.55 }); });
-  on('memory:end', () => play('sting:memoryEnd', { gain: 0.75 }));
+  onAny('memory:start', () => pulseBoth(0.24, 48));
+  on('memory:beat', (p) => {
+    if (p && p.i > 0) play('sting:memoryBeat', { gain: 0.45 });
+    if (p && p.voiceId && voices && voices.play(p.voiceId)) return;
+    if (p && p.line) play('voice', { pitch: p.who === 'gando' ? 0.72 : p.who === 'towa' ? 1.35 : 1.18, n: 4, pos: p.pos });
+  });
+  on('memory:end', () => { voices?.stop?.(); play('sting:memoryEnd', { gain: 0.75 }); });
   on('ui:click', () => play('click'));
   on('ui:menu', () => play('click'));
 
@@ -218,5 +256,6 @@ export async function createAudio(ctx) {
     for (const e of L) if (e.id === id) return e;
     return null;
   }
+  A.voices = voices;
   return A;
 }

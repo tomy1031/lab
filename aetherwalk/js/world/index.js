@@ -122,6 +122,7 @@ export async function createWorld(ctx) {
   const fx = createFx(env);
   root.add(fx.group);
   world.fx = fx.api;
+  world.trees = flora.trees;
   env.fx = fx; env.flora = flora;
   for (const l of flora.lamps) fx.glows.add({ x: l[0], y: l[1], z: l[2], size: 1.5, color: 0xffc46a, mode: 1, intensity: 0.85, flicker: 0.12 });
   const life = createLife(env);
