@@ -44,7 +44,7 @@ const exists = (p) => fs.existsSync(p);
 // content hash of everything that ships
 const hash = crypto.createHash('sha1');
 const shipped = [...list(path.join(src, 'js')), ...list(path.join(src, 'fonts')), ...list(path.join(src, 'img')), ...list(path.join(src, 'models')), ...list(path.join(src, 'audio')),
-  path.join(src, 'index.html'), path.join(src, 'sw.js'), path.join(src, 'manifest.webmanifest')].filter(exists);
+  path.join(src, 'index.html'), path.join(src, 'story.html'), path.join(src, 'sw.js'), path.join(src, 'manifest.webmanifest')].filter(exists);
 for (const f of shipped) { hash.update(rel(src, f)); hash.update(fs.readFileSync(f)); }
 const build = forced || hash.digest('hex').slice(0, 12);
 
@@ -58,6 +58,7 @@ if (exists(path.join(src, 'img'))) fs.cpSync(path.join(src, 'img'), path.join(ou
 else warn('img/ folder missing (run tools/icons.py)');
 if (exists(path.join(src, 'models'))) fs.cpSync(path.join(src, 'models'), path.join(out, 'models'), { recursive: true });
 if (exists(path.join(src, 'audio'))) fs.cpSync(path.join(src, 'audio'), path.join(out, 'audio'), { recursive: true });
+if (exists(path.join(src, 'story.html'))) fs.copyFileSync(path.join(src, 'story.html'), path.join(out, 'story.html'));
 if (exists(path.join(src, 'manifest.webmanifest'))) fs.copyFileSync(path.join(src, 'manifest.webmanifest'), path.join(out, 'manifest.webmanifest'));
 
 // index.html → this build's folder. A page cached from before a deploy points at a folder that is gone,

@@ -1,11 +1,13 @@
 // js/ui/wrist.js — Breath of the Wild–inspired Time-Stopping Item Box & Adventure Menu (800×640).
-// Opening FREEZES world time (ctx.setPaused(true, 'menu')) so you can calmly pick Left Hand & Right Hand
-// equipment, eat food to heal, replay 3D Wind Memories, check the Island Map, or adjust settings — even mid-combat!
-// Works identically in VR (floating 3D panel ahead of the left wrist/view, direct finger touch) and PC (overlay click).
+// - Opening FREEZES world time (ctx.setPaused(true, 'menu')) for calm Left/Right hand & Back-Holster equipping.
+// - VR: Beat Saber–style dual glowing laser beams (Cyan Left / Gold Right) + glowing cursor dots, live button
+//   hover highlight + gentle haptic tick, trigger to click from a comfortable 1.05 m distance!
+// - Full JA / EN live switching right in the top bar and Settings page, plus Haptics intensity tuning with live test pulse.
 import * as THREE from 'three';
 import { makePanel, card, text, C, roundRect, wrap } from './text.js';
 import { drawIcon } from './icons.js';
 import { createMapPainter } from './map.js';
+import { isEn, t } from '../core/i18n.js';
 
 const PAGES = [
   { id: 'bag', name: 'アイテム', en: 'ITEM BOX' },
@@ -18,17 +20,23 @@ const PAGES = [
 const HIDDEN_PAGES = ['smith'];
 
 const BAG_FILTERS = [
-  { id: 'all', name: 'すべて' },
-  { id: 'gear', name: '武器・盾・弓' },
-  { id: 'tool', name: '翼・道具' },
-  { id: 'food', name: '食料・回復' },
+  { id: 'all', name: 'すべて', en: 'ALL' },
+  { id: 'gear', name: '武器・盾・弓', en: 'GEAR' },
+  { id: 'tool', name: '翼・道具', en: 'TOOLS' },
+  { id: 'food', name: '食料・回復', en: 'FOOD' },
 ];
 
-const SETTING_ORDER = ['turnMode', 'snapAngle', 'smoothTurnSpeed', 'vignette', 'moveDirection', 'stepSensitivity', 'strideScale', 'armAssist',
-  'armOnlyWalk', 'stickMove', 'seated', 'duckDepth', 'combatFreq', 'parryWindow', 'talkGesture', 'jumpView', 'climbAssist', 'edgeGuard', 'knockback', 'stickyGear', 'gripToggle', 'dominantHand', 'hudMode', 'quality',
-  'weightKg', 'volMaster', 'volSfx', 'volMusic', 'runBeat', 'haptics'];
-const STEP_OVERRIDE = { strideScale: 0.1, weightKg: 5, volMaster: 0.1, volSfx: 0.1, volMusic: 0.1, haptics: 0.25, smoothTurnSpeed: 30 };
+const SETTING_ORDER = [
+  'lang', 'haptics', 'volMaster', 'volMusic', 'volSfx',
+  'turnMode', 'snapAngle', 'smoothTurnSpeed', 'vignette', 'moveDirection', 'stepSensitivity',
+  'strideScale', 'armAssist', 'armOnlyWalk', 'stickMove', 'seated', 'duckDepth',
+  'combatFreq', 'parryWindow', 'talkGesture', 'jumpView', 'climbAssist', 'edgeGuard', 'knockback',
+  'stickyGear', 'gripToggle', 'dominantHand', 'hudMode', 'quality', 'weightKg', 'runBeat',
+];
+const STEP_OVERRIDE = { strideScale: 0.1, weightKg: 5, volMaster: 0.1, volSfx: 0.1, volMusic: 0.1, haptics: 0.1, smoothTurnSpeed: 30 };
 const FALLBACK_DEFS = {
+  lang: { options: ['ja', 'en'], label: '言語 / Language', en: 'LANGUAGE', names: { ja: '日本語', en: 'English' } },
+  haptics: { min: 0, max: 1, label: 'コントローラー振動', en: 'HAPTICS' },
   turnMode: { options: ['snap', 'smooth'], label: '向きを変える', en: 'TURN' }, snapAngle: { options: [30, 45], label: 'スナップ角度', en: 'SNAP' },
   smoothTurnSpeed: { min: 30, max: 240, label: 'スムーズターン', en: 'SMOOTH' }, vignette: { options: [1, 0, 2], label: 'ビネット', en: 'VIGNETTE', names: { 0: 'なし', 1: '弱', 2: '強' } },
   moveDirection: { options: ['head', 'hands'], label: '進む向き', en: 'DIRECTION' }, stepSensitivity: { options: ['mid', 'low', 'high'], label: '足踏みの感度', en: 'STEP SENS.' },
@@ -38,34 +46,93 @@ const FALLBACK_DEFS = {
   dominantHand: { options: ['right', 'left'], label: '利き手', en: 'HAND' }, hudMode: { options: ['float', 'wrist'], label: 'HUD', en: 'HUD' },
   quality: { options: ['auto', 'low', 'mid', 'high'], label: '画質', en: 'QUALITY' }, weightKg: { min: 25, max: 200, label: '体重 kg', en: 'WEIGHT' },
   volMaster: { min: 0, max: 1, label: '音量', en: 'VOLUME' }, volSfx: { min: 0, max: 1, label: '効果音', en: 'SFX' }, volMusic: { min: 0, max: 1, label: '音楽', en: 'MUSIC' },
-  runBeat: { label: '走りの拍', en: 'RUN BEAT' }, haptics: { min: 0, max: 1, label: '振動', en: 'HAPTICS' },
+  runBeat: { label: '走りの拍', en: 'RUN BEAT' },
   combatFreq: { options: ['low', 'normal', 'high'], label: '戦いの頻度', en: 'COMBAT', names: { low: '少なめ', normal: 'ふつう', high: '多め' } },
 };
-const VALUE_NAMES = { snap: 'スナップ', smooth: 'スムーズ', head: '頭', hands: '手', mid: '中', low: '低', high: '高', normal: 'ふつう', shallow: '浅い',
-  right: '右', left: '左', float: 'うく板', wrist: '腕輪', auto: '自動' };
+const VALUE_NAMES_JA = {
+  ja: '日本語', en: 'English', snap: 'スナップ', smooth: 'スムーズ', head: '頭', hands: '手', mid: '中', low: '低', high: '高', normal: 'ふつう', shallow: '浅い',
+  right: '右', left: '左', float: 'うく板', wrist: '腕輪', auto: '自動',
+};
+const VALUE_NAMES_EN = {
+  ja: '日本語', en: 'English', snap: 'Snap', smooth: 'Smooth', head: 'Head', hands: 'Hands', mid: 'Mid', low: 'Low', high: 'High', normal: 'Normal', shallow: 'Shallow',
+  right: 'Right', left: 'Left', float: 'Floating', wrist: 'Wrist', auto: 'Auto', 0: 'Off', 1: 'Soft', 2: 'Strong',
+};
+
+const HANDS = ['left', 'right'];
 
 export function createWrist(ctx, S, ui) {
-  const panel = makePanel(ctx, 800, 640, 0.44, { mipmaps: false, renderOrder: 70, depthTest: false });
+  // Generous 0.78 m panel at 1.05 m distance — super clear and effortless to target with Beat Saber lasers!
+  const panel = makePanel(ctx, 800, 640, 0.78, { mipmaps: false, renderOrder: 70, depthTest: false });
+  panel.mesh.name = 'ui:wrist-panel';
   ctx.scene.add(panel.mesh);
   panel.mesh.visible = false;
-  // hover dot for touching finger in VR
-  const dot = new THREE.Mesh(new THREE.RingGeometry(0.004, 0.008, 16), new THREE.MeshBasicMaterial({ color: 0x5ceeff, transparent: true, depthWrite: false, depthTest: false, fog: false }));
-  dot.renderOrder = 71; dot.visible = false;
-  panel.mesh.add(dot);
+
+  // ── Beat Saber–style Dual VR Laser Beams (Cyan Left / Gold Right) + Cursor Dots ──
+  const beamGeo = new THREE.CylinderGeometry(0.0022, 0.0038, 1, 6, 1, true);
+  beamGeo.translate(0, 0.5, 0);
+  beamGeo.rotateX(-Math.PI / 2); // extends along -Z from 0 to 1
+  const makeLaser = (color, name) => {
+    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false,
+    }));
+    beam.name = 'ui:laser-' + name;
+    beam.renderOrder = 72;
+    beam.frustumCulled = false;
+    beam.visible = false;
+    ctx.scene.add(beam);
+
+    const dot = new THREE.Mesh(
+      new THREE.RingGeometry(0.007, 0.015, 18),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide })
+    );
+    dot.name = 'ui:laser-dot-' + name;
+    dot.renderOrder = 73;
+    dot.visible = false;
+    panel.mesh.add(dot);
+
+    const core = new THREE.Mesh(
+      new THREE.CircleGeometry(0.0055, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, fog: false })
+    );
+    core.position.z = 0.001;
+    dot.add(core);
+    return { beam, dot };
+  };
+  const lasers = {
+    left: makeLaser(0x5ceeff, 'left'),
+    right: makeLaser(0xffd76a, 'right'),
+  };
+
   const map = createMapPainter(ctx);
 
   let page = 'bag', bagFilter = 'all', open = false, hits = [], dirty = true, redrawT = 0, sel = null, msg = '', msgT = 0;
-  let gestureT = 0, gestureOff = 0, byGesture = false, lastDepth = 1, pressCool = 0, settingsCol = 0;
-  const _tip = new THREE.Vector3(), _loc = new THREE.Vector3(), _h = new THREE.Vector3(), _n = new THREE.Vector3(), _d = new THREE.Vector3(), _t = new THREE.Vector3();
+  let gestureT = 0, gestureOff = 0, byGesture = false, pressCool = 0, settingsCol = 0;
+  let hoverIdx = -1;
+  const _h = new THREE.Vector3(), _n = new THREE.Vector3(), _d = new THREE.Vector3(), _t = new THREE.Vector3();
+  const _orig = new THREE.Vector3(), _dir = new THREE.Vector3(), _pNorm = new THREE.Vector3(), _pPos = new THREE.Vector3();
+  const _hitW = new THREE.Vector3(), _hitL = new THREE.Vector3(), _q = new THREE.Quaternion();
   const G = () => ctx.game;
+  const en = () => isEn(ctx);
+  const tr = (ja, enTxt) => t(ctx, ja, enTxt);
+
+  // Redraw immediately when language changes
+  ctx.events?.on?.('settings:change', (p) => { if (p && p.key === 'lang') dirty = true; });
+
+  function itemLabel(inv, id) {
+    const d = inv.def(id);
+    if (!d) return id;
+    return en() ? (d.en || d.name || id) : (d.name || d.en || id);
+  }
 
   // ── drawing helpers ──
   function btn(x, y, w, h, label, action, opts = {}) {
-    const fill = opts.fill || (opts.on ? 'rgba(92, 238, 255, 0.16)' : 'rgba(18, 24, 34, 0.82)');
-    const stroke = opts.stroke || (opts.on ? C.cyan : C.line);
-    card(panel.g, x, y, w, h, opts.r ?? 5, fill, stroke, !!opts.on || !!opts.corners);
-    if (label) text(panel.g, label, x + w / 2, y + h / 2 + (opts.sub ? -1 : 7), { size: opts.size || 20, weight: opts.weight || 700, align: 'center', color: opts.color || (opts.on ? C.white : C.ink), maxW: w - 14 });
-    if (opts.sub) text(panel.g, opts.sub, x + w / 2, y + h / 2 + 18, { size: 11, align: 'center', color: opts.on ? C.cyan : C.dim, weight: 600, maxW: w - 14 });
+    const idx = hits.length;
+    const isHover = idx === hoverIdx && !!action;
+    const fill = opts.fill || (isHover ? 'rgba(92, 238, 255, 0.24)' : opts.on ? 'rgba(92, 238, 255, 0.16)' : 'rgba(18, 24, 34, 0.82)');
+    const stroke = isHover ? '#ffffff' : (opts.stroke || (opts.on ? C.cyan : C.line));
+    card(panel.g, x, y, w, h, opts.r ?? 5, fill, stroke, !!opts.on || !!opts.corners || isHover);
+    if (label) text(panel.g, label, x + w / 2, y + h / 2 + (opts.sub ? -1 : 7), { size: opts.size || 20, weight: opts.weight || 700, align: 'center', color: opts.color || (opts.on || isHover ? C.white : C.ink), maxW: w - 14 });
+    if (opts.sub) text(panel.g, opts.sub, x + w / 2, y + h / 2 + 18, { size: 11, align: 'center', color: opts.on || isHover ? C.cyan : C.dim, weight: 600, maxW: w - 14 });
     if (action) hits.push({ x, y, w, h, action });
   }
 
@@ -73,25 +140,27 @@ export function createWrist(ctx, S, ui) {
     const g = panel.g, W = panel.w, H = panel.h;
     hits = [];
     g.clearRect(0, 0, W, H);
-    // Sleek BotW obsidian glass frame
     card(g, 2, 2, W - 4, H - 4, 8, 'rgba(9, 13, 20, 0.94)', 'rgba(232, 208, 142, 0.42)', true);
 
-    // Subtle top status strip: TIME FROZEN + Close button
+    // Top status strip: Title + Time Frozen + JA/EN toggle + Close
     g.fillStyle = 'rgba(232, 208, 142, 0.06)';
     g.fillRect(4, 4, W - 8, 30);
-    text(g, '◆ WINDWALKER  ·  蒼風の記憶', 18, 24, { size: 13, weight: 700, color: C.gold, serif: true });
-    text(g, '⏸ TIME FROZEN — 時間停止中', W / 2, 24, { size: 13, weight: 700, align: 'center', color: C.cyan });
-    btn(W - 96, 6, 84, 24, '✕ 閉じる', () => W.closeMenu(), { size: 13, r: 4, fill: 'rgba(239, 59, 74, 0.18)', stroke: 'rgba(239, 59, 74, 0.5)', color: '#ffb5bc' });
+    text(g, tr('◆ WINDWALKER · 蒼風の記憶', '◆ WINDWALKER · AZURE MEMORIES'), 18, 24, { size: 13, weight: 700, color: C.gold, serif: true });
+    text(g, tr('⏸ TIME FROZEN — 時間停止中', '⏸ TIME FROZEN'), W / 2 - 20, 24, { size: 13, weight: 700, align: 'center', color: C.cyan });
+    btn(W - 210, 6, 108, 24, en() ? '🌐 日本語' : '🌐 English', () => {
+      ctx.settings?.set?.('lang', en() ? 'ja' : 'en');
+      dirty = true;
+    }, { size: 12, r: 4, fill: 'rgba(92, 238, 255, 0.14)', stroke: C.cyan, color: C.white });
+    btn(W - 96, 6, 84, 24, tr('✕ 閉じる', '✕ Close'), () => WAPI.closeMenu(), { size: 13, r: 4, fill: 'rgba(239, 59, 74, 0.18)', stroke: 'rgba(239, 59, 74, 0.5)', color: '#ffb5bc' });
 
-    // Top navigation tabs (BotW clean hairline style)
+    // Top navigation tabs
     const tabY = 40, tabH = 48;
     const tw = (W - 28) / PAGES.length;
     PAGES.forEach((p, i) => {
       const on = p.id === page;
-      btn(14 + i * tw + 2, tabY, tw - 4, tabH, p.name, () => setPage(p.id), { on, sub: p.en, size: 17 });
+      btn(14 + i * tw + 2, tabY, tw - 4, tabH, en() ? p.en : p.name, () => setPage(p.id), { on, sub: en() ? p.name : p.en, size: en() ? 14 : 17 });
     });
 
-    // Horizontal gold divider
     g.fillStyle = C.lineDim;
     g.fillRect(14, 94, W - 28, 1.5);
 
@@ -115,14 +184,13 @@ export function createWrist(ctx, S, ui) {
   }
   function say(s) { msg = s; msgT = 2.4; dirty = true; }
 
-  // ── Equip helpers (Direct Left Hand & Right Hand equipping!) ──
+  // ── Equip helpers (Direct Left Hand & Right Hand + Back Holster equipping!) ──
   function equipToHand(itemId, hand) {
     const game = G(), inv = game && game.inventory, items = ctx.items;
     if (!inv || !items || items.isStub || !inv.has(itemId)) return;
     const d = inv.def(itemId);
     if (!d) return;
     if (d.stack > 1) {
-      // Consumable: take 1 into hand
       inv.remove(itemId, 1);
       if (items.held[hand]) items.stow(hand, null);
       items.createInHand(itemId, hand, 'bag', null);
@@ -130,18 +198,19 @@ export function createWrist(ctx, S, ui) {
       items.equip(itemId, hand);
       inv.markOut(itemId);
     }
-    const sideLabel = hand === 'left' ? '左手' : '右手';
-    say(`${d.name} を${sideLabel}に装備した`);
+    const nm = itemLabel(inv, itemId);
+    say(tr(`${nm} を${hand === 'left' ? '左手' : '右手'}に装備した`, `Equipped ${nm} to ${hand === 'left' ? 'Left' : 'Right'} Hand`));
     ctx.events.emit('inventory:change', { hand, itemId });
     dirty = true;
   }
 
   function unequipHand(hand) {
-    const items = ctx.items;
+    const items = ctx.items, inv = G()?.inventory;
     if (!items || items.isStub || !items.held?.[hand]) return;
     const id = items.held[hand].id;
     items.unequip?.(hand) || items.stow?.(hand, null);
-    say(`${hand === 'left' ? '左手' : '右手'}を外した (${name(id)})`);
+    const nm = inv ? itemLabel(inv, id) : id;
+    say(tr(`${hand === 'left' ? '左手' : '右手'}を外した (${nm})`, `Stowed ${nm} from ${hand === 'left' ? 'Left' : 'Right'} Hand`));
     ctx.events.emit('inventory:change', { hand, itemId: null });
     dirty = true;
   }
@@ -156,7 +225,7 @@ export function createWrist(ctx, S, ui) {
     if (rId) items.unequip?.('right');
     if (rId) equipToHand(rId, 'left');
     if (lId) equipToHand(lId, 'right');
-    say('左手と右手の装備を入れ替えた');
+    say(tr('左手と右手の装備を入れ替えた', 'Swapped Left & Right Hand gear'));
     dirty = true;
   }
 
@@ -167,50 +236,53 @@ export function createWrist(ctx, S, ui) {
     if (!d) return;
     if (itemId === 'flask') {
       game.eat('flask', 'drink');
-      say('息吹の水筒を飲んだ — HP +2');
+      say(tr('息吹の水筒を飲んだ — HP +2', 'Drank Breath Flask — HP +2'));
     } else if (d.food) {
       inv.remove(itemId, 1);
       game.eat(itemId, 'eat');
-      const hpTxt = d.food.hp === 'full' ? 'HP 全回復' : d.food.hp ? `HP +${d.food.hp}` : '';
-      const stTxt = d.food.stamina === 'full' ? '追い風 全回復' : d.food.stamina ? `追い風 +${d.food.stamina}` : '';
-      say(`${d.name} を食べた ${[hpTxt, stTxt].filter(Boolean).join(' · ')}`);
+      const hpTxt = d.food.hp === 'full' ? tr('HP 全回復', 'HP Full') : d.food.hp ? `HP +${d.food.hp}` : '';
+      const stTxt = d.food.stamina === 'full' ? tr('追い風 全回復', 'Stamina Full') : d.food.stamina ? `${tr('追い風', 'Stamina')} +${d.food.stamina}` : '';
+      say(`${itemLabel(inv, itemId)} — ${[hpTxt, stTxt].filter(Boolean).join(' · ')}`);
       if (!inv.has(itemId)) sel = null;
     }
     dirty = true;
   }
 
-  // ── PAGE 1: BotW Item Box (左手・右手 個別装備 + 即時回復) ──
+  // ── PAGE 1: BotW Item Box (Left/Right Hand + Back Shoulder Holsters) ──
   function drawBag(g, W, H) {
     const game = G(), inv = game && game.inventory, items = ctx.items;
     if (!inv) return;
     const heldL = items && items.held && items.held.left ? items.held.left.id : null;
     const heldR = items && items.held && items.held.right ? items.held.right.id : null;
+    const backL = inv.slots?.backL || null;
+    const backR = inv.slots?.backR || null;
 
     // 1. Equipped Left Hand / Right Hand Bar
-    const eqY = 104, eqH = 74;
-    const drawHandBox = (x, w, hand, id, label, accent) => {
+    const eqY = 102, eqH = 68;
+    const drawHandBox = (x, w, hand, id, label, accent, backSlot, backId) => {
       card(g, x, eqY, w, eqH, 6, 'rgba(18, 25, 36, 0.88)', id ? accent : C.lineDim, !!id);
-      text(g, label, x + 14, eqY + 21, { size: 12, weight: 700, color: accent });
+      text(g, label, x + 12, eqY + 18, { size: 11, weight: 700, color: accent });
+      if (backId) {
+        const bTag = backSlot === 'backL' ? tr('左後ろ', 'BACK-L') : tr('右後ろ', 'BACK-R');
+        text(g, `${bTag}: ${itemLabel(inv, backId)}`, x + w - 12, eqY + 18, { size: 11, align: 'right', color: C.dim, maxW: 190 });
+      }
       if (id) {
-        drawIcon(g, id, x + 42, eqY + 46, 42);
-        const d = inv.def(id);
-        text(g, d ? d.name : id, x + 76, eqY + 46, { size: 19, weight: 700, color: C.white, maxW: w - 154 });
-        text(g, (d && d.en) || '', x + 76, eqY + 64, { size: 11, color: C.dim, maxW: w - 154 });
-        btn(x + w - 74, eqY + 20, 62, 34, '外す', () => unequipHand(hand), { size: 14, r: 4, fill: 'rgba(255,255,255,0.06)', stroke: C.lineDim });
+        drawIcon(g, id, x + 38, eqY + 45, 38);
+        text(g, itemLabel(inv, id), x + 68, eqY + 47, { size: 18, weight: 700, color: C.white, maxW: w - 146 });
+        btn(x + w - 72, eqY + 26, 60, 32, tr('しまう', 'Stow'), () => unequipHand(hand), { size: 13, r: 4, fill: 'rgba(255,255,255,0.06)', stroke: C.lineDim });
       } else {
-        text(g, '素手  EMPTY', x + 20, eqY + 50, { size: 17, color: C.dim });
+        text(g, tr('素手  EMPTY', 'EMPTY'), x + 18, eqY + 48, { size: 16, color: C.dim });
       }
     };
-    drawHandBox(16, 336, 'left', heldL, '◀ 左手  LEFT HAND', C.cyan);
-    btn(360, eqY + 14, 80, 46, '⇄ 入替', () => swapHands(), { sub: 'SWAP', size: 15, r: 6 });
-    drawHandBox(448, 336, 'right', heldR, '▶ 右手  RIGHT HAND', C.goldBright);
+    drawHandBox(16, 336, 'left', heldL, tr('◀ 左手', '◀ LEFT HAND'), C.cyan, 'backL', backL);
+    btn(360, eqY + 11, 80, 46, tr('⇄ 入替', '⇄ Swap'), () => swapHands(), { sub: 'SWAP', size: 14, r: 6 });
+    drawHandBox(448, 336, 'right', heldR, tr('▶ 右手', '▶ RIGHT HAND'), C.goldBright, 'backR', backR);
 
     // 2. Category Filter Tabs + Currencies
-    const fltY = 188;
+    const fltY = 178;
     BAG_FILTERS.forEach((f, i) => {
-      btn(16 + i * 116, fltY, 110, 30, f.name, () => { bagFilter = f.id; dirty = true; }, { on: bagFilter === f.id, size: 14, r: 4 });
+      btn(16 + i * 116, fltY, 110, 30, en() ? f.en : f.name, () => { bagFilter = f.id; dirty = true; }, { on: bagFilter === f.id, size: 13, r: 4 });
     });
-    // Key collectibles summary on the right
     drawIcon(g, 'shard', 520, fltY + 15, 22);
     text(g, `${inv.count('shard')}`, 536, fltY + 21, { size: 16, weight: 700, color: C.goldBright });
     drawIcon(g, 'aetherseed', 610, fltY + 15, 22);
@@ -220,7 +292,7 @@ export function createWrist(ctx, S, ui) {
 
     // 3. BotW Item Box Grid (6 cols × 3 rows)
     const rawList = inv.list().filter((e) => e.id !== 'aetherseed' && e.id !== 'pearl' && e.id !== 'shard');
-    const orderRank = { sword: 1, shield: 2, bow: 3, glider: 4, spear: 5, torch: 6, windfan: 7, flask: 8, bomb: 9, arrow: 10, waybell: 11 };
+    const orderRank = { sword: 1, shield: 2, bow: 3, glider: 4, hookshot: 5, boomerang: 6, spear: 7, torch: 8, windfan: 9, flask: 10, bomb: 11, arrow: 12, waybell: 13 };
     rawList.sort((a, b) => (orderRank[a.id] || 50) - (orderRank[b.id] || 50));
 
     const filtered = rawList.filter((e) => {
@@ -235,19 +307,23 @@ export function createWrist(ctx, S, ui) {
 
     if (!sel && filtered.length) sel = filtered[0].id;
     const cols = 6, cw = 123, ch = 88, gap = 6;
-    const gx0 = 16, gy0 = 228;
+    const gx0 = 16, gy0 = 218;
     filtered.slice(0, 18).forEach((e, i) => {
       const x = gx0 + (i % cols) * (cw + gap);
       const y = gy0 + Math.floor(i / cols) * (ch + gap);
       const on = sel === e.id;
+      const hitIndex = hits.length;
+      const isHover = hitIndex === hoverIdx;
       const isL = heldL === e.id, isR = heldR === e.id;
-      card(g, x, y, cw, ch, 6, on ? 'rgba(92, 238, 255, 0.14)' : 'rgba(15, 20, 30, 0.78)', on ? C.cyan : (isL || isR ? C.gold : 'rgba(232,208,142,0.18)'), on);
+      card(g, x, y, cw, ch, 6,
+        isHover ? 'rgba(92, 238, 255, 0.24)' : on ? 'rgba(92, 238, 255, 0.14)' : 'rgba(15, 20, 30, 0.78)',
+        isHover ? '#ffffff' : on ? C.cyan : (isL || isR ? C.gold : 'rgba(232,208,142,0.18)'),
+        on || isHover);
       drawIcon(g, e.id, x + cw / 2, y + 36, 48);
       const d = inv.def(e.id);
       if (d && d.stack > 1) {
         text(g, `×${e.count}`, x + cw - 8, y + 22, { size: 16, weight: 800, align: 'right', color: C.white });
       }
-      // Crisp L / R equipped badges
       if (isL) {
         roundRect(g, x + 6, y + 6, 22, 20, 3); g.fillStyle = C.cyan; g.fill();
         text(g, 'L', x + 17, y + 21, { size: 13, weight: 800, align: 'center', color: '#080b11', shadow: false });
@@ -256,85 +332,89 @@ export function createWrist(ctx, S, ui) {
         roundRect(g, x + (isL ? 30 : 6), y + 6, 22, 20, 3); g.fillStyle = C.goldBright; g.fill();
         text(g, 'R', x + (isL ? 41 : 17), y + 21, { size: 13, weight: 800, align: 'center', color: '#080b11', shadow: false });
       }
-      text(g, d ? d.name : e.id, x + cw / 2, y + ch - 10, { size: 13, weight: 600, align: 'center', color: on ? C.white : C.ink, maxW: cw - 10 });
+      text(g, itemLabel(inv, e.id), x + cw / 2, y + ch - 10, { size: 12.5, weight: 600, align: 'center', color: on || isHover ? C.white : C.ink, maxW: cw - 10 });
       hits.push({ x, y, w: cw, h: ch, action: () => { sel = e.id; dirty = true; } });
     });
 
     // 4. Bottom Detail & Direct Hand Equip Bar
-    const footY = 514;
-    card(g, 16, footY, W - 32, 112, 6, 'rgba(14, 19, 28, 0.92)', C.line);
+    const footY = 508;
+    card(g, 16, footY, W - 32, 118, 6, 'rgba(14, 19, 28, 0.92)', C.line);
     if (sel && inv.has(sel)) {
       const d = inv.def(sel);
-      drawIcon(g, sel, 56, footY + 56, 56);
-      text(g, `${d ? d.name : sel}`, 98, footY + 34, { size: 22, weight: 700, color: C.goldBright, maxW: 320 });
-      text(g, `${(d && d.en) || ''}`, 98, footY + 54, { size: 12, color: C.dim, maxW: 320 });
-      const lines = wrap(g, (d && d.desc) || '', 315, 14, 500);
-      text(g, lines[0] || '', 98, footY + 78, { size: 14, color: C.ink, weight: 500 });
-      if (lines[1]) text(g, lines[1], 98, footY + 97, { size: 14, color: C.ink, weight: 500 });
+      drawIcon(g, sel, 56, footY + 58, 54);
+      text(g, itemLabel(inv, sel), 98, footY + 28, { size: 20, weight: 700, color: C.goldBright, maxW: 315 });
+      text(g, en() ? (d?.name || '') : (d?.en || ''), 98, footY + 46, { size: 11.5, color: C.dim, maxW: 315 });
+      const desc = en() ? (d?.descEn || d?.en || d?.desc || '') : (d?.desc || '');
+      const lines = wrap(g, desc, 318, 12.5, 500);
+      text(g, lines[0] || '', 98, footY + 67, { size: 12.5, color: C.ink, weight: 500 });
+      if (lines[1]) text(g, lines[1], 98, footY + 84, { size: 12.5, color: C.ink, weight: 500 });
+      if (lines[2]) text(g, lines[2], 98, footY + 101, { size: 12.5, color: C.ink, weight: 500 });
 
-      // Action buttons on right side
       const bx = 424;
       if (sel === 'waybell') {
-        btn(bx, footY + 24, 344, 62, '🔔 道しるべの鈴を鳴らす', () => { ui.closeMenu(); ui.guide(); }, { sub: 'SEND LIGHT RIBBON TO OBJECTIVE', size: 19, on: true });
+        btn(bx, footY + 26, 344, 62, tr('🔔 道しるべの鈴を鳴らす', '🔔 Ring Waybell Guide'), () => { ui.closeMenu(); ui.guide(); }, { sub: 'SEND LIGHT RIBBON TO OBJECTIVE', size: 18, on: true });
       } else {
         const isFood = !!(d && (d.cat === 'food' || sel === 'flask'));
         if (isFood) {
-          btn(bx, footY + 12, 344, 44, sel === 'flask' ? '💧 いま飲む（HP +2）' : '🍎 いま食べる（即回復）', () => consumeFromBox(sel), {
-            size: 17, fill: 'rgba(56, 230, 154, 0.2)', stroke: C.green, color: '#c8ffe6',
+          btn(bx, footY + 12, 344, 44, sel === 'flask' ? tr('💧 いま飲む（HP +2）', '💧 Drink Now (HP +2)') : tr('🍎 いま食べる（即回復）', '🍎 Eat Now (Heal)'), () => consumeFromBox(sel), {
+            size: 16, fill: 'rgba(56, 230, 154, 0.2)', stroke: C.green, color: '#c8ffe6',
           });
-          btn(bx, footY + 62, 168, 38, '◀ 左手に持つ', () => equipToHand(sel, 'left'), { size: 15, stroke: C.cyan });
-          btn(bx + 176, footY + 62, 168, 38, '▶ 右手に持つ', () => equipToHand(sel, 'right'), { size: 15, stroke: C.goldBright });
+          btn(bx, footY + 64, 168, 40, tr('◀ 左手に持つ', '◀ Left Hand'), () => equipToHand(sel, 'left'), { size: 14, stroke: C.cyan });
+          btn(bx + 176, footY + 64, 168, 40, tr('▶ 右手に持つ', '▶ Right Hand'), () => equipToHand(sel, 'right'), { size: 14, stroke: C.goldBright });
         } else {
-          btn(bx, footY + 18, 168, 74, '◀ 左手に装備', () => equipToHand(sel, 'left'), {
-            sub: heldL === sel ? 'EQUIPPED (L)' : 'EQUIP LEFT HAND', size: 18,
+          btn(bx, footY + 18, 168, 78, tr('◀ 左手に装備', '◀ Equip Left'), () => equipToHand(sel, 'left'), {
+            sub: heldL === sel ? 'EQUIPPED (L)' : 'LEFT HAND', size: 17,
             fill: heldL === sel ? 'rgba(92, 238, 255, 0.24)' : 'rgba(92, 238, 255, 0.12)', stroke: C.cyan, color: C.white, corners: true,
           });
-          btn(bx + 176, footY + 18, 168, 74, '▶ 右手に装備', () => equipToHand(sel, 'right'), {
-            sub: heldR === sel ? 'EQUIPPED (R)' : 'EQUIP RIGHT HAND', size: 18,
+          btn(bx + 176, footY + 18, 168, 78, tr('▶ 右手に装備', '▶ Equip Right'), () => equipToHand(sel, 'right'), {
+            sub: heldR === sel ? 'EQUIPPED (R)' : 'RIGHT HAND', size: 17,
             fill: heldR === sel ? 'rgba(255, 227, 148, 0.26)' : 'rgba(232, 208, 142, 0.14)', stroke: C.goldBright, color: C.white, corners: true,
           });
         }
       }
     } else {
-      text(g, 'アイテムを選んで「左手」または「右手」に装備してください', W / 2, footY + 62, { size: 17, align: 'center', color: C.dim });
+      text(g, tr('レーザーでアイテムを選び、トリガーで左手・右手に装備できます', 'Aim your laser at any item and pull Trigger to equip Left or Right Hand'), W / 2, footY + 64, { size: 15, align: 'center', color: C.dim });
     }
   }
 
-  // ── PAGE 2: Story & 6 Immersive 3D Wind Memories (蒼風の記憶) ──
+  // ── PAGE 2: Story & 6 Immersive 3D Wind Memories ──
   function drawStory(g, W, H) {
     const game = G(), Q = game && game.quest, M = game && game.memories;
     const rung = Q ? Object.values(Q.towers).filter(Boolean).length : 0;
     const foundN = M ? M.foundCount() : 0;
 
-    // Main Story Progress Card
     card(g, 16, 106, W - 32, 86, 6, 'rgba(15, 21, 32, 0.86)', C.line, true);
-    text(g, '物語  ·  蒼風の記憶（MEMORIES OF THE AZURE WIND）', 32, 132, { size: 14, weight: 700, color: C.gold, serif: true });
-    text(g, (Q && Q.objective && Q.objective.text) ? `現在の目標：${Q.objective.text}` : '四つの鐘塔と六つの記憶を巡り、凪の心臓を鎮めよう', 32, 162, { size: 20, weight: 700, color: C.white, maxW: 520 });
-    text(g, `鐘塔  ${rung} / 4`, W - 180, 142, { size: 17, weight: 700, color: C.goldBright });
-    text(g, `記憶  ${foundN} / 6`, W - 180, 170, { size: 17, weight: 700, color: C.cyan });
+    text(g, tr('物語 · 蒼風の記憶（十年前、空の環が砕けた夜からの約束）', 'STORY · MEMORIES OF THE AZURE WIND (THE 10-YEAR PROMISE)'), 32, 132, { size: 13.5, weight: 700, color: C.gold, serif: true });
+    const objTxt = (Q && Q.objective && Q.objective.text) ? Q.objective.text : tr('四つの鐘塔を鳴らし、湖のアリアを救い出そう', 'Ring the 4 Bell Towers and save Aria at Mirror Lake');
+    text(g, `${tr('現在の目標', 'OBJECTIVE')}: ${objTxt}`, 32, 162, { size: 18, weight: 700, color: C.white, maxW: 520 });
+    text(g, `${tr('鐘塔', 'TOWERS')}  ${rung} / 4`, W - 180, 142, { size: 17, weight: 700, color: C.goldBright });
+    text(g, `${tr('記憶', 'MEMORIES')}  ${foundN} / 6`, W - 180, 170, { size: 17, weight: 700, color: C.cyan });
 
-    text(g, '島に散った六つの記憶 — 光の柱に触れると、その場で過去の回想が立体再現されます', 20, 218, { size: 14, color: C.dim });
+    text(g, tr('島に散った六つの記憶 — 青い光の柱に触れると、十年前の出来事がその場で立体再現されます', 'Six lost memories — touch glowing blue pillars to relive the events of 10 years ago in 3D'), 20, 216, { size: 13.5, color: C.dim });
 
-    // 2 cols × 3 rows Memory Cards
     const list = (M && M.list) || [];
     const cw = 378, ch = 122, gap = 12;
     list.forEach((m, i) => {
       const col = i % 2, row = Math.floor(i / 2);
-      const x = 16 + col * (cw + gap), y = 230 + row * (ch + gap);
+      const x = 16 + col * (cw + gap), y = 228 + row * (ch + gap);
       const found = M.isFound(m.id);
       card(g, x, y, cw, ch, 6, found ? 'rgba(18, 30, 44, 0.9)' : 'rgba(14, 18, 26, 0.72)', found ? C.cyan : C.lineDim, found);
-      text(g, `記憶 ${m.num}`, x + 16, y + 26, { size: 13, weight: 700, color: found ? C.cyan : C.dim });
-      text(g, found ? `「${m.title}」` : '「？？？ — 未発見の記憶」', x + 76, y + 28, { size: 18, weight: 700, color: found ? C.white : C.dim, maxW: 280, serif: true });
-      text(g, found ? `${m.place}  ·  ${m.en}` : `手がかり：${m.place}`, x + 16, y + 54, { size: 13, color: found ? C.gold : C.dim, maxW: cw - 32 });
-      const descLines = wrap(g, found ? m.beats[0].line : m.clue, cw - 32, 13, 500);
-      text(g, descLines[0] || '', x + 16, y + 78, { size: 13, color: C.ink, weight: 500 });
+      text(g, `${tr('記憶', 'MEM')} ${m.num}`, x + 16, y + 26, { size: 13, weight: 700, color: found ? C.cyan : C.dim });
+      const titleStr = en() ? m.en : m.title;
+      text(g, found ? `「${titleStr}」` : tr('「？？？ — 未発見の記憶」', '??? — Undiscovered Memory'), x + 76, y + 28, { size: 16.5, weight: 700, color: found ? C.white : C.dim, maxW: 286, serif: true });
+      const placeStr = en() ? (m.placeEn || m.place) : m.place;
+      text(g, found ? placeStr : `${tr('手がかり', 'Clue')}: ${placeStr}`, x + 16, y + 54, { size: 12.5, color: found ? C.gold : C.dim, maxW: cw - 32 });
+      const b0 = m.beats[0];
+      const lineStr = found ? (en() ? (b0.lineEn || b0.line) : b0.line) : (en() ? (m.clueEn || m.clue) : m.clue);
+      const descLines = wrap(g, lineStr, cw - 32, 12.5, 500);
+      text(g, descLines[0] || '', x + 16, y + 76, { size: 12.5, color: C.ink, weight: 500 });
       if (found) {
-        btn(x + cw - 154, y + ch - 38, 140, 28, '▶ 回想を追体験', () => {
+        btn(x + cw - 154, y + ch - 38, 140, 28, tr('▶ 回想を追体験', '▶ Replay Memory'), () => {
           ui.closeMenu();
           M.play(m.id, { replay: true });
-        }, { size: 13, on: true, r: 4 });
+        }, { size: 12.5, on: true, r: 4 });
       } else {
-        text(g, '未解放 · 現地で光の柱に触れる', x + 16, y + ch - 14, { size: 12, color: C.dim });
+        text(g, tr('未解放 · 現地で青い光の柱に触れる', 'Locked · Touch the glowing pillar there'), x + 16, y + ch - 14, { size: 11.5, color: C.dim });
       }
     });
   }
@@ -343,8 +423,8 @@ export function createWrist(ctx, S, ui) {
   function drawMap(g, W, H) {
     map.draw(g, 150, 106, 490, S);
     const o = G() && G().quest && G().quest.objective;
-    text(g, o && o.text ? `★ ${o.text}` : '★ 目的地なし', 24, 622, { size: 17, color: C.goldBright, maxW: 440 });
-    text(g, '⌂ 村・集落   ◆ 記憶   ▲ 鐘塔   ● 祠', W - 24, 622, { size: 15, color: C.dim, align: 'right' });
+    text(g, o && o.text ? `★ ${o.text}` : tr('★ 目的地なし', '★ No Objective'), 24, 622, { size: 17, color: C.goldBright, maxW: 440 });
+    text(g, tr('⌂ 村・集落   ◆ 記憶   ▲ 鐘塔   ● 祠', '⌂ Towns   ◆ Memories   ▲ Towers   ● Shrines'), W - 24, 622, { size: 14, color: C.dim, align: 'right' });
   }
 
   // ── PAGE 4: Stats / Adventure Log ──
@@ -352,22 +432,21 @@ export function createWrist(ctx, S, ui) {
     const game = G(), st = game && game.stats;
     if (!st) return;
     const d = st.today ? st.today() : { steps: 0, kcal: 0, activeSec: 0, distance: 0 };
-    text(g, '今日の旅の記録  TODAY', 26, 126, { size: 16, color: C.gold });
+    text(g, tr('今日の旅の記録  TODAY', 'TODAY\'S ADVENTURE LOG'), 26, 126, { size: 16, color: C.gold });
     const big = (x, y, v, unit, label) => {
       text(g, v, x, y, { size: 42, weight: 800, color: C.white });
       text(g, unit, x + g.measureText(v).width + 8, y, { size: 18, color: C.gold });
-      text(g, label, x, y + 24, { size: 14, color: C.dim, weight: 500 });
+      text(g, label, x, y + 24, { size: 13.5, color: C.dim, weight: 500 });
     };
-    big(30, 180, d.steps.toLocaleString(), '歩', '歩数 STEPS');
-    big(230, 180, (d.distance || 0).toFixed(2), 'km', '旅した距離 DISTANCE');
-    big(430, 180, Math.round(d.kcal).toString(), 'kcal', '消費目安 ESTIMATE');
-    big(630, 180, Math.floor(d.activeSec / 60).toString(), '分', 'アクティブ ACTIVE');
+    big(30, 180, d.steps.toLocaleString(), tr('歩', 'st'), tr('歩数 STEPS', 'STEPS'));
+    big(230, 180, (d.distance || 0).toFixed(2), 'km', tr('旅した距離', 'DISTANCE'));
+    big(430, 180, Math.round(d.kcal).toString(), 'kcal', tr('消費目安', 'CALORIES'));
+    big(630, 180, Math.floor(d.activeSec / 60).toString(), tr('分', 'm'), tr('アクティブ', 'ACTIVE'));
 
-    text(g, `最高ケイデンス ${st.session.bestCadence || 0} spm`, 30, 244, { size: 17, color: C.cyan });
-    text(g, `現在の運動強度 ${st.met.toFixed(1)} MET`, 320, 244, { size: 17, color: C.cyan });
+    text(g, `${tr('最高ケイデンス', 'Peak Cadence')} ${st.session.bestCadence || 0} spm`, 30, 244, { size: 17, color: C.cyan });
+    text(g, `${tr('現在の運動強度', 'Intensity')} ${st.met.toFixed(1)} MET`, 320, 244, { size: 17, color: C.cyan });
 
-    // Last 7 days bar chart
-    text(g, '7 日間の歩数  LAST 7 DAYS', 26, 294, { size: 15, color: C.dim });
+    text(g, tr('7 日間の歩数  LAST 7 DAYS', 'LAST 7 DAYS STEPS'), 26, 294, { size: 15, color: C.dim });
     const days = [];
     const now = new Date();
     for (let i = 6; i >= 0; i--) {
@@ -385,26 +464,32 @@ export function createWrist(ctx, S, ui) {
       if (x.v) text(g, x.v >= 1000 ? `${(x.v / 1000).toFixed(1)}k` : `${x.v}`, bx + 28, 458 - bh, { size: 14, align: 'center', color: C.ink });
     });
 
-    text(g, `累計 ${st.steps.toLocaleString()} 歩 · ${st.distance.toFixed(1)} km · ${Math.round(st.kcal)} kcal · ${Object.keys(st.days).length} 日`, 26, 536, { size: 17, color: C.ink, maxW: W - 52 });
-    btn(26, 558, 240, 56, '今日はここまで', () => { ui.startCooldown(); }, { sub: 'COOL DOWN', size: 18 });
+    text(g, `${tr('累計', 'Total')} ${st.steps.toLocaleString()} ${tr('歩', 'steps')} · ${st.distance.toFixed(1)} km · ${Math.round(st.kcal)} kcal · ${Object.keys(st.days).length} ${tr('日', 'days')}`, 26, 536, { size: 16, color: C.ink, maxW: W - 52 });
+    btn(26, 558, 240, 56, tr('今日はここまで', 'Finish & Cooldown'), () => { ui.startCooldown(); }, { sub: 'COOL DOWN', size: 17 });
     const app = ctx.app;
     if (app && typeof app.toTitle === 'function') {
-      btn(W - 266, 558, 240, 56, 'タイトルへ戻る', () => {
+      btn(W - 266, 558, 240, 56, tr('タイトルへ戻る', 'Back to Title'), () => {
         try { game.save && game.save(); } catch (e) { /* ignore */ }
         ui.closeMenu();
         try { const r = app.toTitle(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ignore */ }
-      }, { sub: 'BACK TO TITLE', size: 18 });
+      }, { sub: 'BACK TO TITLE', size: 17 });
     }
   }
 
-  // ── PAGE 5: Settings ──
+  // ── PAGE 5: Settings (Language & Haptics Intensity right at the top!) ──
   function settingDefs() { return (ctx.settings && ctx.settings.defs) || FALLBACK_DEFS; }
   function fmt(key, v, d) {
-    if (typeof v === 'boolean') return v ? 'オン' : 'オフ';
-    if (d && d.names && d.names[v] != null) return d.names[v];
-    if (VALUE_NAMES[v] != null) return VALUE_NAMES[v];
+    if (typeof v === 'boolean') return en() ? (v ? 'ON' : 'OFF') : (v ? 'オン' : 'オフ');
+    const vn = en() ? VALUE_NAMES_EN : VALUE_NAMES_JA;
+    if (!en() && d && d.names && d.names[v] != null) return d.names[v];
+    if (vn[v] != null) return vn[v];
     if (typeof v === 'number') {
-      if (key.startsWith('vol') || key === 'haptics') return `${Math.round(v * 100)}%`;
+      if (key === 'haptics') {
+        const pct = Math.round(v * 100);
+        if (pct === 0) return tr('オフ (0%)', 'OFF (0%)');
+        return `${pct}%`;
+      }
+      if (key.startsWith('vol')) return `${Math.round(v * 100)}%`;
       if (key === 'strideScale') return `×${v.toFixed(2)}`;
       return `${Math.round(v * 100) / 100}`;
     }
@@ -419,8 +504,8 @@ export function createWrist(ctx, S, ui) {
       const d = defs[k] || {}, v = set.get(k);
       const y = 108 + i * 41;
       const numeric = typeof v === 'number' && !d.options;
-      text(g, d.label || k, 30, y + 25, { size: 18, color: C.ink, maxW: 320 });
-      text(g, d.en || '', 360, y + 25, { size: 12, color: C.dim, weight: 500, maxW: 140 });
+      text(g, en() ? (d.en || d.label || k) : (d.label || k), 30, y + 25, { size: 17.5, color: (k === 'lang' || k === 'haptics') ? C.cyan : C.ink, maxW: 320 });
+      text(g, en() ? (d.label || '') : (d.en || ''), 360, y + 25, { size: 12, color: C.dim, weight: 500, maxW: 145 });
       if (numeric) {
         btn(520, y + 3, 52, 32, '−', () => bump(k, d, -1), { size: 22, r: 4 });
         text(g, fmt(k, v, d), 646, y + 25, { size: 18, color: C.goldBright, align: 'center' });
@@ -431,7 +516,7 @@ export function createWrist(ctx, S, ui) {
     });
     const pages = Math.max(1, Math.ceil(keys.length / per));
     if (settingsCol >= pages) settingsCol = 0;
-    btn(26, 574, 280, 48, settingsCol === pages - 1 ? '← 最初のページ' : '次のページ →', () => { settingsCol = (settingsCol + 1) % pages; dirty = true; }, { size: 18 });
+    btn(26, 574, 280, 48, settingsCol === pages - 1 ? tr('← 最初のページ', '← First Page') : tr('次のページ →', 'Next Page →'), () => { settingsCol = (settingsCol + 1) % pages; dirty = true; }, { size: 17 });
     text(g, `${settingsCol + 1} / ${pages}`, 400, 604, { size: 18, color: C.dim, align: 'center' });
   }
   function cycle(k, d) {
@@ -447,7 +532,12 @@ export function createWrist(ctx, S, ui) {
     const step = STEP_OVERRIDE[k] || d.step || 1;
     let nv = Math.round((v + dir * step) / step) * step;
     nv = Math.max(d.min ?? -Infinity, Math.min(d.max ?? Infinity, nv));
-    set.set(k, +nv.toFixed(3)); dirty = true;
+    set.set(k, +nv.toFixed(3));
+    if (k === 'haptics' && nv > 0) {
+      // Live test pulse so player immediately feels the chosen vibration intensity!
+      try { ctx.input.haptic('left', 0.45, 45); ctx.input.haptic('right', 0.45, 45); } catch {}
+    }
+    dirty = true;
   }
 
   // ── PAGE 6: Rest & Supply ──
@@ -456,36 +546,35 @@ export function createWrist(ctx, S, ui) {
     if (!game) return;
     const near = game.checkpoints && game.checkpoints.nearLit(12);
     const inv = game.inventory;
-    const goTo = (h, label) => () => {
+    const goTo = (h, labelJa, labelEn) => () => {
       if (ctx.world && typeof ctx.world.setTimeOfDay === 'function') ctx.world.setTimeOfDay(h);
-      ctx.events.emit('ui:toast', { text: `${label}まで休んだ`, sub: 'RESTED · HP 回復', kind: 'info', ms: 2500 });
+      ctx.events.emit('ui:toast', { text: tr(`${labelJa}まで休んだ`, `Rested until ${labelEn}`), sub: 'RESTED · HP FULL', kind: 'info', ms: 2500 });
       game.vitals.heal('full');
       game.requestSave && game.requestSave(true);
       ui.closeMenu();
     };
-    text(g, near ? `${near.name} — ひと休み` : '焚き火・時刻を進める', 26, 130, { size: 22, color: C.goldBright });
-    btn(26, 148, 240, 72, '朝まで休む', goTo(7, '朝'), { sub: 'MORNING 7:00', size: 21 });
-    btn(280, 148, 240, 72, '夕方まで休む', goTo(17, '夕方'), { sub: 'EVENING 17:00', size: 21 });
-    btn(534, 148, 240, 72, '夜まで休む', goTo(21, '夜'), { sub: 'NIGHT 21:00', size: 21 });
+    text(g, near ? `${near.name} — ${tr('ひと休み', 'Rest')}` : tr('焚き火・時刻を進める', 'Campfire & Pass Time'), 26, 130, { size: 22, color: C.goldBright });
+    btn(26, 148, 240, 72, tr('朝まで休む', 'Rest to Morning'), goTo(7, '朝', 'Morning'), { sub: 'MORNING 7:00', size: 19 });
+    btn(280, 148, 240, 72, tr('夕方まで休む', 'Rest to Evening'), goTo(17, '夕方', 'Evening'), { sub: 'EVENING 17:00', size: 19 });
+    btn(534, 148, 240, 72, tr('夜まで休む', 'Rest to Night'), goTo(21, '夜', 'Night'), { sub: 'NIGHT 21:00', size: 19 });
 
-    // Supply exchange
-    text(g, `旅の支度  —  光のかけら ${inv.count('shard')}`, 26, 266, { size: 18, color: C.gold });
-    const buy = (cost, fn, okMsg) => () => {
-      if (inv.count('shard') < cost) { say('光のかけらが足りない NOT ENOUGH SHARDS'); return; }
-      if (fn() === false) { say('これ以上持てない FULL'); return; }
-      inv.remove('shard', cost); say(okMsg);
+    text(g, `${tr('旅の支度 — 光のかけら', 'Supplies — Light Shards')} ${inv.count('shard')}`, 26, 266, { size: 18, color: C.gold });
+    const buy = (cost, fn, okJa, okEn) => () => {
+      if (inv.count('shard') < cost) { say(tr('光のかけらが足りない', 'Not enough Light Shards')); return; }
+      if (fn() === false) { say(tr('これ以上持てない', 'Inventory full')); return; }
+      inv.remove('shard', cost); say(tr(okJa, okEn));
     };
-    const row = (y, icon, label, sub, cost, fn, okMsg) => {
+    const row = (y, icon, label, sub, cost, fn, okJa, okEn) => {
       card(g, 26, y, W - 52, 62, 6, 'rgba(14, 19, 28, 0.72)', C.lineDim);
       drawIcon(g, icon, 62, y + 31, 42);
       text(g, label, 102, y + 29, { size: 19, color: C.ink });
       text(g, sub, 102, y + 50, { size: 13, color: C.dim, weight: 500 });
-      btn(W - 180, y + 8, 140, 46, `◆ ${cost}`, buy(cost, fn, okMsg), { size: 18, color: C.goldBright });
+      btn(W - 180, y + 8, 140, 46, `◆ ${cost}`, buy(cost, fn, okJa, okEn), { size: 18, color: C.goldBright });
     };
-    row(282, 'arrow', '矢 ×10', 'ARROWS', 20, () => inv.add('arrow', 10) > 0 || false, '矢を 10 本そろえた');
-    row(354, 'bomb', '爆ぜ実 ×3', 'BURSTFRUIT', 30, () => inv.add('bomb', 3) > 0 || false, '爆ぜ実を 3 つ手に入れた');
-    row(426, 'apple', '陽りんご ×3', 'SUN APPLES', 15, () => inv.add('apple', 3) > 0 || false, '陽りんごを 3 つ手に入れた');
-    btn(26, 540, W - 52, 62, '今日はここまで（60 秒クールダウン＆記録まとめ）', () => ui.startCooldown(), { sub: 'COOL DOWN & SUMMARY', size: 19 });
+    row(282, 'arrow', tr('矢 ×10', 'Arrows ×10'), 'ARROWS', 20, () => inv.add('arrow', 10) > 0 || false, '矢を 10 本そろえた', 'Bought 10 Arrows');
+    row(354, 'bomb', tr('爆ぜ実 ×3', 'Burstfruit ×3'), 'BURSTFRUIT', 30, () => inv.add('bomb', 3) > 0 || false, '爆ぜ実を 3 つ手に入れた', 'Bought 3 Burstfruit');
+    row(426, 'apple', tr('陽りんご ×3', 'Sun Apples ×3'), 'SUN APPLES', 15, () => inv.add('apple', 3) > 0 || false, '陽りんごを 3 つ手に入れた', 'Bought 3 Sun Apples');
+    btn(26, 540, W - 52, 62, tr('今日はここまで（60 秒クールダウン＆記録まとめ）', 'Finish Session (60s Cooldown & Summary)'), () => ui.startCooldown(), { sub: 'COOL DOWN & SUMMARY', size: 18 });
   }
 
   // ── Gando's Smithy Page ──
@@ -493,82 +582,92 @@ export function createWrist(ctx, S, ui) {
     const game = G();
     if (!game) return;
     const inv = game.inventory;
-    text(g, 'ガンド爺の鍛冶場 — 鍛え直し＆盾の稽古', 26, 130, { size: 22, color: C.fireA });
-    text(g, `光のかけら ${inv.count('shard')}`, W - 26, 130, { size: 18, color: C.goldBright, align: 'right' });
-    const buy = (cost, fn, okMsg) => () => {
-      if (inv.count('shard') < cost) { say('かけらが足りない NOT ENOUGH SHARDS'); return; }
+    text(g, tr('ガンド爺の鍛冶場 — 鍛え直し＆盾の稽古', 'Old Gando\'s Smithy — Temper & Parry Drill'), 26, 130, { size: 21, color: C.fireA });
+    text(g, `${tr('光のかけら', 'Shards')} ${inv.count('shard')}`, W - 26, 130, { size: 18, color: C.goldBright, align: 'right' });
+    const buy = (cost, fn, okJa, okEn) => () => {
+      if (inv.count('shard') < cost) { say(tr('かけらが足りない', 'Not enough Shards')); return; }
       if (fn() === false) return;
-      inv.remove('shard', cost); say(okMsg);
+      inv.remove('shard', cost); say(tr(okJa, okEn));
     };
-    const row = (y, icon, label, sub, cost, fn, okMsg, disabled) => {
+    const row = (y, icon, label, sub, cost, fn, okJa, okEn, disabled) => {
       card(g, 26, y, W - 52, 64, 6, 'rgba(14, 19, 28, 0.72)', C.lineDim);
       drawIcon(g, icon, 62, y + 32, 44);
-      text(g, label, 102, y + 30, { size: 20, color: disabled ? C.dim : C.ink });
+      text(g, label, 102, y + 30, { size: 19, color: disabled ? C.dim : C.ink });
       text(g, sub, 102, y + 52, { size: 13, color: C.dim, weight: 500 });
-      if (!disabled) btn(W - 180, y + 8, 140, 48, `◆ ${cost}`, buy(cost, fn, okMsg), { size: 18, color: C.goldBright });
+      if (!disabled) btn(W - 180, y + 8, 140, 48, `◆ ${cost}`, buy(cost, fn, okJa, okEn), { size: 18, color: C.goldBright });
       else text(g, 'MAX', W - 110, y + 40, { size: 18, align: 'center', color: C.dim });
     };
     const ts = inv.temper.sword | 0, tp = inv.temper.spear | 0;
     const cost = (n) => [60, 90, 120][n];
-    row(152, 'sword', `旅人の剣を鍛え直す（+1）  ${ts}/3`, 'TEMPER WAYFARER BLADE', cost(ts), () => { inv.temper.sword++; ctx.events.emit('temper', { itemId: 'sword', level: inv.temper.sword }); }, '剣がさらに鋭くなった！', ts >= 3 || !inv.has('sword'));
-    row(228, 'spear', `風切りの槍を鍛え直す（+1）  ${tp}/3`, 'TEMPER WINDCUTTER SPEAR', cost(tp), () => { inv.temper.spear++; ctx.events.emit('temper', { itemId: 'spear', level: inv.temper.spear }); }, '槍がさらに鋭くなった！', tp >= 3 || !inv.has('spear'));
+    row(152, 'sword', tr(`旅人の剣を鍛え直す（+1）  ${ts}/3`, `Temper Wayfarer Blade (+1)  ${ts}/3`), 'TEMPER WAYFARER BLADE', cost(ts), () => { inv.temper.sword++; ctx.events.emit('temper', { itemId: 'sword', level: inv.temper.sword }); }, '剣がさらに鋭くなった！', 'Blade tempered sharper!', ts >= 3 || !inv.has('sword'));
+    row(228, 'spear', tr(`風切りの槍を鍛え直す（+1）  ${tp}/3`, `Temper Windcutter Spear (+1)  ${tp}/3`), 'TEMPER WINDCUTTER SPEAR', cost(tp), () => { inv.temper.spear++; ctx.events.emit('temper', { itemId: 'spear', level: inv.temper.spear }); }, '槍がさらに鋭くなった！', 'Spear tempered sharper!', tp >= 3 || !inv.has('spear'));
     const D = game.drill;
-    text(g, '盾の稽古  SHIELD PARRY DRILL', 26, 344, { size: 20, color: C.gold });
-    text(g, '木人がゆっくり打ってくる。当たる瞬間に盾を押し出してジャスト受けを決めよう。', 26, 376, { size: 16, color: C.ink, maxW: W - 52 });
+    text(g, tr('盾の稽古  SHIELD PARRY DRILL', 'SHIELD PARRY DRILL'), 26, 344, { size: 20, color: C.gold });
+    text(g, tr('木人がゆっくり打ってくる。当たる瞬間に盾を押し出してジャスト受けを決めよう。', 'Push your shield forward the instant the dummy strikes for a Perfect Parry.'), 26, 376, { size: 15, color: C.ink, maxW: W - 52 });
     if (D && D.ready()) {
-      btn(26, 404, W - 52, 66, D.active ? '稽古をやめる' : '盾の稽古をはじめる', () => {
+      btn(26, 404, W - 52, 66, D.active ? tr('稽古をやめる', 'Stop Drill') : tr('盾の稽古をはじめる', 'Start Shield Drill'), () => {
         if (D.active) D.stop(false);
         else D.start(game.npcs && game.npcs.byId.gando ? game.npcs.byId.gando.folk.pos : null);
         ui.closeMenu();
-      }, { sub: D.active ? 'STOP THE DRILL' : 'START THE DRILL', size: 22, color: C.goldBright });
+      }, { sub: D.active ? 'STOP THE DRILL' : 'START THE DRILL', size: 21, color: C.goldBright });
     }
-    btn(26, 558, W - 52, 54, '閉じる', () => ui.closeMenu(), { sub: 'CLOSE', size: 18 });
+    btn(26, 558, W - 52, 54, tr('閉じる', 'Close'), () => ui.closeMenu(), { sub: 'CLOSE', size: 18 });
   }
 
   function setPage(p) {
     if (!PAGES.some((x) => x.id === p) && !HIDDEN_PAGES.includes(p)) p = 'bag';
-    page = p; sel = null; dirty = true;
+    page = p; sel = null; hoverIdx = -1; dirty = true;
     ctx.events.emit('ui:menu', { open, page });
   }
 
+  function hideLasers() {
+    for (const side of HANDS) {
+      lasers[side].beam.visible = false;
+      lasers[side].dot.visible = false;
+    }
+  }
+
+  function hitIndexAt(px, py) {
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const h = hits[i];
+      if (px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h) return i;
+    }
+    return -1;
+  }
+
   // ── open / close (TIME FREEZES WHILE OPEN!) ──
-  const W = {
+  const WAPI = {
     get open() { return open; },
     get page() { return page; },
     panel,
     map,
     openMenu(p = 'bag', opts = {}) {
       if (p) page = PAGES.some((x) => x.id === p) || HIDDEN_PAGES.includes(p) ? p : 'bag';
-      const wasOpen = open;
-      open = true; dirty = true; sel = null; byGesture = !!opts.gesture;
+      open = true; dirty = true; sel = null; hoverIdx = -1; byGesture = !!opts.gesture;
       map.invalidate();
       document.body.classList.add('awui-menu-open');
-      // Freeze world time while selecting items / reading memories / checking map!
       if (!ctx.paused) ctx.setPaused(true, 'menu');
-      if (!wasOpen) ctx.events.emit('ui:menu', { open: true, page });
-      else ctx.events.emit('ui:menu', { open: true, page });
+      ctx.events.emit('ui:menu', { open: true, page });
       return true;
     },
     closeMenu() {
       if (!open) return;
-      open = false; byGesture = false;
-      panel.mesh.visible = false; dot.visible = false;
+      open = false; byGesture = false; hoverIdx = -1;
+      panel.mesh.visible = false;
+      hideLasers();
       document.body.classList.remove('awui-menu-open');
-      // Resume world time if we were the ones who paused it!
       if (ctx.paused && ctx.pauseReason === 'menu') ctx.setPaused(false, 'menu');
       ctx.events.emit('ui:menu', { open: false, page });
     },
     redraw() { dirty = true; },
     click(x, y) {
       if (dirty || !hits.length) draw();
-      for (let i = hits.length - 1; i >= 0; i--) {
-        const h = hits[i];
-        if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) {
-          try { h.action(); } catch (e) { /* ignore */ }
-          ctx.events.emit('ui:click', {});
-          dirty = true;
-          return true;
-        }
+      const idx = hitIndexAt(x, y);
+      if (idx >= 0) {
+        try { hits[idx].action(); } catch (e) { /* ignore */ }
+        ctx.events.emit('ui:click', {});
+        dirty = true;
+        return true;
       }
       return false;
     },
@@ -576,17 +675,17 @@ export function createWrist(ctx, S, ui) {
       if (msgT > 0) { msgT -= dt; if (msgT <= 0) { msg = ''; dirty = true; } }
       const input = ctx.input;
       if (vr && input) {
-        // Y button toggles the time-stopping Item Box & Adventure Menu!
-        if (input.justPressed && input.justPressed('y')) { if (open) W.closeMenu(); else W.openMenu(page || 'bag'); }
+        if (input.justPressed && input.justPressed('y')) { if (open) WAPI.closeMenu(); else WAPI.openMenu(page || 'bag'); }
         gestureTick(dt);
       }
-      if (!open) return;
+      if (!open) { hideLasers(); return; }
       redrawT -= dt;
       if (page === 'map' && redrawT <= 0) { redrawT = 0.35; dirty = true; }
       if (page === 'stats' && redrawT <= 0) { redrawT = 1; dirty = true; }
-      if (dirty) draw();
       panel.mesh.visible = !!vr;
-      if (vr) placeAndTouch(dt);
+      if (vr) placeAndLaserPointer(dt);
+      else hideLasers();
+      if (dirty) draw();
     },
   };
 
@@ -610,41 +709,98 @@ export function createWrist(ctx, S, ui) {
     const facing = !heldLeft && looking && raised && turned;
     if (!open) {
       gestureT = facing ? gestureT + dt : 0;
-      if (gestureT > 0.6) { gestureT = 0; W.openMenu('bag', { gesture: true }); }
+      if (gestureT > 0.6) { gestureT = 0; WAPI.openMenu('bag', { gesture: true }); }
     } else if (byGesture) {
       gestureOff = (looking && raised) ? 0 : gestureOff + dt;
-      if (gestureOff > 1.8) { gestureOff = 0; W.closeMenu(); }
+      if (gestureOff > 1.8) { gestureOff = 0; WAPI.closeMenu(); }
     }
   }
 
-  function placeAndTouch(dt) {
-    const input = ctx.input, L = input.hands.left, R = input.hands.right;
+  /** Beat Saber–style dual laser pointer raycast against the floating 3D menu panel! */
+  function placeAndLaserPointer(dt) {
+    const input = ctx.input;
     _h.copy(input.head.pos);
-    // Comfortably centered 0.58 m in front of the player while time is frozen
     const yaw = input.head.yaw || 0;
-    _t.set(_h.x + Math.sin(yaw) * 0.58, _h.y - 0.08, _h.z - Math.cos(yaw) * 0.58);
-    if (!panel.mesh.visible || panel.mesh.position.distanceToSquared(_t) > 1.5) panel.mesh.position.copy(_t);
-    panel.mesh.position.lerp(_t, 1 - Math.exp(-dt / 0.14));
+    // Place comfortably at 1.05 m ahead, slightly below eye level
+    _t.set(_h.x + Math.sin(yaw) * 1.05, _h.y - 0.08, _h.z - Math.cos(yaw) * 1.05);
+    if (!panel.mesh.visible || panel.mesh.position.distanceToSquared(_t) > 2.2) panel.mesh.position.copy(_t);
+    panel.mesh.position.lerp(_t, 1 - Math.exp(-dt / 0.18));
     panel.mesh.lookAt(_h);
     panel.mesh.updateMatrixWorld();
-    if (!R || !R.tracked) { dot.visible = false; return; }
-    _tip.set(0, 0, -0.06).applyQuaternion(R.quat).add(R.pos);
-    _loc.copy(_tip);
-    panel.mesh.worldToLocal(_loc);
-    const u = _loc.x / panel.wM + 0.5, v = 0.5 - _loc.y / panel.hM, depth = _loc.z;
-    const inside = u >= 0 && u <= 1 && v >= 0 && v <= 1;
+
+    // Panel plane normal (+Z in panel local space) & origin
+    panel.mesh.getWorldPosition(_pPos);
+    panel.mesh.getWorldQuaternion(_q);
+    _pNorm.set(0, 0, 1).applyQuaternion(_q).normalize();
+
     if (pressCool > 0) pressCool -= dt;
-    if (inside && depth < 0.08 && depth > -0.05) {
-      dot.visible = true;
-      dot.position.set(_loc.x, _loc.y, 0.002);
-      const triggerTap = input.justPressed && input.justPressed('triggerR');
-      if (((lastDepth > 0.012 && depth <= 0.006) || triggerTap) && pressCool <= 0) {
-        pressCool = 0.25;
-        if (W.click(u * panel.w, v * panel.h)) { try { input.haptic('right', 0.35, 20); } catch (e) { /* ignore */ } }
+    let newHover = -1;
+    let hoverHand = null;
+
+    for (const side of HANDS) {
+      const hd = input.hands?.[side];
+      const L = lasers[side];
+      if (!hd || !hd.tracked) { L.beam.visible = false; L.dot.visible = false; continue; }
+
+      // Laser originates from aim ray of controller
+      _orig.copy(hd.aimPos || hd.pos);
+      _dir.set(0, 0, -1).applyQuaternion(hd.aimQuat || hd.quat).normalize();
+
+      // Ray-plane intersection
+      const denom = _dir.dot(_pNorm);
+      let beamLen = 1.6;
+      let hitOnPanel = false;
+      let u = 0, v = 0;
+      if (Math.abs(denom) > 1e-4) {
+        const dist = _hitW.copy(_pPos).sub(_orig).dot(_pNorm) / denom;
+        if (dist > 0.05 && dist < 3.5) {
+          _hitW.copy(_orig).addScaledVector(_dir, dist);
+          _hitL.copy(_hitW);
+          panel.mesh.worldToLocal(_hitL);
+          u = _hitL.x / panel.wM + 0.5;
+          v = 0.5 - _hitL.y / panel.hM;
+          if (u >= 0 && u <= 1 && v >= 0 && v <= 1) {
+            hitOnPanel = true;
+            beamLen = dist;
+          }
+        }
       }
-    } else dot.visible = false;
-    lastDepth = inside ? depth : 1;
+
+      // Render glowing Beat Saber laser beam from controller tip
+      L.beam.visible = true;
+      L.beam.position.copy(_orig);
+      L.beam.quaternion.copy(hd.aimQuat || hd.quat);
+      L.beam.scale.set(1, 1, beamLen);
+
+      if (hitOnPanel) {
+        L.dot.visible = true;
+        L.dot.position.set(_hitL.x, _hitL.y, 0.004);
+        const px = u * panel.w, py = v * panel.h;
+        const idx = hitIndexAt(px, py);
+        if (idx >= 0) {
+          newHover = idx;
+          hoverHand = side;
+        }
+        const trig = side === 'left' ? 'triggerL' : 'triggerR';
+        if (input.justPressed?.(trig) && pressCool <= 0) {
+          pressCool = 0.22;
+          if (WAPI.click(px, py)) {
+            try { input.haptic(side, 0.22, 18); } catch {}
+          }
+        }
+      } else {
+        L.dot.visible = false;
+      }
+    }
+
+    if (newHover !== hoverIdx) {
+      hoverIdx = newHover;
+      dirty = true;
+      if (hoverIdx >= 0 && hoverHand) {
+        try { input.haptic(hoverHand, 0.08, 10); } catch {}
+      }
+    }
   }
 
-  return W;
+  return WAPI;
 }

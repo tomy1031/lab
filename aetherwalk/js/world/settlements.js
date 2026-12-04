@@ -93,10 +93,10 @@ export const TOWNS = [
 
 // Animated wildlife spawned across the island (Polyfork rigged animals!)
 const WILDLIFE = [
-  { id: 'horse_path', key: 'horse', x: -8.5, z: 516.0, yaw: 215, scale: 1.04, roam: 1.2, rideable: true },
-  { id: 'horse_meadow', key: 'horse', x: -20.5, z: 459.5, yaw: 235, scale: 1.04, roam: 1.8, rideable: true },
-  { id: 'horse_canyon', key: 'horse', x: 340.5, z: 14.5, yaw: 280, scale: 1.04, roam: 1.8, rideable: true },
-  { id: 'horse_pier', key: 'horse', x: 12.5, z: 165.0, yaw: 185, scale: 1.04, roam: 1.6, rideable: true },
+  { id: 'horse_path', key: 'horse', x: -8.5, z: 516.0, yaw: 215, scale: 1.14, roam: 1.2, rideable: true },
+  { id: 'horse_meadow', key: 'horse', x: -20.5, z: 459.5, yaw: 235, scale: 1.14, roam: 1.8, rideable: true },
+  { id: 'horse_canyon', key: 'horse', x: 340.5, z: 14.5, yaw: 280, scale: 1.14, roam: 1.8, rideable: true },
+  { id: 'horse_pier', key: 'horse', x: 12.5, z: 165.0, yaw: 185, scale: 1.14, roam: 1.6, rideable: true },
   { id: 'deer_meadow1', key: 'deer', x: 26.0, z: 428.0, yaw: 40, scale: 0.95, roam: 7.5 },
   { id: 'deer_meadow2', key: 'deer', x: -82.0, z: 422.0, yaw: 160, scale: 0.92, roam: 8.0 },
   { id: 'fox_meadow', key: 'fox', x: -6.0, z: 498.0, yaw: 200, scale: 0.95, roam: 5.5 },

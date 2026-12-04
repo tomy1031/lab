@@ -257,13 +257,18 @@ export async function createGame(ctx) {
   };
   function ensureStarterKit(equipHands = false) {
     const starter = [
-      ['glider', 1], ['sword', 1], ['shield', 1], ['bow', 1], ['arrow', 20],
-      ['boomerang', 1], ['hookshot', 1],
+      ['sword', 1], ['shield', 1], ['hookshot', 1], ['boomerang', 1], ['glider', 1],
+      ['bow', 1], ['arrow', 20],
       ['torch', 1], ['flask', 1], ['windfan', 1], ['bomb', 5], ['apple', 5], ['waybell', 1],
     ];
     for (const [id, n] of starter) {
       if (!G.inventory.has(id)) G.inventory.add(id, n, { silent: true });
     }
+    // Guarantee right shoulder (backR) holds Sword and left shoulder (backL) holds Shield!
+    if (equipHands || !G.inventory.slots.backR || G.inventory.slots.backR === 'glider') G.inventory.setSlot('backR', 'sword');
+    if (equipHands || !G.inventory.slots.backL || G.inventory.slots.backL === 'glider' || G.inventory.slots.backL === 'sword') G.inventory.setSlot('backL', 'shield');
+    if (!G.inventory.slots.hipR) G.inventory.setSlot('hipR', 'hookshot');
+    if (!G.inventory.slots.hipL) G.inventory.setSlot('hipL', 'boomerang');
     const pl = ctx.player;
     if (pl && pl.abilities) pl.abilities.glide = true;
     if (G.quest && G.quest.flags) G.quest.flags.glide = true;

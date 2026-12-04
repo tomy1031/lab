@@ -6,8 +6,9 @@
 import * as THREE from 'three';
 import { NPC_DEFS, NPC_IDS } from './npcs.data.js';
 import { emit, playerPos, headPos, heightAt, setting } from './util.js';
+import { isEn, t } from '../core/i18n.js';
 
-const NOTICE = 6, TAG = 3, LEAVE = 4, GAZE_R = 1.6, GAZE_T = 0.8, LINE_T = 2.8, ASK_T = 10, COOLDOWN = 2.5;
+const NOTICE = 6, TAG = 3, LEAVE = 4, GAZE_R = 1.6, GAZE_T = 0.8, LINE_T = 4.8, ASK_T = 10, COOLDOWN = 2.5;
 
 export function createNpcs(ctx, G) {
   const list = [];                 // { id, def, folk, home, x, z, yaw, visible, ... }
@@ -142,7 +143,9 @@ export function createNpcs(ctx, G) {
     const s = stateFor(npc);
     const entry = pickEntry(npc, s);
     if (!entry) return false;
-    const lines = typeof entry.lines === 'function' ? entry.lines(s) : entry.lines;
+    const enMode = isEn(ctx);
+    const src = enMode && entry.linesEn ? entry.linesEn : entry.lines;
+    const lines = typeof src === 'function' ? src(s) : src;
     talk = { npc, entry, lines, i: -1, t: 0, asking: false, askT: 0, inputLock: 0.35, how };
     npc.folk.setPose('talk', 0.3);
     next();
@@ -152,16 +155,23 @@ export function createNpcs(ctx, G) {
     const T = talk;
     if (!T) return;
     T.i++; T.t = 0; T.inputLock = Math.max(T.inputLock, 0.25);
+    const enMode = isEn(ctx);
+    const dispName = enMode ? (T.npc.def.en.split('·')[0].trim()) : T.npc.def.name;
     if (T.i < T.lines.length) {
       const line = T.lines[T.i];
-      emit(ctx, 'npc:talk', { id: T.npc.id, name: T.npc.def.name, en: T.npc.def.en, line, i: T.i, of: T.lines.length, pitch: T.npc.def.pitch, pos: T.npc.folk.headPos.clone() });
+      const voiceId = T.entry.voicePrefix ? `${T.entry.voicePrefix}_${T.i}` : null;
+      emit(ctx, 'npc:talk', {
+        id: T.npc.id, name: dispName, en: T.npc.def.en, line, voiceId,
+        i: T.i, of: T.lines.length, pitch: T.npc.def.pitch, pos: T.npc.folk.headPos.clone(),
+      });
       return;
     }
     if (T.entry.ask && !T.asking) {
       T.asking = true; T.askT = 0;
       if (ctx.player) ctx.player.noJump = true;          // A answers here (A1 lets anyone set this)
-      emit(ctx, 'npc:ask', { id: T.npc.id, name: T.npc.def.name, text: T.entry.ask });
-      emit(ctx, 'npc:talk', { id: T.npc.id, name: T.npc.def.name, en: T.npc.def.en, line: T.entry.ask, i: T.lines.length, of: T.lines.length + 1, pitch: T.npc.def.pitch, ask: true, pos: T.npc.folk.headPos.clone() });
+      const askTxt = enMode && T.entry.askEn ? T.entry.askEn : T.entry.ask;
+      emit(ctx, 'npc:ask', { id: T.npc.id, name: dispName, text: askTxt });
+      emit(ctx, 'npc:talk', { id: T.npc.id, name: dispName, en: T.npc.def.en, line: askTxt, i: T.lines.length, of: T.lines.length + 1, pitch: T.npc.def.pitch, ask: true, pos: T.npc.folk.headPos.clone() });
       return;
     }
     end(true, null);

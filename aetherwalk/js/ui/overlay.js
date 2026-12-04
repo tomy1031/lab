@@ -3,6 +3,7 @@
 // Immersive 3D Memory Flashback Cinema, and Time-Stopping Item Box overlay.
 import { hearts, staminaWheel, C } from './text.js';
 import { drawIcon } from './icons.js';
+import { isEn, t } from '../core/i18n.js';
 
 const CSS = `
 body.awui-menu-open #aw-hint, body.awui-menu-open #aw-resume { display:none !important; }
@@ -461,11 +462,21 @@ export function createOverlay(ctx, S, ui) {
       if (still !== stillOn) { stillOn = still; css(stillEl, 'display', still ? 'block' : 'none'); }
       css(stillEl, 'opacity', still ? '1' : '0');
 
-      // 5. Left & Right Hand Equipped Display
+      // 5. Left & Right Hand Equipped Display (shows Lance while riding!)
       const heldL = ctx.items?.held?.left?.id || '';
       const heldR = ctx.items?.held?.right?.id || '';
-      if (heldL !== sigL) { sigL = heldL; drawHandSlot(handLCv, handLG, handLNm, heldL); }
-      if (heldR !== sigR) { sigR = heldR; drawHandSlot(handRCv, handRG, handRNm, heldR); }
+      const enMode = isEn(ctx);
+      const rLance = !!(heldR === 'sword' && pl?.riding);
+      const sigLNow = `${heldL}|${enMode ? 'e' : 'j'}`;
+      const sigRNow = `${heldR}|${rLance ? 'L' : 'S'}|${enMode ? 'e' : 'j'}`;
+      if (sigLNow !== sigL) { sigL = sigLNow; drawHandSlot(handLCv, handLG, handLNm, heldL); if (enMode && heldL) set(handLNm, ctx.items?.defs?.[heldL]?.en || heldL); else if (enMode) set(handLNm, 'Empty'); }
+      if (sigRNow !== sigR) {
+        sigR = sigRNow;
+        drawHandSlot(handRCv, handRG, handRNm, heldR);
+        if (rLance) set(handRNm, enMode ? 'Wind Lance' : '蒼風のランス');
+        else if (enMode && heldR) set(handRNm, ctx.items?.defs?.[heldR]?.en || heldR);
+        else if (enMode) set(handRNm, 'Empty');
+      }
 
       // 6. Subtle Fitness Strip
       if (fCad._n !== S.cadence) { fCad._n = S.cadence; fCad.textContent = String(S.cadence); }
@@ -485,31 +496,48 @@ export function createOverlay(ctx, S, ui) {
         set(radarTime, `${icon} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
       }
 
-      // 8. Contextual Prompt (Memory Echo / Horse / Hookshot / Climbing / Cliff / Paraglider)
+      // 8. Contextual Prompt (Charge / Hold Dismount / Memory / Horse / Hookshot / Tree & Cliff Climb / Paraglider)
       ctxT -= dt;
       if (ctxT <= 0) {
-        ctxT = 0.15;
+        ctxT = 0.10;
         let promptHtml = '';
         if (!ui.menuOpen && !S.memoryBeat) {
           const hkAim = ctx.items?.hookshot?.aimTarget;
-          if (S.nearMemory) {
-            promptHtml = `◆ <kbd>E</kbd> 光の記憶に触れる — 記憶 ${S.nearMemory.num}「${S.nearMemory.title}」`;
+          const disProg = pl?.horse_?.dismountProgress || 0;
+          const chg = ctx.items?.melee?.chargeRatio || 0;
+          const chgReady = !!ctx.items?.melee?.chargeReady;
+          if (disProg > 0.02) {
+            const pPct = Math.round(disProg * 100);
+            promptHtml = t(ctx, `♞ 下馬中（<kbd>E</kbd> 長押し） ${pPct}%`, `♞ Dismounting (Hold <kbd>E</kbd>) ${pPct}%`);
+          } else if (chg > 0.05) {
+            promptHtml = chgReady
+              ? t(ctx, `⚡ チャージ完了！ 離して蒼風の斬撃波を放つ`, `⚡ FULLY CHARGED! Release for Azure Sword Beam`)
+              : t(ctx, `⚡ 蒼風チャージ中… ${Math.round(chg * 100)}%`, `⚡ Charging Azure Beam… ${Math.round(chg * 100)}%`);
+          } else if (S.nearMemory) {
+            promptHtml = t(ctx,
+              `◆ <kbd>E</kbd> 光の記憶に触れる — 記憶 ${S.nearMemory.num}「${S.nearMemory.title}」`,
+              `◆ <kbd>E</kbd> Touch Memory Pillar — Memory ${S.nearMemory.num}: ${S.nearMemory.en || S.nearMemory.title}`);
           } else if (pl?.riding) {
-            promptHtml = `♞ 騎乗中 · <kbd>W</kbd> 速歩 · <kbd>Shift</kbd>+<kbd>W</kbd> 駆け足 · <kbd>Space</kbd> ジャンプ/滑空 · <kbd>E</kbd> 降りる`;
+            promptHtml = t(ctx,
+              `♞ 騎乗中（ランス形態） · <kbd>W</kbd> 速歩 · <kbd>Shift</kbd>+<kbd>W</kbd> 疾走 · <kbd>Space</kbd> 跳躍 · <kbd>E</kbd> 長押しで下馬`,
+              `♞ Riding (Lance Form) · <kbd>W</kbd> Trot · <kbd>Shift+W</kbd> Gallop · <kbd>Space</kbd> Jump · Hold <kbd>E</kbd> Dismount`);
           } else if (pl?.hookshotting) {
-            promptHtml = `⊕ フックショット移動中 · <kbd>Space</kbd> で離脱してパラセール`;
+            promptHtml = t(ctx, `⊕ フックショット移動中 · <kbd>Space</kbd> で離脱してパラセール`, `⊕ Grappling · <kbd>Space</kbd> Release to Paraglider`);
           } else if (pl?.climbing) {
-            promptHtml = `崖登り中 · <kbd>W/S</kbd> 上下 · <kbd>A/D</kbd> 横移動 · <kbd>Space</kbd> 跳び登り · <kbd>E</kbd> 離す`;
+            promptHtml = t(ctx, `▲ 登攀中 · <kbd>W/S</kbd> 上下 · <kbd>A/D</kbd> 横移動 · <kbd>Space</kbd> 跳び登り · <kbd>E</kbd> 離す`, `▲ Climbing · <kbd>W/S</kbd> Up/Down · <kbd>A/D</kbd> Strafe · <kbd>Space</kbd> Leap · <kbd>E</kbd> Let go`);
           } else if (pl?.gliding) {
-            promptHtml = pl.inUpdraft ? `❖ 上昇気流！ 蒼風のパラセールで上昇中` : `❖ パラセール滑空中 · <kbd>Space</kbd> / <kbd>G</kbd> で閉じる`;
+            promptHtml = pl.inUpdraft
+              ? t(ctx, `❖ 上昇気流！ 蒼風のパラセールで上昇中`, `❖ Updraft! Rising on the Azure Paraglider`)
+              : t(ctx, `❖ パラセール滑空中 · <kbd>Space</kbd> / <kbd>G</kbd> で閉じる`, `❖ Gliding · <kbd>Space</kbd> / <kbd>G</kbd> Close`);
           } else if (pl?.airborne) {
-            promptHtml = `❖ <kbd>Space</kbd> 蒼風のパラセールを開く`;
-          } else if (pl?.horse_?.nearHorse?.(3.6)) {
-            promptHtml = `♞ <kbd>E</kbd> 馬に乗る — MOUNT HORSE`;
+            promptHtml = t(ctx, `❖ <kbd>Space</kbd> 蒼風のパラセールを開く`, `❖ <kbd>Space</kbd> Open Azure Paraglider`);
+          } else if (pl?.horse_?.nearHorse?.(4.8)) {
+            promptHtml = t(ctx, `♞ <kbd>E</kbd> 馬に乗る — MOUNT HORSE`, `♞ <kbd>E</kbd> Mount Horse`);
           } else if (hkAim && hkAim.kind === 'world') {
-            promptHtml = `⊕ <kbd>左クリック</kbd> / <kbd>F</kbd> フックショットで飛び移る（${Math.round(hkAim.dist)} m）`;
+            const label = hkAim.sub === 'tree' ? t(ctx, '木に飛び移る', 'Hook Tree') : t(ctx, 'フックショットで飛び移る', 'Hookshot Grapple');
+            promptHtml = `⊕ <kbd>${t(ctx, '左クリック', 'LMB')}</kbd> / <kbd>F</kbd> ${label}（${Math.round(hkAim.dist)} m）`;
           } else if (pl?.climbing_?.nearCliff?.()) {
-            promptHtml = `▲ <kbd>E</kbd> 崖を掴んで登る`;
+            promptHtml = t(ctx, `▲ <kbd>E</kbd> 木・崖を掴んで登る`, `▲ <kbd>E</kbd> Grab Tree / Cliff to Climb`);
           }
         }
         if (promptHtml) {
@@ -526,22 +554,23 @@ export function createOverlay(ctx, S, ui) {
       show(memBot, !!mb);
       show(memSub, !!mb);
       if (mb) {
-        set(memTag, `MEMORY ${mb.num}  ·  ${mb.title}  (${mb.i + 1}/${mb.of})`);
-        set(memSp, `${mb.speaker}  ${mb.speakerEn || ''}`);
-        set(memLn, `「${mb.line}」`);
+        const eraTxt = mb.era ? ` — ${mb.era}` : '';
+        set(memTag, `MEMORY ${mb.num} · ${mb.title}${eraTxt}  (${mb.i + 1}/${mb.of})`);
+        set(memSp, `${mb.speaker}`);
+        set(memLn, enMode ? `"${mb.line}"` : `「${mb.line}」`);
       }
 
       // 10. Toast & Sweeping Area Banner
-      const t = S.currentToast;
-      if (t !== lastToast) {
-        lastToast = t;
-        if (t) {
-          toastM.textContent = t.text || ''; toastS.textContent = t.sub || '';
-          toastEl.style.borderLeftColor = t.kind === 'warn' ? '#ff9f43' : t.kind === 'quest' ? '#5ceeff' : '#ffe394';
+      const toastItem = S.currentToast;
+      if (toastItem !== lastToast) {
+        lastToast = toastItem;
+        if (toastItem) {
+          toastM.textContent = toastItem.text || ''; toastS.textContent = toastItem.sub || '';
+          toastEl.style.borderLeftColor = toastItem.kind === 'warn' ? '#ff9f43' : toastItem.kind === 'quest' ? '#5ceeff' : '#ffe394';
         }
-        show(toastEl, !!t);
+        show(toastEl, !!toastItem);
       }
-      if (t) toastEl.style.opacity = String(Math.min(1, t.left / 300));
+      if (toastItem) toastEl.style.opacity = String(Math.min(1, toastItem.left / 300));
       const ti = S.currentTitle;
       if (ti !== lastTitle) { lastTitle = ti; if (ti) { titleM.textContent = ti.text || ''; titleS.textContent = ti.sub || ''; } show(titleEl, !!ti); }
       if (ti) titleEl.style.opacity = String(Math.max(0, Math.min(1, ((ti.ms || 2400) - ti.left) / 300, ti.left / 600)));

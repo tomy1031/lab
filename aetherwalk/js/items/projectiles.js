@@ -287,6 +287,98 @@ export function createProjectiles(ctx, I) {
     }
   }
 
+  // ── Zelda-style Full-HP Charged Sword Beam (蒼風のチャージ斬撃波) ──
+  const beams = [];
+  const beamGeo = new THREE.TorusGeometry(0.68, 0.045, 5, 18, Math.PI * 0.82);
+  beamGeo.rotateZ(Math.PI * 0.09);
+  beamGeo.rotateX(Math.PI / 2);
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0x8ef3ff, transparent: true, opacity: 0.94,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide,
+  });
+  const beamCoreGeo = new THREE.TorusGeometry(0.62, 0.022, 4, 14, Math.PI * 0.72);
+  beamCoreGeo.rotateZ(Math.PI * 0.14);
+  beamCoreGeo.rotateX(Math.PI / 2);
+  const beamCoreMat = new THREE.MeshBasicMaterial({
+    color: 0xffe999, transparent: true, opacity: 0.95,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide,
+  });
+
+  function fireSwordBeam(pos, dir, hand, damage = 11) {
+    let b = beams.find((x) => !x.alive);
+    if (!b) {
+      if (beams.length >= 4) b = beams[0];
+      else {
+        const g = new THREE.Group();
+        g.name = 'sword-beam';
+        const outer = new THREE.Mesh(beamGeo, beamMat);
+        const core = new THREE.Mesh(beamCoreGeo, beamCoreMat);
+        outer.frustumCulled = core.frustumCulled = false;
+        outer.renderOrder = 8; core.renderOrder = 9;
+        g.add(outer, core);
+        ctx.scene.add(g);
+        b = { mesh: g, pos: new THREE.Vector3(), prev: new THREE.Vector3(), dir: new THREE.Vector3(), life: 0, maxLife: 1.5, speed: 24, damage: 11, alive: false, hits: new Set(), zone: null, hand: null };
+        beams.push(b);
+      }
+    }
+    if (b.zone) { ctx.zones.remove(b.zone); b.zone = null; }
+    b.alive = true; b.life = 1.5; b.maxLife = 1.5; b.speed = 24; b.damage = damage;
+    b.hits.clear(); b.hand = hand;
+    b.pos.copy(pos); b.prev.copy(pos);
+    b.dir.copy(dir).normalize();
+    b.mesh.visible = true;
+    b.mesh.position.copy(pos);
+    b.mesh.quaternion.setFromUnitVectors(NEG_Z, b.dir);
+    b.mesh.scale.setScalar(1.0);
+    b.zone = ctx.zones.add({ kind: 'wind', pos: b.pos, r: 0.85, owner: 'sword_beam', data: { dir: b.dir, strength: 1.5 } });
+    I.fx('spark', pos, { count: 14, color: 0x7fe9ff, speed: 4.5 });
+    I.flash(pos, { color: 0x7fe9ff, size: 3.2, life: 0.22 });
+    ctx.events.emit('projectile:fire', { kind: 'gale', charged: true, pos: b.pos.clone(), dir: b.dir.clone(), speed: b.speed, by: 'player' });
+    return b;
+  }
+
+  function updateBeams(dt) {
+    for (const b of beams) {
+      if (!b.alive) continue;
+      b.life -= dt;
+      b.prev.copy(b.pos);
+      b.pos.addScaledVector(b.dir, b.speed * dt);
+      // Pierce enemies along path
+      const hits = ctx.targets.sweep(b.prev, b.pos, 0.72, _hits);
+      for (let i = 0; i < hits.length; i++) {
+        const h = hits[i];
+        if (h.target.owner === 'player' || b.hits.has(h.target)) continue;
+        b.hits.add(h.target);
+        I.hitTarget(h.target, {
+          source: 'player', itemId: 'sword_beam', type: 'slash',
+          damage: b.damage * I.damageMul(), element: 'wind', stun: 1.2,
+          point: h.point, dir: b.dir, speed: b.speed, hand: b.hand, part: h.sphere.part || 'body',
+        });
+        I.fx('spark', h.point, { count: 16, color: 0xffe394, dir: b.dir, speed: 5 });
+        I.fx('ring', h.point, { color: 0x7fe9ff, size: 0.9 });
+        if (b.hand) ctx.input.haptic(b.hand, 0.35, 35);
+      }
+      // Stop on solid rock / wall
+      if (ctx.world?.raycastSolid) {
+        const stepLen = b.prev.distanceTo(b.pos);
+        if (stepLen > 1e-3) {
+          const r = ctx.world.raycastSolid(b.prev, b.dir, stepLen, _ray);
+          if (r && r.kind !== 'water') {
+            I.fx('spark', r.point, { count: 14, color: 0x7fe9ff, speed: 4 });
+            b.life = 0;
+          }
+        }
+      }
+      b.mesh.position.copy(b.pos);
+      const prog = 1 - Math.max(0, b.life / b.maxLife);
+      b.mesh.scale.set(1 + prog * 0.9, 1 + prog * 0.35, 1 + prog * 0.45);
+      if (b.life <= 0) {
+        b.alive = false; b.mesh.visible = false;
+        if (b.zone) { ctx.zones.remove(b.zone); b.zone = null; }
+      }
+    }
+  }
+
   function update(dt) {
     const n = Math.max(1, Math.ceil(dt / 0.05 - 1e-6));
     const h = dt / n;
@@ -299,14 +391,20 @@ export function createProjectiles(ctx, I) {
         else if (!inst.sleeping) stepFree(inst, h);
       }
       updateGales(h);
+      updateBeams(h);
     }
     updateStreaks();
   }
 
   return {
-    update, settle, launchArrow, fireGale, retireOldest,
+    update, settle, launchArrow, fireGale, fireSwordBeam, retireOldest,
     /** a throwaway wind blade for the shader warm-up frame */
     warmObject() { const m = new THREE.Mesh(galeGeo, galeMat); m.name = 'warm-gale'; return m; },
-    drawCalls() { let n = streaks.visible ? 1 : 0; for (const g of gales) if (g.alive) n++; return n; },
+    drawCalls() {
+      let n = streaks.visible ? 1 : 0;
+      for (const g of gales) if (g.alive) n++;
+      for (const b of beams) if (b.alive) n += 2;
+      return n;
+    },
   };
 }

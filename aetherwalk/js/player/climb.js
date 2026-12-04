@@ -115,6 +115,43 @@ export function createClimb(ctx, P, body) {
     } catch { return null; }
   }
 
+  const _nearCol = [];
+  /** Probe whether a climbable tree trunk is within reach of hand point p (BotW-style tree climbing!) */
+  function probeTreeTrunk(p) {
+    const w = ctx.world;
+    if (!w || typeof w.collidersNear !== 'function') return null;
+    try {
+      const list = w.collidersNear(p.x, p.z, 0.95, _nearCol);
+      let best = null, bestD = Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (!c || c.kind !== 'tree' || c.y1 - c.y0 < 2.2) continue;
+        if (p.y < c.y0 - 0.3 || p.y > c.y1 + 0.5) continue;
+        const dx = p.x - c.x, dz = p.z - c.z;
+        const dist = Math.hypot(dx, dz);
+        const surfDist = Math.abs(dist - c.r);
+        if (surfDist > 0.75) continue;
+        if (surfDist < bestD) {
+          bestD = surfDist;
+          const nx = dist > 1e-4 ? dx / dist : 0;
+          const nz = dist > 1e-4 ? dz / dist : 1;
+          best = {
+            id: 'tree_climb', kind: 'tree', freeTree: true,
+            cx: c.x, cz: c.z, radius: c.r,
+            x: c.x + nx * c.r, z: c.z + nz * c.r,
+            y0: c.y0, y1: c.y1,
+            width: 999,
+            n: { x: nx, z: nz },
+            r: { x: -nz, z: nx },
+            topExit: { x: c.x + nx * (c.r * 0.4), y: c.y1 + 0.15, z: c.z + nz * (c.r * 0.4) },
+            point: new THREE.Vector3(c.x + nx * c.r, Math.max(c.y0 + 0.2, Math.min(c.y1, p.y)), c.z + nz * c.r),
+          };
+        }
+      }
+      return best;
+    } catch { return null; }
+  }
+
   /** can a hand at p grip something? → fills grabOut, true */
   function grabAt(p, allowFreeCliff = true, dirHint = null) {
     const w = worldClimb();
@@ -132,6 +169,14 @@ export function createClimb(ctx, P, body) {
       grabOut.id = best.id; grabOut.surface = best; grabOut.u = _d.x; grabOut.v = Math.max(0, Math.min(best.y1 - best.y0, _d.y));
       grabOut.point.set(best.x + best.r.x * _d.x + best.n.x * 0.12, best.y0 + grabOut.v, best.z + best.r.z * _d.x + best.n.z * 0.12);
       grabOut.normal.set(best.n.x, 0, best.n.z);
+      return true;
+    }
+    // Any tree trunk in the world is climbable!
+    const tree = probeTreeTrunk(p);
+    if (tree) {
+      grabOut.id = tree.id; grabOut.surface = tree; grabOut.u = 0; grabOut.v = p.y - tree.y0;
+      grabOut.point.copy(tree.point);
+      grabOut.normal.set(tree.n.x, 0, tree.n.z);
       return true;
     }
     if (allowFreeCliff) {
@@ -174,7 +219,7 @@ export function createClimb(ctx, P, body) {
     const lookDir = _d.set(0, 0, -1).applyQuaternion(input.head.quat).setY(0);
     if (!grabAt(p, true, lookDir)) return false;
     const s = grabOut.surface;
-    if (surf && s !== surf && !s.freeCliff && P.climbing) return false;
+    if (surf && s !== surf && !s.freeCliff && !s.freeTree && P.climbing) return false;
     const h = hold[hand];
     h.on = true; h.s = s; h.t = ctx.clock.time; h.since = 0; h.seq = ++seq;
     h.at.copy(p);                                                // locked where the hand is (no snap: 1:1)
@@ -182,7 +227,7 @@ export function createClimb(ctx, P, body) {
     h.pullFrom = ctx.rig.position.y;
     lead = hand; surf = s;
     C.hands[hand] = true;
-    input.haptic(hand, 0.5, 30);
+    input.haptic(hand, 0.26, 22);
     ctx.events.emit('climb:grab', { hand, surfaceId: s.id, point: grabOut.point });
     setClimbing(true, s);
     return true;
@@ -235,6 +280,20 @@ export function createClimb(ctx, P, body) {
   function keepOff(s) {
     ctx.rig.updateMatrixWorld();
     const h = input.head.pos.copy(input.head.localPos).applyMatrix4(ctx.rig.matrixWorld);
+    if (s.freeTree) {
+      // Hug the cylindrical tree trunk cleanly so the player can climb around & up to the canopy
+      const dx = h.x - s.cx, dz = h.z - s.cz;
+      const dist = Math.hypot(dx, dz) || 1;
+      const nx = dx / dist, nz = dz / dist;
+      s.n.x = nx; s.n.z = nz;
+      s.r.x = -nz; s.r.z = nx;
+      const minD = s.radius + 0.34;
+      if (dist < minD) {
+        ctx.rig.position.x += nx * (minD - dist);
+        ctx.rig.position.z += nz * (minD - dist);
+      }
+      return;
+    }
     if (s.freeCliff) {
       // Dynamically hug the terrain slope while staying ≥ 0.35 m outside rock
       const w = ctx.world;

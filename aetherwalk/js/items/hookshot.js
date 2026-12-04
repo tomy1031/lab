@@ -117,8 +117,9 @@ export function createHookshot(ctx, I) {
     return list;
   }
 
-  /** Raycast along (origin, dir) up to maxDist. Distinguishes solid non-person objects vs enemies vs people/animals. */
-  function castHook(origin, dir, maxDist = 44) {
+  /** Raycast along (origin, dir) up to maxDist. Hooks onto ALL solid non-person objects including instanced trees (trunks & canopies), rocks, cliffs, buildings, towers, ruins, and props! */
+  const _solidRay = { point: new THREE.Vector3(), normal: new THREE.Vector3() };
+  function castHook(origin, dir, maxDist = 54) {
     _ray.set(origin, dir);
     _ray.near = 1.1;
     _ray.far = maxDist;
@@ -173,24 +174,68 @@ export function createHookshot(ctx, I) {
       }
     } catch { /* stub */ }
 
-    // 3. Raycast against all non-person solid 3D world meshes (buildings, trees, towers, cliffs, rocks, terrain, props)
+    // 3. Raycast against all non-person solid 3D world meshes (Polyfork buildings, landmarks, towers, bridges, terrain)
     let worldHit = null;
     const meshes = collectHookables();
     const hits = _ray.intersectObjects(meshes, false);
     for (let i = 0; i < hits.length; i++) {
       const hit = hits[i];
       if (!hit || !hit.object || isExcludedNode(hit.object) || isLivingNode(hit.object)) continue;
-      if (hit.distance < 2.0) continue;
-      // Reject underwater points (cannot grapple underwater floor)
+      if (hit.distance < 1.8) continue;
       try {
         if (ctx.world?.waterDepthAt && ctx.world.waterDepthAt(hit.point.x, hit.point.z) > 0.8 && hit.point.y < (ctx.world.lakeLevel || 0) + 0.2) continue;
       } catch { /* stub */ }
       const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize() : dir.clone().negate();
-      worldHit = { kind: 'world', dist: hit.distance, point: hit.point.clone(), normal: n, object: hit.object };
+      worldHit = { kind: 'world', sub: 'mesh', dist: hit.distance, point: hit.point.clone(), normal: n, object: hit.object };
       break;
     }
 
-    // Also fallback-sample terrain heightfield along ray (for stub worlds or steep terrain edges)
+    // 4. Raycast against ALL instanced trees, rocks, pillars, lamps & structures via world.raycastSolid()!
+    // (flora.js uses custom shader InstancedBufferGeometry which Three.js Raycaster cannot see directly!)
+    try {
+      if (ctx.world && typeof ctx.world.raycastSolid === 'function') {
+        const sr = ctx.world.raycastSolid(origin, dir, maxDist, _solidRay);
+        if (sr && sr.kind !== 'water' && sr.distance >= 1.8 && (!worldHit || sr.distance < worldHit.dist)) {
+          worldHit = {
+            kind: 'world',
+            sub: sr.kind || 'solid',
+            dist: sr.distance,
+            point: new THREE.Vector3(sr.point.x, sr.point.y, sr.point.z),
+            normal: new THREE.Vector3(sr.normal.x, sr.normal.y, sr.normal.z).normalize(),
+          };
+        }
+      }
+    } catch { /* stub */ }
+
+    // 5. Raycast against instanced tree canopies & upper boughs so players can grapple high into any tree!
+    try {
+      const trees = ctx.world?.trees;
+      if (trees && trees.length) {
+        const lim = worldHit ? worldHit.dist : maxDist;
+        for (let i = 0; i < trees.length; i++) {
+          const tr = trees[i];
+          // Quick bounding reject along horizontal XZ
+          const dx = tr.x - origin.x, dz = tr.z - origin.z;
+          if (dx * dx + dz * dz > (lim + tr.canopyR + 2) * (lim + tr.canopyR + 2)) continue;
+          // Test canopy sphere
+          _to.set(tr.x, tr.canopyY, tr.z).sub(origin);
+          const proj = _to.dot(dir);
+          if (proj < 2.0 || proj > lim) continue;
+          const r = tr.canopyR * 0.85;
+          const perp2 = _to.lengthSq() - proj * proj;
+          if (perp2 <= r * r) {
+            const hitD = Math.max(2.0, proj - Math.sqrt(Math.max(0, r * r - perp2)));
+            if (!worldHit || hitD < worldHit.dist) {
+              const pt = origin.clone().addScaledVector(dir, hitD);
+              const n = pt.clone().sub(new THREE.Vector3(tr.x, tr.canopyY, tr.z)).normalize();
+              worldHit = { kind: 'world', sub: 'tree', dist: hitD, point: pt, normal: n };
+            }
+          }
+        }
+      }
+    } catch { /* stub */ }
+
+    // 6. Fallback-sample terrain heightfield along ray
     if (!worldHit && ctx.world && ctx.world.heightAt && !ctx.world.isStub) {
       for (let d = 3.0; d <= maxDist; d += 1.2) {
         const px = origin.x + dir.x * d, py = origin.y + dir.y * d, pz = origin.z + dir.z * d;
@@ -198,7 +243,7 @@ export function createHookshot(ctx, I) {
         if (py <= gy + 0.15) {
           if (ctx.world.waterDepthAt && ctx.world.waterDepthAt(px, pz) > 0.8) break;
           const n = ctx.world.normalAt ? ctx.world.normalAt(px, pz) : new THREE.Vector3(0, 1, 0);
-          worldHit = { kind: 'world', dist: d, point: new THREE.Vector3(px, Math.max(py, gy + 0.1), pz), normal: n };
+          worldHit = { kind: 'world', sub: 'ground', dist: d, point: new THREE.Vector3(px, Math.max(py, gy + 0.1), pz), normal: n };
           break;
         }
       }
@@ -215,9 +260,10 @@ export function createHookshot(ctx, I) {
     const inst = I.held[hand];
     if (!inst || inst.id !== 'hookshot') return false;
     if (state) { cancel(); return false; }
-    const H = inst.def.hookshot || { range: 44, extendSpeed: 95, pullSpeed: 26, enemyDamage: 4, enemyStun: 1.8 };
+    const H = inst.def.hookshot || { range: 54, extendSpeed: 98, pullSpeed: 28, enemyDamage: 4, enemyStun: 1.8 };
+    const range = Math.max(54, H.range || 54);
     aimRay(hand, _o, _dir);
-    const hit = castHook(_o, _dir, H.range);
+    const hit = castHook(_o, _dir, range);
     const start = muzzlePos(hand, new THREE.Vector3());
 
     let targetPos, targetNormal, hitKind;
@@ -226,14 +272,14 @@ export function createHookshot(ctx, I) {
       targetNormal = hit.normal ? hit.normal.clone() : _dir.clone().negate();
       hitKind = hit.kind;
     } else {
-      targetPos = _o.clone().addScaledVector(_dir, Math.min(26, H.range));
+      targetPos = _o.clone().addScaledVector(_dir, Math.min(30, range));
       targetNormal = _dir.clone().negate();
       hitKind = 'miss';
     }
 
     state = {
       phase: 'extend',
-      hand, inst, H,
+      hand, inst, H: { ...H, range },
       tipPos: start.clone(),
       targetPos,
       targetNormal,
@@ -242,7 +288,7 @@ export function createHookshot(ctx, I) {
       t: 0,
     };
     ctx.events.emit('item:use', { itemId: 'hookshot', action: 'hookshot_fire', hand, pos: start.clone() });
-    input.haptic(hand, 0.45, 50);
+    input.haptic(hand, 0.28, 32);
     return true;
   }
 
@@ -252,7 +298,7 @@ export function createHookshot(ctx, I) {
     if (p) {
       p.hookshotting = false;
       if (withHop && p.bodySim) {
-        p.bodySim.B.vy = Math.max(p.bodySim.B.vy, 3.2);
+        p.bodySim.B.vy = Math.max(p.bodySim.B.vy, 3.6);
         p.bodySim.B.fallStartY = p.pos.y;
         p.grounded = false;
       }
@@ -283,7 +329,6 @@ export function createHookshot(ctx, I) {
 
   function update(dt) {
     const p = P();
-    // Aim dot & VR trigger check
     let holdingHand = null;
     for (const hand of HANDS) {
       const inst = I.held[hand];
@@ -293,20 +338,22 @@ export function createHookshot(ctx, I) {
       if (dt > 0 && input.justPressed(trig)) fire(hand);
     }
 
-    // Update subtle aim reticle when holding Hookshot & not currently firing
+    // Update aim reticle when holding Hookshot & not currently firing
     if (holdingHand && !state && !ctx.ui?.menuOpen && dt > 0) {
       aimCheckT -= dt;
       if (aimCheckT <= 0) {
-        aimCheckT = 0.09;
+        aimCheckT = 0.08;
         aimRay(holdingHand, _o, _dir);
-        lastAimHit = castHook(_o, _dir, 44);
+        lastAimHit = castHook(_o, _dir, 54);
       }
       if (lastAimHit && (lastAimHit.kind === 'world' || lastAimHit.kind === 'enemy')) {
         aimDot.visible = true;
         aimDot.position.copy(lastAimHit.point);
         if (ctx.camera) aimDot.lookAt(ctx.camera.getWorldPosition(_mid));
-        aimDot.material.color.setHex(lastAimHit.kind === 'enemy' ? 0xffa64d : 0x5ceeff);
-        const sc = Math.max(0.6, Math.min(2.8, lastAimHit.dist * 0.08));
+        aimDot.material.color.setHex(
+          lastAimHit.kind === 'enemy' ? 0xffa64d : lastAimHit.sub === 'tree' ? 0x5effb0 : 0x5ceeff
+        );
+        const sc = Math.max(0.65, Math.min(3.0, lastAimHit.dist * 0.08));
         aimDot.scale.setScalar(sc);
       } else {
         aimDot.visible = false;
@@ -342,7 +389,7 @@ export function createHookshot(ctx, I) {
           }
           I.fx('spark', state.targetPos, { count: 14, speed: 5 });
           ctx.events.emit('item:use', { itemId: 'hookshot', action: 'hookshot_latch', hand: state.hand, pos: state.targetPos.clone() });
-          input.haptic(state.hand, 0.75, 80);
+          input.haptic(state.hand, 0.44, 48);
         } else if (state.hitKind === 'enemy' && state.hit?.target) {
           // Pierce & stun enemy, then retract!
           I.hitTarget(state.hit.target, {
@@ -351,13 +398,17 @@ export function createHookshot(ctx, I) {
           });
           I.fx('spark', state.targetPos, { count: 12, speed: 4 });
           ctx.events.emit('item:use', { itemId: 'hookshot', action: 'hookshot_latch', hand: state.hand, pos: state.targetPos.clone() });
-          input.haptic(state.hand, 0.55, 60);
+          input.haptic(state.hand, 0.36, 40);
           state.phase = 'retract';
           state.t = 0;
         } else if (state.hitKind === 'person' || state.hitKind === 'animal') {
           // Naturally bounce off people & friendly animals!
           I.fx('dust', state.targetPos, { count: 6, speed: 2 });
-          ctx.events.emit('ui:toast', { text: '人や動物には引っ掛けられない', sub: 'CANNOT HOOK PEOPLE OR ANIMALS', kind: 'info', ms: 1800, tag: 'hook' });
+          const isEn = ctx.settings?.get?.('lang') === 'en';
+          ctx.events.emit('ui:toast', {
+            text: isEn ? 'Cannot hook people or friendly animals' : '人や動物には引っ掛けられない',
+            sub: 'CANNOT HOOK PEOPLE OR ANIMALS', kind: 'info', ms: 1800, tag: 'hook',
+          });
           state.phase = 'retract';
           state.t = 0;
         } else {
@@ -377,6 +428,7 @@ export function createHookshot(ctx, I) {
 
       // Compute safe arrival position offset slightly outward from the surface normal
       const dest = _mid.copy(state.targetPos).addScaledVector(state.targetNormal, 0.9);
+      if (state.hit?.sub === 'tree') dest.y += 0.45; // slight lift onto upper tree branch / canopy!
       try {
         const gy = ctx.world.heightAt(dest.x, dest.z);
         if (dest.y < gy + 0.15) dest.y = gy + 0.15;
@@ -390,11 +442,10 @@ export function createHookshot(ctx, I) {
       const step = state.H.pullSpeed * dt;
 
       if (dist <= Math.max(1.25, step) || state.t > 2.4) {
-        // Arrived! Give a gentle upward pop and reset fall height for zero fall damage
         if (p) {
           p.hookshotting = false;
           if (p.bodySim) {
-            p.bodySim.B.vy = 2.6;
+            p.bodySim.B.vy = state.hit?.sub === 'tree' ? 3.4 : 2.6;
             p.bodySim.B.fallStartY = p.pos.y;
             p.bodySim.B.lastSafe.copy(p.pos);
           }
@@ -402,7 +453,7 @@ export function createHookshot(ctx, I) {
         }
         I.fx('gust', p ? p.pos : state.targetPos, { count: 10, speed: 4 });
         ctx.events.emit('item:use', { itemId: 'hookshot', action: 'hookshot_arrive', hand: state.hand, pos: state.targetPos.clone() });
-        input.haptic(state.hand, 0.4, 50);
+        input.haptic(state.hand, 0.24, 30);
         cancel(false);
         return;
       }

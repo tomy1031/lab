@@ -129,6 +129,31 @@ const BUILD = {
     b.gem(0.0112, 0, -0.0465, 0.0062);
     b.gem(-0.0112, 0, -0.0465, 0.0062);
   },
+  lance(b) {
+    // Azure Wind Jousting Lance (2.15 m): transformed form of the Wayfarer Blade while riding a horse!
+    // Leather grip + gold counterbalance pommel
+    b.lathe(wrapProfile(0.014, 0.14, 4, 0.0014), 7, C.leather, [0, 0, 0.01], [R90, 0, 0], 1, {
+      shade: (x, y, z, c) => { if (Math.hypot(x, y) < 0.0145) { c.multiplyScalar(0.72); c.ao = 0.72; } },
+    });
+    b.lathe([[0.0, 0.0], [0.016, 0.005], [0.022, 0.04], [0.014, 0.24], [0.0, 0.28]], 8, C.gold, [0, 0, 0.08], [R90, 0, 0], 1, { metal: 'gold' });
+    // Iconic flared gold vamplate (hand guard cone)
+    b.lathe([[0.016, 0], [0.095, 0.02], [0.082, 0.08], [0.052, 0.16], [0.036, 0.24]], 10, C.gold, [0, 0, -0.06], [-R90, 0, 0], 1, { metal: 'gold', smooth: true });
+    // Long tapered fluted lance body (-0.30 → -2.15 m) with bright azure wind core stripes
+    b.lathe([[0.038, 0], [0.034, 0.45], [0.026, 1.05], [0.016, 1.55], [0.005, 1.82], [0.0, 1.88]], 8, C.steel, [0, 0, -0.28], [-R90, 0, 0], 1, {
+      metal: true,
+      shade: (x, y, z, c) => {
+        const spiral = Math.sin(Math.atan2(y, x) * 2 - z * 7.5);
+        if (spiral > 0.62) c.setHex(C.cyan);
+        else if (z < -1.85) c.setHex(C.steelHi);
+        else c.setHex(C.steelBevel);
+      },
+    });
+    // Twin wind-crest fins near the vamplate + glowing azure gems
+    b.box(0.006, 0.14, 0.34, C.cyan, [0, 0, -0.44], [0, 0, 0]);
+    b.box(0.14, 0.006, 0.34, C.cyan, [0, 0, -0.44], [0, 0, 0]);
+    b.gem(0, 0.056, -0.16, 0.015);
+    b.gem(0, -0.056, -0.16, 0.015);
+  },
   spear(b) {
     // ash shaft with grain, a leather grip band, a gold collar and butt cap, a leaf-shaped steel head
     b.cyl(0.0142, 0.0156, 1.92, 7, C.wood, [0, 0, -0.42], [R90, 0, 0], 1, { smooth: true, hseg: 4, shade: grain('z', 2) });

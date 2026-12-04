@@ -15,7 +15,8 @@ export const ITEM_DEFS = {
     thrown: W({ damage: 4, minSpeed: 5 }), block: null, food: null, use: 'gale',
     element: 'none', flammable: false, icon: 'sword', size: 0.45,
     grab: [[0, 0, 0.08], [0, 0, -0.8]],
-    desc: 'まっすぐな片手剣。走るほど刃に風が宿る。',
+    desc: '右後ろに装備できる片手剣。騎乗時はランスに変形し、HP満タンで長押しすると蒼い光の斬撃を放つ。',
+    descEn: 'Holsters on right back. Morphs into a lance on horseback; hold trigger at full HP to fire an Azure Sword Beam.',
   },
   spear: {
     id: 'spear', name: '風切りの槍', en: 'Windcutter Spear', cat: 'weapon', stack: 1,
@@ -25,6 +26,7 @@ export const ITEM_DEFS = {
     element: 'none', flammable: false, icon: 'spear', size: 0.9,
     grab: [[0, 0, 0.55], [0, 0, -1.55]],
     desc: '柄の向きにまっすぐ突く。投げれば遠くの的にも届く。',
+    descEn: 'Long reach along the shaft. Thrust cleanly or throw it at distant foes.',
   },
   torch: {
     id: 'torch', name: '枝の松明', en: 'Branch Torch', cat: 'weapon', stack: 1,
@@ -35,6 +37,7 @@ export const ITEM_DEFS = {
     element: 'none', flammable: true, icon: 'torch', size: 0.3,
     grab: [[0, 0, 0.12], [0, 0, -0.5]],
     desc: '棍棒にもなる枝。火に近づけると燃え、暗がりを照らす。',
+    descEn: 'Ignites near fire to light dark ruins and deal bonus fire damage.',
   },
   shield: {
     id: 'shield', name: '木霊の盾', en: 'Echo Shield', cat: 'shield', stack: 1,
@@ -44,7 +47,8 @@ export const ITEM_DEFS = {
     block: W({ arc: 60, parryWindow: 0.25, parrySpeed: 1.5, stagger: 2 }), food: null, use: null,
     element: 'none', flammable: false, icon: 'shield', size: 0.3,
     grab: [[0.06, 0, 0]],
-    desc: '正面からの攻撃を受ける。攻撃に向けて押し出せば、はじき返す。',
+    desc: '左後ろに装備できる盾。攻撃を受け止め、瞬間に押し出せばはじき返す。',
+    descEn: 'Holsters on left back. Raise to block attacks or shove forward to parry and stagger foes.',
   },
   bow: {
     id: 'bow', name: '風弓', en: 'Wind Bow', cat: 'bow', stack: 1,
@@ -54,6 +58,7 @@ export const ITEM_DEFS = {
     element: 'none', flammable: false, icon: 'bow', size: 0.6,
     grab: [[0, 0, 0.4], [0, 0, -0.4]],
     desc: '片手で持ち、もう片手で肩ごしに矢を取って、つがえて引いて離す。',
+    descEn: 'Hold in one hand, draw an arrow from your shoulder with the other, aim, and release.',
   },
   arrow: {
     id: 'arrow', name: '矢', en: 'Arrow', cat: 'ammo', stack: 30, slots: [], owned: false,
@@ -62,6 +67,7 @@ export const ITEM_DEFS = {
     element: 'none', flammable: true, icon: 'arrow', size: 0.4,
     grab: [[0, 0, 0], [0, 0, -0.8]],
     desc: '弓で放つ。先を火に触れさせると火矢になる。',
+    descEn: 'Fired from the Wind Bow. Dip the tip in fire to shoot flaming arrows.',
   },
   bomb: {
     id: 'bomb', name: '爆ぜ実', en: 'Burstfruit', cat: 'throwable', stack: 8, slots: ['belt'], owned: false,
@@ -69,12 +75,14 @@ export const ITEM_DEFS = {
     bomb: W({ fuse: 3, radius: 4, center: 14, edge: 4, self: 4 }),
     element: 'none', flammable: true, icon: 'bomb', size: 0.07,
     desc: '握ってトリガーで点火（火に触れても）。3 秒後にはじける。投げても転がしてもいい。',
+    descEn: 'Pull trigger to light the 3-second fuse, then toss or roll to blast rocks and monsters.',
   },
   rock: {
     id: 'rock', name: '石ころ', en: 'Pebble', cat: 'throwable', stack: 10, slots: ['belt'], owned: false,
     melee: null, thrown: W({ damage: 3, minSpeed: 6, stun: 1.5 }), block: null, food: null, use: null,
     element: 'none', flammable: false, icon: 'rock', size: 0.05,
     desc: '拾って投げる。鈴やスイッチも鳴らせる。',
+    descEn: 'Throw to stun enemies or ring distant bells and switches.',
   },
   windfan: {
     id: 'windfan', name: '風扇', en: 'Gale Fan', cat: 'tool', stack: 1, slots: ['hipR', 'hipL'], owned: true,
@@ -82,6 +90,7 @@ export const ITEM_DEFS = {
     fan: W({ minSpeed: 2.5, range: 6, halfAngle: 30, cooldown: 0.45, life: 0.3 }),
     element: 'wind', flammable: false, icon: 'windfan', size: 0.2,
     desc: '面の向きにあおぐと突風が起きる。火を消し、飛び道具を跳ね返し、風車花を回す。',
+    descEn: 'Wave sharply to send a gust that deflects projectiles, spins pinwheels, and clears smoke.',
   },
   flask: {
     id: 'flask', name: '息吹の水筒', en: 'Breath Flask', cat: 'tool', stack: 1, slots: ['hipR', 'hipL'], owned: true,
@@ -90,6 +99,7 @@ export const ITEM_DEFS = {
     flask: W({ gulps: 3, tilt: 60, pourTilt: 120, gulpTime: 0.5, neck: -0.12 }),
     element: 'water', flammable: false, icon: 'flask', size: 0.08,
     desc: '口の近くで傾けて飲む（1口で HP +2）。水に沈めて汲み、逆さにして注ぐ。',
+    descEn: 'Tilt near your mouth to drink (HP +2 per gulp). Dip in water to refill.',
   },
   waybell: {
     id: 'waybell', name: '道しるべの鈴', en: 'Waybell', cat: 'tool', stack: 1, slots: [], owned: true,
@@ -97,6 +107,7 @@ export const ITEM_DEFS = {
     bell: W({ reversals: 4, window: 0.9, minSpeed: 1.0, ribbon: 6, cooldown: 2 }),
     element: 'none', flammable: false, icon: 'waybell', size: 0.08,
     desc: '振ると、目的地へ光の粒の帯が伸びる。手首に吊るしてある。',
+    descEn: 'Shake or trigger to send a glowing wind ribbon pointing toward your next objective.',
   },
   glider: {
     id: 'glider', name: '蒼風のパラセール', en: 'Azure Paraglider', cat: 'tool', stack: 1, slots: ['backL', 'backR', 'hipR', 'hipL'], owned: true,
@@ -104,6 +115,7 @@ export const ITEM_DEFS = {
     element: 'wind', flammable: false, icon: 'glider', size: 0.35,
     grab: [[0, 0, 0.14], [0, 0, -0.35]],
     desc: '空中で開くと風に乗って大空を滑空できる。PCは空中Space／G、VRは両腕を広げるかA。',
+    descEn: 'Open in mid-air to ride the wind and updrafts. Space/G on PC, spread arms or A in VR.',
   },
   boomerang: {
     id: 'boomerang', name: '蒼風のブーメラン', en: 'Azure Boomerang', cat: 'weapon', stack: 1, slots: ['hipR', 'hipL', 'backR', 'backL'], owned: true,
@@ -113,14 +125,16 @@ export const ITEM_DEFS = {
     element: 'wind', flammable: false, icon: 'boomerang', size: 0.32,
     grab: [[0, 0, 0.06], [0, 0, -0.35]],
     desc: '投げると風を切って弧を描き、敵をひるませアイテムを引き寄せて手元に戻る。左クリック／F／トリガー。',
+    descEn: 'Arcs through the air to stun enemies and magnet loose items back to your hand.',
   },
   hookshot: {
     id: 'hookshot', name: 'フックショット', en: 'Gale Hookshot', cat: 'tool', stack: 1, slots: ['hipR', 'hipL', 'backR', 'backL'], owned: true,
     melee: null, thrown: null, block: null, food: null, use: 'hookshot',
-    hookshot: W({ range: 44, extendSpeed: 95, pullSpeed: 26, enemyDamage: 4, enemyStun: 1.8 }),
+    hookshot: W({ range: 54, extendSpeed: 95, pullSpeed: 26, enemyDamage: 4, enemyStun: 1.8 }),
     element: 'wind', flammable: false, icon: 'hookshot', size: 0.28,
     grab: [[0, 0, 0.08], [0, 0, -0.3]],
-    desc: '木・建物・岩・崖など人以外の物体に鎖を撃ち込み、一気に飛び移る。左クリック／F／トリガー。',
+    desc: '木・樹冠・建物・岩・崖など人以外の物体に鎖を撃ち込み、一気に飛び移る（射程54m）。',
+    descEn: 'Fires a 54m wind chain that latches onto trees, canopies, buildings, rocks, and cliffs to zip across.',
   },
   apple: {
     id: 'apple', name: '陽りんご', en: 'Sun Apple', cat: 'food', stack: 10, slots: ['chest'], owned: false,
@@ -128,13 +142,15 @@ export const ITEM_DEFS = {
     food: W({ hp: 4, cookTo: 'apple_baked', cookTime: 3, bites: 2 }),
     element: 'none', flammable: false, icon: 'apple', size: 0.045,
     desc: '日なたの味。火にかざして 3 秒で焼きりんご。',
+    descEn: 'Restores 2 hearts (HP +4). Hold over a campfire for 3s to bake.',
   },
   apple_baked: {
     id: 'apple_baked', name: '焼き陽りんご', en: 'Baked Apple', cat: 'food', stack: 10, slots: ['chest'], owned: false,
     melee: null, thrown: W({ damage: 1, minSpeed: 6 }), block: null, use: null,
     food: W({ hp: 8, bites: 2 }),
     element: 'none', flammable: false, icon: 'apple_baked', size: 0.045,
-    desc: 'あたたかく甘い。',
+    desc: 'あたたかく甘い。HP を 8 回復する。',
+    descEn: 'Warm and sweet. Restores 4 full hearts (HP +8).',
   },
   mushroom: {
     id: 'mushroom', name: '灯りきのこ', en: 'Glowcap', cat: 'food', stack: 10, slots: ['chest'], owned: false,
@@ -142,6 +158,7 @@ export const ITEM_DEFS = {
     food: W({ hp: 2, stamina: 30, cookTo: 'mushroom_grilled', cookTime: 3, bites: 2 }),
     element: 'none', flammable: false, icon: 'mushroom', size: 0.045,
     desc: 'ほんのり光る。食べると追い風が少し吹く。',
+    descEn: 'Softly glowing forest cap. Restores HP +2 and Tailwind stamina +30.',
   },
   mushroom_grilled: {
     id: 'mushroom_grilled', name: '焼き灯りきのこ', en: 'Grilled Glowcap', cat: 'food', stack: 10, slots: ['chest'], owned: false,
@@ -149,6 +166,7 @@ export const ITEM_DEFS = {
     food: W({ hp: 6, stamina: 'full', bites: 2 }),
     element: 'none', flammable: false, icon: 'mushroom_grilled', size: 0.045,
     desc: '香ばしい。追い風が満ちる。',
+    descEn: 'Savory grilled cap. Restores HP +6 and completely refills Tailwind stamina.',
   },
   frostberry: {
     id: 'frostberry', name: '霜いちご', en: 'Frostberry', cat: 'food', stack: 10, slots: ['chest'], owned: false,
@@ -156,6 +174,7 @@ export const ITEM_DEFS = {
     food: W({ hp: 2, buff: 'frost', buffTime: 60, bites: 2 }),
     element: 'none', flammable: false, icon: 'frostberry', size: 0.04,
     desc: 'ひんやり。60 秒のあいだ追い風が減らない。',
+    descEn: 'Crisp mountain berry. Prevents stamina drain for 60 seconds.',
   },
   honeycomb: {
     id: 'honeycomb', name: '風蜜', en: 'Windhoney', cat: 'food', stack: 5, slots: ['chest'], owned: false,
@@ -163,24 +182,28 @@ export const ITEM_DEFS = {
     food: W({ hp: 'full', bites: 2 }),
     element: 'none', flammable: false, icon: 'honeycomb', size: 0.05,
     desc: 'HP がすべて戻る。宝箱と祠だけで手に入る。',
+    descEn: 'Rare golden nectar that restores all hearts completely.',
   },
   shard: {
     id: 'shard', name: '光のかけら', en: 'Light Shard', cat: 'material', stack: 999, slots: [], owned: false,
     melee: null, thrown: null, block: null, food: null, use: null, autoCollect: 1.0,
     element: 'none', flammable: false, icon: 'shard', size: 0.03,
     desc: '島の通貨。触れるか近くを通ると集まる。',
+    descEn: 'Island currency used at Old Gando\'s smithy. Magnetized automatically.',
   },
   aetherseed: {
     id: 'aetherseed', name: '風の種', en: 'Aether Seed', cat: 'key', stack: 24, slots: [], owned: false,
     melee: null, thrown: null, block: null, food: null, use: null, autoCollect: 1.0,
     element: 'wind', flammable: false, icon: 'aetherseed', size: 0.04,
     desc: '止まった風のかけら。4 つごとに追い風が強くなる。',
+    descEn: 'Crystallized wind. Every 4 seeds permanently boosts Tailwind capacity.',
   },
   pearl: {
     id: 'pearl', name: '息吹の珠', en: 'Breath Pearl', cat: 'key', stack: 5, slots: [], owned: false,
     melee: null, thrown: null, block: null, food: null, use: null, autoCollect: 1.0,
     element: 'none', flammable: false, icon: 'pearl', size: 0.035,
     desc: '祠のごほうび。最大 HP がハート 1 つ増える。',
+    descEn: 'Shrine reward that permanently increases maximum hearts by one.',
   },
 };
 for (const k of Object.keys(ITEM_DEFS)) Object.freeze(ITEM_DEFS[k]);

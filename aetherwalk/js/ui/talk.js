@@ -3,6 +3,7 @@
 // question the answer hint. PC: a DOM bubble at the top and the keys E (talk / next), Y (yes), N (no).
 import * as THREE from 'three';
 import { makePanel, card, text, C } from './text.js';
+import { t } from '../core/i18n.js';
 
 const CSS = `
 #aw-overlay .awui-talk { position:fixed; left:50%; bottom:112px; transform:translateX(-50%); display:none; pointer-events:none; min-width:300px;
@@ -44,8 +45,12 @@ export function createTalk(ctx, S, ui) {
 
   const vrNow = () => !!(ctx.flags && ctx.flags.xr) || !!(ctx.renderer && ctx.renderer.xr && ctx.renderer.xr.isPresenting);
   function hint(ask) {
-    if (ask) return vrNow() ? 'うなずく・A：はい　首をふる・B：いいえ' : 'Y：はい　／　N：いいえ';
-    return vrNow() ? '指してトリガー・近くで見つめる：話す' : 'E：話す・つぎへ';
+    if (ask) return vrNow()
+      ? t(ctx, 'うなずく・A：はい　首をふる・B：いいえ', 'Nod / A: Yes   Shake / B: No')
+      : t(ctx, 'Y：はい　／　N：いいえ', 'Y: Yes  /  N: No');
+    return vrNow()
+      ? t(ctx, '指してトリガー・近くで見つめる：話す', 'Point & Trigger or Gaze: Talk')
+      : t(ctx, 'E：話す・つぎへ', 'E: Talk / Next');
   }
   function draw() {
     const g = panel.g, W = panel.w, H = panel.h;

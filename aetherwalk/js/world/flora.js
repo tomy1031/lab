@@ -578,6 +578,7 @@ export function createFlora(env) {
   // 出発点からの眺めの軸（塔・湖・天の錨・峰）は木を置かない
   const inSightline = (x, z) => z > 150 && z < 540 && Math.abs(x - (z - 150) / 390 * 0) < 26 + (540 - z) * 0.09;
   const lamps = [];
+  const trees = [];
 
   // ── 木 ──
   const CELLS = 9;
@@ -611,7 +612,14 @@ export function createFlora(env) {
     const tint = rng.range(-1, 1);
     const forestBroad = kind === 'broad' && w[1] > 0.5;
     S[kind].add(x, h - 0.15 * s, z, s, rng.range(0, 6.28), forestBroad ? -0.9 + tint * 0.4 : tint, kind === 'pine' && h > 52 ? 2 : 0);
-    if (cr > 0) { col.addCollider({ x, z, r: cr, y0: h - 1, y1: h + (kind === 'giant' ? 22 : 5) * s, kind: 'tree' }); taken.push(x, z, cr + 1); }
+    if (cr > 0) {
+      const trunkH = (kind === 'giant' ? 24 : kind === 'pine' ? 10.5 : 8.2) * s;
+      const canopyY = h + (kind === 'giant' ? 23 : kind === 'pine' ? 7.5 : 6.4) * s;
+      const canopyR = (kind === 'giant' ? 8.2 : kind === 'pine' ? 3.2 : 3.6) * s;
+      col.addCollider({ x, z, r: cr, y0: h - 1, y1: h + trunkH, kind: 'tree' });
+      trees.push({ x, y: h, z, r: cr, trunkH, canopyY, canopyR, kind });
+      taken.push(x, z, cr + 1);
+    }
   }
 
   // ── 岩 ──
@@ -780,5 +788,5 @@ export function createFlora(env) {
     group.add(m);
     return m;
   }
-  return { group, update, setQuality, counts, lamps, scatters: S, mat, leafMesh };
+  return { group, update, setQuality, counts, lamps, trees, scatters: S, mat, leafMesh };
 }

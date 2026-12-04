@@ -1,0 +1,1058 @@
+{
+  "ja/mem_1_0": {
+    "file": "ja/mem_1_0.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 10.39,
+    "ratio": 1,
+    "transcript": "空の環が砕けて、黒い霧が島を飲み込んだ……私を庇って倒れたあなたは、この丘の眠りで必ず助かるわ。"
+  },
+  "en/mem_1_0": {
+    "file": "en/mem_1_0.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 10.03,
+    "ratio": 1,
+    "transcript": " The Sky-Ring shattered and the black mist swallowed our island... You fell protecting me, so this sacred slumber will save your life."
+  },
+  "ja/mem_1_1": {
+    "file": "ja/mem_1_1.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 7.41,
+    "ratio": 0.974,
+    "transcript": "お姉ちゃん 、 1人 で 湖 へ 行く の ? 騎士 様 が 目覚める まで 私 が ずっと この 丘 で 待っ てる から 。"
+  },
+  "en/mem_1_1": {
+    "file": "en/mem_1_1.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 7.81,
+    "ratio": 0.989,
+    "transcript": "Sister, you are going to the lake alone? I promise I will wait right here on this hill until the night wakes up."
+  },
+  "ja/mem_1_2": {
+    "file": "ja/mem_1_2.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 10.94,
+    "ratio": 0.913,
+    "transcript": "お 願い 目 を 覚まし たら 4 つ の 金 の 塔 を 鳴らし て 湖 の 奥 で 待つ 私 を 助け に 来 て 剣 と 翼 は ここ に 残す わ 。"
+  },
+  "en/mem_1_2": {
+    "file": "en/mem_1_2.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 9.64,
+    "ratio": 1,
+    "transcript": "Please, when you awaken, ring the four bell towers and come save me at the heart of the lake. I leave your sword and glider here."
+  },
+  "ja/mem_2_0": {
+    "file": "ja/mem_2_0.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 12.05,
+    "ratio": 0.822,
+    "transcript": "騎士 よ 、 お前 の 愛犬 を 打ち直し た ぞ 。 馬 に またがれ ば 、 ランス に 変わり 、 体力 が 道 で ば 、 光 の 斬撃 を 放つ 名犬 だ 。"
+  },
+  "en/mem_2_0": {
+    "file": "en/mem_2_0.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 12.67,
+    "ratio": 1,
+    "transcript": " Knight, I have reforged your blade. Mount a steed and it becomes a lance; at full strength, it fires a beam of azure wind."
+  },
+  "ja/mem_2_1": {
+    "file": "ja/mem_2_1.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 9.04,
+    "ratio": 0.854,
+    "transcript": "ガンジ、黒、村の みんなを お願い。 私たち 2人で 湖 へ 行き、暴走した 光の核を 必ず 封じて 来るわ。"
+  },
+  "en/mem_2_1": {
+    "file": "en/mem_2_1.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 7.67,
+    "ratio": 1,
+    "transcript": " Gando, Kuro, please keep the villagers safe. The two of us will ride to the lake and seal the runaway core."
+  },
+  "ja/mem_2_2": {
+    "file": "ja/mem_2_2.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 8.49,
+    "ratio": 0.974,
+    "transcript": "約束 だ ぞ 。 2人 とも 生き て 戻っ て こい 。 村 の 焚き火 は お前 たち が 帰る 日 まで 絶対 に 絶やさ ん 。"
+  },
+  "en/mem_2_2": {
+    "file": "en/mem_2_2.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 8.8,
+    "ratio": 1,
+    "transcript": "Swear you will both come back alive. We will never let the village bonfires go out until the day you return!"
+  },
+  "ja/mem_3_0": {
+    "file": "ja/mem_3_0.mp3",
+    "who": "sera",
+    "voice": "Sulafat",
+    "seconds": 9.75,
+    "ratio": 1,
+    "transcript": "アリア様、森の風が止まり、動物たちまで怯えています。空の環はなぜ落ちてしまったのですか？"
+  },
+  "en/mem_3_0": {
+    "file": "en/mem_3_0.mp3",
+    "who": "sera",
+    "voice": "Sulafat",
+    "seconds": 8.63,
+    "ratio": 0.949,
+    "transcript": " Lady Aria, the forest winds have died and even the animals are trembling. Why did the Sky-Ring"
+  },
+  "ja/mem_3_1": {
+    "file": "ja/mem_3_1.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 10.3,
+    "ratio": 0.82,
+    "transcript": "湖 に 落ち た 風 の 心臓 は 、 じゃあ - く な 怪物 じゃ ない の 。 砕け て 1人ぼっち に なり 、 苦しん で 黒い 霧 を 吐い て いる だけ 。"
+  },
+  "en/mem_3_1": {
+    "file": "en/mem_3_1.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 8.88,
+    "ratio": 1,
+    "transcript": "The wind heart that fell into the lake is not an evil monster. It was shattered and left alone, weeping dark mist in pain."
+  },
+  "ja/mem_3_2": {
+    "file": "ja/mem_3_2.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 9.14,
+    "ratio": 0.974,
+    "transcript": "だから滅ぼすのではなく、4つの鐘の音で心を鎮めるの。森の鐘が再び鳴る日を信じていて。"
+  },
+  "en/mem_3_2": {
+    "file": "en/mem_3_2.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 9,
+    "ratio": 1,
+    "transcript": " So we must not destroy it—we must soothe it with the four Bell Towers. Hold faith until the forest bell rings again."
+  },
+  "ja/mem_4_0": {
+    "file": "ja/mem_4_0.mp3",
+    "who": "ruka",
+    "voice": "Alnilam",
+    "seconds": 8.78,
+    "ratio": 1,
+    "transcript": " アリア、騎士よ！ 黒い魔物の群れが谷を塞いだ！ まだ避難しきれない仲間がいるんだ！"
+  },
+  "en/mem_4_0": {
+    "file": "en/mem_4_0.mp3",
+    "who": "ruka",
+    "voice": "Alnilam",
+    "seconds": 5.87,
+    "ratio": 1,
+    "transcript": "Aria, knight. A horde of shadow beasts has blocked the canyon, and our people are still evacuating."
+  },
+  "ja/mem_4_1": {
+    "file": "ja/mem_4_1.mp3",
+    "who": "zaji",
+    "voice": "Sadachbia",
+    "seconds": 8.38,
+    "ratio": 0.976,
+    "transcript": "俺 が 崖 の 上道 を 作っ て 、 皆 を 逃がす 。 あんた たち は 、 馬 を 飛ばし て 、 湖 の 心臓 を 止め に 行っ て くれ 。"
+  },
+  "en/mem_4_1": {
+    "file": "en/mem_4_1.mp3",
+    "who": "zaji",
+    "voice": "Sadachbia",
+    "seconds": 6.01,
+    "ratio": 1,
+    "transcript": " I will lead everyone up the cliffs to safety! Ride your horses straight to the lake and stop that core!"
+  },
+  "ja/mem_4_2": {
+    "file": "ja/mem_4_2.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 6.85,
+    "ratio": 0.795,
+    "transcript": "ありがとう、2人とも。最高。私たちの背中を信じてくれたみんなの明日のために。"
+  },
+  "en/mem_4_2": {
+    "file": "en/mem_4_2.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 5.78,
+    "ratio": 1,
+    "transcript": "Thank you both. Come, my Knight, for the tomorrow of everyone who trusted our backs."
+  },
+  "ja/mem_5_0": {
+    "file": "ja/mem_5_0.mp3",
+    "who": "yukime",
+    "voice": "Erinome",
+    "seconds": 11.86,
+    "ratio": 1,
+    "transcript": "古い星図の解読が終わりました。四つの鐘の塔が同時に響けば、湖へ光の橋が架かり、封印を解けます。"
+  },
+  "en/mem_5_0": {
+    "file": "en/mem_5_0.mp3",
+    "who": "yukime",
+    "voice": "Erinome",
+    "seconds": 9.78,
+    "ratio": 0.873,
+    "transcript": " I finished decoding the ancient star chart. When all four Bell Towers chime together, a bridge of light opens"
+  },
+  "ja/mem_5_1": {
+    "file": "ja/mem_5_1.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 9.43,
+    "ratio": 0.848,
+    "transcript": "でも 今 の 私 1人 で は 封印 を 維持 する の が 精 いっぱい 。 いつ か 騎士 が 目覚め た 時 の ため に この 記録 を 残し て 。"
+  },
+  "en/mem_5_1": {
+    "file": "en/mem_5_1.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 7.33,
+    "ratio": 0.988,
+    "transcript": "Right now, holding the seal takes everything I have. Leave this record for the day my night awakens."
+  },
+  "ja/mem_5_2": {
+    "file": "ja/mem_5_2.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 9.6,
+    "ratio": 0.949,
+    "transcript": " つたえてほしいの 「どうか自分を責めないで。四つの風を連れて、もう一度会いに来て」と。"
+  },
+  "en/mem_5_2": {
+    "file": "en/mem_5_2.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 7.12,
+    "ratio": 1,
+    "transcript": "Tell them this: Please do not blame yourself. Bring the four winds back and come see me once more."
+  },
+  "ja/mem_6_0": {
+    "file": "ja/mem_6_0.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 9.05,
+    "ratio": 1,
+    "transcript": "これが最後の記憶。あの日、暴走した光のやいばから私をかばって、あなたはここで倒れたの。"
+  },
+  "en/mem_6_0": {
+    "file": "en/mem_6_0.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 8.93,
+    "ratio": 0.978,
+    "transcript": " ...This is our final memory. That day, you stepped in front of the runaway blade of light and fell right here to save"
+  },
+  "ja/mem_6_1": {
+    "file": "ja/mem_6_1.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 12.74,
+    "ratio": 0.796,
+    "transcript": "10年 も の あい だ 私 は 湖 の 中央 で 渚 の 心臓 を 抱きしめ 続け て き た わ あなた が 目 を 覚まし 風 を 運ん で くれる と 信じ て"
+  },
+  "en/mem_6_1": {
+    "file": "en/mem_6_1.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 9.39,
+    "ratio": 1,
+    "transcript": " For ten long years, I have held the Stillheart at the center of the lake—believing you would wake and carry the wind back."
+  },
+  "ja/mem_6_2": {
+    "file": "ja/mem_6_2.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 11.33,
+    "ratio": 0.889,
+    "transcript": "さあ 、 光 の 端 を 渡っ て き て あなた の 歩み と 4 つ の 金 の 値 で 今 こそ ユラ 島 に 本当 の 朝 を 取り戻し ましょう 。"
+  },
+  "en/mem_6_2": {
+    "file": "en/mem_6_2.mp3",
+    "who": "aria",
+    "voice": "Aoede",
+    "seconds": 8.11,
+    "ratio": 0.934,
+    "transcript": " Now cross the bridge of light. With your footsteps and the four bells, let us bring a true dawn back to Yura"
+  },
+  "ja/gando_mem_0": {
+    "file": "ja/gando_mem_0.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 9.75,
+    "ratio": 0.84,
+    "transcript": "10 年 前 の 梶原 の 記憶 が 戻っ た の か 。 あの 夜 お前 と アリア を 送り出し た の を 昨日 の こと の よう に 覚え てる ぞ 。"
+  },
+  "ja/gando_mem_1": {
+    "file": "ja/gando_mem_1.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 8.21,
+    "ratio": 1,
+    "transcript": "お前の剣はうまに乗ればランスに変わり、体力が満タンなら光のざんげきを飛ばせる。"
+  },
+  "ja/gando_mem_2": {
+    "file": "ja/gando_mem_2.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 4.36,
+    "ratio": 1,
+    "transcript": "光のかけらを持ってきたら、何度でもきたえ直してやるからな！"
+  },
+  "en/gando_mem_0": {
+    "file": "en/gando_mem_0.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 13.37,
+    "ratio": 1,
+    "transcript": " ...So you remembered that night at the forge ten years ago. I remember sending you and Aria off like it was yesterday."
+  },
+  "en/gando_mem_1": {
+    "file": "en/gando_mem_1.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 8.38,
+    "ratio": 1,
+    "transcript": "Your blade transforms into a lance on horseback and fires a charged beam when your hearts are full."
+  },
+  "en/gando_mem_2": {
+    "file": "en/gando_mem_2.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 7.19,
+    "ratio": 1,
+    "transcript": " Bring me Light Shards anytime, and I will temper your blade even sharper!"
+  },
+  "ja/gando_first_0": {
+    "file": "ja/gando_first_0.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 7.71,
+    "ratio": 0.944,
+    "transcript": "おお 10 年 眠っ て い た 騎士 様 が 本当 に 目 を 覚まし た の か ? わし は 鍛冶屋 の ガンド だ 。"
+  },
+  "ja/gando_first_1": {
+    "file": "ja/gando_first_1.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 10.08,
+    "ratio": 0.977,
+    "transcript": "右肩の後ろに剣 左肩の後ろに盾を背負えるように整えておいたぞ。 馬に乗れば剣はランスに 変化する。"
+  },
+  "ja/gando_first_2": {
+    "file": "ja/gando_first_2.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 8.94,
+    "ratio": 0.905,
+    "transcript": "体力 が 満タン の とき に トリガー を 長 押し すれ ば 青い 光 の 斬撃 波 も 放てる 。 いつ で も 機体 に 来い よ 。"
+  },
+  "en/gando_first_0": {
+    "file": "en/gando_first_0.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 8.7,
+    "ratio": 0.961,
+    "transcript": "By the wind, the knight who slept for 10 years is finally awake. I am old Gando, the village smith."
+  },
+  "en/gando_first_1": {
+    "file": "en/gando_first_1.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 8.86,
+    "ratio": 1,
+    "transcript": " Your sword rests over your right shoulder and your shield over your left. Ride a horse, and that sword becomes a lance!"
+  },
+  "en/gando_first_2": {
+    "file": "en/gando_first_2.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 8.42,
+    "ratio": 1,
+    "transcript": " Hold the trigger at full health to unleash an Azure Wind Beam. Come by anytime to temper your gear!"
+  },
+  "ja/gando_drill_0": {
+    "file": "ja/gando_drill_0.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 7.21,
+    "ratio": 1,
+    "transcript": "いい筋だ！ 盾はただ構えるだけじゃなく、当たる瞬間に前へ押し出すんだ。"
+  },
+  "ja/gando_drill_1": {
+    "file": "ja/gando_drill_1.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 4.73,
+    "ratio": 1,
+    "transcript": "そう すりゃ 魔物 も 大きく ひるん で 、 反撃 の 隙 が できる ぞ 。"
+  },
+  "en/gando_drill_0": {
+    "file": "en/gando_drill_0.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 6.93,
+    "ratio": 1,
+    "transcript": "Fine form! Do not just hold the shield, shove it forward the instant a blow lands."
+  },
+  "en/gando_drill_1": {
+    "file": "en/gando_drill_1.mp3",
+    "who": "gando",
+    "voice": "Charon",
+    "seconds": 4.55,
+    "ratio": 1,
+    "transcript": "That sends monsters reeling wide open for a counterattack."
+  },
+  "ja/towa_n4_0": {
+    "file": "ja/towa_n4_0.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 5.76,
+    "ratio": 0.923,
+    "transcript": "やったよ。4つの鐘が全部鳴って、鏡の湖に光の橋がかかった。"
+  },
+  "ja/towa_n4_1": {
+    "file": "ja/towa_n4_1.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 5.89,
+    "ratio": 0.829,
+    "transcript": "みずうみ の 中央 の 小島 で 姉 の アリア が 10 年 ずっと あなた を 待ち 続け て いる よ 。"
+  },
+  "ja/towa_n4_2": {
+    "file": "ja/towa_n4_2.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 4.19,
+    "ratio": 1,
+    "transcript": "村のみんなで祈ってる。どうか、姉さんを助け出して。"
+  },
+  "en/towa_n4_0": {
+    "file": "en/towa_n4_0.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 6.57,
+    "ratio": 1,
+    "transcript": " You did it! All four bells rang, and the bridge of light has appeared across Mirror Lake!"
+  },
+  "en/towa_n4_1": {
+    "file": "en/towa_n4_1.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 5.09,
+    "ratio": 1,
+    "transcript": " On the central islet, my sister Aria has been waiting ten whole years for you."
+  },
+  "en/towa_n4_2": {
+    "file": "en/towa_n4_2.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 5.06,
+    "ratio": 1,
+    "transcript": " The whole village is praying for you. Please bring her back safely!"
+  },
+  "ja/towa_mem1_0": {
+    "file": "ja/towa_mem1_0.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 4.79,
+    "ratio": 0.792,
+    "transcript": "丘 の 光 の 柱 で 10 年 前 の 約束 を 思い出し た ん だ ね 。"
+  },
+  "ja/towa_mem1_1": {
+    "file": "ja/towa_mem1_1.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 8.49,
+    "ratio": 1,
+    "transcript": "空の環が砕けた日、あなたは姉さんを庇って倒れ、姉さんはあなたを救うため十年の眠りにつかせたの。"
+  },
+  "ja/towa_mem1_2": {
+    "file": "ja/towa_mem1_2.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 6.19,
+    "ratio": 0.829,
+    "transcript": "4 つ の 金 の 塔 を 鳴らせ ば 、 水海 の 封印 が 解ける よ 。 ねえ さん を 一緒 に 助け に 行こう 。"
+  },
+  "en/towa_mem1_0": {
+    "file": "en/towa_mem1_0.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 4.29,
+    "ratio": 0.935,
+    "transcript": "So you saw our 10-year-old promise in the Pillar of Light?"
+  },
+  "en/towa_mem1_1": {
+    "file": "en/towa_mem1_1.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 8.28,
+    "ratio": 0.962,
+    "transcript": "When the sky ring broke, you fell saving my sister, and she put you in a 10-year slumber to heal you."
+  },
+  "en/towa_mem1_2": {
+    "file": "en/towa_mem1_2.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 6.71,
+    "ratio": 1,
+    "transcript": "\nRing all four Bell Towers to open the seal on Mirror Lake. Let us go save Aria together!"
+  },
+  "ja/towa_first_0": {
+    "file": "ja/towa_first_0.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 7.7,
+    "ratio": 0.947,
+    "transcript": "やっ と 目 を 覚まし た ん だ ね 。 私 は アリア の 妹 トワ だ よ 。 ずっと この 日 を 待っ て い た の 。"
+  },
+  "ja/towa_first_1": {
+    "file": "ja/towa_first_1.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 13.26,
+    "ratio": 0.839,
+    "transcript": "10 年 前 空 の 巨神 が 砕け て 風 が 止まっ た 日 あなた は 姉さん を かばっ て 倒れ た の 。 姉さん は 今 も 湖 の 奥 で 黒い 霧 を 抑え 続け て いる わ 。"
+  },
+  "ja/towa_first_2": {
+    "file": "ja/towa_first_2.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 8.24,
+    "ratio": 0.953,
+    "transcript": "まずは道端の青い光の柱に触れて記憶を取り戻して それからすぐ先の鐘の塔を鳴らしてみよう。"
+  },
+  "en/towa_first_0": {
+    "file": "en/towa_first_0.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 8.87,
+    "ratio": 1,
+    "transcript": " Oh... you finally woke up! I am Towa, Aria's younger sister. I have waited ten years for this day!"
+  },
+  "en/towa_first_1": {
+    "file": "en/towa_first_1.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 9.59,
+    "ratio": 0.963,
+    "transcript": "10 years ago when the skyring shattered, you fell protecting Arya. She is still holding back the dark mist at the center of the lake."
+  },
+  "en/towa_first_2": {
+    "file": "en/towa_first_2.mp3",
+    "who": "towa",
+    "voice": "Laomedeia",
+    "seconds": 7.13,
+    "ratio": 1,
+    "transcript": " Touch the glowing blue memory pillar on the hill first, then climb the nearby Bell Tower to awaken the wind!"
+  },
+  "ja/mio_first_0": {
+    "file": "ja/mio_first_0.mp3",
+    "who": "mio",
+    "voice": "Autonoe",
+    "seconds": 3.73,
+    "ratio": 0.92,
+    "transcript": "ねね 、アリア お姉ちゃん の パラ セール 持っ てる ん でしょ ?"
+  },
+  "ja/mio_first_1": {
+    "file": "ja/mio_first_1.mp3",
+    "who": "mio",
+    "voice": "Autonoe",
+    "seconds": 6.87,
+    "ratio": 1,
+    "transcript": "高い木や崖の上まで登ってジャンプしたら、空をふわっと飛べるんだって！ 見せてー！"
+  },
+  "en/mio_first_0": {
+    "file": "en/mio_first_0.mp3",
+    "who": "mio",
+    "voice": "Autonoe",
+    "seconds": 3.69,
+    "ratio": 1,
+    "transcript": "Hey, hey. You have Lady Aria's paraglider, right?"
+  },
+  "en/mio_first_1": {
+    "file": "en/mio_first_1.mp3",
+    "who": "mio",
+    "voice": "Autonoe",
+    "seconds": 7.28,
+    "ratio": 1,
+    "transcript": " Climb a tall tree or cliff and leap off—they say you can soar through the sky! Show me!"
+  },
+  "ja/sora_first_0": {
+    "file": "ja/sora_first_0.mp3",
+    "who": "sora",
+    "voice": "Puck",
+    "seconds": 6.22,
+    "ratio": 0.938,
+    "transcript": "村 の 入り口 に 蔵 の つい た 馬 が いる よ 。 近づく だけ で 簡単 に 乗れる ん だっ て 。"
+  },
+  "ja/sora_first_1": {
+    "file": "ja/sora_first_1.mp3",
+    "who": "sora",
+    "voice": "Puck",
+    "seconds": 8.58,
+    "ratio": 0.887,
+    "transcript": "umaに 乗っ てる 時 は 降りる ボタン を 長押し し ない と 降り ない から 安心 だ よ 。 剣 が 長い ランス に なる の も かっこ いい ん だ 。"
+  },
+  "en/sora_first_0": {
+    "file": "en/sora_first_0.mp3",
+    "who": "sora",
+    "voice": "Puck",
+    "seconds": 6.22,
+    "ratio": 1,
+    "transcript": " There is a saddled horse right by the village gate! Just walk up and press to hop right on!"
+  },
+  "en/sora_first_1": {
+    "file": "en/sora_first_1.mp3",
+    "who": "sora",
+    "voice": "Puck",
+    "seconds": 8.22,
+    "ratio": 1,
+    "transcript": "You have to hold the dismount button to get off so you never fall by mistake and your sword turns into a huge lance."
+  },
+  "ja/hana_first_0": {
+    "file": "ja/hana_first_0.mp3",
+    "who": "hana",
+    "voice": "Kore",
+    "seconds": 8.71,
+    "ratio": 0.919,
+    "transcript": "おかえりなさい騎士様宿屋風見亭の花よ10年もよく耐えて戻ってきてくれたわね"
+  },
+  "ja/hana_first_1": {
+    "file": "ja/hana_first_1.mp3",
+    "who": "hana",
+    "voice": "Kore",
+    "seconds": 4.91,
+    "ratio": 1,
+    "transcript": " 焚き火のある村の中なら黒い魔物は入ってこないから安心して。"
+  },
+  "ja/hana_first_2": {
+    "file": "ja/hana_first_2.mp3",
+    "who": "hana",
+    "voice": "Kore",
+    "seconds": 8.56,
+    "ratio": 1,
+    "transcript": "さあ、温かいスープをどうぞ。体力が満タンなら、剣から光の斬撃も放てるようになるわよ!"
+  },
+  "en/hana_first_0": {
+    "file": "en/hana_first_0.mp3",
+    "who": "hana",
+    "voice": "Kore",
+    "seconds": 8.85,
+    "ratio": 1,
+    "transcript": " Welcome back, Sir Knight! I am Hana of the Windhaven Inn. Ten long years—thank goodness you returned."
+  },
+  "en/hana_first_1": {
+    "file": "en/hana_first_1.mp3",
+    "who": "hana",
+    "voice": "Kore",
+    "seconds": 7.03,
+    "ratio": 1,
+    "transcript": " Shadow monsters cannot enter villages lit by bonfires, so you are always safe here."
+  },
+  "en/hana_first_2": {
+    "file": "en/hana_first_2.mp3",
+    "who": "hana",
+    "voice": "Kore",
+    "seconds": 7.39,
+    "ratio": 1,
+    "transcript": "have some warm soup to fill your hearts. At full health, your sword unleashes a beam of light."
+  },
+  "ja/kuro_first_0": {
+    "file": "ja/kuro_first_0.mp3",
+    "who": "kuro",
+    "voice": "Orus",
+    "seconds": 7.25,
+    "ratio": 0.889,
+    "transcript": "日 久し ぶり だ な 相棒 村 の 栄誉 隊長 の 黒 だ 。 外 は 黒い 魔物 だらけ だ から 気 を つけろ よ 。"
+  },
+  "ja/kuro_first_1": {
+    "file": "ja/kuro_first_1.mp3",
+    "who": "kuro",
+    "voice": "Orus",
+    "seconds": 9.54,
+    "ratio": 0.907,
+    "transcript": "Y ボタン 、 PC は タブ で 時間 を 止め て 装備 ボックス を 開き 、 レーザー ビーム で 右手 左手 の 装備 を 選べる ぞ 。"
+  },
+  "ja/kuro_first_2": {
+    "file": "ja/kuro_first_2.mp3",
+    "who": "kuro",
+    "voice": "Orus",
+    "seconds": 7.37,
+    "ratio": 0.919,
+    "transcript": "フックショット は 木 に も 建物 に も 崖 に も 引っ掛け られる 木登り も 上手 に 使っ て 戦え 。"
+  },
+  "en/kuro_first_0": {
+    "file": "en/kuro_first_0.mp3",
+    "who": "kuro",
+    "voice": "Orus",
+    "seconds": 8.18,
+    "ratio": 1,
+    "transcript": "Good to see you awake, partner. I am Kuro, captain of the guard. Watch out for shadow beasts beyond the gate."
+  },
+  "en/kuro_first_1": {
+    "file": "en/kuro_first_1.mp3",
+    "who": "kuro",
+    "voice": "Orus",
+    "seconds": 10.03,
+    "ratio": 1,
+    "transcript": "Press Y or Tab on PC to freeze time, open your item box, and aim your laser beam to equip left and right hands."
+  },
+  "en/kuro_first_2": {
+    "file": "en/kuro_first_2.mp3",
+    "who": "kuro",
+    "voice": "Orus",
+    "seconds": 6.99,
+    "ratio": 1,
+    "transcript": "Your hook shot latches onto trees, roofs, rocks, and cliffs, and you can climb trees directly, too."
+  },
+  "ja/lina_first_0": {
+    "file": "ja/lina_first_0.mp3",
+    "who": "lina",
+    "voice": "Leda",
+    "seconds": 7.24,
+    "ratio": 0.81,
+    "transcript": "まあ 、 本当 に 目覚め られ た の です ね 。 約束 通り の リナ です 。 ちょうど 甘い リンゴ が 取れ た ところ な の 。"
+  },
+  "ja/lina_first_1": {
+    "file": "ja/lina_first_1.mp3",
+    "who": "lina",
+    "voice": "Leda",
+    "seconds": 8.09,
+    "ratio": 0.978,
+    "transcript": "体力 が 減っ たら 装備 ボックス から すぐ 食べ られ ます よ 。 満タン を 保て ば 剣 の チャージ 攻撃 も 打て ます から ね 。"
+  },
+  "ja/lina_first_2": {
+    "file": "ja/lina_first_2.mp3",
+    "who": "lina",
+    "voice": "Leda",
+    "seconds": 2.28,
+    "ratio": 0.818,
+    "transcript": "はい 、 旅 の お とも に どうぞ 。"
+  },
+  "en/lina_first_0": {
+    "file": "en/lina_first_0.mp3",
+    "who": "lina",
+    "voice": "Leda",
+    "seconds": 6.78,
+    "ratio": 1,
+    "transcript": " Oh, you really have awakened! I am Lina the herbalist, and I just picked fresh Sun Apples."
+  },
+  "en/lina_first_1": {
+    "file": "en/lina_first_1.mp3",
+    "who": "lina",
+    "voice": "Leda",
+    "seconds": 6.82,
+    "ratio": 0.953,
+    "transcript": "item straight from your item box anytime. Keeping your hearts full unlocks your sword's charged beam."
+  },
+  "en/lina_first_2": {
+    "file": "en/lina_first_2.mp3",
+    "who": "lina",
+    "voice": "Leda",
+    "seconds": 2.12,
+    "ratio": 1,
+    "transcript": "Here, take one for the road."
+  },
+  "ja/sera_first_0": {
+    "file": "ja/sera_first_0.mp3",
+    "who": "sera",
+    "voice": "Sulafat",
+    "seconds": 6.85,
+    "ratio": 0.903,
+    "transcript": "こもれびの集落 へ ようこそ。 送風の 騎士 様。 私 は 森 を 守っ て いる せら です。"
+  },
+  "ja/sera_first_1": {
+    "file": "ja/sera_first_1.mp3",
+    "who": "sera",
+    "voice": "Sulafat",
+    "seconds": 6.43,
+    "ratio": 0.917,
+    "transcript": "この 森 の 高い 木々 は 直接 登る こと も 福 ショット で 飛び移る こと も でき ます よ 。"
+  },
+  "ja/sera_first_2": {
+    "file": "ja/sera_first_2.mp3",
+    "who": "sera",
+    "voice": "Sulafat",
+    "seconds": 9,
+    "ratio": 1,
+    "transcript": "祠の前の青い光の柱に、十年前アリア様が気づいた「核の正体」が残っています。"
+  },
+  "en/sera_first_0": {
+    "file": "en/sera_first_0.mp3",
+    "who": "sera",
+    "voice": "Sulafat",
+    "seconds": 7.65,
+    "ratio": 1,
+    "transcript": "Welcome to Canopy Hamlet, Azure Knight. I am Sera, keeper of the Whispering Forest."
+  },
+  "en/sera_first_1": {
+    "file": "en/sera_first_1.mp3",
+    "who": "sera",
+    "voice": "Sulafat",
+    "seconds": 5.81,
+    "ratio": 1,
+    "transcript": " You can climb the tall trees here directly or zip from trunk to trunk with your Hookshot."
+  },
+  "en/sera_first_2": {
+    "file": "en/sera_first_2.mp3",
+    "who": "sera",
+    "voice": "Sulafat",
+    "seconds": 8.13,
+    "ratio": 1,
+    "transcript": " Touch the blue pillar before the shrine to witness the truth Lady Aria discovered ten years ago."
+  },
+  "ja/ren_first_0": {
+    "file": "ja/ren_first_0.mp3",
+    "who": "ren",
+    "voice": "Iapetus",
+    "seconds": 8.34,
+    "ratio": 1,
+    "transcript": "あんたが噂の騎士か。俺は森の弓使い、レンだ。奥には光弾を撃ってくる浮遊魔物がいるぞ。"
+  },
+  "ja/ren_first_1": {
+    "file": "ja/ren_first_1.mp3",
+    "who": "ren",
+    "voice": "Iapetus",
+    "seconds": 7.65,
+    "ratio": 1,
+    "transcript": "木に登って上から弓で狙うか ブーメラン や チャージ 斬撃 で 動き を 止める と 戦い やすい ぜ"
+  },
+  "en/ren_first_0": {
+    "file": "en/ren_first_0.mp3",
+    "who": "ren",
+    "voice": "Iapetus",
+    "seconds": 10.55,
+    "ratio": 1,
+    "transcript": " So you are the awakened knight. I am Ren, ranger of these woods. Watch out for floating shadow wisps ahead."
+  },
+  "en/ren_first_1": {
+    "file": "en/ren_first_1.mp3",
+    "who": "ren",
+    "voice": "Iapetus",
+    "seconds": 6.63,
+    "ratio": 1,
+    "transcript": " Climb a tree for a vantage point with your bow, or stun them with your Boomerang and charged sword beam."
+  },
+  "ja/ruka_first_0": {
+    "file": "ja/ruka_first_0.mp3",
+    "who": "ruka",
+    "voice": "Alnilam",
+    "seconds": 7.39,
+    "ratio": 1,
+    "transcript": " 茜の隊商宿へようこそ！ 隊商長のルカだ。あんたが生きて戻ってくれて本当に嬉しいぜ！"
+  },
+  "ja/ruka_first_1": {
+    "file": "ja/ruka_first_1.mp3",
+    "who": "ruka",
+    "voice": "Alnilam",
+    "seconds": 7.52,
+    "ratio": 0.907,
+    "transcript": "宿のそばに元気な馬がいるから自由に乗ってくれ。馬乗なら剣がランスになって突撃できるぞ！"
+  },
+  "en/ruka_first_0": {
+    "file": "en/ruka_first_0.mp3",
+    "who": "ruka",
+    "voice": "Alnilam",
+    "seconds": 7.14,
+    "ratio": 1,
+    "transcript": " Welcome to Madder Outpost! I am Ruka, Caravan Master. Seeing you back on your feet makes my day!"
+  },
+  "en/ruka_first_1": {
+    "file": "en/ruka_first_1.mp3",
+    "who": "ruka",
+    "voice": "Alnilam",
+    "seconds": 6.08,
+    "ratio": 1,
+    "transcript": "Take the saddled horse by the inn whenever you want. On horseback your sword becomes a jousting lance."
+  },
+  "ja/doran_first_0": {
+    "file": "ja/doran_first_0.mp3",
+    "who": "doran",
+    "voice": "Schedar",
+    "seconds": 6.39,
+    "ratio": 1,
+    "transcript": "ほう、蒼風の騎士が帰ってきたか。わしは島の歴史を語り継ぐドランじゃ。"
+  },
+  "ja/doran_first_1": {
+    "file": "ja/doran_first_1.mp3",
+    "who": "doran",
+    "voice": "Schedar",
+    "seconds": 8.79,
+    "ratio": 0.838,
+    "transcript": "かつて 空 に 輝い た 蒼天 の 環 が 砕け た 10 年 前 から 島 は 黒い 霧 に 閉ざさ れ て おる 。"
+  },
+  "ja/doran_first_2": {
+    "file": "ja/doran_first_2.mp3",
+    "who": "doran",
+    "voice": "Schedar",
+    "seconds": 8.28,
+    "ratio": 0.818,
+    "transcript": "島 中 の 6 つ の 青い 光 の 柱 を 巡れ ば 失わ れ た お前 の 記憶 が 全て 蘇る ぞ 。"
+  },
+  "en/doran_first_0": {
+    "file": "en/doran_first_0.mp3",
+    "who": "doran",
+    "voice": "Schedar",
+    "seconds": 7.19,
+    "ratio": 1,
+    "transcript": "Ah, the Azure Knight returns! I am Doran, chronicler of Yura Island."
+  },
+  "en/doran_first_1": {
+    "file": "en/doran_first_1.mp3",
+    "who": "doran",
+    "voice": "Schedar",
+    "seconds": 7.38,
+    "ratio": 1,
+    "transcript": " Ever since the Sky-Ring shattered ten years ago, dark mist has stilled our winds."
+  },
+  "en/doran_first_2": {
+    "file": "en/doran_first_2.mp3",
+    "who": "doran",
+    "voice": "Schedar",
+    "seconds": 8.04,
+    "ratio": 1,
+    "transcript": "Seek all six glowing memory pillars across the island to piece together everything you lost."
+  },
+  "ja/zaji_first_0": {
+    "file": "ja/zaji_first_0.mp3",
+    "who": "zaji",
+    "voice": "Sadachbia",
+    "seconds": 8.12,
+    "ratio": 0.897,
+    "transcript": "よお 、 相棒 。 崖 登り の ざじ だ 。 急 な 崖 も 太い 気 も 手 を 伸ばし て 掴め ば どこ で も 自由 に 登れる ぜ 。"
+  },
+  "ja/zaji_first_1": {
+    "file": "ja/zaji_first_1.mp3",
+    "who": "zaji",
+    "voice": "Sadachbia",
+    "seconds": 6.25,
+    "ratio": 1,
+    "transcript": " てっぺんまで登ったらそのまま飛び出してパラセールを開きな。最高に気持ちいいぞ！"
+  },
+  "en/zaji_first_0": {
+    "file": "en/zaji_first_0.mp3",
+    "who": "zaji",
+    "voice": "Sadachbia",
+    "seconds": 6.55,
+    "ratio": 1,
+    "transcript": "Hey partner, Zaji the Mountaineer here. Reach out and grab any steep cliff or tree trunk to climb freely."
+  },
+  "en/zaji_first_1": {
+    "file": "en/zaji_first_1.mp3",
+    "who": "zaji",
+    "voice": "Sadachbia",
+    "seconds": 5.23,
+    "ratio": 1,
+    "transcript": "Once you crest the top, leap straight into your paraglider. There is nothing like it."
+  },
+  "ja/yukime_first_0": {
+    "file": "ja/yukime_first_0.mp3",
+    "who": "yukime",
+    "voice": "Erinome",
+    "seconds": 6.75,
+    "ratio": 0.879,
+    "transcript": "よくぞ雪山の観測所まで登って来られましたね、騎士様。観測者の雪目です。"
+  },
+  "ja/yukime_first_1": {
+    "file": "ja/yukime_first_1.mp3",
+    "who": "yukime",
+    "voice": "Erinome",
+    "seconds": 9.66,
+    "ratio": 0.956,
+    "transcript": "氷を纏った魔物には炎が効果的ですよ。 観測所の横の青い光にアリア様の大切な伝言が残っています。"
+  },
+  "en/yukime_first_0": {
+    "file": "en/yukime_first_0.mp3",
+    "who": "yukime",
+    "voice": "Erinome",
+    "seconds": 7.05,
+    "ratio": 1,
+    "transcript": " You climbed all the way to Frost Watch, Sir Knight. I am Yukime, observatory keeper."
+  },
+  "en/yukime_first_1": {
+    "file": "en/yukime_first_1.mp3",
+    "who": "yukime",
+    "voice": "Erinome",
+    "seconds": 8.46,
+    "ratio": 1,
+    "transcript": " Fire works best against frost-armored foes. Beside this lodge lies the message Lady Aria left for you."
+  },
+  "ja/toto_n4_0": {
+    "file": "ja/toto_n4_0.mp3",
+    "who": "toto",
+    "voice": "Umbriel",
+    "seconds": 6.95,
+    "ratio": 1,
+    "transcript": "おおっ！ 四つの鐘がそろって、湖の真ん中へ光の橋が現れたぞ！"
+  },
+  "ja/toto_n4_1": {
+    "file": "ja/toto_n4_1.mp3",
+    "who": "toto",
+    "voice": "Umbriel",
+    "seconds": 5.58,
+    "ratio": 0.97,
+    "transcript": "三橋 の 最後 の 記憶 を 見 て から 渡る と いい 。 アリア 様 が 待っ てる ぞ 。 行っ て こい 。"
+  },
+  "en/toto_n4_0": {
+    "file": "en/toto_n4_0.mp3",
+    "who": "toto",
+    "voice": "Umbriel",
+    "seconds": 6.56,
+    "ratio": 1,
+    "transcript": "Look at that. All four bells chimed and the Bridge of Light spans Mirror Lake."
+  },
+  "en/toto_n4_1": {
+    "file": "en/toto_n4_1.mp3",
+    "who": "toto",
+    "voice": "Umbriel",
+    "seconds": 6.51,
+    "ratio": 1,
+    "transcript": "Witness the final memory right here on the pier. Then go bring Lady Aria home."
+  },
+  "ja/toto_first_0": {
+    "file": "ja/toto_first_0.mp3",
+    "who": "toto",
+    "voice": "Umbriel",
+    "seconds": 9.67,
+    "ratio": 1,
+    "transcript": "やあ騎士様、港の釣り人トトだよ。じゅうねんもの間、この桟橋からみずうみの小島を見守り続けてきたのさ。"
+  },
+  "ja/toto_first_1": {
+    "file": "ja/toto_first_1.mp3",
+    "who": "toto",
+    "voice": "Umbriel",
+    "seconds": 9.88,
+    "ratio": 0.744,
+    "transcript": "4 つ の 金 が 全て なら ば 光 の 橋 が かかる 3橋 の 田 の 青い 光 に あの 日 最後 の 記憶 が 残っ てる よ 。"
+  },
+  "en/toto_first_0": {
+    "file": "en/toto_first_0.mp3",
+    "who": "toto",
+    "voice": "Umbriel",
+    "seconds": 7.89,
+    "ratio": 1,
+    "transcript": " Ah, Sir Knight I am Toto the fisherman. For ten years I have kept watch over that islet from this pier."
+  },
+  "en/toto_first_1": {
+    "file": "en/toto_first_1.mp3",
+    "who": "toto",
+    "voice": "Umbriel",
+    "seconds": 8.65,
+    "ratio": 1,
+    "transcript": "Ring all four bells to summon the Lightbridge. The final memory from that fateful night glows right beside this dock."
+  }
+}

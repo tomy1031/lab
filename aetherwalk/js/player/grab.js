@@ -71,7 +71,9 @@ export function createGrab(ctx, P, holsters, climb = null) {
         return true;
       }
     }
-    // 4. a climbing surface (DESIGN_V2 §2): the hand locks to the wall
+    // 3.5. easy VR horse mount when gripping near a saddled horse
+    if (ctx.flags.xr && !P.riding && P.horse_?.tryGripMount?.(hand)) return true;
+    // 4. a climbing surface (DESIGN_V2 §2): the hand locks to the wall or tree trunk
     if (climb && climb.tryGrip(hand)) return true;
     // 5. something within reach
     const near = items.nearestGrabbable(hd.pos, 0.25);
