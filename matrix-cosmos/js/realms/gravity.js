@@ -157,6 +157,23 @@ export class GravityRealm {
     );
     this.einsteinRing.position.set(0, 1.35, -4.3);
     this.lensGroup.add(this.einsteinRing);
+
+    // Visible curved golden light rays bending around BOTH sides of the Black Hole from the lighthouse behind it!
+    const makeRayCurve = (sign) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 1.35, -9.8),
+        new THREE.Vector3(sign * 1.45, 1.35, -7.0),
+        new THREE.Vector3(sign * 1.35, 1.35, -4.3),
+        new THREE.Vector3(sign * 0.65, 1.42, -2.0),
+      ]);
+      return new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 36, 0.02, 8, false),
+        new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.78 })
+      );
+    };
+    this.rayLeft = makeRayCurve(-1);
+    this.rayRight = makeRayCurve(1);
+    this.lensGroup.add(this.rayLeft, this.rayRight);
   }
 
   _buildBoats() {
@@ -390,23 +407,27 @@ export class GravityRealm {
       const highSpd = 1.0 / observerRate;
       const lowSpd = slowFactor / observerRate;
 
+      this._highT = (this._highT || 0) + dt * highSpd;
+      this._lowT = (this._lowT || 0) + dt * lowSpd;
       if (this.highIsland.sails) this.highIsland.sails.rotation.z -= dt * 1.8 * highSpd;
       for (const h of this.highIsland.hands) h.rotation.z -= dt * 2.2 * highSpd;
       if (this.lowIsland.sails) this.lowIsland.sails.rotation.z -= dt * 1.8 * lowSpd;
       for (const h of this.lowIsland.hands) h.rotation.z -= dt * 2.2 * lowSpd;
 
-      const stateKey = `${this.nearHorizon}|${M < 0.06 ? 0 : 1}`;
+      const stateKey = `${this.nearHorizon}|${M < 0.06 ? 0 : 1}|${Math.floor(this._highT)}|${Math.floor(this._lowT)}`;
       if (stateKey !== this._lastKey) {
         this._lastKey = stateKey;
+        const hStr = `${this._highT.toFixed(0)}秒`;
+        const lStr = `${this._lowT.toFixed(0)}秒`;
         if (M < 0.06) {
-          this.highIsland.badge.userData.updateText('遠い村：同じ速さ', '#38bdf8', 'rgba(10,16,30,0.9)', '#38bdf8');
-          this.lowIsland.badge.userData.updateText('真ん中の島：同じ速さ', '#38bdf8', 'rgba(10,16,30,0.9)', '#38bdf8');
+          this.highIsland.badge.userData.updateText(`遠い村：${hStr}`, '#38bdf8', 'rgba(10,16,30,0.9)', '#38bdf8');
+          this.lowIsland.badge.userData.updateText(`真ん中の島：${lStr}`, '#38bdf8', 'rgba(10,16,30,0.9)', '#38bdf8');
         } else if (this.nearHorizon) {
-          this.highIsland.badge.userData.updateText('遠い村：20倍 超早送り！！', '#ef4444', 'rgba(10,16,30,0.92)', '#ef4444');
-          this.lowIsland.badge.userData.updateText('あなたの隣：ふつうの速さ', '#38bdf8', 'rgba(10,16,30,0.9)', '#38bdf8');
+          this.highIsland.badge.userData.updateText(`遠い村：${hStr}（超早送り！）`, '#ef4444', 'rgba(10,16,30,0.92)', '#ef4444');
+          this.lowIsland.badge.userData.updateText(`あなたの隣：${lStr}`, '#38bdf8', 'rgba(10,16,30,0.9)', '#38bdf8');
         } else {
-          this.highIsland.badge.userData.updateText('遠い村：ふつうの速さ', '#38bdf8', 'rgba(10,16,30,0.9)', '#38bdf8');
-          this.lowIsland.badge.userData.updateText('星のそば：ほぼ止まる！', '#f59e0b', 'rgba(10,16,30,0.9)', '#f59e0b');
+          this.highIsland.badge.userData.updateText(`遠い村：${hStr}`, '#38bdf8', 'rgba(10,16,30,0.9)', '#38bdf8');
+          this.lowIsland.badge.userData.updateText(`星のそば：${lStr}（ほぼ停止）`, '#f59e0b', 'rgba(10,16,30,0.9)', '#f59e0b');
         }
       }
     } else {
@@ -422,6 +443,12 @@ export class GravityRealm {
       this.ghostRight.position.set(bhX + split, 0.2, -8.8);
       this.einsteinRing.material.opacity = THREE.MathUtils.smoothstep(this.lensAlign, 0.72, 0.98) * 0.9;
       this.einsteinRing.scale.setScalar(0.92 + Math.sin(t * 2.5) * 0.03);
+      if (this.rayLeft && this.rayRight) {
+        const rayVis = THREE.MathUtils.smoothstep(this.lensAlign, 0.28, 0.75) * 0.75;
+        this.rayLeft.material.opacity = rayVis;
+        this.rayRight.material.opacity = rayVis;
+        this.rayLeft.visible = this.rayRight.visible = rayVis > 0.02;
+      }
     }
     if (id !== 'lens') this.bhGroup.position.x = 0;
   }

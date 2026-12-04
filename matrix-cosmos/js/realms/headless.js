@@ -301,14 +301,21 @@ export class HeadlessRealm {
 
     this.glassesRig = new THREE.Group();
     const frameMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.4, metalness: 0.25 });
+    const hoodMat = new THREE.MeshBasicMaterial({ color: '#090d16', side: THREE.DoubleSide });
 
-    // Opaque divider mask with TWO circular cutouts (represented cleanly by thick rings + opaque bridge + outer hood)
-    this.lensL = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 14, 48), frameMat);
-    this.lensL.position.x = -0.13;
-    this.lensR = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 14, 48), frameMat);
-    this.lensR.position.x = 0.13;
-    this.bridge = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.06, 0.022), frameMat);
-    this.glassesRig.add(this.lensL, this.lensR, this.bridge);
+    // Authentic two-hole glasses mask: two circular holes with an opaque center bridge & dark rim
+    this.lensL = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.16, 40), hoodMat);
+    this.lensL.position.x = -0.135;
+    this.lensR = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.16, 40), hoodMat);
+    this.lensR.position.x = 0.135;
+    const rimL = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.016, 12, 48), frameMat);
+    rimL.position.x = -0.135;
+    const rimR = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.016, 12, 48), frameMat);
+    rimR.position.x = 0.135;
+    this.bridge = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.14, 0.022), frameMat);
+    this.rimL = rimL;
+    this.rimR = rimR;
+    this.glassesRig.add(this.lensL, this.lensR, rimL, rimR, this.bridge);
     this.singleGroup.add(this.glassesRig);
   }
 
@@ -517,8 +524,12 @@ export class HeadlessRealm {
       const zNow = THREE.MathUtils.lerp(headLocal.z - 0.62, headLocal.z + 0.04, k);
       this.glassesRig.position.set(headLocal.x, headLocal.y, zNow);
       const spread = THREE.MathUtils.smoothstep(k, 0.55, 0.95);
-      this.lensL.position.x = -0.13 - spread * 0.35;
-      this.lensR.position.x = 0.13 + spread * 0.35;
+      const lx = -0.135 - spread * 0.42;
+      const rx = 0.135 + spread * 0.42;
+      this.lensL.position.x = lx;
+      this.lensR.position.x = rx;
+      if (this.rimL) this.rimL.position.x = lx;
+      if (this.rimR) this.rimR.position.x = rx;
       this.bridge.visible = k < 0.72;
     }
   }
