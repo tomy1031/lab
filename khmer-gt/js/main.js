@@ -475,3 +475,53 @@ window.KHMER_GT = {
     carCount: raceMgr.cars.length,
   }),
 };
+
+// PWA Install Prompt & Offline Service Worker Registration
+(() => {
+  let deferredInstall = null;
+  const btnInstall = document.getElementById('btn-pwa-install');
+  const btnUpdate = document.getElementById('btn-pwa-update');
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstall = e;
+    btnInstall?.classList.remove('hidden');
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstall = null;
+    btnInstall?.classList.add('hidden');
+  });
+  btnInstall?.addEventListener('click', async () => {
+    if (!deferredInstall) return;
+    deferredInstall.prompt();
+    try { await deferredInstall.userChoice; } catch { /* ignore */ }
+    deferredInstall = null;
+    btnInstall.classList.add('hidden');
+  });
+
+  // Register Service Worker only in published bundled builds (where tools/bundle.mjs sets KHMER_GT_BUILD & fills sw.js)
+  if ('serviceWorker' in navigator && window.KHMER_GT_BUILD) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || refreshing) return;
+      refreshing = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+      const offerUpdate = (worker) => {
+        if (!worker || !btnUpdate) return;
+        btnUpdate.classList.remove('hidden');
+        btnUpdate.onclick = () => worker.postMessage('SKIP_WAITING');
+      };
+      if (reg.waiting) offerUpdate(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const sw = reg.installing;
+        if (!sw) return;
+        sw.addEventListener('statechange', () => {
+          if (sw.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(sw);
+        });
+      });
+    }).catch(() => {});
+  }
+})();
