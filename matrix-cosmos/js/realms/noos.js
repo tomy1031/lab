@@ -125,6 +125,14 @@ export class NoosRealm {
     this.rodGroup.add(bar, capL, capR);
     this.psi12Group.add(this.rodGroup);
 
+    // Luminous Golden "Seeing Ray" linking Lighthouse -> Apple -> Viewer's 0cm Eye when Depth collapses!
+    this.seeingBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.014, 0.014, 12.6, 12).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.0 })
+    );
+    this.seeingBeam.position.set(0, 1.54, -5.8);
+    this.psi12Group.add(this.seeingBeam);
+
     this.psi12Badge = makeBadge('横幅＝外の定規で測れる「2m」', { w: 1.55, h: 0.22, color: '#0284c7', fontSize: 30 });
     this.psi12Badge.position.set(0, 2.18, -1.7);
     this.psi12Group.add(this.psi12Badge);
@@ -216,19 +224,24 @@ export class NoosRealm {
   }
 
   // ---- 5) ψ7-8 球精神: TRUE Conformal Sphere Inversion (r' = R² / r)! ----
-  // Tiny skull cage (r = 0.5m) explodes OUTWARD into the outermost horizon, while the distant outer town & sky invert INSIDE-OUT onto the concave inner wall wrapping 360° around & above you!
+  // Narrow dark head-cage (r = 0.55m) explodes OUTWARD into the outermost horizon, while the distant outer town & sky invert INSIDE-OUT onto the concave inner wall wrapping 360° around & above you!
   _buildPsi78Inversion() {
     const assets = this.app.assets;
     this.psi78Group = new THREE.Group();
     this.group.add(this.psi78Group);
 
-    // Inner "Skull Cage" around viewer (r = 0.55m -> explodes via 1/r to r = 14m outer boundary!)
+    // Inner "Skull Cage" + subtle dark vignette ring around viewer (r = 0.55m -> explodes via 1/r to outer horizon!)
     this.skullCage = new THREE.Mesh(
       new THREE.SphereGeometry(0.55, 24, 18),
-      new THREE.MeshBasicMaterial({ color: '#64748b', wireframe: true, transparent: true, opacity: 0.48 })
+      new THREE.MeshBasicMaterial({ color: '#334155', wireframe: true, transparent: true, opacity: 0.52 })
     );
     this.skullCage.position.set(0, 1.56, 0.55);
-    this.psi78Group.add(this.skullCage);
+    this.skullHood = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 1.4, 36),
+      new THREE.MeshBasicMaterial({ color: '#090d16', transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    this.skullHood.position.set(0, 1.56, 0.22);
+    this.psi78Group.add(this.skullCage, this.skullHood);
 
     // Inverted Concave Awareness Dome (appears as the world turns inside-out!)
     this.invDome = new THREE.Mesh(
@@ -528,6 +541,7 @@ export class NoosRealm {
       }
     } else if (id === 'psi12') {
       this.rodGroup.rotation.y = k * (Math.PI / 2);
+      this.seeingBeam.material.opacity = THREE.MathUtils.smoothstep(k, 0.55, 0.98) * 0.52;
       const isDot = k > 0.82;
       if (isDot !== this._lastDot) {
         this._lastDot = isDot;
@@ -580,11 +594,17 @@ export class NoosRealm {
     } else if (id === 'psi78') {
       // TRUE Mathematical Sphere Inversion (r' = R² / r around viewer at (0, 1.56, 0.55))!
       this.app.env.state.inversion = k;
-      // Skull cage explodes from r=0.55m -> r=14m (outermost infinite horizon!)
+      const headLocal = this.group.worldToLocal(input.head.clone());
+      // Skull cage & narrow head-hood explode from r=0.55m -> infinite horizon!
       const skullScale = Math.pow(24, k);
+      this.skullCage.position.copy(headLocal);
       this.skullCage.scale.setScalar(skullScale);
-      this.skullCage.material.opacity = (1 - k) * 0.5;
-      this.invDome.material.opacity = k * 0.3;
+      this.skullCage.material.opacity = (1 - k) * 0.52;
+      this.skullHood.position.set(headLocal.x, headLocal.y, headLocal.z - 0.33);
+      this.skullHood.scale.setScalar(1 + k * 7.5);
+      this.skullHood.material.opacity = (1 - THREE.MathUtils.smoothstep(k, 0.1, 0.65)) * 0.85;
+      this.skullHood.visible = k < 0.72;
+      this.invDome.material.opacity = k * 0.32;
       this.invDome.rotation.y = t * 0.08;
 
       const cx = 0, cy = 1.56, cz = 0.55;

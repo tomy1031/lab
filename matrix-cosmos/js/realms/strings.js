@@ -179,6 +179,7 @@ export class StringsRealm {
       };
     }
 
+    const scaleStr = k < 0.25 ? '10cm（硬いリンゴ）' : k < 0.65 ? '10⁻¹⁰m 原子（99.9999%空っぽ）' : '10⁻³⁵m 光の波の共鳴！';
     return {
       headline: this.silent
         ? '【振動ゼロ】波の響きが止まると、硬いリンゴも物質もすべて静寂の空っぽへ溶けて消える'
@@ -186,7 +187,7 @@ export class StringsRealm {
           ? '【最深部】硬い粒は存在しない—あるのは空っぽの空間に響く「光の波の共鳴」だけ！'
           : 'リンゴの中へ切れ目なく潜ってみよう—99.9999%が空っぽの空間だった！',
       subTabs,
-      slider: { label: 'リンゴ → 空っぽの原子 → 光の波', value: this.targetVal, readout: k < 0.3 ? '硬いリンゴ' : k < 0.7 ? '99.9999% 空っぽ' : '光の波の共鳴！' },
+      slider: { label: 'リンゴ → 空っぽの原子 → 光の波', value: this.targetVal, readout: scaleStr },
       actions: [
         { id: 'act:zoom', label: k > 0.65 ? '↺ リンゴへ戻る' : '🔬 最深部（光の波）へ潜る！', hot: true, active: k > 0.65 },
         { id: 'act:silent', label: this.silent ? '🎵 波を鳴らす（物質が戻る）' : '🔇 波を止める（世界が消える）', active: this.silent },

@@ -57,7 +57,13 @@ export class DimensionsRealm {
     this.hiddenApple = assets.spawn('apple');
     this.hiddenApple.scale.setScalar(0.55);
     this.hiddenApple.position.set(0, 0.04, 0);
-    this.flatPivot.add(this.hiddenApple);
+    // Flat 2D Resident trapped outside the closed room who can ONLY see the dark wall!
+    const resident2D = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.16, 0.06, 20),
+      new THREE.MeshBasicMaterial({ color: '#0284c7' })
+    );
+    resident2D.position.set(0, 0.05, 1.48);
+    this.flatPivot.add(this.hiddenApple, resident2D);
 
     this.flatBadge = makeBadge('2D住人の視点：壁しか見えず、中の宝は存在すら見えない！', {
       w: 1.82, h: 0.22, color: '#0284c7', fontSize: 27,

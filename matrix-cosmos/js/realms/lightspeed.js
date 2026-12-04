@@ -295,12 +295,19 @@ export class LightspeedRealm {
       const b = Math.min(0.92, beta);
       const slow = Math.sqrt(Math.max(0.05, 1 - b * b));
 
-      // Upper race: Ball moves at (bus + ball) speed, Light is LOCKED at constant speed!
-      const busSpd = b * 2.2;
-      this._ballX += dt * (2.4 + busSpd);
+      // Upper race: Moving Bus physically drives forward! Ball moves at (bus + ball) speed, Light is LOCKED at constant c!
+      const busSpd = b * 1.45;
+      this._busX = (this._busX ?? -3.2) + dt * busSpd;
+      if (this._busX > -0.8) {
+        this._busX = -3.2;
+        this._ballX = this._busX + 0.72;
+        this._lightX = this._busX + 0.72;
+      }
+      this.raceBus.position.x = this._busX;
+      this._ballX += dt * (2.2 + busSpd * 1.65);
       this._lightX += dt * 3.0; // NEVER increases with bus speed!
-      if (this._ballX > 3.6) this._ballX = -2.2;
-      if (this._lightX > 3.6) this._lightX = -2.2;
+      if (this._ballX > 3.8) this._ballX = this._busX + 0.72;
+      if (this._lightX > 3.8) this._lightX = this._busX + 0.72;
       this.raceBall.position.x = this._ballX;
       this.raceLight.position.x = this._lightX;
 

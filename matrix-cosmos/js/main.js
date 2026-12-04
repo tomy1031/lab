@@ -12,6 +12,7 @@ import { DimensionsRealm } from './realms/dimensions.js';
 import { StringsRealm } from './realms/strings.js';
 import { NoosRealm } from './realms/noos.js';
 import { HeadlessRealm } from './realms/headless.js';
+import { AwakeningRealm } from './realms/awakening.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -88,6 +89,7 @@ class ConstructCosmosApp {
       new StringsRealm(this),
       new NoosRealm(this),
       new HeadlessRealm(this),
+      new AwakeningRealm(this),
     ];
     this.realms.forEach((r, idx) => {
       r.globalIdx = idx;
@@ -121,8 +123,8 @@ class ConstructCosmosApp {
     this.audio.chime(this.secretUnlocked ? 784 : 392, this.secretUnlocked);
     this._toast(
       this.secretUnlocked
-        ? '◆ 隠し領域 解放 — S1 ヌース観察子(α・ψ・Ω・Φ) / S2 頭がない(5実験)'
-        : '隠し領域を閉じました'
+        ? '◆ 深層メニュー解放 — S1 ヌース / S2 頭がない / S3 覚醒OS'
+        : '深層メニューを閉じました'
     );
   }
 
@@ -255,7 +257,7 @@ class ConstructCosmosApp {
     }
     if (e.key && e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
       this._keyBuffer = (this._keyBuffer + e.key.toLowerCase()).slice(-6);
-      if (this._keyBuffer.endsWith('noos') || this._keyBuffer.endsWith('head')) {
+      if (this._keyBuffer.endsWith('noos') || this._keyBuffer.endsWith('head') || this._keyBuffer.endsWith('wake')) {
         this._keyBuffer = '';
         this.toggleSecretLayer(true);
         return;
@@ -264,7 +266,7 @@ class ConstructCosmosApp {
 
     if (!this.started) return;
     if (e.target && e.target.tagName === 'BUTTON' && e.code === 'Space') return;
-    if (/^Digit[1-7]$/.test(e.code)) {
+    if (/^Digit[1-8]$/.test(e.code)) {
       const idx = Number(e.code.slice(5)) - 1;
       if (idx < 5 || this.secretUnlocked) this.switchRealm(idx, true);
     } else if (e.code === 'Space') {
