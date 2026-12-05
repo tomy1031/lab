@@ -100,22 +100,24 @@ export const WAYLIGHTS = ['camp_meadow', 'camp_forest', 'camp_canyon', 'camp_pea
 // 旅人の野営地：焚き火 (-30, 470)。西に稽古の木人 dummy_camp とガンド爺、南の丸太のそばに双子、北東の風見の柱のそばにトワ。
 // 南の道（x ≈ -25）、剣の台座 (-26.5, 465.5)、道の燭台 (-25.4, 480.1) はあけておく
 export const NPC_SPOTS = {
-  // 風見の村 (Windhaven Village — around -30, 470)
-  gando:  { x: -34.3, z: 468.4, yaw: 135, region: 'meadow', near: 'camp_meadow' },
+  // ミドリノ町 (Greenfield Town — around -30, 470)
+  gando:  { x: -36.5, z: 468.4, yaw: 115, region: 'meadow', near: 'camp_meadow' },
+  leon:   { x: -41.2, z: 482.5, yaw: 135, region: 'meadow', near: 'camp_meadow' },
+  marco:  { x: -19.2, z: 475.5, yaw: 255, region: 'meadow', near: 'camp_meadow' },
   mio:    { x: -28.4, z: 473.6, yaw: 190, region: 'meadow', near: 'camp_meadow' },
   sora:   { x: -31.4, z: 474.3, yaw: 165, region: 'meadow', near: 'camp_meadow' },
   towa:   { x: -26.9, z: 467.4, yaw: 175, region: 'meadow', near: 'camp_meadow' },
-  hana:   { x: -40.8, z: 480.8, yaw: 145, region: 'meadow', near: 'camp_meadow' },
-  kuro:   { x: -22.2, z: 477.8, yaw: 215, region: 'meadow', near: 'camp_meadow' },
-  lina:   { x: -21.8, z: 471.2, yaw: 255, region: 'meadow', near: 'camp_meadow' },
-  // 木漏れ日の集落 (Canopy Hamlet — around -300, 30)
-  sera:   { x: -308.0, z: 37.5, yaw: 140, region: 'forest', near: 'camp_forest' },
+  hana:   { x: -30.5, z: 493.0, yaw: 180, region: 'meadow', near: 'camp_meadow' },
+  kuro:   { x: -22.2, z: 480.8, yaw: 205, region: 'meadow', near: 'camp_meadow' },
+  lina:   { x: -21.8, z: 469.2, yaw: 265, region: 'meadow', near: 'camp_meadow' },
+  // キノハの町 (Leafwood Town — around -300, 30)
+  sera:   { x: -311.5, z: 39.5, yaw: 140, region: 'forest', near: 'camp_forest' },
   ren:    { x: -294.5, z: 25.0, yaw: 315, region: 'forest', near: 'camp_forest' },
-  // 茜の隊商宿 (Madder Outpost — around 330, 20)
+  // アカネの宿場町 (Redrock Market Town — around 330, 20)
   ruka:   { x: 332.5, z: 14.5, yaw: 20, region: 'canyon', near: 'camp_canyon' },
-  doran:  { x: 322.5, z: 30.0, yaw: 135, region: 'canyon', near: 'camp_canyon' },
+  doran:  { x: 320.5, z: 32.0, yaw: 135, region: 'canyon', near: 'camp_canyon' },
   zaji:   { x: 399.8, z: -61.2, yaw: 90, region: 'canyon', near: 'climb_mesa' },
-  // 白銀の観測所 & 祈りの港 (Frost Watch & Pier Hamlet)
+  // シロユキの砦町 & ミナト町 (Snowcrest Bastion & Harbor Town)
   yukime: { x: 14.5, z: -304.5, yaw: 145, region: 'peaks', near: 'camp_peaks' },
   toto:   { x: 5.5, z: 151.5, yaw: 205, region: 'lake', near: 'pier' },
 };

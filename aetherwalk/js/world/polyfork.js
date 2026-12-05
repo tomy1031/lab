@@ -49,12 +49,14 @@ export const POLYFORK_MANIFEST = {
 
 // Map every named NPC & memory actor to their visually verified Polyfork character archetype
 export const NPC_MODEL_MAP = {
-  // Windhaven Village
+  // ミドリノ町 (Greenfield Town)
   gando: 'char_smith',       // 男性・老鍛冶屋（髭・鍛冶エプロン）
-  towa: 'char_mage',         // 女性・若き案内役（金髪・明るい顔立ち）
+  leon: 'char_knight',       // 男性・冒険者ギルド長（騎士鎧）
+  marco: 'char_merchant',    // 男性・道具＆武器屋（商人マント・革袋）
+  towa: 'char_mage',         // 女性・ミナの妹（金髪・明るい顔立ち）
   hana: 'char_townswoman',   // 女性・宿屋の女将（青いエプロンドレス・頭巾）
-  lina: 'char_herbalist',    // 女性・果樹と薬草摘み（籠を持つ女性）
-  kuro: 'char_guard',        // 男性・村の衛兵隊長（兜・剣）
+  lina: 'char_herbalist',    // 女性・薬草と果実売り（籠を持つ女性）
+  kuro: 'char_guard',        // 男性・町の衛兵隊長（兜・剣）
   mio: 'char_girl',          // 女の子・双子の妹（金髪ロング・白い服）
   sora: 'char_boy',          // 男の子・双子の兄（短髪・赤いシャツ）
   // Canopy Hamlet (Forest)

@@ -219,7 +219,7 @@ export function createDesktop(ctx, P, holsters) {
     V.setCadence(!walk ? 0 : keys.has('KeyS') ? 100 : shift && ctrl ? 185 : shift ? 150 : 100);
     V.setStick('left', 0, keys.has('KeyS') && !keys.has('KeyW') ? -1 : 0);
   }
-  const slotKeys = { Digit1: 'backR', Digit2: 'backL', Digit3: 'hipR', Digit4: 'hipL', Digit5: 'chest', Digit6: 'belt' };
+  const slotKeys = { Digit5: 'backR', Digit6: 'backL', Digit7: 'hipR', Digit8: 'hipL', Digit9: 'chest', Digit0: 'belt' };
   let leanTimer = 0;
   function onKeyDown(e) {
     if (!enabled || e.repeat && !/^Key[WSAD]$|Shift|Control/.test(e.code)) return;

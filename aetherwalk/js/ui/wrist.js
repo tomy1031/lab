@@ -10,14 +10,16 @@ import { createMapPainter } from './map.js';
 import { isEn, t } from '../core/i18n.js';
 
 const PAGES = [
-  { id: 'bag', name: 'アイテム', en: 'ITEM BOX' },
-  { id: 'story', name: '記憶・物語', en: 'MEMORIES' },
+  { id: 'bag', name: '装備', en: 'GEAR' },
+  { id: 'magic', name: '魔法', en: 'MAGIC' },
+  { id: 'guild', name: 'ギルド', en: 'GUILD' },
+  { id: 'shop', name: 'お店', en: 'SHOP' },
+  { id: 'story', name: '物語', en: 'STORY' },
   { id: 'map', name: '地図', en: 'MAP' },
   { id: 'stats', name: '記録', en: 'LOG' },
   { id: 'settings', name: '設定', en: 'CONFIG' },
-  { id: 'rest', name: '休む', en: 'REST' },
 ];
-const HIDDEN_PAGES = ['smith'];
+const HIDDEN_PAGES = ['smith', 'rest'];
 
 const BAG_FILTERS = [
   { id: 'all', name: 'すべて', en: 'ALL' },
@@ -105,7 +107,7 @@ export function createWrist(ctx, S, ui) {
 
   const map = createMapPainter(ctx);
 
-  let page = 'bag', bagFilter = 'all', open = false, hits = [], dirty = true, redrawT = 0, sel = null, msg = '', msgT = 0;
+  let page = 'bag', bagFilter = 'all', shopFilter = 'all', open = false, hits = [], dirty = true, redrawT = 0, sel = null, msg = '', msgT = 0;
   let gestureT = 0, gestureOff = 0, byGesture = false, pressCool = 0, settingsCol = 0;
   let hoverIdx = -1;
   const _h = new THREE.Vector3(), _n = new THREE.Vector3(), _d = new THREE.Vector3(), _t = new THREE.Vector3();
@@ -138,34 +140,47 @@ export function createWrist(ctx, S, ui) {
 
   function draw() {
     const g = panel.g, W = panel.w, H = panel.h;
+    const vit = G()?.vitals;
     hits = [];
     g.clearRect(0, 0, W, H);
-    card(g, 2, 2, W - 4, H - 4, 8, 'rgba(9, 13, 20, 0.94)', 'rgba(232, 208, 142, 0.42)', true);
+    card(g, 2, 2, W - 4, H - 4, 8, 'rgba(9, 13, 20, 0.95)', 'rgba(232, 208, 142, 0.44)', true);
 
-    // Top status strip: Title + Time Frozen + JA/EN toggle + Close
+    // Top status strip: Title + RPG Lv/Gold + Time Frozen + JA/EN toggle + Close
     g.fillStyle = 'rgba(232, 208, 142, 0.06)';
     g.fillRect(4, 4, W - 8, 30);
-    text(g, tr('◆ WINDWALKER · 蒼風の記憶', '◆ WINDWALKER · AZURE MEMORIES'), 18, 24, { size: 13, weight: 700, color: C.gold, serif: true });
-    text(g, tr('⏸ TIME FROZEN — 時間停止中', '⏸ TIME FROZEN'), W / 2 - 20, 24, { size: 13, weight: 700, align: 'center', color: C.cyan });
+    text(g, tr('◆ WINDWALKER', '◆ WINDWALKER'), 16, 24, { size: 13, weight: 700, color: C.gold, serif: true });
+    if (vit) {
+      text(g, `Lv.${vit.level || 1}  ·  MP ${Math.round(vit.mp || 0)}/${vit.maxMp || 100}  ·  💰 ${vit.gold || 0} G`, 160, 24, { size: 12.5, weight: 700, color: C.goldBright });
+    }
+    text(g, tr('⏸ 停止中', '⏸ PAUSED'), W - 266, 24, { size: 12, weight: 700, align: 'center', color: C.cyan });
     btn(W - 210, 6, 108, 24, en() ? '🌐 日本語' : '🌐 English', () => {
       ctx.settings?.set?.('lang', en() ? 'ja' : 'en');
       dirty = true;
     }, { size: 12, r: 4, fill: 'rgba(92, 238, 255, 0.14)', stroke: C.cyan, color: C.white });
     btn(W - 96, 6, 84, 24, tr('✕ 閉じる', '✕ Close'), () => WAPI.closeMenu(), { size: 13, r: 4, fill: 'rgba(239, 59, 74, 0.18)', stroke: 'rgba(239, 59, 74, 0.5)', color: '#ffb5bc' });
 
-    // Top navigation tabs
-    const tabY = 40, tabH = 48;
+    // Top navigation tabs (8 crisp tabs)
+    const tabY = 40, tabH = 46;
     const tw = (W - 28) / PAGES.length;
+    const claimable = G()?.guild?.claimableCount?.() || 0;
     PAGES.forEach((p, i) => {
       const on = p.id === page;
-      btn(14 + i * tw + 2, tabY, tw - 4, tabH, en() ? p.en : p.name, () => setPage(p.id), { on, sub: en() ? p.name : p.en, size: en() ? 14 : 17 });
+      const badge = (p.id === 'guild' && claimable > 0) ? ` (${claimable})` : '';
+      const label = (en() ? p.en : p.name) + badge;
+      btn(14 + i * tw + 2, tabY, tw - 4, tabH, label, () => setPage(p.id), {
+        on, sub: en() ? p.name : p.en, size: en() ? 12.5 : 14.5,
+        stroke: (!on && p.id === 'guild' && claimable > 0) ? C.goldBright : undefined,
+      });
     });
 
     g.fillStyle = C.lineDim;
-    g.fillRect(14, 94, W - 28, 1.5);
+    g.fillRect(14, 92, W - 28, 1.5);
 
     try {
       if (page === 'bag') drawBag(g, W, H);
+      else if (page === 'magic') drawMagic(g, W, H);
+      else if (page === 'guild') drawGuild(g, W, H);
+      else if (page === 'shop') drawShop(g, W, H);
       else if (page === 'story') drawStory(g, W, H);
       else if (page === 'map') drawMap(g, W, H);
       else if (page === 'stats') drawStats(g, W, H);
@@ -377,31 +392,228 @@ export function createWrist(ctx, S, ui) {
     }
   }
 
-  // ── PAGE 2: Story & 6 Immersive 3D Wind Memories ──
+  // ── PAGE 2: Magic & Browser Voice Casting (魔法・音声詠唱) ──
+  function drawMagic(g, W, H) {
+    const game = G(), M = game?.magic, vit = game?.vitals;
+    if (!M || !vit) return;
+    const mp = Math.round(vit.mp || 0), maxMp = Math.round(vit.maxMp || 100);
+    const voiceOn = !!M.voiceActive;
+    const voiceSup = !!M.voiceSupported;
+
+    // Top bar: MP meter + Spell Power + Voice Magic toggle
+    card(g, 16, 102, W - 32, 74, 6, 'rgba(14, 22, 36, 0.92)', voiceOn ? C.cyan : C.line, voiceOn);
+    text(g, tr('魔力 MP', 'MANA (MP)'), 32, 126, { size: 13, weight: 700, color: C.cyan });
+    text(g, `${mp} / ${maxMp}`, 114, 126, { size: 17, weight: 800, color: C.white });
+    text(g, `${tr('魔法威力', 'Spell Power')} ×${(vit.spellMul || 1).toFixed(2)}  ·  Lv.${vit.level || 1}`, 226, 126, { size: 13, color: C.goldBright });
+    // MP bar
+    roundRect(g, 32, 138, 390, 14, 6);
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fill();
+    roundRect(g, 32, 138, Math.max(4, 390 * Math.min(1, mp / Math.max(1, maxMp))), 14, 6);
+    g.fillStyle = '#48b8ff'; g.fill();
+    const lastVoiceTxt = M.lastHeard ? `${tr('認識', 'Heard')}: 「${M.lastHeard}」` : tr('PC: 1〜4キー即詠唱 / Tで音声切替 · VR: Bボタンで選択魔法を詠唱', 'PC: 1-4 Instant Cast / T Voice · VR: B Button Quick-Cast');
+    text(g, lastVoiceTxt, 32, 168, { size: 11.5, color: M.lastHeard ? C.cyan : C.dim, maxW: 410 });
+
+    btn(452, 112, 316, 54,
+      voiceOn ? tr('🎤 音声魔法：ON（聞き取り中）', '🎤 Voice Magic: ON (Listening)')
+        : (voiceSup ? tr('🎤 音声魔法を ON にする', '🎤 Enable Voice Magic') : tr('🎤 このブラウザは音声非対応', '🎤 Voice Unsupported Here')),
+      () => {
+        if (!voiceSup) { say(tr('Chrome / Edge / Quest ブラウザでお試しください', 'Use Chrome / Edge / Quest Browser for Voice Magic')); return; }
+        M.toggleVoice();
+        dirty = true;
+      },
+      {
+        size: 15, r: 6,
+        sub: voiceOn ? tr('「ヒール」「ファイア」「アイス」「サンダー」と唱えよう', 'Say "Heal", "Fire", "Ice", or "Thunder"') : 'WEB SPEECH API · CLICK OR KEY [T]',
+        fill: voiceOn ? 'rgba(92, 238, 255, 0.24)' : 'rgba(26, 36, 54, 0.9)',
+        stroke: voiceOn ? '#5ceeff' : C.gold,
+        color: C.white, corners: voiceOn,
+      }
+    );
+
+    // 2×2 Spell Cards
+    const cw = 376, ch = 178, gap = 14;
+    (M.spells || []).forEach((sp, i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      const x = 16 + col * (cw + gap), y = 188 + row * (ch + gap);
+      const isSel = M.selected === sp.id;
+      const canMp = mp >= sp.mp;
+      card(g, x, y, cw, ch, 7, isSel ? 'rgba(22, 34, 52, 0.95)' : 'rgba(14, 20, 30, 0.86)', isSel ? sp.color : C.line, isSel);
+      // Key badge
+      roundRect(g, x + 14, y + 14, 30, 30, 5);
+      g.fillStyle = sp.color; g.fill();
+      text(g, sp.key, x + 29, y + 36, { size: 18, weight: 800, align: 'center', color: '#080c14', shadow: false });
+      text(g, `${sp.icon} ${en() ? sp.en : sp.name}`, x + 54, y + 36, { size: 21, weight: 800, color: C.white });
+      text(g, `MP ${sp.mp}  ·  CD ${sp.cd}s`, x + cw - 16, y + 34, { size: 13.5, weight: 700, align: 'right', color: canMp ? sp.color : '#ff7b89' });
+
+      const desc = en() ? sp.descEn : sp.desc;
+      const lines = wrap(g, desc, cw - 32, 13.5, 500);
+      text(g, lines[0] || '', x + 16, y + 70, { size: 13.5, color: C.ink, weight: 500 });
+      if (lines[1]) text(g, lines[1], x + 16, y + 90, { size: 13.5, color: C.ink, weight: 500 });
+
+      const voiceSample = en() ? `Voice: "${sp.en}"` : `音声ワード：「${sp.name}」`;
+      text(g, voiceSample, x + 16, y + 114, { size: 12, color: C.dim });
+
+      btn(x + 14, y + ch - 52, 168, 40, isSel ? tr('★ クイック選択中', '★ Quick Selected') : tr('クイック登録 (B)', 'Set Quick (B)'), () => {
+        M.select(sp.id);
+        say(tr(`${sp.name} をクイック魔法に登録した`, `Selected ${sp.en} for quick-cast`));
+        dirty = true;
+      }, { size: 13.5, r: 5, on: isSel, stroke: isSel ? sp.color : C.line });
+
+      btn(x + 194, y + ch - 52, 168, 40, tr('▶ 今すぐ唱える', '▶ Cast Now'), () => {
+        ui.closeMenu();
+        M.cast(sp.id);
+      }, {
+        size: 14, r: 5,
+        fill: canMp ? 'rgba(92, 238, 255, 0.2)' : 'rgba(80, 40, 46, 0.5)',
+        stroke: canMp ? sp.color : 'rgba(255, 90, 110, 0.45)',
+        color: canMp ? C.white : '#ffb5bc',
+      });
+    });
+
+    card(g, 16, 562, W - 32, 62, 6, 'rgba(12, 18, 28, 0.9)', C.lineDim);
+    text(g, tr('💡 コツ：アイスで強敵を凍らせて動きを止め、ファイアやサンダーで盾防御を砕いて一気に攻めよう！', '💡 Tip: Freeze fast enemies with Ice, then shatter heavy guards with Fire or sky-striking Thunder!'),
+      W / 2, 598, { size: 13.5, align: 'center', color: C.goldBright, maxW: W - 60 });
+  }
+
+  // ── PAGE 3: Adventurers' Guild (冒険者ギルド) ──
+  function drawGuild(g, W, H) {
+    const game = G(), GU = game?.guild, vit = game?.vitals;
+    if (!GU || !vit) return;
+    const rk = GU.rankInfo();
+
+    card(g, 16, 102, W - 32, 76, 6, 'rgba(18, 25, 38, 0.92)', C.gold, true);
+    // Rank badge
+    roundRect(g, 28, 112, 58, 56, 8);
+    g.fillStyle = 'rgba(232, 208, 142, 0.2)'; g.fill();
+    g.strokeStyle = C.goldBright; g.lineWidth = 2; g.stroke();
+    text(g, rk.rank, 57, 152, { size: 32, weight: 800, align: 'center', color: C.goldBright, serif: true });
+
+    text(g, tr(`冒険者ギルド  —  ランク ${rk.rank}「${rk.title}」`, `ADVENTURERS' GUILD  —  RANK ${rk.rank}: ${rk.en}`), 102, 130, { size: 19, weight: 800, color: C.white, maxW: 480 });
+    text(g, tr('レオン団長：「依頼をこなせば経験値とゴールドが手に入る。力をつけてミナを助けに行こう！」', 'Guild Master Leon: "Complete bounties for EXP & Gold to grow stronger and save Mina!"'),
+      102, 154, { size: 12.5, color: C.ink, maxW: 495 });
+    text(g, `${tr('達成', 'DONE')} ${rk.done} / ${rk.total}`, W - 32, 132, { size: 16, weight: 800, align: 'right', color: C.cyan });
+    text(g, `Lv.${vit.level || 1}  ·  ${vit.gold || 0} G`, W - 32, 156, { size: 14, weight: 700, align: 'right', color: C.goldBright });
+
+    // 2×3 Quest Board
+    const cw = 376, ch = 134, gap = 12;
+    (GU.quests || []).forEach((q, i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      const x = 16 + col * (cw + gap), y = 190 + row * (ch + gap);
+      const prog = GU.progressOf(q);
+      const claimed = GU.isClaimed(q.id);
+      const ready = GU.canClaim(q.id);
+      card(g, x, y, cw, ch, 6,
+        claimed ? 'rgba(14, 24, 22, 0.72)' : ready ? 'rgba(26, 36, 48, 0.96)' : 'rgba(14, 19, 28, 0.85)',
+        claimed ? 'rgba(78, 242, 156, 0.45)' : ready ? C.goldBright : C.lineDim, ready);
+
+      text(g, en() ? q.en : q.title, x + 14, y + 26, { size: 16, weight: 800, color: claimed ? '#9be8c2' : C.white, maxW: 260 });
+      text(g, `+${q.exp} EXP · +${q.gold} G`, x + cw - 14, y + 26, { size: 12.5, weight: 700, align: 'right', color: C.goldBright });
+
+      const descLines = wrap(g, en() ? q.descEn : q.desc, cw - 28, 12.5, 500);
+      text(g, descLines[0] || '', x + 14, y + 50, { size: 12.5, color: C.ink });
+      if (descLines[1]) text(g, descLines[1], x + 14, y + 68, { size: 12.5, color: C.ink });
+
+      // Progress bar
+      const pct = Math.min(1, prog / Math.max(1, q.goal));
+      roundRect(g, x + 14, y + 84, 190, 12, 5);
+      g.fillStyle = 'rgba(255,255,255,0.1)'; g.fill();
+      roundRect(g, x + 14, y + 84, Math.max(4, 190 * pct), 12, 5);
+      g.fillStyle = claimed ? '#4ef29c' : ready ? '#ffe394' : '#5ceeff'; g.fill();
+      text(g, `${prog} / ${q.goal}`, x + 14, y + 116, { size: 13.5, weight: 700, color: ready ? C.goldBright : C.cyan });
+
+      if (claimed) {
+        text(g, tr('✓ 達成済み', '✓ CLAIMED'), x + cw - 18, y + 114, { size: 14, weight: 800, align: 'right', color: '#4ef29c' });
+      } else if (ready) {
+        btn(x + cw - 156, y + 86, 142, 36, tr('★ 報酬を受け取る', '★ Claim Reward'), () => {
+          if (GU.claim(q.id)) { say(tr(`報酬を受け取った！ +${q.exp} EXP / +${q.gold} G`, `Claimed +${q.exp} EXP & +${q.gold} G!`)); dirty = true; }
+        }, { size: 13.5, r: 5, fill: 'rgba(255, 227, 148, 0.25)', stroke: C.goldBright, color: C.white, corners: true });
+      } else {
+        text(g, tr('進行中…', 'In progress…'), x + cw - 18, y + 114, { size: 12.5, align: 'right', color: C.dim });
+      }
+    });
+  }
+
+  // ── PAGE 4: Town Item & Gear Shop (道具・武器屋) ──
+  function drawShop(g, W, H) {
+    const game = G(), SH = game?.shop, vit = game?.vitals;
+    if (!SH || !vit) return;
+
+    card(g, 16, 102, W - 32, 60, 6, 'rgba(18, 24, 36, 0.92)', C.gold, true);
+    text(g, tr('🛒 マルコの道具・武器屋（アイテム購入＆装備強化）', '🛒 MARCO\'S ITEM & GEAR SHOP'), 30, 128, { size: 17, weight: 800, color: C.goldBright, maxW: 520 });
+    text(g, tr('ポーション・矢・爆弾や、剣・盾・魔力の指輪・ブーツの永久強化が買えます', 'Buy potions, arrows, bombs, and permanent sword, shield, ring & boots upgrades'), 30, 149, { size: 12, color: C.dim, maxW: 540 });
+    text(g, `💰 ${vit.gold || 0} G`, W - 30, 141, { size: 22, weight: 800, align: 'right', color: C.goldBright });
+
+    // Category filters
+    const filters = [
+      { id: 'all', ja: 'すべて', en: 'ALL' },
+      { id: 'item', ja: '消耗品・回復', en: 'ITEMS' },
+      { id: 'upgrade', ja: '永久強化装備', en: 'UPGRADES' },
+    ];
+    filters.forEach((f, i) => {
+      btn(16 + i * 148, 170, 140, 30, en() ? f.en : f.ja, () => { shopFilter = f.id; dirty = true; }, { on: shopFilter === f.id, size: 13, r: 4 });
+    });
+
+    const list = (SH.items || []).filter((it) => shopFilter === 'all' || it.cat === shopFilter);
+    const cw = 378, ch = 76, gap = 8;
+    list.slice(0, 10).forEach((it, i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      const x = 16 + col * (cw + gap), y = 208 + row * (ch + gap);
+      const maxed = SH.isMaxed(it);
+      const price = SH.priceOf(it);
+      const afford = (vit.gold || 0) >= price;
+      const lv = SH.levelOf(it);
+
+      card(g, x, y, cw, ch, 6, maxed ? 'rgba(14, 24, 20, 0.72)' : 'rgba(14, 20, 30, 0.88)', maxed ? 'rgba(78, 242, 156, 0.35)' : (it.cat === 'upgrade' ? C.gold : C.lineDim));
+      drawIcon(g, it.icon || 'apple', x + 32, y + 38, 40);
+      const title = (en() ? it.en : it.name) + (it.cat === 'upgrade' ? ` (${lv}/${it.maxLv})` : '');
+      text(g, title, x + 62, y + 27, { size: 15, weight: 800, color: maxed ? '#9be8c2' : C.white, maxW: 196 });
+      const descLines = wrap(g, en() ? it.descEn : it.desc, 198, 11.5, 500);
+      text(g, descLines[0] || '', x + 62, y + 47, { size: 11.5, color: C.dim });
+      if (descLines[1]) text(g, descLines[1], x + 62, y + 63, { size: 11.5, color: C.dim });
+
+      if (maxed) {
+        text(g, 'MAX', x + cw - 54, y + 45, { size: 16, weight: 800, align: 'center', color: '#4ef29c' });
+      } else {
+        btn(x + cw - 110, y + 16, 98, 44, `${price} G`, () => {
+          const r = SH.buy(it.id);
+          if (r.ok) say(tr(`${it.name} を購入した！`, `Bought ${it.en}!`));
+          else if (r.reason === 'gold') say(tr('ゴールドが足りません', 'Not enough Gold'));
+          dirty = true;
+        }, {
+          size: 15, r: 5, sub: tr('購入', 'BUY'),
+          fill: afford ? 'rgba(232, 208, 142, 0.18)' : 'rgba(30, 30, 38, 0.5)',
+          stroke: afford ? C.goldBright : 'rgba(160, 160, 170, 0.28)',
+          color: afford ? C.goldBright : C.dim,
+        });
+      }
+    });
+  }
+
+  // ── PAGE 5: Story & 6 Immersive 3D Memories ──
   function drawStory(g, W, H) {
     const game = G(), Q = game && game.quest, M = game && game.memories;
     const rung = Q ? Object.values(Q.towers).filter(Boolean).length : 0;
     const foundN = M ? M.foundCount() : 0;
 
-    card(g, 16, 106, W - 32, 86, 6, 'rgba(15, 21, 32, 0.86)', C.line, true);
-    text(g, tr('物語 · 蒼風の記憶（十年前、空の環が砕けた夜からの約束）', 'STORY · MEMORIES OF THE AZURE WIND (THE 10-YEAR PROMISE)'), 32, 132, { size: 13.5, weight: 700, color: C.gold, serif: true });
-    const objTxt = (Q && Q.objective && Q.objective.text) ? Q.objective.text : tr('四つの鐘塔を鳴らし、湖のアリアを救い出そう', 'Ring the 4 Bell Towers and save Aria at Mirror Lake');
-    text(g, `${tr('現在の目標', 'OBJECTIVE')}: ${objTxt}`, 32, 162, { size: 18, weight: 700, color: C.white, maxW: 520 });
-    text(g, `${tr('鐘塔', 'TOWERS')}  ${rung} / 4`, W - 180, 142, { size: 17, weight: 700, color: C.goldBright });
-    text(g, `${tr('記憶', 'MEMORIES')}  ${foundN} / 6`, W - 180, 170, { size: 17, weight: 700, color: C.cyan });
+    card(g, 16, 104, W - 32, 86, 6, 'rgba(15, 21, 32, 0.88)', C.line, true);
+    text(g, tr('物語 · ユラ島の冒険（さらわれたミナを救い出そう）', 'STORY · QUEST FOR YURA ISLAND (RESCUE MINA)'), 32, 130, { size: 13.5, weight: 700, color: C.gold, serif: true });
+    const objTxt = (Q && Q.objective && Q.objective.text) ? Q.objective.text : tr('4つの結界塔を解放し、湖の城からミナを救い出そう', 'Unlock the 4 Barrier Towers and rescue Mina from Lake Castle');
+    text(g, `${tr('現在の目標', 'OBJECTIVE')}: ${objTxt}`, 32, 160, { size: 17.5, weight: 700, color: C.white, maxW: 520 });
+    text(g, `${tr('結界塔', 'TOWERS')}  ${rung} / 4`, W - 180, 140, { size: 17, weight: 700, color: C.goldBright });
+    text(g, `${tr('思い出', 'MEMORIES')}  ${foundN} / 6`, W - 180, 168, { size: 17, weight: 700, color: C.cyan });
 
-    text(g, tr('島に散った六つの記憶 — 青い光の柱に触れると、十年前の出来事がその場で立体再現されます', 'Six lost memories — touch glowing blue pillars to relive the events of 10 years ago in 3D'), 20, 216, { size: 13.5, color: C.dim });
+    text(g, tr('島に残る6つの思い出 — 青い光の柱に触れると、1年前の出来事をその場で振り返れます', 'Six memories across the island — touch glowing blue pillars to relive what happened a year ago'), 20, 214, { size: 13.5, color: C.dim });
 
     const list = (M && M.list) || [];
     const cw = 378, ch = 122, gap = 12;
     list.forEach((m, i) => {
       const col = i % 2, row = Math.floor(i / 2);
-      const x = 16 + col * (cw + gap), y = 228 + row * (ch + gap);
+      const x = 16 + col * (cw + gap), y = 226 + row * (ch + gap);
       const found = M.isFound(m.id);
       card(g, x, y, cw, ch, 6, found ? 'rgba(18, 30, 44, 0.9)' : 'rgba(14, 18, 26, 0.72)', found ? C.cyan : C.lineDim, found);
       text(g, `${tr('記憶', 'MEM')} ${m.num}`, x + 16, y + 26, { size: 13, weight: 700, color: found ? C.cyan : C.dim });
       const titleStr = en() ? m.en : m.title;
-      text(g, found ? `「${titleStr}」` : tr('「？？？ — 未発見の記憶」', '??? — Undiscovered Memory'), x + 76, y + 28, { size: 16.5, weight: 700, color: found ? C.white : C.dim, maxW: 286, serif: true });
+      text(g, found ? `「${titleStr}」` : tr('「？？？ — 未発見の思い出」', '??? — Undiscovered Memory'), x + 76, y + 28, { size: 16.5, weight: 700, color: found ? C.white : C.dim, maxW: 286, serif: true });
       const placeStr = en() ? (m.placeEn || m.place) : m.place;
       text(g, found ? placeStr : `${tr('手がかり', 'Clue')}: ${placeStr}`, x + 16, y + 54, { size: 12.5, color: found ? C.gold : C.dim, maxW: cw - 32 });
       const b0 = m.beats[0];
@@ -409,7 +621,7 @@ export function createWrist(ctx, S, ui) {
       const descLines = wrap(g, lineStr, cw - 32, 12.5, 500);
       text(g, descLines[0] || '', x + 16, y + 76, { size: 12.5, color: C.ink, weight: 500 });
       if (found) {
-        btn(x + cw - 154, y + ch - 38, 140, 28, tr('▶ 回想を追体験', '▶ Replay Memory'), () => {
+        btn(x + cw - 154, y + ch - 38, 140, 28, tr('▶ 回想を見る', '▶ Replay Memory'), () => {
           ui.closeMenu();
           M.play(m.id, { replay: true });
         }, { size: 12.5, on: true, r: 4 });
@@ -419,34 +631,46 @@ export function createWrist(ctx, S, ui) {
     });
   }
 
-  // ── PAGE 3: Map ──
+  // ── PAGE 6: Map ──
   function drawMap(g, W, H) {
     map.draw(g, 150, 106, 490, S);
     const o = G() && G().quest && G().quest.objective;
     text(g, o && o.text ? `★ ${o.text}` : tr('★ 目的地なし', '★ No Objective'), 24, 622, { size: 17, color: C.goldBright, maxW: 440 });
-    text(g, tr('⌂ 村・集落   ◆ 記憶   ▲ 鐘塔   ● 祠', '⌂ Towns   ◆ Memories   ▲ Towers   ● Shrines'), W - 24, 622, { size: 14, color: C.dim, align: 'right' });
+    text(g, tr('⌂ 町   ◆ 思い出   ▲ 結界塔   ● 祠', '⌂ Towns   ◆ Memories   ▲ Towers   ● Shrines'), W - 24, 622, { size: 14, color: C.dim, align: 'right' });
   }
 
-  // ── PAGE 4: Stats / Adventure Log ──
+  // ── PAGE 7: Stats / RPG Status & Adventure Log ──
   function drawStats(g, W, H) {
-    const game = G(), st = game && game.stats;
+    const game = G(), st = game && game.stats, vit = game && game.vitals;
     if (!st) return;
     const d = st.today ? st.today() : { steps: 0, kcal: 0, activeSec: 0, distance: 0 };
-    text(g, tr('今日の旅の記録  TODAY', 'TODAY\'S ADVENTURE LOG'), 26, 126, { size: 16, color: C.gold });
+
+    // RPG Level & Combat Stats Card
+    if (vit) {
+      card(g, 16, 102, W - 32, 74, 6, 'rgba(16, 24, 38, 0.92)', C.gold, true);
+      text(g, `Lv.${vit.level || 1}`, 32, 144, { size: 30, weight: 800, color: C.goldBright, serif: true });
+      text(g, `EXP ${vit.exp || 0} / ${vit.expNext || 100}`, 128, 128, { size: 14, weight: 700, color: C.cyan });
+      roundRect(g, 128, 138, 180, 10, 4); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fill();
+      roundRect(g, 128, 138, Math.max(4, 180 * Math.min(1, (vit.exp || 0) / Math.max(1, vit.expNext || 100))), 10, 4); g.fillStyle = '#5ceeff'; g.fill();
+      text(g, `HP ${Math.round(vit.hp)}/${vit.maxHp}  ·  MP ${Math.round(vit.mp || 0)}/${vit.maxMp || 100}`, 332, 130, { size: 14.5, weight: 700, color: C.white });
+      text(g, `${tr('攻撃', 'ATK')} ×${(vit.damageMul || 1).toFixed(2)}  ·  ${tr('魔法', 'MAG')} ×${(vit.spellMul || 1).toFixed(2)}  ·  💰 ${vit.gold || 0} G`, 332, 156, { size: 13.5, color: C.gold });
+      btn(W - 144, 116, 114, 46, tr('🔥 休む', '🔥 Rest'), () => setPage('rest'), { size: 15, sub: 'CAMP / TIME', r: 5, stroke: C.gold });
+    }
+
+    text(g, tr('今日の旅の記録  TODAY', 'TODAY\'S ADVENTURE LOG'), 26, 202, { size: 15, color: C.gold });
     const big = (x, y, v, unit, label) => {
-      text(g, v, x, y, { size: 42, weight: 800, color: C.white });
-      text(g, unit, x + g.measureText(v).width + 8, y, { size: 18, color: C.gold });
-      text(g, label, x, y + 24, { size: 13.5, color: C.dim, weight: 500 });
+      text(g, v, x, y, { size: 36, weight: 800, color: C.white });
+      text(g, unit, x + g.measureText(v).width + 6, y, { size: 16, color: C.gold });
+      text(g, label, x, y + 22, { size: 12.5, color: C.dim, weight: 500 });
     };
-    big(30, 180, d.steps.toLocaleString(), tr('歩', 'st'), tr('歩数 STEPS', 'STEPS'));
-    big(230, 180, (d.distance || 0).toFixed(2), 'km', tr('旅した距離', 'DISTANCE'));
-    big(430, 180, Math.round(d.kcal).toString(), 'kcal', tr('消費目安', 'CALORIES'));
-    big(630, 180, Math.floor(d.activeSec / 60).toString(), tr('分', 'm'), tr('アクティブ', 'ACTIVE'));
+    big(30, 246, d.steps.toLocaleString(), tr('歩', 'st'), tr('歩数 STEPS', 'STEPS'));
+    big(230, 246, (d.distance || 0).toFixed(2), 'km', tr('旅した距離', 'DISTANCE'));
+    big(430, 246, Math.round(d.kcal).toString(), 'kcal', tr('消費目安', 'CALORIES'));
+    big(630, 246, Math.floor(d.activeSec / 60).toString(), tr('分', 'm'), tr('アクティブ', 'ACTIVE'));
 
-    text(g, `${tr('最高ケイデンス', 'Peak Cadence')} ${st.session.bestCadence || 0} spm`, 30, 244, { size: 17, color: C.cyan });
-    text(g, `${tr('現在の運動強度', 'Intensity')} ${st.met.toFixed(1)} MET`, 320, 244, { size: 17, color: C.cyan });
+    text(g, `${tr('最高ケイデンス', 'Peak Cadence')} ${st.session.bestCadence || 0} spm  ·  ${tr('運動強度', 'Intensity')} ${st.met.toFixed(1)} MET`, 30, 298, { size: 15, color: C.cyan });
 
-    text(g, tr('7 日間の歩数  LAST 7 DAYS', 'LAST 7 DAYS STEPS'), 26, 294, { size: 15, color: C.dim });
+    text(g, tr('7 日間の歩数  LAST 7 DAYS', 'LAST 7 DAYS STEPS'), 26, 330, { size: 14, color: C.dim });
     const days = [];
     const now = new Date();
     for (let i = 6; i >= 0; i--) {
@@ -457,22 +681,22 @@ export function createWrist(ctx, S, ui) {
     }
     const max = Math.max(1000, ...days.map((x) => x.v));
     days.forEach((x, i) => {
-      const bx = 54 + i * 102, bh = 135 * x.v / max;
-      roundRect(g, bx, 466 - bh, 56, Math.max(4, bh), 4);
+      const bx = 54 + i * 102, bh = 110 * x.v / max;
+      roundRect(g, bx, 476 - bh, 56, Math.max(4, bh), 4);
       g.fillStyle = i === 6 ? C.goldBright : 'rgba(92, 238, 255, 0.55)'; g.fill();
-      text(g, x.label, bx + 28, 490, { size: 14, align: 'center', color: C.dim, weight: 500 });
-      if (x.v) text(g, x.v >= 1000 ? `${(x.v / 1000).toFixed(1)}k` : `${x.v}`, bx + 28, 458 - bh, { size: 14, align: 'center', color: C.ink });
+      text(g, x.label, bx + 28, 498, { size: 13.5, align: 'center', color: C.dim, weight: 500 });
+      if (x.v) text(g, x.v >= 1000 ? `${(x.v / 1000).toFixed(1)}k` : `${x.v}`, bx + 28, 468 - bh, { size: 13.5, align: 'center', color: C.ink });
     });
 
-    text(g, `${tr('累計', 'Total')} ${st.steps.toLocaleString()} ${tr('歩', 'steps')} · ${st.distance.toFixed(1)} km · ${Math.round(st.kcal)} kcal · ${Object.keys(st.days).length} ${tr('日', 'days')}`, 26, 536, { size: 16, color: C.ink, maxW: W - 52 });
-    btn(26, 558, 240, 56, tr('今日はここまで', 'Finish & Cooldown'), () => { ui.startCooldown(); }, { sub: 'COOL DOWN', size: 17 });
+    text(g, `${tr('累計', 'Total')} ${st.steps.toLocaleString()} ${tr('歩', 'steps')} · ${st.distance.toFixed(1)} km · ${Math.round(st.kcal)} kcal · ${Object.keys(st.days).length} ${tr('日', 'days')}`, 26, 538, { size: 15, color: C.ink, maxW: W - 52 });
+    btn(26, 560, 240, 54, tr('今日はここまで', 'Finish & Cooldown'), () => { ui.startCooldown(); }, { sub: 'COOL DOWN', size: 16 });
     const app = ctx.app;
     if (app && typeof app.toTitle === 'function') {
-      btn(W - 266, 558, 240, 56, tr('タイトルへ戻る', 'Back to Title'), () => {
+      btn(W - 266, 560, 240, 54, tr('タイトルへ戻る', 'Back to Title'), () => {
         try { game.save && game.save(); } catch (e) { /* ignore */ }
         ui.closeMenu();
         try { const r = app.toTitle(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ignore */ }
-      }, { sub: 'BACK TO TITLE', size: 17 });
+      }, { sub: 'BACK TO TITLE', size: 16 });
     }
   }
 

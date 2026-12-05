@@ -120,6 +120,7 @@ export function createEnemies(ctx, G) {
     /** how the last blocked blow went (the shield drill reads it): { result, perfect, pushAge, heavy } */
     lastBlock,
     breakEnemy: (e, sec) => breakEnemy(e, sec),
+    freezeEnemy: (e, sec = 4.5) => freezeEnemy(e, sec),
     /** tests: the next blow on the player meets a shield push — 'perfect' | 'normal' | 'late' | 'guard' (held, no push) */
     armParry(kind) { debugParry = kind || 'perfect'; return debugParry; },
     now: () => rt(),
@@ -189,10 +190,21 @@ export function createEnemies(ctx, G) {
     }
   }
 
+  function regionTierAt(x, z) {
+    let reg = 'meadow';
+    try { reg = ctx.world?.regionAt?.(x, z) || 'meadow'; } catch {}
+    if (reg === 'forest') return { lv: 4, hpMul: 1.35, dmgMul: 1.2, expMul: 1.35, goldMul: 1.35 };
+    if (reg === 'canyon') return { lv: 7, hpMul: 1.75, dmgMul: 1.38, expMul: 1.75, goldMul: 1.7 };
+    if (reg === 'peaks')  return { lv: 10, hpMul: 2.1, dmgMul: 1.55, expMul: 2.2, goldMul: 2.1 };
+    if (reg === 'lake')   return { lv: 12, hpMul: 2.3, dmgMul: 1.65, expMul: 2.5, goldMul: 2.4 };
+    return { lv: 1, hpMul: 1.0, dmgMul: 1.0, expMul: 1.0, goldMul: 1.0 };
+  }
+
   // ── creating an enemy ──
   function spawnEnemy(type, x, z, opts = {}) {
     const def = ENEMY_DEFS[type];
     if (!def) return null;
+    if (!opts.force && !opts.ctrl && !def.boss && G.safe && G.safe.at(x, z, 6)) return null;
     if (!opts.force && !opts.ctrl && aliveCount() >= MAX_ACTIVE) {
       // keep the Quest 2 budget: retire the farthest idle one
       let far = null, fd = -1;
@@ -206,15 +218,22 @@ export function createEnemies(ctx, G) {
     const model = opts.ctrl && opts.model ? opts.model : kit.build(type);
     const id = `${type}-${nextId++}`;
     const y = heightAt(ctx, x, z);
+    const tier = regionTierAt(x, z);
+    const scaledHp = opts.hp ?? Math.max(4, Math.round(def.hp * (def.boss ? 1 : tier.hpMul)));
     const e = {
       id, type, def, model, ctrl: opts.ctrl || null,
+      level: opts.level ?? Math.min(15, tier.lv + (def.miniboss ? 2 : def.light ? 0 : 1)),
+      dmgMul: def.boss ? 1 : tier.dmgMul,
+      exp: Math.round((def.exp || 20) * (def.boss ? 1 : tier.expMul)),
+      gold: Math.round((def.gold || 15) * (def.boss ? 1 : tier.goldMul)),
       pos: new THREE.Vector3(x, y, z), center: new THREE.Vector3(x, y + def.center, z),
       yaw: opts.yaw ?? (opts.group || !ctx.player || !ctx.player.pos ? rnd() * Math.PI * 2 : yawTo(ctx.player.pos.x - x, ctx.player.pos.z - z)),
-      hp: opts.hp ?? def.hp, maxHp: opts.hp ?? def.hp,
+      hp: scaledHp, maxHp: scaledHp,
       state: 'idle', t: 0, home: { x: opts.home ? opts.home.x : x, z: opts.home ? opts.home.z : z, r: (opts.home && opts.home.radius) || 6 },
       group: opts.group || null, extraDrops: opts.drops || null, tag: opts.tag || null, noDrops: !!opts.noDrops,
       atk: null, atkCd: 0.6 + rnd() * 0.8, token: false, teleSlot: null,
       burnT: 0, burnTick: 0, fireZone: null, firePos: new THREE.Vector3(), meltT: 0, staggerT: 0, flipT: 0, hurtT: 0,
+      freezeT: 0, guardT: 0, guardCd: 0, hitsChain: 0, chainResetT: 0,
       recoilT: 0, hitStopT: 0, zoneWaitT: 0, enc: opts.enc || null,     // safe zones / hit-stop / encounter kind ('first' | 'amb')
       burrowed: !!def.burrows, rise: def.burrows ? 0 : 1, speedNow: 0, side: rnd() < 0.5 ? -1 : 1, wanderT: 0, wx: x, wz: z,
       stuckT: 0, lastX: x, lastZ: z, leap: null, charge: null, blastFrame: -10, dyingT: 0, vel: new THREE.Vector3(),
@@ -229,7 +248,7 @@ export function createEnemies(ctx, G) {
     if (!e.ctrl) { root.add(model.root); placeModel(e, 0); }
     e.target = opts.noTarget ? null : addTarget(e);
     list.push(e);
-    emit(ctx, 'enemy:spawn', { id, type, pos: e.pos });
+    emit(ctx, 'enemy:spawn', { id, type, level: e.level, pos: e.pos });
     return e;
   }
 
@@ -281,13 +300,33 @@ export function createEnemies(ctx, G) {
     if (hit.type === 'blast') e.blastFrame = frame;
     if (hit.type === 'gust') { gustPush(e, hit.dir, 1); return { applied: 0, killed: false }; }
     let dmg = Math.max(0, +hit.damage || 0);
+    // Active Guard Stance (防御構え): frontal light melee clangs off; break with Heavy Swing, Magic, Sword Beam, or Flanking!
+    let guarded = false;
+    if (e.guardT > 0 && e.freezeT <= 0 && !hit.bypassGuard && hit.type !== 'magic' && hit.type !== 'blast' && hit.itemId !== 'lance' && hit.itemId !== 'swordbeam') {
+      const toPlayerYaw = yawTo(_pp.x - e.pos.x, _pp.z - e.pos.z);
+      const frontal = Math.abs(angDiff(e.yaw, toPlayerYaw)) < 70 * DEG;
+      const heavyHit = (hit.speed != null && hit.speed >= STRONG_SPEED + 0.6) || dmg >= 11;
+      if (frontal && !heavyHit) {
+        guarded = true;
+        dmg = Math.max(1, Math.round(dmg * 0.28));
+        fx(ctx, 'spark', hit.point || e.center, { count: 14, color: 0x7fe9ff, speed: 3.5 });
+        emit(ctx, 'block', { itemId: 'enemy_guard', parry: false, enemyId: e.id });
+      } else if (frontal && heavyHit) {
+        // Heavy hit shatters enemy guard!
+        e.guardT = 0;
+        e.guardCd = 5.5;
+        fx(ctx, 'ring', hit.point || e.center, { color: 0xffe394, size: 1.0 });
+        emit(ctx, 'guard:break', { enemyId: e.id });
+      }
+    }
     dmg *= part === 'weak' ? 2 : part === 'armor' ? 0.25 : 1;
     if (fire) {
       if (e.type === 'thornling') dmg = Math.max(dmg, e.hp);          // thorn balls burn up at once
       if (e.type === 'rimeguard') { e.meltT = 8; e.model.setMelt(true); }
+      e.freezeT = 0;
       igniteEnemy(e);
     }
-    // 返し斬り: the first solid blow on a broken Nagi (×2.5; with tailwind II at most ×3 in all)
+    // 返し斬り: the first solid blow on a broken enemy
     let counter = false;
     if (e.state === 'break' && !e.countered && dmg > 0 && (hit.speed == null || hit.speed >= COUNTER_SPEED) && hit.type !== 'fire') {
       const tail = G.vitals && G.vitals.damageMul > 1 ? G.vitals.damageMul : 1;
@@ -295,7 +334,7 @@ export function createEnemies(ctx, G) {
       e.countered = true; counter = true;
     }
     const point = hit.point || e.center;
-    if (part === 'armor') fx(ctx, 'spark', point, { count: 10, color: 0xdff6ff, speed: 3 });
+    if (part === 'armor' || guarded) fx(ctx, 'spark', point, { count: 10, color: 0xdff6ff, speed: 3 });
     else fx(ctx, 'spark', point, { count: 6, color: 0xfffbe8, speed: 2 });
     const killed = damageEnemy(e, dmg, hit.itemId || hit.type || 'player', hit);
     if (!killed && dmg > 0 && hit.speed != null && hit.speed >= STRONG_SPEED && !e.def.boss) e.hitStopT = HIT_STOP;
@@ -303,16 +342,16 @@ export function createEnemies(ctx, G) {
       fx(ctx, 'spark', point, { count: 26, color: 0xffd76a, speed: 4.5 });
       fx(ctx, 'ring', point, { color: 0xffd76a, size: 0.8 });
       fx(ctx, 'poof', e.center, FX_POOF);
-      try { if (hit.hand && ctx.input && ctx.input.haptic) ctx.input.haptic(hit.hand, 1.0, 90); } catch (err) { /* ignore */ }
+      try { if (hit.hand && ctx.input && ctx.input.haptic) ctx.input.haptic(hit.hand, 0.72, 75); } catch (err) { /* ignore */ }
       if (!killed) {
         e.hitStopT = HIT_STOP + 0.04;
         const dx = hit.dir ? hit.dir.x : e.pos.x - _pp.x, dz = hit.dir ? hit.dir.z : e.pos.z - _pp.z, L = Math.hypot(dx, dz) || 1;
         if (e.type !== 'lurker') { e.vel.x += dx / L * 5; e.vel.z += dz / L * 5; }
-        e.flipT = 0; e.staggerT = 0.8; setState(e, 'stagger');       // a big recoil ends the break
+        e.flipT = 0; e.staggerT = 0.8; setState(e, 'stagger');
       }
       emit(ctx, 'counter', { id: e.id, type: e.type, damage: dmg, killed });
     }
-    return { applied: dmg, killed, blocked: part === 'armor' };
+    return { applied: dmg, killed, blocked: part === 'armor' || guarded };
   }
 
   function damageEnemy(e, dmg, by, hit) {
@@ -322,6 +361,18 @@ export function createEnemies(ctx, G) {
     e.model.setHurt(true);
     if (e.state === 'idle' || e.state === 'wander' || e.state === 'sleep' || e.state === 'return') setState(e, 'chase');
     if (e.hp <= 0) { kill(e, by); return true; }
+    // Tactical footwork: nimble swordsmen evade / backstep & raise guard after taking 2 rapid hits!
+    e.hitsChain = (e.hitsChain || 0) + 1;
+    e.chainResetT = 2.0;
+    if (e.def.nimble && e.freezeT <= 0 && e.state !== 'break' && e.hitsChain >= 2) {
+      e.hitsChain = 0;
+      const bx = e.pos.x - _pp.x, bz = e.pos.z - _pp.z, L = Math.hypot(bx, bz) || 1;
+      e.side = -e.side;
+      e.vel.x += (bx / L) * 4.4 + (-bz / L) * e.side * 2.2;
+      e.vel.z += (bz / L) * 4.4 + (bx / L) * e.side * 2.2;
+      if (e.def.canGuard && e.guardCd <= 0) { e.guardT = 2.2; e.guardCd = 4.5; }
+      fx(ctx, 'dust', e.pos, FX_DUST3);
+    }
     // flinch: light ones on any solid hit, others on strong hits; heavy ones only on parry
     const strong = dmg >= 6;
     if (!e.def.heavy && (e.def.light || strong)) {
@@ -340,16 +391,31 @@ export function createEnemies(ctx, G) {
     removeTarget(e);
     setFire(e, false);
     e.state = 'dead';
-    // ash unravels on the wind and the core's light rises; gold remains (no blood, no debris) — ART_REVIEW B-P2-8
     e.dyingT = DIE_T;
     e.dieY = e.model.root.position.y;
     e.deathFx = 0.25;
     const core = e.coreWorld || e.center;
     e.corePos = (e.corePos || new THREE.Vector3()).copy(core);
     fx(ctx, 'poof', e.corePos, FX_POOF);
-    emit(ctx, 'enemy:death', { id: e.id, type: e.type, pos: e.center.clone(), by: by || 'player' });
+    // Award RPG EXP & Gold directly on monster defeat!
+    if (!e.ctrl && G.vitals) {
+      if (e.gold > 0) G.vitals.addGold(e.gold);
+      if (e.exp > 0) G.vitals.gainExp(e.exp);
+    }
+    emit(ctx, 'enemy:death', { id: e.id, type: e.type, level: e.level, exp: e.exp, gold: e.gold, pos: e.center.clone(), by: by || 'player' });
     e.shardsDropped = e.noDrops ? 0 : dropLoot(e);
     e.model.setHurt(false);
+  }
+
+  function freezeEnemy(e, sec = 4.5) {
+    if (!e || e.state === 'dead') return;
+    cancelAttack(e);
+    e.freezeT = Math.max(e.freezeT || 0, sec);
+    e.guardT = 0;
+    e.burnT = 0;
+    setFire(e, false);
+    fx(ctx, 'shard', e.center, { count: 14, color: 0x7ef2ff, speed: 2.2 });
+    emit(ctx, 'enemy:stagger', { id: e.id, type: e.type, attack: 'freeze' });
   }
 
   /** returns how many light shards fell */
@@ -772,8 +838,8 @@ export function createEnemies(ctx, G) {
 
   // ── fire safe zones (safezones.js): world groups and encounters keep out; the boss and its wisps do not ──
   let SZ = null, playerSafe = false;
-  function safeAware(e) { return !e.ctrl && !e.def.boss && !!(e.group || e.enc); }
-  /** may not start a chase now (the player stands by a fire, or it just recoiled from one) */
+  function safeAware(e) { return !e.ctrl && !e.def.boss; }
+  /** may not start a chase now (the player stands in a town/fire safe zone, or it just recoiled) */
   function noChase(e) { return safeAware(e) && (playerSafe || e.recoilT > 0); }
   /** reached a fire's edge: a hiss and a puff, a hop back, and home */
   function recoil(e, z) {
@@ -799,6 +865,13 @@ export function createEnemies(ctx, G) {
     if (e.meltT > 0) { e.meltT -= dt; if (e.meltT <= 0) e.model.setMelt(false); }
     if (e.flipT > 0) e.flipT -= dt;
     if (e.atkCd > 0) e.atkCd -= dt;
+    if (e.guardT > 0) e.guardT = Math.max(0, e.guardT - dt);
+    if (e.guardCd > 0) e.guardCd = Math.max(0, e.guardCd - dt);
+    if (e.chainResetT > 0) { e.chainResetT -= dt; if (e.chainResetT <= 0) e.hitsChain = 0; }
+    if (e.freezeT > 0) {
+      e.freezeT = Math.max(0, e.freezeT - dt);
+      if (frame % 18 === 0) fx(ctx, 'shard', e.center, { count: 2, color: 0x7ef2ff, speed: 0.8 });
+    }
     // fire: 2/s for 3 s; water puts it out; touching fire zones ignites
     if (e.burnT > 0) {
       e.burnT -= dt; e.burnTick += dt;
@@ -828,6 +901,11 @@ export function createEnemies(ctx, G) {
   }
 
   function think(e, dt, d, dx, dz, notice) {
+    if (e.freezeT > 0) {
+      e.speedNow = 0;
+      e.strafe = 0;
+      return;
+    }
     e.t += dt;
     const def = e.def;
     const yawToP = yawTo(dx, dz);
@@ -870,30 +948,36 @@ export function createEnemies(ctx, G) {
         if (G.vitals && G.vitals.dead) { setState(e, 'return'); break; }
         if (leashD > LEASH || d > notice * 2.2) { releaseToken(e); setState(e, 'return'); break; }
         if (e.burrowed === false && def.burrows && e.t > 0.2 && d > def.keep + 3) e.burrowed = true;
-        // melee cannot reach you on a lift or a ledge far above/below (wisps shoot, so they still can)
         const dyP = (ctx.player && ctx.player.pos ? ctx.player.pos.y : e.pos.y) - e.pos.y;
         const reachY = e.type === 'wisp' ? 12 : e.type === 'rimeguard' ? 3.2 : 2.2;
         const atk = Math.abs(dyP) <= reachY ? pickAttack(e, d) : null;
-        // at most two attackers at a time (§5.3); the others wait outside the ring
         const canToken = e.token || attackers.size < MAX_ATTACKERS;
         if (canToken && d < (def.attacks[0].range ? def.attacks[0].range[1] : 3) + 3) takeToken(e);
         else if (e.token && d > def.keep + 6) releaseToken(e);
-        const want = canToken ? def.keep : Math.max(def.keep, 4.2);
+        const want = canToken ? def.keep : Math.max(def.keep, 4.4);
         turnTo(e, yawToP, dt);
-        if (d > want + 0.3) {
-          e.speedNow = def.speed * (d > want + 4 ? 1 : 0.7);
-        } else if (d < want - 0.8 && !def.boss) {
-          e.speedNow = -def.speed * 0.4;      // back off a little
-        } else if (!canToken) {
-          e.speedNow = 0;                       // circle slowly while waiting
-          e.strafe = 0.6 * e.side;
+        // Active dueling footwork: circle & raise shield guard between attacks!
+        if (def.canGuard && e.guardT <= 0 && e.guardCd <= 0 && d < 4.5 && e.atkCd > 0.4) {
+          e.guardT = 1.9;
+          e.guardCd = 5.2;
         }
-        if (atk && e.token && e.atkCd <= 0 && Math.abs(angDiff(e.yaw, yawToP)) < 35 * DEG && !(safeAware(e) && playerSafe)) startWindup(e, atk, d, dx, dz);
-        // the player stands by a fire: walkers come on until the edge turns them (moveEnemy); one that holds
-        // back (a wisp at its distance, one waiting for its turn) gives up after a moment
+        if (d > want + 0.3) {
+          e.speedNow = def.speed * (d > want + 4 ? 1.05 : 0.78);
+          if (def.nimble && d < 6.5) e.strafe = 0.55 * e.side;
+        } else if (d < want - 0.7 && !def.boss) {
+          e.speedNow = -def.speed * 0.45;
+          if (def.nimble) e.strafe = 0.75 * e.side;
+        } else {
+          e.speedNow = 0;
+          e.strafe = (canToken ? 0.65 : 0.85) * e.side;
+        }
+        if (atk && e.token && e.atkCd <= 0 && Math.abs(angDiff(e.yaw, yawToP)) < 35 * DEG && !(safeAware(e) && playerSafe)) {
+          e.guardT = 0;
+          startWindup(e, atk, d, dx, dz);
+        }
         if (safeAware(e) && playerSafe && e.speedNow < def.speed * 0.3) {
           e.zoneWaitT += dt;
-          if (e.zoneWaitT > 2.5) { e.zoneWaitT = 0; e.recoilT = 4; releaseToken(e); setState(e, 'return'); }
+          if (e.zoneWaitT > 2.0) { e.zoneWaitT = 0; e.recoilT = 4; releaseToken(e); setState(e, 'return'); }
         } else e.zoneWaitT = 0;
         break;
       }

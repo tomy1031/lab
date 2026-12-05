@@ -19,6 +19,9 @@ import { createEncounters } from './encounters.js';
 import { createDrill } from './drill.js';
 import { createNpcs } from './npcs.js';
 import { createMemories } from './memories.js';
+import { createMagic } from './magic.js';
+import { createGuild } from './guild.js';
+import { createShop } from './shop.js';
 import { ITEM_INFO, ITEM_HINTS, SLOT_NAMES } from './itemInfo.js';
 import { emit, toast, setPropState, propsOf, playerPos, todayKey } from './util.js';
 import * as THREE from 'three';
@@ -43,11 +46,14 @@ export async function createGame(ctx) {
   G.shrines = createShrines(ctx, G);
   G.seeds = createSeeds(ctx, G);
   G.bot = createBot(ctx, G);
-  G.safe = createSafeZones(ctx, G);           // fire safe zones (the Nagi keep away)
+  G.safe = createSafeZones(ctx, G);           // fire & town safe zones (zero monsters in towns!)
   G.encounters = createEncounters(ctx, G);    // the first fight + the encounter director
-  G.drill = createDrill(ctx, G);              // Gando's shield drill (DESIGN_V2 §4.6)
-  G.memories = createMemories(ctx, G);        // 3D Spatial Memory Flashbacks (蒼風の記憶)
-  G.npcs = createNpcs(ctx, G);                // the 14 named people of Yura Island
+  G.drill = createDrill(ctx, G);              // Gando's shield drill
+  G.memories = createMemories(ctx, G);        // 3D Spatial Memory Flashbacks
+  G.npcs = createNpcs(ctx, G);                // Townsfolk, Guild Master & Shopkeeper
+  G.magic = createMagic(ctx, G);              // 4-Spell Action Magic + Web Speech Voice Casting
+  G.guild = createGuild(ctx, G);              // Adventurers' Guild Quest Board
+  G.shop = createShop(ctx, G);                // Town Item & Gear Shop
   G.itemInfo = (id) => G.inventory.def(id) || ITEM_INFO[id] || null;
   /** [jp, en] one-line usage hint, or null */
   G.itemHint = (id) => ITEM_HINTS[id] || null;
@@ -165,11 +171,15 @@ export async function createGame(ctx) {
       pos: pos ? { x: +pos.x.toFixed(2), z: +pos.z.toFixed(2), yaw: +(((pl.yaw || 0) * 180 / Math.PI + 360) % 360).toFixed(1) } : { x: 0, z: 540, yaw: 0 },
       checkpoint: G.checkpoint,
       hp: G.vitals.dead ? G.vitals.maxHp : G.vitals.hp, maxHp: G.vitals.maxHp,
+      mp: Math.round(G.vitals.mp), maxMp: G.vitals.maxMp,
+      level: G.vitals.level, exp: G.vitals.exp, gold: G.vitals.gold,
+      upgrades: { ...G.vitals.upgrades },
       stamina: Math.round(G.vitals.stamina), maxStamina: G.vitals.maxStamina,
       abilities: { glide: !!(pl && pl.abilities && pl.abilities.glide) || !!G.quest.flags.glide },
       inventory: G.inventory.serialize(),
       quest: G.quest.serialize(),
       stats: G.stats.serialize(),
+      guild: G.guild.serialize(),
     };
   };
   G.save = function () {
@@ -189,6 +199,7 @@ export async function createGame(ctx) {
     G.inventory.restore(d.inventory);
     G.quest.restore(d.quest);
     G.stats.restore(d.stats);
+    if (d.guild && G.guild) G.guild.deserialize(d.guild);
     G.checkpoint = d.checkpoint || 'start';
     G.checkpoints.current = G.checkpoint;
     // world state the quest remembers
@@ -202,10 +213,15 @@ export async function createGame(ctx) {
     for (const sh of G.shrines.shrines) if (G.quest.shrines[sh.id] && G.quest.shrines[sh.id].done) setPropState(sh.prop, 'mode', 'done');
     if (G.quest.flags.gather) G.pickups.restoreGather(G.quest.flags.gather);
     if (G.quest.stage >= 4) G.props.setBridge(true);
-    // vitals
+    // vitals & RPG level/gold/upgrades
+    if (Number.isFinite(d.level) && d.level >= 1) G.vitals.level = Math.min(20, Math.floor(d.level));
+    if (Number.isFinite(d.exp) && d.exp >= 0) G.vitals.exp = Math.floor(d.exp);
+    if (Number.isFinite(d.gold) && d.gold >= 0) G.vitals.gold = Math.floor(d.gold);
+    if (d.upgrades && typeof d.upgrades === 'object') Object.assign(G.vitals.upgrades, d.upgrades);
     G.vitals.refreshCaps();
     G.vitals.maxHp = Math.max(G.vitals.maxHp, d.maxHp | 0);
     G.vitals.hp = Math.max(1, Math.min(G.vitals.maxHp, Number.isFinite(d.hp) ? d.hp : G.vitals.maxHp));
+    G.vitals.mp = Math.max(0, Math.min(G.vitals.maxMp, Number.isFinite(d.mp) ? d.mp : G.vitals.maxMp));
     G.vitals.stamina = Math.max(0, Math.min(G.vitals.maxStamina, +d.stamina || 0));
     const pl = ctx.player;
     if (pl && pl.abilities) pl.abilities.glide = true;
@@ -238,14 +254,18 @@ export async function createGame(ctx) {
     G.quest.restore(null);
     G.quest.tut = { walk: 0, run: 0, branch: false, apple: false, dummy: false };
     G.stats.restore(null);
+    G.guild.deserialize({ kills: 0, heavy: 0, magic: 0, claimed: {} });
     for (const s of G.seeds.seeds) s.found = false;
     G.props.load();
     G.enemies.loadGroups();
     newGame();
     G.vitals.dead = false;
+    G.vitals.level = 1; G.vitals.exp = 0; G.vitals.gold = 60;
+    G.vitals.upgrades = { weapon: 0, shield: 0, ring: 0, boots: 0 };
     G.vitals.stamina = 35;
     G.vitals.refreshCaps();
     G.vitals.hp = G.vitals.maxHp;
+    G.vitals.mp = G.vitals.maxMp;
     G.checkpoint = 'start'; G.checkpoints.current = 'start';
     const pl = ctx.player;
     if (pl && pl.abilities) pl.abilities.glide = true;
@@ -281,7 +301,7 @@ export async function createGame(ctx) {
   }
   function newGame() {
     ensureStarterKit(true);
-    // Light Windhaven Village campfire & start immediately on the main open-world story!
+    // Light Greenfield Town campfire & start immediately on the main open-world story!
     const camp = G.checkpoints && G.checkpoints.byId('camp_meadow');
     if (camp && !camp.lit) G.checkpoints.light(camp, true);
     G.quest.stage = 2;
@@ -302,7 +322,11 @@ export async function createGame(ctx) {
     G.vitals.refreshCaps();
     G.quest.refreshObjective();
     emit(ctx, 'quest:stage', { stage: G.quest.stage, text: G.quest.stageText });
-    emit(ctx, 'vitals', { hp: G.vitals.hp, maxHp: G.vitals.maxHp, stamina: G.vitals.stamina, maxStamina: G.vitals.maxStamina, tier: G.vitals.tier });
+    emit(ctx, 'vitals', {
+      hp: G.vitals.hp, maxHp: G.vitals.maxHp, mp: G.vitals.mp, maxMp: G.vitals.maxMp,
+      stamina: G.vitals.stamina, maxStamina: G.vitals.maxStamina, tier: G.vitals.tier,
+      level: G.vitals.level, exp: G.vitals.exp, expNext: G.vitals.expNext, gold: G.vitals.gold,
+    });
     G.loaded = loaded;
   };
 
@@ -318,6 +342,7 @@ export async function createGame(ctx) {
     ['safe', (dt) => G.safe.update(dt)],
     ['encounters', (dt) => G.encounters.update(dt)],
     ['enemies', (dt) => G.enemies.update(dt)],
+    ['magic', (dt) => G.magic.update(dt)],
     ['drill', (dt) => G.drill.update(dt)],
     ['memories', (dt) => G.memories.update(dt)],
     ['npcs', (dt) => G.npcs.update(dt)],

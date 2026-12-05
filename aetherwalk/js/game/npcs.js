@@ -198,18 +198,24 @@ export function createNpcs(ctx, G) {
   function act(action, npc) {
     if (action === 'drill') {
       if (G.drill && G.drill.ready()) G.drill.start(npc.folk.pos);
+    } else if (action === 'guild') {
+      emit(ctx, 'npc:menu', { page: 'guild', id: npc.id });
+    } else if (action === 'shop') {
+      emit(ctx, 'npc:menu', { page: 'shop', id: npc.id });
     } else if (action === 'smith') {
-      // Gando's page (tempering and the shield drill) — only when there is something to do there
-      const inv = G.inventory;
-      const t = inv && inv.temper ? Math.min(inv.temper.sword | 0, 3) : 3;
-      const canTemper = inv && inv.has('sword') && t < 3 && inv.count('shard') >= [60, 90, 120][t];
-      if (canTemper || (G.drill && G.drill.ready())) emit(ctx, 'npc:menu', { page: 'smith', id: npc.id });
+      emit(ctx, 'npc:menu', { page: 'smith', id: npc.id });
     } else if (action === 'heal') {
-      if (G.vitals) { G.vitals.heal('full'); G.vitals.addStamina(50); }
-      emit(ctx, 'ui:toast', { text: '風見亭のスープで体力が全回復した', sub: 'RESTORED AT WINDHAVEN INN', kind: 'item', ms: 3200 });
+      if (G.vitals) { G.vitals.heal('full'); G.vitals.addMp('full'); G.vitals.addStamina(50); }
+      emit(ctx, 'ui:toast', {
+        text: t(ctx, '宿屋の温かい食事で HP・MP が全回復した！', 'Rested at the Inn — HP & MP Fully Restored!'),
+        sub: 'RESTORED AT TOWN INN', kind: 'item', ms: 3200,
+      });
     } else if (action === 'gift_apple') {
       G.inventory && G.inventory.add('apple', 2);
-      emit(ctx, 'ui:toast', { text: 'リナから陽りんご ×2 をもらった', sub: 'SUN APPLE ×2', kind: 'item', ms: 3000 });
+      emit(ctx, 'ui:toast', {
+        text: t(ctx, 'リナから陽りんご ×2 をもらった', 'Received Sun Apple ×2 from Lina'),
+        sub: 'SUN APPLE ×2', kind: 'item', ms: 3000,
+      });
     } else if (typeof action === 'string' && action.startsWith('memory:')) {
       G.memories && G.memories.play(action.slice(7));
     }
