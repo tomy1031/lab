@@ -1,11 +1,15 @@
-// js/audio/voices.js — Reliable WebAudio Gemini Live Voice Playback Engine (JA / EN).
-// Eagerly loads audio/voices/index.json and decodes MP3s directly into AudioBuffers so playback works
-// reliably across Desktop, Mobile Safari, and Meta Quest WebXR without HTMLMediaElement blocks.
-// Also verifies script alignment so mismatched legacy clips are never played over updated lines.
+// js/audio/voices.js — Bulletproof WebAudio + HTMLAudio Fallback Gemini Live Voice Engine (JA / EN).
+// Resolves audio/voices/index.json via import.meta.url (immune to missing trailing slashes),
+// awaits manifest loading if play() is called early, routes through buses.voice with BGM ducking,
+// and falls back gracefully to HTMLAudioElement if AudioContext is still resuming.
 import { getLang } from '../core/i18n.js';
 
 let cachedManifest = null;
 let manifestPromise = null;
+
+function voiceUrl(rel) {
+  return new URL('../../audio/voices/' + rel, import.meta.url).href;
+}
 
 function norm(s) {
   return String(s || '')
@@ -19,8 +23,7 @@ export function preloadVoiceManifest() {
   if (manifestPromise) return manifestPromise;
   manifestPromise = (async () => {
     try {
-      const url = new URL('audio/voices/index.json', window.location.href).href;
-      const res = await fetch(url, { cache: 'no-cache' });
+      const res = await fetch(voiceUrl('index.json'), { cache: 'no-cache' });
       if (!res.ok) return null;
       const data = await res.json();
       if (data && typeof data === 'object') cachedManifest = data;
@@ -32,13 +35,18 @@ export function preloadVoiceManifest() {
   return manifestPromise;
 }
 
-export function createVoices(ac, buses, ctx) {
+export function createVoices(ac, buses, ctx, { onActive } = {}) {
   const bufferCache = new Map(); // key -> AudioBuffer
   let currentSrc = null;
   let currentGain = null;
+  let currentEl = null;
   let playSeq = 0;
 
   preloadVoiceManifest();
+
+  function setSpeaking(on) {
+    try { onActive?.(!!on); } catch {}
+  }
 
   function stop() {
     playSeq++;
@@ -51,6 +59,11 @@ export function createVoices(ac, buses, ctx) {
       try { currentGain.disconnect(); } catch {}
       currentGain = null;
     }
+    if (currentEl) {
+      try { currentEl.pause(); currentEl.src = ''; } catch {}
+      currentEl = null;
+    }
+    setSpeaking(false);
   }
 
   function lookup(voiceId, expectedLine) {
@@ -74,47 +87,82 @@ export function createVoices(ac, buses, ctx) {
     return { key: entry === cachedManifest[key] ? key : fallbackKey, entry };
   }
 
-  /** Play a verified Gemini Live voice clip via WebAudio AudioBufferSourceNode. Returns true if playback initiated. */
-  function play(voiceId, expectedLine = '') {
-    const found = lookup(voiceId, expectedLine);
-    if (!found || !ac || !buses?.sfx) return false;
+  function playHtmlFallback(audioUrl, mySeq) {
+    if (mySeq !== playSeq || typeof Audio === 'undefined') return;
+    try {
+      const el = new Audio(audioUrl);
+      const master = ctx.settings?.get?.('volMaster') ?? 0.85;
+      const vvol = ctx.settings?.get?.('volVoice') ?? 1.0;
+      el.volume = Math.max(0, Math.min(1, master * vvol));
+      currentEl = el;
+      setSpeaking(true);
+      el.onended = () => {
+        if (currentEl === el) { currentEl = null; setSpeaking(false); }
+      };
+      el.onerror = () => {
+        if (currentEl === el) { currentEl = null; setSpeaking(false); }
+      };
+      const p = el.play();
+      if (p && p.catch) p.catch(() => {
+        if (currentEl === el) { currentEl = null; setSpeaking(false); }
+      });
+    } catch {
+      setSpeaking(false);
+    }
+  }
 
-    stop();
-    const mySeq = ++playSeq;
+  function startPlayback(found, mySeq) {
+    if (mySeq !== playSeq || !found) return;
     const { key, entry } = found;
+    const audioUrl = voiceUrl(entry.file);
+    const dest = buses?.voice || buses?.sfx;
 
     const startBuffer = (buf) => {
       if (mySeq !== playSeq || !buf) return;
-      try {
-        if (ac.state === 'suspended') ac.resume().catch(() => {});
-        const src = ac.createBufferSource();
-        src.buffer = buf;
-        const g = ac.createGain();
-        g.gain.value = 1.15;
-        src.connect(g);
-        g.connect(buses.sfx);
-        currentSrc = src;
-        currentGain = g;
-        src.onended = () => {
-          if (currentSrc === src) {
-            try { src.disconnect(); g.disconnect(); } catch {}
-            currentSrc = null;
-            currentGain = null;
-          }
-        };
-        src.start(0);
-      } catch {
-        // Ignore playback interruption
+      if (!ac || !dest) { playHtmlFallback(audioUrl, mySeq); return; }
+      const go = () => {
+        if (mySeq !== playSeq) return;
+        try {
+          const src = ac.createBufferSource();
+          src.buffer = buf;
+          const g = ac.createGain();
+          g.gain.value = 1.32; // crisp & clearly audible over music
+          src.connect(g);
+          g.connect(dest);
+          currentSrc = src;
+          currentGain = g;
+          setSpeaking(true);
+          src.onended = () => {
+            if (currentSrc === src) {
+              try { src.disconnect(); g.disconnect(); } catch {}
+              currentSrc = null;
+              currentGain = null;
+              setSpeaking(false);
+            }
+          };
+          src.start(0);
+        } catch {
+          playHtmlFallback(audioUrl, mySeq);
+        }
+      };
+      if (ac.state !== 'running') {
+        ac.resume().then(go).catch(() => playHtmlFallback(audioUrl, mySeq));
+      } else {
+        go();
       }
     };
 
     const cached = bufferCache.get(key);
     if (cached) {
       startBuffer(cached);
-      return true;
+      return;
     }
 
-    const audioUrl = new URL('audio/voices/' + entry.file, window.location.href).href;
+    if (!ac || !dest) {
+      playHtmlFallback(audioUrl, mySeq);
+      return;
+    }
+
     fetch(audioUrl)
       .then((r) => (r.ok ? r.arrayBuffer() : null))
       .then((ab) => (ab ? ac.decodeAudioData(ab) : null))
@@ -122,9 +170,34 @@ export function createVoices(ac, buses, ctx) {
         if (buf) {
           bufferCache.set(key, buf);
           startBuffer(buf);
+        } else {
+          playHtmlFallback(audioUrl, mySeq);
         }
       })
-      .catch(() => {});
+      .catch(() => playHtmlFallback(audioUrl, mySeq));
+  }
+
+  /** Play a verified Gemini Live voice clip. Returns true if a clip is queued/playing. */
+  function play(voiceId, expectedLine = '') {
+    if (!voiceId) return false;
+    if (ctx.settings?.get?.('voiceOver') === false) return false;
+
+    stop();
+    const mySeq = ++playSeq;
+
+    if (!cachedManifest) {
+      // Manifest still loading — await it instead of dropping the voice!
+      preloadVoiceManifest().then(() => {
+        if (mySeq !== playSeq) return;
+        const found = lookup(voiceId, expectedLine);
+        if (found) startPlayback(found, mySeq);
+      });
+      return true;
+    }
+
+    const found = lookup(voiceId, expectedLine);
+    if (!found) return false;
+    startPlayback(found, mySeq);
     return true;
   }
 

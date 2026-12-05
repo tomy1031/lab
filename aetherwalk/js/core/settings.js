@@ -29,9 +29,12 @@ export const SETTING_DEFS = {
   hudMode: { def: 'float', options: ['float', 'wrist'], label: 'HUD', en: 'HUD' },
   quality: { def: 'auto', options: ['auto', 'low', 'mid', 'high'], label: '画質', en: 'QUALITY' },
   weightKg: { def: 60, min: 25, max: 200, step: 1, label: '体重 kg', en: 'WEIGHT' },
-  volMaster: { def: 0.8, min: 0, max: 1, step: 0.05, label: '音量', en: 'VOLUME' },
+  volMaster: { def: 0.85, min: 0, max: 1, step: 0.05, label: '音量', en: 'VOLUME' },
+  volVoice: { def: 1.0, min: 0, max: 1, step: 0.05, label: 'ボイス音量', en: 'VOICE VOL' },
   volSfx: { def: 1.0, min: 0, max: 1, step: 0.05, label: '効果音', en: 'SFX' },
   volMusic: { def: 0.7, min: 0, max: 1, step: 0.05, label: '音楽', en: 'MUSIC' },
+  voiceOver: { def: true, label: 'キャラ音声ボイス', en: 'CHARACTER VOICES' },
+  voiceMagic: { def: true, label: '音声魔法（マイク詠唱）', en: 'VOICE MAGIC (MIC)' },
   runBeat: { def: true, label: '走りの拍', en: 'RUN BEAT' },
   // v2 (DESIGN_V2 §5.3)
   jumpView: { def: 'full', options: ['full', 'soft'], label: 'ジャンプの視点', en: 'JUMP VIEW', names: { full: 'そのまま', soft: '控えめ' } },

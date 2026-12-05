@@ -55,6 +55,11 @@ export function createBody(ctx, P) {
   }
 
   function allowed(x, z, dirx, dirz, y) {
+    const ib = ctx.game?.interiors?.bounds;
+    if (ib) {
+      if (x < ib.minX || x > ib.maxX || z < ib.minZ || z > ib.maxZ) { B.blocked = 'wall'; return false; }
+      return true;
+    }
     const w = ctx.world;
     if (Math.abs(x) > 780 || Math.abs(z) > 780) { B.blocked = 'edge-of-world'; return false; }
     try {
@@ -130,9 +135,15 @@ export function createBody(ctx, P) {
       }
     }
     let cx = fx + mx, cz = fz + mz;
-    try {
-      if (w.resolveCircle(cx, cz, 0.3, _out)) { cx = _out.x; cz = _out.z; }
-    } catch { /* stub */ }
+    const ib = ctx.game?.interiors?.bounds;
+    if (ib) {
+      cx = Math.max(ib.minX, Math.min(ib.maxX, cx));
+      cz = Math.max(ib.minZ, Math.min(ib.maxZ, cz));
+    } else {
+      try {
+        if (w.resolveCircle(cx, cz, 0.3, _out)) { cx = _out.x; cz = _out.z; }
+      } catch { /* stub */ }
+    }
     rig.position.x += cx - fx;
     rig.position.z += cz - fz;
     P.vel.x = (cx - P.pos.x) / dt;
@@ -144,7 +155,11 @@ export function createBody(ctx, P) {
 
     // vertical
     let g;
-    try { g = w.groundAt(cx, cz, P.pos.y); } catch { g = P.pos.y; }
+    if (ib) {
+      g = ib.floorY;
+    } else {
+      try { g = w.groundAt(cx, cz, P.pos.y); } catch { g = P.pos.y; }
+    }
     if (!Number.isFinite(g)) g = P.pos.y;
     if (P.grounded) {
       if (g < P.pos.y - 0.6) {
@@ -166,7 +181,8 @@ export function createBody(ctx, P) {
         P.pos.y += (B.vy + v1) * 0.5 * dt;
         B.vy = v1;
       }
-      try { g = w.groundAt(cx, cz, P.pos.y); } catch { /* keep */ }
+      if (ib) g = ib.floorY;
+      else { try { g = w.groundAt(cx, cz, P.pos.y); } catch { /* keep */ } }
       if (P.pos.y < g && B.vy > 0) P.pos.y = g;                // rising into a slope: ride over it
       if (P.pos.y <= g && B.vy <= 0) {
         P.pos.y = g;
@@ -186,7 +202,9 @@ export function createBody(ctx, P) {
     P.vel.y = B.vy;
     // deep water / out of bounds after a fall: walk back to the last safe spot
     let safe = true;
-    try { safe = w.waterDepthAt(cx, cz) < 1.1 && Math.abs(cx) <= 780 && Math.abs(cz) <= 780; } catch { /* stub */ }
+    if (!ib) {
+      try { safe = w.waterDepthAt(cx, cz) < 1.1 && Math.abs(cx) <= 780 && Math.abs(cz) <= 780; } catch { /* stub */ }
+    }
     if (P.grounded && safe) B.lastSafe.set(cx, P.pos.y, cz);
     else if (P.grounded && !safe) {
       const k = Math.min(1, (3 * dt) / Math.max(0.01, Math.hypot(B.lastSafe.x - cx, B.lastSafe.z - cz)));

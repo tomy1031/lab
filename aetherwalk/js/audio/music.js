@@ -75,21 +75,21 @@ export function createMusic(S, buses, ctx) {
   // External lightweight Lyria OST tracks (loaded if audio/tracks.json exists)
   const lyriaTracks = new Map(); // mode -> { el, gain, fadeOutAt, restartOnEnter }
   let usingLyria = false;
+  let lyriaAudible = false;
   let manifestDone = false;
   let activeLyriaKey = null;
 
   async function tryLoadLyriaManifest() {
     try {
-      const url = new URL('audio/tracks.json', window.location.href).href;
+      const url = new URL('../../audio/tracks.json', import.meta.url).href;
       const res = await fetch(url, { cache: 'no-cache' });
       if (!res.ok) return;
       const manifest = await res.json();
       if (!manifest || !manifest.tracks) return;
       for (const [k, rel] of Object.entries(manifest.tracks)) {
-        const audioUrl = new URL('audio/' + rel, window.location.href).href;
+        const audioUrl = new URL('../../audio/' + rel, import.meta.url).href;
         const el = new Audio();
         el.loop = true;
-        el.crossOrigin = 'anonymous';
         el.preload = 'none'; // lazy stream: only download a track when its scene actually plays
         el.src = audioUrl;
         const src = ac.createMediaElementSource(el);
@@ -120,6 +120,7 @@ export function createMusic(S, buses, ctx) {
   function pickMode() {
     const G = ctx.game, pl = ctx.player;
     if (G?.memories?.active) return 'memory';
+    if (G?.interiors?.active) return 'village';
     if (G?.enemies?.inCombat?.()) return 'combat';
     if (pl && (pl.riding && pl.speed > 4.5 || pl.gliding)) return 'ride';
     const towns = ctx.world?.towns;
@@ -191,7 +192,12 @@ export function createMusic(S, buses, ctx) {
         if (switched && tr.restartOnEnter && tr.el.paused && tr.el.readyState >= 1) {
           try { tr.el.currentTime = 0; } catch {}
         }
-        if (tr.el.paused) tr.el.play().catch(() => {});
+        if (tr.el.paused) {
+          const p = tr.el.play();
+          if (p && p.then) p.then(() => { lyriaAudible = true; }).catch(() => {});
+        } else {
+          lyriaAudible = true;
+        }
         tr.gain.gain.setTargetAtTime(targetVol, t, 0.75);
       } else {
         tr.gain.gain.setTargetAtTime(0, t, hidden ? 0.2 : 0.85);
@@ -227,8 +233,8 @@ export function createMusic(S, buses, ctx) {
       if (usingLyria) updateLyriaCrossfade();
     }
 
-    // Wait briefly for tracks.json check so procedural synth doesn't overlap Lyria on startup
-    if (usingLyria || !manifestDone || ctx.paused) return;
+    // Only skip procedural BGM once Lyria is confirmed playing (never leave total silence!)
+    if ((usingLyria && lyriaAudible) || !manifestDone || ctx.paused) return;
 
     const M = MODES[mode] || MODES.meadow;
     // Soft harmonic string pad every ~6 seconds
@@ -278,6 +284,7 @@ export function createMusic(S, buses, ctx) {
 
   return {
     update,
+    kick() { if (usingLyria) updateLyriaCrossfade(); },
     syncPause() { if (usingLyria) updateLyriaCrossfade(); },
     get mode() { return mode; },
     get usingLyria() { return usingLyria; },

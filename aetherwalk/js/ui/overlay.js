@@ -651,6 +651,9 @@ export function createOverlay(ctx, S, ui) {
             promptHtml = t(ctx,
               `◆ <kbd>E</kbd> 光の記憶に触れる — 記憶 ${S.nearMemory.num}「${S.nearMemory.title}」`,
               `◆ <kbd>E</kbd> Touch Memory Pillar — Memory ${S.nearMemory.num}: ${S.nearMemory.en || S.nearMemory.title}`);
+          } else if (ctx.game?.interiors?.nearAction) {
+            const act = ctx.game.interiors.nearAction;
+            promptHtml = `<kbd>E</kbd> ${enMode ? act.enLabel : act.label}`;
           } else if (pl?.riding) {
             promptHtml = t(ctx,
               `♞ 騎乗中（ランス形態） · <kbd>W</kbd> 速歩 · <kbd>Shift</kbd>+<kbd>W</kbd> 疾走 · <kbd>Space</kbd> 跳躍 · <kbd>E</kbd> 長押しで下馬`,

@@ -39,13 +39,14 @@ export function createSafeZones(ctx, G) {
     zones,
     /** the safe zone containing (x, z), widened by margin (m; negative = deeper inside), or null */
     at(x, z, margin = 0) {
+      if (G.interiors?.active) return { id: 'interior', kind: 'town', x, z, r: 20 };
       for (const s of zones) {
         const dx = x - s.x, dz = z - s.z, r = s.r + margin;
         if (r > 0 && dx * dx + dz * dz < r * r) return s;
       }
       return null;
     },
-    isSafe(x, z, margin = 0) { return !!S.at(x, z, margin); },
+    isSafe(x, z, margin = 0) { return !!G.interiors?.active || !!S.at(x, z, margin); },
     /** the zone the player stands in (with hysteresis), or null */
     get playerZone() { return inside; },
     /** armed: a melee weapon is owned (the zone cue and its first-time hint only matter from then on) */

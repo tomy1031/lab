@@ -19,6 +19,8 @@ import { createEncounters } from './encounters.js';
 import { createDrill } from './drill.js';
 import { createNpcs } from './npcs.js';
 import { createMemories } from './memories.js';
+import { createPrologue } from './prologue.js';
+import { createInteriors } from './interiors.js';
 import { createMagic } from './magic.js';
 import { createGuild } from './guild.js';
 import { createShop } from './shop.js';
@@ -50,6 +52,8 @@ export async function createGame(ctx) {
   G.encounters = createEncounters(ctx, G);    // the first fight + the encounter director
   G.drill = createDrill(ctx, G);              // Gando's shield drill
   G.memories = createMemories(ctx, G);        // 3D Spatial Memory Flashbacks
+  G.prologue = createPrologue(ctx, G);        // 3D Spatial Opening Prologue (PC & VR)
+  G.interiors = createInteriors(ctx, G);      // Enterable 3D Building Interiors (Guild, Shop, Forge, Inn)
   G.npcs = createNpcs(ctx, G);                // Townsfolk, Guild Master & Shopkeeper
   G.magic = createMagic(ctx, G);              // 4-Spell Action Magic + Web Speech Voice Casting
   G.guild = createGuild(ctx, G);              // Adventurers' Guild Quest Board
@@ -345,6 +349,7 @@ export async function createGame(ctx) {
     ['magic', (dt) => G.magic.update(dt)],
     ['drill', (dt) => G.drill.update(dt)],
     ['memories', (dt) => G.memories.update(dt)],
+    ['interiors', (dt) => G.interiors.update(dt)],
     ['npcs', (dt) => G.npcs.update(dt)],
     ['boss', (dt) => G.boss.update(dt)],
     ['pickups', (dt) => G.pickups.update(dt)],

@@ -264,6 +264,7 @@ export function createDesktop(ctx, P, holsters) {
         break;
       case 'KeyE':
         if (ctx.game?.memories?.tryInteract?.()) break;
+        if (ctx.game?.interiors?.interact?.()) break;
         if (P.riding) { P.horse_?.setPcDismountHold?.(true); break; }
         if (P.horse_?.toggleMount?.()) break;
         if (!P.climbing_?.pcGrab()) grabNearest('right');

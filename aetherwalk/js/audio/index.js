@@ -14,7 +14,7 @@ export async function createAudio(ctx) {
     return { nosound: true, muted: true, resume() {}, setMuted() {}, play() {}, update() {} };
   }
   preloadVoiceManifest();
-  let ac = null, S = null, buses = null, pool = null, sfx = null, sting = null, amb = null, music = null, voices = null, muted = false;
+  let ac = null, S = null, buses = null, pool = null, sfx = null, sting = null, amb = null, music = null, voices = null, muted = false, bgmDuck = false, voiceDuck = false;
   const _p = new THREE.Vector3(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion();
   let runFor = 0, runGrace = 0, beatN = 0, combat = false, combatOff = 0, combatT = 0, vistaT = 0, lastVista = null, stepN = 0;
 
@@ -22,9 +22,11 @@ export async function createAudio(ctx) {
   function applyVolumes() {
     if (!buses) return;
     const t = ac.currentTime;
-    buses.master.gain.setTargetAtTime(muted ? 0 : vol('volMaster', 0.8), t, 0.05);
+    buses.master.gain.setTargetAtTime(muted ? 0 : vol('volMaster', 0.85), t, 0.05);
     buses.sfx.gain.setTargetAtTime(vol('volSfx', 1), t, 0.05);
-    buses.music.gain.setTargetAtTime(vol('volMusic', 0.7), t, 0.05);
+    if (buses.voice) buses.voice.gain.setTargetAtTime(ctx.settings?.get?.('voiceOver') === false ? 0 : vol('volVoice', 1.0), t, 0.04);
+    const musicTarget = bgmDuck ? 0 : vol('volMusic', 0.7) * (voiceDuck ? 0.36 : 1.0);
+    buses.music.gain.setTargetAtTime(musicTarget, t, 0.14);
     buses.amb.gain.setTargetAtTime(vol('volSfx', 1) * (ctx.paused ? 0.3 : 0.75), t, 0.3);
   }
   function init() {
@@ -37,14 +39,16 @@ export async function createAudio(ctx) {
     comp.connect(ac.destination);
     buses = { master: ac.createGain() };
     buses.master.connect(comp);
-    for (const k of ['sfx', 'music', 'amb']) { buses[k] = ac.createGain(); buses[k].connect(buses.master); }
+    for (const k of ['sfx', 'voice', 'music', 'amb']) { buses[k] = ac.createGain(); buses[k].connect(buses.master); }
     S = createSynth(ac, buses.sfx);
     pool = createPannerPool(ac, buses.sfx, 8);
     sfx = createSfx(S, buses);
     sting = createStingers(S, buses);
     amb = createAmbience(S, buses, ctx, sfx);
     music = createMusic(S, buses, ctx);
-    voices = createVoices(ac, buses, ctx);
+    voices = createVoices(ac, buses, ctx, {
+      onActive(on) { voiceDuck = !!on; applyVolumes(); },
+    });
     applyVolumes();
     return true;
   }
@@ -78,9 +82,14 @@ export async function createAudio(ctx) {
     get voices() { return voices; },
     resume() {
       if (!init()) return;
-      if (ac.state !== 'running') ac.resume().catch(() => {});
+      if (ac.state !== 'running') {
+        ac.resume().then(() => { applyVolumes(); music?.kick?.(); }).catch(() => {});
+      } else {
+        music?.kick?.();
+      }
     },
     setMuted(b) { muted = !!b; applyVolumes(); },
+    setBgmDuck(b) { bgmDuck = !!b; applyVolumes(); },
     play,
     update,
   };
@@ -127,7 +136,12 @@ export async function createAudio(ctx) {
   // ── events → sounds & balanced controller haptics ──
   const on = (n, f) => ctx.events && ctx.events.on(n, (p) => { if (live()) { try { f(p || {}); } catch (e) { /* ignore */ } } });
   const onAny = (n, f) => ctx.events && ctx.events.on(n, (p) => { try { f(p || {}); } catch (e) { /* ignore */ } });
-  on('settings:change', (p) => { if (/^vol/.test(p.key)) applyVolumes(); });
+  onAny('settings:change', (p) => {
+    if (/^vol/.test(p.key) || p.key === 'voiceOver') {
+      if (p.key === 'voiceOver' && p.value === false) voices?.stop?.();
+      applyVolumes();
+    }
+  });
   ctx.events?.on?.('pause', () => { if (buses) applyVolumes(); music?.syncPause?.(); });
   ctx.events?.on?.('xr:start', () => A.resume());
   on('step', (p) => {
@@ -136,6 +150,7 @@ export async function createAudio(ctx) {
     let surface = p.surface;
     if (!surface && ctx.world && ctx.world.surfaceAt && pl && pl.pos) { try { surface = ctx.world.surfaceAt(pl.pos.x, pl.pos.z); } catch (e) { surface = 'grass'; } }
     if (ctx.game && ctx.game.towers && ctx.game.towers.onLift) surface = 'wood';
+    if (ctx.game && ctx.game.interiors && ctx.game.interiors.active) surface = 'wood';
     play('step', { surface, strength: p.strength ?? 0.6, foot: p.foot || (stepN % 2 ? 'L' : 'R'), running: (p.cadence || 0) >= 110 });
     if (runFor > 30 && !(ctx.settings && ctx.settings.get && ctx.settings.get('runBeat') === false)) play('beat', { strong: (beatN++ % 2) === 0 });
   });
@@ -217,12 +232,14 @@ export async function createAudio(ctx) {
   on('enemy:cue', (p) => play('cue', { pos: p.pos }));
   on('dodge:just', () => play('justDodge'));
   onAny('dodge:just', () => pulseBoth(0.26, 26));
-  // NPC talk: prefer Gemini Live voiceover when available, fallback to synth voice
-  on('npc:talk', (p) => {
+  // NPC talk: ALWAYS ensure AudioContext is initialized and play Gemini Live voiceover (default ON!)
+  onAny('npc:talk', (p) => {
+    A.resume();
+    if (ctx.settings?.get?.('voiceOver') === false) return;
     if (p.voiceId && voices && voices.play(p.voiceId, p.line)) return;
-    if (p.line) play('voice', { pitch: p.pitch || 1, n: Math.max(2, Math.min(7, Math.round(p.line.length / 4))), pos: p.pos });
+    if (p.line && live()) play('voice', { pitch: p.pitch || 1, n: Math.max(2, Math.min(7, Math.round(p.line.length / 4))), pos: p.pos });
   });
-  on('npc:end', () => { voices?.stop?.(); });
+  onAny('npc:end', () => { voices?.stop?.(); });
   on('enemy:recoil', (p) => { play('fizzle', { pos: p.pos }); play('crackle', { pos: p.pos }); });
   on('tower:lift', (p) => { if (ctx.game && ctx.game.towers && ctx.game.towers.onLift) play('lift', { ratio: p.ratio || 0 }); });
   on('tower:awake', () => { play('towerBell'); setTimeout(() => play('sting:bell'), 900); });
@@ -240,7 +257,7 @@ export async function createAudio(ctx) {
   on('time:phase', (p) => { if (p.phase === 'dawn') play('sting:dawn'); });
   on('quest:stage', (p) => { if (p.stage > 0) play('sting:quest'); });
   on('boss:defeated', () => play('sting:ending'));
-  // Magic spells, Level Up, Shop & Adventurers' Guild audio + balanced haptics
+  // Magic spells, Level Up, Shop, Interiors & Adventurers' Guild audio + balanced haptics
   on('magic:cast', (p) => {
     if (p.spell === 'heal') { play('heal'); play('sting:seed', { gain: 0.6 }); }
     else if (p.spell === 'fire') { play('fireLit', { pos: p.pos }); play('fan'); }
@@ -255,14 +272,18 @@ export async function createAudio(ctx) {
   onAny('player:levelup', () => { pulseBoth(0.45, 70); setTimeout(() => pulseBoth(0.32, 55), 110); });
   on('shop:buy', () => { play('shard'); play('item'); });
   on('guild:complete', () => { play('sting:quest', { gain: 0.9 }); });
+  on('interior:enter', () => { play('holsterOut'); play('bellSmall'); });
+  on('interior:exit', () => { play('holsterIn'); });
   on('memory:start', () => play('sting:memoryStart', { gain: 0.9 }));
   onAny('memory:start', () => pulseBoth(0.24, 48));
-  on('memory:beat', (p) => {
-    if (p && p.i > 0) play('sting:memoryBeat', { gain: 0.45 });
+  onAny('memory:beat', (p) => {
+    A.resume();
+    if (p && p.i > 0 && live()) play('sting:memoryBeat', { gain: 0.45 });
+    if (ctx.settings?.get?.('voiceOver') === false) return;
     if (p && p.voiceId && voices && voices.play(p.voiceId, p.line)) return;
-    if (p && p.line) play('voice', { pitch: p.who === 'gando' ? 0.72 : p.who === 'towa' ? 1.35 : 1.18, n: 4, pos: p.pos });
+    if (p && p.line && live()) play('voice', { pitch: p.who === 'gando' ? 0.72 : p.who === 'towa' ? 1.35 : 1.18, n: 4, pos: p.pos });
   });
-  on('memory:end', () => { voices?.stop?.(); play('sting:memoryEnd', { gain: 0.75 }); });
+  onAny('memory:end', () => { voices?.stop?.(); if (live()) play('sting:memoryEnd', { gain: 0.75 }); });
   on('ui:click', () => play('click'));
   on('ui:menu', () => play('click'));
 

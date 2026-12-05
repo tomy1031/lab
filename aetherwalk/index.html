@@ -354,82 +354,82 @@
   }
   .aw-tab-prologue:hover { background: rgba(92, 238, 255, 0.28); border-color: #ffffff; color: #ffffff; }
 
-  /* ── Interactive 4-Scene Opening Prologue Modal (plays audio/prologue.mp3) ── */
+  /* ── Full-Screen Real-Time 3D Spatial Opening Prologue Cinema Overlay (plays audio/prologue.mp3) ── */
+  body.aw-prologue-open #aw-landing,
+  body.aw-prologue-open #aw-overlay,
+  body.aw-prologue-open #aw-hint,
+  body.aw-prologue-open #aw-resume,
+  body.aw-prologue-open #aw-back,
+  body.aw-prologue-open #aw-lang-top,
+  body.aw-prologue-open #aw-reticle { display: none !important; }
+
   #aw-prologue {
-    position: fixed; inset: 0; z-index: 40; display: none;
-    background: rgba(5, 8, 15, 0.94); backdrop-filter: blur(14px);
-    align-items: center; justify-content: center; padding: 18px;
+    position: fixed; inset: 0; z-index: 40; display: none; pointer-events: none;
+    flex-direction: column; justify-content: space-between;
   }
-  #aw-prologue.open { display: flex; }
-  .aw-pro-card {
-    position: relative; width: min(860px, 100%); max-height: 92vh; overflow-y: auto;
-    background: #0c1220; border: 1px solid rgba(232, 208, 142, 0.45);
-    border-radius: 12px; box-shadow: 0 28px 80px rgba(0, 0, 0, 0.8);
-    display: flex; flex-direction: column;
-  }
-  .aw-pro-stage {
-    position: relative; height: clamp(200px, 34vh, 300px); overflow: hidden;
-    border-bottom: 1px solid rgba(232, 208, 142, 0.28); background: #0a101d;
-  }
-  .aw-pro-stage img {
-    width: 100%; height: 100%; object-fit: cover; display: block;
-    transition: transform 6s ease-out, filter 0.6s ease;
-  }
-  .aw-pro-stage.s0 img { transform: scale(1.04) translate(0, 0); filter: brightness(1.02) saturate(1.08); }
-  .aw-pro-stage.s1 img { transform: scale(1.12) translate(-2%, -2%); filter: brightness(0.62) saturate(1.25) hue-rotate(-18deg) contrast(1.15); }
-  .aw-pro-stage.s2 img { transform: scale(1.08) translate(2%, -1%); filter: brightness(0.72) saturate(0.72) hue-rotate(16deg); }
-  .aw-pro-stage.s3 img { transform: scale(1.02) translate(0, 1%); filter: brightness(1.08) saturate(1.15); }
-  .aw-pro-tint {
-    position: absolute; inset: 0; pointer-events: none; transition: background 0.6s ease;
-    background: linear-gradient(180deg, rgba(8,12,20,0.22) 0%, rgba(12,18,32,0.92) 100%);
-  }
-  .aw-pro-stage.s1 .aw-pro-tint { background: linear-gradient(180deg, rgba(58,12,24,0.34) 0%, rgba(12,18,32,0.95) 100%); }
-  .aw-pro-stage.s2 .aw-pro-tint { background: linear-gradient(180deg, rgba(16,32,64,0.36) 0%, rgba(12,18,32,0.95) 100%); }
-  .aw-pro-top {
-    position: absolute; top: 12px; left: 16px; right: 16px;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  body.aw-prologue-open #aw-prologue { display: flex; }
+  body.xr #aw-prologue { display: none !important; } /* VR renders floating 3D cinema board instead */
+
+  .aw-pro-topbar {
+    pointer-events: auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 22px;
+    background: linear-gradient(180deg, rgba(6, 10, 18, 0.88) 0%, rgba(6, 10, 18, 0.42) 100%);
+    border-bottom: 1px solid rgba(232, 208, 142, 0.28);
   }
   .aw-pro-badge {
-    font-size: 11px; font-weight: 700; letter-spacing: 0.16em; color: var(--aqua);
-    background: rgba(8, 12, 20, 0.78); border: 1px solid rgba(92, 238, 255, 0.4);
-    border-radius: 999px; padding: 4px 12px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.18em; color: var(--aqua);
+    background: rgba(8, 12, 20, 0.78); border: 1px solid rgba(92, 238, 255, 0.45);
+    border-radius: 999px; padding: 4px 13px;
   }
   .aw-pro-ctrls { display: flex; gap: 8px; }
   .aw-pro-iconbtn {
     font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
-    background: rgba(8, 12, 20, 0.8); color: var(--ink);
-    border: 1px solid rgba(232, 208, 142, 0.38); border-radius: 999px; padding: 4px 12px;
+    background: rgba(8, 12, 20, 0.84); color: var(--ink);
+    border: 1px solid rgba(232, 208, 142, 0.4); border-radius: 999px; padding: 4px 13px;
     transition: border-color 0.15s, color 0.15s;
   }
   .aw-pro-iconbtn:hover { border-color: var(--aqua); color: var(--aqua); }
-  .aw-pro-caption {
-    position: absolute; left: 24px; right: 24px; bottom: 14px;
+
+  .aw-pro-botbar {
+    pointer-events: auto;
+    width: 100%;
+    background: linear-gradient(180deg, rgba(6, 10, 18, 0) 0%, rgba(6, 10, 18, 0.62) 28%, rgba(6, 10, 18, 0.90) 100%);
+    padding: 8px clamp(14px, 3vw, 36px) 10px;
   }
-  .aw-pro-era { font-size: 11.5px; letter-spacing: 0.18em; color: var(--gold); font-weight: 700; margin-bottom: 4px; }
-  .aw-pro-title { margin: 0; font-family: var(--serif-jp); font-size: clamp(20px, 3vw, 28px); color: #ffffff; letter-spacing: 0.08em; }
-  .aw-pro-body { padding: 20px 26px 22px; display: flex; flex-direction: column; gap: 14px; }
-  .aw-pro-text { margin: 0; font-size: 15px; line-height: 1.9; color: #f2ede2; }
+  .aw-pro-inner {
+    max-width: 900px; margin: 0 auto;
+    background: rgba(10, 15, 26, 0.80); backdrop-filter: blur(8px);
+    border: 1px solid rgba(232, 208, 142, 0.38); border-left: 4px solid var(--gold);
+    border-radius: 9px; padding: 9px 16px 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .aw-pro-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .aw-pro-era { font-size: 10.5px; letter-spacing: 0.16em; color: var(--aqua); font-weight: 700; }
+  .aw-pro-title { margin: 0; font-family: var(--serif-jp); font-size: clamp(16px, 2vw, 20px); color: var(--gold-hi); letter-spacing: 0.05em; }
+  .aw-pro-text { margin: 0; font-size: 12.5px; line-height: 1.5; color: #f2ede2; }
   .aw-pro-quote {
-    margin: 0; padding: 12px 16px; border-radius: 6px;
-    background: rgba(20, 30, 48, 0.88); border-left: 3px solid var(--gold);
-    font-size: 14.5px; line-height: 1.75; color: #fff8e6;
+    margin: 0; padding: 5px 11px; border-radius: 5px;
+    background: rgba(18, 28, 46, 0.84); border-left: 3px solid var(--aqua);
+    font-size: 12.5px; line-height: 1.48; color: #fff8e6;
   }
-  .aw-pro-quote b { display: block; font-size: 12px; color: var(--aqua); letter-spacing: 0.1em; margin-bottom: 3px; }
+  .aw-pro-quote b { color: var(--aqua); font-size: 11.5px; margin-right: 7px; letter-spacing: 0.05em; }
   .aw-pro-foot {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
   .aw-pro-dots { display: flex; gap: 8px; align-items: center; }
   .aw-pro-dot {
     width: 10px; height: 10px; border-radius: 999px; border: 0; padding: 0; cursor: pointer;
-    background: rgba(246, 241, 228, 0.25); transition: all 0.2s;
+    background: rgba(246, 241, 228, 0.28); transition: all 0.2s;
   }
   .aw-pro-dot.on { width: 28px; background: var(--gold); }
-  .aw-pro-nav { display: flex; gap: 10px; flex-wrap: wrap; }
+  .aw-pro-nav { display: flex; gap: 8px; flex-wrap: wrap; }
   .aw-pro-btn {
-    font: inherit; font-size: 13.5px; font-weight: 700; letter-spacing: 0.08em; cursor: pointer;
-    padding: 9px 18px; border-radius: 5px; border: 1px solid var(--gold-line);
-    background: rgba(18, 26, 40, 0.9); color: var(--ink); transition: all 0.15s;
+    font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; cursor: pointer;
+    padding: 7px 16px; border-radius: 5px; border: 1px solid var(--gold-line);
+    background: rgba(18, 26, 40, 0.92); color: var(--ink); transition: all 0.15s;
   }
   .aw-pro-btn:hover { border-color: var(--aqua); color: #fff; }
   .aw-pro-btn:disabled { opacity: 0.35; cursor: not-allowed; }
@@ -444,7 +444,7 @@
 <div id="aw-stage"></div>
 <div id="aw-overlay"></div>
 <div id="aw-reticle"></div>
-<div id="aw-hint"><strong>クリックで旅をはじめる — CLICK TO PLAY</strong><br><small>W 歩く ・ Shift 走る ・ 1〜4 魔法(ヒール/ファイア/アイス/サンダー) ・ T 音声魔法 ・ E 話す/乗馬(長押し下馬)/登る ・ Tab 装備/ギルド/お店</small></div>
+<div id="aw-hint"><strong>クリックで旅をはじめる — CLICK TO PLAY</strong><br><small>W 歩く ・ Shift 走る ・ 1〜4 魔法(ヒール/ファイア/アイス/サンダー) ・ T 音声魔法 ・ E 話す/建物に入る/乗馬(長押し下馬)/登る ・ Tab 装備/ギルド/お店</small></div>
 <div id="aw-resume">クリックで視点操作に戻る — CLICK TO RESUME</div>
 <button id="aw-back" type="button">← タイトル TITLE</button>
 <button id="aw-lang-top" type="button" aria-label="Switch language">🌐 日本語 / EN</button>
@@ -491,7 +491,7 @@
       <div class="aw-note" id="aw-vr-note"></div>
 
       <nav class="aw-tabs" aria-label="ガイドと設定">
-        <button class="aw-tab aw-tab-prologue" id="aw-prologue-btn" type="button"><span data-ja="📖 ストーリー紹介（回想）" data-en="📖 Story Intro (Prologue)">📖 ストーリー紹介（回想）</span><small>PROLOGUE</small></button>
+        <button class="aw-tab aw-tab-prologue" id="aw-prologue-btn" type="button"><span data-ja="🎬 ストーリー紹介（3Dプロローグ）" data-en="🎬 Story Intro (3D Prologue)">🎬 ストーリー紹介（3Dプロローグ）</span><small>3D PROLOGUE</small></button>
         <a class="aw-tab aw-tab-link" id="aw-story-link" href="story.html"><span data-ja="冒険ガイド" data-en="Adventure Guide">冒険ガイド</span><small>GUIDE</small></a>
         <button class="aw-tab" type="button" data-drawer="controls" aria-expanded="false"><span data-ja="遊び方" data-en="Controls">遊び方</span><small>CONTROLS</small></button>
         <button class="aw-tab" type="button" data-drawer="safety" aria-expanded="false"><span data-ja="安全のために" data-en="Safety">安全のために</span><small>SAFETY</small></button>
@@ -547,37 +547,32 @@
   </div>
 </main>
 
-<!-- ── Interactive 4-Scene Opening Prologue Modal (plays audio/prologue.mp3) ── -->
-<div id="aw-prologue" role="dialog" aria-modal="true" aria-labelledby="aw-pro-title" hidden>
+<!-- ── Full-Screen Live 3D Opening Prologue Cinema HUD (plays audio/prologue.mp3 over live 3D island) ── -->
+<div id="aw-prologue" role="dialog" aria-modal="true" aria-labelledby="aw-pro-title">
   <audio id="aw-pro-audio" src="audio/prologue.mp3" preload="metadata" loop></audio>
-  <div class="aw-pro-card">
-    <div class="aw-pro-stage s0" id="aw-pro-stage">
-      <img src="img/story-keyart.jpg" alt="Yura Island">
-      <div class="aw-pro-tint"></div>
-      <div class="aw-pro-top">
-        <span class="aw-pro-badge" id="aw-pro-badge">PROLOGUE · SCENE 1 / 4</span>
-        <div class="aw-pro-ctrls">
-          <button type="button" class="aw-pro-iconbtn" id="aw-pro-mute">♪ BGM ON</button>
-          <button type="button" class="aw-pro-iconbtn" id="aw-pro-close">✕ 閉じる</button>
-        </div>
-      </div>
-      <div class="aw-pro-caption">
-        <div class="aw-pro-era" id="aw-pro-era"></div>
-        <h2 class="aw-pro-title" id="aw-pro-title"></h2>
-      </div>
+  <div class="aw-pro-topbar">
+    <span class="aw-pro-badge" id="aw-pro-badge">3D PROLOGUE · SCENE 1 / 4</span>
+    <div class="aw-pro-ctrls">
+      <button type="button" class="aw-pro-iconbtn" id="aw-pro-mute">♪ プロローグ音楽 ON</button>
+      <button type="button" class="aw-pro-iconbtn" id="aw-pro-close">✕ 閉じる</button>
     </div>
-    <div class="aw-pro-body">
+  </div>
+  <div class="aw-pro-botbar">
+    <div class="aw-pro-inner">
+      <div class="aw-pro-head">
+        <h2 class="aw-pro-title" id="aw-pro-title"></h2>
+        <div class="aw-pro-era" id="aw-pro-era"></div>
+      </div>
       <p class="aw-pro-text" id="aw-pro-text"></p>
       <blockquote class="aw-pro-quote">
-        <b id="aw-pro-speaker"></b>
-        <span id="aw-pro-quote"></span>
+        <b id="aw-pro-speaker"></b><span id="aw-pro-quote"></span>
       </blockquote>
       <div class="aw-pro-foot">
         <div class="aw-pro-dots" id="aw-pro-dots"></div>
         <div class="aw-pro-nav">
           <button type="button" class="aw-pro-btn" id="aw-pro-prev">← 戻る</button>
           <button type="button" class="aw-pro-btn primary" id="aw-pro-next">次へ →</button>
-          <button type="button" class="aw-pro-btn primary" id="aw-pro-play" hidden>⚔ 冒険をはじめる</button>
+          <button type="button" class="aw-pro-btn primary" id="aw-pro-play" hidden>⚔ この丘から冒険をはじめる</button>
         </div>
       </div>
     </div>
@@ -598,8 +593,8 @@
     }
   });
 
-  // Bilingual JA/EN toggle synced with localStorage, in-game settings & Prologue modal
-  (function initLandingLangAndPrologue() {
+  // Bilingual JA/EN toggle synced with localStorage, in-game settings & live 3D Prologue HUD
+  (function initLandingLangAnd3DPrologue() {
     const btn = document.getElementById('aw-lang-top');
     const storyLink = document.getElementById('aw-story-link');
     function readLang() {
@@ -611,66 +606,8 @@
     }
     let cur = readLang();
 
-    // ── Interactive 4-Scene Opening Prologue with user's audio/prologue.mp3 ──
-    const SCENES = [
-      {
-        era: { ja: '回想 1 / 4 · 一年前のミドリノ町', en: 'SCENE 1 / 4 · ONE YEAR AGO IN GREENFIELD TOWN' },
-        title: { ja: '穏やかだった、いつもの毎日', en: 'Quiet Days in Greenfield Town' },
-        text: {
-          ja: '緑の草原に囲まれたユラ島。南の「ミドリノ町」には、鍛冶屋のガンド爺、宿屋のハナ、そして薬草と焼きたてのパンが自慢の幼なじみ・ミナが暮らしていた。あなたはこの町を守る見習い騎士として、穏やかな日々を過ごしていた。',
-          en: 'On peaceful Yura Island, you lived as a young town guard in Greenfield Town alongside blacksmith Old Gando, innkeeper Hana, and your childhood friend Mina—who tended the herb garden and baked bread for everyone.',
-        },
-        speaker: { ja: 'ミナ（幼なじみ）', en: 'Mina (Childhood Friend)' },
-        quote: {
-          ja: '「今日も気持ちいい風だね！　稽古が終わったら、町の広場で焼きたてのパンを一緒に食べようね」',
-          en: '"What a lovely breeze today! Once your sword practice is done, let\'s share some fresh bread in the town square!"',
-        },
-      },
-      {
-        era: { ja: '回想 2 / 4 · 嵐の夜', en: 'SCENE 2 / 4 · THE NIGHT OF THE ATTACK' },
-        title: { ja: '影の王の襲撃と、さらわれたミナ', en: 'The Shadow King\'s Raid' },
-        text: {
-          ja: 'しかしある夜、魔物を率いた「影の王」が島の中央にある湖の城を占拠した。王は島じゅうの4つの塔に結界を張って城への橋を閉ざし、町の人々をかばったミナを城へ連れ去ってしまった。',
-          en: 'Then one stormy night, the Shadow King and his monsters seized Lake Castle at the center of the island. He sealed the bridge with four Barrier Towers—and carried Mina away when she stepped in to protect the townsfolk.',
-        },
-        speaker: { ja: 'ガンド爺（町の鍛冶屋）', en: 'Old Gando (Town Blacksmith)' },
-        quote: {
-          ja: '「みんな、町の柵の中へ逃げろ！　……くそっ、ミナが湖の城へ連れ去られたぞ！」',
-          en: '"Everyone, get behind the town gates! ...Damn it—they took Mina straight to Lake Castle!"',
-        },
-      },
-      {
-        era: { ja: '回想 3 / 4 · 石橋の防衛戦と一年の眠り', en: 'SCENE 3 / 4 · THE STAND ON THE BRIDGE' },
-        title: { ja: 'みんなを守って倒れたあの日', en: 'Falling to Protect Everyone' },
-        text: {
-          ja: 'あなたは町のみんなを逃がすため、石橋の上にひとり踏みとどまって魔物の先鋒と戦った。町を守りきった直後に深い傷を負って倒れ、ガンド爺とハナに運ばれた丘の上で、一年ものあいだ眠り続けていたのだ。',
-          en: 'You held the stone bridge alone so everyone in Greenfield could reach safety. You drove the vanguard back, but fell gravely wounded—and rested for a full year on the quiet hill above town while Gando and Hana cared for you.',
-        },
-        speaker: { ja: 'ハナ（ミドリノ町の宿屋）', en: 'Hana (Greenfield Innkeeper)' },
-        quote: {
-          ja: '「……よかった、やっと目が覚めたのね。一年もの間、ずっと心配していたのよ。もう焦らなくて大丈夫だからね」',
-          en: '"...Thank goodness, you finally woke up. We worried about you for a whole year. Take it one step at a time—you\'re safe now."',
-        },
-      },
-      {
-        era: { ja: '回想 4 / 4 · そして今日、目覚めの朝', en: 'SCENE 4 / 4 · THIS MORNING' },
-        title: { ja: '剣と魔法を手に、ミナを救い出そう', en: 'Sword, Magic, and the Journey Ahead' },
-        text: {
-          ja: '五つの町は結界の守りで安全になり、冒険者ギルドや道具・武器屋も開いている。まずは丘の下のミドリノ町へ降りて剣を取り戻し、ギルド依頼やお店で強くなりながら、4つの結界塔を解放して湖の城のミナを助けに行こう！',
-          en: 'The five towns stand safe from monsters, complete with Adventurers\' Guilds and Shops. Head down into Greenfield Town, reclaim your sword, master Heal, Fire, Ice & Thunder, unlock the four Barrier Towers, and bring Mina home!',
-        },
-        speaker: { ja: 'レオン（冒険者ギルド団長）', en: 'Leon (Adventurers\' Guild Master)' },
-        quote: {
-          ja: '「おかえり！　準備ができたらギルドとお店に寄ってくれ。剣も魔法もレベルアップも、俺たちがしっかり支えるぜ！」',
-          en: '"Welcome back! Stop by the Guild and Shop whenever you\'re ready—we\'ll help you gear up, level up, and bring Mina back!"',
-        },
-      },
-    ];
-
-    const modal = document.getElementById('aw-prologue');
     const proBtn = document.getElementById('aw-prologue-btn');
     const proAudio = document.getElementById('aw-pro-audio');
-    const proStage = document.getElementById('aw-pro-stage');
     const proBadge = document.getElementById('aw-pro-badge');
     const proEra = document.getElementById('aw-pro-era');
     const proTitle = document.getElementById('aw-pro-title');
@@ -684,98 +621,73 @@
     const proClose = document.getElementById('aw-pro-close');
     const proMute = document.getElementById('aw-pro-mute');
 
-    let idx = 0, muted = false, fadeTimer = null;
+    const P = () => window.AW?.ctx?.game?.prologue || null;
 
-    function fadeAudio(targetVol, ms, onDone) {
-      if (!proAudio) return;
-      clearInterval(fadeTimer);
-      const steps = 16, startVol = proAudio.volume;
-      let n = 0;
-      fadeTimer = setInterval(() => {
-        n++;
-        const k = Math.min(1, n / steps);
-        proAudio.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * k));
-        if (k >= 1) { clearInterval(fadeTimer); if (onDone) onDone(); }
-      }, Math.max(15, ms / steps));
-    }
-
-    function renderScene() {
-      const s = SCENES[idx];
+    function syncHud(ev) {
       const L = cur === 'en' ? 'en' : 'ja';
-      proStage.className = 'aw-pro-stage s' + idx;
-      proBadge.textContent = `PROLOGUE · SCENE ${idx + 1} / ${SCENES.length}`;
-      proEra.textContent = s.era[L];
-      proTitle.textContent = s.title[L];
-      proText.textContent = s.text[L];
-      proSpeaker.textContent = s.speaker[L];
-      proQuote.textContent = s.quote[L];
+      const idx = ev.idx || 0, total = ev.total || 4;
+      proBadge.textContent = `3D PROLOGUE · SCENE ${idx + 1} / ${total}`;
+      proEra.textContent = ev.era || '';
+      proTitle.textContent = ev.title || '';
+      proText.textContent = ev.text || '';
+      proSpeaker.textContent = ev.speaker || '';
+      proQuote.textContent = ev.quote || '';
       proPrev.disabled = idx === 0;
       proPrev.textContent = L === 'en' ? '← Back' : '← 戻る';
-      proNext.hidden = idx >= SCENES.length - 1;
+      proNext.hidden = idx >= total - 1;
       proNext.textContent = L === 'en' ? 'Next →' : '次へ →';
-      proPlay.hidden = idx < SCENES.length - 1;
-      proPlay.textContent = L === 'en' ? '⚔ Wake Up & Start Adventure' : '⚔ ミドリノ町で目覚める（出発）';
+      proPlay.hidden = idx < total - 1;
+      proPlay.textContent = L === 'en' ? '⚔ Wake Up & Start Adventure' : '⚔ この丘から冒険をはじめる';
       proClose.textContent = L === 'en' ? '✕ Close' : '✕ 閉じる';
-      proMute.textContent = muted ? (L === 'en' ? '🔇 BGM OFF' : '🔇 音楽 OFF') : (L === 'en' ? '♪ BGM ON' : '♪ プロローグ音楽 ON');
-      proDots.innerHTML = SCENES.map((_, i) =>
+      proMute.textContent = ev.muted ? (L === 'en' ? '🔇 BGM OFF' : '🔇 音楽 OFF') : (L === 'en' ? '♪ BGM ON' : '♪ プロローグ音楽 ON');
+      proDots.innerHTML = Array.from({ length: total }, (_, i) =>
         `<button type="button" class="aw-pro-dot${i === idx ? ' on' : ''}" data-i="${i}" aria-label="Scene ${i + 1}"></button>`
       ).join('');
     }
 
-    function openPrologue() {
-      idx = 0;
-      modal.hidden = false;
-      modal.classList.add('open');
-      renderScene();
-      if (proAudio) {
-        proAudio.currentTime = 0;
-        proAudio.muted = muted;
-        proAudio.volume = 0.02;
-        const p = proAudio.play();
-        if (p && p.catch) p.catch(() => {});
-        if (!muted) fadeAudio(0.62, 900);
+    // Bind events once AW.ctx is ready
+    let bound = false;
+    function bindEngineEvents() {
+      if (bound || !window.AW?.ctx?.events) return false;
+      bound = true;
+      window.AW.ctx.events.on('prologue:scene', (ev) => syncHud(ev));
+      return true;
+    }
+    const waitBind = setInterval(() => { if (bindEngineEvents()) clearInterval(waitBind); }, 150);
+
+    function open3DPrologue() {
+      bindEngineEvents();
+      const pro = P();
+      if (pro) {
+        pro.start({ idx: 0 });
+      } else {
+        // World still loading — retry right when ready
+        const waitReady = setInterval(() => {
+          bindEngineEvents();
+          const pr = P();
+          if (pr) { clearInterval(waitReady); pr.start({ idx: 0 }); }
+        }, 120);
       }
     }
 
-    function closePrologue(startGame) {
-      if (proAudio && !proAudio.paused) {
-        fadeAudio(0, 350, () => { try { proAudio.pause(); } catch {} });
-      }
-      modal.classList.remove('open');
-      modal.hidden = true;
-      if (startGame) {
-        const pcBtn = document.getElementById('pc-preview');
-        if (pcBtn) pcBtn.click();
-      }
-    }
-
-    if (proBtn) proBtn.addEventListener('click', openPrologue);
-    if (proClose) proClose.addEventListener('click', () => closePrologue(false));
-    if (proPrev) proPrev.addEventListener('click', () => { if (idx > 0) { idx--; renderScene(); } });
-    if (proNext) proNext.addEventListener('click', () => { if (idx < SCENES.length - 1) { idx++; renderScene(); } });
-    if (proPlay) proPlay.addEventListener('click', () => closePrologue(true));
-    if (proMute) proMute.addEventListener('click', () => {
-      muted = !muted;
-      if (proAudio) {
-        proAudio.muted = muted;
-        if (!muted && proAudio.paused) { proAudio.volume = 0.62; proAudio.play().catch(() => {}); }
-      }
-      renderScene();
-    });
+    if (proBtn) proBtn.addEventListener('click', open3DPrologue);
+    if (proClose) proClose.addEventListener('click', () => P()?.stop({ startGame: false }));
+    if (proPrev) proPrev.addEventListener('click', () => P()?.prev());
+    if (proNext) proNext.addEventListener('click', () => P()?.next());
+    if (proPlay) proPlay.addEventListener('click', () => P()?.stop({ startGame: true }));
+    if (proMute) proMute.addEventListener('click', () => P()?.toggleMute());
     if (proDots) proDots.addEventListener('click', (e) => {
       const d = e.target.closest('.aw-pro-dot');
-      if (!d) return;
-      idx = Number(d.dataset.i) || 0;
-      renderScene();
+      if (d) P()?.goTo(Number(d.dataset.i) || 0);
     });
     document.addEventListener('keydown', (e) => {
-      if (!modal.classList.contains('open')) return;
-      if (e.key === 'Escape') closePrologue(false);
-      else if (e.key === 'ArrowRight' && idx < SCENES.length - 1) { idx++; renderScene(); }
-      else if (e.key === 'ArrowLeft' && idx > 0) { idx--; renderScene(); }
+      const pro = P();
+      if (!pro || !pro.active) return;
+      if (e.key === 'Escape') pro.stop({ startGame: false });
+      else if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); pro.next(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); pro.prev(); }
     });
-    // Expose helper for automated testing / direct access
-    window.AW_PROLOGUE = { open: openPrologue, close: closePrologue, get audio() { return proAudio; } };
+    window.AW_PROLOGUE = { open: open3DPrologue, close: (s) => P()?.stop({ startGame: !!s }), get audio() { return proAudio; } };
 
     function applyLang(lang) {
       cur = lang;
@@ -786,7 +698,6 @@
       }
       if (btn) btn.textContent = lang === 'en' ? '🌐 日本語へ' : '🌐 English';
       if (storyLink) storyLink.href = 'story.html?lang=' + lang;
-      if (modal.classList.contains('open')) renderScene();
       try { window.AW?.ctx?.settings?.set?.('lang', lang); } catch {}
     }
     applyLang(cur);

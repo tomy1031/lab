@@ -260,7 +260,7 @@ export function setupLanding(ctx) {
   // attract view behind the landing panel: a slow look around the spawn direction
   let t = 0, baseYaw = 0;
   function attract(dt) {
-    if (mode !== 'landing' || ctx.flags.xr) return;
+    if (mode !== 'landing' || ctx.flags.xr || ctx.game?.prologue?.active) return;
     t += dt;
     ctx.input.virtual.setLook(baseYaw + Math.sin(t * 0.08) * 25, 4 + Math.sin(t * 0.05) * 3);
   }
