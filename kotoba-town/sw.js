@@ -5,7 +5,8 @@
 //             icons) is cached atomically; the ~1,550 recorded voice lines (audio/voice/**/*.mp3) are cached one
 //             by one, and a line that fails to download does not fail the install (it is cached when first played).
 // - activate: older kotoba-town-* caches are deleted.
-// - fetch   : the page itself is network-first (a new build shows up at once, the cache answers offline);
+// - fetch   : the page itself is network-first (a new build shows up at once, the cache answers offline, and
+//             at once when the device reports no network);
 //             everything else of this origin is cache-first, with a runtime copy of what was fetched.
 //             Cross-origin and non-GET requests are never touched — Gemini Live (a WebSocket to Google) goes
 //             straight to the network as before.
@@ -58,12 +59,14 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     if (req.mode === 'navigate') {
+      const cached = () => cache.match(req, { ignoreSearch: true }).then((r) => r || cache.match('./'));
+      if (self.navigator.onLine === false) { const r = await cached(); if (r) return r; } // surely offline: no doomed request
       try {
         const res = await fetch(req);
         if (res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => {});
         return res;
       } catch (err) {
-        return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./')) || Response.error();
+        return (await cached()) || Response.error();
       }
     }
     const hit = await cache.match(req, { ignoreSearch: true });

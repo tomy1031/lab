@@ -68,10 +68,12 @@ async function playThrough() {
   await page.evaluate(() => window.KT.open('l01a'));
   await until('window.KT.state.where === "brief"');
   const brief = await page.evaluate(() => window.KT.brief);
-  await page.evaluate(() => window.KT.start('practice'));
-  await until('window.KT.runner && window.KT.runner.listening', 120000);
-  const played = await page.evaluate(() => (window.KT.log || []).filter((l) => /audio/.test(JSON.stringify(l))).slice(-3));
-  return { keyState, turned, freeLive, brief, played };
+  await page.evaluate(() => { window.KT.start('practice'); }); // not awaited: it resolves when the talk ends
+  // the NPC's recorded lines play, then it is the learner's turn: read a model answer aloud and tap it
+  await until('window.KT.runner && window.KT.runner.cur && !window.KT.runner.npcBusy', 180000);
+  const answered = await page.evaluate(() => { const r = window.KT.runner; const ch = r.cur.li.branches[0]; r.choose(ch.exampleJa); return ch.exampleJa; });
+  await until('window.KT.runner.turns.length >= 1', 60000);
+  return { keyState, turned, freeLive, brief, answered };
 }
 
 try {
@@ -113,8 +115,8 @@ try {
   check(offVoice.length > 0 && offVoice.every((v) => v.status === 200 && v.sw), `offline: recorded NPC line(s) played from the cache: ${offVoice.map((v) => `${v.url} ${v.status}`).join(', ')}`);
   const decoded = await page.evaluate(async (u) => { const b = await (await fetch(u)).arrayBuffer(); const ac = new OfflineAudioContext(1, 8000, 8000); const a = await ac.decodeAudioData(b); return a.duration; }, voices[0]);
   check(decoded > 0.3, `offline: ${voices[0]} decodes (${decoded.toFixed(2)} s)`);
-  const toasted = await page.evaluate(() => window.KT.runner && !window.KT.runner.brain);
-  check(toasted, 'offline: practice runs without Gemini (scripted lines + model answers)');
+  const noBrain = await page.evaluate(() => window.KT.runner && !window.KT.runner.brain);
+  check(noBrain && !!off.answered, `offline: practice runs without Gemini — answered 「${off.answered}」 by reading the model answer`);
   const ws = await page.evaluate(() => window.__ws);
   check(ws.length === 0, `offline: no Gemini Live connection attempted (${ws.length})`);
   check(await page.evaluate(() => { const v = window.KT.free(); return !!v; }), 'offline: free-talk board opens (start button disabled, offline notice)');

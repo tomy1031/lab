@@ -177,6 +177,16 @@ node tests/smoke.mjs --all         # 全 30 場面を オフライン練習で �
 node tools/shot.mjs <dir> "scene=office&view=spawn"   # 場面の 確認用 スクリーンショット（dev/scene.html）
 ```
 
+### オフライン
+
+公開版（`node tools/bundle.mjs [dist]` が 作る、site/build.mjs も これを 使う）は service worker（`sw.js`）で
+ページ・three.js・場面・台本・アイコン（約 9 MB）を まとめて、録音した 声 約 1,550 本（約 35 MB）を 1 本ずつ キャッシュします。
+一度 開けば、ネットが なくても まち・場面・台本・お手本の 声・れんしゅう（例文を 読んで タップ）・記録が つかえます。
+Gemini Live の 会話・ほんばん・フリートークは ネットが ひつようで、オフラインの ときは
+「オフラインのため会話はできません。お手本の音声と台本の練習はできます」と 出します。
+three.js と Quest コントローラーの モデルは `js/vendor/`（出どころと ライセンスは `js/vendor/SOURCES.txt`）、
+文字は 端末の 日本語フォント（Google Fonts は つかいません）。`node tests/offline.mjs` で 確かめられます。
+
 ### 声を 作り直す
 
 1. 台本（`data/lessons/*.json`）を 直す → `node tools/validate.mjs`
