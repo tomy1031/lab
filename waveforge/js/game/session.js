@@ -13,14 +13,14 @@ import * as THREE from 'three';
 import { Emitter } from '../core/events.js';
 import {
   laneX, laneY, shotX, shotY, HIT_Z, RADIUS, TIMING, ENERGY, SLASH, SMASH, PUNCH, GUARD, SHOT, WALLS, DIR_VECTORS,
-  DEFAULT_EYE_HEIGHT,
+  DEFAULT_EYE_HEIGHT, CUBE, cubeAngle,
 } from '../core/constants.js';
 import { WEAPONS, normalizeLoadout, kindForHand } from '../core/weapons.js';
 import {
   multiplierForCombo, multiplierProgress, rankForPercent, notePoints, beadPoints, judgementFor, timingQuality,
   idealPoints, sortedByTime,
 } from './scoring.js';
-import { sweepWeaponSphere, rayAngle, sphereInBox, makeContactOut } from './collision.js';
+import { sweepWeaponSphere, sweepWeaponBox, rayAngle, sphereInBox, makeContactOut } from './collision.js';
 
 /** A melee note that has flown past this z (m) can no longer be reached: it is a miss. */
 export const PASS_Z = 0.3;
@@ -30,7 +30,7 @@ const MISS_LINGER = 0.5;
 const SHOT_LINGER = 0.3;
 /** Walls are removed once their back face has passed this z. */
 const WALL_GONE_Z = 1.0;
-/** The wrong hand's weapon must reach this share of a note's radius before it counts as a touch (`bad: hand`). */
+/** The wrong hand's weapon must reach this share of a note's radius (a cube's half edge) before it counts as a touch (`bad: hand`). */
 export const WRONG_HAND_CORE = 0.6;
 /** Beads are collected a little before the collider really touches them. */
 export const BEAD_MAGNET = 0.03;
@@ -67,7 +67,7 @@ function makeContact() {
 /** One run of one chart. Events: see docs/DESIGN.md §5.3. */
 export class GameSession extends Emitter {
   /**
-   * @param {{chart: object, eyeHeight?: number, speedScale?: number, noFail?: boolean}} opts
+   * @param {{chart: object, eyeHeight?: number, speedScale?: number, noFail?: boolean, noteShape?: 'cube'|'flat'}} opts
    */
   constructor(opts) {
     super();
@@ -76,6 +76,8 @@ export class GameSession extends Emitter {
     this.eyeHeight = opts.eyeHeight > 0 ? opts.eyeHeight : DEFAULT_EYE_HEIGHT;
     this.speedScale = opts.speedScale > 0 ? opts.speedScale : 1;
     this.noFail = !!opts.noFail;
+    /** settings.noteShape: 'cube' = a slash note's collider is its cube (CUBE), 'flat' = the sphere RADIUS.slash. May change live. */
+    this.noteShape = opts.noteShape === 'flat' ? 'flat' : 'cube';
     this.loadout = normalizeLoadout(chart.loadout);
     /** Note kind per hand, from the chart's loadout. */
     this.kinds = [kindForHand(this.loadout, 0), kindForHand(this.loadout, 1)];
@@ -218,6 +220,7 @@ export class GameSession extends Emitter {
       _hx: shot ? shotX(src.x) : laneX(src.x),
       _hy: shot ? shotY(src.y, eye) : laneY(src.y, eye),
       _hz: type === 'mine' ? HIT_Z.slash : HIT_Z[kind],
+      _roll: type === 'note' && kind === 'slash' ? cubeAngle(src.dir >= 0 && src.dir < 8 ? src.dir | 0 : 8) : 0,
       _goneAt: Infinity,
     };
     this._place(e, now);
@@ -291,9 +294,13 @@ export class GameSession extends Emitter {
       const x = e._hx, y = e._hy;
       if (e.type === 'note') {
         const own = e.hand ? h1 : h0, other = e.hand ? h0 : h1;
-        const a = own.active && own.kind !== 'shot' && sweepWeaponSphere(own, x, y, z0, z1, e.radius, f0, f1, _A);
-        const b = other.active && other.kind !== 'shot' &&
-          sweepWeaponSphere(other, x, y, z0, z1, e.radius * WRONG_HAND_CORE, f0, f1, _B);
+        const cube = e.kind === 'slash' && this.noteShape === 'cube';  // the box the player sees; else the sphere
+        const a = own.active && own.kind !== 'shot' && (cube
+          ? sweepWeaponBox(own, x, y, z0, z1, CUBE.half, e._roll, f0, f1, _A)
+          : sweepWeaponSphere(own, x, y, z0, z1, e.radius, f0, f1, _A));
+        const b = other.active && other.kind !== 'shot' && (cube
+          ? sweepWeaponBox(other, x, y, z0, z1, CUBE.half * WRONG_HAND_CORE, e._roll, f0, f1, _B)
+          : sweepWeaponSphere(other, x, y, z0, z1, e.radius * WRONG_HAND_CORE, f0, f1, _B));
         // the correct hand wins when both touch within the same sub-step
         if (a && (!b || _A.f <= _B.f + (_A.df > _B.df ? _A.df : _B.df))) this._push(e, e.hand, true, _A, prev, span);
         else if (b) this._push(e, 1 - e.hand, false, _B, prev, span);
@@ -388,7 +395,7 @@ export class GameSession extends Emitter {
           const d = DIR_VECTORS[e.dir];
           if ((vel.x * d[0] + vel.y * d[1]) / planar < COS_MAX_ANGLE) reason = 'direction';
         }
-        // How close does the cut pass to the centre? Two planes through the blade at the contact: the one it sweeps
+        // How close does the cut pass to the centre (of the sphere or cube)? Two planes through the blade at the contact: the one it sweeps
         // in the world (blade × its motion) and the one it sweeps through the flying note (blade × relative motion).
         // The better one counts, and it is the cut plane handed to the view.
         _ax.subVectors(w.tip, w.base).normalize();
@@ -408,7 +415,7 @@ export class GameSession extends Emitter {
           off = e.radius;
         }
         if (c.s <= 0.001 || c.s >= 0.999) { const al = _ax.dot(_o); off = Math.sqrt(off * off + al * al); } // only the end of the blade reached it
-        const centring = 1 - clamp01(off / e.radius);
+        const centring = 1 - clamp01(off / (this.noteShape === 'cube' ? CUBE.half : e.radius));
         const power = clamp01((used - SLASH.minSpeed) / (SLASH.fullSpeed - SLASH.minSpeed));
         q = 0.55 * tq + 0.25 * centring + 0.2 * power;
         normal = _n;

@@ -6,6 +6,7 @@
 //   slash  capsule around the segment base → tip          smash / punch  sphere at tip
 //   guard  thin disc at tip with unit `normal`            shot           no body (the beam is tested separately)
 // Every state also holds the pose of the previous frame; `f` (0..1) interpolates previous → current.
+// Targets are spheres (sweepWeaponSphere) or, for slash notes drawn as cubes, boxes turned about Z (sweepWeaponBox).
 
 /** Largest relative movement (m) between a weapon and a note per sub-step of a sweep. */
 export const SUBSTEP = 0.04;
@@ -89,6 +90,85 @@ export function weaponGap(w, f, px, py, pz, out) {
 }
 
 /**
+ * Signed distance (m) from the point P (in the frame of a box centred at the origin) to the box of half extent H
+ * (negative inside: minus the depth below the nearest face). H = 0: the distance to the origin.
+ */
+export function sdBox(px, py, pz, H) {
+  const qx = (px < 0 ? -px : px) - H, qy = (py < 0 ? -py : py) - H, qz = (pz < 0 ? -pz : pz) - H;
+  const ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0, oz = qz > 0 ? qz : 0;
+  const m = qx > qy ? (qx > qz ? qx : qz) : (qy > qz ? qy : qz);
+  return Math.sqrt(ox * ox + oy * oy + oz * oz) + (m < 0 ? m : 0);
+}
+
+/** Golden-section steps over a blade (convex distance along it): 0.618^26 ≈ 4e-6 of its length. */
+const GOLDEN_STEPS = 26;
+const GOLD = (Math.sqrt(5) - 1) / 2;
+
+/**
+ * Gap (m) between the surface of a weapon collider at fraction f of the frame and a box of half extent H centred at
+ * (cx, cy, cz) and turned about Z by the angle whose cosine / sine are ca / sa. Negative when they overlap (for the
+ * blade: minus the deepest penetration of its axis). Writes the point of the collider's core closest to the box
+ * (out.x / y / z, out.s along the blade) like weaponGap(); for discs out.h, out.radial, out.nz.
+ * @returns {number}
+ */
+export function weaponBoxGap(w, f, cx, cy, cz, H, ca, sa, out) {
+  const g = 1 - f;
+  const t = w.tip, pt = w.prevTip;
+  const tx = pt.x * g + t.x * f, ty = pt.y * g + t.y * f, tz = pt.z * g + t.z * f;
+  switch (w.kind) {
+    case 'slash': {
+      const b = w.base, pb = w.prevBase;
+      const bx = pb.x * g + b.x * f, by = pb.y * g + b.y * f, bz = pb.z * g + b.z * f;
+      // the blade axis in the frame of the box: a(s) = A + D s
+      let dx = bx - cx, dy = by - cy;
+      const ax = ca * dx + sa * dy, ay = ca * dy - sa * dx, az = bz - cz;
+      dx = tx - cx; dy = ty - cy;
+      const Dx = ca * dx + sa * dy - ax, Dy = ca * dy - sa * dx - ay, Dz = tz - cz - az;
+      // the signed distance to a convex set is convex along a line: golden-section search for its minimum
+      let lo = 0, hi = 1;
+      let s1 = hi - GOLD, s2 = lo + GOLD;
+      let d1 = sdBox(ax + Dx * s1, ay + Dy * s1, az + Dz * s1, H), d2 = sdBox(ax + Dx * s2, ay + Dy * s2, az + Dz * s2, H);
+      for (let k = 0; k < GOLDEN_STEPS; k++) {
+        if (d1 <= d2) { hi = s2; s2 = s1; d2 = d1; s1 = hi - GOLD * (hi - lo); d1 = sdBox(ax + Dx * s1, ay + Dy * s1, az + Dz * s1, H); }
+        else { lo = s1; s1 = s2; d1 = d2; s2 = lo + GOLD * (hi - lo); d2 = sdBox(ax + Dx * s2, ay + Dy * s2, az + Dz * s2, H); }
+      }
+      let s = d1 <= d2 ? s1 : s2, d = d1 <= d2 ? d1 : d2;
+      const e0 = sdBox(ax, ay, az, H), e1 = sdBox(ax + Dx, ay + Dy, az + Dz, H);  // the ends themselves
+      if (e0 < d) { s = 0; d = e0; }
+      if (e1 < d) { s = 1; d = e1; }
+      out.s = s; out.x = bx + (tx - bx) * s; out.y = by + (ty - by) * s; out.z = bz + (tz - bz) * s;
+      return d - w.radius;
+    }
+    case 'smash':
+    case 'punch': {
+      const dx = tx - cx, dy = ty - cy;
+      out.s = 1; out.x = tx; out.y = ty; out.z = tz;
+      return sdBox(ca * dx + sa * dy, ca * dy - sa * dx, tz - cz, H) - w.radius;
+    }
+    case 'guard': {
+      const n = w.normal, pn = w.prevNormal;
+      let nx = pn.x * g + n.x * f, ny = pn.y * g + n.y * f, nz = pn.z * g + n.z * f;
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      if (l > 1e-9) { nx /= l; ny /= l; nz /= l; } else { nx = n.x; ny = n.y; nz = n.z; }
+      out.s = 1; out.nz = nz;
+      // closest points of two convex sets by alternating projections, starting from the box centre
+      let qx = cx, qy = cy, qz = cz, d = 0;
+      for (let k = 0; k < 4; k++) {
+        distToDisc(tx, ty, tz, nx, ny, nz, w.radius, qx, qy, qz, out);
+        const dx = out.x - cx, dy = out.y - cy;
+        const lx = ca * dx + sa * dy, ly = ca * dy - sa * dx, lz = out.z - cz;
+        d = sdBox(lx, ly, lz, H);
+        const bx = lx < -H ? -H : lx > H ? H : lx, by = ly < -H ? -H : ly > H ? H : ly;
+        qx = cx + ca * bx - sa * by; qy = cy + sa * bx + ca * by; qz = cz + (lz < -H ? -H : lz > H ? H : lz);
+      }
+      return d - DISC_HALF_THICKNESS;
+    }
+    default:
+      return Infinity;
+  }
+}
+
+/**
  * First contact, within one frame, of a weapon collider with a sphere that flies along +Z at fixed x / y.
  * The weapon is interpolated between its previous and current pose and the sphere between z0 and z1 while the frame
  * fraction runs from f0 to f1; both move at most SUBSTEP relative to each other per sub-step (at most MAX_SUBSTEPS).
@@ -99,9 +179,23 @@ export function weaponGap(w, f, px, py, pz, out) {
  * @returns {boolean}
  */
 export function sweepWeaponSphere(w, x, y, z0, z1, R, f0, f1, out) {
+  return sweep(w, x, y, z0, z1, R, -1, 1, 0, f0, f1, out);
+}
+
+/**
+ * The same for a box of half extent H turned about Z by `angle` (rad) that flies along +Z at fixed x / y — a slash
+ * note drawn as a cube (constants CUBE, cubeAngle()). Sub-steps, refinement and out fields as sweepWeaponSphere().
+ * @returns {boolean}
+ */
+export function sweepWeaponBox(w, x, y, z0, z1, H, angle, f0, f1, out) {
+  return sweep(w, x, y, z0, z1, 0, H, Math.cos(angle), Math.sin(angle), f0, f1, out);
+}
+
+/** Shared sweep: a sphere of radius R when H < 0, else a box (half extent H, turned by ca / sa about Z). */
+function sweep(w, x, y, z0, z1, R, H, ca, sa, f0, f1, out) {
   const b = w.base, t = w.tip, pb = w.prevBase, pt = w.prevTip;
   // broad phase: the note never leaves its lane line
-  const pad = R + w.radius + 0.03;
+  const pad = (H < 0 ? R : H * 1.4143) + w.radius + 0.03;
   let lo = b.x, hi = b.x;
   if (t.x < lo) lo = t.x; else if (t.x > hi) hi = t.x;
   if (pb.x < lo) lo = pb.x; else if (pb.x > hi) hi = pb.x;
@@ -131,13 +225,13 @@ export function sweepWeaponSphere(w, x, y, z0, z1, R, f0, f1, out) {
     const u = k / n;
     const f = f0 + span * u;
     const z = z0 + (z1 - z0) * u;
-    const gap = weaponGap(w, f, x, y, z, out) - R;
+    const gap = H < 0 ? weaponGap(w, f, x, y, z, out) - R : weaponBoxGap(w, f, x, y, z, H, ca, sa, out);
     if (gap <= 0) {
       let fc = f, zc = z;
       if (k > 0 && prevGap > 0 && prevGap < Infinity) {
         fc = prevF + (f - prevF) * (prevGap / (prevGap - gap));
         zc = z0 + (z1 - z0) * (span > 0 ? (fc - f0) / span : 1);
-        weaponGap(w, fc, x, y, zc, out);
+        if (H < 0) weaponGap(w, fc, x, y, zc, out); else weaponBoxGap(w, fc, x, y, zc, H, ca, sa, out);
       }
       out.f = fc; out.cz = zc; out.df = span / n;
       return true;

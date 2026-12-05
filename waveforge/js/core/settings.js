@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   mines: true,             // dissonance mines to avoid (hard / expert charts)
   palette: 'env',          // 'env' = the environment's own colours, or a key of PALETTES
   quality: 'auto',         // 'auto' | 'high' | 'low'
+  noteShape: 'cube',       // slash notes: 'cube' = solid cubes whose collider is the cube itself | 'flat' = the flat gem face (sphere collider)
   loadout: { left: 'blade', right: 'blade' },
   difficulty: 'normal',    // id in DIFFICULTIES
   envId: 'auto',           // 'auto' = the song's own environment, or an environment id

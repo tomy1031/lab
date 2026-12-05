@@ -1,7 +1,7 @@
 // js/chart/select.js — step 3 of the chart pipeline (pure): where the walls go, which sustained lead notes become bead
 // chains, which candidates become notes (density curve met greedily by musical weight) and which hand plays each.
 import { clamp, upperBound, MEL_FLOOR } from './timeline.js';
-import { FIRST_NOTE, END_CLEAR, WALL_CLEAR, PEAK_WINDOW, hash01 } from './rules.js';
+import { FIRST_NOTE, END_CLEAR, WALL_CLEAR, PEAK_WINDOW, CHAIN_OTHER_CLEAR, CHAIN_MIN, chainClear, hash01 } from './rules.js';
 
 /** How well each note kind suits each sound (used to split the music between two different weapons). */
 const AFFINITY = {
@@ -73,42 +73,65 @@ export function planWalls(tl, cfg, rng) {
 }
 
 /**
- * Bead chains: one hand sweeps along a sustained lead note. A chain blocks its hand (both hands for the staff)
- * from just after the note's onset until shortly after its last bead.
- * @returns {object[]} chains { hand, mi, t0, step, n, tEnd, blockEnd, rowNext, sweep }, in time order, never overlapping
+ * Bead chains: one hand sweeps along a sustained lead note, as a phrase of its own. The first bead sits on the note's
+ * onset (never a note there); the chain's hand rests `clear` (chainClear: max(0.6 s, a beat)) before the first bead
+ * and after the last, the other hand CHAIN_OTHER_CLEAR around the chain (the staff, one rod: `clear` for both ends).
+ * Chain and notes compete for that time: on hard / expert the strong drums (kick / snare on a beat, the drop hit) keep
+ * their notes — the chain ends before the first one it would silence and is dropped when one sits at its head or fewer
+ * than CHAIN_MIN beads remain; on easy / normal the chain wins. Outside calm parts a section keeps room for its density
+ * target: a chain whose silence would leave its section's sounds too few for the quota is not placed.
+ * @returns {object[]} chains { hand, mi, t0 (first bead), t1 (last bead), step, n, clear, rowNext, sweep }, in time
+ *   order; neither the chains nor their rest zones overlap
  */
 export function planChains(tl, cfg, reserved, rng) {
-  const chains = [], { mel, duration, sections } = tl, di = cfg.di;
-  const minBeats = di === 0 ? 1.5 : 0.75;
+  const chains = [], { mel, duration, sections, cands, beatLen } = tl, di = cfg.di;
+  const minBeats = di === 0 ? 1.5 : 0.75, clear = chainClear(beatLen), oc = CHAIN_OTHER_CLEAR;
+  const strong = di >= 2 ? cands.filter((c) => (c.kick || c.snare) && (c.force || (c.tier <= 1 && c.m >= 0.75))).map((c) => c.t) : [];
+  // room for notes: the sounds (not bare grid positions) a greedy pick at the spacing rules could take, per section,
+  // against its quota
+  const slots = [], sp = Math.max(cfg.anyGap, cfg.G / 2), room = sections.map(() => 0);
+  for (const c of cands) {
+    if (c.tier > 2 || c.t < FIRST_NOTE || c.t > duration - END_CLEAR || overlaps(reserved, c.t, c.t) || (slots.length && c.t - slots[slots.length - 1] < sp)) continue;
+    slots.push(c.t); room[c.sec]++;
+  }
+  const quota = sections.map((s) => 1.05 * cfg.fullNps * sectionFactor(s) * Math.max(0, Math.min(s.t1, duration - END_CLEAR) - Math.max(s.t0, FIRST_NOTE)));
+  const slotsIn = (a, b) => upperBound(slots, b) - upperBound(slots, a);
   let lastEnd = -99, hand = rng.chance(0.5) ? 1 : 0;
   for (let k = 0; k < mel.length; k++) {
     const m = mel[k];
-    if (m.beats < minBeats || m.t < FIRST_NOTE + 0.2 || m.conf < MEL_FLOOR) continue;   // the head must be a real onset
+    if (m.beats < minBeats || m.t < FIRST_NOTE + clear || m.conf < MEL_FLOOR) continue;   // the head must be a real onset
     const bl = m.dur / m.beats;
     let step = bl * 0.25;
     if (step < 0.09) step *= 2;
     if (step < 0.07) step = 0.07;
-    let n = Math.min(12, Math.floor((m.dur + 0.02) / step));
-    while (n > 0 && m.t + n * step > duration - END_CLEAR - 0.05) n--;
-    if (n < 3) continue;
+    let n = Math.min(12, Math.floor((m.dur + 0.02) / step) + 1);          // from the onset to about the note's end
+    while (n > 0 && m.t + (n - 1) * step > duration - END_CLEAR - 0.05) n--;
+    const si = upperBound(strong, m.t - oc - 1e-3);
+    if (si < strong.length) {                                              // a strong drum it would silence
+      if (strong[si] < m.t + oc + 1e-3) continue;
+      n = Math.min(n, Math.floor((strong[si] - oc - 0.005 - m.t) / step) + 1);
+    }
+    if (n < CHAIN_MIN) continue;
+    const t1 = m.t + (n - 1) * step;
     const sec = sections[tl.secOf(m.t)], calm = sec.label === 'break' || sec.energy <= 0.4;
     if (cfg.staff && !calm) continue;
-    if (m.t < lastEnd + (calm ? 1 : CHAIN_REST[di]) * bl) continue;
-    const tEnd = m.t + n * step;
-    if (overlaps(reserved, m.t - 0.1, tEnd + 0.3)) continue;
-    if (tl.drops.some((d) => m.t < d.t + 0.1 && tEnd + 0.6 > d.t)) continue;      // both hands are needed at a drop
+    if (m.t - clear < lastEnd + (calm ? 1 : CHAIN_REST[di]) * bl) continue;
+    if (overlaps(reserved, m.t - 0.1, t1 + 0.1)) continue;
+    if (tl.drops.some((d) => d.t > m.t - clear - 0.05 && d.t < t1 + clear + 0.05)) continue;   // both hands are needed at a drop
+    const sk = tl.secOf(m.t), cost = slotsIn(m.t - oc, t1 + oc) + 0.5 * (slotsIn(m.t - clear, t1 + clear) - slotsIn(m.t - oc, t1 + oc));
+    if (!calm && room[sk] - cost < quota[sk]) continue;   // the section would fall short of its quota
+    room[sk] -= cost;
     const nx = mel[k + 1];
     const rowNext = nx && nx.t - (m.t + m.dur) < 1.5 * bl ? nx.row : clamp(m.row + (m.row > 1 ? -1 : 1), 0, 2);
-    const blockEnd = tEnd + Math.max(0.6 * cfg.minGap[hand], 0.15);
-    chains.push({ hand, mi: k, t0: m.t, step, n, tEnd, blockEnd, rowNext, sweep: rng.chance(0.5) ? 1 : -1 });
-    lastEnd = blockEnd;
+    chains.push({ hand, mi: k, t0: m.t, t1, step, n, clear, rowNext, sweep: rng.chance(0.5) ? 1 : -1 });
+    lastEnd = t1 + clear;
     hand = 1 - hand;
   }
   return chains;
 }
 
 /** Selection windows (about a bar each, cut at section starts) with their note quota before feedback scaling. */
-function buildWindows(tl, cfg, reserved, usable) {
+function buildWindows(tl, cfg, reserved, usable, shut) {
   const { g, starts, sections, duration, beatLen, meter, cands } = tl;
   const lo = FIRST_NOTE, hi = duration - END_CLEAR;
   if (hi <= lo) return [];
@@ -127,6 +150,8 @@ function buildWindows(tl, cfg, reserved, usable) {
       const t0 = wins.length ? wins[wins.length - 1].t1 : lo, t1 = q === parts - 1 ? c1 : c0 + (c1 - c0) * (q + 1) / parts;
       let len = t1 - t0;
       for (const r of reserved) len -= Math.max(0, Math.min(t1, r[1]) - Math.max(t0, r[0]));
+      let free = len;                 // without the chains' silent spans: their share goes to the rest of the section
+      for (const z of shut) free -= Math.max(0, Math.min(t1, z[1]) - Math.max(t0, z[0]));
       const tc = (t0 + t1) / 2, sec = tl.secOf(tc), idx = [];
       while (p < cands.length && cands[p].t < t1) { if (usable[p]) idx.push(p); p++; }
       // confident sounds first, fillers (tiers 1–4, see timeline.js) only for what they leave of the quota
@@ -134,14 +159,14 @@ function buildWindows(tl, cfg, reserved, usable) {
       idx.sort((x, y) => key(cands[y]) - key(cands[x]) || x - y);
       let mass = 0;
       for (const k of idx) if (!cands[k].tier) mass += cands[k].w;
-      wins.push({ t0, t1, sec, idx, len: Math.max(0, len), mass, base: 0, target: cfg.fullNps * sectionFactor(sections[sec]) * teachFactor(tc) * Math.max(0, len) });
+      const per = cfg.fullNps * sectionFactor(sections[sec]) * teachFactor(tc);
+      wins.push({ t0, t1, sec, idx, len: Math.max(0, free), mass, base: per * Math.max(0, len), target: per * Math.max(0, free) });
     }
   }
   // busier bars (fills, pick-ups) get a little more, thin bars a little less — bursts follow the music
   const mSum = sections.map(() => 0), lSum = sections.map(() => 0), amp = cfg.di >= 2 ? 0.45 : 0.25;
   for (const w of wins) { mSum[w.sec] += w.mass; lSum[w.sec] += w.len; }
   for (const w of wins) {
-    w.base = w.target;
     const mean = lSum[w.sec] > 0 ? mSum[w.sec] / lSum[w.sec] : 0;
     if (mean > 0 && w.len > 0.3) w.target *= clamp(1 - amp + amp * (w.mass / w.len) / mean, 1 - 0.65 * amp, 1 + 0.65 * amp);
   }
@@ -155,15 +180,20 @@ function buildWindows(tl, cfg, reserved, usable) {
 export function selectNotes(tl, cfg, reserved, chains) {
   const { cands, sections, duration, beatLen, mel } = tl;
   const di = cfg.di, gAny = cfg.anyGap, G = cfg.G, minGap = cfg.minGap, solo = cfg.solo, k0 = cfg.kinds[0], k1 = cfg.kinds[1];
-  const usable = cands.map((c) => c.t >= FIRST_NOTE && c.t <= duration - END_CLEAR - 1e-6 && !overlaps(reserved, c.t, c.t));
-  const wins = buildWindows(tl, cfg, reserved, usable);
-  const secTarget = sections.map(() => 0);
-  for (const w of wins) secTarget[w.sec] += w.base;
-  const scale = sections.map(() => 1);
+  // the chains' rest zones: nothing at all from CHAIN_OTHER_CLEAR before the first bead to as long after the last (the
+  // staff: within `clear`); beside that, within `clear`, only the other hand
+  const oc = CHAIN_OTHER_CLEAR, E = 2e-3;
+  const shut = chains.map((ch) => (cfg.staff ? [ch.t0 - ch.clear, ch.t1 + ch.clear] : [ch.t0 - oc, ch.t1 + oc]));
+  const onlyHand = (t) => { for (const ch of chains) if (t > ch.t0 - ch.clear - E && t < ch.t1 + ch.clear + E) return 1 - ch.hand; return -1; };
+  const usable = cands.map((c) => c.t >= FIRST_NOTE && c.t <= duration - END_CLEAR - 1e-6 && !overlaps(reserved, c.t, c.t)
+    && !shut.some((z) => c.t > z[0] - E && c.t < z[1] + E));
+  const wins = buildWindows(tl, cfg, reserved, usable, shut);
+  const secTarget = sections.map(() => 0), secFree = sections.map(() => 0);
+  for (const w of wins) { secTarget[w.sec] += w.base; secFree[w.sec] += w.target; }
+  const scale = sections.map((s, i) => (secFree[i] > 0 ? clamp(secTarget[i] / secFree[i], 1, 2) : 1));
   const dblSpace = Math.max(DBL_SPACING[di] * beatLen, 2 / (DBL_SHARE[di] * cfg.fullNps)), teachEnd = FIRST_NOTE + 8;
   const altWin = Math.max(0.55 * beatLen, 1.5 * gAny);
   const cap = Math.max(3, Math.floor(1.7 * cfg.fullNps * PEAK_WINDOW));
-  const chainByMel = new Map(chains.map((ch) => [ch.mi, ch]));
   const kickHand = sections.map((s, i) => (hash01(cfg.seedInt, i, 77) < 0.5 ? 0 : 1));
 
   // hard / expert: no gap longer than GAP_BEATS in a section with energy ≥ 0.5 (closed from the candidates, the grid
@@ -174,7 +204,17 @@ export function selectNotes(tl, cfg, reserved, chains) {
   const pickPass = () => {
     const ct = [], ci = [], cd = [];
     const tryInsert = (t, dbl) => {
-      const p = upperBound(ct, t), a = p - 1;
+      const p = upperBound(ct, t), a = p - 1, oh = onlyHand(t);
+      if (dbl && oh >= 0) return -1;
+      const fh = dbl ? 2 : oh;
+      /** beside a chain only one hand plays: after itself (or a double) it needs the solo gap */
+      const tight = (q) => {
+        const fq = cd[q] ? 2 : onlyHand(ct[q]);
+        if (fh < 0 || fq < 0 || (fh === 2 && fq === 2)) return false;
+        const h = fh === 2 ? fq : fq === 2 || fq === fh ? fh : -1;
+        return h >= 0 && Math.abs(ct[q] - t) < solo[h] - 1e-9;
+      };
+      if ((a >= 0 && tight(a)) || (p < ct.length && tight(p))) return -1;
       if (a >= 0 && t - ct[a] < (dbl || cd[a] ? G : gAny)) return -1;
       if (p < ct.length && ct[p] - t < (dbl || cd[p] ? G : gAny)) return -1;
       if (a >= 1 && t - ct[a - 1] < G) return -1;
@@ -223,7 +263,7 @@ export function selectNotes(tl, cfg, reserved, chains) {
   /** Close the gaps longer than GAP_BEATS (sections with energy ≥ 0.5): the best candidate near each gap's middle. */
   const fillGaps = (ct, ci, cd, tryInsert) => {
     const taken = new Set(ci);
-    const busyIv = [...reserved, ...chains.map((ch) => [ch.t0, ch.tEnd])];
+    const busyIv = [...reserved, ...chains.map((ch) => [ch.t0, ch.t1])];
     for (let pass = 0; pass < 8; pass++) {
       let added = 0;
       for (const si of gapSecs) {
@@ -266,10 +306,10 @@ export function selectNotes(tl, cfg, reserved, chains) {
     const notes = [], last = [-99, -99], cnt = [0, 0];
     let lastHand = -1, lastT = -99, cp = 0;
     const blocked = (h, t) => {
-      while (cp < chains.length && chains[cp].blockEnd <= t) cp++;
+      while (cp < chains.length && chains[cp].t1 + chains[cp].clear + E <= t) cp++;
       for (let k = cp; k < chains.length && k < cp + 2; k++) {
         const ch = chains[k];
-        if (t > ch.t0 + 0.02 && t < ch.blockEnd && (cfg.staff || ch.hand === h)) return true;
+        if (t > ch.t0 - ch.clear - E && t < ch.t1 + ch.clear + E && (cfg.staff || ch.hand === h)) return true;
       }
       return false;
     };
@@ -293,8 +333,8 @@ export function selectNotes(tl, cfg, reserved, chains) {
         else if (c.mi >= 0) { const ct = mel[c.mi].contour; if (ct > 0) s1 += 0.5; else if (ct < 0) s0 += 0.5; }
         const tot = cnt[0] + cnt[1] + 1e-6, bal = 2.5 * (cfg.share[0] - cnt[0] / tot);
         s0 += bal; s1 -= bal;
-        const ch = c.mi >= 0 ? chainByMel.get(c.mi) : null;
-        if (ch) { if (ch.hand) s1 += 3; else s0 += 3; }
+        const nt = q + 1 < ci.length ? cands[ci[q + 1]].t : Infinity, on = onlyHand(nt);   // keep the hand that must
+        if (on >= 0 && onlyHand(t) < 0 && nt - t < solo[on]) { if (on) s0 += 3; else s1 += 3; }  // play beside a chain free
         hand = s1 > s0 ? 1 : 0;
       }
       cnt[0] *= 0.92; cnt[1] *= 0.92;

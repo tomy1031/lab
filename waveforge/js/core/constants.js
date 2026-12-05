@@ -29,6 +29,15 @@ export function shotY(y, eyeHeight = DEFAULT_EYE_HEIGHT) { return eyeHeight * 0.
 /** Collider radius (m) of each thing. Views scale their meshes to match. */
 export const RADIUS = Object.freeze({ slash: 0.2, smash: 0.21, punch: 0.18, guard: 0.16, shot: 0.42, bead: 0.075, mine: 0.17, head: 0.11 });
 
+/**
+ * Slash notes as cubes (settings.noteShape 'cube', the default): the drawn cube IS the collider — an oriented box of
+ * half edge `half` (m), turned about Z by cubeAngle(dir) so its arrow points along the cut (diagonals: turned 45°).
+ * With noteShape 'flat' the slash collider is the sphere RADIUS.slash as before.
+ */
+export const CUBE = Object.freeze({ half: 0.2 });
+/** Note shapes of settings.noteShape. */
+export const NOTE_SHAPES = Object.freeze(['cube', 'flat']);
+
 // ---------------------------------------------------------------------------------------------------------------
 // Directions: the way the weapon must travel through the note, as the player sees it (x right, y up).
 // ---------------------------------------------------------------------------------------------------------------
@@ -38,6 +47,8 @@ const S = Math.SQRT1_2;
 export const DIR_VECTORS = Object.freeze([[0, 1], [S, S], [1, 0], [S, -S], [0, -1], [-S, -S], [-1, 0], [-S, S], [0, 0]]);
 /** Angle (rad) of a direction, clockwise from "up" as the player sees it. ANY → 0. */
 export function dirAngle(dir) { return dir >= 8 ? 0 : dir * Math.PI / 4; }
+/** Roll (rad, about +Z, counter-clockwise as the player sees it) of a slash note so that its mark (+Y) points along dir. ANY → 0. */
+export function cubeAngle(dir) { return dir >= 8 ? 0 : -dirAngle(dir); }
 /** The opposite direction (N ↔ S …). ANY stays ANY. */
 export function dirOpposite(dir) { return dir >= 8 ? 8 : (dir + 4) % 8; }
 /** Smallest angle (rad, 0..π) between two directions 0..7. */

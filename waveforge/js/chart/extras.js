@@ -1,6 +1,6 @@
 // js/chart/extras.js — steps 6–8 of the chart pipeline (pure): mines beside the flow, cues for the world, stats.
 import { upperBound } from './timeline.js';
-import { FIRST_NOTE, PEAK_WINDOW, meleeDist, segDist, segDistOff, swingOf, maxScoreOf } from './rules.js';
+import { FIRST_NOTE, PEAK_WINDOW, CHAIN_HAZARD_CLEAR, meleeDist, segDist, segDistOff, swingOf, maxScoreOf } from './rules.js';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const MINE_CELLS = [[0, 2], [3, 2], [0, 0], [3, 0], [0, 1], [3, 1], [1, 2], [2, 2]];
@@ -22,6 +22,8 @@ export function placeMines(tl, cfg, notes, beads, reserved, rng) {
   for (const b of beads) items[b.hand].push(b);
   for (const arr of items) arr.sort((x, y) => x.t - y.t);
   const itemT = items.map((arr) => arr.map((o) => o.t));
+  const spans = [];                                  // [first, last bead] of each chain: no mine near a chain
+  for (const b of beads) { const c = spans[spans.length - 1]; if (c && c[2] === b.chain) c[1] = b.t; else spans.push([b.t, b.t, b.chain]); }
   const W = 0.45, CLEAR = { slash: 0.45, punch: 0.45, smash: 0.6, guard: 0.68 };
   const clear = (x, y, t) => {
     for (let i = upperBound(nt, t - 0.72); i < notes.length && notes[i].t <= t + 0.72; i++) {
@@ -60,6 +62,7 @@ export function placeMines(tl, cfg, notes, beads, reserved, rng) {
     if (s.label === 'break' || s.label === 'intro' || s.energy < 0.5) continue;
     let blocked = false;
     for (const r of reserved) if (t > r[0] - 0.2 && t < r[1] + 0.2) blocked = true;
+    for (const c of spans) if (t > c[0] - CHAIN_HAZARD_CLEAR - 1e-6 && t < c[1] + CHAIN_HAZARD_CLEAR + 1e-6) blocked = true;
     if (blocked) continue;
     for (const [x, y] of order) if (clear(x, y, t)) { mines.push({ t, x, y }); break; }
   }

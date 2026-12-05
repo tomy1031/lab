@@ -270,11 +270,18 @@ export function writeChart(tl, cfg, assigned, chains) {
     commit(b.hand, b, kinds[b.hand], best[1]);
   };
 
-  /** Beads along a sustained lead note: a smooth sweep from where the hand is towards where the melody goes next. */
+  /** Beads along a sustained lead note, a phrase of its own: the first on the note's onset, near the melody's row (as
+   *  far as the resting hand gets there), then a smooth sweep towards where the melody goes next. */
   const placeChain = (ch, id) => {
     const h = ch.hand, kind = kinds[h], m = mel[ch.mi], n = ch.n, lo = h ? (staff ? 2.1 : 1.2) : 0, hi = h ? 3 : staff ? 0.9 : 1.8;
-    const fresh = !st.has[h] || ch.t0 + ch.step - st.t[h] > 1.6;       // otherwise the chain starts where the hand is
-    const x0 = fresh ? (staff ? (h ? 2.7 : 0.3) : h ? 2.2 : 0.8) : st.x[h], y0 = fresh ? m.row : st.y[h];
+    let x0 = staff ? (h ? 2.7 : 0.3) : h ? 2.2 : 0.8, y0 = m.row;
+    if (st.has[h] && ch.t0 - st.t[h] < 1.6) {
+      const px = st.x[h], py = st.y[h], tx = x0, ty = y0, dt = 0.8 * (ch.t0 - st.t[h]);
+      for (let k = 1; k >= 0; k -= 0.125) {
+        x0 = px + (tx - px) * k; y0 = py + (ty - py) * k;
+        if (travelOk(kind, di, px, py, x0, y0, dt)) break;
+      }
+    }
     const span = Math.min(1.6, 0.3 + 0.18 * n);
     let xe = x0 + ch.sweep * span;
     if (xe < lo || xe > hi) { const alt = x0 - ch.sweep * span; xe = alt >= lo && alt <= hi ? alt : clamp(xe, lo, hi); }
@@ -284,34 +291,30 @@ export function writeChart(tl, cfg, assigned, chains) {
     for (let pass = 0; pass < 3; pass++) {
       pts = [];
       let px = x0, py = y0, worst = 0;
-      for (let j = 1; j <= n; j++) {
-        const s = j / n, e = s * s * (3 - 2 * s);
+      for (let j = 0; j < n; j++) {
+        const s = j / (n - 1), e = s * s * (3 - 2 * s);
         const x = x0 + (xe - x0) * e, y = clamp(y0 + (ye - y0) * e + bulge * Math.sin(Math.PI * s), 0, 2);
-        if (j > 1 || !fresh) worst = Math.max(worst, travelAmount(kind, px, py, x, y));
+        if (j) worst = Math.max(worst, travelAmount(kind, px, py, x, y));
         pts.push([x, y]); px = x; py = y;
       }
       if (worst <= lim) break;
       const k = 0.92 * lim / worst;
       xe = x0 + (xe - x0) * k; ye = y0 + (ye - y0) * k; bulge *= k;
     }
-    let j0 = 0;                 // the rod needs a moment to bring an end to the chain after its last cut
-    if (staff) while (j0 < n && ch.t0 + (j0 + 1) * ch.step < st.lastAny + 0.3) j0++;
-    if (n - j0 < 3) return false;
     live = [];
-    for (let j = j0; j < n; j++) {
-      const b = { t: ch.t0 + (j + 1) * ch.step, hand: h, x: r3(pts[j][0]), y: r3(pts[j][1]), chain: id };
+    for (let j = 0; j < n; j++) {
+      const b = { t: ch.t0 + j * ch.step, hand: h, x: r3(pts[j][0]), y: r3(pts[j][1]), chain: id };
       beads.push(b); live.push(b);
     }
     const end = live[live.length - 1];
     st.x[h] = end.x; st.y[h] = end.y; st.t[h] = end.t; st.dir[h] = -1; st.has[h] = true;
     if (staff) st.sense = 0;
-    return true;
   };
 
   let ni = 0, ch = 0, chainId = 0;
   while (ni < assigned.length || ch < chains.length) {
     const nt = ni < assigned.length ? assigned[ni].t : Infinity;
-    if (ch < chains.length && chains[ch].t0 + chains[ch].step < nt) { if (placeChain(chains[ch], chainId)) chainId++; ch++; continue; }
+    if (ch < chains.length && chains[ch].t0 < nt) { placeChain(chains[ch], chainId++); ch++; continue; }
     let a = assigned[ni], b = ni + 1 < assigned.length && assigned[ni + 1].t === a.t ? assigned[ni + 1] : null;
     ni += b ? 2 : 1;
     if (b) placeDouble(a, b); else place(a);

@@ -100,7 +100,7 @@ requests for other modules.
 - **Shape says which weapon / how to hit** (the kind):
   | kind | name | shape | reads as |
   |---|---|---|---|
-  | slash | 刃晶 edge shard | a faceted gem whose large flat face (a bevelled shield ≈ 0.37 × 0.43 m, pointed towards the cut) always faces the player: coloured bevel, dark tinted field, ONE white-hot solid wedge with a dark outline pointing where the weapon must travel, plus a broad bar on the entry side; `dir = ANY` is an octagonal face with a big white dot and a ring | "cut the way the wedge points" |
+  | slash | 刃晶 edge cube | a solid cube, edge 0.40 m (`2 × CUBE.half`, = its collider), slightly bevelled, forged crystal in the hand's colour (dark back → full colour front, bright bevels, faint inner glow); its face to the player carries ONE white-hot wedge with a dark outline plus a broad bar on the entry side, and the cube is rolled about Z so the wedge points where the weapon must travel (diagonals turned 45°); `dir = ANY`: upright cube with a big white dot. Setting `noteShape: 'flat'` keeps the former look: a faceted gem whose flat bevelled-shield face (≈ 0.37 × 0.43 m) shows the same mark on a dark field (ANY: octagon + dot) | "cut the way the wedge points" |
   | smash | 鉱核 ore core | a chunky rock-like polyhedron with glowing cracks and a heavy orbiting ring | "break me hard" |
   | punch | 衝球 impact orb | a smooth glowing sphere with a ring facing the player; ◎ in the middle for a straight punch, a bold straight arrow (white, dark outline) pointing where the fist must travel for hook (→ / ←, E / W) or uppercut (↑, N) | "punch through" |
   | guard | 光弾 bolt | a comet: bright head, long tail, flying straight at the player | "catch on the shield" |
@@ -322,10 +322,12 @@ Rules (numbers in `constants.js`):
   cannot be reached any more. Shot targets fly in and hover at `(shotX, shotY, HIT_Z.shot)`; they can be hit
   within `TIMING.window` of `t`. World x / y from `laneX` / `laneY(row, eyeHeight)`.
 - **slash**: the blade swept over the frame (previous → current segment, sub-stepped against the moving note)
-  touches the note sphere. Right hand's blade for right notes. The contact velocity projected on the player's
+  touches the note's cube — an oriented box of half edge `CUBE.half`, rolled about Z by `cubeAngle(dir)` like the
+  drawn cube (`sweepWeaponBox`; the wrong hand must reach its core, half edge × `WRONG_HAND_CORE`). With the setting
+  `noteShape: 'flat'` (GameSession option `noteShape`) it is the sphere `RADIUS.slash` instead. Right hand's blade for right notes. The contact velocity projected on the player's
   XY plane must be within `SLASH.maxAngle` of `note.dir` (any direction for `ANY`) and at least `SLASH.minSpeed`;
   otherwise `bad` (`direction` / `speed`); the wrong hand's weapon → `bad` (`hand`). Quality = 0.55 timing + 0.25
-  centring (how close the cut passes to the centre) + 0.2 power.
+  centring (distance of the cut from the centre ÷ `CUBE.half`, or ÷ the radius for flat notes) + 0.2 power.
 - **smash**: head sphere vs note sphere, speed ≥ `SMASH.minSpeed` (else `bad: speed`). Quality = 0.55 timing + 0.45 power.
 - **punch**: fist sphere vs note sphere; the speed along the required direction (−Z for `ANY`, ±X for `E` / `W`,
   +Y for `N`) ≥ `PUNCH.minSpeed`. Quality = 0.55 timing + 0.45 power.

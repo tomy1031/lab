@@ -61,6 +61,7 @@ const SETTING_GROUPS = [
   {
     title: '見た目', rows: [
       { key: 'palette', type: 'palette', label: '色', hint: 'ノーツの色。左手は暖かい色、右手は冷たい色です。' },
+      { key: 'noteShape', type: 'seg', label: 'ノーツの形', options: [['cube', '立方体（標準）'], ['flat', '平面']], hint: '立方体は当たり判定も箱の形です。' },
       { key: 'quality', type: 'seg', label: '画質', options: [['auto', '自動'], ['high', '高画質'], ['low', '軽量']], hint: '自動：Quest では軽量、PC では高画質になります。' },
     ],
   },

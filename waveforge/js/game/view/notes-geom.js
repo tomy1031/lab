@@ -1,5 +1,5 @@
 // js/game/view/notes-geom.js — the shapes of the 音晶 (sound crystals) and their effects, built once in code.
-// All crystals are authored at "radius 1" (object units) and scaled by the collider radius per instance.
+// All crystals are authored at "radius 1" (object units) and scaled by the collider radius (cube: CUBE.half) per instance.
 // Faceted shapes are non-indexed so every triangle carries its own flat normal.
 import * as THREE from 'three';
 
@@ -44,6 +44,35 @@ export function faceGeometry(pointed = true) {
   }
   // every triangle must face away from the body's centre (0, cy, 0)
   return fromTris(tris.map((t) => orientOut(t.map((v) => [v[0], v[1] - cy, v[2]])).map((v) => [v[0], v[1] + cy, v[2]])));
+}
+
+/** Width of the bevel band of the 刃晶 cube (object units; the cube is ±1 and is scaled by CUBE.half). */
+export const CUBE_BEVEL = 0.1;
+
+/**
+ * 刃晶 cube (settings.noteShape 'cube'): half edge 1 with chamfered edges and corners — 6 faces, 12 edge bands,
+ * 8 corner facets (44 triangles). The +Z face looks at the player and carries the mark; +Y = the cut direction.
+ */
+export function cubeGeometry(b = CUBE_BEVEL) {
+  const k = 1 - b, tris = [];
+  const P = (i, vi, j, vj, l, vl) => { const p = [0, 0, 0]; p[i] = vi; p[j] = vj; p[l] = vl; return p; };
+  for (let i = 0; i < 3; i++) {
+    const j = (i + 1) % 3, l = (i + 2) % 3;
+    for (const si of [1, -1]) {
+      // the face (axis i, side si)
+      const f = [P(i, si, j, k, l, k), P(i, si, j, -k, l, k), P(i, si, j, -k, l, -k), P(i, si, j, k, l, -k)];
+      tris.push([f[0], f[1], f[2]], [f[0], f[2], f[3]]);
+      // the edge band between this face and the face (axis j, side sj), running along axis l
+      for (const sj of [1, -1]) {
+        const a0 = P(i, si, j, sj * k, l, k), a1 = P(i, si, j, sj * k, l, -k), b0 = P(i, si * k, j, sj, l, k), b1 = P(i, si * k, j, sj, l, -k);
+        tris.push([a0, a1, b1], [a0, b1, b0]);
+      }
+    }
+  }
+  for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) {
+    tris.push([[sx, sy * k, sz * k], [sx * k, sy, sz * k], [sx * k, sy * k, sz]]);   // corner facet
+  }
+  return fromTris(tris.map((t) => orientOut(t)));
 }
 
 /** Round brilliant-cut gem (dir ANY / shot core): table faces +Z (the player), pavilion point at −Z. */

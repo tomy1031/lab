@@ -52,7 +52,7 @@ try {
     check('pending: MR hidden', st.arHidden);
     check('renders built-in and uploaded cards', st.builtin === 4 && st.user === 4, JSON.stringify(st));
     check('how-to lists six weapons', st.weapons === 6);
-    check('settings has all controls', st.settingsRows === 13, String(st.settingsRows));
+    check('settings has all controls', st.settingsRows === 14, String(st.settingsRows));
 
     await page.evaluate(() => window.__ui.setSupport({ vr: false, ar: false }));
     const none = await page.evaluate(() => ({ dis: document.getElementById('btn-vr').disabled, note: document.getElementById('support-note').textContent, ar: document.getElementById('btn-ar').hidden }));
@@ -240,8 +240,11 @@ try {
     await page.click('#set-palette [data-value="gold"]');
     await page.click('#set-quality [data-value="low"]');
     await page.fill('#set-bladeTiltDeg', '35');
-    const s1 = await page.evaluate(() => ['musicVolume', 'noFail', 'palette', 'quality', 'bladeTiltDeg'].map((k) => window.__settings.get(k)));
-    check('controls write to Settings', JSON.stringify(s1) === JSON.stringify([0.85, true, 'gold', 'low', 35]), JSON.stringify(s1));
+    const shape0 = await page.evaluate(() => window.__settings.get('noteShape'));
+    await page.click('#set-noteShape [data-value="flat"]');
+    const s1 = await page.evaluate(() => ['musicVolume', 'noFail', 'palette', 'quality', 'bladeTiltDeg', 'noteShape'].map((k) => window.__settings.get(k)));
+    check('controls write to Settings', JSON.stringify(s1) === JSON.stringify([0.85, true, 'gold', 'low', 35, 'flat']), JSON.stringify(s1));
+    check('note shape: 立方体 by default, 平面 writes noteShape', shape0 === 'cube', shape0);
 
     check('manual eye height disabled while auto', await page.evaluate(() => document.getElementById('set-eyeHeightCm').disabled));
     await page.click('#set-heightMode [data-value="manual"]');

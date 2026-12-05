@@ -23,7 +23,7 @@
 // triggerDown, triggerUp, triggerHeld) — exactly what WeaponKinematics.update() and XRRig.setOverride() take.
 
 import * as THREE from 'three';
-import { laneX, laneY, shotX, shotY, HIT_Z, RADIUS, DIR_VECTORS, DEFAULT_EYE_HEIGHT } from '../core/constants.js';
+import { laneX, laneY, shotX, shotY, HIT_Z, RADIUS, CUBE, cubeAngle, DIR_VECTORS, DEFAULT_EYE_HEIGHT } from '../core/constants.js';
 import { WEAPONS, normalizeLoadout, weaponForHand } from '../core/weapons.js';
 import { sortedByTime } from './scoring.js';
 import { closestOnSegment, distToDisc, makeContactOut } from './collision.js';
@@ -144,6 +144,20 @@ function newStroke(model, t, tc, v, Ta, Tc, Tc2, Td) {
   };
 }
 
+/**
+ * How far (m) a blade with axis direction a, moving along d, travels from its first contact with a slash note's cube
+ * to the cube's centre: the cube's support along the part of d across the blade (H for a face-on cut, more when the
+ * blade meets an edge first).
+ */
+function cubeReach(d, a, dir) {
+  const k = d.x * a.x + d.y * a.y + d.z * a.z;
+  let nx = d.x - k * a.x, ny = d.y - k * a.y, nz = d.z - k * a.z;
+  const l = Math.hypot(nx, ny, nz) || 1;
+  nx /= l; ny /= l; nz /= l;
+  const r = cubeAngle(dir), ca = Math.cos(r), sa = Math.sin(r);
+  return CUBE.half * (Math.abs(ca * nx + sa * ny) + Math.abs(ca * ny - sa * nx) + Math.abs(nz));
+}
+
 /** A bead is touched in passing: a short, slow stroke along its chain. */
 function beadStroke(model, it) {
   const k = clamp(0.1 * it.cg, 0.006, 0.02);
@@ -240,6 +254,8 @@ export class Bot {
     this.eyeHeight = opts.eyeHeight > 0 ? opts.eyeHeight : DEFAULT_EYE_HEIGHT;
     this.speedScale = opts.speedScale > 0 ? opts.speedScale : 1;
     this.bladeTiltDeg = Number.isFinite(opts.bladeTiltDeg) ? opts.bladeTiltDeg : 0;
+    /** settings.noteShape of the session it plays: 'cube' = slash notes are first touched on their cube. */
+    this.noteShape = opts.noteShape === 'flat' ? 'flat' : 'cube';
     this.loadout = normalizeLoadout(chart.loadout);
     this.speed = (chart.speed > 0 ? chart.speed : 11) * this.speedScale;
     /** @type {[object, object]} HandInput-like, reused every update */
@@ -402,7 +418,9 @@ export class Bot {
       if (kind !== 'shot') {
         for (const n of this._notes) {
           if ((n.hand === 1 ? 1 : 0) === hand) continue;
-          H.push({ t: n.t, x: laneX(n.x), y: laneY(n.y, eye), z: HIT_Z[kind], R: RADIUS[kind] * 0.6, end: n.t + 0.015 });
+          // the inner core (WRONG_HAND_CORE of js/game/session.js); a cube's core by its bounding sphere
+          const R = kind === 'slash' && this.noteShape === 'cube' ? CUBE.half * 0.6 * Math.sqrt(3) : RADIUS[kind] * 0.6;
+          H.push({ t: n.t, x: laneX(n.x), y: laneY(n.y, eye), z: HIT_Z[kind], R, end: n.t + 0.015 });
         }
       }
     }
@@ -582,6 +600,7 @@ export class Bot {
       st.aN.subVectors(st.P, _t);
       st.rho = st.aN.length();
       st.aN.normalize();
+      if (!it.bead && this.noteShape === 'cube') st.tc = it.t + (cubeReach(st.d, st.aN, it.dir) + WEAPONS.blade.geom.radius - 0.005) / st.v;
     }
     return st;
   }
@@ -674,6 +693,11 @@ export class Bot {
         const len = _t.length();
         if (len < 0.56) st.Cn.copy(st.P).addScaledVector(_t.multiplyScalar(1 / Math.max(len, 1e-6)), 0.56);
         else if (len > 1.0) st.Cn.copy(st.P).addScaledVector(_t.multiplyScalar(1 / len), 1.0);
+        if (!it.bead && this.noteShape === 'cube') { // first contact on the cube: its support across the rod
+          const lead2 = Math.max(0, (cubeReach(st.d, _t.subVectors(st.Cn, st.P).normalize(), it.dir) + WEAPONS.staff.geom.radius) / Math.hypot(sp, v) - EARLY);
+          st.tc = it.t + lead2;
+          st.P.z += sp * (lead2 - lead);
+        }
         if (!it.bead) { lastDir[it.hand] = st.d.clone(); lastT[it.hand] = it.t; }
       }
       st.bead = it.bead;
