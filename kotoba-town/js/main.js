@@ -41,6 +41,9 @@ const FREE_PLACES = {
 };
 const OUTDOOR = new Set(['park', 'station']);
 const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+/** Gemini Live needs the network; navigator.onLine is false only when the device surely has none. */
+const online = () => navigator.onLine !== false;
+const OFFLINE_JA = 'オフラインのため会話はできません。お手本の音声と台本の練習はできます';
 const placeName = (id) => { const [ja, en] = (SCENE_NAMES[id] || id).split(' · '); return { nameJa: ja, nameEn: en || ja }; };
 
 async function boot() {
@@ -147,7 +150,7 @@ async function boot() {
       tabs, partners: freePartners().map((id) => { const c = resolveCharacter(id); return { id, nameJa: c.nameJa, roleEn: c.roleEn }; }),
       partner, info, place, topic, topicPos: `${sel.topic + 1} / ${topics.length}`, level: sel.level, style: sel.style,
       levels: Object.entries(FREE_LEVELS).map(([id, l]) => [id, l.ja, l.en]),
-      live: !!store.apiKey,
+      live: !!store.apiKey && online(), offline: !online(),
       summary: `${partner.nameJa}さんと、${place.nameJa}で「${topic.titleJa}」 · ${lv.ja}・${sel.style === 'casual' ? 'ともだち' : 'ていねい'}`,
       on: {
         tab: (id) => { state.course = id; showLessons(); },
@@ -255,10 +258,11 @@ async function boot() {
     boardFollow.update(0, true);
     navi.follow({ side: 0.74, ahead: 0.95, below: 0.5, shift: 0 });
     setTimeout(() => { if (state.where === 'brief') navi.say(NAVI_LINES.brief, { ms: 5500, pose: 'wave', force: true }); }, 900);
-    const live = !!store.apiKey;
+    const live = !!store.apiKey && online();
+    KT.brief = { live, offline: !online() };
     board.briefing({
-      lesson: L, variant: v, cast: cast.map((c) => c.char), live,
-      note: mic.state !== 'on' && live ? '🎙️ The microphone is not available — allow it in the browser to talk with Gemini Live.' : null,
+      lesson: L, variant: v, cast: cast.map((c) => c.char), live, offline: !online(),
+      note: !online() ? `📴 ${OFFLINE_JA} · Offline: no live talk — the recorded voices and the script practice work.` : mic.state !== 'on' && live ? '🎙️ The microphone is not available — allow it in the browser to talk with Gemini Live.' : null,
       onPractice: () => start(L, v, 'practice'), onReal: () => start(L, v, 'real'), onBack: () => goTown(),
     });
     state.where = 'brief';
@@ -268,14 +272,17 @@ async function boot() {
   async function start(L, v, mode = 'practice') {
     board.hide();
     state.where = 'talk';
-    state.mode = mode === 'real' && store.apiKey ? 'real' : 'practice';
+    state.mode = mode === 'real' && store.apiKey && online() ? 'real' : 'practice';
+    // offline: do not try Gemini Live at all — the scripted practice with the recorded voices runs instead
+    const apiKey = online() ? store.apiKey : '';
+    if (store.apiKey && !apiKey) setTimeout(() => toast.show(`📴 ${OFFLINE_JA}`, 4000), 0);
     await sound.unlock();
     stage.ensureSpeakers();
     if (mic.state !== 'on') await mic.start();
     navi.follow();
     navi.quiet(2500);
     runner = new Runner({
-      lesson: L, variant: v, stage, bubble, turn, toast, sound, mic, settings: store.settings, apiKey: store.apiKey, log,
+      lesson: L, variant: v, stage, bubble, turn, toast, sound, mic, settings: store.settings, apiKey, log,
       mode: state.mode, events: (ev) => navi.event(ev),
       onDone: (res) => showReport(L, v, res, state.mode),
     });
@@ -298,7 +305,7 @@ async function boot() {
     board.report({
       lesson: L, variant: v, report, turns, missions, mode,
       onRetry: () => openVariant(L, v),
-      onReal: mode === 'practice' && store.apiKey ? () => openVariant(L, v) : null,
+      onReal: mode === 'practice' && store.apiKey && online() ? () => openVariant(L, v) : null,
       onNext: nextVariant ? () => openVariant(next, nextVariant) : null,
       onOther: () => { board.hide(); goTown().then(() => showVariants(L)); },
       onTown: () => goTown(),
@@ -313,11 +320,13 @@ async function boot() {
   const xrOk = await navigator.xr?.isSessionSupported?.('immersive-vr').catch(() => false);
   if (!xrOk) { vrBtn.disabled = true; vrBtn.title = 'WebXR is not available on this device'; }
   const keyState = () => {
+    if (!online()) { $('#key-state').textContent = `📴 ${OFFLINE_JA} · Offline`; $('#key-state').className = 'pill off'; return; }
     const ok = !!store.apiKey;
     $('#key-state').textContent = ok ? 'Gemini Live: ON ✓' : 'Gemini Live: OFF (offline practice) — add your key in せってい';
     $('#key-state').className = ok ? 'pill ok' : 'pill off';
   };
   keyState();
+  addEventListener('online', keyState); addEventListener('offline', keyState);
 
   async function begin(vr) {
     // Everything that needs the click's user activation starts synchronously here:
@@ -414,6 +423,8 @@ async function boot() {
   app.yaw = 0.35; app.pitch = 0.05; app._applyLook();
   document.body.classList.add('ready');
   KT.ready = true;
+  // offline: the published build registers its service worker (tools/bundle.mjs sets KOTOBA_BUILD)
+  if (window.KOTOBA_BUILD && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => KT.errors.push('service worker: ' + e));
 
   KT.open = (vId) => { const L = units.find((x) => x.variants.some((v) => v.id === vId)); return openVariant(L, L.variants.find((v) => v.id === vId)); };
   KT.start = (mode = 'practice') => start(state.lesson, state.variant, mode);

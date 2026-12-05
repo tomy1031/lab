@@ -195,7 +195,8 @@ export class App {
   // ------------------------------------------------------------------ XR input
   _setupXR() {
     const r = this.renderer;
-    const factory = new XRControllerModelFactory();
+    // controller models from the vendored WebXR input profiles (Quest controllers), never from a CDN
+    const factory = new XRControllerModelFactory().setPath(new URL('../vendor/webxr-input-profiles/profiles', import.meta.url).href);
     const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
     for (let i = 0; i < 2; i++) {
       const c = r.xr.getController(i);

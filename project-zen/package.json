@@ -5,7 +5,9 @@
   "description": "Project ZEN — a time-bending dojo sparring VR game (three.js + WebXR, hand tracking)",
   "scripts": {
     "serve": "node tools/serve.mjs 8080",
-    "test": "node tools/sim.mjs && node tools/smoke.mjs && node tools/xr.mjs",
+    "test": "node tools/sim.mjs && node tools/smoke.mjs && node tools/xr.mjs && node tools/offline.mjs",
+    "bundle": "node tools/bundle.mjs",
+    "test:offline": "node tools/offline.mjs",
     "test:sim": "node tools/sim.mjs",
     "test:smoke": "node tools/smoke.mjs",
     "test:xr": "node tools/xr.mjs"

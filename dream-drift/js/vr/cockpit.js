@@ -39,6 +39,7 @@ export class VRCockpit {
 
     // controller and hand models
     const cmf = new XRControllerModelFactory(), hmf = new XRHandModelFactory();
+    cmf.setPath(new URL('../vendor/webxr-input-profiles/profiles', import.meta.url).href); // vendored, not the CDN
     vrInput.grips.forEach((g) => g.add(cmf.createControllerModel(g)));
     vrInput.hands.forEach((h) => h.add(hmf.createHandModel(h, 'spheres')));
 

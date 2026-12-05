@@ -146,4 +146,8 @@ if (demo) {
   // a click unlocks the sound
   addEventListener('pointerdown', () => game.sound.start(), { once: true });
 }
+// offline: the published build (tools/bundle.mjs stamps RALLY_COURT_BUILD) caches itself with sw.js
+if (window.RALLY_COURT_BUILD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* online only */ });
+}
 RC.ready = true;

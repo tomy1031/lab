@@ -9,6 +9,7 @@
     "test:shots": "node tests/shots.cjs",
     "test:xr": "node tests/xr.cjs",
     "test:pwa": "node tests/pwa.cjs",
+    "test:offline": "node tests/offline.mjs",
     "build": "node tools/build.mjs dist"
   },
   "devDependencies": {

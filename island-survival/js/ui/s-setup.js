@@ -182,6 +182,7 @@ export default function setup(ctx, data = {}) {
   const keyRes = h('div', { class: 'key-res small', role: 'status' });
   const testBtn = h('button', { type: 'button', class: 'btn small', onclick: async () => {
     if (!st.apiKey) { keyRes.className = 'key-res small bad'; keyRes.textContent = 'キーが 空です'; return; }
+    if (navigator.onLine === false) { keyRes.className = 'key-res small bad'; keyRes.textContent = 'オフラインです（声の 会話は ネットに つながった ときだけ 使えます）'; return; }
     keyRes.className = 'key-res small'; keyRes.textContent = 'しらべています…';
     try {
       const r = await game.testApiKey?.(st.apiKey);
@@ -224,7 +225,7 @@ export default function setup(ctx, data = {}) {
       keyIn,
       h('div', { class: 'row gap wrap-row small-row' }, testBtn, h('label', { class: 'chk' }, saveChk, h('span', null, 'この ブラウザに 保存'))),
       keyRes,
-      h('p', { class: 'muted small' }, 'キーは このブラウザの中だけに 保存され、Google の API 以外へは 送りません。なくても 遊べます（定型の 会話になります）。')),
+      h('p', { class: 'muted small' }, 'キーは このブラウザの中だけに 保存され、Google の API 以外へは 送りません。声の 会話は ネットに つながった ときだけ 使えます。なくても・オフラインでも 遊べます（定型の 会話になります）。')),
     field('声・字幕', h('label', { class: 'chk' }, subChk, h('span', null, '字幕を 出す')),
       h('div', { class: 'row gap center-y' }, h('span', { class: 'muted small' }, 'マイク'), seg('micMode', [['auto', '自動'], ['ptt', '押して 話す']]))),
     fine);

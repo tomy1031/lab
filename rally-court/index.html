@@ -6,11 +6,14 @@
 <title>RALLY COURT — リアル VR テニス</title>
 <meta name="description" content="Meta Quest で本物のようにテニスができる WebXR ゲーム。足踏み・腕振り／自動／十字キーの3つの移動方法。">
 <meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+    "three": "./js/vendor/three.module.js",
+    "three/addons/": "./js/vendor/addons/"
   }
 }
 </script>

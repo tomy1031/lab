@@ -138,10 +138,11 @@ VR 中は影を切り、描画距離を 0.6 倍にしています。VR 対応端
 - **古いページが残っていた場合:** 古いページがキャッシュに残っていて、もう無いフォルダを指していたときは、自動でページを取り直します。
 
 確認は `SKIP_AIC=1 node site/build.mjs <出力フォルダ>` のあと `node yokohama-roll/tools/pwa_test.mjs <出力フォルダ>` で行います。このテストでは、新しい版への自動切り替えとオフライン起動を見ています。
+`npm ci` のあと `node tools/offline.mjs` は、公開と同じ形（v/<build>/、version.json、sw.js）を作って、一度だけオンラインで開いて遊び、ネットとサーバーを止めて再読み込みしてもタイトルからストーリーが遊べること、外部サーバー（CDN・Google Fonts）へのリクエストが一つもないこと、失敗したリクエストが 0 件であることを確かめます。
 
 ## 動かし方
 
-ビルド不要。静的ファイルとして配信するだけです（three.js は CDN から読み込みます）。
+ビルド不要。静的ファイルとして配信するだけです。three.js r170（`js/vendor/three/`、MIT）とフォント M PLUS Rounded 1c（`js/vendor/fonts/`、SIL OFL 1.1。ゲームで使う文字だけに `tools/subset_fonts.py` で絞ったもの。文言を足したら作り直す）は同梱していて、実行時に外部のサーバーにはアクセスしません。
 
 ```bash
 cd yokohama-roll

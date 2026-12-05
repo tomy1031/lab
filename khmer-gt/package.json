@@ -7,6 +7,10 @@
     "serve": "node tests/serve.mjs",
     "bundle": "node tools/bundle.mjs",
     "test:gestures": "node tests/gestures.mjs",
-    "test": "node tests/gestures.mjs"
+    "test": "node tests/gestures.mjs",
+    "test:offline": "node tests/offline.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
   }
 }

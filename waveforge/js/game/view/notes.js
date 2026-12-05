@@ -408,11 +408,9 @@ export class NoteViews {
           this.b.decal.set4('aColor', i, _c.r, _c.g, _c.b, fade * bright);
           if (e.dir >= 8) this.b.decal.set4('aDecal', i, 1, 1, 0, 0);
           else {
+            // a straight arrow pointing where the fist must travel (→ / ← hooks, ↑ uppercut)
             const dv = DIR_VECTORS[e.dir];
-            const mirror = dv[0] < -0.3 ? -1 : 1;
-            const ang = mirror < 0 ? Math.atan2(dv[1], -dv[0]) : Math.atan2(dv[1], dv[0]);
-            this.b.decal.set4('aDecal', i, 2, 1, 1, ang);
-            if (mirror < 0) this.b.decal.set4('aDecal', i, 2, 1, -1, -ang + Math.PI);
+            this.b.decal.set4('aDecal', i, 2, 1, 1, Math.atan2(dv[1], dv[0]));
           }
         }
         this._glow(pos.x, pos.y, pos.z, halo * 0.85, _c.r * hi * 0.6, _c.g * hi * 0.6, _c.b * hi * 0.6, 0);

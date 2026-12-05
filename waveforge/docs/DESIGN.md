@@ -102,7 +102,7 @@ requests for other modules.
   |---|---|---|---|
   | slash | 刃晶 edge shard | a faceted gem whose large flat face (a bevelled shield ≈ 0.37 × 0.43 m, pointed towards the cut) always faces the player: coloured bevel, dark tinted field, ONE white-hot solid wedge with a dark outline pointing where the weapon must travel, plus a broad bar on the entry side; `dir = ANY` is an octagonal face with a big white dot and a ring | "cut the way the wedge points" |
   | smash | 鉱核 ore core | a chunky rock-like polyhedron with glowing cracks and a heavy orbiting ring | "break me hard" |
-  | punch | 衝球 impact orb | a smooth glowing sphere with a ring facing the player; ◎ in the middle for a straight punch, a curved arrow for hook (E / W) or uppercut (N) | "punch through" |
+  | punch | 衝球 impact orb | a smooth glowing sphere with a ring facing the player; ◎ in the middle for a straight punch, a bold straight arrow (white, dark outline) pointing where the fist must travel for hook (→ / ←, E / W) or uppercut (↑, N) | "punch through" |
   | guard | 光弾 bolt | a comet: bright head, long tail, flying straight at the player | "catch on the shield" |
   | shot | 標的 sigil | a flat rotating sigil far away; a ring shrinks onto it and touches it exactly at the hit time | "shoot now" |
   | bead | 音珠 | a small pearl; the beads of a chain are joined by a faint ribbon | "just touch" |

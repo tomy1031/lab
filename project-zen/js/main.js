@@ -361,4 +361,8 @@ document.addEventListener('pointerlockchange', () => {
 game.renderer.domElement.addEventListener('click', () => {
   if (game.mode === 'pc' && !document.pointerLockElement) { try { game.renderer.domElement.requestPointerLock?.(); } catch { /* */ } }
 });
+// offline: the published build (tools/bundle.mjs stamps PROJECT_ZEN_BUILD) caches itself with sw.js
+if (window.PROJECT_ZEN_BUILD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* online only */ });
+}
 export { COLORS };

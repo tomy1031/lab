@@ -10,7 +10,9 @@
     "test": "node tools/validate.mjs && node tests/unit.mjs && node tests/smoke.mjs && node tests/free.mjs",
     "test:free": "node tests/free.mjs",
     "test:unit": "node tests/unit.mjs",
-    "test:all": "node tests/smoke.mjs --all"
+    "test:all": "node tests/smoke.mjs --all",
+    "bundle": "node tools/bundle.mjs",
+    "test:offline": "node tests/offline.mjs"
   },
   "devDependencies": {
     "playwright": "1.63.0"

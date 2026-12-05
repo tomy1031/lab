@@ -22,6 +22,8 @@ import { VRInput } from './vr/vrinput.js';
 import { VRCockpit } from './vr/cockpit.js';
 
 const DD = window.DD;
+// offline: only a published build (tools/bundle.mjs stamps DREAMDRIFT_BUILD) registers the service worker
+if (window.DREAMDRIFT_BUILD && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => DD.errors.push('service worker: ' + e.message));
 const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 

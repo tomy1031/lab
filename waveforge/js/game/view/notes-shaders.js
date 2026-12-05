@@ -336,7 +336,7 @@ export function debrisMaterial(uTime) {
   });
 }
 
-/** Flat glyphs facing the player. aColor (rgb, intensity), aDecal (type 0 sigil | 1 ◎ | 2 curved arrow, extent S, param, param2).
+/** Flat glyphs facing the player. aColor (rgb, intensity), aDecal (type 0 sigil | 1 ◎ | 2 straight arrow, extent S, param, param2).
  * Premultiplied blend: the sigil is additive; the punch marks darken the orb's face and draw a bold outlined mark. */
 export function decalMaterial(uTime) {
   return new THREE.ShaderMaterial({
@@ -398,18 +398,12 @@ export function decalMaterial(uTime) {
           if (type < 1.5) {
             m = min(abs(r - 0.6) - 0.12, r - 0.27);                  // ◎ straight punch: thick ring + big dot
           } else {
-            // curved arrow (hook E / W, uppercut N): a thick arc and a big solid head, travelling towards +x
+            // straight arrow (hook E / W, uppercut N, any direction): a thick shaft and a big solid head pointing to +x,
+            // turned to the direction the fist must travel
             vec2 q = rot2(p, -vDecal.w);
-            q.y *= vDecal.z;
-            vec2 ce = vec2(-0.05, -0.62);
-            vec2 d = q - ce;
-            float a = atan(d.y, d.x);
-            float a0 = 0.62, a1 = 2.62;
-            vec2 e0 = ce + 0.86 * vec2(cos(a0), sin(a0)), e1 = ce + 0.86 * vec2(cos(a1), sin(a1));
-            float arc = (a > a0 && a < a1) ? abs(length(d) - 0.86) : min(length(q - e0), length(q - e1));
-            vec2 tg = vec2(sin(a0), -cos(a0));                         // travel direction at the head
-            vec2 nb = vec2(-tg.y, tg.x);
-            m = min(arc - 0.12, sdTriAny(q, e0 + tg * 0.5, e0 - tg * 0.04 + nb * 0.36, e0 - tg * 0.04 - nb * 0.36));
+            float shaft = sdSeg(q, vec2(-0.64, 0.0), vec2(0.06, 0.0)) - 0.13;
+            float head = sdTriAny(q, vec2(0.70, 0.0), vec2(0.02, 0.42), vec2(0.02, -0.42));
+            m = min(shaft, head);
           }
           float aa = fwidth(m) * 0.75 + 1e-4;
           float ink = 1.0 - smoothstep(-aa, aa, m);

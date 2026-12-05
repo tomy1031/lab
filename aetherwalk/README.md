@@ -308,5 +308,6 @@ npm test
 
 - 3D 建物・キャラクター・野生動物モデル：[Polyfork](https://polyfork.dev/assets)（CC BY 4.0、詳細は [models/CREDITS.md](models/CREDITS.md) を参照）。
   3D buildings, rigged characters, and wildlife models: [Polyfork](https://polyfork.dev/assets) (CC BY 4.0 — see `models/CREDITS.md` for full attribution).
-- 手のモデル：[WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles) の `generic-hand`（`@webxr-input-profiles/assets` 1.0.20、MIT License、© 2019 Amazon）。cdn.jsdelivr.net から読みこみ、手袋の色・縫い目・金の袖口はゲーム内で加えている。読みこめないとき（オフラインでまだ保存されていないなど）は内蔵の手袋に切りかわる。
+- 手のモデル：[WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles) の `generic-hand`（`@webxr-input-profiles/assets` 1.0.20、MIT License、© 2019 Amazon）。`js/vendor/webxr-input-profiles/` に同梱（ライセンス同梱）。手袋の色・縫い目・金の袖口はゲーム内で加えている。読みこめないときは内蔵の手袋に切りかわる。
+- three.js r186.1（MIT）：`js/vendor/three/` に同梱（本体と使うアドオンだけ）。実行時に CDN など外部のサーバーには一切アクセスしないので、一度オンラインで開けば完全にオフラインで遊べる（証明：`npm run test:offline` = `tests/offline.mjs`）。
   Hand mesh: `generic-hand` from WebXR Input Profiles (`@webxr-input-profiles/assets` 1.0.20), MIT License, © 2019 Amazon.

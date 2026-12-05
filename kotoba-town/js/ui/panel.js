@@ -2,7 +2,7 @@
 // Look: soft, rounded, cream & leaf-green — friendly like a cosy village life game.
 import * as THREE from 'three';
 
-export const FONT = '"M PLUS Rounded 1c", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
+export const FONT = '"M PLUS Rounded 1c", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", sans-serif';
 export const THEME = {
   cream: '#fffaf0', paper: '#fdf6e3', ink: '#5b4636', soft: '#8c7a68', line: '#e9dcc3',
   leaf: '#7cc5a0', leafDark: '#3f9a73', sky: '#8fd0ef', sun: '#ffd36b', pink: '#f6a6a6', red: '#e86f5c',

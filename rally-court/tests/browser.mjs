@@ -1,4 +1,5 @@
-// tests/browser.mjs — shared browser setup: three.js is served from node_modules instead of the CDN.
+// tests/browser.mjs — shared browser setup. three.js is vendored in js/vendor/; routeThree only remains for old
+// builds that still load it from the CDN (it serves node_modules/three instead).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

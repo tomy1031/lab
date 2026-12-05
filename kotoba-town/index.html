@@ -7,15 +7,13 @@
 <meta name="description" content="VRの まちで 日本語を 話して 練習しよう。みんなの日本語 第1課〜第10課の 場面で、Gemini Live の 相手と 会話します。">
 <meta name="theme-color" content="#7cc5a0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%237cc5a0'/%3E%3Cpath d='M14 20h36a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H30l-10 8v-8h-6a6 6 0 0 1-6-6V26a6 6 0 0 1 6-6z' fill='%23fffaf0'/%3E%3Ctext x='32' y='38' font-size='15' text-anchor='middle' fill='%233f9a73' font-weight='800'%3Eあ%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
 <script>window.KT = window.KT || { ready: false, errors: [], log: [] }; window.addEventListener('error', (e) => window.KT.errors.push(String(e.message)));</script>
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+    "three": "./js/vendor/three/build/three.module.js",
+    "three/addons/": "./js/vendor/three/addons/"
   }
 }
 </script>
@@ -23,7 +21,7 @@
   :root {
     --cream: #fffaf0; --paper: #fdf6e3; --ink: #5b4636; --soft: #8c7a68; --line: #e9dcc3;
     --leaf: #7cc5a0; --leaf-d: #3f9a73; --sun: #ffd36b; --sky: #8fd0ef; --pink: #f6a6a6; --red: #e86f5c;
-    --font: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+    --font: "M PLUS Rounded 1c", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe9f3; color: var(--ink); font-family: var(--font); }

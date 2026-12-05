@@ -1,6 +1,6 @@
 # RALLY COURT — リアル VR テニス
 
-Meta Quest 2 / 3 で、本物のようにテニスをする WebXR ゲームです（three.js r186 + WebXR、ビルド不要）。
+Meta Quest 2 / 3 で、本物のようにテニスをする WebXR ゲームです（three.js r186 + WebXR、ビルド不要、オフライン対応）。
 コントローラーがそのままラケットになり、振ったとおりに当たります。ボールは空気抵抗・回転（マグヌス効果）・
 バウンドの摩擦まで計算して飛びます。部屋の中でダッシュはできないので、移動は次の 3 つから選べます。
 
@@ -80,17 +80,23 @@ PC では **PC で遊ぶ**（後ろから見た視点）。**デモを見る**�
 
 ```sh
 cd rally-court
-npm install            # playwright・iwer・three（テスト用）
+npm install            # playwright・iwer（テスト用）
 npm test               # すべて
 node tests/unit.mjs    # 物理・ショット計算・予測・ルール・足踏み検出・設定（92 項目）
 node tests/sim.mjs     # CPU どうしの試合を最後まで（スコアが正しい・ラリーの長さと球速が現実的）
 node tests/racket.mjs  # VR のラケットの当たり（72〜90 Hz の振りを取りこぼさない、芯・先端・フレーム、回転）
 node tests/smoke.mjs   # ブラウザ：デモ、PC のラリーとサーブ、メニューと保存、十字キーと足踏み
 node tests/xr.mjs      # Meta のエミュレーター（IWER、Quest 3）：VR 開始、ラケット、足踏み（頭の上下）で落下地点へ、メニュー、トス
+node tests/offline.mjs # 公開版：一度開いたあと、ネットもサーバーも止めて PC のラリーと VR が遊べる（外部ホストへの通信なし）
 ```
 
 `node tests/serve.mjs 8080` で http://127.0.0.1:8080/ に開けます。URL の `?set=moveMode:auto,level:5` で設定を、
 `?seed=N` で CPU の判断を固定できます。`dev/poses.html` は CPU のストロークの姿勢の一覧です。
+
+**オフライン**：three.js r186（`three.module.js`・`three.core.js` と `addons/utils/BufferGeometryUtils.js`、MIT、
+`js/vendor/three.LICENSE`）は `js/vendor/` に同梱し、外部の CDN は使いません。公開版は `tools/bundle.mjs` が
+ページ・`manifest.webmanifest`・アイコン（`img/`、`node tools/icons.mjs` で描画）・`js/` をコピーし、`sw.js` に版と
+ファイル一覧を書き込みます。一度開けば、次からはネットなしで遊べます（ホーム画面に追加も可）。
 
 ## ファイル
 

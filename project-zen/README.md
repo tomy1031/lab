@@ -48,13 +48,15 @@
 npm i
 npx playwright install chromium-headless-shell   # Playwright の Chromium が 入っていない 環境だけ
 npm run serve    # http://127.0.0.1:8080/
-npm test         # sim（純粋ロジック）→ smoke（PC）→ xr（IWER の Quest 3 エミュレーション）
+npm test         # sim（純粋ロジック）→ smoke（PC）→ xr（IWER の Quest 3 エミュレーション）→ offline（公開版）
 ```
 
 - `?test=1` で `window.__app`（状態の スナップショットと、固定刻みで 進める・敵の 状態を 固定する などの テスト用 操作）を 公開します。`?seed=` で 乱数を 固定
 - `tools/sim.mjs`：時間係数 T と 止水、関節 → 手の 形（ヒステリシス）、体・体勢、打撃の 種類と ダメージ、受け・いなし・避け・見切り、ヒットストップ
 - `tools/smoke.mjs`：PC で メニュー → 設定 → ステージ一を ボットが 最後まで（避ける・受ける・いなす・打ち込む）→ 結果と 記録 → 一時停止 → 湯呑みを 投げる
 - `tools/xr.mjs`：IWER で VR に 入り、静止 → 時が 止まる、振る → 時が 進む・時の粒、木札を 叩いて 開始、避け・被弾・いなし・残心への 拳、ハンドトラッキングで 拳と 湯呑みの 投擲、一時停止
+- `tools/offline.mjs`：公開版（`tools/bundle.mjs`）を 一度 開き、ネットも サーバーも 止めて 再読み込み → PC の 組手と VR が そのまま 遊べる・設計書も 開ける（外部ホストへの 通信 なし）
+- オフライン対応：three.js（r170、MIT、`js/vendor/three.LICENSE`）は 同梱。公開版は `tools/bundle.mjs` が ページ・`manifest.webmanifest`・アイコン（`img/`、`node tools/icons.mjs` で 描画）・`js/`・`docs/DESIGN.md` を コピーし、`sw.js` に 版と ファイル一覧を 書き込みます。一度 開けば 次からは ネット なしで 遊べます
 - 数値は すべて `js/config.js`。机上の 初期値なので、実機（Quest 3）で 調整する 前提です
 
 ### 構成
