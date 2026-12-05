@@ -6,13 +6,14 @@ import { createSfx } from './sfx.js';
 import { createStingers } from './stingers.js';
 import { createAmbience } from './ambience.js';
 import { createMusic } from './music.js';
-import { createVoices } from './voices.js';
+import { createVoices, preloadVoiceManifest } from './voices.js';
 
 export async function createAudio(ctx) {
   const nosound = !!(ctx.flags && ctx.flags.nosound) || !!(ctx.params && ctx.params.has && ctx.params.has('nosound'));
   if (nosound) {
     return { nosound: true, muted: true, resume() {}, setMuted() {}, play() {}, update() {} };
   }
+  preloadVoiceManifest();
   let ac = null, S = null, buses = null, pool = null, sfx = null, sting = null, amb = null, music = null, voices = null, muted = false;
   const _p = new THREE.Vector3(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion();
   let runFor = 0, runGrace = 0, beatN = 0, combat = false, combatOff = 0, combatT = 0, vistaT = 0, lastVista = null, stepN = 0;
@@ -218,7 +219,7 @@ export async function createAudio(ctx) {
   onAny('dodge:just', () => pulseBoth(0.26, 26));
   // NPC talk: prefer Gemini Live voiceover when available, fallback to synth voice
   on('npc:talk', (p) => {
-    if (p.voiceId && voices && voices.play(p.voiceId)) return;
+    if (p.voiceId && voices && voices.play(p.voiceId, p.line)) return;
     if (p.line) play('voice', { pitch: p.pitch || 1, n: Math.max(2, Math.min(7, Math.round(p.line.length / 4))), pos: p.pos });
   });
   on('npc:end', () => { voices?.stop?.(); });
@@ -239,11 +240,26 @@ export async function createAudio(ctx) {
   on('time:phase', (p) => { if (p.phase === 'dawn') play('sting:dawn'); });
   on('quest:stage', (p) => { if (p.stage > 0) play('sting:quest'); });
   on('boss:defeated', () => play('sting:ending'));
+  // Magic spells, Level Up, Shop & Adventurers' Guild audio + balanced haptics
+  on('magic:cast', (p) => {
+    if (p.spell === 'heal') { play('heal'); play('sting:seed', { gain: 0.6 }); }
+    else if (p.spell === 'fire') { play('fireLit', { pos: p.pos }); play('fan'); }
+    else if (p.spell === 'ice') { play('shard', { pos: p.pos }); play('fizzle', { pos: p.pos }); }
+    else if (p.spell === 'thunder') { play('explosion', { pos: p.pos, dur: 1.0 }); play('parryPerfect'); }
+  });
+  onAny('magic:cast', (p) => {
+    const k = p.spell === 'thunder' ? 0.52 : p.spell === 'fire' ? 0.42 : p.spell === 'ice' ? 0.34 : 0.24;
+    pulseBoth(k, p.spell === 'thunder' ? 85 : 50);
+  });
+  on('player:levelup', () => { play('sting:shrine', { gain: 1.0 }); });
+  onAny('player:levelup', () => { pulseBoth(0.45, 70); setTimeout(() => pulseBoth(0.32, 55), 110); });
+  on('shop:buy', () => { play('shard'); play('item'); });
+  on('guild:complete', () => { play('sting:quest', { gain: 0.9 }); });
   on('memory:start', () => play('sting:memoryStart', { gain: 0.9 }));
   onAny('memory:start', () => pulseBoth(0.24, 48));
   on('memory:beat', (p) => {
     if (p && p.i > 0) play('sting:memoryBeat', { gain: 0.45 });
-    if (p && p.voiceId && voices && voices.play(p.voiceId)) return;
+    if (p && p.voiceId && voices && voices.play(p.voiceId, p.line)) return;
     if (p && p.line) play('voice', { pitch: p.who === 'gando' ? 0.72 : p.who === 'towa' ? 1.35 : 1.18, n: 4, pos: p.pos });
   });
   on('memory:end', () => { voices?.stop?.(); play('sting:memoryEnd', { gain: 0.75 }); });
@@ -256,6 +272,5 @@ export async function createAudio(ctx) {
     for (const e of L) if (e.id === id) return e;
     return null;
   }
-  A.voices = voices;
   return A;
 }

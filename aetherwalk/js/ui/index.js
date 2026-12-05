@@ -10,13 +10,13 @@ import { createWrist } from './wrist.js';
 import { createOverlay } from './overlay.js';
 
 const REGION_NAMES = {
-  meadow: ['目覚めの丘', 'MEADOW OF WAKING'], forest: ['囁きの森', 'WHISPERING FOREST'], lake: ['鏡の湖', 'MIRROR LAKE'],
-  canyon: ['茜の峡谷', 'MADDER CANYON'], peaks: ['霜の峰', 'FROST PEAKS'], coast: ['潮騒の浜', 'TIDESONG COAST'], sea: ['海', 'THE SEA'],
+  meadow: ['ミドリノ草原', 'GREENFIELD PLAINS'], forest: ['キノハの森', 'WOODLEAF FOREST'], lake: ['ユラの湖', 'YURA LAKE'],
+  canyon: ['アカネの渓谷', 'REDROCK CANYON'], peaks: ['シロユキの雪山', 'SNOWPEAK MOUNTAINS'], coast: ['ミナトの海辺', 'HARBOR COAST'], sea: ['海', 'THE SEA'],
 };
 
 export async function createUI(ctx) {
   const S = {
-    vitals: { hp: 12, maxHp: 12, stamina: 0, maxStamina: 100, tier: 0 },
+    vitals: { hp: 12, maxHp: 12, mp: 100, maxMp: 100, stamina: 0, maxStamina: 100, tier: 0, level: 1, exp: 0, expNext: 100, gold: 60 },
     cadence: 0, gait: 'idle', stepsToday: 0, kcalToday: 0, kmToday: 0, activeToday: 0,
     objective: null, objDist: null, objBearing: 0,
     trial: null, trialT: 0, boss: null, cooldown: null,
@@ -182,6 +182,11 @@ export async function createUI(ctx) {
   });
   on('tower:awake', () => ui.wrist.redraw());
   on('map:reveal', () => ui.wrist.redraw());
+  on('magic:select', () => { if (ui.wrist.open) ui.wrist.redraw(); });
+  on('magic:voice', () => { if (ui.wrist.open) ui.wrist.redraw(); });
+  on('guild:complete', () => { if (ui.wrist.open) ui.wrist.redraw(); });
+  on('shop:buy', () => { if (ui.wrist.open) ui.wrist.redraw(); });
+  on('player:levelup', () => { if (ui.wrist.open) ui.wrist.redraw(); });
 
   function trialName(id) {
     const sh = ctx.game && ctx.game.shrines && ctx.game.shrines.byId && ctx.game.shrines.byId(id);
@@ -197,7 +202,11 @@ export async function createUI(ctx) {
     if (pl) { S.cadence = Math.round(pl.cadence || 0); S.gait = pl.gait || 'idle'; }
     if (game && game.vitals) {
       const v = game.vitals;
-      S.vitals.hp = v.hp; S.vitals.maxHp = v.maxHp; S.vitals.stamina = v.stamina; S.vitals.maxStamina = v.maxStamina; S.vitals.tier = v.tier;
+      S.vitals.hp = v.hp; S.vitals.maxHp = v.maxHp;
+      S.vitals.mp = v.mp ?? 100; S.vitals.maxMp = v.maxMp ?? 100;
+      S.vitals.stamina = v.stamina; S.vitals.maxStamina = v.maxStamina; S.vitals.tier = v.tier;
+      S.vitals.level = v.level ?? 1; S.vitals.exp = v.exp ?? 0; S.vitals.expNext = v.expNext ?? 100;
+      S.vitals.gold = v.gold ?? 0;
     }
     if (game && game.stats && game.stats.today) {
       const d = game.stats.today();

@@ -26,6 +26,11 @@ export function createSafeZones(ctx, G) {
       for (const l of C.lights) if (l.lit) put(l.id, 'waylight', l.x, l.z, SAFE_R.waylight);
       for (const b of C.braziers) if (b.lit) put(b.id, 'brazier', b.x, b.z, SAFE_R.brazier);
     }
+    // Every town is permanently monster-free (no enemies spawn or enter inside town borders!)
+    const towns = ctx.world?.towns || ctx.world?.settlements?.towns || [];
+    for (const t of towns) {
+      put(`town_${t.id}`, 'town', t.x, t.z, (t.r || 48) + 12);
+    }
     const st = landmark(ctx, 'start');
     if (st) put('start', 'start', st.x, st.z, SAFE_R.start);
   }
@@ -40,6 +45,7 @@ export function createSafeZones(ctx, G) {
       }
       return null;
     },
+    isSafe(x, z, margin = 0) { return !!S.at(x, z, margin); },
     /** the zone the player stands in (with hysteresis), or null */
     get playerZone() { return inside; },
     /** armed: a melee weapon is owned (the zone cue and its first-time hint only matter from then on) */
@@ -64,6 +70,7 @@ export function createSafeZones(ctx, G) {
       else if (z) emit(ctx, 'safe:enter', { id: z.id, kind: z.kind, quiet: quiet || !!was });
     },
   };
+  rebuild();
   // a fire lit (or put out) changes the map at once
   ctx.events?.on?.('fire:lit', () => { rebuildT = 0; });
   ctx.events?.on?.('fire:out', () => { rebuildT = 0; });

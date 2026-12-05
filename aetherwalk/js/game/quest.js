@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { heightAt, fx, emit, toast, landmark, playerPos, propsOf, setPropState, anchorOf, headPos } from './util.js';
 
 export const STAGES = [
-  { text: '目覚めの石舞台で歩き方を覚える', en: 'Learn to walk on the stone stage' },
-  { text: '野営地の焚き火に火を灯す', en: 'Light the campfire' },
-  { text: '風見の鐘塔を鳴らす', en: 'Ring the Windwatch bell' },
-  { text: '残りの鐘塔を鳴らす', en: 'Ring the other bell towers' },
-  { text: '祈りの桟橋から光の橋を渡る', en: 'Cross the bridge of light' },
-  { text: '凪の心臓を鎮める', en: 'Calm the Stillheart' },
-  { text: '風の戻った島を旅する', en: 'Wander the windswept isle' },
+  { text: '目覚めの丘で歩き方を確かめる', en: 'Test your footing on Awakening Hill' },
+  { text: 'ミドリノ町の焚き火に火を灯し、剣を手に取る', en: 'Light Greenfield campfire and claim your sword' },
+  { text: '草原の結界塔を解放する', en: 'Unlock the Greenfield Barrier Tower' },
+  { text: '残りの結界塔をすべて解放する', en: 'Unlock the remaining Barrier Towers' },
+  { text: '湖の桟橋から光の橋を渡り、城へ向かう', en: 'Cross the light bridge to Lake Castle' },
+  { text: '影の王を倒し、ミナを救い出す', en: 'Defeat the Shadow King and rescue Mina' },
+  { text: '平和の戻ったユラ島を自由に旅する', en: 'Explore peaceful Yura Island' },
 ];
 export const TUT = [
   { id: 'tut_walk', text: 'その場で足踏みして歩こう', en: 'STEP IN PLACE TO WALK', goal: 16 },
@@ -94,11 +94,11 @@ export function createQuest(ctx, G) {
     onBossDefeated() {
       Q.flags.heart = true;
       Q.setStage(6);
-      emit(ctx, 'ui:title', { text: '風が戻った', sub: 'THE WIND RETURNS TO YURA' });
+      emit(ctx, 'ui:title', { text: 'ミナを救い出した！', sub: 'PEACE RETURNS TO YURA ISLAND' });
       playerPos(ctx, _p);
       for (let i = 0; i < 6; i++) fx(ctx, 'petal', _a.set(_p.x + (Math.random() - 0.5) * 30, _p.y + 6, _p.z + (Math.random() - 0.5) * 30), { count: 40, speed: 3, life: 6 });
       const s = G.stats;
-      toast(ctx, `歩数 ${s.steps.toLocaleString()}・距離 ${s.distance.toFixed(2)} km・${Object.keys(s.days).length} 日`, 'YOUR PILGRIMAGE', 'quest', 9000);
+      toast(ctx, `歩数 ${s.steps.toLocaleString()}・距離 ${s.distance.toFixed(2)} km・${Object.keys(s.days).length} 日`, 'JOURNEY COMPLETE', 'quest', 9000);
     },
     /** the waybell / X button: a ribbon of light toward the objective */
     guide() {
@@ -207,7 +207,7 @@ export function createQuest(ctx, G) {
         else setObjective('camp_' + (ph || 'meadow'), campHint.text || '松明に火を灯し、野営地の焚き火へ運ぼう', c ? c.x : _p.x, c ? c.z : _p.z);
         break;
       }
-      case 2: { const t = L('tower_meadow'); setObjective('tower_meadow', '風見の鐘塔の頂上で鐘を鳴らそう', t ? t.x : _p.x, t ? t.z : _p.z); break; }
+      case 2: { const t = L('tower_meadow'); setObjective('tower_meadow', '草原の結界塔を登って結界を解こう', t ? t.x : _p.x, t ? t.z : _p.z); break; }
       case 3: {
         let best = null, bd = Infinity;
         const towers = G.towers ? G.towers.towers : [];
@@ -216,16 +216,16 @@ export function createQuest(ctx, G) {
           const d = Math.hypot(t.x - _p.x, t.z - _p.z);
           if (d < bd) { bd = d; best = t; }
         }
-        if (best) setObjective(best.id, `${best.name}を鳴らそう`, best.x, best.z);
+        if (best) setObjective(best.id, `${best.name}の結界を解こう`, best.x, best.z);
         else {
           const ids = REGIONS.filter((r) => !Q.towers[r]).map((r) => 'tower_' + r);
           const lm = ids.map(L).filter(Boolean)[0];
-          setObjective(lm ? lm.id : 'towers', '残りの鐘塔を鳴らそう', lm ? lm.x : _p.x, lm ? lm.z : _p.z);
+          setObjective(lm ? lm.id : 'towers', '残りの結界塔を解放しよう', lm ? lm.x : _p.x, lm ? lm.z : _p.z);
         }
         break;
       }
-      case 4: { const p = L('pier'); setObjective('pier', '祈りの桟橋から光の橋を渡ろう', p ? p.x : _p.x, p ? p.z : _p.z); break; }
-      case 5: { const p = L('isle'); setObjective('isle', '凪の心臓を鎮めよう', p ? p.x : _p.x, p ? p.z : _p.z); break; }
+      case 4: { const p = L('pier'); setObjective('pier', '湖の桟橋から光の橋を渡り、城へ向かおう', p ? p.x : _p.x, p ? p.z : _p.z); break; }
+      case 5: { const p = L('isle'); setObjective('isle', '影の王を倒してミナを救い出そう', p ? p.x : _p.x, p ? p.z : _p.z); break; }
       default: {
         // free travel: the nearest unfinished shrine
         let best = null, bd = Infinity;

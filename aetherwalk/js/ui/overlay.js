@@ -14,12 +14,77 @@ body.desktop.unlocked #aw-overlay .awui-toast { bottom:calc(22vh + 40px); }
   color:#f2ece0; pointer-events:none;
 }
 
-/* ── Top-Left: Floating BotW Ruby Hearts (no bulky box!) ── */
-#aw-overlay .awui-tl { position:fixed; left:22px; top:18px; display:flex; flex-direction:column; gap:4px; filter:drop-shadow(0 2px 6px rgba(0,0,0,0.65)); }
+/* ── Top-Left: Floating Ruby Hearts + MP Bar + RPG Level/Gold ── */
+#aw-overlay .awui-tl { position:fixed; left:22px; top:16px; display:flex; flex-direction:column; gap:5px; filter:drop-shadow(0 2px 6px rgba(0,0,0,0.65)); }
 #aw-overlay .awui-tl canvas { display:block; }
-#aw-overlay .awui-meta { display:flex; align-items:center; gap:12px; font-size:12px; letter-spacing:.12em; color:rgba(242,236,224,0.84); padding-left:2px; }
+#aw-overlay .awui-mp-row { display:flex; align-items:center; gap:8px; padding-left:2px; }
+#aw-overlay .awui-mp-bar {
+  width:154px; height:9px; border-radius:999px; overflow:hidden;
+  background:rgba(10,14,22,0.82); border:1px solid rgba(106,232,255,0.45);
+}
+#aw-overlay .awui-mp-bar > div {
+  height:100%; width:100%; background:linear-gradient(90deg, #3294ff, #6ae8ff); transition:width .18s ease-out;
+}
+#aw-overlay .awui-mp-txt { font-size:11px; font-weight:800; color:#8ceeff; letter-spacing:.06em; font-variant-numeric:tabular-nums; }
+#aw-overlay .awui-rpg {
+  display:flex; align-items:center; gap:9px; padding-left:2px; font-size:12px; font-weight:700; letter-spacing:.05em;
+}
+#aw-overlay .awui-lv {
+  background:rgba(232,208,142,0.2); border:1px solid rgba(232,208,142,0.65); color:#ffe394;
+  border-radius:4px; padding:1px 7px; font-size:11.5px; font-weight:800;
+}
+#aw-overlay .awui-exp-bar { width:72px; height:5px; border-radius:99px; background:rgba(255,255,255,0.16); overflow:hidden; }
+#aw-overlay .awui-exp-bar > div { height:100%; width:0%; background:#5ceeff; transition:width .25s; }
+#aw-overlay .awui-gold { color:#ffe394; font-weight:800; font-variant-numeric:tabular-nums; }
+#aw-overlay .awui-meta { display:flex; align-items:center; gap:12px; font-size:11.5px; letter-spacing:.08em; color:rgba(242,236,224,0.84); padding-left:2px; }
 #aw-overlay .awui-meta b { color:#5ceeff; font-weight:700; }
 #aw-overlay .awui-meta i { font-style:normal; color:#e8d08e; font-weight:700; }
+
+/* ── Bottom-Center: Intuitive 1-Tap Magic Dock + Browser Voice Casting Toggle ── */
+#aw-overlay .awui-magic-dock {
+  position:fixed; left:50%; bottom:16px; transform:translateX(-50%);
+  display:flex; align-items:center; gap:5px; pointer-events:auto;
+  background:rgba(10,14,22,0.82); border:1px solid rgba(232,208,142,0.34); border-radius:8px;
+  padding:4px 6px; backdrop-filter:blur(8px); box-shadow:0 8px 24px rgba(0,0,0,0.45);
+}
+#aw-overlay .awui-spell {
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-width:56px; padding:4px 6px 3px; border-radius:6px; cursor:pointer;
+  background:rgba(18,26,40,0.86); border:1px solid rgba(255,255,255,0.16); color:#f6f1e4;
+  font-family:inherit; transition:transform .12s, border-color .15s, background .15s, opacity .15s;
+}
+#aw-overlay .awui-spell:hover { transform:translateY(-2px); border-color:var(--sc, #5ceeff); background:rgba(28,40,60,0.95); }
+#aw-overlay .awui-spell.is-sel { border-color:var(--sc, #5ceeff); box-shadow:0 0 12px rgba(92,238,255,0.22); }
+#aw-overlay .awui-spell.is-low { opacity:0.46; }
+#aw-overlay .awui-spell .k {
+  position:absolute; left:3px; top:2px; font-size:9px; font-weight:800; color:#080c14;
+  background:var(--sc, #5ceeff); border-radius:3px; padding:0 3.5px; line-height:1.3;
+}
+#aw-overlay .awui-spell .ic { font-size:15px; line-height:1.1; }
+#aw-overlay .awui-spell .nm { font-size:10.5px; font-weight:700; white-space:nowrap; margin-top:1px; }
+#aw-overlay .awui-spell .mp { font-size:9px; color:rgba(160,224,255,0.85); font-variant-numeric:tabular-nums; }
+#aw-overlay .awui-spell .cd {
+  position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+  background:rgba(6,10,18,0.74); border-radius:6px; font-size:12px; font-weight:800; color:#ffe394;
+}
+#aw-overlay .awui-spell.on-cd .cd { display:flex; }
+#aw-overlay .awui-voice-btn {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-width:62px; padding:5px 7px 4px; border-radius:6px; cursor:pointer;
+  background:rgba(22,30,46,0.88); border:1px solid rgba(232,208,142,0.42); color:#f6f1e4;
+  font-family:inherit; transition:all .15s;
+}
+#aw-overlay .awui-voice-btn:hover { border-color:#5ceeff; color:#fff; }
+#aw-overlay .awui-voice-btn.is-on {
+  background:rgba(92,238,255,0.22); border-color:#5ceeff; color:#ffffff;
+  box-shadow:0 0 14px rgba(92,238,255,0.45);
+}
+#aw-overlay .awui-voice-btn .ic { font-size:14px; line-height:1.1; }
+#aw-overlay .awui-voice-btn .nm { font-size:10px; font-weight:700; white-space:nowrap; margin-top:1px; }
+#aw-overlay .awui-voice-btn .sub { font-size:8.5px; color:#5ceeff; letter-spacing:.04em; }
+@media (max-width: 820px) {
+  #aw-overlay .awui-magic-dock { bottom:92px; transform:translateX(-50%) scale(0.9); }
+}
 
 /* ── Top-Center: Sleek BotW-inspired Compass & Objective Ribbon ── */
 #aw-overlay .awui-compass-wrap {
@@ -62,7 +127,7 @@ body.desktop.unlocked #aw-overlay .awui-toast { bottom:calc(22vh + 40px); }
 
 /* ── Bottom-Left: Left/Right Hand Equip Bar + Pickup Feed + Minimal Fitness Telemetry ── */
 #aw-overlay .awui-bl-wrap {
-  position:fixed; left:22px; bottom:18px; display:flex; flex-direction:column; gap:8px; align-items:flex-start;
+  position:fixed; left:16px; bottom:16px; display:flex; flex-direction:column; gap:6px; align-items:flex-start;
 }
 #aw-overlay .awui-feed { display:flex; flex-direction:column; gap:4px; min-height:22px; }
 #aw-overlay .awui-feed-row {
@@ -73,60 +138,60 @@ body.desktop.unlocked #aw-overlay .awui-toast { bottom:calc(22vh + 40px); }
 }
 @keyframes awuiSlideIn { from { opacity:0; transform:translateX(-10px); } to { opacity:1; transform:translateX(0); } }
 
-#aw-overlay .awui-hands { display:flex; align-items:center; gap:8px; pointer-events:auto; }
+#aw-overlay .awui-hands { display:flex; align-items:center; gap:5px; pointer-events:auto; }
 #aw-overlay .awui-hand {
-  display:flex; align-items:center; gap:8px; padding:6px 12px 6px 8px; min-width:128px;
-  background:rgba(10,14,20,0.74); border:1px solid rgba(232,208,142,0.28); border-radius:4px;
+  display:flex; align-items:center; gap:6px; padding:4px 8px 4px 6px; min-width:94px; max-width:118px;
+  background:rgba(10,14,20,0.78); border:1px solid rgba(232,208,142,0.28); border-radius:4px;
   backdrop-filter:blur(6px); cursor:pointer; transition:border-color .15s, background .15s;
 }
 #aw-overlay .awui-hand:hover { border-color:#5ceeff; background:rgba(16,24,36,0.88); }
 #aw-overlay .awui-hand .tag {
-  font-size:10px; font-weight:800; letter-spacing:.12em; padding:2px 5px; border-radius:2px;
+  font-size:9.5px; font-weight:800; letter-spacing:.08em; padding:2px 4px; border-radius:2px;
   color:#080b11; line-height:1;
 }
 #aw-overlay .awui-hand.l .tag { background:#5ceeff; }
 #aw-overlay .awui-hand.r .tag { background:#ffe394; }
-#aw-overlay .awui-hand canvas { width:28px; height:28px; flex:none; }
-#aw-overlay .awui-hand .nm { font-size:13px; font-weight:700; color:#fcf9f0; white-space:nowrap; }
-#aw-overlay .awui-hand .sub { font-size:10px; color:rgba(232,224,204,0.62); letter-spacing:.08em; }
+#aw-overlay .awui-hand canvas { width:24px; height:24px; flex:none; }
+#aw-overlay .awui-hand .nm { font-size:11.5px; font-weight:700; color:#fcf9f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:64px; }
+#aw-overlay .awui-hand .sub { font-size:9px; color:rgba(232,224,204,0.62); letter-spacing:.06em; }
 #aw-overlay .awui-boxbtn {
-  padding:8px 12px; background:rgba(10,14,20,0.74); border:1px solid rgba(232,208,142,0.38); border-radius:4px;
-  color:#e8d08e; font-size:12px; font-weight:700; letter-spacing:.08em; cursor:pointer;
-  backdrop-filter:blur(6px); transition:all .15s;
+  padding:6px 8px; background:rgba(10,14,20,0.78); border:1px solid rgba(232,208,142,0.38); border-radius:4px;
+  color:#e8d08e; font-size:11px; font-weight:700; letter-spacing:.04em; cursor:pointer;
+  backdrop-filter:blur(6px); transition:all .15s; white-space:nowrap;
 }
 #aw-overlay .awui-boxbtn:hover { border-color:#5ceeff; color:#fcf9f0; background:rgba(92,238,255,0.14); }
 #aw-overlay .awui-fit {
-  display:flex; align-items:baseline; gap:14px; font-size:12px; letter-spacing:.06em;
+  display:flex; align-items:baseline; gap:12px; font-size:11.5px; letter-spacing:.05em;
   color:rgba(242,236,224,0.78); text-shadow:0 1px 4px rgba(0,0,0,0.85); padding-left:2px;
 }
-#aw-overlay .awui-fit b { font-size:15px; font-weight:800; color:#fcf9f0; font-variant-numeric:tabular-nums; }
+#aw-overlay .awui-fit b { font-size:14px; font-weight:800; color:#fcf9f0; font-variant-numeric:tabular-nums; }
 #aw-overlay .awui-fit em { font-style:normal; color:#5ceeff; font-weight:700; }
 
 /* ── Bottom-Right: BotW Circular Mini-Map Radar + Quick Pills ── */
 #aw-overlay .awui-br-wrap {
-  position:fixed; right:22px; bottom:18px; display:flex; flex-direction:column; align-items:flex-end; gap:8px;
+  position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; align-items:flex-end; gap:6px;
 }
 #aw-overlay .awui-radar-box {
-  position:relative; width:138px; height:138px; pointer-events:auto; cursor:pointer;
+  position:relative; width:126px; height:126px; pointer-events:auto; cursor:pointer;
   filter:drop-shadow(0 4px 14px rgba(0,0,0,0.6));
 }
-#aw-overlay .awui-radar-box canvas { display:block; width:138px; height:138px; }
+#aw-overlay .awui-radar-box canvas { display:block; width:126px; height:126px; }
 #aw-overlay .awui-radar-time {
   position:absolute; left:50%; bottom:-6px; transform:translateX(-50%);
   background:rgba(10,14,20,0.88); border:1px solid rgba(232,208,142,0.42); border-radius:999px;
   padding:1px 9px; font-size:10px; font-weight:700; color:#e8d08e; letter-spacing:.08em; white-space:nowrap;
 }
-#aw-overlay .awui-pills { display:flex; gap:6px; pointer-events:auto; }
+#aw-overlay .awui-pills { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; max-width:215px; pointer-events:auto; }
 #aw-overlay .awui-pill {
-  background:rgba(10,14,20,0.74); border:1px solid rgba(232,208,142,0.3); border-radius:4px;
-  padding:4px 9px; font-size:11px; font-weight:700; color:#f2ece0; cursor:pointer;
-  letter-spacing:.06em; backdrop-filter:blur(4px); transition:border-color .15s;
+  background:rgba(10,14,20,0.78); border:1px solid rgba(232,208,142,0.3); border-radius:4px;
+  padding:3px 7px; font-size:10.5px; font-weight:700; color:#f2ece0; cursor:pointer;
+  letter-spacing:.04em; backdrop-filter:blur(4px); transition:border-color .15s;
 }
 #aw-overlay .awui-pill:hover { border-color:#5ceeff; color:#5ceeff; }
 
 /* ── Contextual Action Prompt (Cliff Climb / Paraglider / Memory Echo) ── */
 #aw-overlay .awui-ctx {
-  position:fixed; left:50%; bottom:96px; transform:translateX(-50%); display:none;
+  position:fixed; left:50%; bottom:104px; transform:translateX(-50%); display:none;
   background:linear-gradient(90deg, rgba(10,14,20,0) 0%, rgba(10,14,20,0.84) 16%, rgba(10,14,20,0.84) 84%, rgba(10,14,20,0) 100%);
   border-top:1px solid rgba(92,238,255,0.45); border-bottom:1px solid rgba(92,238,255,0.45);
   padding:7px 28px; font-size:14px; font-weight:700; color:#fcf9f0; letter-spacing:.08em; white-space:nowrap;
@@ -154,7 +219,7 @@ body.desktop.unlocked #aw-overlay .awui-toast { bottom:calc(22vh + 40px); }
 
 /* ── Toast Notification ── */
 #aw-overlay .awui-toast {
-  position:fixed; left:50%; bottom:146px; transform:translateX(-50%); display:none;
+  position:fixed; left:50%; bottom:154px; transform:translateX(-50%); display:none;
   padding:8px 22px 8px 16px; max-width:min(540px, 86vw);
   background:rgba(10,14,20,0.86); border:1px solid rgba(232,208,142,0.34); border-left:3px solid #ffe394;
   border-radius:4px; backdrop-filter:blur(6px);
@@ -246,7 +311,16 @@ export function createOverlay(ctx, S, ui) {
 
     <div class="awui-tl">
       <canvas class="awui-hearts" width="320" height="36"></canvas>
-      <div class="awui-meta"><span>✦ 記憶 <b class="m-cnt">0/6</b></span><span>▲ 鐘塔 <i class="t-cnt">0/4</i></span></div>
+      <div class="awui-mp-row">
+        <div class="awui-mp-bar"><div class="mp-fill"></div></div>
+        <span class="awui-mp-txt">MP 100/100</span>
+      </div>
+      <div class="awui-rpg">
+        <span class="awui-lv">Lv.1</span>
+        <div class="awui-exp-bar" title="EXP"><div class="exp-fill"></div></div>
+        <span class="awui-gold">💰 60 G</span>
+      </div>
+      <div class="awui-meta"><span>✦ 思い出 <b class="m-cnt">0/6</b></span><span>▲ 結界塔 <i class="t-cnt">0/4</i></span></div>
     </div>
 
     <div class="awui-compass-wrap">
@@ -263,9 +337,9 @@ export function createOverlay(ctx, S, ui) {
     <div class="awui-bl-wrap">
       <div class="awui-feed"></div>
       <div class="awui-hands">
-        <div class="awui-hand l" title="クリックでアイテムボックスを開く"><span class="tag">L</span><canvas width="56" height="56"></canvas><div><div class="nm">素手</div><div class="sub">LEFT</div></div></div>
-        <div class="awui-hand r" title="クリックでアイテムボックスを開く"><span class="tag">R</span><canvas width="56" height="56"></canvas><div><div class="nm">素手</div><div class="sub">RIGHT</div></div></div>
-        <button class="awui-boxbtn" type="button">Tab アイテムBOX</button>
+        <div class="awui-hand l" title="クリックで装備BOXを開く"><span class="tag">L</span><canvas width="56" height="56"></canvas><div><div class="nm">素手</div><div class="sub">LEFT</div></div></div>
+        <div class="awui-hand r" title="クリックで装備BOXを開く"><span class="tag">R</span><canvas width="56" height="56"></canvas><div><div class="nm">素手</div><div class="sub">RIGHT</div></div></div>
+        <button class="awui-boxbtn" type="button">Tab BOX</button>
       </div>
       <div class="awui-fit">
         <span><b class="f-cad">0</b> spm <em class="f-gait"></em></span>
@@ -274,14 +348,24 @@ export function createOverlay(ctx, S, ui) {
       </div>
     </div>
 
+    <div class="awui-magic-dock" aria-label="魔法ドック">
+      <button class="awui-spell" type="button" data-spell="heal" style="--sc:#4ef29c" title="[1] ヒール (MP 25) — HP回復"><span class="k">1</span><span class="ic">✦</span><span class="nm">ヒール</span><span class="mp">MP 25</span><span class="cd"></span></button>
+      <button class="awui-spell is-sel" type="button" data-spell="fire" style="--sc:#ff6e3a" title="[2] ファイア (MP 22) — 範囲爆発＋炎上"><span class="k">2</span><span class="ic">🔥</span><span class="nm">ファイア</span><span class="mp">MP 22</span><span class="cd"></span></button>
+      <button class="awui-spell" type="button" data-spell="ice" style="--sc:#6ae8ff" title="[3] アイス (MP 20) — 敵を4.5秒凍結"><span class="k">3</span><span class="ic">❄</span><span class="nm">アイス</span><span class="mp">MP 20</span><span class="cd"></span></button>
+      <button class="awui-spell" type="button" data-spell="thunder" style="--sc:#ffe364" title="[4] サンダー (MP 28) — 即着落雷＋防御破壊＋連鎖"><span class="k">4</span><span class="ic">⚡</span><span class="nm">サンダー</span><span class="mp">MP 28</span><span class="cd"></span></button>
+      <button class="awui-voice-btn" type="button" title="[T] ブラウザ音声認識で魔法詠唱 (Web Speech API)"><span class="ic">🎤</span><span class="nm">音声魔法</span><span class="sub">OFF [T]</span></button>
+    </div>
+
     <div class="awui-br-wrap">
       <div class="awui-radar-box" title="クリックで地図を開く (M)">
         <canvas width="138" height="138"></canvas>
         <div class="awui-radar-time">☀ 07:00</div>
       </div>
       <div class="awui-pills">
+        <button class="awui-pill p-guild" type="button">⚔ ギルド</button>
+        <button class="awui-pill p-shop" type="button">🛒 お店</button>
         <button class="awui-pill p-map" type="button">M 地図</button>
-        <button class="awui-pill p-story" type="button">J 記憶</button>
+        <button class="awui-pill p-story" type="button">J 物語</button>
         <button class="awui-pill p-help" type="button">? 操作</button>
       </div>
     </div>
@@ -294,11 +378,12 @@ export function createOverlay(ctx, S, ui) {
 
     <div class="awui-help"><h4>操作ガイド  CONTROLS</h4><ul>
       <li><kbd>W</kbd> 歩く · <kbd>Shift</kbd>+<kbd>W</kbd> 走る · <kbd>A</kbd>/<kbd>D</kbd> 旋回 · マウスで見回す</li>
+      <li><kbd>1</kbd> ヒール · <kbd>2</kbd> ファイア · <kbd>3</kbd> アイス · <kbd>4</kbd> サンダー · <kbd>T</kbd> <b>音声魔法 ON/OFF</b></li>
       <li><kbd>Space</kbd> ジャンプ → 空中で <kbd>Space</kbd> / <kbd>G</kbd> <b>パラセール滑空</b></li>
-      <li>馬のそばで <kbd>E</kbd> <b>騎乗/下馬</b> · <kbd>V</kbd> <b>口笛で馬を呼ぶ</b>（騎乗中 <kbd>Space</kbd>×2 で飛び降り滑空）</li>
-      <li><kbd>Tab</kbd> / <kbd>I</kbd> <b>アイテムBOX</b>（時間停止して<b>フックショット・ブーメラン</b>等を左手/右手装備）</li>
-      <li><kbd>E</kbd> 話す・記憶に触れる・崖を掴む · 左/右クリック 武器・フックショット・ブーメラン・盾/弓</li>
-      <li><kbd>M</kbd> 地図 · <kbd>J</kbd> 蒼風の記憶 · <kbd>H</kbd> HUD切替 · <kbd>P</kbd> 一時停止</li>
+      <li>馬のそばで <kbd>E</kbd> <b>騎乗</b>（降りる時は <kbd>E</kbd> 長押し） · <kbd>V</kbd> <b>口笛で馬を呼ぶ</b></li>
+      <li><kbd>Tab</kbd> / <kbd>I</kbd> <b>装備・魔法・ギルド・お店BOX</b>（時間停止してじっくり操作）</li>
+      <li><kbd>E</kbd> 話す・思い出に触れる・木/崖登り · 左/右クリック 剣(満タンHP長押しビーム)・盾・弓</li>
+      <li><kbd>M</kbd> 地図 · <kbd>J</kbd> 物語 · <kbd>H</kbd> HUD切替 · <kbd>P</kbd> 一時停止</li>
     </ul></div>
 
     <div class="awui-backdrop"></div>
@@ -309,6 +394,8 @@ export function createOverlay(ctx, S, ui) {
 
   const $ = (s) => root.querySelector(s);
   const heartsCv = $('.awui-hearts'), hg = heartsCv.getContext('2d');
+  const mpFillEl = $('.mp-fill'), mpTxtEl = $('.awui-mp-txt');
+  const lvEl = $('.awui-lv'), expFillEl = $('.exp-fill'), goldEl = $('.awui-gold');
   const memCntEl = $('.m-cnt'), towCntEl = $('.t-cnt');
   const compassEl = $('.awui-compass'), objTxt = $('.awui-compass .txt'), objDist = $('.awui-compass .dist'), objArr = $('.awui-compass .arr');
   const wheelEl = $('.awui-wheel'), wheelCv = $('.awui-wheel canvas'), wg = wheelCv.getContext('2d'), wheelLbl = $('.awui-wheel-lbl');
@@ -316,6 +403,8 @@ export function createOverlay(ctx, S, ui) {
   const handLEl = $('.awui-hand.l'), handREl = $('.awui-hand.r');
   const handLCv = $('.awui-hand.l canvas'), handLG = handLCv.getContext('2d'), handLNm = $('.awui-hand.l .nm');
   const handRCv = $('.awui-hand.r canvas'), handRG = handRCv.getContext('2d'), handRNm = $('.awui-hand.r .nm');
+  const spellBtns = [...root.querySelectorAll('.awui-spell')];
+  const voiceBtn = $('.awui-voice-btn'), voiceBtnNm = $('.awui-voice-btn .nm'), voiceBtnSub = $('.awui-voice-btn .sub');
   const feedEl = $('.awui-feed');
   const fCad = $('.f-cad'), fGait = $('.f-gait'), fSteps = $('.f-steps'), fKm = $('.f-km');
   const radarCv = $('.awui-radar-box canvas'), radarG = radarCv.getContext('2d'), radarTime = $('.awui-radar-time');
@@ -332,9 +421,24 @@ export function createOverlay(ctx, S, ui) {
   handREl.addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('bag'); });
   $('.awui-boxbtn').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('bag'); });
   $('.awui-radar-box').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('map'); });
+  $('.p-guild').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('guild'); });
+  $('.p-shop').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('shop'); });
   $('.p-map').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('map'); });
   $('.p-story').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('story'); });
   $('.p-help').addEventListener('click', (e) => { e.stopPropagation(); helpEl.classList.toggle('open'); });
+  spellBtns.forEach((b) => {
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = b.dataset.spell;
+      ctx.game?.magic?.cast?.(id);
+    });
+    b.addEventListener('mousedown', (e) => e.stopPropagation());
+  });
+  voiceBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    ctx.game?.magic?.toggleVoice?.();
+  });
+  voiceBtn.addEventListener('mousedown', (e) => e.stopPropagation());
   backdropEl.addEventListener('click', (e) => { e.stopPropagation(); ui.closeMenu(); });
   menuCv.addEventListener('click', (e) => {
     const r = menuCv.getBoundingClientRect();
@@ -409,7 +513,7 @@ export function createOverlay(ctx, S, ui) {
         if (changed) renderFeed();
       }
 
-      // 1. Ruby Hearts & Story counters
+      // 1. Ruby Hearts, MP Bar, Level/EXP/Gold & Story counters
       const v = S.vitals;
       const sh = `${v.hp}|${v.maxHp}`;
       if (sh !== sigH) {
@@ -419,11 +523,41 @@ export function createOverlay(ctx, S, ui) {
         hg.clearRect(0, 0, 320, heartsCv.height);
         hearts(hg, 2, 2, 28, v.hp, v.maxHp, 10);
       }
+      const mp = Math.round(v.mp ?? 100), maxMp = Math.max(1, Math.round(v.maxMp ?? 100));
+      css(mpFillEl, 'width', `${pct(mp / maxMp)}%`);
+      set(mpTxtEl, `MP ${mp}/${maxMp}`);
+      set(lvEl, `Lv.${v.level ?? 1}`);
+      css(expFillEl, 'width', `${pct((v.exp ?? 0) / Math.max(1, v.expNext ?? 100))}%`);
+      set(goldEl, `💰 ${v.gold ?? 0} G`);
+
       const G = ctx.game;
       const memN = G?.memories ? G.memories.foundCount() : 0;
       const towN = G?.quest ? Object.values(G.quest.towers).filter(Boolean).length : 0;
       set(memCntEl, `${memN}/6`);
       set(towCntEl, `${towN}/4`);
+
+      // 1b. Magic Dock live state (cooldowns, MP availability, Voice Magic active)
+      const M = G?.magic;
+      const enHud = isEn(ctx);
+      if (M) {
+        for (const b of spellBtns) {
+          const id = b.dataset.spell;
+          const sp = M.byId?.[id];
+          if (!sp) continue;
+          const cd = M.cooldown ? M.cooldown(id) : 0;
+          b.classList.toggle('is-sel', M.selected === id);
+          b.classList.toggle('is-low', mp < sp.mp);
+          b.classList.toggle('on-cd', cd > 0.05);
+          const nmNode = b.querySelector('.nm');
+          const cdNode = b.querySelector('.cd');
+          if (nmNode) set(nmNode, enHud ? sp.en : sp.name);
+          if (cdNode && cd > 0.05) set(cdNode, `${cd.toFixed(1)}s`);
+        }
+        const vOn = !!M.voiceActive;
+        voiceBtn.classList.toggle('is-on', vOn);
+        set(voiceBtnNm, enHud ? 'Voice' : '音声魔法');
+        set(voiceBtnSub, vOn ? (enHud ? 'ON ●' : '聞き取り中') : 'OFF [T]');
+      }
 
       // 2. BotW Circular Stamina / Tailwind Wheel
       const pl = ctx.player;

@@ -244,22 +244,22 @@ export function createHorse(ctx, P, body) {
   function syncRigToHorse() {
     if (!horse) return;
     const rad = horse.yaw * DEG;
-    // Place rider in the center-rear saddle so the horse's neck, mane, head, ears & 3D reins are clearly in front!
-    const seatBack = 0.28;
+    // Place rider high in the saddle (+1.0 m above walking height) with horse head, mane & reins framed below!
+    const seatBack = 0.34;
     const seatX = horse.x - Math.sin(rad) * seatBack;
     const seatZ = horse.z + Math.cos(rad) * seatBack;
-    // Compensate for standing vs seated VR eye height so rider's eyes sit right at ~2.05 m above ground (above horse head ~1.95 m)
     const eyeLocal = clamp(input.head.localPos.y || P.standHeight || 1.6, 0.85, 1.9);
-    const desiredEyeY = horse.y + 2.04;
+    const desiredEyeY = horse.y + 2.58;
     const rigY = desiredEyeY - eyeLocal;
     ctx.rig.updateMatrixWorld();
     _hw.set(input.head.localPos.x, 0, input.head.localPos.z).applyQuaternion(ctx.rig.quaternion);
     ctx.rig.position.set(seatX - _hw.x, rigY, seatZ - _hw.z);
     ctx.rig.updateMatrixWorld();
-    P.pos.set(seatX, horse.y + 1.15, seatZ);
+    P.pos.set(seatX, horse.y + 1.55, seatZ);
 
-    // Sync 3D reins & pommel right onto the horse
+    // Sync 3D reins & pommel cleanly onto the taller 1.30x steed
     reinsGroup.visible = true;
+    reinsGroup.scale.set(1.12, 1.24, 1.16);
     reinsGroup.position.set(horse.x, horse.y, horse.z);
     reinsGroup.rotation.y = -horse.yaw * DEG;
     ensureHorseVisible(horse);
