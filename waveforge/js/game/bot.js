@@ -26,7 +26,7 @@ import * as THREE from 'three';
 import { laneX, laneY, shotX, shotY, HIT_Z, RADIUS, CUBE, cubeAngle, DIR_VECTORS, DEFAULT_EYE_HEIGHT } from '../core/constants.js';
 import { WEAPONS, normalizeLoadout, weaponForHand } from '../core/weapons.js';
 import { sortedByTime } from './scoring.js';
-import { closestOnSegment, distToDisc, makeContactOut } from './collision.js';
+import { closestOnSegment, distToDisc, makeContactOut, weaponBoxGap } from './collision.js';
 
 /** Hands never move faster than this (m/s); a chart that needs more is not playable. */
 export const MAX_HAND_SPEED = 12;
@@ -48,6 +48,7 @@ const V = () => new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _x = V(), _y = V(), _z = V(), _t = V(), _p1 = V(), _p2 = V();
 const _pos = V(), _axis = V(), _pa = V(), _pb = V();
+const _rod = { kind: 'slash', radius: 0, base: V(), tip: V(), prevBase: V(), prevTip: V() };  // a blade / rod for weaponBoxGap
 const _q = new THREE.Quaternion();
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -142,20 +143,6 @@ function newStroke(model, t, tc, v, Ta, Tc, Tc2, Td) {
     P: V(), d: V(), aN: V(), rho: 0, kappa: 0, Cn: V(), sigma: 1, P2: V(), d2: V(),
     startPos: V(), startAxis: V(), endPos: V(), endAxis: V(),
   };
-}
-
-/**
- * How far (m) a blade with axis direction a, moving along d, travels from its first contact with a slash note's cube
- * to the cube's centre: the cube's support along the part of d across the blade (H for a face-on cut, more when the
- * blade meets an edge first).
- */
-function cubeReach(d, a, dir) {
-  const k = d.x * a.x + d.y * a.y + d.z * a.z;
-  let nx = d.x - k * a.x, ny = d.y - k * a.y, nz = d.z - k * a.z;
-  const l = Math.hypot(nx, ny, nz) || 1;
-  nx /= l; ny /= l; nz /= l;
-  const r = cubeAngle(dir), ca = Math.cos(r), sa = Math.sin(r);
-  return CUBE.half * (Math.abs(ca * nx + sa * ny) + Math.abs(ca * ny - sa * nx) + Math.abs(nz));
 }
 
 /** A bead is touched in passing: a short, slow stroke along its chain. */
@@ -427,6 +414,34 @@ export class Bot {
     return H.sort((a, b) => a.t - b.t);
   }
 
+  /**
+   * Slash notes drawn as cubes: the lead (s) from the first contact of the stroke with the note's cube (at it.t, the
+   * note at HIT_Z.slash) to the centre pass, solved on the stroke's own path (bisection). The staff's working point
+   * meets the flying note, so its P.z moves with the lead.
+   */
+  _cubeLead(st, it, staff) {
+    const roll = cubeAngle(it.dir), ca = Math.cos(roll), sa = Math.sin(roll);
+    const cx = laneX(it.x), cy = laneY(it.y, this.eyeHeight), cz = HIT_Z.slash, sp = this.speed;
+    const g = staff ? WEAPONS.staff.geom : WEAPONS.blade.geom;
+    const r0 = staff ? g.handle : g.start, r1 = staff ? g.halfLength : g.start + g.length;
+    _rod.radius = g.radius;
+    const gap = (lead) => {
+      if (staff) st.P.z = cz + sp * lead;
+      strokePose(st, strokeS(st, -lead), _pos, _axis);
+      let best = Infinity;
+      for (let k = staff ? -1 : 1; k <= 1; k += 2) {
+        _rod.base.copy(_pos).addScaledVector(_axis, r0 * k); _rod.tip.copy(_pos).addScaledVector(_axis, r1 * k);
+        _rod.prevBase.copy(_rod.base); _rod.prevTip.copy(_rod.tip);
+        best = Math.min(best, weaponBoxGap(_rod, 1, cx, cy, cz, CUBE.half, ca, sa, _out));
+      }
+      return best;
+    };
+    let lo = 0, hi = 0.2;
+    for (let i = 0; i < 28; i++) { const m = (lo + hi) / 2; if (gap(m) > 0) hi = m; else lo = m; }
+    if (staff) st.P.z = cz + sp * hi;
+    return hi;
+  }
+
   /** Distance (m) from a point to the collider of an actor in the pose (pos, axis). */
   _gapTo(a, pos, axis, x, y, z) {
     if (a.type === 'staff') {
@@ -600,7 +615,7 @@ export class Bot {
       st.aN.subVectors(st.P, _t);
       st.rho = st.aN.length();
       st.aN.normalize();
-      if (!it.bead && this.noteShape === 'cube') st.tc = it.t + (cubeReach(st.d, st.aN, it.dir) + WEAPONS.blade.geom.radius - 0.005) / st.v;
+      if (!it.bead && this.noteShape === 'cube') st.tc = it.t + this._cubeLead(st, it, false);
     }
     return st;
   }
@@ -693,11 +708,7 @@ export class Bot {
         const len = _t.length();
         if (len < 0.56) st.Cn.copy(st.P).addScaledVector(_t.multiplyScalar(1 / Math.max(len, 1e-6)), 0.56);
         else if (len > 1.0) st.Cn.copy(st.P).addScaledVector(_t.multiplyScalar(1 / len), 1.0);
-        if (!it.bead && this.noteShape === 'cube') { // first contact on the cube: its support across the rod
-          const lead2 = Math.max(0, (cubeReach(st.d, _t.subVectors(st.Cn, st.P).normalize(), it.dir) + WEAPONS.staff.geom.radius) / Math.hypot(sp, v) - EARLY);
-          st.tc = it.t + lead2;
-          st.P.z += sp * (lead2 - lead);
-        }
+        if (!it.bead && this.noteShape === 'cube') st.tc = it.t + this._cubeLead(st, it, true);
         if (!it.bead) { lastDir[it.hand] = st.d.clone(); lastT[it.hand] = it.t; }
       }
       st.bead = it.bead;

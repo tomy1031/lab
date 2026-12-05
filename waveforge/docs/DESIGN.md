@@ -357,11 +357,12 @@ All views take `palette = { left, right, accent }` (hex numbers) and follow §2.
 ```js
 // notes.js — every Entity as a mesh, and its ending
 export class NoteViews {
-  constructor(opts: { palette, quality: 'high'|'low' })
+  constructor(opts: { palette, quality: 'high'|'low', noteShape?: 'cube'|'flat' })
   group: THREE.Group
   bind(session): void; unbind(): void
   update(dt: number, songTime: number): void   // follow entity.pos / timeToHit / life; animate effects
   setPalette(palette): void
+  setNoteShape(shape: 'cube'|'flat'): void     // settings.noteShape, live (main.js also sets session.noteShape)
   clear(): void                                // drop everything at once (quit, restart)
   dispose(): void
 }
