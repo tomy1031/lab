@@ -84,7 +84,7 @@ export function createBody(ctx, P) {
     rig.updateMatrixWorld();
     _hw.copy(input.head.localPos).applyMatrix4(rig.matrixWorld);
     const fx = _hw.x, fz = _hw.z;           // feet = under the head (includes physical head motion)
-    if (dt <= 0) { P.pos.x = fx; P.pos.z = fz; P.vel.set(0, 0, 0); return; }
+    if (dt <= 0 || ctx.game?.prologue?.active) { P.pos.x = fx; P.pos.z = fz; P.vel.set(0, 0, 0); return; }
     if (P.climbing || P.mantling || P.hookshotting) {
       // on a wall or zipping on Hookshot: no walking, no gravity; the feet hang under the head
       P.pos.set(fx, rig.position.y + B.viewDrop, fz);

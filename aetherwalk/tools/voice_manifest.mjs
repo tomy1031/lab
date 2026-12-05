@@ -10,7 +10,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Visually & tonally matched Gemini Live voice cast for all 17 characters
 const CAST = {
+  narrator: { voice: 'Schedar',       ja: '壮大なファンタジーRPGの語り部として、静かで温かく余韻のある落ち着いた声で語ってください。', en: 'Speak as the timeless, warm narrator of a classic Studio Ghibli-inspired RPG. Unhurried, evocative, heartfelt.' },
+  mina:   { voice: 'Aoede',         ja: '主人公の幼なじみ・ミナとして、澄んだ声で優しく芯を込めて自然に語ってください。', en: 'Speak as Mina, the hero\'s warm, brave childhood friend in a classic RPG. Natural, heartfelt, clear.' },
   aria:   { voice: 'Aoede',         ja: '主人公の幼なじみ・ミナとして、澄んだ声で優しく芯を込めて自然に語ってください。', en: 'Speak as Mina, the hero\'s warm, brave childhood friend and healer in a classic RPG. Natural, heartfelt, clear.' },
+  shadow: { voice: 'Orus',          ja: '影の王として、叫ばず氷のように冷たく低く響く絶対的な威圧感でゆっくり話してください。', en: 'Speak as the Shadow King: deep, resonant, chillingly calm and unhurried absolute authority—never shouting.' },
   leon:   { voice: 'Zubenelgenubi', ja: '冒険者ギルド長レオンとして、頼もしく温かみのある力強い男性の声で話してください。', en: 'Speak as Leon, the dependable and encouraging Master of the Adventurers\' Guild. Strong, warm male voice.' },
   marco:  { voice: 'Achird',        ja: '町の道具・武器屋マルコとして、明るく気さくな商人男性の声で親しみやすく話してください。', en: 'Speak as Marco, a cheerful and welcoming town item & gear shopkeeper. Friendly, lively male voice.' },
   towa:   { voice: 'Laomedeia',     ja: 'ミナの妹トワとして、明るく真っ直ぐな若い女性の声で自然に話してください。', en: 'Speak as Towa, Mina\'s warm and earnest younger sister. Bright, clear, encouraging young woman.' },
@@ -66,19 +69,28 @@ const hashOf = (voice, text, style) =>
 
 export async function buildWindwalkerManifest() {
   const { NPC_DEFS } = await import(path.join(ROOT, 'js/game/npcs.data.js'));
+  const { PROLOGUE_ACTS } = await import(path.join(ROOT, 'js/game/prologue.data.js'));
   const memSrc = fs.readFileSync(path.join(ROOT, 'js/game/memories.js'), 'utf8');
   const memMatch = memSrc.match(/export const MEMORIES = (\[[\s\S]*?\n\]);/);
   if (!memMatch) throw new Error('Could not parse MEMORIES array');
   const MEMORIES = Function(`"use strict"; return (${memMatch[1]});`)();
 
   const lines = [];
-  const pushLine = (lang, voiceId, who, displayText) => {
+  const pushLine = (lang, voiceId, who, displayText, customSpeech = null, customStyle = null) => {
     const c = CAST[who] || CAST.towa;
-    const style = lang === 'en' ? c.en : c.ja;
+    const style = customStyle || (lang === 'en' ? c.en : c.ja);
     const id = `ww/${lang}/${voiceId}`;
-    const text = SPEECH_OVERRIDES[id] || (lang === 'ja' ? polishJaSpeech(displayText) : displayText);
+    const text = customSpeech || SPEECH_OVERRIDES[id] || (lang === 'ja' ? polishJaSpeech(displayText) : displayText);
     lines.push({ id, who, voice: c.voice, text, displayText, style, hash: hashOf(c.voice, text, style) });
   };
+
+  // Dedicated 6-Space VR Opening Prologue voices (20 JA + 20 EN = 40 lines!)
+  for (const act of PROLOGUE_ACTS) {
+    for (const b of act.beats) {
+      pushLine('ja', b.id, b.speaker, b.ja, b.jaSpeech || polishJaSpeech(b.ja), b.voiceNoteJa || null);
+      pushLine('en', b.id, b.speaker, b.en, b.en, b.voiceNoteEn || null);
+    }
+  }
 
   for (const m of MEMORIES) {
     for (const b of m.beats) {
