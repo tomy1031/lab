@@ -29,15 +29,18 @@ const BAG_FILTERS = [
 ];
 
 const SETTING_ORDER = [
-  'lang', 'haptics', 'volMaster', 'volMusic', 'volSfx',
+  'lang', 'voiceOver', 'volVoice', 'voiceMagic', 'haptics', 'volMaster', 'volMusic', 'volSfx',
   'turnMode', 'snapAngle', 'smoothTurnSpeed', 'vignette', 'moveDirection', 'stepSensitivity',
   'strideScale', 'armAssist', 'armOnlyWalk', 'stickMove', 'seated', 'duckDepth',
   'combatFreq', 'parryWindow', 'talkGesture', 'jumpView', 'climbAssist', 'edgeGuard', 'knockback',
   'stickyGear', 'gripToggle', 'dominantHand', 'hudMode', 'quality', 'weightKg', 'runBeat',
 ];
-const STEP_OVERRIDE = { strideScale: 0.1, weightKg: 5, volMaster: 0.1, volSfx: 0.1, volMusic: 0.1, haptics: 0.1, smoothTurnSpeed: 30 };
+const STEP_OVERRIDE = { strideScale: 0.1, weightKg: 5, volMaster: 0.1, volVoice: 0.1, volSfx: 0.1, volMusic: 0.1, haptics: 0.1, smoothTurnSpeed: 30 };
 const FALLBACK_DEFS = {
   lang: { options: ['ja', 'en'], label: '言語 / Language', en: 'LANGUAGE', names: { ja: '日本語', en: 'English' } },
+  voiceOver: { label: 'キャラ音声ボイス', en: 'CHARACTER VOICES' },
+  volVoice: { min: 0, max: 1, label: 'ボイス音量', en: 'VOICE VOL' },
+  voiceMagic: { label: '音声魔法（マイク詠唱）', en: 'VOICE MAGIC (MIC)' },
   haptics: { min: 0, max: 1, label: 'コントローラー振動', en: 'HAPTICS' },
   turnMode: { options: ['snap', 'smooth'], label: '向きを変える', en: 'TURN' }, snapAngle: { options: [30, 45], label: 'スナップ角度', en: 'SNAP' },
   smoothTurnSpeed: { min: 30, max: 240, label: 'スムーズターン', en: 'SMOOTH' }, vignette: { options: [1, 0, 2], label: 'ビネット', en: 'VIGNETTE', names: { 0: 'なし', 1: '弱', 2: '強' } },
@@ -596,11 +599,14 @@ export function createWrist(ctx, S, ui) {
     const foundN = M ? M.foundCount() : 0;
 
     card(g, 16, 104, W - 32, 86, 6, 'rgba(15, 21, 32, 0.88)', C.line, true);
-    text(g, tr('物語 · ユラ島の冒険（さらわれたミナを救い出そう）', 'STORY · QUEST FOR YURA ISLAND (RESCUE MINA)'), 32, 130, { size: 13.5, weight: 700, color: C.gold, serif: true });
+    text(g, tr('物語 · ユラ島の冒険（さらわれたミナを救い出そう）', 'STORY · QUEST FOR YURA ISLAND (RESCUE MINA)'), 32, 128, { size: 13.5, weight: 700, color: C.gold, serif: true });
     const objTxt = (Q && Q.objective && Q.objective.text) ? Q.objective.text : tr('4つの結界塔を解放し、湖の城からミナを救い出そう', 'Unlock the 4 Barrier Towers and rescue Mina from Lake Castle');
-    text(g, `${tr('現在の目標', 'OBJECTIVE')}: ${objTxt}`, 32, 160, { size: 17.5, weight: 700, color: C.white, maxW: 520 });
-    text(g, `${tr('結界塔', 'TOWERS')}  ${rung} / 4`, W - 180, 140, { size: 17, weight: 700, color: C.goldBright });
-    text(g, `${tr('思い出', 'MEMORIES')}  ${foundN} / 6`, W - 180, 168, { size: 17, weight: 700, color: C.cyan });
+    text(g, `${tr('現在の目標', 'OBJECTIVE')}: ${objTxt}`, 32, 158, { size: 17, weight: 700, color: C.white, maxW: 410 });
+    text(g, `${tr('結界塔', 'TOWERS')} ${rung}/4 · ${tr('思い出', 'MEM')} ${foundN}/6`, 32, 180, { size: 13, weight: 700, color: C.cyan });
+    btn(W - 224, 120, 194, 52, tr('🎬 3Dプロローグ', '🎬 3D Prologue'), () => {
+      ui.closeMenu();
+      game?.prologue?.start?.({ idx: 0 });
+    }, { size: 15, sub: tr('3D空間で回想を見る', 'WATCH IN 3D'), r: 5, on: true, stroke: C.cyan, corners: true });
 
     text(g, tr('島に残る6つの思い出 — 青い光の柱に触れると、1年前の出来事をその場で振り返れます', 'Six memories across the island — touch glowing blue pillars to relive what happened a year ago'), 20, 214, { size: 13.5, color: C.dim });
 

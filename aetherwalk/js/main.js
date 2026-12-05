@@ -176,10 +176,12 @@ async function boot() {
     else if (ctx.pauseReason === 'hidden') ctx.setPaused(false, 'visible');
   });
 
-  // first user gesture → audio
+  // persistent user-gesture audio unlock (recovers cleanly across Safari, Chrome & Meta Quest WebXR)
   const resume = () => { try { ctx.audio?.resume?.(); } catch { /* ignore */ } };
-  window.addEventListener('pointerdown', resume, { once: true });
-  window.addEventListener('keydown', resume, { once: true });
+  window.addEventListener('pointerdown', resume, { passive: true });
+  window.addEventListener('click', resume, { passive: true });
+  window.addEventListener('keydown', resume, { passive: true });
+  window.addEventListener('touchend', resume, { passive: true });
 
   // PWA last, never fatal
   try {

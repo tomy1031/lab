@@ -300,12 +300,14 @@ export function createMagic(ctx, G) {
     return null;
   }
 
-  function startVoice() {
+  function startVoice(silent = false) {
     if (!SpeechRec) {
-      toast(ctx,
-        t(ctx, 'このブラウザは音声認識に未対応です', 'Voice Recognition is not supported in this browser'),
-        t(ctx, '1〜4キー または魔法アイコンから詠唱できます', 'Use keys 1–4 or tap the spell bar instead'),
-        'warn', 3000, 'voiceMagic');
+      if (!silent) {
+        toast(ctx,
+          t(ctx, 'このブラウザは音声認識に未対応です', 'Voice Recognition is not supported in this browser'),
+          t(ctx, '1〜4キー または魔法アイコンから詠唱できます', 'Use keys 1–4 or tap the spell bar instead'),
+          'warn', 3000, 'voiceMagic');
+      }
       return false;
     }
     voiceWanted = true;
@@ -351,10 +353,12 @@ export function createMagic(ctx, G) {
         else emit(ctx, 'magic:voice', { active: false });
       };
       rec.start();
-      toast(ctx,
-        t(ctx, '🎤 音声魔法 ON！「ヒール・ファイア・アイス・サンダー」と唱えよう', '🎤 Voice Magic ON! Say "Heal", "Fire", "Ice", or "Thunder"!'),
-        t(ctx, 'MキーまたはマイクボタンでOFFにできます', 'Press M or click the mic icon to turn off'),
-        'quest', 3200, 'voiceMagic');
+      if (!silent) {
+        toast(ctx,
+          t(ctx, '🎤 音声魔法 ON！「ヒール・ファイア・アイス・サンダー」と唱えよう', '🎤 Voice Magic ON! Say "Heal", "Fire", "Ice", or "Thunder"!'),
+          t(ctx, 'TキーまたはマイクボタンでOFFにできます', 'Press T or click the mic icon to turn off'),
+          'quest', 3200, 'voiceMagic');
+      }
       return true;
     } catch {
       voiceWanted = false;
@@ -376,20 +380,38 @@ export function createMagic(ctx, G) {
   function toggleVoice() {
     if (voiceWanted || voiceListening) {
       stopVoice();
+      ctx.settings?.set?.('voiceMagic', false);
       toast(ctx, t(ctx, '🎤 音声魔法 OFF', '🎤 Voice Magic OFF'), '', 'info', 1400, 'voiceMagic');
       return false;
     }
-    return startVoice();
+    ctx.settings?.set?.('voiceMagic', true);
+    return startVoice(false);
   }
 
-  // Sync recognition language if user toggles JA/EN while mic is active
+  // Sync recognition language & voiceMagic toggle from Settings
   ctx.events?.on?.('settings:change', (p) => {
     if (p && p.key === 'lang' && voiceWanted) {
-      const keep = true;
       stopVoice();
-      if (keep) setTimeout(() => startVoice(), 120);
+      setTimeout(() => startVoice(true), 120);
+    } else if (p && p.key === 'voiceMagic') {
+      if (p.value && !voiceWanted) startVoice(true);
+      else if (!p.value && voiceWanted) stopVoice();
     }
   });
+
+  // Auto-start Voice Magic silently on first play interaction when voiceMagic setting is ON (default)
+  let autoTried = false;
+  function tryAutoStartVoice() {
+    if (autoTried || voiceWanted || !SpeechRec || ctx.flags?.nosound || ctx.flags?.autoplay) return;
+    if (ctx.settings?.get?.('voiceMagic') === false) return;
+    if (document.body.classList.contains('landing')) return;
+    autoTried = true;
+    startVoice(true);
+  }
+  ctx.events?.on?.('xr:start', () => setTimeout(tryAutoStartVoice, 600));
+  try {
+    window.addEventListener('pointerdown', () => setTimeout(tryAutoStartVoice, 250), { passive: true });
+  } catch {}
 
   // PC hotkeys: 1=Heal, 2=Fire, 3=Ice, 4=Thunder, T=Toggle Browser Voice Magic (🎤)
   try {

@@ -199,7 +199,10 @@ export function createTalk(ctx, S, ui) {
       if (vrNow() || ev.repeat) return;
       const N = ctx.game && ctx.game.npcs;
       if (!N) return;
-      if (ev.code === 'KeyE') N.pressTalk();
+      if (ev.code === 'KeyE') {
+        if (!line && ctx.game?.interiors?.nearAction) return;
+        N.pressTalk();
+      }
       else if (ev.code === 'KeyY') N.answer(true);
       else if (ev.code === 'KeyN') N.answer(false);
     });
