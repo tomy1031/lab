@@ -100,7 +100,7 @@ fs.writeFileSync(path.join(out, '.nojekyll'), '');
 copy(path.join(siteSrc, 'index.html'), path.join(out, 'index.html'));
 copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
 
-// 01 ハマころ！ — the game is static files: page + ES modules (three.js comes from the CDN).
+// 01 ハマころ！ — the game is static files: page + ES modules (three.js and the font are self-hosted in js/vendor/).
 // Cache-proof publishing: the code goes into v/<build>/ (a new folder for every change, so browsers can
 // keep it forever and never run stale code), index.html points there, version.json names the build,
 // and sw.js (service worker) is filled in with the build and its file list for the installable PWA.
@@ -122,6 +122,8 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
     `<script>window.HAMAKORO_BUILD = '${build}';</script>\n` +
     // a page cached from before a deploy points at a folder that is gone: fetch the page afresh
     `<script type="module" src="v/${build}/js/main.js" onerror="location.replace(location.pathname + '?r=' + Date.now())"></script>`);
+  // self-hosted three.js and font (import map, @font-face): "./js/…" → the build folder, so they are precached too
+  html = html.replace(/(["'(])\.\/js\//g, `$1./v/${build}/js/`);
   fs.writeFileSync(path.join(dest, 'index.html'), html);
   fs.writeFileSync(path.join(dest, 'version.json'), JSON.stringify({ build }) + '\n');
   for (const f of ['manifest.webmanifest']) if (fs.existsSync(path.join(src, f))) copy(path.join(src, f), path.join(dest, f));
@@ -258,14 +260,23 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
-// 08 ことばタウン — WebXR Japanese conversation practice with Gemini Live. Static files: the page, ES modules,
-// lesson data and the pre-made voices (three.js comes from the CDN).
+// 08 ことばタウン — WebXR Japanese conversation practice with Gemini Live. Its own tools/bundle.mjs copies what
+// ships (page, ES modules incl. the vendored three.js, lesson data, the pre-made voices, icons) and fills sw.js
+// with the build id and the file list, so the town, scenes, scripts and voices work offline once opened
+// (the conversation itself needs Gemini Live). Older refs without tools/bundle.mjs are copied as plain files.
 {
   const dest = path.join(out, 'kotoba-town');
   try {
     const src = exportDir(refs.kotoba, 'kotoba-town');
-    fs.mkdirSync(dest, { recursive: true });
-    for (const f of ['index.html', 'js', 'data', 'audio']) if (fs.existsSync(path.join(src, f))) copy(path.join(src, f), path.join(dest, f));
+    if (fs.existsSync(path.join(src, 'tools', 'bundle.mjs'))) {
+      const { bundle } = await import(pathToFileURL(path.join(src, 'tools', 'bundle.mjs')).href);
+      const build = sh(`git -C "${root}" rev-parse "${refs.kotoba}:kotoba-town"`).slice(0, 12);
+      const r = bundle(src, dest, build);
+      console.log(`kotoba-town build ${r.build}: ${r.files} files, ${r.mb} MB`);
+    } else {
+      fs.mkdirSync(dest, { recursive: true });
+      for (const f of ['index.html', 'js', 'data', 'audio']) if (fs.existsSync(path.join(src, f))) copy(path.join(src, f), path.join(dest, f));
+    }
     const preview = path.join(src, 'docs', 'preview.jpg');
     if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'kotoba-town.jpg'));
   } catch (e) {
@@ -320,15 +331,18 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
-// 11 RALLY COURT — WebXR tennis. Static files: the page and ES modules (three.js comes from the CDN).
+// 11 RALLY COURT — WebXR tennis. Its own tools/bundle.mjs copies what ships (the page, manifest, icons, the ES
+// modules and the vendored three.js r186) and fills sw.js with the build id and the file list, so it works offline.
 {
   const dest = path.join(out, 'rally-court');
   try {
     const src = exportDir(refs.rally, 'rally-court');
-    fs.mkdirSync(dest, { recursive: true });
-    for (const f of ['index.html', 'js']) copy(path.join(src, f), path.join(dest, f));
+    const { bundle } = await import(pathToFileURL(path.join(src, 'tools', 'bundle.mjs')).href);
+    const build = sh(`git -C "${root}" rev-parse "${refs.rally}:rally-court"`).slice(0, 12);
+    const r = bundle(src, dest, build);
     const preview = path.join(src, 'docs', 'preview.jpg');
     if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'rally-court.jpg'));
+    console.log(`rally-court build ${r.build}: ${r.files} files`);
   } catch (e) {
     console.warn(`rally-court not found at ${refs.rally}; publishing a link page instead:`, e.message);
     fs.rmSync(dest, { recursive: true, force: true });
@@ -568,20 +582,19 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
-// 22 Project ZEN — a time-bending dojo sparring VR game (three.js + WebXR, no build step). The page, the ES
-// modules (three.js is vendored in js/vendor/) and the design document it links to are copied as they are.
+// 22 Project ZEN — a time-bending dojo sparring VR game (three.js + WebXR, no build step). Its own tools/bundle.mjs
+// copies what ships (the page, manifest, icons, the ES modules with the vendored three.js, and docs/DESIGN.md, which
+// the page links to) and fills sw.js with the build id and the file list, so it works with no network once opened.
 {
   const dest = path.join(out, 'project-zen');
   try {
     const src = exportDir(refs.projectzen, 'project-zen');
-    fs.mkdirSync(dest, { recursive: true });
-    for (const f of ['index.html', 'js']) copy(path.join(src, f), path.join(dest, f));
-    fs.mkdirSync(path.join(dest, 'docs'), { recursive: true });
-    copy(path.join(src, 'docs', 'DESIGN.md'), path.join(dest, 'docs', 'DESIGN.md'));
+    const { bundle } = await import(pathToFileURL(path.join(src, 'tools', 'bundle.mjs')).href);
+    const build = sh(`git -C "${root}" rev-parse "${refs.projectzen}:project-zen"`).slice(0, 12);
+    const r = bundle(src, dest, build);
     const preview = path.join(src, 'docs', 'preview.jpg');
     if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'project-zen.jpg'));
-    const build = sh(`git -C "${root}" rev-parse "${refs.projectzen}:project-zen"`).slice(0, 12);
-    console.log(`project-zen build ${build}`);
+    console.log(`project-zen build ${r.build}: ${r.files} files`);
   } catch (e) {
     console.warn(`project-zen not found at ${refs.projectzen}; publishing a link page instead:`, e.message);
     fs.rmSync(dest, { recursive: true, force: true });

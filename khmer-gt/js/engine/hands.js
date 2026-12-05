@@ -1,9 +1,10 @@
 // js/engine/hands.js — Webcam + MediaPipe HandLandmarker for controller-free driving AND menu pointer (pinch / dwell click)
 import { GestureInterpreter, LM, classifyHand, clamp } from './gesture-math.js';
 
-const MP_VER = '0.10.35';
-const MP_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+// MediaPipe Tasks Vision 0.10.35 (JS + wasm) and the hand_landmarker float16/1 model are vendored in js/vendor/mediapipe
+// (Apache-2.0, see mediapipe.LICENSE), so hand tracking works offline from the service worker's cache.
+const MP_URL = new URL('../vendor/mediapipe', import.meta.url).href;
+const MODEL = `${MP_URL}/hand_landmarker.task`;
 const CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
   [0, 5], [5, 6], [6, 7], [7, 8],
@@ -61,21 +62,7 @@ export class HandTracker {
 
       this.status = 'model';
       onStatus(this.status);
-      const vision = await import(/* @vite-ignore */ `${MP_URL}/vision_bundle.mjs`);
-      const fileset = await vision.FilesetResolver.forVisionTasks(`${MP_URL}/wasm`);
-      const opts = (delegate) => ({
-        baseOptions: { modelAssetPath: MODEL, delegate },
-        runningMode: 'VIDEO',
-        numHands: 2,
-        minHandDetectionConfidence: 0.52,
-        minHandPresenceConfidence: 0.48,
-        minTrackingConfidence: 0.48,
-      });
-      try {
-        this.landmarker = await vision.HandLandmarker.createFromOptions(fileset, opts('GPU'));
-      } catch {
-        this.landmarker = await vision.HandLandmarker.createFromOptions(fileset, opts('CPU'));
-      }
+      this.landmarker = await HandTracker.createLandmarker();
       this.status = 'ready';
       onStatus(this.status);
     } catch (e) {
@@ -85,6 +72,25 @@ export class HandTracker {
         : (e?.message || String(e));
       onStatus(this.status, this.error);
       this.stopStream();
+    }
+  }
+
+  /** Load MediaPipe + the hand model (GPU delegate, CPU fallback). Static so tests can load it without a camera. */
+  static async createLandmarker() {
+    const vision = await import(/* @vite-ignore */ `${MP_URL}/vision_bundle.mjs`);
+    const fileset = await vision.FilesetResolver.forVisionTasks(`${MP_URL}/wasm`);
+    const opts = (delegate) => ({
+      baseOptions: { modelAssetPath: MODEL, delegate },
+      runningMode: 'VIDEO',
+      numHands: 2,
+      minHandDetectionConfidence: 0.52,
+      minHandPresenceConfidence: 0.48,
+      minTrackingConfidence: 0.48,
+    });
+    try {
+      return await vision.HandLandmarker.createFromOptions(fileset, opts('GPU'));
+    } catch {
+      return await vision.HandLandmarker.createFromOptions(fileset, opts('CPU'));
     }
   }
 

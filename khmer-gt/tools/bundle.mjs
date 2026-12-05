@@ -48,7 +48,8 @@ export function bundle(src, dest, build = contentHash(src)) {
   fs.writeFileSync(path.join(dest, 'index.html'), html);
   fs.writeFileSync(path.join(dest, 'version.json'), JSON.stringify({ build }) + '\n');
 
-  const files = walk(dest).filter((f) => f !== 'version.json' && !f.endsWith('.LICENSE'));
+  // the no-SIMD MediaPipe wasm is only fetched (and then cached) by browsers without WebAssembly SIMD
+  const files = walk(dest).filter((f) => f !== 'version.json' && !f.endsWith('.LICENSE') && !f.includes('_nosimd_'));
   const precache = ['./', ...files];
   const sw = fs.readFileSync(path.join(src, 'sw.js'), 'utf8')
     .replace("'__BUILD__'", `'${build}'`)

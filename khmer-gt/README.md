@@ -27,3 +27,13 @@
 npm run test   # ハンドジェスチャー解析ユニットテスト
 npm run serve  # http://127.0.0.1:4173/ で起動
 ```
+
+## オフライン
+一度オンラインで開くと、ネットワークなしで起動・プレイできます（Service Worker が全ファイルをキャッシュ）。
+実行時に外部ホスト（CDN / Google Fonts）は使いません。同梱ライブラリ（バージョン固定・ライセンス同梱）:
+- three.js 0.186.1 — `js/vendor/three/`（MIT, `three.LICENSE`）
+- MediaPipe Tasks Vision 0.10.35（JS + wasm）と手検出モデル hand_landmarker（float16/1）— `js/vendor/mediapipe/`（Apache-2.0, `mediapipe.LICENSE`）
+- Orbitron フォント 600/800/900（latin）— `css/fonts/`（SIL OFL 1.1, `orbitron.LICENSE`）。日本語は端末の日本語ゴシック体を使います。
+```bash
+npm install && npm run test:offline   # バンドル → 配信 → レース → オフライン再読込でレース＋手検出モデル読込を確認
+```

@@ -1,3 +1,8 @@
+/* Orbitron (SIL OFL 1.1, css/fonts/orbitron.LICENSE) is shipped with the game; Japanese text uses the system
+   Japanese sans-serif (Noto Sans JP when installed), so no font is downloaded from a third-party host. */
+@font-face { font-family: 'Orbitron'; font-style: normal; font-display: swap; font-weight: 600; src: url(fonts/orbitron-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-display: swap; font-weight: 800; src: url(fonts/orbitron-latin-800-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-display: swap; font-weight: 900; src: url(fonts/orbitron-latin-900-normal.woff2) format('woff2'); }
 /* css/style.css — Gran Turismo inspired luxury motorsport UI with dynamic Ura-Angkor Cyberpunk theme shift */
 :root {
   --bg-deep: #0b0e14;
@@ -12,7 +17,7 @@
   --cyan: #00e5ff;
   --green: #2ee678;
   --font-display: 'Orbitron', 'Rajdhani', sans-serif;
-  --font-body: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', Meiryo, -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 body.theme-cyber {

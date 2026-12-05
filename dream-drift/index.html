@@ -7,9 +7,8 @@
 <meta name="description" content="幻想的な 4 コースを 8 台で 走る カートレース。ゲームパッド・キーボード・タッチ、または カメラの ハンドジェスチャーで あそべる（three.js / MediaPipe）">
 <meta name="theme-color" content="#2a1b5e">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-192.png">
 <script>
   // window.DD exists before any module runs, so even an import failure is reported
   window.DD = window.DD || { ready: false, errors: [], debug: {} };
@@ -19,12 +18,16 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+    "three": "./js/vendor/three/build/three.module.js",
+    "three/addons/": "./js/vendor/three/examples/jsm/"
   }
 }
 </script>
 <style>
+  /* M PLUS Rounded 1c (SIL OFL 1.1), the same Google Fonts files, subset to the characters the game uses — see js/vendor/README.md */
+  @font-face { font-family: "M PLUS Rounded 1c"; font-style: normal; font-weight: 500; font-display: swap; src: url(js/vendor/fonts/m-plus-rounded-1c-500.woff2) format("woff2"); }
+  @font-face { font-family: "M PLUS Rounded 1c"; font-style: normal; font-weight: 800; font-display: swap; src: url(js/vendor/fonts/m-plus-rounded-1c-800.woff2) format("woff2"); }
+  @font-face { font-family: "M PLUS Rounded 1c"; font-style: normal; font-weight: 900; font-display: swap; src: url(js/vendor/fonts/m-plus-rounded-1c-900.woff2) format("woff2"); }
   :root {
     --ink: #ffffff; --deep: #2a1b5e; --deep2: #160d38; --panel: rgba(30, 20, 72, 0.78); --line: rgba(255, 255, 255, 0.22);
     --yellow: #ffd93b; --orange: #ff8a1f; --pink: #ff4fa8; --cyan: #4fe3ff; --green: #5ee26a; --violet: #8a5cff;

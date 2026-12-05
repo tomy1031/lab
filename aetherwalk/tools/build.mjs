@@ -8,9 +8,9 @@
 //   v/<build>/js, fonts     code and fonts in a folder named after their content hash, so browsers and
 //                           the service worker can keep them forever and never run stale code
 //   img/, manifest.webmanifest   icons and the PWA manifest
-//   sw.js                   the service worker, filled in with the build id and every file to store
-//                           (plus three.js and the addons the game imports, from the CDN), so one online
-//                           visit makes the app work offline
+//   sw.js                   the service worker, filled in with the build id and every file to store, so one
+//                           online visit makes the app work offline. Nothing comes from another host: three.js
+//                           r186.1, its add-ons and the hand models are self-hosted in js/vendor/
 //   version.json            { build } — a running page checks it to offer updates
 // Missing folders or files are skipped with a warning, so the script also runs on a half-built game.
 import crypto from 'node:crypto';
@@ -73,45 +73,25 @@ if (mainTag.test(html)) {
 } else if (html) warn('index.html: <script type="module" src="js/main.js"> not found');
 // local stylesheets under fonts/ move into the build folder too
 html = html.replace(/href="fonts\//g, `href="v/${build}/fonts/`);
+// the import map's self-hosted three.js ("./js/vendor/…") → this build's folder
+html = html.replace(/(["'(])\.\/js\//g, `$1./v/${build}/js/`);
 fs.writeFileSync(path.join(out, 'index.html'), html);
 fs.writeFileSync(path.join(out, 'version.json'), JSON.stringify({ build }) + '\n');
 
-// three.js: the import map gives "three" (the module) and "three/addons/" (example modules).
-// three.module.js imports ./three.core.js, so that file is stored too.
-const cdn = [];
-const mapMatch = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
-if (mapMatch) {
-  const imports = JSON.parse(mapMatch[1]).imports || {};
-  const three = imports.three;
-  const addonsBase = imports['three/addons/'];
-  if (three) {
-    cdn.push(three);
-    cdn.push(three.replace(/three\.module\.js$/, 'three.core.js'));
-  } else warn('import map has no "three" entry');
-  // every three/addons/... module the game imports, found by scanning js/
-  if (addonsBase) {
-    const found = new Set();
-    const re = /(?:from|import)\s*\(?\s*['"]three\/addons\/([^'"]+)['"]/g;
-    for (const f of list(path.join(src, 'js'))) {
-      if (!f.endsWith('.js')) continue;
-      const code = fs.readFileSync(f, 'utf8');
-      for (const m of code.matchAll(re)) found.add(m[1]);
-    }
-    for (const name of [...found].sort()) cdn.push(addonsBase + name);
-    if (!found.size) warn('no three/addons imports found in js/');
-  }
-  // other CDN assets the game fetches at run time (e.g. the hand model): full https://cdn.jsdelivr.net/… literals in js/
-  const assets = new Set();
+// run-time files must not come from another host (offline play, no CDN): warn about any that slipped in
+{
+  const mapMatch = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
+  const third = new Set(Object.values(mapMatch ? JSON.parse(mapMatch[1]).imports || {} : {}).filter((u) => /^https?:/.test(u)));
   for (const f of list(path.join(src, 'js'))) {
-    if (!f.endsWith('.js')) continue;
-    for (const m of fs.readFileSync(f, 'utf8').matchAll(/['"](https:\/\/cdn\.jsdelivr\.net\/npm\/[^'"\s]+\.(?:glb|gltf|bin|ktx2))['"]/g)) assets.add(m[1]);
+    if (!f.endsWith('.js') || f.includes(`${path.sep}vendor${path.sep}`)) continue;
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/['"](https:\/\/[^'"\s]+\.(?:m?js|glb|gltf|bin|ktx2|png|jpg|webp|mp3|ogg|woff2?))['"]/g)) third.add(m[1]);
   }
-  for (const u of [...assets].sort()) cdn.push(u);
-} else warn('no import map in index.html; three.js is not stored offline');
+  for (const u of third) warn(`third-party run-time URL (not stored offline): ${u} — self-host it under js/vendor/`);
+}
 
-// everything in the output folder is stored, except the three files that are never cached, and fonts' .txt licences
+// everything in the output folder is stored, except the three files that are never cached, and .txt / LICENSE files
 const precache = ['./', ...list(out).map((f) => rel(out, f))
-  .filter((f) => !['index.html', 'version.json', 'sw.js'].includes(f) && !f.endsWith('.txt')), ...cdn];
+  .filter((f) => !['index.html', 'version.json', 'sw.js'].includes(f) && !f.endsWith('.txt') && !/(^|\/)LICENSE(\.md)?$/.test(f))];
 const swTemplate = exists(path.join(src, 'sw.js')) ? fs.readFileSync(path.join(src, 'sw.js'), 'utf8') : null;
 if (!swTemplate) warn('sw.js template missing');
 const sw = (swTemplate || '')

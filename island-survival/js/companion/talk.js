@@ -100,6 +100,11 @@ export class CompanionTalk {
   async connect() {
     this.state = 'connecting';
     this.o.onStatus?.('connecting');
+    if (navigator.onLine === false) { // the voice talk is the one online-only part of the game: say so instead of a bare error
+      this.state = 'error';
+      this.o.onStatus?.('error', 'オフラインです。声の 会話は ネットに つながった ときだけ 使えます。ほかは そのまま 遊べます');
+      return false;
+    }
     const res = await connectLive({ apiKey: this.o.apiKey, setup: () => this.setup(), handlers: this.handlers() });
     if (!res.ok) {
       this.state = 'error';

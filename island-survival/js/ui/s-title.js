@@ -37,7 +37,7 @@ export function credits(ctx) {
         h('p', null, 'VRM1_Constraint_Twist_Sample (c) 2022 pixiv Inc.'), h('p', { class: 'muted small' }, 'VRM Public License 1.0'),
         h('h3', null, '使っている もの'),
         h('p', null, 'three.js ／ @pixiv/three-vrm ／ MediaPipe ／ Gemini Live API'),
-        h('p', null, 'フォント：Zen Maru Gothic'),
+        h('p', null, 'フォント：Zen Maru Gothic（端末に あれば）／ 端末の 丸ゴシック体'),
         h('p', { class: 'muted small' }, '音は すべて Web Audio で その場で つくっています。'))));
   return { el };
 }

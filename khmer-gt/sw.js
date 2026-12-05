@@ -1,21 +1,25 @@
 // sw.js — Service Worker for KHMER GT (PWA installable + offline play on PC, mobile & Meta Quest 3S)
 // In published builds, tools/bundle.mjs injects the content-hash build id and precache asset list below.
-// Also caches CDN runtime assets (Three.js ESM & fonts) after first open so the game launches offline.
+// Everything the game needs is served from its own origin (three.js, MediaPipe hand tracking + model, Orbitron font are
+// vendored under js/vendor and css/fonts), so after one online visit the game starts and plays with no network.
+// - install : the app shell is cached atomically; the large files (MediaPipe wasm, hand model) are cached one by one,
+//             so one that fails to download does not fail the install (it is cached when first used instead).
 const BUILD = '__BUILD__';
 const PRECACHE = __PRECACHE__;
 const CACHE = `khmergt-${BUILD}`;
-const RUNTIME_CACHE = 'khmergt-cdn-v1';
-const CACHEABLE_CDN_HOSTS = new Set([
-  'cdn.jsdelivr.net',
-  'fonts.googleapis.com',
-  'fonts.gstatic.com',
-]);
+const isLarge = (u) => /\.(wasm|task)$/.test(u);
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     const list = Array.isArray(PRECACHE) ? PRECACHE : ['./', 'index.html', 'manifest.webmanifest'];
-    await cache.addAll(list.map((u) => new Request(u, { cache: 'reload' })));
+    await cache.addAll(list.filter((u) => !isLarge(u)).map((u) => new Request(u, { cache: 'reload' })));
+    for (const u of list.filter(isLarge)) {
+      try {
+        const res = await fetch(new Request(u, { cache: 'reload' }));
+        if (res.ok) await cache.put(u, res);
+      } catch { /* fetched (and cached) on first use instead */ }
+    }
     if (!self.registration.active) await self.skipWaiting();
   })());
 });
@@ -23,7 +27,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) {
-      if (k.startsWith('khmergt-') && k !== CACHE && k !== RUNTIME_CACHE) {
+      if (k.startsWith('khmergt-') && k !== CACHE) { // incl. the old khmergt-cdn-v1 runtime cache
         await caches.delete(k);
       }
     }
@@ -55,20 +59,6 @@ self.addEventListener('fetch', (e) => {
       } catch {
         return (req.mode === 'navigate' && (await cache.match('./'))) || Response.error();
       }
-    })());
-    return;
-  }
-
-  // Known CDN dependencies (Three.js, Google Fonts): Cache-first with background refresh
-  if (CACHEABLE_CDN_HOSTS.has(url.hostname)) {
-    e.respondWith((async () => {
-      const cache = await caches.open(RUNTIME_CACHE);
-      const hit = await cache.match(req);
-      const netFetch = fetch(req).then((res) => {
-        if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
-        return res;
-      }).catch(() => null);
-      return hit || (await netFetch) || Response.error();
     })());
   }
 });

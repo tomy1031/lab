@@ -9,10 +9,10 @@
 import * as THREE from 'three';
 import { HAND_JOINTS } from '../core/config.js';
 
-// full literals: tools/build.mjs precaches CDN .glb URLs it finds in js/ (offline play)
 export const HAND_URLS = {
-  left: 'https://cdn.jsdelivr.net/npm/@webxr-input-profiles/assets@1.0.20/dist/profiles/generic-hand/left.glb',
-  right: 'https://cdn.jsdelivr.net/npm/@webxr-input-profiles/assets@1.0.20/dist/profiles/generic-hand/right.glb',
+  // self-hosted copies of @webxr-input-profiles/assets 1.0.20 (MIT), so they are precached for offline play
+  left: new URL('../vendor/webxr-input-profiles/generic-hand/left.glb', import.meta.url).href,
+  right: new URL('../vendor/webxr-input-profiles/generic-hand/right.glb', import.meta.url).href,
 };
 export { HAND_JOINTS };
 // chains: [bone indices from base to tip], flex = which of them bend

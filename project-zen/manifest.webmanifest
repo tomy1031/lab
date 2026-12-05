@@ -1,0 +1,17 @@
+{
+  "name": "Project ZEN 暁の間 — 時間を 肌で 聴く VR 組手",
+  "short_name": "Project ZEN",
+  "description": "止まれば 世界が ほぼ 止まり、動いた ぶんだけ 時が 進む VR 組手（Meta Quest・PC、オフライン対応）",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#0e1420",
+  "theme_color": "#0e1420",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

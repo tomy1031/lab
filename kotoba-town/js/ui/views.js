@@ -501,7 +501,7 @@ export class Board {
       const about = v.topic.situationEn || (v.topic.ideasEn || []).join(' · ');
       if (about) text(g, about, rx, 744, rw, 21, { color: '#6c7d8a', maxLines: 5, weight: 500 });
       // start
-      text(g, v.live ? v.summary : '🎙️ フリートークは Gemini Live が ひつようです — add your Gemini API key in せってい (Settings).', 80, H - 232, W - 160, 26, { color: v.live ? THEME.leafDark : THEME.red, weight: 800, maxLines: 2 });
+      text(g, v.live ? v.summary : v.offline ? '📴 オフラインのため会話はできません。お手本の音声と台本の練習はできます（みんなの日本語編・ITビジネス編のれんしゅう）' : '🎙️ フリートークは Gemini Live が ひつようです — add your Gemini API key in せってい (Settings).', 80, H - 232, W - 160, 26, { color: v.live ? THEME.leafDark : THEME.red, weight: 800, maxLines: 2 });
       p.button('random', 80, H - 150, 460, 92, '🎲 おまかせ · Surprise me', on.random, { color: THEME.sun, fg: THEME.ink, size: 32 });
       p.button('start', W - 80 - 620, H - 150, 620, 92, 'はなす！ · Start talking', on.start, { color: '#f7a35c', size: 36, disabled: !v.live });
     });
@@ -608,7 +608,7 @@ export class Board {
   }
 
   /** Briefing with the two ways to play: れんしゅう (with examples and hints) and ほんばん (no help, needs the key). */
-  briefing({ lesson, variant, cast, live, onPractice, onReal, onBack, note }) {
+  briefing({ lesson, variant, cast, live, offline = false, onPractice, onReal, onBack, note }) {
     // Everything is shown in full: the panel grows taller for long briefs (interviews) instead of cutting
     // text; type only shrinks a little before that.
     const W0 = 1800; const g0 = this.panel.g;
@@ -646,7 +646,7 @@ export class Board {
       g.fillStyle = '#eef6f1'; rr(g, bx, by, bw, 168, 30); g.fill();
       text(g, '📗 れんしゅう · Practice — answer examples are shown from the start, hints help you. Read one aloud or say your own answer.', bx + 26, by + 22, bw - 52, 25, { color: THEME.leafDark, maxLines: 4 });
       g.fillStyle = live ? '#fff1e3' : '#f2eee6'; rr(g, bx + bw + 30, by, bw, 168, 30); g.fill();
-      text(g, live ? '🎯 ほんばん · Real — no examples, no hints. Just listen and answer, like at work or in town. Judged by Gemini Live.' : '🎯 ほんばん · Real needs a Gemini API key (せってい · Settings). Without it, practise first.', bx + bw + 56, by + 22, bw - 52, 25, { color: live ? '#a3622a' : THEME.soft, maxLines: 4 });
+      text(g, live ? '🎯 ほんばん · Real — no examples, no hints. Just listen and answer, like at work or in town. Judged by Gemini Live.' : offline ? '🎯 ほんばん · オフラインのため できません（Gemini Live が ひつよう）。れんしゅうで お手本の音声と台本を どうぞ。' : '🎯 ほんばん · Real needs a Gemini API key (せってい · Settings). Without it, practise first.', bx + bw + 56, by + 22, bw - 52, 25, { color: live ? '#a3622a' : THEME.soft, maxLines: 4 });
       if (note) text(g, note, 80, by - 44, W - 160, 24, { color: THEME.red, maxLines: 1 });
       p.button('back', 80, H - 140, 260, 84, '← もどる', onBack, { color: '#e8dccb', fg: THEME.ink });
       p.button('practice', 380, H - 140, 600, 90, 'れんしゅう · Practice', onPractice, { color: THEME.leaf, size: 38 });

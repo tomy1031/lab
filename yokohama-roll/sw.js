@@ -11,7 +11,8 @@
 const BUILD = '__BUILD__';
 const PRECACHE = __PRECACHE__;
 const CACHE = `hamakoro-${BUILD}`;
-const RUNTIME = 'hamakoro-runtime'; // three.js and fonts from their CDNs (versioned URLs)
+// three.js and the font are self-hosted in v/<BUILD>/js/vendor/, so PRECACHE is everything the game needs:
+// it plays offline right after the first visit, and nothing is fetched from another host.
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)));
@@ -19,7 +20,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    const keep = new Set([CACHE, RUNTIME]);
+    const keep = new Set([CACHE]); // also drops the old hamakoro-runtime (CDN) cache
     for (const k of await caches.keys()) if (k.startsWith('hamakoro-') && !keep.has(k)) await caches.delete(k);
     await self.clients.claim();
   })());
@@ -57,8 +58,6 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(networkFirst(req));
   } else if (url.origin === location.origin && url.pathname.includes('/v/')) {
     e.respondWith(cacheFirst(req, CACHE));
-  } else if (/^(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(url.hostname)) {
-    e.respondWith(cacheFirst(req, RUNTIME));
   } else if (url.origin === location.origin) {
     // icons, sprites, manifest: serve what we have, refresh it in the background
     e.respondWith((async () => {
