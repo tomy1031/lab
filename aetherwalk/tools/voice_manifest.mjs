@@ -52,7 +52,14 @@ function polishJaSpeech(s) {
     .replace(/鍛え/g, 'きたえ');
 }
 
-const SPEECH_OVERRIDES = {};
+// Targeted pronunciation fixes verified by listening to clips individually
+const SPEECH_OVERRIDES = {
+  'ww/ja/v4_marco_first_0':  'いらっしゃい！ みどりのまちの道具・武器屋マルコだよ。元気になって本当によかった！',
+  'ww/ja/v4_gando_shield_0': 'いい盾を持ってるな。そこの木人で、盾のはじき返し（パリィ）を練習していくか？',
+  'ww/ja/v4_kuro_first_0':   '久しぶりだな！ みどりのまちのえいへい隊長クロだ。町の中は俺たちが守っているから、魔物は一切入ってこないぞ。',
+  'ww/ja/v4_yukime_first_0': 'シロユキのとりでまちまでよく登ってこられましたね。北の砦の司令官ユキメです。',
+  'ww/ja/v4_ruka_first_0':   'アカネの宿場町へようこそ！ 大市場のしょうにんがしらルカだ。ここまで来られたとは頼もしいな！',
+};
 
 const hashOf = (voice, text, style) =>
   crypto.createHash('sha1').update(`${voice}\0${text}\0${style}`).digest('hex').slice(0, 10);
