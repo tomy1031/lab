@@ -21,7 +21,7 @@ export const NOTE_KINDS = Object.freeze(['slash', 'smash', 'punch', 'shot', 'gua
 export const WEAPONS = Object.freeze({
   blade: {
     id: 'blade', kind: 'slash', twoHanded: false, name: '光刃', en: 'PHOTON BLADE',
-    how: '刃晶のとがった向きへ斬りぬける。丸い刃晶はどの向きでも',
+    how: '刃晶の白い矢じりの向きへ斬りぬける。白い丸はどの向きでも',
     // the blade runs along grip −Z (tilted by settings.bladeTiltDeg about grip +X): from `start` to `start + length`
     geom: { start: 0.14, length: 1.05, radius: 0.025 },
   },
@@ -33,7 +33,7 @@ export const WEAPONS = Object.freeze({
   },
   gauntlet: {
     id: 'gauntlet', kind: 'punch', twoHanded: false, name: '拳甲', en: 'GAUNTLET',
-    how: '衝球を打ちぬく。◎はまっすぐ、横の矢印はフック、上の矢印はアッパー',
+    how: '衝球を打ちぬく。◎はまっすぐ、→ ← はフック、↑ はアッパー',
     // a sphere around the fist
     geom: { center: [0, -0.03, -0.02], radius: 0.12 },
   },
