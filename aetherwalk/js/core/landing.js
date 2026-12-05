@@ -133,6 +133,11 @@ export function setupLanding(ctx) {
       ctx.input.enabled = true;
       ctx.player?.setEnabled?.(true);
       ctx.player?.desktop?.enable?.(false);
+      // For a fresh VR adventure, begin right inside the 3D/VR voiced conversation prologue (B skips anytime!)
+      const fl = ctx.game?.quest?.flags;
+      if (ctx.game?.prologue && !ctx.game.loaded && !(fl && fl.prologueSeen)) {
+        setTimeout(() => { ctx.game.prologue.start({ idx: 0 }); }, 350);
+      }
     } catch (e) {
       ctx.report(`enter VR: ${errMsg(e)}`);
       if (vrNote) vrNote.textContent = 'VR を開始できませんでした: ' + (e && e.message);

@@ -547,31 +547,30 @@
   </div>
 </main>
 
-<!-- ── Full-Screen Live 3D Opening Prologue Cinema HUD (plays audio/prologue.mp3 over live 3D island) ── -->
+<!-- ── Full-Screen Live 3D / VR Conversation Opening Prologue HUD (WebAudio prologue.mp3 + Gemini Live Voices) ── -->
 <div id="aw-prologue" role="dialog" aria-modal="true" aria-labelledby="aw-pro-title">
-  <audio id="aw-pro-audio" src="audio/prologue.mp3" preload="metadata" loop></audio>
   <div class="aw-pro-topbar">
-    <span class="aw-pro-badge" id="aw-pro-badge">3D PROLOGUE · SCENE 1 / 4</span>
+    <span class="aw-pro-badge" id="aw-pro-badge">3D PROLOGUE · CHAPTER 1 / 4</span>
     <div class="aw-pro-ctrls">
-      <button type="button" class="aw-pro-iconbtn" id="aw-pro-mute">♪ プロローグ音楽 ON</button>
-      <button type="button" class="aw-pro-iconbtn" id="aw-pro-close">✕ 閉じる</button>
+      <button type="button" class="aw-pro-iconbtn" id="aw-pro-auto">▶ 自動進行 ON</button>
+      <button type="button" class="aw-pro-iconbtn" id="aw-pro-mute">♪ BGM ON</button>
+      <button type="button" class="aw-pro-iconbtn" id="aw-pro-close">✕ スキップ</button>
     </div>
   </div>
   <div class="aw-pro-botbar">
-    <div class="aw-pro-inner">
+    <div class="aw-pro-inner" id="aw-pro-card">
       <div class="aw-pro-head">
         <h2 class="aw-pro-title" id="aw-pro-title"></h2>
         <div class="aw-pro-era" id="aw-pro-era"></div>
       </div>
-      <p class="aw-pro-text" id="aw-pro-text"></p>
-      <blockquote class="aw-pro-quote">
+      <blockquote class="aw-pro-quote" id="aw-pro-quotebox">
         <b id="aw-pro-speaker"></b><span id="aw-pro-quote"></span>
       </blockquote>
       <div class="aw-pro-foot">
         <div class="aw-pro-dots" id="aw-pro-dots"></div>
         <div class="aw-pro-nav">
-          <button type="button" class="aw-pro-btn" id="aw-pro-prev">← 戻る</button>
-          <button type="button" class="aw-pro-btn primary" id="aw-pro-next">次へ →</button>
+          <button type="button" class="aw-pro-btn" id="aw-pro-prev">← 前のセリフ</button>
+          <button type="button" class="aw-pro-btn primary" id="aw-pro-next">次のセリフへ →</button>
           <button type="button" class="aw-pro-btn primary" id="aw-pro-play" hidden>⚔ この丘から冒険をはじめる</button>
         </div>
       </div>
@@ -593,7 +592,7 @@
     }
   });
 
-  // Bilingual JA/EN toggle synced with localStorage, in-game settings & live 3D Prologue HUD
+  // Bilingual JA/EN toggle synced with localStorage, in-game settings & live 3D/VR Conversation Prologue HUD
   (function initLandingLangAnd3DPrologue() {
     const btn = document.getElementById('aw-lang-top');
     const storyLink = document.getElementById('aw-story-link');
@@ -607,11 +606,11 @@
     let cur = readLang();
 
     const proBtn = document.getElementById('aw-prologue-btn');
-    const proAudio = document.getElementById('aw-pro-audio');
     const proBadge = document.getElementById('aw-pro-badge');
+    const proCard = document.getElementById('aw-pro-card');
     const proEra = document.getElementById('aw-pro-era');
     const proTitle = document.getElementById('aw-pro-title');
-    const proText = document.getElementById('aw-pro-text');
+    const proQuoteBox = document.getElementById('aw-pro-quotebox');
     const proSpeaker = document.getElementById('aw-pro-speaker');
     const proQuote = document.getElementById('aw-pro-quote');
     const proDots = document.getElementById('aw-pro-dots');
@@ -620,28 +619,42 @@
     const proPlay = document.getElementById('aw-pro-play');
     const proClose = document.getElementById('aw-pro-close');
     const proMute = document.getElementById('aw-pro-mute');
+    const proAuto = document.getElementById('aw-pro-auto');
 
     const P = () => window.AW?.ctx?.game?.prologue || null;
 
     function syncHud(ev) {
       const L = cur === 'en' ? 'en' : 'ja';
       const idx = ev.idx || 0, total = ev.total || 4;
-      proBadge.textContent = `3D PROLOGUE · SCENE ${idx + 1} / ${total}`;
+      const bIdx = ev.beatIdx || 0, bTot = ev.beatTotal || 1;
+      const isLast = !!ev.isLast;
+      proBadge.textContent = L === 'en'
+        ? `3D PROLOGUE · CH ${idx + 1}/${total} · LINE ${bIdx + 1}/${bTot}`
+        : `3Dプロローグ · 第${idx + 1}/${total}章 · 会話 ${bIdx + 1}/${bTot}`;
       proEra.textContent = ev.era || '';
       proTitle.textContent = ev.title || '';
-      proText.textContent = ev.text || '';
       proSpeaker.textContent = ev.speaker || '';
       proQuote.textContent = ev.quote || '';
-      proPrev.disabled = idx === 0;
-      proPrev.textContent = L === 'en' ? '← Back' : '← 戻る';
-      proNext.hidden = idx >= total - 1;
-      proNext.textContent = L === 'en' ? 'Next →' : '次へ →';
-      proPlay.hidden = idx < total - 1;
+      if (ev.speakerColor) {
+        proSpeaker.style.color = ev.speakerColor;
+        proQuoteBox.style.borderLeftColor = ev.speakerColor;
+        proCard.style.borderLeftColor = ev.speakerColor;
+      }
+      proPrev.disabled = idx === 0 && bIdx === 0;
+      proPrev.textContent = L === 'en' ? '← Prev Line' : '← 前のセリフ';
+      proNext.hidden = isLast;
+      proNext.textContent = L === 'en' ? 'Next Line →' : '次のセリフへ →';
+      proPlay.hidden = !isLast;
       proPlay.textContent = L === 'en' ? '⚔ Wake Up & Start Adventure' : '⚔ この丘から冒険をはじめる';
-      proClose.textContent = L === 'en' ? '✕ Close' : '✕ 閉じる';
-      proMute.textContent = ev.muted ? (L === 'en' ? '🔇 BGM OFF' : '🔇 音楽 OFF') : (L === 'en' ? '♪ BGM ON' : '♪ プロローグ音楽 ON');
+      proClose.textContent = L === 'en' ? '✕ Skip' : '✕ スキップ';
+      proMute.textContent = ev.muted ? (L === 'en' ? '🔇 BGM OFF' : '🔇 BGM OFF') : (L === 'en' ? '♪ BGM ON' : '♪ BGM ON');
+      if (proAuto) {
+        proAuto.textContent = ev.autoPlay
+          ? (L === 'en' ? '▶ Auto: ON' : '▶ 自動進行 ON')
+          : (L === 'en' ? '⏸ Auto: OFF' : '⏸ 自動進行 OFF');
+      }
       proDots.innerHTML = Array.from({ length: total }, (_, i) =>
-        `<button type="button" class="aw-pro-dot${i === idx ? ' on' : ''}" data-i="${i}" aria-label="Scene ${i + 1}"></button>`
+        `<button type="button" class="aw-pro-dot${i === idx ? ' on' : ''}" data-i="${i}" aria-label="Chapter ${i + 1}"></button>`
       ).join('');
     }
 
@@ -657,11 +670,11 @@
 
     function open3DPrologue() {
       bindEngineEvents();
+      try { window.AW?.ctx?.audio?.resume?.(); } catch {}
       const pro = P();
       if (pro) {
         pro.start({ idx: 0 });
       } else {
-        // World still loading — retry right when ready
         const waitReady = setInterval(() => {
           bindEngineEvents();
           const pr = P();
@@ -676,6 +689,8 @@
     if (proNext) proNext.addEventListener('click', () => P()?.next());
     if (proPlay) proPlay.addEventListener('click', () => P()?.stop({ startGame: true }));
     if (proMute) proMute.addEventListener('click', () => P()?.toggleMute());
+    if (proAuto) proAuto.addEventListener('click', () => P()?.toggleAuto());
+    if (proQuoteBox) proQuoteBox.addEventListener('click', () => P()?.next());
     if (proDots) proDots.addEventListener('click', (e) => {
       const d = e.target.closest('.aw-pro-dot');
       if (d) P()?.goTo(Number(d.dataset.i) || 0);
@@ -684,10 +699,10 @@
       const pro = P();
       if (!pro || !pro.active) return;
       if (e.key === 'Escape') pro.stop({ startGame: false });
-      else if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); pro.next(); }
+      else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); pro.next(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); pro.prev(); }
     });
-    window.AW_PROLOGUE = { open: open3DPrologue, close: (s) => P()?.stop({ startGame: !!s }), get audio() { return proAudio; } };
+    window.AW_PROLOGUE = { open: open3DPrologue, close: (s) => P()?.stop({ startGame: !!s }) };
 
     function applyLang(lang) {
       cur = lang;
