@@ -1,0 +1,1166 @@
+{
+ "ja/mem_v4_1_0": {
+  "file": "ja/mem_v4_1_0.mp3",
+  "seconds": 8.92,
+  "voice": "Aoede",
+  "transcript": "魔王の魔物たちが町に攻めてきたの……！ 私が湖の城へ行くから、みんなを逃がして。ケガをしたあなたはここでしっかり休んで！"
+ },
+ "en/mem_v4_1_0": {
+  "file": "en/mem_v4_1_0.mp3",
+  "seconds": 8.43,
+  "voice": "Aoede",
+  "transcript": "The Shadow King's monsters are attacking our town! I will go to Lake Castle to buy time—please rest here until your wounds heal!"
+ },
+ "ja/mem_v4_1_1": {
+  "file": "ja/mem_v4_1_1.mp3",
+  "seconds": 10.26,
+  "voice": "Laomedeia",
+  "transcript": "お姉ちゃん、一人で魔王の城に行くなんてダメだよ！ ……わかった、騎士さんが目を覚ますまで私が絶対にここで看病するからね！"
+ },
+ "en/mem_v4_1_1": {
+  "file": "en/mem_v4_1_1.mp3",
+  "seconds": 9.86,
+  "voice": "Laomedeia",
+  "transcript": "Mina, you cannot go to the Shadow King's castle alone! ...Okay, I promise I will take care of our friend here until they wake up!"
+ },
+ "ja/mem_v4_1_2": {
+  "file": "ja/mem_v4_1_2.mp3",
+  "seconds": 10.51,
+  "voice": "Aoede",
+  "transcript": "ごめんね、トワ。目が覚めたら伝えて――「4つの結界塔を壊せば、湖の城への橋が開く。必ず助けに来て」って！"
+ },
+ "en/mem_v4_1_2": {
+  "file": "en/mem_v4_1_2.mp3",
+  "seconds": 8.76,
+  "voice": "Aoede",
+  "transcript": "Thank you, Towa. When they wake up, tell them: \"Break the 4 Barrier Towers to open the bridge to Lake Castle, and come rescue me!\""
+ },
+ "ja/mem_v4_2_0": {
+  "file": "ja/mem_v4_2_0.mp3",
+  "seconds": 10.74,
+  "voice": "Charon",
+  "transcript": "お前のために特製の剣を鍛え直したぞ。馬に乗れば長いランスに変わり、体力が満タンなら光の斬撃を飛ばせるんだ。"
+ },
+ "en/mem_v4_2_0": {
+  "file": "en/mem_v4_2_0.mp3",
+  "seconds": 10.07,
+  "voice": "Charon",
+  "transcript": "I forged a special blade for you. On horseback it becomes a long lance, and at full health it fires a wave of light."
+ },
+ "ja/mem_v4_2_1": {
+  "file": "ja/mem_v4_2_1.mp3",
+  "seconds": 7.97,
+  "voice": "Aoede",
+  "transcript": "ガンドさん、クロさん、町の防衛をお願いします。私たちは橋の向こうで魔物の親玉を食い止めてきます！"
+ },
+ "en/mem_v4_2_1": {
+  "file": "en/mem_v4_2_1.mp3",
+  "seconds": 5.81,
+  "voice": "Aoede",
+  "transcript": "Gando, Kuro, please keep the townspeople safe. We will hold the monsters back at the lake bridge!"
+ },
+ "ja/mem_v4_2_2": {
+  "file": "ja/mem_v4_2_2.mp3",
+  "seconds": 8.76,
+  "voice": "Charon",
+  "transcript": "無茶はするなよ。二人とも絶対に生きてミドリノ町へ帰ってこい！ 町の灯りはわしらが守り抜く！"
+ },
+ "en/mem_v4_2_2": {
+  "file": "en/mem_v4_2_2.mp3",
+  "seconds": 6.68,
+  "voice": "Charon",
+  "transcript": "Do not be reckless. Both of you swear you will come back to Greenfield alive! We will guard the town!"
+ },
+ "ja/mem_v4_3_0": {
+  "file": "ja/mem_v4_3_0.mp3",
+  "seconds": 10.43,
+  "voice": "Sulafat",
+  "transcript": "ミナさん、調べてわかりました。湖の城を覆う結界は、島の東西南北にある4つの塔から魔力を送られています。"
+ },
+ "en/mem_v4_3_0": {
+  "file": "en/mem_v4_3_0.mp3",
+  "seconds": 8.94,
+  "voice": "Sulafat",
+  "transcript": "Mina, I found the truth. The barrier around Lake Castle is powered by the 4 towers across the island."
+ },
+ "ja/mem_v4_3_1": {
+  "file": "ja/mem_v4_3_1.mp3",
+  "seconds": 6.75,
+  "voice": "Aoede",
+  "transcript": "それじゃあ、4つの塔のてっぺんにある装置を解放すれば、結界を消して湖の城へ渡れるのね！"
+ },
+ "en/mem_v4_3_1": {
+  "file": "en/mem_v4_3_1.mp3",
+  "seconds": 7.2,
+  "voice": "Aoede",
+  "transcript": "Then if we climb all 4 towers and unlock them, the barrier will vanish and we can cross to Lake Castle!"
+ },
+ "ja/mem_v4_3_2": {
+  "file": "ja/mem_v4_3_2.mp3",
+  "seconds": 10.24,
+  "voice": "Sulafat",
+  "transcript": "はい！ 森の魔物にはファイアやアイス、盾を構える騎士にはサンダーが効きます。魔法と剣を組み合わせて戦ってください。"
+ },
+ "en/mem_v4_3_2": {
+  "file": "en/mem_v4_3_2.mp3",
+  "seconds": 9.66,
+  "voice": "Sulafat",
+  "transcript": "Yes! Fire and Ice work wonders on forest monsters, and Thunder shatters enemy guards. Combine sword and magic!"
+ },
+ "ja/mem_v4_4_0": {
+  "file": "ja/mem_v4_4_0.mp3",
+  "seconds": 8.05,
+  "voice": "Alnilam",
+  "transcript": "魔王軍の騎馬隊が谷を塞いだ！ 町の商人と旅人たちを安全な高台へ逃がす時間を稼いでくれ！"
+ },
+ "en/mem_v4_4_0": {
+  "file": "en/mem_v4_4_0.mp3",
+  "seconds": 6.64,
+  "voice": "Alnilam",
+  "transcript": "The Shadow King's raiders blocked the canyon! Buy us time to get the merchants and travelers up to safety!"
+ },
+ "ja/mem_v4_4_1": {
+  "file": "ja/mem_v4_4_1.mp3",
+  "seconds": 5.69,
+  "voice": "Sadachbia",
+  "transcript": "避難路は俺が確保した！ みんな、馬とフックショットを使ってどんどん上へ登るんだ！"
+ },
+ "en/mem_v4_4_1": {
+  "file": "en/mem_v4_4_1.mp3",
+  "seconds": 5.71,
+  "voice": "Sadachbia",
+  "transcript": "I cleared a path up the cliff! Use horses and your Hookshot to climb above the canyon!"
+ },
+ "ja/mem_v4_4_2": {
+  "file": "ja/mem_v4_4_2.mp3",
+  "seconds": 7.09,
+  "voice": "Aoede",
+  "transcript": "ありがとう、みんなのおかげで誰一人ケガせずに済んだわ。次は湖の城で決着をつけましょう！"
+ },
+ "en/mem_v4_4_2": {
+  "file": "en/mem_v4_4_2.mp3",
+  "seconds": 5.38,
+  "voice": "Aoede",
+  "transcript": "Thank you both—everyone made it out safely. Now let us head to the lake and end this!"
+ },
+ "ja/mem_v4_5_0": {
+  "file": "ja/mem_v4_5_0.mp3",
+  "seconds": 10.48,
+  "voice": "Erinome",
+  "transcript": "魔王は4つの塔すべてに強力な魔物を配置しています。レベルを上げ、町の店で武器や指輪を強化してから挑むのが確実です。"
+ },
+ "en/mem_v4_5_0": {
+  "file": "en/mem_v4_5_0.mp3",
+  "seconds": 9.18,
+  "voice": "Erinome",
+  "transcript": "The Shadow King stationed strong guards at every tower. Level up and upgrade your gear in town before challenging the castle."
+ },
+ "ja/mem_v4_5_1": {
+  "file": "ja/mem_v4_5_1.mp3",
+  "seconds": 5.31,
+  "voice": "Aoede",
+  "transcript": "ユキメさん、もし私に何かあったら、あの子にこの言葉を伝えてほしいの。"
+ },
+ "en/mem_v4_5_1": {
+  "file": "en/mem_v4_5_1.mp3",
+  "seconds": 7.28,
+  "voice": "Aoede",
+  "transcript": "Yukime, if anything happens to me, please make sure our friend hears this message."
+ },
+ "ja/mem_v4_5_2": {
+  "file": "ja/mem_v4_5_2.mp3",
+  "seconds": 9.28,
+  "voice": "Aoede",
+  "transcript": "「絶対に無理しないで、仲間と冒険者ギルドの力を借りて強くなって。私、湖の城でずっと信じて待ってるから！」"
+ },
+ "en/mem_v4_5_2": {
+  "file": "en/mem_v4_5_2.mp3",
+  "seconds": 7.29,
+  "voice": "Aoede",
+  "transcript": "\"Do not push yourself alone—grow stronger with the Guild and our friends. I will wait for you at Lake Castle!\""
+ },
+ "ja/mem_v4_6_0": {
+  "file": "ja/mem_v4_6_0.mp3",
+  "seconds": 11.93,
+  "voice": "Aoede",
+  "transcript": "あの日、魔王の一撃から私をかばって、あなたはこの桟橋で倒れたの。私が城へ行く代わりに、あなたの命だけは救ったわ。"
+ },
+ "en/mem_v4_6_0": {
+  "file": "en/mem_v4_6_0.mp3",
+  "seconds": 7.5,
+  "voice": "Aoede",
+  "transcript": "That day, you took the Shadow King's strike for me right here on this pier. I surrendered myself so they would spare your life."
+ },
+ "ja/mem_v4_6_1": {
+  "file": "ja/mem_v4_6_1.mp3",
+  "seconds": 9.18,
+  "voice": "Aoede",
+  "transcript": "あれから1年、私は城の中からずっと祈っていたよ。あなたが元気になって、もう一度この桟橋に立ってくれる日を。"
+ },
+ "en/mem_v4_6_1": {
+  "file": "en/mem_v4_6_1.mp3",
+  "seconds": 6.89,
+  "voice": "Aoede",
+  "transcript": "For an entire year inside the castle, I prayed you would recover and stand on this pier once more."
+ },
+ "ja/mem_v4_6_2": {
+  "file": "ja/mem_v4_6_2.mp3",
+  "seconds": 9.18,
+  "voice": "Aoede",
+  "transcript": "さあ、4つの塔を解放して光の橋を渡って来て！ 一緒に魔王を倒して、みんなでミドリノ町へ帰ろう！"
+ },
+ "en/mem_v4_6_2": {
+  "file": "en/mem_v4_6_2.mp3",
+  "seconds": 8.52,
+  "voice": "Aoede",
+  "transcript": "Unlock all 4 towers and cross the bridge of light! Let us defeat the Shadow King and go home to Greenfield together!"
+ },
+ "ja/v4_leon_first_0": {
+  "file": "ja/v4_leon_first_0.mp3",
+  "seconds": 6.7,
+  "voice": "Zubenelgenubi",
+  "transcript": "おお、ようやく目を覚ましたか！ 俺はミドリノ町の冒険者ギルド長、レオンだ。"
+ },
+ "ja/v4_leon_first_1": {
+  "file": "ja/v4_leon_first_1.mp3",
+  "seconds": 6.34,
+  "voice": "Zubenelgenubi",
+  "transcript": "君が眠っていた1年のあいだ、俺たちは魔物に対抗するためにこのギルドを立ち上げたんだ。"
+ },
+ "ja/v4_leon_first_2": {
+  "file": "ja/v4_leon_first_2.mp3",
+  "seconds": 7.63,
+  "voice": "Zubenelgenubi",
+  "transcript": "魔物を倒してレベルを上げ、ギルド依頼の報酬でゴールドと経験値を稼ごう。依頼ボードを開くぞ！"
+ },
+ "en/v4_leon_first_0": {
+  "file": "en/v4_leon_first_0.mp3",
+  "seconds": 6.49,
+  "voice": "Zubenelgenubi",
+  "transcript": "You are finally awake! I am Leon, Master of the Greenfield Adventurers' Guild."
+ },
+ "en/v4_leon_first_1": {
+  "file": "en/v4_leon_first_1.mp3",
+  "seconds": 6.69,
+  "voice": "Zubenelgenubi",
+  "transcript": "While you recovered over the past year, we built this Guild to stand against the Shadow King's monsters."
+ },
+ "en/v4_leon_first_2": {
+  "file": "en/v4_leon_first_2.mp3",
+  "seconds": 7.19,
+  "voice": "Zubenelgenubi",
+  "transcript": "Level up by fighting monsters and claim Guild quest bounties for Gold and EXP. Let us open the Quest Board!"
+ },
+ "ja/v4_leon_idle_0": {
+  "file": "ja/v4_leon_idle_0.mp3",
+  "seconds": 7.32,
+  "voice": "Zubenelgenubi",
+  "transcript": "よく来たな！ ギルドの依頼は達成したらここで報酬（ゴールド＆経験値）を受け取れるぞ。"
+ },
+ "ja/v4_leon_idle_1": {
+  "file": "ja/v4_leon_idle_1.mp3",
+  "seconds": 4.18,
+  "voice": "Zubenelgenubi",
+  "transcript": "さあ、冒険者ギルドの依頼ボードを確認しよう！"
+ },
+ "en/v4_leon_idle_0": {
+  "file": "en/v4_leon_idle_0.mp3",
+  "seconds": 5.26,
+  "voice": "Zubenelgenubi",
+  "transcript": "Welcome back to the Guild! Turn in completed quests here for Gold and EXP."
+ },
+ "en/v4_leon_idle_1": {
+  "file": "en/v4_leon_idle_1.mp3",
+  "seconds": 3.38,
+  "voice": "Zubenelgenubi",
+  "transcript": "Let us check the Adventurers' Guild Quest Board!"
+ },
+ "ja/v4_marco_first_0": {
+  "file": "ja/v4_marco_first_0.mp3",
+  "seconds": 6.9,
+  "voice": "Achird",
+  "transcript": "いらっしゃい！ ミドリノ町の道具・武器屋マルコだよ。元気になって本当によかった！"
+ },
+ "ja/v4_marco_first_1": {
+  "file": "ja/v4_marco_first_1.mp3",
+  "seconds": 8.74,
+  "voice": "Achird",
+  "transcript": "ここではゴールドを使って回復ポーションや矢・爆弾、それに剣・盾・魔力の指輪の永久強化が買えるんだ。"
+ },
+ "ja/v4_marco_first_2": {
+  "file": "ja/v4_marco_first_2.mp3",
+  "seconds": 5.92,
+  "voice": "Achird",
+  "transcript": "町の中は安全だから、冒険の前にしっかり準備していってね！ お店を開くよ！"
+ },
+ "en/v4_marco_first_0": {
+  "file": "en/v4_marco_first_0.mp3",
+  "seconds": 7.21,
+  "voice": "Achird",
+  "transcript": "Welcome! I am Marco of the Greenfield Item & Gear Shop. So glad you are back on your feet!"
+ },
+ "en/v4_marco_first_1": {
+  "file": "en/v4_marco_first_1.mp3",
+  "seconds": 10.24,
+  "voice": "Achird",
+  "transcript": "Spend Gold here on healing potions, mana potions, arrows, bombs, and permanent sword, shield, and magic ring upgrades."
+ },
+ "en/v4_marco_first_2": {
+  "file": "en/v4_marco_first_2.mp3",
+  "seconds": 5.35,
+  "voice": "Achird",
+  "transcript": "Towns are completely safe from monsters, so stock up anytime! Opening the shop now!"
+ },
+ "ja/v4_marco_idle_0": {
+  "file": "ja/v4_marco_idle_0.mp3",
+  "seconds": 4.18,
+  "voice": "Achird",
+  "transcript": "いらっしゃいませ！ 旅の道具や装備の強化が必要かな？"
+ },
+ "ja/v4_marco_idle_1": {
+  "file": "ja/v4_marco_idle_1.mp3",
+  "seconds": 2.77,
+  "voice": "Achird",
+  "transcript": "さっそく品ぞろえを見ていってくれ！"
+ },
+ "en/v4_marco_idle_0": {
+  "file": "en/v4_marco_idle_0.mp3",
+  "seconds": 5.04,
+  "voice": "Achird",
+  "transcript": "Welcome! Need potions, arrows, or stronger gear for the road?"
+ },
+ "en/v4_marco_idle_1": {
+  "file": "en/v4_marco_idle_1.mp3",
+  "seconds": 1.94,
+  "voice": "Achird",
+  "transcript": "Take a look at what is in stock!"
+ },
+ "ja/v4_towa_n4_0": {
+  "file": "ja/v4_towa_n4_0.mp3",
+  "seconds": 7.19,
+  "voice": "Laomedeia",
+  "transcript": "やったね！ 4つの結界塔がすべて解放されて、湖の城へ光の橋が架かったよ！"
+ },
+ "ja/v4_towa_n4_1": {
+  "file": "ja/v4_towa_n4_1.mp3",
+  "seconds": 7.29,
+  "voice": "Laomedeia",
+  "transcript": "中央のミナト町の桟橋から湖の城へ渡れるわ。姉のミナを必ず助け出して！"
+ },
+ "en/v4_towa_n4_0": {
+  "file": "en/v4_towa_n4_0.mp3",
+  "seconds": 7.52,
+  "voice": "Laomedeia",
+  "transcript": "You did it! All 4 Barrier Towers are unlocked, and the bridge of light to Lake Castle has appeared!"
+ },
+ "en/v4_towa_n4_1": {
+  "file": "en/v4_towa_n4_1.mp3",
+  "seconds": 4.54,
+  "voice": "Laomedeia",
+  "transcript": "Cross from Harbor Town pier and bring my sister Mina home safely!"
+ },
+ "ja/v4_towa_first_0": {
+  "file": "ja/v4_towa_first_0.mp3",
+  "seconds": 7.26,
+  "voice": "Laomedeia",
+  "transcript": "あっ……やっと目を覚ましたんだね！ ミナの妹のトワだよ。1年間ずっと心配してたんだから！"
+ },
+ "ja/v4_towa_first_1": {
+  "file": "ja/v4_towa_first_1.mp3",
+  "seconds": 10.84,
+  "voice": "Laomedeia",
+  "transcript": "1年前、魔王軍が町を襲ったとき、あなたは橋でみんなを守って倒れてしまったの。姉のミナは今も湖の城に囚われているわ。"
+ },
+ "ja/v4_towa_first_2": {
+  "file": "ja/v4_towa_first_2.mp3",
+  "seconds": 11.52,
+  "voice": "Laomedeia",
+  "transcript": "まずはミドリノ町の「冒険者ギルド」と「道具・武器屋」に寄って、それから4つの結界塔を目指そう！ 1〜4キー（または音声）で魔法も使えるよ！"
+ },
+ "en/v4_towa_first_0": {
+  "file": "en/v4_towa_first_0.mp3",
+  "seconds": 9.36,
+  "voice": "Laomedeia",
+  "transcript": "Oh... you are finally awake! I am Towa, Mina's younger sister. We have been looking after you for a whole year!"
+ },
+ "en/v4_towa_first_1": {
+  "file": "en/v4_towa_first_1.mp3",
+  "seconds": 8.59,
+  "voice": "Laomedeia",
+  "transcript": "One year ago, you fell on the lake bridge saving everyone from the Shadow King's monsters, and Mina was taken to Lake Castle."
+ },
+ "en/v4_towa_first_2": {
+  "file": "en/v4_towa_first_2.mp3",
+  "seconds": 11.63,
+  "voice": "Laomedeia",
+  "transcript": "Visit the Adventurers' Guild and Shop right here in Greenfield Town, then head for the 4 Barrier Towers! Try your magic with keys 1–4 or voice casting too!"
+ },
+ "ja/v4_gando_first_0": {
+  "file": "ja/v4_gando_first_0.mp3",
+  "seconds": 8.25,
+  "voice": "Charon",
+  "transcript": "おおっ、やっと起きたか！ 鍛冶屋のガンドだ。1年も寝込んでたとは思えん良い目をしてるな！"
+ },
+ "ja/v4_gando_first_1": {
+  "file": "ja/v4_gando_first_1.mp3",
+  "seconds": 14.03,
+  "voice": "Charon",
+  "transcript": "右後ろに剣、左後ろに盾を背負えるように整えてある。馬に乗れば剣はランスに変形し、HP満タンで長押しすれば光の斬撃も放てるぞ！"
+ },
+ "ja/v4_gando_first_2": {
+  "file": "ja/v4_gando_first_2.mp3",
+  "seconds": 9.51,
+  "voice": "Charon",
+  "transcript": "強敵の剣士は盾で防御してくるから、強攻撃やファイア・サンダーで防御を崩して戦うんだぞ！"
+ },
+ "en/v4_gando_first_0": {
+  "file": "en/v4_gando_first_0.mp3",
+  "seconds": 6.24,
+  "voice": "Charon",
+  "transcript": "Well look who finally woke up! I am Gando the blacksmith. Glad to see you back in action!"
+ },
+ "en/v4_gando_first_1": {
+  "file": "en/v4_gando_first_1.mp3",
+  "seconds": 15.32,
+  "voice": "Charon",
+  "transcript": "Your sword rests over your right shoulder and shield over your left. Ride a horse to turn it into a lance, or hold trigger at full HP for a Sword Beam!"
+ },
+ "en/v4_gando_first_2": {
+  "file": "en/v4_gando_first_2.mp3",
+  "seconds": 8.51,
+  "voice": "Charon",
+  "transcript": "Tough swordsmen guard frontal slashes—break their stance with heavy swings, Fire, or Thunder!"
+ },
+ "ja/v4_gando_shield_0": {
+  "file": "ja/v4_gando_shield_0.mp3",
+  "seconds": 7.53,
+  "voice": "Charon",
+  "transcript": "いい盾を持ってるな。そこの木人で、盾の弾き返し（パリィ）を練習していくか？"
+ },
+ "en/v4_gando_shield_0": {
+  "file": "en/v4_gando_shield_0.mp3",
+  "seconds": 4.92,
+  "voice": "Charon",
+  "transcript": "That is a fine shield. Want to practice shield parrying on the training dummy?"
+ },
+ "ja/v4_gando_idle_0": {
+  "file": "ja/v4_gando_idle_0.mp3",
+  "seconds": 9.29,
+  "voice": "Charon",
+  "transcript": "光のかけらがあればここで剣を鍛えられるぞ。ゴールドならマルコの道具・武器屋でも強化できるからな！"
+ },
+ "en/v4_gando_idle_0": {
+  "file": "en/v4_gando_idle_0.mp3",
+  "seconds": 7.46,
+  "voice": "Charon",
+  "transcript": "Bring Light Shards to temper your sword here, or visit Marco's shop to upgrade gear with Gold!"
+ },
+ "ja/v4_hana_first_0": {
+  "file": "ja/v4_hana_first_0.mp3",
+  "seconds": 8.19,
+  "voice": "Kore",
+  "transcript": "おかえりなさい！ 宿屋のハナよ。1年間よく頑張ったわね、目が覚めて本当に安心したわ。"
+ },
+ "ja/v4_hana_first_1": {
+  "file": "ja/v4_hana_first_1.mp3",
+  "seconds": 7.96,
+  "voice": "Kore",
+  "transcript": "町の中は結界と衛兵のおかげで魔物は絶対に入ってこないから、いつでも休みに来てね。"
+ },
+ "ja/v4_hana_first_2": {
+  "file": "ja/v4_hana_first_2.mp3",
+  "seconds": 6.5,
+  "voice": "Kore",
+  "transcript": "さあ温かいシチューをどうぞ。HPもMPも全回復してあげるわ！"
+ },
+ "en/v4_hana_first_0": {
+  "file": "en/v4_hana_first_0.mp3",
+  "seconds": 7.62,
+  "voice": "Kore",
+  "transcript": "Welcome back! I am Hana of the Greenfield Inn. I am so relieved to see you awake after a whole year."
+ },
+ "en/v4_hana_first_1": {
+  "file": "en/v4_hana_first_1.mp3",
+  "seconds": 5.87,
+  "voice": "Kore",
+  "transcript": "Monsters can never enter our towns, so come rest whenever you are tired."
+ },
+ "en/v4_hana_first_2": {
+  "file": "en/v4_hana_first_2.mp3",
+  "seconds": 5.01,
+  "voice": "Kore",
+  "transcript": "Have some warm stew—it will restore all your HP and MP!"
+ },
+ "ja/v4_hana_idle_0": {
+  "file": "ja/v4_hana_idle_0.mp3",
+  "seconds": 8.29,
+  "voice": "Kore",
+  "transcript": "おかえりなさい！ 冒険で疲れたら、いつでも話しかけてね。HPとMPを全回復してあげるわ。"
+ },
+ "en/v4_hana_idle_0": {
+  "file": "en/v4_hana_idle_0.mp3",
+  "seconds": 5.91,
+  "voice": "Kore",
+  "transcript": "Welcome back! Talk to me anytime to restore all of your HP and MP for free."
+ },
+ "ja/v4_kuro_first_0": {
+  "file": "ja/v4_kuro_first_0.mp3",
+  "seconds": 9.84,
+  "voice": "Orus",
+  "transcript": "久しぶりだな！ ミドリノ町の衛兵隊長クロだ。町の中は俺たちが守っているから、魔物は一切入ってこないぞ。"
+ },
+ "ja/v4_kuro_first_1": {
+  "file": "ja/v4_kuro_first_1.mp3",
+  "seconds": 10.16,
+  "voice": "Orus",
+  "transcript": "町の外に出ると、東や北へ行くほど高レベルの強い魔物が出る。最初は南の草原でレベルを上げるのがおすすめだ。"
+ },
+ "ja/v4_kuro_first_2": {
+  "file": "ja/v4_kuro_first_2.mp3",
+  "seconds": 10.08,
+  "voice": "Orus",
+  "transcript": "1〜4キー（またはマイクをONにして「ヒール」「ファイア」「アイス」「サンダー」と唱える）で魔法も使えるから試してみろよ！"
+ },
+ "en/v4_kuro_first_0": {
+  "file": "en/v4_kuro_first_0.mp3",
+  "seconds": 8.17,
+  "voice": "Orus",
+  "transcript": "Good to see you awake! I am Kuro, captain of the town guard. Monsters cannot step foot inside any town."
+ },
+ "en/v4_kuro_first_1": {
+  "file": "en/v4_kuro_first_1.mp3",
+  "seconds": 7.14,
+  "voice": "Orus",
+  "transcript": "Monsters grow higher level as you travel west, east, and north—level up in Greenfield Plains first."
+ },
+ "en/v4_kuro_first_2": {
+  "file": "en/v4_kuro_first_2.mp3",
+  "seconds": 9.04,
+  "voice": "Orus",
+  "transcript": "Try your 4 spells with keys 1–4, or turn on the mic and speak \"Heal\", \"Fire\", \"Ice\", or \"Thunder\" out loud!"
+ },
+ "ja/v4_kuro_idle_0": {
+  "file": "ja/v4_kuro_idle_0.mp3",
+  "seconds": 8.54,
+  "voice": "Orus",
+  "transcript": "強敵は攻撃のあいだに防御やバックステップをしてくる。アイスで凍らせるか、サンダーで防御を砕くのがコツだぞ！"
+ },
+ "en/v4_kuro_idle_0": {
+  "file": "en/v4_kuro_idle_0.mp3",
+  "seconds": 7.23,
+  "voice": "Orus",
+  "transcript": "Tough monsters guard and backstep in duels. Freeze them with Ice or shatter their guard with Thunder!"
+ },
+ "ja/v4_lina_first_0": {
+  "file": "ja/v4_lina_first_0.mp3",
+  "seconds": 6.03,
+  "voice": "Leda",
+  "transcript": "おはようございます！ 薬草摘みのリナです。目覚めたばかりでお腹が空いているでしょう？"
+ },
+ "ja/v4_lina_first_1": {
+  "file": "ja/v4_lina_first_1.mp3",
+  "seconds": 8.44,
+  "voice": "Leda",
+  "transcript": "甘い陽りんごをどうぞ！ 体力が減ったらアイテムボックス（Tab / Y）かヒール魔法ですぐ回復できますからね。"
+ },
+ "en/v4_lina_first_0": {
+  "file": "en/v4_lina_first_0.mp3",
+  "seconds": 6.44,
+  "voice": "Leda",
+  "transcript": "Good morning! I am Lina the herbalist. You must be hungry after resting for so long!"
+ },
+ "en/v4_lina_first_1": {
+  "file": "en/v4_lina_first_1.mp3",
+  "seconds": 7.84,
+  "voice": "Leda",
+  "transcript": "Please take these fresh Sun Apples! You can eat from your Item Box (Tab / Y) or cast Heal anytime."
+ },
+ "ja/v4_lina_idle_0": {
+  "file": "ja/v4_lina_idle_0.mp3",
+  "seconds": 8.27,
+  "voice": "Leda",
+  "transcript": "魔物のドロップやギルド依頼でゴールドが貯まったら、お隣のマルコさんのお店でポーションや指輪を買ってみてくださいね！"
+ },
+ "en/v4_lina_idle_0": {
+  "file": "en/v4_lina_idle_0.mp3",
+  "seconds": 6.91,
+  "voice": "Leda",
+  "transcript": "Once you earn Gold from monsters and Guild quests, visit Marco's shop next door for potions and rings!"
+ },
+ "ja/v4_mio_camp_0": {
+  "file": "ja/v4_mio_camp_0.mp3",
+  "seconds": 5.97,
+  "voice": "Autonoe",
+  "transcript": "ねえねえ！ 高い木や崖を登ってジャンプしたら、パラセールで空を飛べるんでしょ？"
+ },
+ "ja/v4_mio_camp_1": {
+  "file": "ja/v4_mio_camp_1.mp3",
+  "seconds": 3.91,
+  "voice": "Autonoe",
+  "transcript": "フックショットで木の上までビューンって飛ぶのもかっこいいよね！"
+ },
+ "en/v4_mio_camp_0": {
+  "file": "en/v4_mio_camp_0.mp3",
+  "seconds": 6.95,
+  "voice": "Autonoe",
+  "transcript": "Hey, hey! If you climb a tall tree or cliff and jump, you can glide through the sky with your Paraglider, right?"
+ },
+ "en/v4_mio_camp_1": {
+  "file": "en/v4_mio_camp_1.mp3",
+  "seconds": 4.37,
+  "voice": "Autonoe",
+  "transcript": "Zipping straight up into trees with the Hookshot looks so cool too!"
+ },
+ "ja/v4_sora_camp_0": {
+  "file": "ja/v4_sora_camp_0.mp3",
+  "seconds": 6.76,
+  "voice": "Puck",
+  "transcript": "町の入口に大きな馬がいるよ！ 乗るとすっごく見晴らしが高くて気持ちいいんだって！"
+ },
+ "ja/v4_sora_camp_1": {
+  "file": "ja/v4_sora_camp_1.mp3",
+  "seconds": 6.28,
+  "voice": "Puck",
+  "transcript": "馬に乗ってる時は降りるボタンを長押ししないと降りないから、戦うときも安心だよ！"
+ },
+ "en/v4_sora_camp_0": {
+  "file": "en/v4_sora_camp_0.mp3",
+  "seconds": 6.36,
+  "voice": "Puck",
+  "transcript": "There is a tall horse right by the town gate! Riding gives you an awesome high view over the plains!"
+ },
+ "en/v4_sora_camp_1": {
+  "file": "en/v4_sora_camp_1.mp3",
+  "seconds": 5.34,
+  "voice": "Puck",
+  "transcript": "You have to hold the dismount button to get off, so you will never fall off by accident in battle!"
+ },
+ "ja/v4_sera_first_0": {
+  "file": "ja/v4_sera_first_0.mp3",
+  "seconds": 5.33,
+  "voice": "Sulafat",
+  "transcript": "キノハの町へようこそ！ 森のギルド支部で魔法を研究しているセラです。"
+ },
+ "ja/v4_sera_first_1": {
+  "file": "ja/v4_sera_first_1.mp3",
+  "seconds": 8.75,
+  "voice": "Sulafat",
+  "transcript": "この森の魔物はレベル4〜6ほどあります。アイス魔法で動きを凍らせると安全に戦えますよ。"
+ },
+ "ja/v4_sera_first_2": {
+  "file": "ja/v4_sera_first_2.mp3",
+  "seconds": 5.2,
+  "voice": "Sulafat",
+  "transcript": "ギルドの依頼報告もここで受け付けています。ボードを確認されますか？"
+ },
+ "en/v4_sera_first_0": {
+  "file": "en/v4_sera_first_0.mp3",
+  "seconds": 5.9,
+  "voice": "Sulafat",
+  "transcript": "Welcome to Leafwood Town! I am Sera, researcher at the Forest Guild branch."
+ },
+ "en/v4_sera_first_1": {
+  "file": "en/v4_sera_first_1.mp3",
+  "seconds": 6.91,
+  "voice": "Sulafat",
+  "transcript": "Monsters in these woods are around Lv.4–6. Try freezing them with Ice magic to control the fight!"
+ },
+ "en/v4_sera_first_2": {
+  "file": "en/v4_sera_first_2.mp3",
+  "seconds": 4.04,
+  "voice": "Sulafat",
+  "transcript": "You can also turn in Adventurers' Guild quests right here!"
+ },
+ "ja/v4_sera_idle_0": {
+  "file": "ja/v4_sera_idle_0.mp3",
+  "seconds": 8.19,
+  "voice": "Sulafat",
+  "transcript": "キノハの町は安全地帯です。ギルド依頼の確認や、森の塔への準備にご活用ください。"
+ },
+ "en/v4_sera_idle_0": {
+  "file": "en/v4_sera_idle_0.mp3",
+  "seconds": 5.85,
+  "voice": "Sulafat",
+  "transcript": "Leafwood Town is a safe zone. Check the Guild board anytime before heading to the Forest Tower."
+ },
+ "ja/v4_ren_first_0": {
+  "file": "ja/v4_ren_first_0.mp3",
+  "seconds": 5.92,
+  "voice": "Iapetus",
+  "transcript": "キノハの町までよく来たな！ 森のレンジャーで道具屋もやってるレンだ。"
+ },
+ "ja/v4_ren_first_1": {
+  "file": "ja/v4_ren_first_1.mp3",
+  "seconds": 9.72,
+  "voice": "Iapetus",
+  "transcript": "森の奥には浮遊する魔道士がいる。盾で光弾を弾き返すか、サンダーで一気に落とすのがおすすめだぜ。買い物していくか？"
+ },
+ "en/v4_ren_first_0": {
+  "file": "en/v4_ren_first_0.mp3",
+  "seconds": 4.98,
+  "voice": "Iapetus",
+  "transcript": "Glad you made it to Leafwood Town! I am Ren—forest ranger and local outfitter."
+ },
+ "en/v4_ren_first_1": {
+  "file": "en/v4_ren_first_1.mp3",
+  "seconds": 9.07,
+  "voice": "Iapetus",
+  "transcript": "Watch out for floating Shadow Mages deeper in the woods. Reflect their bolts with your shield or zap them with Thunder! Want to browse the shop?"
+ },
+ "ja/v4_ren_idle_0": {
+  "file": "ja/v4_ren_idle_0.mp3",
+  "seconds": 5.35,
+  "voice": "Iapetus",
+  "transcript": "矢やポーションが足りなくなったら声をかけてくれ。森の道具屋を開くぜ！"
+ },
+ "en/v4_ren_idle_0": {
+  "file": "en/v4_ren_idle_0.mp3",
+  "seconds": 4.89,
+  "voice": "Iapetus",
+  "transcript": "Running low on arrows or potions? Let us open the Forest Shop!"
+ },
+ "ja/v4_ruka_first_0": {
+  "file": "ja/v4_ruka_first_0.mp3",
+  "seconds": 7.12,
+  "voice": "Alnilam",
+  "transcript": "アカネの宿場町へようこそ！ 大市場の商人頭ルカだ。ここまで来られたとは頼もしいな！"
+ },
+ "ja/v4_ruka_first_1": {
+  "file": "ja/v4_ruka_first_1.mp3",
+  "seconds": 11.38,
+  "voice": "Alnilam",
+  "transcript": "東の峡谷の魔物はレベル7〜10の強敵ぞろいだ。ゴールドが貯まっていたら、ここで剣・盾・魔力の指輪を強化していくといいぞ！"
+ },
+ "en/v4_ruka_first_0": {
+  "file": "en/v4_ruka_first_0.mp3",
+  "seconds": 4.94,
+  "voice": "Alnilam",
+  "transcript": "Welcome to Redrock Market Town! I am Ruka, chief merchant of the bazaar."
+ },
+ "en/v4_ruka_first_1": {
+  "file": "en/v4_ruka_first_1.mp3",
+  "seconds": 7.7,
+  "voice": "Alnilam",
+  "transcript": "Eastern canyon monsters are Lv.7–10. Spend your Gold here to upgrade your blade, shield, and Arcane Ring!"
+ },
+ "ja/v4_ruka_idle_0": {
+  "file": "ja/v4_ruka_idle_0.mp3",
+  "seconds": 5,
+  "voice": "Alnilam",
+  "transcript": "大市場へようこそ！ ポーションも武具強化もなんでも揃ってるぞ！"
+ },
+ "en/v4_ruka_idle_0": {
+  "file": "en/v4_ruka_idle_0.mp3",
+  "seconds": 5.75,
+  "voice": "Alnilam",
+  "transcript": "Welcome to the Redrock Bazaar! Potions and permanent gear upgrades ready whenever you are!"
+ },
+ "ja/v4_doran_first_0": {
+  "file": "ja/v4_doran_first_0.mp3",
+  "seconds": 5.8,
+  "voice": "Schedar",
+  "transcript": "ほう、よく来てくれたな。アカネの宿場町の長老ドランじゃ。"
+ },
+ "ja/v4_doran_first_1": {
+  "file": "ja/v4_doran_first_1.mp3",
+  "seconds": 8.79,
+  "voice": "Schedar",
+  "transcript": "1年前の襲撃以来、島の5つの町は互いに連絡を取り合って魔王軍に耐えてきた。"
+ },
+ "ja/v4_doran_first_2": {
+  "file": "ja/v4_doran_first_2.mp3",
+  "seconds": 11.93,
+  "voice": "Schedar",
+  "transcript": "各地に残る6つの記憶の柱を巡れば、あの日何が起きたのかすべて思い出すじゃろう。休んでいくなら回復してやろう！"
+ },
+ "en/v4_doran_first_0": {
+  "file": "en/v4_doran_first_0.mp3",
+  "seconds": 5.81,
+  "voice": "Schedar",
+  "transcript": "Ah, welcome traveler. I am Elder Doran of Redrock Market Town."
+ },
+ "en/v4_doran_first_1": {
+  "file": "en/v4_doran_first_1.mp3",
+  "seconds": 7.42,
+  "voice": "Schedar",
+  "transcript": "Since the attack a year ago, all five towns on the island have stood together against the Shadow King."
+ },
+ "en/v4_doran_first_2": {
+  "file": "en/v4_doran_first_2.mp3",
+  "seconds": 8.56,
+  "voice": "Schedar",
+  "transcript": "Visit the 6 glowing memory pillars across the towns to recall everything from that night. Rest up here!"
+ },
+ "ja/v4_zaji_first_0": {
+  "file": "ja/v4_zaji_first_0.mp3",
+  "seconds": 8.67,
+  "voice": "Sadachbia",
+  "transcript": "よっ！ 峡谷ガイドのザジだ！ 急な赤い崖も太い木も、手を伸ばして掴めば自由に登れるぜ！"
+ },
+ "ja/v4_zaji_first_1": {
+  "file": "ja/v4_zaji_first_1.mp3",
+  "seconds": 6.4,
+  "voice": "Sadachbia",
+  "transcript": "フックショットで一気に上の崖へ飛びついて、頂上からパラセールで滑空するのが最高だぞ！"
+ },
+ "en/v4_zaji_first_0": {
+  "file": "en/v4_zaji_first_0.mp3",
+  "seconds": 7.15,
+  "voice": "Sadachbia",
+  "transcript": "Hey there! I am Zaji the canyon guide! Grab any steep red cliff or tree trunk to climb freely!"
+ },
+ "en/v4_zaji_first_1": {
+  "file": "en/v4_zaji_first_1.mp3",
+  "seconds": 5.03,
+  "voice": "Sadachbia",
+  "transcript": "Hookshot up to high ledges and launch into your Paraglider—best shortcut in the canyon!"
+ },
+ "ja/v4_zaji_again_0": {
+  "file": "ja/v4_zaji_again_0.mp3",
+  "seconds": 5.2,
+  "voice": "Sadachbia",
+  "transcript": "高い崖の上にある峡谷の塔も、登攀とフックショットがあればすぐだぜ！"
+ },
+ "en/v4_zaji_again_0": {
+  "file": "en/v4_zaji_again_0.mp3",
+  "seconds": 5.67,
+  "voice": "Sadachbia",
+  "transcript": "The Canyon Tower up on the ridge is easy to reach with climbing and your Hookshot!"
+ },
+ "ja/v4_yukime_first_0": {
+  "file": "ja/v4_yukime_first_0.mp3",
+  "seconds": 7.04,
+  "voice": "Erinome",
+  "transcript": "シロユキの砦町までよく登ってこられましたね。北の砦の司令官ユキメです。"
+ },
+ "ja/v4_yukime_first_1": {
+  "file": "ja/v4_yukime_first_1.mp3",
+  "seconds": 10.13,
+  "voice": "Erinome",
+  "transcript": "雪山の重装騎士はレベル10以上の難敵ですが、ファイア魔法で氷の鎧を溶かし、サンダーで防御を崩せば確実に勝てます。"
+ },
+ "ja/v4_yukime_first_2": {
+  "file": "ja/v4_yukime_first_2.mp3",
+  "seconds": 6.53,
+  "voice": "Erinome",
+  "transcript": "北のギルド支部で報酬を受け取り、体力を整えてから雪山の塔へ挑んでください！"
+ },
+ "en/v4_yukime_first_0": {
+  "file": "en/v4_yukime_first_0.mp3",
+  "seconds": 7.66,
+  "voice": "Erinome",
+  "transcript": "Impressive climb reaching Snowcrest Bastion. I am Commander Yukime of the Northern Guild."
+ },
+ "en/v4_yukime_first_1": {
+  "file": "en/v4_yukime_first_1.mp3",
+  "seconds": 7.95,
+  "voice": "Erinome",
+  "transcript": "The Frost Knights here are Lv.10+, but Fire melts their ice armor and Thunder shatters their guard."
+ },
+ "en/v4_yukime_first_2": {
+  "file": "en/v4_yukime_first_2.mp3",
+  "seconds": 5.27,
+  "voice": "Erinome",
+  "transcript": "Claim your Guild rewards here and prepare before tackling the northern tower!"
+ },
+ "ja/v4_yukime_idle_0": {
+  "file": "ja/v4_yukime_idle_0.mp3",
+  "seconds": 5.94,
+  "voice": "Erinome",
+  "transcript": "北のギルド支部へようこそ。依頼の報告はこちらで承ります。"
+ },
+ "en/v4_yukime_idle_0": {
+  "file": "en/v4_yukime_idle_0.mp3",
+  "seconds": 5.1,
+  "voice": "Erinome",
+  "transcript": "Welcome to the Northern Guild branch. Let us review your completed quests."
+ },
+ "ja/v4_toto_n4_0": {
+  "file": "ja/v4_toto_n4_0.mp3",
+  "seconds": 7.46,
+  "voice": "Umbriel",
+  "transcript": "おおっ！ 4つの結界塔をすべて解放したな！ 湖の城へ光の橋が現れたぞ！"
+ },
+ "ja/v4_toto_n4_1": {
+  "file": "ja/v4_toto_n4_1.mp3",
+  "seconds": 4.63,
+  "voice": "Umbriel",
+  "transcript": "ミナが待っている。しっかり回復して、いざ決戦だ！"
+ },
+ "en/v4_toto_n4_0": {
+  "file": "en/v4_toto_n4_0.mp3",
+  "seconds": 6.75,
+  "voice": "Umbriel",
+  "transcript": "Look! All 4 Barrier Towers are unlocked and the bridge of light to Lake Castle has risen!"
+ },
+ "en/v4_toto_n4_1": {
+  "file": "en/v4_toto_n4_1.mp3",
+  "seconds": 4.11,
+  "voice": "Umbriel",
+  "transcript": "Mina is waiting. Rest up, stock up, and bring her home!"
+ },
+ "ja/v4_toto_first_0": {
+  "file": "ja/v4_toto_first_0.mp3",
+  "seconds": 9.93,
+  "voice": "Umbriel",
+  "transcript": "やあ、ミナト町の港番トトだよ。正面の湖の真ん中に見えるのが、ミナが囚われている湖の城さ。"
+ },
+ "ja/v4_toto_first_1": {
+  "file": "ja/v4_toto_first_1.mp3",
+  "seconds": 10.66,
+  "voice": "Umbriel",
+  "transcript": "4つの結界塔をすべて解放すれば光の橋が架かる。港の市場で買い物もできるから、準備を整えて挑むんだよ！"
+ },
+ "en/v4_toto_first_0": {
+  "file": "en/v4_toto_first_0.mp3",
+  "seconds": 7.97,
+  "voice": "Umbriel",
+  "transcript": "Hello there! I am Toto, harbormaster of Harbor Town. Across the water lies Lake Castle where Mina is held."
+ },
+ "en/v4_toto_first_1": {
+  "file": "en/v4_toto_first_1.mp3",
+  "seconds": 7.85,
+  "voice": "Umbriel",
+  "transcript": "Unlock all 4 Barrier Towers to raise the bridge of light. Rest here and use the harbor market anytime!"
+ },
+ "ja/pro_1_0": {
+  "file": "ja/pro_1_0.mp3",
+  "seconds": 9.91,
+  "voice": "Schedar",
+  "transcript": "目を閉じていても、風のにおいは覚えている。海と緑につつまれた、やさしい島——ユラ島の朝を。"
+ },
+ "en/pro_1_0": {
+  "file": "en/pro_1_0.mp3",
+  "seconds": 14.38,
+  "voice": "Schedar",
+  "transcript": "Even in sleep, you remember the scent of the wind—a gentle morning on Yura Island, cradled by sea and green."
+ },
+ "ja/pro_1_1": {
+  "file": "ja/pro_1_1.mp3",
+  "seconds": 9.67,
+  "voice": "Schedar",
+  "transcript": "あれは、まだ空が澄んでいた一年前のこと。あたたかい笑い声が、町の石畳に響いていた。"
+ },
+ "en/pro_1_1": {
+  "file": "en/pro_1_1.mp3",
+  "seconds": 8.2,
+  "voice": "Schedar",
+  "transcript": "That was one year ago, when the sky still shone clear, and warm laughter echoed across the cobblestones."
+ },
+ "ja/pro_2_0": {
+  "file": "ja/pro_2_0.mp3",
+  "seconds": 8.35,
+  "voice": "Aoede",
+  "transcript": "ほら、また寝ぼけてる！　焼きたてのハーブパン、温かいうちに食べて。今日の見回り、長くなるんでしょ？"
+ },
+ "en/pro_2_0": {
+  "file": "en/pro_2_0.mp3",
+  "seconds": 7.57,
+  "voice": "Aoede",
+  "transcript": "Still half-asleep, aren't you? Here—fresh herb bread, eat it while it's warm. You've got a long patrol today."
+ },
+ "ja/pro_2_1": {
+  "file": "ja/pro_2_1.mp3",
+  "seconds": 6.88,
+  "voice": "Laomedeia",
+  "transcript": "お姉ちゃん、朝からずっと焼いてたんだよ。夕方になったら、みんなで丘の上で食べようって！"
+ },
+ "en/pro_2_1": {
+  "file": "en/pro_2_1.mp3",
+  "seconds": 4.97,
+  "voice": "Laomedeia",
+  "transcript": "Mina's been baking since dawn! She said we should all share it up on the hill this evening!"
+ },
+ "ja/pro_2_2": {
+  "file": "ja/pro_2_2.mp3",
+  "seconds": 9.5,
+  "voice": "Charon",
+  "transcript": "ははっ、平和なもんだな。ほら、研ぎ直した剣だ。もっとも、こいつを抜く日が来ねえのが一番だがな。"
+ },
+ "en/pro_2_2": {
+  "file": "en/pro_2_2.mp3",
+  "seconds": 8.24,
+  "voice": "Charon",
+  "transcript": "Hah, peaceful as ever. Here—your freshly honed blade. Though I pray the day never comes you have to draw it."
+ },
+ "ja/pro_2_3": {
+  "file": "ja/pro_2_3.mp3",
+  "seconds": 6.75,
+  "voice": "Aoede",
+  "transcript": "約束だよ。夕日が沈む前に、ちゃんと帰ってきてね。……あの丘で、待ってるから。"
+ },
+ "en/pro_2_3": {
+  "file": "en/pro_2_3.mp3",
+  "seconds": 5.48,
+  "voice": "Aoede",
+  "transcript": "Promise me you'll be back before sunset, alright? ...I'll be waiting up on the hill."
+ },
+ "ja/pro_3_0": {
+  "file": "ja/pro_3_0.mp3",
+  "seconds": 10.22,
+  "voice": "Schedar",
+  "transcript": "けれど、その夕日は来なかった。嵐の夜、黒い雷とともに——影の王が、ユラ島へ降り立った。"
+ },
+ "en/pro_3_0": {
+  "file": "en/pro_3_0.mp3",
+  "seconds": 8.92,
+  "voice": "Schedar",
+  "transcript": "Yet that sunset never came. On a storm-torn night, beneath black lightning, the Shadow King descended upon Yura Island."
+ },
+ "ja/pro_3_1": {
+  "file": "ja/pro_3_1.mp3",
+  "seconds": 10.24,
+  "voice": "Orus",
+  "transcript": "光も、風も、この島のすべては我がものだ。ひざまずけ。さもなくば、灰となるがいい。"
+ },
+ "en/pro_3_1": {
+  "file": "en/pro_3_1.mp3",
+  "seconds": 8.12,
+  "voice": "Orus",
+  "transcript": "The light, the wind—all of this island belongs to me. Kneel, or turn to ash."
+ },
+ "ja/pro_3_2": {
+  "file": "ja/pro_3_2.mp3",
+  "seconds": 7.92,
+  "voice": "Charon",
+  "transcript": "くそっ、ここは俺が食い止める！　みんなを連れて、鏡湖の橋へ逃げろ！　振り返るな！"
+ },
+ "en/pro_3_2": {
+  "file": "en/pro_3_2.mp3",
+  "seconds": 5.46,
+  "voice": "Charon",
+  "transcript": "Damn it—I'll hold them here! Get everyone across Mirror Lake Bridge! Don't look back!"
+ },
+ "ja/pro_3_3": {
+  "file": "ja/pro_3_3.mp3",
+  "seconds": 5.52,
+  "voice": "Laomedeia",
+  "transcript": "お姉ちゃん、早く逃げよう！　あんな怪物、かなうわけないよ……！"
+ },
+ "en/pro_3_3": {
+  "file": "en/pro_3_3.mp3",
+  "seconds": 4.95,
+  "voice": "Laomedeia",
+  "transcript": "Mina, please, we have to run! Nobody can fight a monster like that!"
+ },
+ "ja/pro_3_4": {
+  "file": "ja/pro_3_4.mp3",
+  "seconds": 6.83,
+  "voice": "Aoede",
+  "transcript": "トワ、みんなと先に行って！　……大丈夫、私もすぐ追いかける。あなたを一人にはしない！"
+ },
+ "en/pro_3_4": {
+  "file": "en/pro_3_4.mp3",
+  "seconds": 6.72,
+  "voice": "Aoede",
+  "transcript": "Towa, go ahead with the others! ...Don't worry, I'll be right behind you. I'm not leaving you to face him alone!"
+ },
+ "ja/pro_4_0": {
+  "file": "ja/pro_4_0.mp3",
+  "seconds": 8.37,
+  "voice": "Schedar",
+  "transcript": "湖の石橋で、きみはみんなを逃がすため、ただ一人で影の王に立ち向かい——倒れた。"
+ },
+ "en/pro_4_0": {
+  "file": "en/pro_4_0.mp3",
+  "seconds": 9.03,
+  "voice": "Schedar",
+  "transcript": "On the stone bridge over Mirror Lake, you stood alone against the Shadow King so the others could escape—and fell."
+ },
+ "ja/pro_4_1": {
+  "file": "ja/pro_4_1.mp3",
+  "seconds": 10.92,
+  "voice": "Aoede",
+  "transcript": "もう立たないで……お願い、死なないで。……私が城へ行くから。だから、この人の命だけは助けて！"
+ },
+ "en/pro_4_1": {
+  "file": "en/pro_4_1.mp3",
+  "seconds": 8.27,
+  "voice": "Aoede",
+  "transcript": "Please, don't try to stand... don't die. ...I'll go to the castle! Just spare their life—please!"
+ },
+ "ja/pro_4_2": {
+  "file": "ja/pro_4_2.mp3",
+  "seconds": 7.66,
+  "voice": "Aoede",
+  "transcript": "生きて……必ず、生きていてね。いつかまた、あの丘で——焼きたてのパン、一緒に食べようね。"
+ },
+ "en/pro_4_2": {
+  "file": "en/pro_4_2.mp3",
+  "seconds": 9.14,
+  "voice": "Aoede",
+  "transcript": "Live... promise me you'll live. Someday, up on that hill—we'll share warm bread together again."
+ },
+ "ja/pro_5a_0": {
+  "file": "ja/pro_5a_0.mp3",
+  "seconds": 6.56,
+  "voice": "Laomedeia",
+  "transcript": "……あ。目が、さめた……！　よかった……本当によかった。ずっと、ずっと待ってたんだよ！"
+ },
+ "en/pro_5a_0": {
+  "file": "en/pro_5a_0.mp3",
+  "seconds": 10.94,
+  "voice": "Laomedeia",
+  "transcript": "...Ah! Your eyes are open...! Thank goodness... oh, thank goodness. I waited for you so, so long!"
+ },
+ "ja/pro_5a_1": {
+  "file": "ja/pro_5a_1.mp3",
+  "seconds": 7.73,
+  "voice": "Kore",
+  "transcript": "おかえりなさい。あれから、ちょうど一年も眠っていたのよ。ほら、温かいスープを飲んで。"
+ },
+ "en/pro_5a_1": {
+  "file": "en/pro_5a_1.mp3",
+  "seconds": 8.06,
+  "voice": "Kore",
+  "transcript": "Welcome back, dear. You've been asleep for a whole year since that night. Here—have some warm soup."
+ },
+ "ja/pro_5a_2": {
+  "file": "ja/pro_5a_2.mp3",
+  "seconds": 9.71,
+  "voice": "Laomedeia",
+  "transcript": "お姉ちゃんは、まだ湖の城にいるの。……外の風、浴びておいで。ガンド爺も、丘で待ってるよ。"
+ },
+ "en/pro_5a_2": {
+  "file": "en/pro_5a_2.mp3",
+  "seconds": 8.34,
+  "voice": "Laomedeia",
+  "transcript": "Mina is still up in Lake Castle. ...Go feel the morning breeze outside. Old Gando is waiting for you up on the hill."
+ },
+ "ja/pro_5b_0": {
+  "file": "ja/pro_5b_0.mp3",
+  "seconds": 7.95,
+  "voice": "Charon",
+  "transcript": "よく戻ってきたな。お前の剣は、この一年ずっと磨いておいた。……さあ、ミナを取り戻しに行くぞ。"
+ },
+ "en/pro_5b_0": {
+  "file": "en/pro_5b_0.mp3",
+  "seconds": 6.81,
+  "voice": "Charon",
+  "transcript": "Good to have you back. I kept your blade polished all year long. ...Now go bring Mina home."
+ },
+ "ja/pro_5b_1": {
+  "file": "ja/pro_5b_1.mp3",
+  "seconds": 8.49,
+  "voice": "Laomedeia",
+  "transcript": "四つの塔が、まだ橋を閉ざしたままだけど……お姉ちゃん、きっと信じて待ってる。気をつけてね！"
+ },
+ "en/pro_5b_1": {
+  "file": "en/pro_5b_1.mp3",
+  "seconds": 8,
+  "voice": "Laomedeia",
+  "transcript": "The four towers still seal the bridge... but I know Mina's holding on, waiting for you. Please be careful!"
+ },
+ "ja/pro_5b_2": {
+  "file": "ja/pro_5b_2.mp3",
+  "seconds": 9.3,
+  "voice": "Schedar",
+  "transcript": "朝の風が、いま島を吹き抜ける。約束の丘から、きみの旅が——静かに始まる。"
+ },
+ "en/pro_5b_2": {
+  "file": "en/pro_5b_2.mp3",
+  "seconds": 8.38,
+  "voice": "Schedar",
+  "transcript": "The morning wind sweeps across the island once more. From this hill of promises, your journey quietly begins."
+ }
+}

@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WINDWALKER — 蒼風の記憶</title>
+<meta name="description" content="その場で足踏みして広大な島を旅し、パラセールで空を滑空し、崖を登り、世界の記憶を辿る WebXR / PC オープンワールド冒険ゲーム（Meta Quest 2 / 3）">
+<meta name="theme-color" content="#080c14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<script>
+  // window.AW exists before any module runs, so even an import failure is reported (§10.14)
+  window.AW = window.AW || { ready: false, errors: [], debug: {} };
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./v/63b36a31350b/js/vendor/three/build/three.module.js",
+    "three/addons/": "./v/63b36a31350b/js/vendor/three/examples/jsm/"
+  }
+}
+</script>
+<style>
+  /* WINDWALKER — BotW-inspired obsidian, champagne gold & Sheikah aqua UI */
+  :root {
+    --ink: #f6f1e4;
+    --ink-dim: rgba(246, 241, 228, 0.72);
+    --ink-faint: rgba(246, 241, 228, 0.45);
+    --bg: #080c14;
+    --panel: rgba(8, 12, 20, 0.76);
+    --panel-strong: rgba(8, 12, 20, 0.90);
+    --gold: #e8d08e;
+    --gold-hi: #fff2c8;
+    --gold-line: rgba(232, 208, 142, 0.34);
+    --gold-line-hi: rgba(232, 208, 142, 0.72);
+    --aqua: #5ceeff;
+    --aqua-line: rgba(92, 238, 255, 0.45);
+    --ruby: #ff4b66;
+    --serif-en: "Cinzel", "Times New Roman", serif;
+    --serif-jp: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+    --sans: "Zen Kaku Gothic New", "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  #aw-stage { position: fixed; inset: 0; }
+  #aw-stage canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+  #aw-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  body.landing #aw-overlay, body.xr #aw-overlay { display: none; }
+  body.aw-nohud #aw-overlay, body.aw-nohud #aw-hint, body.aw-nohud #aw-resume { display: none !important; }
+
+  /* ── Scenic BotW Landing ── */
+  #aw-landing {
+    position: fixed; inset: 0; z-index: 10; display: none; overflow-y: auto;
+    background: linear-gradient(
+      180deg,
+      rgba(6, 10, 18, 0.38) 0%,
+      rgba(6, 10, 18, 0.06) 34%,
+      rgba(6, 10, 18, 0.14) 58%,
+      rgba(6, 10, 18, 0.86) 100%
+    );
+  }
+  body.landing #aw-landing { display: flex; flex-direction: column; }
+
+  .aw-hero {
+    min-height: 100%;
+    max-width: 980px;
+    width: 100%;
+    margin: 0 auto;
+    padding: clamp(22px, 5vh, 54px) 24px 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+  }
+
+  /* Title lockup */
+  .aw-title {
+    text-align: center;
+    padding-top: clamp(6px, 3vh, 28px);
+    text-shadow: 0 4px 26px rgba(4, 8, 16, 0.68);
+  }
+  .aw-kicker {
+    font-family: var(--serif-en);
+    font-size: 11px;
+    letter-spacing: 0.42em;
+    color: var(--aqua);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    opacity: 0.92;
+  }
+  .aw-title h1 {
+    margin: 0;
+    font-family: var(--serif-en);
+    font-size: clamp(36px, 6.8vw, 76px);
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    padding-left: 0.22em;
+    line-height: 1.05;
+    background: linear-gradient(180deg, #fff9e5 0%, #ebd392 62%, #c9a659 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 3px 16px rgba(0, 0, 0, 0.55));
+  }
+  .aw-rule {
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    margin: 10px auto 9px; max-width: 340px;
+  }
+  .aw-rule span {
+    flex: 1; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold-line-hi), transparent);
+  }
+  .aw-rule i {
+    display: block; width: 7px; height: 7px; transform: rotate(45deg);
+    background: var(--gold); box-shadow: 0 0 10px rgba(232, 208, 142, 0.7);
+  }
+  .aw-title h2 {
+    margin: 0;
+    font-family: var(--serif-jp);
+    font-size: clamp(18px, 2.5vw, 25px);
+    font-weight: 600;
+    letter-spacing: 0.48em;
+    padding-left: 0.48em;
+    color: var(--ink);
+  }
+  .aw-title p {
+    margin: 12px auto 0;
+    max-width: 560px;
+    color: var(--ink-dim);
+    font-family: var(--serif-jp);
+    font-size: 14px;
+    line-height: 1.85;
+    letter-spacing: 0.05em;
+  }
+
+  /* Lower command deck — floats cleanly near bottom so the 3D world breathes */
+  .aw-deck {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 4px;
+  }
+
+  /* Save continue / new game */
+  .aw-start { width: min(620px, 100%); margin: 0 auto; }
+  .aw-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+  .aw-choice {
+    display: flex; gap: 12px; align-items: flex-start; cursor: pointer;
+    background: var(--panel); border: 1px solid var(--gold-line);
+    border-radius: 4px; padding: 12px 16px; backdrop-filter: blur(10px);
+    transition: border-color 0.18s, background 0.18s;
+  }
+  .aw-choice:hover { border-color: var(--gold-line-hi); background: rgba(12, 18, 30, 0.85); }
+  .aw-choice input { accent-color: var(--gold); width: 16px; height: 16px; margin: 4px 0 0; flex: none; cursor: pointer; }
+  .aw-choice input:focus-visible { outline: 2px solid var(--aqua); outline-offset: 3px; }
+  .aw-choice.is-on { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold), 0 8px 24px rgba(0, 0, 0, 0.4); }
+  .aw-choice-body { display: grid; gap: 2px; min-width: 0; }
+  .aw-choice-body b { font-family: var(--serif-jp); font-size: 17px; letter-spacing: 0.12em; color: var(--ink); }
+  .aw-choice.is-on .aw-choice-body b { color: var(--gold); }
+  .aw-choice-body em { font-style: normal; font-family: var(--serif-en); font-size: 10px; letter-spacing: 0.24em; color: var(--ink-faint); }
+  .aw-choice-body small { font-size: 12.5px; line-height: 1.5; color: var(--ink-dim); overflow-wrap: anywhere; }
+
+  .aw-confirm {
+    margin: 10px auto 0; max-width: 460px; text-align: center;
+    background: var(--panel-strong); border: 1px solid rgba(255, 75, 102, 0.65);
+    border-radius: 4px; padding: 14px 18px; backdrop-filter: blur(12px);
+  }
+  .aw-confirm p { margin: 0 0 12px; font-family: var(--serif-jp); font-size: 15px; }
+  .aw-confirm-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .aw-confirm button { font: inherit; font-size: 14px; min-width: 112px; padding: 8px 18px; border-radius: 3px; cursor: pointer; letter-spacing: 0.1em; }
+  #aw-confirm-yes { background: var(--ruby); color: #fff; border: 0; font-weight: 700; }
+  #aw-confirm-no { background: transparent; color: var(--ink); border: 1px solid var(--gold-line); }
+  #aw-start-note:empty { display: none; }
+  #aw-start-note { color: var(--gold); font-size: 13px; }
+
+  /* Primary launch buttons */
+  .aw-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 2px; }
+  .aw-actions button {
+    position: relative; font-family: var(--serif-jp); cursor: pointer;
+    border-radius: 3px; padding: 13px 32px; font-size: 16px; letter-spacing: 0.16em;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  }
+  .aw-actions button small {
+    display: block; font-family: var(--serif-en); font-size: 10px; letter-spacing: 0.28em;
+    margin-top: 2px; opacity: 0.8; font-weight: 600;
+  }
+  #enter-vr-prologue {
+    background: linear-gradient(180deg, #7ef2ff 0%, #2f9ec4 100%);
+    color: #06131f; border: 1px solid #d6fbff; font-weight: 700;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(92, 238, 255, 0.35);
+    min-width: 236px;
+  }
+  #enter-vr-prologue:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+  #enter-vr-prologue:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 0 28px rgba(92, 238, 255, 0.55); }
+  #enter-vr {
+    background: linear-gradient(180deg, #f3e0a8 0%, #d4b162 100%);
+    color: #0c121e; border: 1px solid #fff3cf; font-weight: 700;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 18px rgba(232, 208, 142, 0.28);
+    min-width: 210px;
+  }
+  #enter-vr:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+  #pc-preview {
+    background: var(--panel); color: var(--ink);
+    border: 1px solid var(--gold-line-hi); font-weight: 600;
+    backdrop-filter: blur(10px); min-width: 200px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  }
+  #pc-preview:hover { border-color: var(--aqua); color: var(--gold-hi); transform: translateY(-1px); background: rgba(12, 18, 30, 0.88); }
+  #enter-vr:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 0 24px rgba(232, 208, 142, 0.45); }
+  .aw-confirm button:focus-visible, .aw-actions button:focus-visible, .aw-tab:focus-visible { outline: 2px solid var(--aqua); outline-offset: 3px; }
+
+  /* Thin golden progress bar */
+  .aw-progress {
+    width: min(360px, 76%); height: 2px; margin: 4px auto 0;
+    background: rgba(255, 255, 255, 0.14); overflow: hidden;
+  }
+  #aw-progress-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--aqua), var(--gold)); transition: width 0.3s; }
+  body.ready .aw-progress { opacity: 0.35; }
+  .aw-note { text-align: center; color: var(--ink-dim); font-size: 12px; letter-spacing: 0.08em; min-height: 1.2em; }
+
+  /* Feature strip + collapsible BotW drawers */
+  .aw-tabs {
+    display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 6px;
+  }
+  .aw-tab {
+    font: inherit; font-size: 12.5px; letter-spacing: 0.12em; cursor: pointer;
+    background: var(--panel); color: var(--ink-dim);
+    border: 1px solid var(--gold-line); border-radius: 3px;
+    padding: 6px 16px; backdrop-filter: blur(8px);
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .aw-tab:hover { color: var(--ink); border-color: var(--gold-line-hi); }
+  .aw-tab[aria-expanded="true"] {
+    color: var(--gold); border-color: var(--aqua);
+    background: rgba(10, 18, 30, 0.92);
+  }
+  .aw-tab small { font-family: var(--serif-en); font-size: 10px; letter-spacing: 0.16em; margin-left: 6px; opacity: 0.7; }
+
+  .aw-drawer {
+    width: min(820px, 100%);
+    background: var(--panel-strong);
+    border: 1px solid var(--gold-line);
+    border-top: 2px solid var(--gold);
+    border-radius: 4px;
+    padding: 18px 22px;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
+    text-align: left;
+  }
+  .aw-drawer[hidden] { display: none; }
+  .aw-drawer h3 {
+    margin: 0 0 10px; font-family: var(--serif-jp); font-size: 15px;
+    color: var(--gold); letter-spacing: 0.16em; font-weight: 700;
+    border-bottom: 1px solid var(--gold-line); padding-bottom: 6px;
+  }
+  .aw-drawer h3 small { font-family: var(--serif-en); color: var(--ink-faint); margin-left: 10px; font-weight: 500; font-size: 11px; letter-spacing: 0.22em; }
+  .aw-drawer ul { margin: 0; padding-left: 1.15em; font-size: 13px; line-height: 1.8; color: var(--ink); }
+  .aw-drawer li { margin-bottom: 3px; }
+  .aw-drawer kbd {
+    font-family: var(--sans); font-size: 11.5px; color: var(--gold-hi);
+    background: rgba(232, 208, 142, 0.12); border: 1px solid var(--gold-line);
+    border-radius: 3px; padding: 1px 6px; margin: 0 2px;
+  }
+  .aw-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  #aw-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 6px 20px; font-size: 12.5px; }
+  .aw-set { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+  .aw-set small { color: var(--ink-faint); margin-left: 6px; font-size: 10.5px; }
+  .aw-set select, .aw-set input[type=range] {
+    font: inherit; font-size: 12px; background: #0c1220; color: var(--ink);
+    border: 1px solid var(--gold-line); border-radius: 3px; padding: 2px 6px;
+  }
+  .aw-set input[type=range] { width: 100px; padding: 0; accent-color: var(--gold); }
+  .aw-set input[type=checkbox] { accent-color: var(--aqua); }
+  .aw-set output { min-width: 2.4em; text-align: right; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .aw-small-btn {
+    font: inherit; font-size: 11.5px; letter-spacing: 0.1em; margin-top: 10px;
+    background: transparent; color: var(--ink-dim); border: 1px solid var(--gold-line);
+    border-radius: 3px; padding: 4px 12px; cursor: pointer;
+  }
+  .aw-small-btn:hover { color: var(--gold); border-color: var(--gold); }
+
+  .aw-foot {
+    text-align: center; font-size: 11px; color: var(--ink-faint);
+    letter-spacing: 0.08em; margin-top: 4px;
+  }
+  .aw-foot button { margin-left: 8px; margin-top: 0; }
+
+  @media (max-width: 560px) {
+    .aw-choices { grid-template-columns: 1fr; }
+    .aw-actions button { width: 100%; padding: 12px 18px; }
+  }
+
+  /* ── PC Preview Chrome (BotW obsidian-gold) ── */
+  #aw-hint {
+    position: fixed; left: 50%; top: 75%; transform: translate(-50%, -50%); z-index: 6; display: none;
+    background: var(--panel); border: 1px solid var(--gold-line); border-top: 2px solid var(--gold);
+    border-radius: 4px; padding: 11px 24px; font-size: 14px; line-height: 1.65;
+    text-align: center; pointer-events: none; max-width: min(760px, 94vw);
+    backdrop-filter: blur(10px); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  #aw-hint strong { font-family: var(--serif-jp); color: var(--gold); letter-spacing: 0.14em; font-weight: 700; }
+  #aw-hint small { font-size: 11.5px; color: var(--ink-dim); letter-spacing: 0.05em; }
+  body.desktop.unlocked #aw-hint { display: block; }
+  body.awui-menu-open #aw-hint, body.awui-menu-open #aw-resume,
+  body.awui-memory-open #aw-hint, body.awui-memory-open #aw-resume,
+  body.awui-talk-open #aw-hint, body.awui-talk-open #aw-resume { display: none !important; }
+
+  #aw-resume {
+    position: fixed; right: 20px; bottom: 20px; z-index: 6; display: none; pointer-events: none;
+    background: var(--panel); border: 1px solid var(--gold-line); border-radius: 3px;
+    padding: 5px 14px; font-size: 11.5px; letter-spacing: 0.1em; color: var(--gold);
+    backdrop-filter: blur(8px);
+  }
+  body.desktop.relock #aw-resume { display: block; }
+
+  #aw-reticle {
+    position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
+    border-radius: 50%; z-index: 6;
+    background: rgba(255, 250, 232, 0.85); box-shadow: 0 0 0 1px rgba(8, 12, 20, 0.6), 0 0 8px rgba(92, 238, 255, 0.5);
+    display: none; pointer-events: none;
+  }
+  body.desktop.locked #aw-reticle { display: block; }
+  body.aw-nohud #aw-reticle { display: none; }
+
+  #aw-back {
+    position: fixed; right: 16px; top: 14px; z-index: 7; display: none;
+    font-family: var(--sans); font-size: 11.5px; letter-spacing: 0.12em;
+    background: var(--panel); color: var(--ink-dim);
+    border: 1px solid var(--gold-line); border-radius: 3px; padding: 6px 13px;
+    cursor: pointer; backdrop-filter: blur(8px);
+    transition: border-color 0.15s, color 0.15s;
+  }
+  #aw-back:hover { color: var(--gold); border-color: var(--gold); }
+  body.desktop #aw-back { display: block; }
+  body.aw-nohud #aw-back { display: none; }
+  #aw-lang-top {
+    position: fixed; right: 16px; top: 14px; z-index: 12;
+    font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.1em;
+    background: var(--panel); color: var(--aqua);
+    border: 1px solid var(--aqua-line); border-radius: 3px; padding: 6px 14px;
+    cursor: pointer; backdrop-filter: blur(8px);
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }
+  #aw-lang-top:hover { background: rgba(92, 238, 255, 0.16); color: var(--ink); border-color: var(--aqua); }
+  body:not(.landing) #aw-lang-top { display: none; }
+  .aw-tab-link {
+    display: inline-flex; align-items: center; text-decoration: none;
+    color: var(--gold-hi); border-color: var(--gold-line-hi);
+    background: rgba(232, 208, 142, 0.12);
+  }
+  .aw-tab-link:hover { border-color: var(--aqua); color: var(--aqua); background: rgba(92, 238, 255, 0.14); }
+  .aw-tab-prologue {
+    background: linear-gradient(180deg, rgba(92, 238, 255, 0.2), rgba(24, 52, 76, 0.82));
+    border-color: var(--aqua); color: #ffffff; font-weight: 700;
+    box-shadow: 0 0 18px rgba(92, 238, 255, 0.22);
+  }
+  .aw-tab-prologue:hover { background: rgba(92, 238, 255, 0.28); border-color: #ffffff; color: #ffffff; }
+
+  /* ── Full-Screen Real-Time 3D Spatial Opening Prologue Cinema Overlay (plays audio/prologue.mp3) ── */
+  body.aw-prologue-open #aw-landing,
+  body.aw-prologue-open #aw-overlay,
+  body.aw-prologue-open #aw-hint,
+  body.aw-prologue-open #aw-resume,
+  body.aw-prologue-open #aw-back,
+  body.aw-prologue-open #aw-lang-top,
+  body.aw-prologue-open #aw-reticle { display: none !important; }
+
+  #aw-prologue {
+    position: fixed; inset: 0; z-index: 40; display: none; pointer-events: none;
+    flex-direction: column; justify-content: space-between;
+  }
+  body.aw-prologue-open #aw-prologue { display: flex; }
+  body.xr #aw-prologue { display: none !important; } /* VR renders floating 3D cinema board instead */
+
+  .aw-pro-topbar {
+    pointer-events: auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 22px;
+    background: linear-gradient(180deg, rgba(6, 10, 18, 0.88) 0%, rgba(6, 10, 18, 0.42) 100%);
+    border-bottom: 1px solid rgba(232, 208, 142, 0.28);
+  }
+  .aw-pro-badge {
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.18em; color: var(--aqua);
+    background: rgba(8, 12, 20, 0.78); border: 1px solid rgba(92, 238, 255, 0.45);
+    border-radius: 999px; padding: 4px 13px;
+  }
+  .aw-pro-ctrls { display: flex; gap: 8px; }
+  .aw-pro-iconbtn {
+    font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+    background: rgba(8, 12, 20, 0.84); color: var(--ink);
+    border: 1px solid rgba(232, 208, 142, 0.4); border-radius: 999px; padding: 4px 13px;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .aw-pro-iconbtn:hover { border-color: var(--aqua); color: var(--aqua); }
+
+  .aw-pro-botbar {
+    pointer-events: auto;
+    width: 100%;
+    background: linear-gradient(180deg, rgba(6, 10, 18, 0) 0%, rgba(6, 10, 18, 0.62) 28%, rgba(6, 10, 18, 0.90) 100%);
+    padding: 8px clamp(14px, 3vw, 36px) 10px;
+  }
+  .aw-pro-inner {
+    max-width: 900px; margin: 0 auto;
+    background: rgba(10, 15, 26, 0.80); backdrop-filter: blur(8px);
+    border: 1px solid rgba(232, 208, 142, 0.38); border-left: 4px solid var(--gold);
+    border-radius: 9px; padding: 9px 16px 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .aw-pro-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .aw-pro-era { font-size: 10.5px; letter-spacing: 0.16em; color: var(--aqua); font-weight: 700; }
+  .aw-pro-title { margin: 0; font-family: var(--serif-jp); font-size: clamp(16px, 2vw, 20px); color: var(--gold-hi); letter-spacing: 0.05em; }
+  .aw-pro-text { margin: 0; font-size: 12.5px; line-height: 1.5; color: #f2ede2; }
+  .aw-pro-quote {
+    margin: 0; padding: 5px 11px; border-radius: 5px;
+    background: rgba(18, 28, 46, 0.84); border-left: 3px solid var(--aqua);
+    font-size: 12.5px; line-height: 1.48; color: #fff8e6;
+  }
+  .aw-pro-quote b { color: var(--aqua); font-size: 11.5px; margin-right: 7px; letter-spacing: 0.05em; }
+  .aw-pro-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .aw-pro-dots { display: flex; gap: 8px; align-items: center; }
+  .aw-pro-dot {
+    width: 10px; height: 10px; border-radius: 999px; border: 0; padding: 0; cursor: pointer;
+    background: rgba(246, 241, 228, 0.28); transition: all 0.2s;
+  }
+  .aw-pro-dot.on { width: 28px; background: var(--gold); }
+  .aw-pro-nav { display: flex; gap: 8px; flex-wrap: wrap; }
+  .aw-pro-btn {
+    font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; cursor: pointer;
+    padding: 7px 16px; border-radius: 5px; border: 1px solid var(--gold-line);
+    background: rgba(18, 26, 40, 0.92); color: var(--ink); transition: all 0.15s;
+  }
+  .aw-pro-btn:hover { border-color: var(--aqua); color: #fff; }
+  .aw-pro-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .aw-pro-btn.primary {
+    background: linear-gradient(180deg, #f3e0a8 0%, #d4b162 100%);
+    color: #0c121e; border-color: #fff3cf;
+  }
+  .aw-pro-btn.primary:hover { filter: brightness(1.06); }
+</style>
+</head>
+<body>
+<div id="aw-stage"></div>
+<div id="aw-overlay"></div>
+<div id="aw-reticle"></div>
+<div id="aw-hint"><strong>クリックで旅をはじめる — CLICK TO PLAY</strong><br><small>W 歩く ・ Shift 走る ・ 1〜4 魔法(ヒール/ファイア/アイス/サンダー) ・ T 音声魔法 ・ E 話す/建物に入る/乗馬(長押し下馬)/登る ・ Tab 装備/ギルド/お店</small></div>
+<div id="aw-resume">クリックで視点操作に戻る — CLICK TO RESUME</div>
+<button id="aw-back" type="button">← タイトル TITLE</button>
+<button id="aw-lang-top" type="button" aria-label="Switch language">🌐 日本語 / EN</button>
+
+<main id="aw-landing">
+  <div class="aw-hero">
+    <header class="aw-title">
+      <div class="aw-kicker">ADVENTURE OF YURA ISLAND</div>
+      <h1>WINDWALKER</h1>
+      <div class="aw-rule"><span></span><i></i><span></span></div>
+      <h2 data-ja="風の島と約束の剣" data-en="THE ISLAND OF WIND">風の島と約束の剣</h2>
+      <p data-ja="一年前、影の王の軍勢が島を襲い、幼なじみのミナを湖の城へ連れ去った。<br>ミドリノ町の上で目を覚ましたあなた――仲間と剣と魔法の力で四つの結界塔を解放し、ミナを救い出そう。"
+         data-en="One year ago, the Shadow King's army attacked Yura Island and took your childhood friend Mina to Lake Castle.<br>Waking above Greenfield Town—take up sword and magic, unlock the four Barrier Towers, and bring her home.">一年前、影の王の軍勢が島を襲い、幼なじみのミナを湖の城へ連れ去った。<br>ミドリノ町の上で目を覚ましたあなた――仲間と剣と魔法の力で四つの結界塔を解放し、ミナを救い出そう。</p>
+    </header>
+
+    <div class="aw-deck">
+      <section id="aw-start" class="aw-start" hidden aria-label="はじめかた START">
+        <div class="aw-choices" role="radiogroup" aria-label="はじめかた START">
+          <label class="aw-choice" id="aw-choice-continue">
+            <input type="radio" name="aw-start" value="continue" checked>
+            <span class="aw-choice-body"><b data-ja="つづきから" data-en="Continue">つづきから</b><em>CONTINUE</em><small id="aw-save-summary"></small></span>
+          </label>
+          <label class="aw-choice" id="aw-choice-new">
+            <input type="radio" name="aw-start" value="new">
+            <span class="aw-choice-body"><b data-ja="はじめから" data-en="New Game">はじめから</b><em>NEW GAME</em><small data-ja="記録を消して、ミドリノ町の丘から旅立つ" data-en="Erase save and start fresh above Greenfield Town">記録を消して、ミドリノ町の丘から旅立つ</small></span>
+          </label>
+        </div>
+        <div id="aw-confirm" class="aw-confirm" role="alertdialog" aria-modal="true" aria-labelledby="aw-confirm-q" hidden>
+          <p id="aw-confirm-q" data-ja="記録を消して、はじめから始めますか？" data-en="Erase your saved progress and start a new journey?">記録を消して、はじめから始めますか？</p>
+          <div class="aw-confirm-btns">
+            <button type="button" id="aw-confirm-yes" data-ja="はい" data-en="Yes">はい</button>
+            <button type="button" id="aw-confirm-no" data-ja="いいえ" data-en="No">いいえ</button>
+          </div>
+        </div>
+      </section>
+      <div class="aw-note" id="aw-start-note" role="status"></div>
+
+      <div class="aw-actions">
+        <button id="enter-vr-prologue" type="button" disabled><span data-ja="🎬 VRプロローグから始める" data-en="🎬 Start VR Prologue">🎬 VRプロローグから始める</span><small>VR OPENING PROLOGUE</small></button>
+        <button id="enter-vr" type="button" disabled><span data-ja="⚔ VR で旅立つ" data-en="⚔ Enter VR">⚔ VR で旅立つ</span><small>ENTER VR</small></button>
+        <button id="pc-preview" type="button"><span data-ja="PC で旅立つ" data-en="Play on PC">PC で旅立つ</span><small>PLAY ON PC</small></button>
+      </div>
+      <div class="aw-progress"><div id="aw-progress-bar"></div></div>
+      <div class="aw-note" id="aw-progress-label">読み込み中 loading…</div>
+      <div class="aw-note" id="aw-vr-note"></div>
+
+      <nav class="aw-tabs" aria-label="ガイドと設定">
+        <button class="aw-tab aw-tab-prologue" id="aw-prologue-btn" type="button"><span data-ja="🎬 3Dプロローグを見る（PC / VR）" data-en="🎬 Watch 3D Prologue (PC / VR)">🎬 3Dプロローグを見る（PC / VR）</span><small>3D / VR PROLOGUE</small></button>
+        <a class="aw-tab aw-tab-link" id="aw-story-link" href="story.html"><span data-ja="冒険ガイド" data-en="Adventure Guide">冒険ガイド</span><small>GUIDE</small></a>
+        <button class="aw-tab" type="button" data-drawer="controls" aria-expanded="false"><span data-ja="遊び方" data-en="Controls">遊び方</span><small>CONTROLS</small></button>
+        <button class="aw-tab" type="button" data-drawer="safety" aria-expanded="false"><span data-ja="安全のために" data-en="Safety">安全のために</span><small>SAFETY</small></button>
+        <button class="aw-tab" type="button" data-drawer="settings" aria-expanded="false"><span data-ja="設定" data-en="Settings">設定</span><small>SETTINGS</small></button>
+      </nav>
+
+      <section class="aw-drawer" id="aw-drawer-controls" hidden>
+        <h3><span data-ja="遊び方と操作" data-en="How to Play &amp; Controls">遊び方と操作</span><small>HOW TO PLAY</small></h3>
+        <div class="aw-cols">
+          <div>
+            <ul>
+              <li><b>VR（Meta Quest）</b>：その場で足踏み移動。右肩後ろに剣、左肩後ろに盾を装備。<b>Yボタン</b>でレーザー選択メニュー（装備・魔法・ギルド・お店）。</li>
+              <li><b>魔法＆音声認識詠唱</b>：<b>ヒール / ファイア / アイス / サンダー</b>の4魔法。ブラウザ音声認識（<kbd>T</kbd> / マイクボタン）で声で唱えたり、VRは<b>Bボタン</b>で即詠唱！</li>
+              <li><b>高い騎乗視点＆ランス変形</b>：馬のそばで <b>X / A / グリップ</b>（PCは <kbd>E</kbd>）で騎乗。剣が<b>ランス</b>に変形！降りるときは長押し。</li>
+              <li><b>冒険者ギルド・お店・レベルアップ</b>：5つの町は安全地帯（敵は出ません）。ギルド依頼や魔物討伐でレベルとゴールドを稼いで装備を強化！</li>
+              <li><b>満タンHPチャージ斬撃＆フックショット</b>：HP満タンで剣長押し→ビーム発射。木にもフックショット＆木登りOK。</li>
+            </ul>
+          </div>
+          <div>
+            <ul>
+              <li><b>PC Controls</b>: <kbd>W</kbd> Walk <kbd>Shift</kbd> Sprint <kbd>A</kbd><kbd>D</kbd> Turn <kbd>Mouse</kbd> Look</li>
+              <li><b>Magic (1-Tap &amp; Voice)</b>: <kbd>1</kbd> Heal · <kbd>2</kbd> Fire (AoE) · <kbd>3</kbd> Ice (Freeze) · <kbd>4</kbd> Thunder (Guard Break) · <kbd>T</kbd> <b>Voice Magic Mic</b></li>
+              <li><kbd>Space</kbd> Jump / <b>Paraglider</b> · <kbd>V</kbd> Whistle for Horse · <kbd>E</kbd> Talk / Mount (<b>Hold E</b> Dismount) / Climb Trees &amp; Cliffs</li>
+              <li><kbd>Tab</kbd> / <kbd>I</kbd> <b>Item / Magic / Guild / Shop Box</b> · <kbd>M</kbd> Map · <kbd>J</kbd> Story · Settings for <b>JA/EN &amp; Haptics</b></li>
+              <li><kbd>LMB</kbd> Attack (<b>Hold at Full HP</b> for Sword Beam) / Hookshot · <kbd>RMB</kbd> Shield / Bow</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="aw-drawer" id="aw-drawer-safety" hidden>
+        <h3><span data-ja="安全のために" data-en="Play Safely">安全のために</span><small>SAFETY</small></h3>
+        <ul>
+          <li>広さは <b>1.5 m × 1.5 m</b>。前後に歩く場面はなく、その場で足踏みして進みます。</li>
+          <li>まわりを片づけ、腕を伸ばして一回りし、何にも当たらないことを確かめてください。</li>
+          <li>コントローラーのストラップを手首に通し、平らな床の上で遊んでください。</li>
+          <li>気分が悪くなったり痛みが出たら、すぐにやめて休んでください。水分補給を忘れずに。</li>
+        </ul>
+      </section>
+
+      <section class="aw-drawer" id="aw-drawer-settings" hidden>
+        <h3><span data-ja="設定" data-en="Settings">設定</span><small>SETTINGS</small></h3>
+        <form id="aw-settings" onsubmit="return false"></form>
+        <button class="aw-small-btn" id="aw-settings-reset" type="button">初期値に戻す RESET</button>
+      </section>
+
+      <div class="aw-foot">
+        <span id="aw-pwa"></span>
+        <button class="aw-small-btn" id="aw-pwa-install" type="button" hidden>アプリとして入れる INSTALL</button>
+        <button class="aw-small-btn" id="aw-pwa-update" type="button" hidden>新しい版に更新 UPDATE</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ── Full-Screen Live 3D / VR Conversation Opening Prologue HUD (WebAudio prologue.mp3 + Gemini Live Voices) ── -->
+<div id="aw-prologue" role="dialog" aria-modal="true" aria-labelledby="aw-pro-title">
+  <div class="aw-pro-topbar">
+    <span class="aw-pro-badge" id="aw-pro-badge">3D PROLOGUE · CHAPTER 1 / 4</span>
+    <div class="aw-pro-ctrls">
+      <button type="button" class="aw-pro-iconbtn" id="aw-pro-auto">▶ 自動進行 ON</button>
+      <button type="button" class="aw-pro-iconbtn" id="aw-pro-mute">♪ BGM ON</button>
+      <button type="button" class="aw-pro-iconbtn" id="aw-pro-close">✕ スキップ</button>
+    </div>
+  </div>
+  <div class="aw-pro-botbar">
+    <div class="aw-pro-inner" id="aw-pro-card">
+      <div class="aw-pro-head">
+        <h2 class="aw-pro-title" id="aw-pro-title"></h2>
+        <div class="aw-pro-era" id="aw-pro-era"></div>
+      </div>
+      <blockquote class="aw-pro-quote" id="aw-pro-quotebox">
+        <b id="aw-pro-speaker"></b><span id="aw-pro-quote"></span>
+      </blockquote>
+      <div class="aw-pro-foot">
+        <div class="aw-pro-dots" id="aw-pro-dots"></div>
+        <div class="aw-pro-nav">
+          <button type="button" class="aw-pro-btn" id="aw-pro-prev">← 前のセリフ</button>
+          <button type="button" class="aw-pro-btn primary" id="aw-pro-next">次のセリフへ →</button>
+          <button type="button" class="aw-pro-btn primary" id="aw-pro-play" hidden>⚔ この丘から冒険をはじめる</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Collapsible landing drawers — keeps the 3D island vista completely open by default
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('.aw-tab[data-drawer]');
+    if (!btn) return;
+    const open = btn.getAttribute('aria-expanded') === 'true';
+    for (const b of document.querySelectorAll('.aw-tab[data-drawer]')) {
+      const target = document.getElementById('aw-drawer-' + b.dataset.drawer);
+      const on = b === btn && !open;
+      b.setAttribute('aria-expanded', on ? 'true' : 'false');
+      if (target) target.hidden = !on;
+    }
+  });
+
+  // Bilingual JA/EN toggle synced with localStorage, in-game settings & live 3D/VR Conversation Prologue HUD
+  (function initLandingLangAnd3DPrologue() {
+    const btn = document.getElementById('aw-lang-top');
+    const storyLink = document.getElementById('aw-story-link');
+    function readLang() {
+      try {
+        const q = new URLSearchParams(location.search).get('lang');
+        if (q === 'en' || q === 'ja') return q;
+        return localStorage.getItem('windwalker.lang') === 'en' ? 'en' : 'ja';
+      } catch { return 'ja'; }
+    }
+    let cur = readLang();
+
+    const proBtn = document.getElementById('aw-prologue-btn');
+    const proBadge = document.getElementById('aw-pro-badge');
+    const proCard = document.getElementById('aw-pro-card');
+    const proEra = document.getElementById('aw-pro-era');
+    const proTitle = document.getElementById('aw-pro-title');
+    const proQuoteBox = document.getElementById('aw-pro-quotebox');
+    const proSpeaker = document.getElementById('aw-pro-speaker');
+    const proQuote = document.getElementById('aw-pro-quote');
+    const proDots = document.getElementById('aw-pro-dots');
+    const proPrev = document.getElementById('aw-pro-prev');
+    const proNext = document.getElementById('aw-pro-next');
+    const proPlay = document.getElementById('aw-pro-play');
+    const proClose = document.getElementById('aw-pro-close');
+    const proMute = document.getElementById('aw-pro-mute');
+    const proAuto = document.getElementById('aw-pro-auto');
+
+    const P = () => window.AW?.ctx?.game?.prologue || null;
+
+    function syncHud(ev) {
+      const L = cur === 'en' ? 'en' : 'ja';
+      const idx = ev.idx || 0, total = ev.total || 6;
+      const bIdx = ev.beatIdx || 0, bTot = ev.beatTotal || 1;
+      const isLast = !!ev.isLast;
+      proBadge.textContent = L === 'en'
+        ? `VR / 3D PROLOGUE · ${idx + 1}/${total} · LINE ${bIdx + 1}/${bTot}`
+        : `VR / 3Dプロローグ · 場面 ${idx + 1}/${total} · ${bIdx + 1}/${bTot}`;
+      proEra.textContent = ev.era || '';
+      proTitle.textContent = ev.title || '';
+      proSpeaker.textContent = ev.speaker || '';
+      proQuote.textContent = ev.quote || '';
+      if (ev.speakerColor) {
+        proSpeaker.style.color = ev.speakerColor;
+        proQuoteBox.style.borderLeftColor = ev.speakerColor;
+        proCard.style.borderLeftColor = ev.speakerColor;
+      }
+      proPrev.disabled = idx === 0 && bIdx === 0;
+      proPrev.textContent = L === 'en' ? '← Prev' : '← 戻る';
+      proNext.hidden = isLast;
+      proNext.textContent = L === 'en' ? 'Next →' : '次へ →';
+      proPlay.hidden = !isLast;
+      proPlay.textContent = L === 'en' ? '⚔ Begin Your Journey' : '⚔ ユラ島の旅をはじめる';
+      proClose.textContent = L === 'en' ? '✕ Skip' : '✕ スキップ';
+      proMute.textContent = ev.muted ? '🔇 BGM OFF' : '♪ BGM ON';
+      if (proAuto) {
+        proAuto.textContent = ev.autoPlay
+          ? (L === 'en' ? '▶ Auto: ON' : '▶ 自動進行 ON')
+          : (L === 'en' ? '⏸ Auto: OFF' : '⏸ 自動進行 OFF');
+      }
+      proDots.innerHTML = Array.from({ length: total }, (_, i) =>
+        `<button type="button" class="aw-pro-dot${i === idx ? ' on' : ''}" data-i="${i}" aria-label="Act ${i + 1}"></button>`
+      ).join('');
+    }
+
+    // Bind events once AW.ctx is ready
+    let bound = false;
+    function bindEngineEvents() {
+      if (bound || !window.AW?.ctx?.events) return false;
+      bound = true;
+      window.AW.ctx.events.on('prologue:scene', (ev) => syncHud(ev));
+      return true;
+    }
+    const waitBind = setInterval(() => { if (bindEngineEvents()) clearInterval(waitBind); }, 150);
+
+    function open3DPrologue() {
+      // On a VR headset (Meta Quest), clicking the prologue tab launches directly into VR!
+      const vrProBtn = document.getElementById('enter-vr-prologue');
+      if (vrProBtn && !vrProBtn.disabled && !document.body.classList.contains('xr')) {
+        vrProBtn.click();
+        return;
+      }
+      bindEngineEvents();
+      try { window.AW?.ctx?.audio?.resume?.(); } catch {}
+      const pro = P();
+      if (pro) {
+        pro.start({ idx: 0 });
+      } else {
+        const waitReady = setInterval(() => {
+          bindEngineEvents();
+          const pr = P();
+          if (pr) { clearInterval(waitReady); pr.start({ idx: 0 }); }
+        }, 120);
+      }
+    }
+
+    if (proBtn) proBtn.addEventListener('click', open3DPrologue);
+    if (proClose) proClose.addEventListener('click', () => P()?.stop({ startGame: false }));
+    if (proPrev) proPrev.addEventListener('click', () => P()?.prev());
+    if (proNext) proNext.addEventListener('click', () => P()?.next());
+    if (proPlay) proPlay.addEventListener('click', () => P()?.stop({ startGame: true }));
+    if (proMute) proMute.addEventListener('click', () => P()?.toggleMute());
+    if (proAuto) proAuto.addEventListener('click', () => P()?.toggleAuto());
+    if (proQuoteBox) proQuoteBox.addEventListener('click', () => P()?.next());
+    if (proDots) proDots.addEventListener('click', (e) => {
+      const d = e.target.closest('.aw-pro-dot');
+      if (d) P()?.goTo(Number(d.dataset.i) || 0);
+    });
+    document.addEventListener('keydown', (e) => {
+      const pro = P();
+      if (!pro || !pro.active) return;
+      if (e.key === 'Escape') pro.stop({ startGame: false });
+      else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); pro.next(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); pro.prev(); }
+    });
+    window.AW_PROLOGUE = { open: open3DPrologue, close: (s) => P()?.stop({ startGame: !!s }) };
+
+    function applyLang(lang) {
+      cur = lang;
+      document.documentElement.lang = lang;
+      try { localStorage.setItem('windwalker.lang', lang); } catch {}
+      for (const el of document.querySelectorAll('[data-ja][data-en]')) {
+        el.innerHTML = lang === 'en' ? el.dataset.en : el.dataset.ja;
+      }
+      if (btn) btn.textContent = lang === 'en' ? '🌐 日本語へ' : '🌐 English';
+      if (storyLink) storyLink.href = 'story.html?lang=' + lang;
+      try { window.AW?.ctx?.settings?.set?.('lang', lang); } catch {}
+    }
+    applyLang(cur);
+    if (btn) btn.addEventListener('click', () => { applyLang(cur === 'en' ? 'ja' : 'en'); });
+  })();
+</script>
+<script>window.AW_BUILD = '63b36a31350b';</script>
+<script type="module" src="v/63b36a31350b/js/main.js" onerror="location.replace(location.pathname + '?r=' + Date.now())"></script>
+</body>
+</html>

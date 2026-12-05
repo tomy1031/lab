@@ -1,0 +1,17 @@
+{
+  "name": "ことばタウン — VR にほんご かいわ",
+  "short_name": "ことばタウン",
+  "description": "VR の まちで 日本語を 声に 出して 練習する。会話は Gemini Live（ネットと API キーが ひつよう）。一度 開けば、まち・場面・台本・お手本の 音声は オフラインでも つかえます。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#cfe9f3",
+  "theme_color": "#7cc5a0",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
