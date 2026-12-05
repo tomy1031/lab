@@ -1,227 +1,167 @@
-// js/game/prologue.js — Real-Time 3D / VR Interactive Conversation Prologue.
-// Stages 4 atmospheric live 3D chapters across Yura Island with 14 fully voiced (JA & EN Gemini Live)
-// character-to-character dialogue beats, active-speaker 3D spotlight & overhead nameplate,
-// listener head/body turning, smooth PC speaker-framing camera, 360° Meta Quest VR standing immersion
-// with floating VR dialogue board, automatic conversation flow after each voice clip, and pure WebAudio
-// prologue.mp3 BGM (with automatic ducking while characters speak).
+// js/game/prologue.js — 6-Space Theatrical VR / 3D Opening Prologue.
+// Transforms the entire 360° VR space across 6 distinct atmospheric worlds with smooth VR sphere curtain
+// transitions, 20 dedicated JA/EN Gemini Live voiced lines (Narrator + Mina + Towa + Gando + Hana + Shadow King),
+// intimate VR camera heights (standing, fallen low on the wet stone bridge, waking up in a sunlit bedroom),
+// expressive 3D props (warm herb bread, honed sword, blazing gate, towering Shadow King, soup bowl),
+// film-style VR subtitle ribbon, and pure WebAudio prologue.mp3 BGM with automatic voice ducking.
 import * as THREE from 'three';
 import { heightAt, fx, flash } from './util.js';
 import { isEn } from '../core/i18n.js';
 import { makePanel, card, text, C, wrap } from '../ui/text.js';
+import { PROLOGUE_SPEAKERS, PROLOGUE_ACTS } from './prologue.data.js';
 
 const DEG = Math.PI / 180;
+const ISO_X = 520;
+const ISO_Z = 520;
 
-const SPEAKER_META = {
-  mina:  { ja: 'ミナ', en: 'Mina', roleJa: '幼なじみ', roleEn: 'Childhood Friend', color: '#ffe394', hex: 0xffe394 },
-  gando: { ja: 'ガンド爺', en: 'Old Gando', roleJa: '町の鍛冶屋', roleEn: 'Town Blacksmith', color: '#ffb347', hex: 0xffb347 },
-  towa:  { ja: 'トワ', en: 'Towa', roleJa: 'ミナの妹', roleEn: "Mina's Sister", color: '#5ceeff', hex: 0x5ceeff },
-  hana:  { ja: 'ハナ', en: 'Hana', roleJa: 'ミドリノ町の宿屋', roleEn: 'Greenfield Innkeeper', color: '#8ef5b4', hex: 0x8ef5b4 },
-  leon:  { ja: 'レオン', en: 'Leon', roleJa: '冒険者ギルド長', roleEn: 'Guild Master', color: '#ffd166', hex: 0xffd166 },
-  marco: { ja: 'マルコ', en: 'Marco', roleJa: '道具・武器屋', roleEn: 'Shopkeeper', color: '#f7c873', hex: 0xf7c873 },
-  kuro:  { ja: 'クロ', en: 'Kuro', roleJa: '町の衛兵隊長', roleEn: 'Guard Captain', color: '#9ec5ff', hex: 0x9ec5ff },
-};
+// ── Procedural 360° Sky Dome Textures (zero external assets, instant crisp VR skies!) ──
+function makeStarDomeTex() {
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 512;
+  const g = cv.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#02040b');
+  grad.addColorStop(0.45, '#070d22');
+  grad.addColorStop(0.7, '#0b142c');
+  grad.addColorStop(1, '#03050d');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 1024, 512);
+  // Subtle milky-way nebula glow band
+  const neb = g.createRadialGradient(512, 230, 30, 512, 230, 360);
+  neb.addColorStop(0, 'rgba(92, 180, 255, 0.16)');
+  neb.addColorStop(0.5, 'rgba(130, 105, 220, 0.08)');
+  neb.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  g.fillStyle = neb;
+  g.fillRect(0, 0, 1024, 512);
+  // Crisp starfield
+  let seed = 4219;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 650; i++) {
+    const x = rnd() * 1024, y = rnd() * 440;
+    const r = rnd() < 0.12 ? 1.8 : rnd() < 0.4 ? 1.1 : 0.65;
+    const col = rnd() < 0.25 ? '#ffe8b0' : rnd() < 0.55 ? '#c6e8ff' : '#ffffff';
+    g.globalAlpha = 0.35 + rnd() * 0.65;
+    g.fillStyle = col;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
-export const PROLOGUE_SCENES = [
-  {
-    id: 'quiet_town',
-    timeOfDay: 10.2,
-    anchor: { x: -24.0, z: 461.0 },
-    camDist: 4.1,
-    camYaw: -28,
-    camPitch: -10,
-    lightIntensity: 0,
-    fxKind: 'petal',
-    fxColor: 0xfff0b8,
-    era: { ja: '第1章 / 全4章 · 一年前のミドリノ町（朝）', en: 'CHAPTER 1 / 4 · ONE YEAR AGO IN GREENFIELD TOWN' },
-    title: { ja: '旅立ちの前の約束', en: 'A Promise Before the Battle' },
-    actors: [
-      { id: 'mina', key: 'char_oracle', offset: [0.1, -0.15], yaw: 0, scale: 1.05, clip: 'Idle' },
-      { id: 'gando', key: 'char_smith', offset: [-1.45, -0.35], yaw: -24, scale: 1.05, clip: 'Idle' },
-      { id: 'kuro', key: 'char_guard', offset: [1.55, -0.45], yaw: 24, scale: 1.02, clip: 'Idle' },
-      { id: 'towa', key: 'char_mage', offset: [-0.7, -1.45], yaw: -10, scale: 0.96, clip: 'Idle' },
-    ],
-    beats: [
-      {
-        speaker: 'gando',
-        voiceId: 'mem_v4_2_0',
-        ja: 'お前のために特製の剣を鍛え直したぞ。馬に乗れば長いランスに変わり、体力が満タンなら光の斬撃を飛ばせるんだ。',
-        en: 'I forged a special blade for you. On horseback it becomes a long lance, and at full health it fires a wave of light.',
-      },
-      {
-        speaker: 'mina',
-        voiceId: 'mem_v4_2_1',
-        ja: 'ガンドさん、クロさん、町の防衛をお願いします。私たちは橋の向こうで魔物の親玉を食い止めてきます！',
-        en: 'Gando, Kuro, please keep the townspeople safe. We will hold the monsters back at the lake bridge!',
-      },
-      {
-        speaker: 'gando',
-        voiceId: 'mem_v4_2_2',
-        ja: '無茶はするなよ。二人とも絶対に生きてミドリノ町へ帰ってこい！ 町の灯りはわしらが守り抜く！',
-        en: 'Do not be reckless. Both of you swear you will come back to Greenfield alive! We will guard the town!',
-      },
-    ],
-  },
-  {
-    id: 'shadow_raid',
-    timeOfDay: 21.8,
-    anchor: { x: -23.0, z: 459.0 },
-    camDist: 4.6,
-    camYaw: 12,
-    camPitch: -10,
-    lightColor: 0xff4568,
-    lightIntensity: 2.0,
-    portal: true,
-    fxKind: 'ember',
-    fxColor: 0xff4d6d,
-    era: { ja: '第2章 / 全4章 · 嵐の夜', en: 'CHAPTER 2 / 4 · THE NIGHT OF THE RAID' },
-    title: { ja: 'ミナの決断と、トワへの託し', en: "Mina's Sacrifice" },
-    actors: [
-      { id: 'mina', key: 'char_oracle', offset: [0.0, -0.25], yaw: 0, scale: 1.06, clip: 'Idle' },
-      { id: 'towa', key: 'char_mage', offset: [-1.45, 0.55], yaw: -32, scale: 0.96, clip: 'Idle' },
-      { id: 'gando', key: 'char_smith', offset: [1.6, 0.65], yaw: 34, scale: 1.04, clip: 'Idle' },
-      { id: 'raider1', key: 'char_knight', offset: [-1.45, -1.25], yaw: -18, scale: 1.16, clip: 'Walk', shadow: true, color: 0xff2b55 },
-      { id: 'raider2', key: 'char_knight', offset: [1.45, -1.3], yaw: 18, scale: 1.16, clip: 'Walk', shadow: true, color: 0x9b2bff },
-      { id: 'raider3', key: 'char_guard', offset: [0.0, -2.1], yaw: 0, scale: 1.24, clip: 'Idle', shadow: true, color: 0xff1f44 },
-    ],
-    beats: [
-      {
-        speaker: 'mina',
-        voiceId: 'mem_v4_1_0',
-        ja: '魔王の魔物たちが町に攻めてきたの……！ 私が湖の城へ行くから、みんなを逃がして。ケガをしたあなたはここでしっかり休んで！',
-        en: "The Shadow King's monsters are attacking our town! I will go to Lake Castle to buy time—please rest here until your wounds heal!",
-      },
-      {
-        speaker: 'towa',
-        voiceId: 'mem_v4_1_1',
-        ja: 'お姉ちゃん、一人で魔王の城に行くなんてダメだよ！ ……わかった、騎士さんが目を覚ますまで私が絶対にここで看病するからね！',
-        en: "Mina, you cannot go to the Shadow King's castle alone! ...Okay, I promise I will take care of our friend here until they wake up!",
-      },
-      {
-        speaker: 'mina',
-        voiceId: 'mem_v4_1_2',
-        ja: 'ごめんね、トワ。目が覚めたら伝えて――「4つの結界塔を壊せば、湖の城への橋が開く。必ず助けに来て」って！',
-        en: 'Thank you, Towa. When they wake up, tell them: "Break the 4 Barrier Towers to open the bridge to Lake Castle, and come rescue me!"',
-      },
-    ],
-  },
-  {
-    id: 'bridge_recovery',
-    timeOfDay: 23.4,
-    anchor: { x: 0.0, z: 156.5 },
-    camDist: 4.2,
-    camYaw: 0,
-    camPitch: -10,
-    lightColor: 0x5ceeff,
-    lightIntensity: 1.25,
-    healingCircle: true,
-    fxKind: 'shard',
-    fxColor: 0x7ef2ff,
-    era: { ja: '第3章 / 全4章 · 鏡湖の桟橋と一年の祈り', en: 'CHAPTER 3 / 4 · A YEAR OF PRAYERS AT MIRROR LAKE' },
-    title: { ja: '光の橋の向こうから届く声', en: 'A Voice Across the Moonlit Lake' },
-    actors: [
-      { id: 'mina', key: 'char_oracle', offset: [0.0, -0.55], yaw: 0, scale: 1.05, clip: 'Idle', shadow: true, color: 0x9ef5ff, opacity: 0.9 },
-      { id: 'towa', key: 'char_mage', offset: [-1.4, 0.1], yaw: -26, scale: 0.98, clip: 'Idle' },
-      { id: 'hana', key: 'char_townswoman', offset: [1.45, 0.05], yaw: 26, scale: 1.02, clip: 'Idle' },
-    ],
-    beats: [
-      {
-        speaker: 'mina',
-        voiceId: 'mem_v4_6_0',
-        ja: 'あの日、魔王の一撃から私をかばって、あなたはこの桟橋で倒れたの。私が城へ行く代わりに、あなたの命だけは救ったわ。',
-        en: "That day, you took the Shadow King's strike for me right here on this pier. I surrendered myself so they would spare your life.",
-      },
-      {
-        speaker: 'mina',
-        voiceId: 'mem_v4_6_1',
-        ja: 'あれから1年、私は城の中からずっと祈っていたよ。あなたが元気になって、もう一度この桟橋に立ってくれる日を。',
-        en: 'For an entire year inside the castle, I prayed you would recover and stand on this pier once more.',
-      },
-      {
-        speaker: 'mina',
-        voiceId: 'mem_v4_6_2',
-        ja: 'さあ、4つの塔を解放して光の橋を渡って来て！ 一緒に魔王を倒して、みんなでミドリノ町へ帰ろう！',
-        en: 'Unlock all 4 towers and cross the bridge of light! Let us defeat the Shadow King and go home to Greenfield together!',
-      },
-    ],
-  },
-  {
-    id: 'awakening_morning',
-    timeOfDay: 9.2,
-    useSpawn: true,
-    camDist: 4.3,
-    camYaw: 0,
-    camPitch: -10,
-    lightIntensity: 0,
-    fxKind: 'petal',
-    fxColor: 0xa6ffdb,
-    era: { ja: '第4章 / 全4章 · そして今日、目覚めの朝', en: 'CHAPTER 4 / 4 · THIS MORNING ON AWAKENING HILL' },
-    title: { ja: '仲間たちとの再会、冒険の始まり', en: 'Waking Up Among Friends' },
-    actors: [
-      { id: 'towa', key: 'char_mage', offset: [-0.35, -0.35], yaw: -6, scale: 0.98, clip: 'Idle' },
-      { id: 'hana', key: 'char_townswoman', offset: [0.95, -0.35], yaw: 18, scale: 1.02, clip: 'Idle' },
-      { id: 'leon', key: 'char_knight', offset: [-1.55, -0.55], yaw: -24, scale: 1.06, clip: 'Idle' },
-      { id: 'marco', key: 'char_merchant', offset: [1.95, -0.75], yaw: 30, scale: 1.02, clip: 'Idle' },
-      { id: 'horse', key: 'horse', offset: [2.75, -1.65], yaw: 52, scale: 1.28, clip: 'Idle' },
-    ],
-    beats: [
-      {
-        speaker: 'towa',
-        voiceId: 'v4_towa_first_0',
-        ja: 'あっ……やっと目を覚ましたんだね！ ミナの妹のトワだよ。1年間ずっと心配してたんだから！',
-        en: "Oh... you are finally awake! I am Towa, Mina's younger sister. We have been looking after you for a whole year!",
-      },
-      {
-        speaker: 'towa',
-        voiceId: 'v4_towa_first_1',
-        ja: '1年前、魔王軍が町を襲ったとき、あなたは橋でみんなを守って倒れてしまったの。姉のミナは今も湖の城に囚われているわ。',
-        en: "One year ago, you fell on the lake bridge saving everyone from the Shadow King's monsters, and Mina was taken to Lake Castle.",
-      },
-      {
-        speaker: 'hana',
-        voiceId: 'v4_hana_first_0',
-        ja: 'おかえりなさい！ 宿屋のハナよ。1年間よく頑張ったわね、目が覚めて本当に安心したわ。',
-        en: 'Welcome back! I am Hana of the Greenfield Inn. I am so relieved to see you awake after a whole year.',
-      },
-      {
-        speaker: 'leon',
-        voiceId: 'v4_leon_first_0',
-        ja: 'おお、ようやく目を覚ましたか！ 俺はミドリノ町の冒険者ギルド長、レオンだ。',
-        en: 'You are finally awake! I am Leon, Master of the Greenfield Adventurers\' Guild.',
-      },
-      {
-        speaker: 'towa',
-        voiceId: 'v4_towa_first_2',
-        ja: 'まずはミドリノ町の「冒険者ギルド」と「道具・武器屋」に寄って、それから4つの結界塔を目指そう！ 1〜4キー（または音声）で魔法も使えるよ！',
-        en: 'Visit the Adventurers\' Guild and Shop right here in Greenfield Town, then head for the 4 Barrier Towers! Try your magic with keys 1–4 or voice casting too!',
-      },
-    ],
-  },
-];
+function makeStormDomeTex() {
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 512;
+  const g = cv.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#09030d');
+  grad.addColorStop(0.35, '#1d0718');
+  grad.addColorStop(0.62, '#3a0d1c');
+  grad.addColorStop(0.82, '#220912');
+  grad.addColorStop(1, '#0d0408');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 1024, 512);
+  // Boiling storm cloud patches
+  let seed = 9187;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 45; i++) {
+    const x = rnd() * 1024, y = 70 + rnd() * 260, rad = 45 + rnd() * 110;
+    const cg = g.createRadialGradient(x, y, 5, x, y, rad);
+    cg.addColorStop(0, rnd() < 0.4 ? 'rgba(255, 60, 95, 0.22)' : 'rgba(145, 45, 220, 0.18)');
+    cg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = cg;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeMoonBridgeDomeTex() {
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 512;
+  const g = cv.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#040817');
+  grad.addColorStop(0.38, '#0c1c3b');
+  grad.addColorStop(0.58, '#173056');
+  grad.addColorStop(0.72, '#0a1428');
+  grad.addColorStop(1, '#040712');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 1024, 512);
+  // Soft cyan-violet aurora ribbon
+  const aur = g.createLinearGradient(120, 100, 900, 220);
+  aur.addColorStop(0, 'rgba(60, 235, 220, 0)');
+  aur.addColorStop(0.35, 'rgba(82, 240, 235, 0.20)');
+  aur.addColorStop(0.65, 'rgba(150, 90, 255, 0.18)');
+  aur.addColorStop(1, 'rgba(60, 235, 220, 0)');
+  g.fillStyle = aur;
+  g.fillRect(0, 80, 1024, 150);
+  // Full moon glow
+  const mg = g.createRadialGradient(512, 140, 14, 512, 140, 125);
+  mg.addColorStop(0, 'rgba(240, 250, 255, 0.96)');
+  mg.addColorStop(0.18, 'rgba(180, 225, 255, 0.45)');
+  mg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = mg;
+  g.fillRect(380, 10, 264, 264);
+  let seed = 1337;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 360; i++) {
+    g.globalAlpha = 0.35 + rnd() * 0.65;
+    g.fillStyle = '#e6f3ff';
+    g.beginPath(); g.arc(rnd() * 1024, rnd() * 290, 0.6 + rnd() * 1.1, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 function makeOverheadTag(name, role, color = '#ffe394') {
   const cv = document.createElement('canvas');
-  cv.width = 420; cv.height = 96;
+  cv.width = 400; cv.height = 92;
   const g = cv.getContext('2d');
-  g.fillStyle = 'rgba(8, 13, 24, 0.90)';
+  g.fillStyle = 'rgba(8, 12, 22, 0.86)';
   g.beginPath();
-  g.roundRect(8, 8, 404, 80, 18);
+  g.roundRect(8, 8, 384, 76, 18);
   g.fill();
   g.strokeStyle = color;
-  g.lineWidth = 4;
+  g.lineWidth = 3.5;
   g.stroke();
   g.fillStyle = color;
-  g.font = 'bold 30px "Noto Sans JP", system-ui, sans-serif';
+  g.font = 'bold 28px "Noto Sans JP", system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(`💬 ${name}`, 210, 38);
-  g.fillStyle = '#d7e6f7';
-  g.font = '600 17px system-ui, sans-serif';
-  g.fillText(role, 210, 70);
+  g.fillText(name, 200, 36);
+  g.fillStyle = '#d4e4f7';
+  g.font = '600 16px system-ui, sans-serif';
+  g.fillText(role, 200, 66);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
-  sp.scale.set(1.45, 0.34, 1);
+  sp.scale.set(1.22, 0.28, 1);
   return sp;
+}
+
+function mBox(w, h, d, color, opts = {}) {
+  const mat = opts.basic
+    ? new THREE.MeshBasicMaterial({ color, transparent: !!opts.transparent, opacity: opts.opacity ?? 1, depthWrite: opts.depthWrite ?? !opts.transparent, blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false })
+    : new THREE.MeshLambertMaterial({ color, emissive: opts.emissive || 0x000000 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  if (opts.pos) m.position.set(opts.pos[0], opts.pos[1], opts.pos[2]);
+  if (opts.rot) m.rotation.set(opts.rot[0], opts.rot[1], opts.rot[2]);
+  return m;
+}
+
+function mCyl(rt, rb, h, seg, color, opts = {}) {
+  const mat = opts.basic
+    ? new THREE.MeshBasicMaterial({ color, transparent: !!opts.transparent, opacity: opts.opacity ?? 1, depthWrite: opts.depthWrite ?? !opts.transparent, blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending, side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide, fog: false })
+    : new THREE.MeshLambertMaterial({ color, emissive: opts.emissive || 0x000000 });
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg, 1, !!opts.openEnded), mat);
+  if (opts.pos) m.position.set(opts.pos[0], opts.pos[1], opts.pos[2]);
+  if (opts.rot) m.rotation.set(opts.rot[0], opts.rot[1], opts.rot[2]);
+  return m;
 }
 
 export function createPrologue(ctx, G) {
@@ -230,78 +170,111 @@ export function createPrologue(ctx, G) {
   stage.visible = false;
   if (ctx.scene) ctx.scene.add(stage);
 
-  // Floating 3D VR conversation board (always crystal clear & comfortably placed in Meta Quest VR!)
+  // Smooth 360° VR / 3D Fade Curtain Sphere (zero-nausea cinema transitions between spaces!)
+  const fadeMat = new THREE.MeshBasicMaterial({
+    color: 0x04060d,
+    transparent: true,
+    opacity: 0,
+    side: THREE.BackSide,
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+  });
+  const fadeSphere = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), fadeMat);
+  fadeSphere.name = 'ui:prologue-vr-fade';
+  fadeSphere.renderOrder = 999;
+  fadeSphere.visible = false;
+  if (ctx.scene) ctx.scene.add(fadeSphere);
+
+  // Film-style translucent VR subtitle ribbon (compact, floating comfortably below eye level!)
   let vrPanel = null;
   try {
-    vrPanel = makePanel(ctx, 1024, 300, 1.46, { mipmaps: false, renderOrder: 76, depthTest: false });
+    vrPanel = makePanel(ctx, 1080, 250, 1.44, { mipmaps: false, renderOrder: 78, depthTest: false });
     vrPanel.mesh.name = 'ui:prologue-vr-board';
     vrPanel.mesh.visible = false;
     if (ctx.scene) ctx.scene.add(vrPanel.mesh);
   } catch { /* headless / stub */ }
 
   let active = false;
-  let sceneIdx = 0;
+  let actIdx = 0;
   let beatIdx = 0;
-  let sceneT = 0;
+  let actT = 0;
   let beatT = 0;
   let fxTimer = 0;
-  let actors = []; // [{ def, holder, inst, halo, basePos, baseY, baseYaw }]
-  let props = [];
+  let actors = [];
+  let animProps = [];
   let speakerTag = null;
   let savedState = null;
+  let savedFog = null;
   let audioMuted = false;
   let autoPlay = true;
-  let autoTimer = 0; // countdown (seconds) to auto-advance after voice ends
+  let autoTimer = 0;
   let voiceEnded = false;
   let curCamYaw = 0;
   let targetCamYaw = 0;
   let vrInputCool = 0;
+  let playGen = 0;
+
+  // Fade transition state machine: 'none' | 'out' | 'in'
+  let fadeState = 'none';
+  let fadeAlpha = 0;
+  let fadeSpeed = 2.0;
+  let fadeDoneCb = null;
 
   const _h = new THREE.Vector3();
   const _v = new THREE.Vector3();
   const _t = new THREE.Vector3();
+  const _camPos = new THREE.Vector3();
 
-  function currentScene() { return PROLOGUE_SCENES[sceneIdx]; }
+  // Cached sky textures so transitions are instant
+  let texStar = null, texStorm = null, texMoon = null;
+
+  function currentAct() { return PROLOGUE_ACTS[actIdx]; }
   function currentBeat() {
-    const sc = currentScene();
-    return sc.beats[Math.max(0, Math.min(sc.beats.length - 1, beatIdx))];
+    const a = currentAct();
+    return a.beats[Math.max(0, Math.min(a.beats.length - 1, beatIdx))];
   }
   function isLastBeat() {
-    return sceneIdx >= PROLOGUE_SCENES.length - 1 && beatIdx >= currentScene().beats.length - 1;
+    return actIdx >= PROLOGUE_ACTS.length - 1 && beatIdx >= currentAct().beats.length - 1;
+  }
+
+  function startFadeOut(colorHex, durationSec, onBlack) {
+    fadeMat.color.set(colorHex || '#04060d');
+    fadeState = 'out';
+    fadeSpeed = 1 / Math.max(0.15, durationSec);
+    fadeDoneCb = onBlack;
+    fadeSphere.visible = true;
+  }
+
+  function startFadeIn(colorHex, durationSec) {
+    fadeMat.color.set(colorHex || '#04060d');
+    fadeAlpha = 1;
+    fadeMat.opacity = 1;
+    fadeState = 'in';
+    fadeSpeed = 1 / Math.max(0.2, durationSec);
+    fadeDoneCb = null;
+    fadeSphere.visible = true;
   }
 
   function clearStage() {
     while (stage.children.length) stage.remove(stage.children[0]);
     actors = [];
-    props = [];
+    animProps = [];
     speakerTag = null;
   }
 
-  function anchorOf(sc) {
-    if (sc.useSpawn && ctx.world?.spawnPoints?.player) {
-      const sp = ctx.world.spawnPoints.player;
-      const yawRad = (sp.yaw || 0) * DEG;
-      const dist = sc.camDist || 4.3;
-      return {
-        x: sp.x + Math.sin(yawRad) * dist,
-        z: sp.z - Math.cos(yawRad) * dist,
-        camX: sp.x,
-        camZ: sp.z,
-        camYaw: sp.yaw || 0,
-      };
+  function setFogEnabled(enabled) {
+    if (!ctx.scene) return;
+    if (!enabled) {
+      if (ctx.scene.fog && !savedFog) savedFog = ctx.scene.fog;
+      ctx.scene.fog = null;
+    } else if (savedFog) {
+      ctx.scene.fog = savedFog;
+      savedFog = null;
     }
-    const yawRad = (sc.camYaw || 0) * DEG;
-    const dist = sc.camDist || 4.3;
-    return {
-      x: sc.anchor.x,
-      z: sc.anchor.z,
-      camX: sc.anchor.x - Math.sin(yawRad) * dist,
-      camZ: sc.anchor.z + Math.cos(yawRad) * dist,
-      camYaw: sc.camYaw || 0,
-    };
   }
 
-  function makeFallbackMesh(color) {
+  function makeFallbackActor(color) {
     const g = new THREE.Group();
     const mat = new THREE.MeshLambertMaterial({ color: color || 0xffe394 });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.35, 8), mat);
@@ -312,87 +285,464 @@ export function createPrologue(ctx, G) {
     return { root: g, update() {}, play() {} };
   }
 
-  function buildStageProps(sc, ax, ay, az, camYaw = 0) {
-    const yr = camYaw * DEG;
-    const sinY = Math.sin(yr), cosY = Math.cos(yr);
-    const localToWorld = (rx, bz) => [ax + rx * cosY - bz * sinY, az + rx * sinY + bz * cosY];
+  function spawnActor(def, worldX, worldY, worldZ, baseYaw) {
+    const holder = new THREE.Group();
+    holder.position.set(worldX, worldY, worldZ);
+    holder.rotation.y = -(baseYaw * DEG);
+    stage.add(holder);
 
-    if ((sc.lightIntensity ?? 0) > 0) {
-      const [lx, lz] = localToWorld(0, 1.3);
-      const light = new THREE.PointLight(sc.lightColor || 0xffe4a8, sc.lightIntensity, 16, 1.8);
-      light.position.set(lx, ay + 3.0, lz);
-      stage.add(light);
-      props.push({ kind: 'light', mesh: light });
-    }
-
-    if (sc.portal) {
-      const [px, pz] = localToWorld(0, -0.75);
-      const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.85, 1.4, 11.5, 18, 1, true),
+    // Subtle glowing spotlight ring under active character speaker
+    let halo = null;
+    if (!def.noHalo && def.id !== 'horse') {
+      halo = new THREE.Mesh(
+        new THREE.RingGeometry(0.46, 0.68, 28).rotateX(-Math.PI / 2),
         new THREE.MeshBasicMaterial({
-          color: 0xff2654, transparent: true, opacity: 0.24,
+          color: 0xffe394, transparent: true, opacity: 0.56,
           side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
         })
       );
-      beam.position.set(px, ay + 5.7, pz);
-      stage.add(beam);
-      props.push({ kind: 'spin', mesh: beam, speed: 1.4 });
+      halo.position.y = 0.05;
+      halo.visible = false;
+      holder.add(halo);
+    }
 
-      for (let i = 0; i < 3; i++) {
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(1.3 + i * 0.5, 0.05, 8, 28),
-          new THREE.MeshBasicMaterial({
-            color: i === 1 ? 0xa33dff : 0xff355e, transparent: true, opacity: 0.72,
-            depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-          })
-        );
-        ring.rotation.x = Math.PI / 2;
-        ring.position.set(px, ay + 0.35 + i * 1.2, pz);
-        stage.add(ring);
-        props.push({ kind: 'ring', mesh: ring, baseY: ring.position.y, phase: i * 2.1 });
+    // Optional tactile storytelling prop held in front of character (warm herb bread / sword / soup bowl / hammer!)
+    if (def.prop === 'bread') {
+      const basket = new THREE.Group();
+      basket.add(mCyl(0.26, 0.20, 0.15, 10, 0x8b5a2b));
+      basket.add(mBox(0.30, 0.13, 0.18, 0xe8b566, { pos: [0, 0.09, 0] }));
+      basket.add(mBox(0.22, 0.11, 0.14, 0xf5ce82, { pos: [0.03, 0.17, -0.02], rot: [0, 0.3, 0] }));
+      basket.position.set(0.0, 1.02, -0.44);
+      holder.add(basket);
+    } else if (def.prop === 'sword') {
+      const sw = new THREE.Group();
+      sw.add(mBox(0.065, 1.02, 0.024, 0xd8f3ff, { pos: [0, 0.56, 0], basic: true }));
+      sw.add(mBox(0.30, 0.055, 0.06, 0xe8c468, { pos: [0, 0.1, 0] }));
+      sw.add(mCyl(0.025, 0.025, 0.22, 6, 0x4b2e1b, { pos: [0, -0.02, 0] }));
+      sw.position.set(-0.38, 0.90, -0.30);
+      sw.rotation.set(-0.22, 0, 0.18);
+      holder.add(sw);
+    } else if (def.prop === 'hammer') {
+      const hm = new THREE.Group();
+      hm.add(mCyl(0.035, 0.035, 0.96, 6, 0x5c3a1e, { pos: [0, 0.42, 0] }));
+      hm.add(mBox(0.36, 0.22, 0.22, 0x454a54, { pos: [0, 0.88, 0] }));
+      hm.position.set(-0.44, 0.82, -0.32);
+      hm.rotation.set(-0.42, 0, 0.22);
+      holder.add(hm);
+    } else if (def.prop === 'soup') {
+      const bowl = new THREE.Group();
+      bowl.add(mCyl(0.20, 0.12, 0.13, 10, 0x7c4e29));
+      bowl.add(mCyl(0.17, 0.17, 0.03, 10, 0xffd27a, { pos: [0, 0.06, 0], basic: true }));
+      bowl.position.set(0.0, 1.00, -0.42);
+      holder.add(bowl);
+    }
+
+    const entry = {
+      def,
+      holder,
+      inst: null,
+      halo,
+      basePos: new THREE.Vector3(worldX, worldY, worldZ),
+      baseY: worldY,
+      baseYaw,
+      curYaw: baseYaw,
+      targetYaw: baseYaw,
+    };
+
+    const pf = ctx.world?.polyfork;
+    const spawnNow = () => {
+      if (!pf) return null;
+      return def.shadow
+        ? pf.spawnGhost(def.key, { color: def.color || 0xff2b55, opacity: def.opacity ?? 0.86, clip: def.clip || 'Idle', scale: def.scale || 1 })
+        : pf.spawnAnimated(def.key, { clip: def.clip || 'Idle', scale: def.scale || 1 });
+    };
+
+    const inst = spawnNow();
+    if (inst) {
+      entry.inst = inst;
+      holder.add(inst.root);
+    } else {
+      const fb = makeFallbackActor(def.color || 0xffe394);
+      entry.inst = fb;
+      holder.add(fb.root);
+      if (pf && pf.whenLoaded) {
+        pf.whenLoaded(def.key, () => {
+          if (!active || !actors.includes(entry)) return;
+          const i2 = spawnNow();
+          if (i2) { holder.remove(fb.root); holder.add(i2.root); entry.inst = i2; }
+        });
       }
     }
-
-    if (sc.healingCircle) {
-      const [cx, cz] = localToWorld(0, -0.15);
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(1.25, 1.85, 36).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({
-          color: 0x5ceeff, transparent: true, opacity: 0.56,
-          side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-        })
-      );
-      ring.position.set(cx, ay + 0.08, cz);
-      stage.add(ring);
-      props.push({ kind: 'spin', mesh: ring, speed: 0.5 });
-
-      const swordGroup = new THREE.Group();
-      const blade = new THREE.Mesh(
-        new THREE.BoxGeometry(0.08, 1.2, 0.028),
-        new THREE.MeshBasicMaterial({ color: 0xc2f7ff })
-      );
-      blade.position.y = 0.6;
-      const guard = new THREE.Mesh(
-        new THREE.BoxGeometry(0.38, 0.065, 0.075),
-        new THREE.MeshLambertMaterial({ color: 0xe8c468, emissive: 0x4a3910 })
-      );
-      guard.position.y = 1.2;
-      const hilt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.028, 0.03, 0.25, 6),
-        new THREE.MeshLambertMaterial({ color: 0x4b2e1b })
-      );
-      hilt.position.y = 1.35;
-      swordGroup.add(blade, guard, hilt);
-      swordGroup.position.set(cx, ay, cz + 0.25);
-      swordGroup.rotation.z = 0.08;
-      stage.add(swordGroup);
-      props.push({ kind: 'static', mesh: swordGroup });
-    }
+    actors.push(entry);
+    return entry;
   }
 
-  function updateSpeakerSpotlight() {
+  // ── Build Each of the 6 Completely Distinct 360° VR Spaces ──
+  function buildSpace(act) {
+    clearStage();
+    const t = act.spaceType;
+    let camX = ISO_X, camY = 330, camZ = ISO_Z, camYaw = 0, camPitch = -4;
+
+    if (t === 'star_void') {
+      // ── ACT 1: Infinite 360° Starlit Memory Void ──
+      setFogEnabled(false);
+      camY = 330;
+      camPitch = 2;
+      if (!texStar) texStar = makeStarDomeTex();
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(52, 28, 18),
+        new THREE.MeshBasicMaterial({ map: texStar, side: THREE.BackSide, fog: false })
+      );
+      dome.position.set(camX, camY, camZ);
+      stage.add(dome);
+      animProps.push({ kind: 'spin', mesh: dome, speed: 0.015 });
+
+      // 120 golden memory fireflies drifting all around the player in 360° VR!
+      const fGeo = new THREE.SphereGeometry(0.055, 6, 5);
+      const fMat1 = new THREE.MeshBasicMaterial({ color: 0xffe799, fog: false });
+      const fMat2 = new THREE.MeshBasicMaterial({ color: 0x7ef2ff, fog: false });
+      for (let i = 0; i < 110; i++) {
+        const ang = (i / 110) * Math.PI * 2 + (i % 7) * 0.4;
+        const rad = 2.6 + ((i * 37) % 16);
+        const hOff = -1.2 + ((i * 19) % 70) * 0.1;
+        const m = new THREE.Mesh(fGeo, i % 3 === 0 ? fMat2 : fMat1);
+        const bx = camX + Math.sin(ang) * rad;
+        const by = camY + hOff;
+        const bz = camZ - Math.cos(ang) * rad;
+        m.position.set(bx, by, bz);
+        stage.add(m);
+        animProps.push({ kind: 'float', mesh: m, baseY: by, phase: i * 0.7, amp: 0.35 + (i % 4) * 0.12 });
+      }
+
+      // Faint luminous memory silhouette of Yura Island & floating Lake Castle ahead
+      const sil = new THREE.Group();
+      sil.position.set(camX, camY + 0.4, camZ - 14);
+      sil.add(mCyl(4.4, 3.2, 0.7, 18, 0x5ceeff, { basic: true, transparent: true, opacity: 0.18, additive: true }));
+      const peak = new THREE.Mesh(
+        new THREE.ConeGeometry(2.6, 3.0, 6),
+        new THREE.MeshBasicMaterial({ color: 0xffe49c, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, fog: false, depthWrite: false })
+      );
+      peak.position.set(0, 1.8, -0.6);
+      sil.add(peak);
+      const castle = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.15, 0),
+        new THREE.MeshBasicMaterial({ color: 0x9ef5ff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, fog: false, depthWrite: false })
+      );
+      castle.position.set(0, 4.4, 0);
+      sil.add(castle);
+      animProps.push({ kind: 'spin', mesh: castle, speed: 0.35 });
+      for (let r = 0; r < 2; r++) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(3.2 + r * 1.6, 0.03, 8, 44),
+          new THREE.MeshBasicMaterial({ color: r === 0 ? 0xffe394 : 0x5ceeff, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, fog: false, depthWrite: false })
+        );
+        ring.rotation.x = Math.PI / 2 + (r === 0 ? 0.25 : -0.22);
+        ring.position.y = 1.6 + r * 1.5;
+        sil.add(ring);
+        animProps.push({ kind: 'spin', mesh: ring, speed: r === 0 ? 0.22 : -0.16 });
+      }
+      stage.add(sil);
+    } else if (t === 'town_morning') {
+      // ── ACT 2: Sunlit Greenfield Town Square (live world, intimate morning warmth) ──
+      setFogEnabled(true);
+      const ax = -24.0, az = 461.0;
+      camYaw = -28;
+      camPitch = -9;
+      const dist = 3.45;
+      const yr = camYaw * DEG;
+      camX = ax - Math.sin(yr) * dist;
+      camZ = az + Math.cos(yr) * dist;
+      camY = heightAt(ctx, camX, camZ);
+      const sinY = Math.sin(yr), cosY = Math.cos(yr);
+      const place = (rx, bz) => {
+        const px = ax + rx * cosY - bz * sinY;
+        const pz = az + rx * sinY + bz * cosY;
+        return [px, heightAt(ctx, px, pz), pz];
+      };
+      const [mx, my, mz] = place(0.0, 0.15);
+      spawnActor({ id: 'mina', key: 'char_oracle', scale: 1.04, clip: 'Idle', prop: 'bread' }, mx, my, mz, camYaw + 180);
+      const [tx, ty, tz] = place(-1.35, -0.25);
+      spawnActor({ id: 'towa', key: 'char_mage', scale: 0.96, clip: 'Idle' }, tx, ty, tz, camYaw + 158);
+      const [gx, gy, gz] = place(1.45, -0.30);
+      spawnActor({ id: 'gando', key: 'char_smith', scale: 1.05, clip: 'Idle', prop: 'sword' }, gx, gy, gz, camYaw + 205);
+    } else if (t === 'storm_gate') {
+      // ── ACT 3: 360° Stormy Night at the Burning Town Gate (towering vertical Shadow King!) ──
+      setFogEnabled(false);
+      camY = 355;
+      camPitch = 5; // look slightly up toward the blazing gate & towering Shadow King!
+      if (!texStorm) texStorm = makeStormDomeTex();
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(54, 28, 18),
+        new THREE.MeshBasicMaterial({ map: texStorm, side: THREE.BackSide, fog: false })
+      );
+      dome.position.set(camX, camY, camZ);
+      stage.add(dome);
+
+      // Wet dark cobblestone plaza ground
+      stage.add(mBox(48, 0.3, 48, 0x221b22, { pos: [camX, camY - 0.15, camZ] }));
+      stage.add(new THREE.HemisphereLight(0x883b58, 0x241016, 1.05));
+
+      // Blazing Timber Town Gate & Tall Stone Ramparts ahead (wide high arch framing the Shadow King cleanly!)
+      const gz = camZ - 6.4;
+      stage.add(mBox(3.4, 6.2, 1.8, 0x3b3338, { pos: [camX - 4.0, camY + 3.1, gz] }));
+      stage.add(mBox(3.4, 6.2, 1.8, 0x3b3338, { pos: [camX + 4.0, camY + 3.1, gz] }));
+      stage.add(mBox(11.6, 0.9, 1.9, 0x453530, { pos: [camX, camY + 6.4, gz] }));
+      // Shattered timber gate doors & roaring fire cones
+      stage.add(mBox(1.8, 3.2, 0.25, 0x40271a, { pos: [camX - 2.0, camY + 1.6, gz + 0.3], rot: [0, 0.52, 0.08] }));
+      stage.add(mBox(1.8, 3.2, 0.25, 0x40271a, { pos: [camX + 2.0, camY + 1.6, gz + 0.3], rot: [0, -0.55, -0.1] }));
+      const fireSpots = [[-2.9, 0.5], [2.9, 0.5], [-4.8, 1.6], [4.8, 1.6], [-2.1, -0.4], [2.1, -0.4]];
+      for (const [fxOff, fzOff] of fireSpots) {
+        const f1 = new THREE.Mesh(
+          new THREE.ConeGeometry(0.55, 1.85, 7),
+          new THREE.MeshBasicMaterial({ color: 0xff5a1f, fog: false })
+        );
+        f1.position.set(camX + fxOff, camY + 0.9, gz + fzOff);
+        const f2 = new THREE.Mesh(
+          new THREE.ConeGeometry(0.32, 1.3, 7),
+          new THREE.MeshBasicMaterial({ color: 0xffd152, fog: false })
+        );
+        f2.position.set(camX + fxOff + 0.08, camY + 0.72, gz + fzOff + 0.08);
+        stage.add(f1, f2);
+        animProps.push({ kind: 'flame', mesh: f1, phase: fxOff * 2.1 }, { kind: 'flame', mesh: f2, phase: fxOff * 3.4 });
+      }
+      const fireLt = new THREE.PointLight(0xff5e2b, 3.6, 22, 1.5);
+      fireLt.position.set(camX, camY + 3.2, gz + 2.2);
+      stage.add(fireLt);
+      animProps.push({ kind: 'flicker', light: fireLt, base: 3.6 });
+
+      // Towering Shadow King floating unobstructed inside the blazing archway!
+      const skY = camY + 1.85;
+      const skAura = mCyl(1.15, 1.85, 14, 18, 0xb824ff, { pos: [camX, camY + 7.0, gz - 0.5], basic: true, transparent: true, opacity: 0.22, additive: true, doubleSide: true, openEnded: true });
+      stage.add(skAura);
+      animProps.push({ kind: 'spin', mesh: skAura, speed: 1.3 });
+      const skRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.55, 0.06, 8, 32),
+        new THREE.MeshBasicMaterial({ color: 0xff2b5e, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, fog: false, depthWrite: false })
+      );
+      skRing.rotation.x = Math.PI / 2;
+      skRing.position.set(camX, skY + 0.2, gz - 0.1);
+      stage.add(skRing);
+      animProps.push({ kind: 'spin', mesh: skRing, speed: -1.6 });
+      const skLt = new THREE.PointLight(0xc238ff, 3.2, 18, 1.6);
+      skLt.position.set(camX, skY + 2.2, gz + 1.0);
+      stage.add(skLt);
+
+      spawnActor({ id: 'shadow', key: 'char_knight', scale: 1.68, clip: 'Idle', shadow: true, color: 0xff2454, opacity: 0.92, noHalo: true }, camX, skY, gz - 0.1, 180);
+      // Flanking shadow knights in smoke
+      spawnActor({ id: 'sk1', key: 'char_knight', scale: 1.18, clip: 'Walk', shadow: true, color: 0xa32eff, opacity: 0.82, noHalo: true }, camX - 2.35, camY, gz + 1.6, 165);
+      spawnActor({ id: 'sk2', key: 'char_guard', scale: 1.18, clip: 'Walk', shadow: true, color: 0xff2b55, opacity: 0.82, noHalo: true }, camX + 2.35, camY, gz + 1.7, 195);
+      // Front-line heroes defending!
+      spawnActor({ id: 'mina', key: 'char_oracle', scale: 1.04, clip: 'Idle' }, camX + 0.05, camY, camZ - 3.25, 180);
+      spawnActor({ id: 'towa', key: 'char_mage', scale: 0.96, clip: 'Idle' }, camX - 1.35, camY, camZ - 2.95, 155);
+      spawnActor({ id: 'gando', key: 'char_smith', scale: 1.05, clip: 'Idle', prop: 'hammer' }, camX + 1.6, camY, camZ - 3.05, 205);
+    } else if (t === 'lake_bridge') {
+      // ── ACT 4: 360° Moonlit Mirror Lake Stone Bridge (low wounded eye-level + 4 glowing horizon barrier towers!) ──
+      setFogEnabled(false);
+      camY = 380;
+      camPitch = 2; // fallen low on wet stone, looking cleanly at Mina & looming Lake Castle!
+      if (!texMoon) texMoon = makeMoonBridgeDomeTex();
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(68, 28, 18),
+        new THREE.MeshBasicMaterial({ map: texMoon, side: THREE.BackSide, fog: false })
+      );
+      dome.position.set(camX, camY, camZ);
+      stage.add(dome);
+      stage.add(new THREE.HemisphereLight(0x88c8ff, 0x162440, 1.15));
+
+      // Vast moonlit Mirror Lake stretching 360° beneath the bridge
+      const lake = new THREE.Mesh(
+        new THREE.PlaneGeometry(130, 130).rotateX(-Math.PI / 2),
+        new THREE.MeshLambertMaterial({ color: 0x0d213d, emissive: 0x0a1c36 })
+      );
+      lake.position.set(camX, camY - 1.8, camZ);
+      stage.add(lake);
+
+      // Wet cobblestone Stone Bridge deck + carved side parapet walls & moonlit lantern posts
+      stage.add(mBox(5.2, 0.5, 44, 0x3b4454, { pos: [camX, camY - 0.25, camZ - 12] }));
+      for (const side of [-1, 1]) {
+        stage.add(mBox(0.42, 0.92, 44, 0x4b5568, { pos: [camX + side * 2.55, camY + 0.46, camZ - 12] }));
+        for (let bz = 2; bz >= -24; bz -= 6.5) {
+          stage.add(mBox(0.62, 1.35, 0.62, 0x5c687d, { pos: [camX + side * 2.55, camY + 0.68, camZ + bz] }));
+        }
+      }
+
+      // Towering Dark Lake Castle floating ahead across the moonlit water
+      const cz = camZ - 26;
+      const castle = new THREE.Group();
+      castle.position.set(camX + 2.8, camY + 4.5, cz);
+      castle.add(mCyl(5.2, 2.2, 3.8, 10, 0x192033));
+      castle.add(mBox(4.8, 5.2, 4.4, 0x1e263d, { pos: [0, 4.4, 0] }));
+      castle.add(new THREE.Mesh(new THREE.ConeGeometry(3.4, 5.5, 6), new THREE.MeshLambertMaterial({ color: 0x141a2e })));
+      castle.children[2].position.set(0, 9.6, 0);
+      const castleAura = new THREE.Mesh(
+        new THREE.TorusGeometry(6.8, 0.14, 8, 42),
+        new THREE.MeshBasicMaterial({ color: 0xb23dff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, fog: false, depthWrite: false })
+      );
+      castleAura.rotation.x = Math.PI / 2;
+      castleAura.position.y = 2.8;
+      castle.add(castleAura);
+      animProps.push({ kind: 'spin', mesh: castleAura, speed: 0.55 });
+      stage.add(castle);
+
+      // 4 glowing violet Barrier Pillars igniting across the four distant horizons!
+      const pillarDirs = [[-26, -24], [26, -24], [-30, 8], [30, 8]];
+      for (const [px, pz] of pillarDirs) {
+        const beam = mCyl(0.45, 0.75, 42, 12, 0xa83dff, { pos: [camX + px, camY + 18, camZ + pz], basic: true, transparent: true, opacity: 0.42, additive: true, doubleSide: true, openEnded: true });
+        stage.add(beam);
+      }
+
+      // Planted Wayfarer Sword + shimmering violet abduction light coiling around Mina
+      const sw = new THREE.Group();
+      sw.add(mBox(0.07, 1.05, 0.024, 0xc8f8ff, { pos: [0, 0.52, 0], basic: true }));
+      sw.add(mBox(0.32, 0.06, 0.06, 0xe8c468, { pos: [0, 1.05, 0] }));
+      sw.position.set(camX - 1.15, camY, camZ - 2.15);
+      sw.rotation.z = 0.24;
+      stage.add(sw);
+
+      const mRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.035, 8, 32),
+        new THREE.MeshBasicMaterial({ color: 0xc26eff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, fog: false, depthWrite: false })
+      );
+      mRing.rotation.x = Math.PI / 2;
+      mRing.position.set(camX, camY + 0.55, camZ - 2.75);
+      stage.add(mRing);
+      animProps.push({ kind: 'float', mesh: mRing, baseY: camY + 0.55, phase: 0, amp: 0.32 });
+
+      const moonLt = new THREE.PointLight(0x8cd4ff, 2.4, 14, 1.6);
+      moonLt.position.set(camX, camY + 2.4, camZ - 1.5);
+      stage.add(moonLt);
+
+      // Mina close before your fallen low sightline with Lake Castle visible past her shoulder!
+      spawnActor({ id: 'mina', key: 'char_oracle', scale: 1.04, clip: 'Idle' }, camX - 0.15, camY, camZ - 2.75, 180);
+    } else if (t === 'inn_bedroom') {
+      // ── ACT 5A: Cozy Sunlit Timber Cottage Bedroom (waking up after 1 year!) ──
+      setFogEnabled(false);
+      camY = 405;
+      camPitch = -4;
+      const W = 8.6, D = 7.8, H = 3.7;
+      stage.add(new THREE.HemisphereLight(0xfff1d6, 0x705236, 1.28));
+
+      // Warm oak floor, ceiling beams & timber plaster walls
+      stage.add(mBox(W + 0.3, 0.25, D + 0.3, 0x7a5230, { pos: [camX, camY - 0.125, camZ - 0.6] }));
+      stage.add(mBox(W + 0.3, 0.25, D + 0.3, 0x54351c, { pos: [camX, camY + H + 0.125, camZ - 0.6] }));
+      stage.add(mBox(W + 0.3, H, 0.25, 0xa88f6c, { pos: [camX, camY + H / 2, camZ - 0.6 - D / 2] }));
+      stage.add(mBox(W + 0.3, H, 0.25, 0xa88f6c, { pos: [camX, camY + H / 2, camZ - 0.6 + D / 2] }));
+      stage.add(mBox(0.25, H, D + 0.3, 0xa18763, { pos: [camX - W / 2, camY + H / 2, camZ - 0.6] }));
+      stage.add(mBox(0.25, H, D + 0.3, 0xa18763, { pos: [camX + W / 2, camY + H / 2, camZ - 0.6] }));
+      // Ceiling rafters & warm woven rug
+      for (let bz = -3.4; bz <= 2.4; bz += 1.9) {
+        stage.add(mBox(W, 0.18, 0.20, 0x52341b, { pos: [camX, camY + H - 0.12, camZ + bz] }));
+      }
+      stage.add(mBox(3.4, 0.03, 3.8, 0x2e6e50, { pos: [camX, camY + 0.015, camZ - 1.5] }));
+
+      // Wooden bed right beneath the player (blanket & footboard visible when you look down in VR!)
+      stage.add(mBox(1.85, 0.42, 2.35, 0x6b4322, { pos: [camX, camY + 0.21, camZ - 0.35] }));
+      stage.add(mBox(1.72, 0.22, 2.18, 0xf6f0e4, { pos: [camX, camY + 0.46, camZ - 0.35] }));
+      stage.add(mBox(1.74, 0.25, 1.55, 0xa83846, { pos: [camX, camY + 0.50, camZ - 0.65] }));
+
+      // Bright Morning Window on the North Wall with slanting translucent golden sunbeam shafts!
+      const wz = camZ - 0.6 - D / 2 + 0.16;
+      stage.add(mBox(2.2, 1.55, 0.08, 0xd8f3ff, { pos: [camX, camY + 2.05, wz], basic: true }));
+      stage.add(mBox(2.36, 0.12, 0.14, 0x5c391e, { pos: [camX, camY + 2.86, wz] }));
+      stage.add(mBox(2.36, 0.12, 0.14, 0x5c391e, { pos: [camX, camY + 1.24, wz] }));
+      stage.add(mBox(0.12, 1.64, 0.14, 0x5c391e, { pos: [camX - 1.12, camY + 2.05, wz] }));
+      stage.add(mBox(0.12, 1.64, 0.14, 0x5c391e, { pos: [camX + 1.12, camY + 2.05, wz] }));
+      stage.add(mBox(0.08, 1.55, 0.10, 0x5c391e, { pos: [camX, camY + 2.05, wz] }));
+
+      // Slanting morning sunbeam shaft streaming warmly into the room!
+      const shaft = mBox(1.8, 3.6, 0.6, 0xfff0b8, {
+        pos: [camX, camY + 1.45, wz + 1.35],
+        rot: [0.58, 0, 0],
+        basic: true, transparent: true, opacity: 0.12, additive: true, depthWrite: false,
+      });
+      stage.add(shaft);
+      const sunLt = new THREE.PointLight(0xffe7b3, 2.4, 14, 1.5);
+      sunLt.position.set(camX, camY + 2.6, wz + 1.4);
+      stage.add(sunLt);
+
+      // Bedside table, flower vase & cozy wooden bookshelf
+      stage.add(mBox(0.75, 0.68, 0.65, 0x6b4322, { pos: [camX - 1.55, camY + 0.34, camZ - 0.8] }));
+      stage.add(mCyl(0.08, 0.11, 0.24, 8, 0x5ceeff, { pos: [camX - 1.55, camY + 0.8, camZ - 0.8] }));
+      stage.add(mBox(1.6, 2.1, 0.42, 0x5c391e, { pos: [camX - 3.1, camY + 1.05, wz + 0.25] }));
+      // Sunlit wooden doorway frame on the right wall
+      stage.add(mBox(1.4, 2.4, 0.16, 0x5c391e, { pos: [camX + 2.2, camY + 1.2, wz + 0.1] }));
+      stage.add(mBox(1.16, 2.24, 0.12, 0xffeec8, { pos: [camX + 2.2, camY + 1.12, wz + 0.14], basic: true }));
+
+      // Floating warm morning dust motes
+      const dGeo = new THREE.SphereGeometry(0.025, 5, 4);
+      const dMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false });
+      for (let i = 0; i < 36; i++) {
+        const m = new THREE.Mesh(dGeo, dMat);
+        const bx = camX - 2.4 + ((i * 29) % 48) * 0.1;
+        const by = camY + 0.6 + ((i * 17) % 24) * 0.1;
+        const bz = camZ - 3.6 + ((i * 23) % 34) * 0.1;
+        m.position.set(bx, by, bz);
+        stage.add(m);
+        animProps.push({ kind: 'float', mesh: m, baseY: by, phase: i * 0.9, amp: 0.16 });
+      }
+
+      // Towa close beside your bed (-22°), Hana stepping into the sunlit doorway (+26°) holding warm soup!
+      spawnActor({ id: 'towa', key: 'char_mage', scale: 0.96, clip: 'Idle' }, camX - 0.88, camY, camZ - 2.05, 158);
+      spawnActor({ id: 'hana', key: 'char_townswoman', scale: 1.02, clip: 'Idle', prop: 'soup' }, camX + 1.15, camY, camZ - 2.55, 206);
+    } else if (t === 'awakening_hill') {
+      // ── ACT 5B: Sweeping Sunlit Awakening Hill Overlooking the Entire Island ──
+      setFogEnabled(true);
+      const sp = ctx.world?.spawnPoints?.player || { x: 0, z: 510, yaw: 0 };
+      camX = sp.x;
+      camZ = sp.z;
+      camYaw = sp.yaw || 0;
+      camPitch = -8;
+      camY = heightAt(ctx, camX, camZ);
+      const yr = camYaw * DEG;
+      const sinY = Math.sin(yr), cosY = Math.cos(yr);
+      const ax = camX + sinY * 3.8, az = camZ - cosY * 3.8;
+      const place = (rx, bz) => {
+        const px = ax + rx * cosY - bz * sinY;
+        const pz = az + rx * sinY + bz * cosY;
+        return [px, heightAt(ctx, px, pz), pz];
+      };
+      const [tx, ty, tz] = place(-0.75, -0.2);
+      spawnActor({ id: 'towa', key: 'char_mage', scale: 0.98, clip: 'Idle' }, tx, ty, tz, camYaw + 168);
+      const [gx, gy, gz] = place(1.15, -0.1);
+      spawnActor({ id: 'gando', key: 'char_smith', scale: 1.05, clip: 'Idle', prop: 'sword' }, gx, gy, gz, camYaw + 204);
+      const [hx, hy, hz] = place(-2.3, -1.1);
+      spawnActor({ id: 'horse', key: 'horse', scale: 1.28, clip: 'Idle', noHalo: true }, hx, hy, hz, camYaw + 128);
+    }
+
+    // Apply time-of-day & teleport player rig cleanly into this 360° VR Space
+    if (ctx.world?.setTimeOfDay) ctx.world.setTimeOfDay(act.timeOfDay ?? 9.5);
+    const floorY = camY + (act.cameraHeightOffset || 0);
+    if (ctx.player?.teleport) {
+      ctx.player.teleport(camX, camZ, camYaw, floorY);
+    } else if (ctx.rig) {
+      ctx.rig.position.set(camX, floorY, camZ);
+    }
+    curCamYaw = camYaw;
+    targetCamYaw = camYaw;
+    if (!ctx.flags?.xr && ctx.input?.virtual?.setLook) {
+      ctx.input.virtual.setLook(camYaw, camPitch);
+    }
+    try { ctx.world?.update?.(0.016, ctx); } catch {}
+
+    // Subtle atmospheric arrival cue per space
+    if (t === 'storm_gate') {
+      try { ctx.audio?.play?.('explosion', { gain: 0.65 }); } catch {}
+    } else if (t === 'lake_bridge') {
+      try { ctx.audio?.play?.('bellSmall', { gain: 0.55 }); } catch {}
+    } else if (t === 'inn_bedroom') {
+      try { ctx.audio?.play?.('sting:dawn', { gain: 0.55 }); } catch {}
+    } else if (t === 'awakening_hill') {
+      try { ctx.audio?.play?.('sting:vista', { gain: 0.65 }); } catch {}
+    }
+
+    return { camX, camY, camZ, camYaw, camPitch };
+  }
+
+  let spaceCam = { camX: ISO_X, camY: 330, camZ: ISO_Z, camYaw: 0, camPitch: 0 };
+
+  function updateSpeakerFocus() {
     const beat = currentBeat();
-    const meta = SPEAKER_META[beat.speaker] || SPEAKER_META.mina;
+    const meta = PROLOGUE_SPEAKERS[beat.speaker] || PROLOGUE_SPEAKERS.narrator;
     const L = isEn(ctx) ? 'en' : 'ja';
 
     if (speakerTag) {
@@ -402,300 +752,240 @@ export function createPrologue(ctx, G) {
       speakerTag = null;
     }
 
-    const sc = currentScene();
-    const anc = anchorOf(sc);
-    const activeActor = actors.find((a) => a.def.id === beat.speaker) || actors[0];
-
+    const activeActor = meta.isNarrator ? null : actors.find((a) => a.def.id === beat.speaker);
     for (const a of actors) {
       const isSpk = a === activeActor;
       if (a.halo) {
         a.halo.visible = isSpk;
         a.halo.material.color.setHex(meta.hex);
       }
-      // Subtle natural body turn: listeners face the speaker, speaker faces the player!
       if (isSpk) {
         a.targetYaw = a.baseYaw;
       } else if (activeActor && !a.def.shadow && a.def.id !== 'horse') {
         const dx = activeActor.basePos.x - a.basePos.x;
         const dz = activeActor.basePos.z - a.basePos.z;
-        const lookAtSpk = (Math.atan2(dx, -dz) / DEG);
-        // Blend 45% toward speaker, 55% toward player so faces remain visible
+        const lookAtSpk = Math.atan2(dx, -dz) / DEG;
         const diff = ((lookAtSpk - a.baseYaw + 540) % 360) - 180;
-        a.targetYaw = a.baseYaw + diff * 0.45;
+        a.targetYaw = a.baseYaw + diff * 0.42;
       } else {
         a.targetYaw = a.baseYaw;
       }
     }
 
     if (activeActor) {
+      const tagY = activeActor.def.id === 'shadow' ? activeActor.baseY + 3.25 : activeActor.baseY + 2.04;
       speakerTag = makeOverheadTag(meta[L], L === 'en' ? meta.roleEn : meta.roleJa, meta.color);
-      speakerTag.position.set(activeActor.basePos.x, activeActor.baseY + 2.28, activeActor.basePos.z);
+      speakerTag.position.set(activeActor.basePos.x, tagY, activeActor.basePos.z);
       stage.add(speakerTag);
 
-      // Gentle desktop camera framing toward the active speaker (never moves VR head!)
-      const dx = activeActor.basePos.x - anc.camX;
-      const dz = activeActor.basePos.z - anc.camZ;
+      const dx = activeActor.basePos.x - spaceCam.camX;
+      const dz = activeActor.basePos.z - spaceCam.camZ;
       const spkYaw = Math.atan2(dx, -dz) / DEG;
-      const diff = ((spkYaw - anc.camYaw + 540) % 360) - 180;
-      targetCamYaw = anc.camYaw + Math.max(-18, Math.min(18, diff * 0.65));
+      const diff = ((spkYaw - spaceCam.camYaw + 540) % 360) - 180;
+      targetCamYaw = spaceCam.camYaw + Math.max(-16, Math.min(16, diff * 0.6));
     } else {
-      targetCamYaw = anc.camYaw;
+      targetCamYaw = spaceCam.camYaw;
     }
   }
 
   function drawVrBoard() {
     if (!vrPanel) return;
-    const sc = currentScene();
+    const act = currentAct();
     const beat = currentBeat();
-    const meta = SPEAKER_META[beat.speaker] || SPEAKER_META.mina;
+    const meta = PROLOGUE_SPEAKERS[beat.speaker] || PROLOGUE_SPEAKERS.narrator;
     const L = isEn(ctx) ? 'en' : 'ja';
     const g = vrPanel.g, W = vrPanel.w, H = vrPanel.h;
     g.clearRect(0, 0, W, H);
-    card(g, 6, 6, W - 12, H - 12, 14, 'rgba(8, 12, 22, 0.93)', meta.color || C.goldLine, true);
+
+    // Translucent cinema subtitle ribbon (clean, unobstructed VR theater aesthetic)
+    card(g, 8, 8, W - 16, H - 16, 14, 'rgba(6, 10, 18, 0.84)', meta.color || C.goldLine, false);
     g.fillStyle = meta.color || C.gold;
-    g.fillRect(6, 18, 8, H - 36);
+    g.fillRect(8, 22, 7, H - 44);
 
-    // Chapter header & conversation counter
-    text(g, `${sc.era[L]}  —  ${sc.title[L]}`, 32, 36, { size: 17, weight: 700, color: C.cyan, maxW: W - 210 });
-    const beatCounter = L === 'en'
-      ? `LINE ${beatIdx + 1} / ${sc.beats.length}`
-      : `会話 ${beatIdx + 1} / ${sc.beats.length}`;
-    text(g, beatCounter, W - 32, 36, { size: 18, weight: 700, align: 'right', color: C.gold });
+    text(g, `${act.era[L]}  ·  ${act.title[L]}`, 32, 36, { size: 16, weight: 700, color: C.cyan, maxW: W - 210 });
+    text(g, `${beatIdx + 1} / ${act.beats.length}`, W - 32, 36, { size: 17, weight: 700, align: 'right', color: C.gold });
 
-    // Speaker name & role
-    const spkLine = `${meta[L]}（${L === 'en' ? meta.roleEn : meta.roleJa}）`;
-    text(g, spkLine, 32, 78, { size: 25, weight: 800, color: meta.color || C.goldBright, serif: true });
+    const spkHeading = meta.isNarrator
+      ? (L === 'en' ? '— Narration —' : '— 語り部 —')
+      : `${meta[L]}（${L === 'en' ? meta.roleEn : meta.roleJa}）`;
+    text(g, spkHeading, 32, 74, { size: 22, weight: 800, color: meta.color || C.goldBright, serif: true });
 
-    // Main spoken dialogue (large & super readable in VR!)
-    const quoted = L === 'en' ? `"${beat.en}"` : `「${beat.ja}」`;
-    const lines = wrap(g, quoted, W - 64, 24, 600).slice(0, 3);
-    lines.forEach((ln, i) => text(g, ln, 32, 122 + i * 36, { size: 24, color: '#fffaf0', weight: 600 }));
+    const displayLine = meta.isNarrator
+      ? beat[L]
+      : (L === 'en' ? `"${beat.en}"` : `「${beat.ja}」`);
+    const lines = wrap(g, displayLine, W - 64, 24, 600).slice(0, 3);
+    lines.forEach((ln, i) => text(g, ln, 32, 114 + i * 35, { size: 24, color: '#fffbf2', weight: 600 }));
 
-    // Controls footer
-    const autoTxt = autoPlay ? (L === 'en' ? 'Auto: ON' : '自動進行: ON') : (L === 'en' ? 'Auto: OFF' : '自動進行: OFF');
-    const navHint = isLastBeat()
-      ? (L === 'en' ? `Trigger / A: Start Adventure   ·   X: ${autoTxt}   ·   B: Close` : `トリガー / A：冒険をはじめる   ·   X：${autoTxt}   ·   B：閉じる`)
-      : (L === 'en' ? `Trigger / A: Next Line   ·   L-Trig: Back   ·   X: ${autoTxt}   ·   B: Close` : `トリガー / A：次のセリフへ   ·   左トリガー：戻る   ·   X：${autoTxt}   ·   B：閉じる`);
-    text(g, navHint, 32, H - 22, { size: 17, weight: 700, color: C.cyan });
+    const autoTxt = autoPlay ? (L === 'en' ? 'Auto ON' : '自動進行 ON') : (L === 'en' ? 'Auto OFF' : '自動進行 OFF');
+    const hint = isLastBeat()
+      ? (L === 'en' ? `Trigger / A: Begin Your Journey   ·   B: Close` : `トリガー / A：旅を始める   ·   B：閉じる`)
+      : (L === 'en' ? `Trigger / A: Next   ·   L-Trig: Back   ·   X: ${autoTxt}   ·   B: Skip` : `トリガー / A：次へ   ·   左トリガー：戻る   ·   X：${autoTxt}   ·   B：スキップ`);
+    text(g, hint, 32, H - 20, { size: 15.5, weight: 700, color: '#a8d8ff' });
     vrPanel.flush();
   }
 
   function emitUiState() {
-    const sc = currentScene();
+    const act = currentAct();
     const beat = currentBeat();
-    const meta = SPEAKER_META[beat.speaker] || SPEAKER_META.mina;
+    const meta = PROLOGUE_SPEAKERS[beat.speaker] || PROLOGUE_SPEAKERS.narrator;
     const L = isEn(ctx) ? 'en' : 'ja';
     drawVrBoard();
     ctx.events?.emit?.('prologue:scene', {
       active,
-      idx: sceneIdx,
-      total: PROLOGUE_SCENES.length,
+      idx: actIdx,
+      total: PROLOGUE_ACTS.length,
       beatIdx,
-      beatTotal: sc.beats.length,
+      beatTotal: act.beats.length,
       isLast: isLastBeat(),
+      isNarrator: !!meta.isNarrator,
       muted: audioMuted,
       autoPlay,
-      era: sc.era[L],
-      title: sc.title[L],
-      speaker: `${meta[L]}（${L === 'en' ? meta.roleEn : meta.roleJa}）`,
+      era: act.era[L],
+      title: act.title[L],
+      speaker: meta.isNarrator ? (L === 'en' ? 'Narration' : '語り部') : `${meta[L]}（${L === 'en' ? meta.roleEn : meta.roleJa}）`,
       speakerColor: meta.color,
-      quote: L === 'en' ? `"${beat.en}"` : `「${beat.ja}」`,
+      quote: meta.isNarrator ? beat[L] : (L === 'en' ? `"${beat.en}"` : `「${beat.ja}」`),
       line: beat[L],
     });
   }
 
   function enterBeat(bIdx) {
-    const sc = currentScene();
-    beatIdx = Math.max(0, Math.min(sc.beats.length - 1, bIdx | 0));
+    const act = currentAct();
+    beatIdx = Math.max(0, Math.min(act.beats.length - 1, bIdx | 0));
     beatT = 0;
     voiceEnded = false;
     autoTimer = 0;
+    const myGen = ++playGen;
 
     const beat = currentBeat();
     const L = isEn(ctx) ? 'en' : 'ja';
     const lineText = beat[L] || beat.ja;
 
-    updateSpeakerSpotlight();
+    updateSpeakerFocus();
     emitUiState();
 
-    // Play real Gemini Live voice clip via WebAudio (works identically on PC & Meta Quest VR!)
+    // Play dedicated Gemini Live voice clip via pure WebAudio (works identically in VR & PC!)
     ctx.audio?.resume?.();
     const voices = ctx.audio?.voices;
     let playedVoice = false;
-    const myScene = sceneIdx;
-    const myBeat = beatIdx;
 
-    if (beat.voiceId && voices && ctx.settings?.get?.('voiceOver') !== false) {
-      playedVoice = voices.play(beat.voiceId, lineText, {
+    if (beat.id && voices && ctx.settings?.get?.('voiceOver') !== false) {
+      playedVoice = voices.play(beat.id, lineText, {
         onEnded: () => {
-          if (!active || sceneIdx !== myScene || beatIdx !== myBeat) return;
+          if (!active || playGen !== myGen) return;
           voiceEnded = true;
-          if (autoPlay && !isLastBeat()) autoTimer = 0.85;
+          if (autoPlay && !isLastBeat()) autoTimer = 0.95;
         },
       });
     }
 
-    // Fallback reading-time auto-advance when voice is muted/unavailable
     if (!playedVoice) {
-      const est = Math.max(4.2, Math.min(9.0, 2.2 + lineText.length * 0.085));
+      const est = Math.max(4.4, Math.min(9.5, 2.3 + lineText.length * 0.085));
       voiceEnded = true;
       if (autoPlay && !isLastBeat()) autoTimer = est;
     }
   }
 
-  function enterScene(i, startBeat = 0) {
-    sceneIdx = Math.max(0, Math.min(PROLOGUE_SCENES.length - 1, i | 0));
-    sceneT = 0;
-    fxTimer = 0.25;
-    clearStage();
+  function enterAct(i, startBeat = 0, useFade = true) {
+    const nextIdx = Math.max(0, Math.min(PROLOGUE_ACTS.length - 1, i | 0));
+    const targetAct = PROLOGUE_ACTS[nextIdx];
+    ctx.audio?.voices?.stop?.();
 
-    const sc = currentScene();
-    const anc = anchorOf(sc);
-    const ax = anc.x, az = anc.z;
-    const ay = heightAt(ctx, ax, az);
-    curCamYaw = anc.camYaw || 0;
-    targetCamYaw = curCamYaw;
+    const doSwap = () => {
+      if (!active) return;
+      actIdx = nextIdx;
+      actT = 0;
+      fxTimer = 0.2;
+      spaceCam = buildSpace(targetAct);
+      startFadeIn(targetAct.fadeColor, targetAct.fadeInSec || 1.0);
+      enterBeat(startBeat);
+    };
 
-    if (ctx.world?.setTimeOfDay) ctx.world.setTimeOfDay(sc.timeOfDay);
-    if (ctx.player?.teleport) {
-      ctx.player.teleport(anc.camX, anc.camZ, anc.camYaw);
-    } else if (ctx.rig) {
-      const cy = heightAt(ctx, anc.camX, anc.camZ);
-      ctx.rig.position.set(anc.camX, cy, anc.camZ);
+    if (useFade && active && stage.children.length > 0) {
+      startFadeOut(targetAct.fadeColor, 0.45, doSwap);
+    } else {
+      doSwap();
     }
-    if (!ctx.flags?.xr && ctx.input?.virtual?.setLook) {
-      ctx.input.virtual.setLook(anc.camYaw, sc.camPitch || -10);
-    }
-
-    try { ctx.world?.update?.(0.016, ctx); } catch {}
-    buildStageProps(sc, ax, ay, az, anc.camYaw);
-
-    const yr = (anc.camYaw || 0) * DEG;
-    const sinY = Math.sin(yr), cosY = Math.cos(yr);
-    const pf = ctx.world?.polyfork;
-
-    for (const a of sc.actors) {
-      const px = ax + a.offset[0] * cosY - a.offset[1] * sinY;
-      const pz = az + a.offset[0] * sinY + a.offset[1] * cosY;
-      const py = heightAt(ctx, px, pz);
-      const baseYaw = (anc.camYaw || 0) + 180 + (a.yaw || 0);
-
-      const holder = new THREE.Group();
-      holder.position.set(px, py, pz);
-      holder.rotation.y = -(baseYaw * DEG);
-      stage.add(holder);
-
-      // Dynamic active-speaker spotlight halo (shown under whoever is currently speaking!)
-      let halo = null;
-      if (!a.shadow && a.id !== 'horse') {
-        halo = new THREE.Mesh(
-          new THREE.RingGeometry(0.52, 0.78, 28).rotateX(-Math.PI / 2),
-          new THREE.MeshBasicMaterial({
-            color: 0xffe394, transparent: true, opacity: 0.65,
-            side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-          })
-        );
-        halo.position.y = 0.06;
-        halo.visible = false;
-        holder.add(halo);
-      }
-
-      const entry = {
-        def: a,
-        holder,
-        inst: null,
-        halo,
-        basePos: new THREE.Vector3(px, py, pz),
-        baseY: py,
-        baseYaw,
-        curYaw: baseYaw,
-        targetYaw: baseYaw,
-      };
-
-      const spawnNow = () => {
-        if (!pf) return null;
-        return a.shadow
-          ? pf.spawnGhost(a.key, { color: a.color || 0xff2b55, opacity: a.opacity ?? 0.84, clip: a.clip || 'Idle', scale: a.scale || 1 })
-          : pf.spawnAnimated(a.key, { clip: a.clip || 'Idle', scale: a.scale || 1 });
-      };
-
-      const inst = spawnNow();
-      if (inst) {
-        entry.inst = inst;
-        holder.add(inst.root);
-      } else {
-        const fb = makeFallbackMesh(a.color || 0xffe394);
-        entry.inst = fb;
-        holder.add(fb.root);
-        if (pf && pf.whenLoaded) {
-          pf.whenLoaded(a.key, () => {
-            if (!active || !actors.includes(entry)) return;
-            const inst2 = spawnNow();
-            if (inst2) {
-              holder.remove(fb.root);
-              holder.add(inst2.root);
-              entry.inst = inst2;
-            }
-          });
-        }
-      }
-      actors.push(entry);
-    }
-
-    fx(ctx, sc.fxKind || 'petal', _v.set(ax, ay + 2.4, az), { count: 22, color: sc.fxColor, speed: 1.7, life: 4 });
-    enterBeat(startBeat);
   }
 
   function start({ idx = 0, beat = 0 } = {}) {
     ctx.audio?.resume?.();
-    if (active) { enterScene(idx, beat); return true; }
+    if (active) { enterAct(idx, beat, true); return true; }
 
     const pl = ctx.player;
     savedState = {
       x: pl?.pos?.x ?? ctx.rig?.position?.x ?? 0,
       z: pl?.pos?.z ?? ctx.rig?.position?.z ?? 510,
       yaw: ((pl?.yaw || 0) * 180) / Math.PI,
-      timeOfDay: ctx.world?.time ?? 7.5,
+      timeOfDay: ctx.world?.time ?? 8.0,
       fromLanding: typeof document !== 'undefined' && document.body.classList.contains('landing'),
     };
 
     if (ctx.ui?.menuOpen) ctx.ui.closeMenu();
     active = true;
     stage.visible = true;
+    if (ctx.input?.hands?.left?.object3D) ctx.input.hands.left.object3D.visible = false;
+    if (ctx.input?.hands?.right?.object3D) ctx.input.hands.right.object3D.visible = false;
     if (typeof document !== 'undefined') document.body.classList.add('aw-prologue-open');
 
-    // Pure WebAudio prologue.mp3 playback via music.js (works natively on Desktop, Mobile & Meta Quest VR!)
+    // Pure WebAudio prologue.mp3 playback via music.js (with automatic ducking while characters speak!)
     ctx.audio?.setBgmDuck?.(false);
     ctx.audio?.music?.kick?.();
 
-    enterScene(idx, beat);
+    enterAct(idx, beat, false);
     return true;
   }
 
   function stop({ startGame = false } = {}) {
     if (!active) return false;
     active = false;
+    playGen++;
     stage.visible = false;
+    fadeSphere.visible = false;
+    fadeState = 'none';
+    fadeAlpha = 0;
     if (vrPanel) vrPanel.mesh.visible = false;
+    if (ctx.input?.hands?.left?.object3D) ctx.input.hands.left.object3D.visible = true;
+    if (ctx.input?.hands?.right?.object3D) ctx.input.hands.right.object3D.visible = true;
     ctx.audio?.voices?.stop?.();
     clearStage();
+    setFogEnabled(true);
     if (typeof document !== 'undefined') document.body.classList.remove('aw-prologue-open');
 
     if (G?.quest?.flags) {
       G.quest.flags.prologueSeen = 1;
       G.requestSave?.(false);
     }
-    // Seamlessly transition WebAudio BGM from prologue.mp3 back to world music
     ctx.audio?.music?.kick?.();
 
     if (startGame) {
       const sp = ctx.world?.spawnPoints?.player;
       if (sp && ctx.player?.teleport) ctx.player.teleport(sp.x, sp.z, sp.yaw ?? 0);
-      if (ctx.world?.setTimeOfDay) ctx.world.setTimeOfDay(7.25);
-      if (savedState?.fromLanding && typeof document !== 'undefined') {
+      if (ctx.world?.setTimeOfDay) ctx.world.setTimeOfDay(8.5);
+      if (savedState?.fromLanding && !ctx.flags?.xr && typeof document !== 'undefined') {
         const pcBtn = document.getElementById('pc-preview');
         if (pcBtn) pcBtn.click();
       }
+      // Seamless handoff so the player is never left adrift after the prologue curtain lifts!
+      const L = isEn(ctx) ? 'en' : 'ja';
+      setTimeout(() => {
+        ctx.events?.emit?.('ui:title', {
+          text: L === 'en' ? 'AWAKENING HILL' : '目覚めの丘',
+          sub: L === 'en' ? 'YURA ISLAND · A NEW MORNING' : 'ユラ島 · 旅立ちの朝',
+          ms: 3400,
+        });
+        ctx.events?.emit?.('ui:toast', {
+          text: L === 'en'
+            ? 'Walk down the hill ahead into Greenfield Town'
+            : 'まずは目の前の坂を下って「ミドリノ町」へ行こう',
+          sub: L === 'en'
+            ? 'Towa, Old Gando, the Guild & Shop are waiting safely in town'
+            : 'トワ・ガンド爺・ギルド・道具屋が待っている（町の中は安全）',
+          kind: 'quest',
+          ms: 5200,
+          tag: 'prologue_handoff',
+        });
+      }, 450);
     } else if (savedState) {
       if (ctx.world?.setTimeOfDay) ctx.world.setTimeOfDay(savedState.timeOfDay);
       if (ctx.player?.teleport) ctx.player.teleport(savedState.x, savedState.z, savedState.yaw);
@@ -706,24 +996,25 @@ export function createPrologue(ctx, G) {
   }
 
   function next() {
-    if (!active) return;
-    const sc = currentScene();
-    if (beatIdx < sc.beats.length - 1) {
+    if (!active || fadeState === 'out') return;
+    const act = currentAct();
+    if (beatIdx < act.beats.length - 1) {
       enterBeat(beatIdx + 1);
-    } else if (sceneIdx < PROLOGUE_SCENES.length - 1) {
-      enterScene(sceneIdx + 1, 0);
+    } else if (actIdx < PROLOGUE_ACTS.length - 1) {
+      enterAct(actIdx + 1, 0, true);
     } else {
-      stop({ startGame: true });
+      // Final poetic fade directly into live Awakening Hill exploration!
+      startFadeOut('#fff6dc', 0.55, () => stop({ startGame: true }));
     }
   }
 
   function prev() {
-    if (!active) return;
+    if (!active || fadeState === 'out') return;
     if (beatIdx > 0) {
       enterBeat(beatIdx - 1);
-    } else if (sceneIdx > 0) {
-      const prevSc = PROLOGUE_SCENES[sceneIdx - 1];
-      enterScene(sceneIdx - 1, prevSc.beats.length - 1);
+    } else if (actIdx > 0) {
+      const prevAct = PROLOGUE_ACTS[actIdx - 1];
+      enterAct(actIdx - 1, prevAct.beats.length - 1, true);
     }
   }
 
@@ -736,7 +1027,7 @@ export function createPrologue(ctx, G) {
 
   function toggleAuto() {
     autoPlay = !autoPlay;
-    if (autoPlay && voiceEnded && !isLastBeat()) autoTimer = 0.6;
+    if (autoPlay && voiceEnded && !isLastBeat()) autoTimer = 0.65;
     if (!autoPlay) autoTimer = 0;
     emitUiState();
     return autoPlay;
@@ -744,14 +1035,38 @@ export function createPrologue(ctx, G) {
 
   function update(dt) {
     if (!active || dt <= 0) return;
-    sceneT += dt;
+    actT += dt;
     beatT += dt;
-    const sc = currentScene();
-    const beat = currentBeat();
-    const anc = anchorOf(sc);
 
-    // Auto-advance naturally after character finishes speaking
-    if (autoPlay && autoTimer > 0) {
+    // 1. Update 360° VR Fade Curtain Sphere locked around the live camera
+    if (ctx.camera && fadeSphere.visible) {
+      ctx.camera.getWorldPosition(_camPos);
+      fadeSphere.position.copy(_camPos);
+    }
+    if (fadeState === 'out') {
+      fadeAlpha = Math.min(1, fadeAlpha + dt * fadeSpeed);
+      fadeMat.opacity = fadeAlpha;
+      if (fadeAlpha >= 1) {
+        const cb = fadeDoneCb;
+        fadeDoneCb = null;
+        fadeState = 'none';
+        if (cb) cb();
+        return;
+      }
+    } else if (fadeState === 'in') {
+      fadeAlpha = Math.max(0, fadeAlpha - dt * fadeSpeed);
+      fadeMat.opacity = fadeAlpha;
+      if (fadeAlpha <= 0) {
+        fadeState = 'none';
+        fadeSphere.visible = false;
+      }
+    }
+
+    const act = currentAct();
+    const beat = currentBeat();
+
+    // 2. Natural auto-advance after character finishes speaking
+    if (autoPlay && fadeState === 'none' && autoTimer > 0) {
       autoTimer -= dt;
       if (autoTimer <= 0) {
         autoTimer = 0;
@@ -760,64 +1075,68 @@ export function createPrologue(ctx, G) {
       }
     }
 
-    // Animate 3D characters, smooth listener turning, and active-speaker lively gesture bob
+    // 3. Animate characters, natural listener turns & expressive speaking rhythm
     for (const a of actors) {
       if (a.inst && a.inst.update) a.inst.update(dt);
       const isSpk = a.def.id === beat.speaker;
       const diff = ((a.targetYaw - a.curYaw + 540) % 360) - 180;
-      a.curYaw += diff * (1 - Math.exp(-dt * 5.5));
+      a.curYaw += diff * (1 - Math.exp(-dt * 5.0));
       a.holder.rotation.y = -(a.curYaw * DEG);
-      // Expressive subtle nod/breath bounce while speaking
-      const spkBob = isSpk && !voiceEnded ? Math.abs(Math.sin(beatT * 6.5)) * 0.045 : 0;
-      a.holder.position.y = a.baseY + spkBob;
+      const bob = isSpk && !voiceEnded ? Math.abs(Math.sin(beatT * 6.0)) * 0.04 : 0;
+      a.holder.position.y = a.baseY + bob;
       if (a.halo && a.halo.visible) {
-        const s = 1 + Math.sin(beatT * 4.5) * 0.06;
+        const s = 1 + Math.sin(beatT * 4.2) * 0.05;
         a.halo.scale.set(s, s, 1);
       }
     }
 
-    if (speakerTag) {
-      speakerTag.position.y += Math.sin(beatT * 3.2) * 0.0008;
-    }
-
-    for (const p of props) {
-      if (p.kind === 'spin') p.mesh.rotation.y += dt * (p.speed || 1);
-      else if (p.kind === 'ring') {
-        p.mesh.rotation.z += dt * 1.1;
-        p.mesh.position.y = p.baseY + Math.sin(sceneT * 2.2 + p.phase) * 0.25;
+    // 4. Animate space-specific 3D environment props (stars, fireflies, roaring flames, castle rings, dust motes)
+    for (const p of animProps) {
+      if (p.kind === 'spin') p.mesh.rotation.y += dt * (p.speed || 0.5);
+      else if (p.kind === 'float') p.mesh.position.y = p.baseY + Math.sin(actT * 1.4 + p.phase) * p.amp;
+      else if (p.kind === 'flame') {
+        p.mesh.scale.y = 0.82 + Math.sin(actT * 12 + p.phase) * 0.24;
+        p.mesh.scale.x = 0.90 + Math.cos(actT * 9 + p.phase) * 0.12;
+      } else if (p.kind === 'flicker') {
+        p.light.intensity = p.base + Math.sin(actT * 10.5) * 0.45 + Math.cos(actT * 17.3) * 0.22;
       }
     }
 
-    // Ambient particles & high stormy sky lightning
+    // 5. Ambient particles & storm lightning flashes
     fxTimer -= dt;
     if (fxTimer <= 0) {
-      fxTimer = sc.portal ? 0.95 : 1.6;
-      const ay = heightAt(ctx, anc.x, anc.z);
-      fx(ctx, sc.fxKind || 'petal', _v.set(anc.x + (Math.random() - 0.5) * 3, ay + 2.2, anc.z + (Math.random() - 0.5) * 3), {
-        count: sc.portal ? 16 : 10, color: sc.fxColor, speed: sc.portal ? 3.0 : 1.5, life: 3.0,
-      });
-      if (sc.portal && Math.random() < 0.35) {
-        flash(ctx, _v.set(anc.x, ay + 7.2, anc.z - 1), { color: 0xff3b5c, size: 5, life: 0.22 });
+      const t = act.spaceType;
+      fxTimer = t === 'storm_gate' ? 0.65 : 1.5;
+      if (t === 'town_morning' || t === 'awakening_hill') {
+        fx(ctx, 'petal', _v.set(spaceCam.camX + (Math.random() - 0.5) * 5, spaceCam.camY + 2.4, spaceCam.camZ - 3.5 + (Math.random() - 0.5) * 3), { count: 10, color: 0xfff0b8, speed: 1.4, life: 3.4 });
+      } else if (t === 'storm_gate') {
+        fx(ctx, 'ember', _v.set(spaceCam.camX + (Math.random() - 0.5) * 6, spaceCam.camY + 2.2, spaceCam.camZ - 4.0), { count: 20, color: 0xff5436, speed: 3.4, life: 2.6 });
+        if (Math.random() < 0.35) {
+          flash(ctx, _v.set(spaceCam.camX + (Math.random() - 0.5) * 6, spaceCam.camY + 9.0, spaceCam.camZ - 6.5), { color: 0xd070ff, size: 7, life: 0.18 });
+        }
+      } else if (t === 'lake_bridge') {
+        fx(ctx, 'shard', _v.set(spaceCam.camX + (Math.random() - 0.5) * 4, spaceCam.camY + 1.8, spaceCam.camZ - 2.4), { count: 10, color: 0xa2dfff, speed: 1.3, life: 3.2 });
       }
     }
 
-    // Smooth speaker-framing camera on Desktop PC (in Meta Quest VR the user looks around freely 360°!)
+    // 6. Smooth PC speaker-framing camera (in Meta Quest VR the user looks around freely 360°!)
     const vr = !!(ctx.flags?.xr || ctx.renderer?.xr?.isPresenting);
     if (!vr && ctx.input?.virtual?.setLook) {
       const yawDiff = ((targetCamYaw - curCamYaw + 540) % 360) - 180;
-      curCamYaw += yawDiff * (1 - Math.exp(-dt * 2.8));
-      const sway = Math.sin(sceneT * 0.32) * 2.2;
-      const bob = Math.sin(sceneT * 0.22) * 1.0;
-      ctx.input.virtual.setLook(curCamYaw + sway, (sc.camPitch || -10) + bob);
+      curCamYaw += yawDiff * (1 - Math.exp(-dt * 2.5));
+      const sway = Math.sin(actT * 0.28) * 1.8;
+      const bob = Math.sin(actT * 0.2) * 0.7;
+      ctx.input.virtual.setLook(curCamYaw + sway, (spaceCam.camPitch || 0) + bob);
     }
 
-    // Meta Quest VR floating 3D conversation board & intuitive controller inputs
+    // 7. Meta Quest VR floating cinema subtitle ribbon & controller inputs
     if (vr && vrPanel) {
       _h.copy(ctx.input.head.pos);
       const yaw = ctx.input.head.yaw || 0;
-      _t.set(_h.x + Math.sin(yaw) * 1.75, _h.y - 0.44, _h.z - Math.cos(yaw) * 1.75);
+      // Place ribbon slightly lower (-0.54 m) at 1.9 m so 85% of the 360° VR view is completely open!
+      _t.set(_h.x + Math.sin(yaw) * 1.9, _h.y - 0.54, _h.z - Math.cos(yaw) * 1.9);
       if (!vrPanel.mesh.visible) vrPanel.mesh.position.copy(_t);
-      vrPanel.mesh.position.lerp(_t, 1 - Math.exp(-dt / 0.22));
+      vrPanel.mesh.position.lerp(_t, 1 - Math.exp(-dt / 0.24));
       vrPanel.mesh.lookAt(_h);
       vrPanel.mesh.visible = true;
 
@@ -826,7 +1145,7 @@ export function createPrologue(ctx, G) {
         if (ctx.input.justPressed('triggerR') || ctx.input.justPressed('a')) { vrInputCool = 0.32; next(); }
         else if (ctx.input.justPressed('triggerL')) { vrInputCool = 0.32; prev(); }
         else if (ctx.input.justPressed('x')) { vrInputCool = 0.32; toggleAuto(); }
-        else if (ctx.input.justPressed('b')) { vrInputCool = 0.32; stop({ startGame: false }); }
+        else if (ctx.input.justPressed('b')) { vrInputCool = 0.32; stop({ startGame: true }); }
       }
     } else if (vrPanel) {
       vrPanel.mesh.visible = false;
@@ -834,18 +1153,20 @@ export function createPrologue(ctx, G) {
   }
 
   ctx.loop?.addHook?.('prologue', (dt) => update(dt), 'pre');
-  ctx.events?.on?.('settings:change', (p) => { if (active && p?.key === 'lang') { updateSpeakerSpotlight(); emitUiState(); } });
+  ctx.events?.on?.('settings:change', (p) => { if (active && p?.key === 'lang') { updateSpeakerFocus(); emitUiState(); } });
 
   return {
-    scenes: PROLOGUE_SCENES,
+    acts: PROLOGUE_ACTS,
+    scenes: PROLOGUE_ACTS,
     get active() { return active; },
-    get sceneIdx() { return sceneIdx; },
+    get actIdx() { return actIdx; },
+    get sceneIdx() { return actIdx; },
     get beatIdx() { return beatIdx; },
     get muted() { return audioMuted; },
     get autoPlay() { return autoPlay; },
     start,
     stop,
-    goTo: (i) => enterScene(i, 0),
+    goTo: (i) => enterAct(i, 0, true),
     next,
     prev,
     toggleMute,

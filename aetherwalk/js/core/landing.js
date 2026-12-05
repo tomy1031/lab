@@ -13,7 +13,7 @@ export function setupLanding(ctx) {
   const $ = (id) => document.getElementById(id);
   const body = document.body;
   const bar = $('aw-progress-bar'), label = $('aw-progress-label');
-  const vrBtn = $('enter-vr'), pcBtn = $('pc-preview'), vrNote = $('aw-vr-note');
+  const vrBtn = $('enter-vr'), vrProBtn = $('enter-vr-prologue'), pcBtn = $('pc-preview'), vrNote = $('aw-vr-note');
   let ready = false, xrOk = false, mode = 'landing';
   body.classList.add('landing');
 
@@ -23,8 +23,9 @@ export function setupLanding(ctx) {
   }
 
   function refreshVR() {
-    if (!vrBtn) return;
-    vrBtn.disabled = !(ready && xrOk);
+    const dis = !(ready && xrOk);
+    if (vrBtn) vrBtn.disabled = dis;
+    if (vrProBtn) vrProBtn.disabled = dis;
     if (vrNote) vrNote.textContent = !xrOk ? 'この端末では VR を使えません（Quest のブラウザで開いてください） VR not available here' : ready ? '' : '読み込み中… loading';
   }
 
@@ -61,7 +62,10 @@ export function setupLanding(ctx) {
   function choose(value) { for (const r of radios) r.checked = r.value === value; markChoice(); }
   function setStartLocked(b) {
     if (pcBtn) pcBtn.disabled = b;
-    if (b && vrBtn) vrBtn.disabled = true; else refreshVR();
+    if (b) {
+      if (vrBtn) vrBtn.disabled = true;
+      if (vrProBtn) vrProBtn.disabled = true;
+    } else refreshVR();
   }
   /** show the choice when a save exists (after the game has loaded it); hide it otherwise */
   function refreshSaves() {
@@ -102,7 +106,7 @@ export function setupLanding(ctx) {
     if (startBox) startBox.hidden = true;
     if (noteEl) noteEl.textContent = ok ? '記録を消しました。目覚めの石舞台から始めます — NEW GAME' : 'はじめからにできませんでした';
     baseYaw = ((ctx.player?.yaw || 0) * 180) / Math.PI;
-    (vrBtn && !vrBtn.disabled ? vrBtn : pcBtn)?.focus();
+    (vrProBtn && !vrProBtn.disabled ? vrProBtn : vrBtn && !vrBtn.disabled ? vrBtn : pcBtn)?.focus();
     ctx.events.emit('game:new', { ok });
   });
   confirmBox?.addEventListener('keydown', (e) => {
@@ -120,9 +124,10 @@ export function setupLanding(ctx) {
     if (ctx.paused && ctx.pauseReason === 'title') ctx.setPaused(false, 'title');
   }
 
-  vrBtn?.addEventListener('click', async () => {
-    if (vrBtn.disabled || confirming) return;
-    vrBtn.disabled = true;
+  async function enterVRSession(forcePrologue = false) {
+    if (!ready || !xrOk || confirming) return;
+    if (vrBtn) vrBtn.disabled = true;
+    if (vrProBtn) vrProBtn.disabled = true;
     leaveTitle();
     try {
       ctx.audio?.resume?.();
@@ -133,16 +138,19 @@ export function setupLanding(ctx) {
       ctx.input.enabled = true;
       ctx.player?.setEnabled?.(true);
       ctx.player?.desktop?.enable?.(false);
-      // For a fresh VR adventure, begin right inside the 3D/VR voiced conversation prologue (B skips anytime!)
+      // Enter 6-space VR Opening Prologue immediately when requested OR on a brand-new adventure!
       const fl = ctx.game?.quest?.flags;
-      if (ctx.game?.prologue && !ctx.game.loaded && !(fl && fl.prologueSeen)) {
-        setTimeout(() => { ctx.game.prologue.start({ idx: 0 }); }, 350);
+      const shouldPrologue = forcePrologue || (!ctx.game?.loaded && !(fl && fl.prologueSeen));
+      if (ctx.game?.prologue && shouldPrologue) {
+        setTimeout(() => { ctx.game.prologue.start({ idx: 0 }); }, 300);
       }
     } catch (e) {
       ctx.report(`enter VR: ${errMsg(e)}`);
       if (vrNote) vrNote.textContent = 'VR を開始できませんでした: ' + (e && e.message);
     } finally { refreshVR(); }
-  });
+  }
+  vrBtn?.addEventListener('click', () => enterVRSession(false));
+  vrProBtn?.addEventListener('click', () => enterVRSession(true));
   ctx.events.on('xr:end', () => {
     body.classList.remove('xr');
     if (mode === 'xr') { mode = ctx.flags.desktop ? 'desktop' : 'landing'; }

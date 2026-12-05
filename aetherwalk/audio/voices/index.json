@@ -922,5 +922,245 @@
   "seconds": 7.85,
   "voice": "Umbriel",
   "transcript": "Unlock all 4 Barrier Towers to raise the bridge of light. Rest here and use the harbor market anytime!"
+ },
+ "ja/pro_1_0": {
+  "file": "ja/pro_1_0.mp3",
+  "seconds": 9.91,
+  "voice": "Schedar",
+  "transcript": "目を閉じていても、風のにおいは覚えている。海と緑につつまれた、やさしい島——ユラ島の朝を。"
+ },
+ "en/pro_1_0": {
+  "file": "en/pro_1_0.mp3",
+  "seconds": 14.38,
+  "voice": "Schedar",
+  "transcript": "Even in sleep, you remember the scent of the wind—a gentle morning on Yura Island, cradled by sea and green."
+ },
+ "ja/pro_1_1": {
+  "file": "ja/pro_1_1.mp3",
+  "seconds": 9.67,
+  "voice": "Schedar",
+  "transcript": "あれは、まだ空が澄んでいた一年前のこと。あたたかい笑い声が、町の石畳に響いていた。"
+ },
+ "en/pro_1_1": {
+  "file": "en/pro_1_1.mp3",
+  "seconds": 8.2,
+  "voice": "Schedar",
+  "transcript": "That was one year ago, when the sky still shone clear, and warm laughter echoed across the cobblestones."
+ },
+ "ja/pro_2_0": {
+  "file": "ja/pro_2_0.mp3",
+  "seconds": 8.35,
+  "voice": "Aoede",
+  "transcript": "ほら、また寝ぼけてる！　焼きたてのハーブパン、温かいうちに食べて。今日の見回り、長くなるんでしょ？"
+ },
+ "en/pro_2_0": {
+  "file": "en/pro_2_0.mp3",
+  "seconds": 7.57,
+  "voice": "Aoede",
+  "transcript": "Still half-asleep, aren't you? Here—fresh herb bread, eat it while it's warm. You've got a long patrol today."
+ },
+ "ja/pro_2_1": {
+  "file": "ja/pro_2_1.mp3",
+  "seconds": 6.88,
+  "voice": "Laomedeia",
+  "transcript": "お姉ちゃん、朝からずっと焼いてたんだよ。夕方になったら、みんなで丘の上で食べようって！"
+ },
+ "en/pro_2_1": {
+  "file": "en/pro_2_1.mp3",
+  "seconds": 4.97,
+  "voice": "Laomedeia",
+  "transcript": "Mina's been baking since dawn! She said we should all share it up on the hill this evening!"
+ },
+ "ja/pro_2_2": {
+  "file": "ja/pro_2_2.mp3",
+  "seconds": 9.5,
+  "voice": "Charon",
+  "transcript": "ははっ、平和なもんだな。ほら、研ぎ直した剣だ。もっとも、こいつを抜く日が来ねえのが一番だがな。"
+ },
+ "en/pro_2_2": {
+  "file": "en/pro_2_2.mp3",
+  "seconds": 8.24,
+  "voice": "Charon",
+  "transcript": "Hah, peaceful as ever. Here—your freshly honed blade. Though I pray the day never comes you have to draw it."
+ },
+ "ja/pro_2_3": {
+  "file": "ja/pro_2_3.mp3",
+  "seconds": 6.75,
+  "voice": "Aoede",
+  "transcript": "約束だよ。夕日が沈む前に、ちゃんと帰ってきてね。……あの丘で、待ってるから。"
+ },
+ "en/pro_2_3": {
+  "file": "en/pro_2_3.mp3",
+  "seconds": 5.48,
+  "voice": "Aoede",
+  "transcript": "Promise me you'll be back before sunset, alright? ...I'll be waiting up on the hill."
+ },
+ "ja/pro_3_0": {
+  "file": "ja/pro_3_0.mp3",
+  "seconds": 10.22,
+  "voice": "Schedar",
+  "transcript": "けれど、その夕日は来なかった。嵐の夜、黒い雷とともに——影の王が、ユラ島へ降り立った。"
+ },
+ "en/pro_3_0": {
+  "file": "en/pro_3_0.mp3",
+  "seconds": 8.92,
+  "voice": "Schedar",
+  "transcript": "Yet that sunset never came. On a storm-torn night, beneath black lightning, the Shadow King descended upon Yura Island."
+ },
+ "ja/pro_3_1": {
+  "file": "ja/pro_3_1.mp3",
+  "seconds": 10.24,
+  "voice": "Orus",
+  "transcript": "光も、風も、この島のすべては我がものだ。ひざまずけ。さもなくば、灰となるがいい。"
+ },
+ "en/pro_3_1": {
+  "file": "en/pro_3_1.mp3",
+  "seconds": 8.12,
+  "voice": "Orus",
+  "transcript": "The light, the wind—all of this island belongs to me. Kneel, or turn to ash."
+ },
+ "ja/pro_3_2": {
+  "file": "ja/pro_3_2.mp3",
+  "seconds": 7.92,
+  "voice": "Charon",
+  "transcript": "くそっ、ここは俺が食い止める！　みんなを連れて、鏡湖の橋へ逃げろ！　振り返るな！"
+ },
+ "en/pro_3_2": {
+  "file": "en/pro_3_2.mp3",
+  "seconds": 5.46,
+  "voice": "Charon",
+  "transcript": "Damn it—I'll hold them here! Get everyone across Mirror Lake Bridge! Don't look back!"
+ },
+ "ja/pro_3_3": {
+  "file": "ja/pro_3_3.mp3",
+  "seconds": 5.52,
+  "voice": "Laomedeia",
+  "transcript": "お姉ちゃん、早く逃げよう！　あんな怪物、かなうわけないよ……！"
+ },
+ "en/pro_3_3": {
+  "file": "en/pro_3_3.mp3",
+  "seconds": 4.95,
+  "voice": "Laomedeia",
+  "transcript": "Mina, please, we have to run! Nobody can fight a monster like that!"
+ },
+ "ja/pro_3_4": {
+  "file": "ja/pro_3_4.mp3",
+  "seconds": 6.83,
+  "voice": "Aoede",
+  "transcript": "トワ、みんなと先に行って！　……大丈夫、私もすぐ追いかける。あなたを一人にはしない！"
+ },
+ "en/pro_3_4": {
+  "file": "en/pro_3_4.mp3",
+  "seconds": 6.72,
+  "voice": "Aoede",
+  "transcript": "Towa, go ahead with the others! ...Don't worry, I'll be right behind you. I'm not leaving you to face him alone!"
+ },
+ "ja/pro_4_0": {
+  "file": "ja/pro_4_0.mp3",
+  "seconds": 8.37,
+  "voice": "Schedar",
+  "transcript": "湖の石橋で、きみはみんなを逃がすため、ただ一人で影の王に立ち向かい——倒れた。"
+ },
+ "en/pro_4_0": {
+  "file": "en/pro_4_0.mp3",
+  "seconds": 9.03,
+  "voice": "Schedar",
+  "transcript": "On the stone bridge over Mirror Lake, you stood alone against the Shadow King so the others could escape—and fell."
+ },
+ "ja/pro_4_1": {
+  "file": "ja/pro_4_1.mp3",
+  "seconds": 10.92,
+  "voice": "Aoede",
+  "transcript": "もう立たないで……お願い、死なないで。……私が城へ行くから。だから、この人の命だけは助けて！"
+ },
+ "en/pro_4_1": {
+  "file": "en/pro_4_1.mp3",
+  "seconds": 8.27,
+  "voice": "Aoede",
+  "transcript": "Please, don't try to stand... don't die. ...I'll go to the castle! Just spare their life—please!"
+ },
+ "ja/pro_4_2": {
+  "file": "ja/pro_4_2.mp3",
+  "seconds": 7.66,
+  "voice": "Aoede",
+  "transcript": "生きて……必ず、生きていてね。いつかまた、あの丘で——焼きたてのパン、一緒に食べようね。"
+ },
+ "en/pro_4_2": {
+  "file": "en/pro_4_2.mp3",
+  "seconds": 9.14,
+  "voice": "Aoede",
+  "transcript": "Live... promise me you'll live. Someday, up on that hill—we'll share warm bread together again."
+ },
+ "ja/pro_5a_0": {
+  "file": "ja/pro_5a_0.mp3",
+  "seconds": 6.56,
+  "voice": "Laomedeia",
+  "transcript": "……あ。目が、さめた……！　よかった……本当によかった。ずっと、ずっと待ってたんだよ！"
+ },
+ "en/pro_5a_0": {
+  "file": "en/pro_5a_0.mp3",
+  "seconds": 10.94,
+  "voice": "Laomedeia",
+  "transcript": "...Ah! Your eyes are open...! Thank goodness... oh, thank goodness. I waited for you so, so long!"
+ },
+ "ja/pro_5a_1": {
+  "file": "ja/pro_5a_1.mp3",
+  "seconds": 7.73,
+  "voice": "Kore",
+  "transcript": "おかえりなさい。あれから、ちょうど一年も眠っていたのよ。ほら、温かいスープを飲んで。"
+ },
+ "en/pro_5a_1": {
+  "file": "en/pro_5a_1.mp3",
+  "seconds": 8.06,
+  "voice": "Kore",
+  "transcript": "Welcome back, dear. You've been asleep for a whole year since that night. Here—have some warm soup."
+ },
+ "ja/pro_5a_2": {
+  "file": "ja/pro_5a_2.mp3",
+  "seconds": 9.71,
+  "voice": "Laomedeia",
+  "transcript": "お姉ちゃんは、まだ湖の城にいるの。……外の風、浴びておいで。ガンド爺も、丘で待ってるよ。"
+ },
+ "en/pro_5a_2": {
+  "file": "en/pro_5a_2.mp3",
+  "seconds": 8.34,
+  "voice": "Laomedeia",
+  "transcript": "Mina is still up in Lake Castle. ...Go feel the morning breeze outside. Old Gando is waiting for you up on the hill."
+ },
+ "ja/pro_5b_0": {
+  "file": "ja/pro_5b_0.mp3",
+  "seconds": 7.95,
+  "voice": "Charon",
+  "transcript": "よく戻ってきたな。お前の剣は、この一年ずっと磨いておいた。……さあ、ミナを取り戻しに行くぞ。"
+ },
+ "en/pro_5b_0": {
+  "file": "en/pro_5b_0.mp3",
+  "seconds": 6.81,
+  "voice": "Charon",
+  "transcript": "Good to have you back. I kept your blade polished all year long. ...Now go bring Mina home."
+ },
+ "ja/pro_5b_1": {
+  "file": "ja/pro_5b_1.mp3",
+  "seconds": 8.49,
+  "voice": "Laomedeia",
+  "transcript": "四つの塔が、まだ橋を閉ざしたままだけど……お姉ちゃん、きっと信じて待ってる。気をつけてね！"
+ },
+ "en/pro_5b_1": {
+  "file": "en/pro_5b_1.mp3",
+  "seconds": 8,
+  "voice": "Laomedeia",
+  "transcript": "The four towers still seal the bridge... but I know Mina's holding on, waiting for you. Please be careful!"
+ },
+ "ja/pro_5b_2": {
+  "file": "ja/pro_5b_2.mp3",
+  "seconds": 9.3,
+  "voice": "Schedar",
+  "transcript": "朝の風が、いま島を吹き抜ける。約束の丘から、きみの旅が——静かに始まる。"
+ },
+ "en/pro_5b_2": {
+  "file": "en/pro_5b_2.mp3",
+  "seconds": 8.38,
+  "voice": "Schedar",
+  "transcript": "The morning wind sweeps across the island once more. From this hill of promises, your journey quietly begins."
  }
 }

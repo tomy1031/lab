@@ -190,17 +190,25 @@
     display: block; font-family: var(--serif-en); font-size: 10px; letter-spacing: 0.28em;
     margin-top: 2px; opacity: 0.8; font-weight: 600;
   }
+  #enter-vr-prologue {
+    background: linear-gradient(180deg, #7ef2ff 0%, #2f9ec4 100%);
+    color: #06131f; border: 1px solid #d6fbff; font-weight: 700;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(92, 238, 255, 0.35);
+    min-width: 236px;
+  }
+  #enter-vr-prologue:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+  #enter-vr-prologue:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 0 28px rgba(92, 238, 255, 0.55); }
   #enter-vr {
     background: linear-gradient(180deg, #f3e0a8 0%, #d4b162 100%);
     color: #0c121e; border: 1px solid #fff3cf; font-weight: 700;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 18px rgba(232, 208, 142, 0.28);
-    min-width: 228px;
+    min-width: 210px;
   }
   #enter-vr:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
   #pc-preview {
     background: var(--panel); color: var(--ink);
     border: 1px solid var(--gold-line-hi); font-weight: 600;
-    backdrop-filter: blur(10px); min-width: 228px;
+    backdrop-filter: blur(10px); min-width: 200px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
   }
   #pc-preview:hover { border-color: var(--aqua); color: var(--gold-hi); transform: translateY(-1px); background: rgba(12, 18, 30, 0.88); }
@@ -483,7 +491,8 @@
       <div class="aw-note" id="aw-start-note" role="status"></div>
 
       <div class="aw-actions">
-        <button id="enter-vr" type="button" disabled><span data-ja="VR をはじめる" data-en="Enter VR">VR をはじめる</span><small>ENTER VR</small></button>
+        <button id="enter-vr-prologue" type="button" disabled><span data-ja="🎬 VRプロローグから始める" data-en="🎬 Start VR Prologue">🎬 VRプロローグから始める</span><small>VR OPENING PROLOGUE</small></button>
+        <button id="enter-vr" type="button" disabled><span data-ja="⚔ VR で旅立つ" data-en="⚔ Enter VR">⚔ VR で旅立つ</span><small>ENTER VR</small></button>
         <button id="pc-preview" type="button"><span data-ja="PC で旅立つ" data-en="Play on PC">PC で旅立つ</span><small>PLAY ON PC</small></button>
       </div>
       <div class="aw-progress"><div id="aw-progress-bar"></div></div>
@@ -491,7 +500,7 @@
       <div class="aw-note" id="aw-vr-note"></div>
 
       <nav class="aw-tabs" aria-label="ガイドと設定">
-        <button class="aw-tab aw-tab-prologue" id="aw-prologue-btn" type="button"><span data-ja="🎬 ストーリー紹介（3Dプロローグ）" data-en="🎬 Story Intro (3D Prologue)">🎬 ストーリー紹介（3Dプロローグ）</span><small>3D PROLOGUE</small></button>
+        <button class="aw-tab aw-tab-prologue" id="aw-prologue-btn" type="button"><span data-ja="🎬 3Dプロローグを見る（PC / VR）" data-en="🎬 Watch 3D Prologue (PC / VR)">🎬 3Dプロローグを見る（PC / VR）</span><small>3D / VR PROLOGUE</small></button>
         <a class="aw-tab aw-tab-link" id="aw-story-link" href="story.html"><span data-ja="冒険ガイド" data-en="Adventure Guide">冒険ガイド</span><small>GUIDE</small></a>
         <button class="aw-tab" type="button" data-drawer="controls" aria-expanded="false"><span data-ja="遊び方" data-en="Controls">遊び方</span><small>CONTROLS</small></button>
         <button class="aw-tab" type="button" data-drawer="safety" aria-expanded="false"><span data-ja="安全のために" data-en="Safety">安全のために</span><small>SAFETY</small></button>
@@ -625,12 +634,12 @@
 
     function syncHud(ev) {
       const L = cur === 'en' ? 'en' : 'ja';
-      const idx = ev.idx || 0, total = ev.total || 4;
+      const idx = ev.idx || 0, total = ev.total || 6;
       const bIdx = ev.beatIdx || 0, bTot = ev.beatTotal || 1;
       const isLast = !!ev.isLast;
       proBadge.textContent = L === 'en'
-        ? `3D PROLOGUE · CH ${idx + 1}/${total} · LINE ${bIdx + 1}/${bTot}`
-        : `3Dプロローグ · 第${idx + 1}/${total}章 · 会話 ${bIdx + 1}/${bTot}`;
+        ? `VR / 3D PROLOGUE · ${idx + 1}/${total} · LINE ${bIdx + 1}/${bTot}`
+        : `VR / 3Dプロローグ · 場面 ${idx + 1}/${total} · ${bIdx + 1}/${bTot}`;
       proEra.textContent = ev.era || '';
       proTitle.textContent = ev.title || '';
       proSpeaker.textContent = ev.speaker || '';
@@ -641,20 +650,20 @@
         proCard.style.borderLeftColor = ev.speakerColor;
       }
       proPrev.disabled = idx === 0 && bIdx === 0;
-      proPrev.textContent = L === 'en' ? '← Prev Line' : '← 前のセリフ';
+      proPrev.textContent = L === 'en' ? '← Prev' : '← 戻る';
       proNext.hidden = isLast;
-      proNext.textContent = L === 'en' ? 'Next Line →' : '次のセリフへ →';
+      proNext.textContent = L === 'en' ? 'Next →' : '次へ →';
       proPlay.hidden = !isLast;
-      proPlay.textContent = L === 'en' ? '⚔ Wake Up & Start Adventure' : '⚔ この丘から冒険をはじめる';
+      proPlay.textContent = L === 'en' ? '⚔ Begin Your Journey' : '⚔ ユラ島の旅をはじめる';
       proClose.textContent = L === 'en' ? '✕ Skip' : '✕ スキップ';
-      proMute.textContent = ev.muted ? (L === 'en' ? '🔇 BGM OFF' : '🔇 BGM OFF') : (L === 'en' ? '♪ BGM ON' : '♪ BGM ON');
+      proMute.textContent = ev.muted ? '🔇 BGM OFF' : '♪ BGM ON';
       if (proAuto) {
         proAuto.textContent = ev.autoPlay
           ? (L === 'en' ? '▶ Auto: ON' : '▶ 自動進行 ON')
           : (L === 'en' ? '⏸ Auto: OFF' : '⏸ 自動進行 OFF');
       }
       proDots.innerHTML = Array.from({ length: total }, (_, i) =>
-        `<button type="button" class="aw-pro-dot${i === idx ? ' on' : ''}" data-i="${i}" aria-label="Chapter ${i + 1}"></button>`
+        `<button type="button" class="aw-pro-dot${i === idx ? ' on' : ''}" data-i="${i}" aria-label="Act ${i + 1}"></button>`
       ).join('');
     }
 
@@ -669,6 +678,12 @@
     const waitBind = setInterval(() => { if (bindEngineEvents()) clearInterval(waitBind); }, 150);
 
     function open3DPrologue() {
+      // On a VR headset (Meta Quest), clicking the prologue tab launches directly into VR!
+      const vrProBtn = document.getElementById('enter-vr-prologue');
+      if (vrProBtn && !vrProBtn.disabled && !document.body.classList.contains('xr')) {
+        vrProBtn.click();
+        return;
+      }
       bindEngineEvents();
       try { window.AW?.ctx?.audio?.resume?.(); } catch {}
       const pro = P();
