@@ -7,8 +7,11 @@ import { getLang } from '../core/i18n.js';
 let cachedManifest = null;
 let manifestPromise = null;
 
+// Works identically in dev (/js/audio/voices.js) AND built PWA / GitHub Pages (/v/<BUILD>/js/audio/voices.js)!
+const APP_ROOT = import.meta.url.replace(/(?:v\/[^/]+\/)?js\/.*$/, '');
+
 function voiceUrl(rel) {
-  return new URL('../../audio/voices/' + rel, import.meta.url).href;
+  return APP_ROOT + 'audio/voices/' + rel;
 }
 
 function norm(s) {
@@ -87,7 +90,7 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
     return { key: entry === cachedManifest[key] ? key : fallbackKey, entry };
   }
 
-  function playHtmlFallback(audioUrl, mySeq) {
+  function playHtmlFallback(audioUrl, mySeq, onEnded) {
     if (mySeq !== playSeq || typeof Audio === 'undefined') return;
     try {
       const el = new Audio(audioUrl);
@@ -97,7 +100,11 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
       currentEl = el;
       setSpeaking(true);
       el.onended = () => {
-        if (currentEl === el) { currentEl = null; setSpeaking(false); }
+        if (currentEl === el) {
+          currentEl = null;
+          setSpeaking(false);
+          if (mySeq === playSeq) try { onEnded?.(); } catch {}
+        }
       };
       el.onerror = () => {
         if (currentEl === el) { currentEl = null; setSpeaking(false); }
@@ -111,7 +118,7 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
     }
   }
 
-  function startPlayback(found, mySeq) {
+  function startPlayback(found, mySeq, onEnded) {
     if (mySeq !== playSeq || !found) return;
     const { key, entry } = found;
     const audioUrl = voiceUrl(entry.file);
@@ -119,7 +126,7 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
 
     const startBuffer = (buf) => {
       if (mySeq !== playSeq || !buf) return;
-      if (!ac || !dest) { playHtmlFallback(audioUrl, mySeq); return; }
+      if (!ac || !dest) { playHtmlFallback(audioUrl, mySeq, onEnded); return; }
       const go = () => {
         if (mySeq !== playSeq) return;
         try {
@@ -138,15 +145,16 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
               currentSrc = null;
               currentGain = null;
               setSpeaking(false);
+              if (mySeq === playSeq) try { onEnded?.(); } catch {}
             }
           };
           src.start(0);
         } catch {
-          playHtmlFallback(audioUrl, mySeq);
+          playHtmlFallback(audioUrl, mySeq, onEnded);
         }
       };
       if (ac.state !== 'running') {
-        ac.resume().then(go).catch(() => playHtmlFallback(audioUrl, mySeq));
+        ac.resume().then(go).catch(() => playHtmlFallback(audioUrl, mySeq, onEnded));
       } else {
         go();
       }
@@ -159,7 +167,7 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
     }
 
     if (!ac || !dest) {
-      playHtmlFallback(audioUrl, mySeq);
+      playHtmlFallback(audioUrl, mySeq, onEnded);
       return;
     }
 
@@ -171,33 +179,33 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
           bufferCache.set(key, buf);
           startBuffer(buf);
         } else {
-          playHtmlFallback(audioUrl, mySeq);
+          playHtmlFallback(audioUrl, mySeq, onEnded);
         }
       })
-      .catch(() => playHtmlFallback(audioUrl, mySeq));
+      .catch(() => playHtmlFallback(audioUrl, mySeq, onEnded));
   }
 
   /** Play a verified Gemini Live voice clip. Returns true if a clip is queued/playing. */
-  function play(voiceId, expectedLine = '') {
+  function play(voiceId, expectedLine = '', opts = {}) {
     if (!voiceId) return false;
     if (ctx.settings?.get?.('voiceOver') === false) return false;
+    const onEnded = opts && typeof opts.onEnded === 'function' ? opts.onEnded : null;
 
     stop();
     const mySeq = ++playSeq;
 
     if (!cachedManifest) {
-      // Manifest still loading — await it instead of dropping the voice!
       preloadVoiceManifest().then(() => {
         if (mySeq !== playSeq) return;
         const found = lookup(voiceId, expectedLine);
-        if (found) startPlayback(found, mySeq);
+        if (found) startPlayback(found, mySeq, onEnded);
       });
       return true;
     }
 
     const found = lookup(voiceId, expectedLine);
     if (!found) return false;
-    startPlayback(found, mySeq);
+    startPlayback(found, mySeq, onEnded);
     return true;
   }
 

@@ -116,13 +116,12 @@ export function createHorse(ctx, P, body) {
 
     ensureHorseVisible(horse);
 
-    // Align player gently to horse heading
-    const yawRad = horse.yaw * DEG;
-    if (!ctx.flags.xr) {
-      P.turnYaw = yawRad;
-      ctx.rig.rotation.y = -P.turnYaw;
-      input.virtual.setLook(horse.yaw, 0);
-    }
+    // Align horse immediately to the rider's current forward view (PC & VR!)
+    const riderYaw = ctx.flags.xr
+      ? ((input.head.yaw ?? P.yaw ?? 0) / DEG)
+      : (input.virtual.getLook().yawDeg || 0);
+    horse.yaw = ((riderYaw % 360) + 360) % 360;
+    horse.group.rotation.y = -horse.yaw * DEG;
     syncRigToHorse();
     input.haptic('left', 0.28, 35);
     input.haptic('right', 0.28, 35);
@@ -244,8 +243,8 @@ export function createHorse(ctx, P, body) {
   function syncRigToHorse() {
     if (!horse) return;
     const rad = horse.yaw * DEG;
-    // Place rider high in the saddle (+1.0 m above walking height) with horse head, mane & reins framed below!
-    const seatBack = 0.34;
+    // Place rider centered high in the saddle so turning in place pivots smoothly beneath you
+    const seatBack = 0.18;
     const seatX = horse.x - Math.sin(rad) * seatBack;
     const seatZ = horse.z + Math.cos(rad) * seatBack;
     const eyeLocal = clamp(input.head.localPos.y || P.standHeight || 1.6, 0.85, 1.9);
@@ -323,11 +322,11 @@ export function createHorse(ctx, P, body) {
       dismountT = Math.max(0, dismountT - dt * 2.5);
     }
 
-    // ── Steering: PC A/D or VR left/right stick X ──
+    // ── Steering & Always-Forward Facing (PC mouse/A-D & Meta Quest VR head/snap/smooth turn) ──
     const stickX = input.stick?.left?.x || 0;
     const steer = pcSteer !== 0 ? pcSteer : (Math.abs(stickX) > 0.18 ? stickX : 0);
     if (steer !== 0) {
-      const turnRate = (Math.abs(speed) > 1.5 ? 76 : 95) * steer * dt;
+      const turnRate = (Math.abs(speed) > 1.5 ? 82 : 102) * steer * dt;
       horse.yaw = (horse.yaw + turnRate + 360) % 360;
       if (!ctx.flags.xr) {
         const cur = input.virtual.getLook();
@@ -337,10 +336,15 @@ export function createHorse(ctx, P, body) {
       } else {
         P.turn(turnRate);
       }
-    } else if (!ctx.flags.xr && Math.abs(speed) > 0.5) {
-      const lookYaw = (input.virtual.getLook().yawDeg % 360 + 360) % 360;
-      const diff = ((lookYaw - horse.yaw + 540) % 360) - 180;
-      horse.yaw = (horse.yaw + clamp(diff, -95 * dt, 95 * dt) + 360) % 360;
+    } else {
+      // Always lock horse facing smoothly to the player's exact forward direction (PC mouse & VR head/snap/smooth turn)
+      const rawYaw = ctx.flags.xr
+        ? ((input.head.yaw ?? P.yaw ?? 0) / DEG)
+        : (input.virtual.getLook().yawDeg || 0);
+      const targetYaw = ((rawYaw % 360) + 360) % 360;
+      const diff = ((targetYaw - horse.yaw + 540) % 360) - 180;
+      const alpha = 1 - Math.exp(-dt * 20);
+      horse.yaw = (horse.yaw + diff * alpha + 360) % 360;
     }
 
     // ── Throttle: PC W/Shift+W/S or VR stepping cadence / left stick Y ──
