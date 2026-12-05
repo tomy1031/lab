@@ -19,6 +19,7 @@
     env=<id>     a real world behind the notes (js/env/<id>.js, e.g. lantern)   bg=bright  a bright busy test card
     fov=<deg>    camera field of view (all modes)
     seed=<n>     random seed                  palette=<id>            from PALETTES
+    shape=cube|flat  settings.noteShape of the slash notes (default cube); key S toggles it live
   Shows renderer.info draw calls / triangles. Sets window.__ready after the first rendered frame (or the freeze).
 -->
 <html lang="ja">
@@ -93,7 +94,9 @@ if (P.get('env')) {
   scene.add(env.group);
   if (!P.get('palette') && def) Object.assign(palette, def.palette);
 }
-const views = new NoteViews({ palette, quality });
+const views = new NoteViews({ palette, quality, noteShape: P.get('shape') || 'cube' });
+addEventListener('keydown', (ev) => { if (ev.key === 's' || ev.key === 'S') views.setNoteShape(views.noteShape === 'cube' ? 'flat' : 'cube'); });
+const gapX = views.noteShape === 'cube' ? 1.2 : 1;   // a 45°-turned cube is 0.57 m wide
 scene.add(views.group);
 const session = new Emitter();
 session.entities = [];
@@ -144,7 +147,7 @@ function gallery() {
   const tth = parseFloat(P.get('tth') || '0.35');
   for (let h = 0; h < 2; h++) for (let d = 0; d < 9; d++) {
     const e = makeEntity({ kind: 'slash', hand: h, dir: d, strength: 0.5 + 0.5 * (d % 2) });
-    e.pos.set((d - 4) * 0.52, 2.55 - h * 0.62, Z); e.static = true;
+    e.pos.set((d - 4) * 0.52 * gapX, 2.55 - h * 0.62, Z); e.static = true;
   }
   const row3 = [['smash', 0, 8], ['smash', 1, 8], ['punch', 0, 8], ['punch', 0, 2], ['punch', 1, 6], ['punch', 1, 0], ['guard', 0, 8], ['guard', 1, 8]];
   row3.forEach(([k, h, d], i) => { const e = makeEntity({ kind: k, hand: h, dir: d }); e.pos.set((i - 3.5) * 0.6, 1.3, Z); e.static = true; });
@@ -190,7 +193,7 @@ function readSetup() {
     const list = punch ? [8, 2, 6, 0, 8, h ? 6 : 2] : dirs;
     list.forEach((d, i) => {
       const e = makeEntity({ kind: punch ? 'punch' : 'slash', hand: h, dir: d, strength: 0.5, timeToHit: dist / speed });
-      e.pos.set((i - (list.length - 1) / 2) * 0.48, cy + (0.5 - h) * 0.5, -dist); e.static = true;
+      e.pos.set((i - (list.length - 1) / 2) * 0.48 * (punch ? 1 : gapX), cy + (0.5 - h) * 0.5 * (punch ? 1 : gapX), -dist); e.static = true;
       if (h === 0) names.push(DIRNAMES[d]);
     });
   }
@@ -260,7 +263,7 @@ function step(dt) {
 function render() {
   renderer.render(scene, camera);
   const ri = renderer.info.render;
-  info.textContent = `mode ${mode}  t ${simT.toFixed(2)}  quality ${quality}\ndraw calls ${ri.calls}  triangles ${ri.triangles}  entities ${session.entities.length}` + (P.get('key') === '1' ? `\n${readKey}` : '');
+  info.textContent = `mode ${mode}  t ${simT.toFixed(2)}  quality ${quality}  shape ${views.noteShape}\ndraw calls ${ri.calls}  triangles ${ri.triangles}  entities ${session.entities.length}` + (P.get('key') === '1' ? `\n${readKey}` : '');
   window.__stats = { calls: ri.calls, triangles: ri.triangles, entities: session.entities.length };
 }
 

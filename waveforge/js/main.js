@@ -55,7 +55,7 @@ stage.name = 'stage';
 rig.scene.add(stage);
 const track = new Track({ palette, eyeHeight: DEFAULT_EYE_HEIGHT });
 const hud = new Hud({ palette });
-const notesView = new NoteViews({ palette, quality });
+const notesView = new NoteViews({ palette, quality, noteShape: settings.get('noteShape') });
 const weaponsView = new WeaponViews({ rig, palette, quality });
 stage.add(track.group, notesView.group, hud.group, weaponsView.group);
 hud.setVisible(false);
@@ -310,7 +310,7 @@ function beginRun() {
   setLoadout(chart.loadout, true);
   track.setEyeHeight(eyeHeight);
   track.setVisible(true);
-  session = new GameSession({ chart, eyeHeight, speedScale, noFail: settings.get('noFail') });
+  session = new GameSession({ chart, eyeHeight, speedScale, noFail: settings.get('noFail'), noteShape: settings.get('noteShape') });
   WF.session = session;
   notesView.clear();
   notesView.bind(session);
@@ -326,7 +326,7 @@ function beginRun() {
     session.on('fail', onFail),
     session.on('finish', onFinish),
   ];
-  bot = autoplay ? new Bot({ chart, eyeHeight, speedScale, bladeTiltDeg: settings.get('bladeTiltDeg') }) : null;
+  bot = autoplay ? new Bot({ chart, eyeHeight, speedScale, bladeTiltDeg: settings.get('bladeTiltDeg'), noteShape: settings.get('noteShape') }) : null;
   hud.setVisible(true);
   hud.showBanner(song.title, song.artist || '', 2.6);
   // enough run-up for the first note to fly its whole way
@@ -600,6 +600,7 @@ menus.on('preview', async ({ songId }) => {
 
 settings.on('change', ({ key, value }) => {
   if (key === 'bladeTiltDeg') weaponsView.setTilt(value);
+  if (key === 'noteShape') { notesView.setNoteShape(value); if (session) session.noteShape = value === 'flat' ? 'flat' : 'cube'; } // look and collider together
   if (key === 'palette' && (state === 'lobby' || state === 'title')) applyPalette(paletteFor(LOBBY_ENV_ID));
 });
 

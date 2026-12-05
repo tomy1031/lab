@@ -3,7 +3,7 @@
 // play; a speed check; and, when js/chart/generate.js exists, generated charts for all difficulties (report only).
 
 import * as THREE from 'three';
-import { DIR, TIMING, ENERGY, laneX, laneY, HIT_Z } from '../js/core/constants.js';
+import { DIR, TIMING, ENERGY, laneX, laneY, HIT_Z, NOTE_SHAPES, CUBE, RADIUS } from '../js/core/constants.js';
 import { kindForHand, LOADOUT_PRESETS } from '../js/core/weapons.js';
 import { makeRng } from '../js/core/rng.js';
 import { WeaponKinematics } from '../js/game/kinematics.js';
@@ -18,6 +18,8 @@ function ok(cond, label, extra = '') {
   else { failures++; console.log(`FAIL ${label}${extra ? '  — ' + extra : ''}`); }
 }
 const EYE = 1.6;
+/** settings.noteShape the play-throughs below use (both are run). */
+let SHAPE = 'cube';
 const { N, NE, E, SE, S, SW, W, NW, ANY } = DIR;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -144,10 +146,10 @@ function play(chart, o = {}) {
   const { hz = 72, jitter = 0.3, seed = 7, speedScale = 1, tilt = 0, drive = null, judge = null, head = null, noFail = false } = o;
   const rng = makeRng(seed);
   const jc = judge || chart;
-  const session = new GameSession({ chart: jc, eyeHeight: EYE, speedScale, noFail });
+  const session = new GameSession({ chart: jc, eyeHeight: EYE, speedScale, noFail, noteShape: SHAPE });
   const kin = new WeaponKinematics();
   kin.setLoadout(jc.loadout);
-  const bot = drive ? null : new Bot({ chart, eyeHeight: EYE, speedScale, bladeTiltDeg: tilt });
+  const bot = drive ? null : new Bot({ chart, eyeHeight: EYE, speedScale, bladeTiltDeg: tilt, noteShape: SHAPE });
   const log = { hits: [], bads: [], misses: 0, collects: 0, shots: [], walls: [], fails: 0, finishes: 0, order: [], breaks: 0, cues: 0, cueOrder: true, afterEnd: 0 };
   const life = new Map();
   let lastCue = -Infinity, ended = false;
@@ -206,7 +208,7 @@ function summary(r) {
 function expectPerfect(name, chart, o) {
   const r = play(chart, o);
   const c = r.results.counts, res = r.results;
-  const label = `${name} @${o.hz || 72}Hz${o.jitter === 0 ? '' : '~'}${o.tilt ? ' tilt' + o.tilt : ''}${o.speedScale ? ' x' + o.speedScale : ''}`;
+  const label = `[${SHAPE}] ${name} @${o.hz || 72}Hz${o.jitter === 0 ? '' : '~'}${o.tilt ? ' tilt' + o.tilt : ''}${o.speedScale ? ' x' + o.speedScale : ''}`;
   const good = c.perfect + c.great === chart.notes.length && c.good === 0 && c.bad === 0 && c.miss === 0 &&
     res.beads === chart.beads.length && res.wallHits === 0 && res.mineHits === 0 && res.fullCombo &&
     res.percent >= 0.9 && r.log.finishes === 1 && r.log.fails === 0 && r.log.order.length === 0 && r.left === 0 &&
@@ -235,6 +237,11 @@ ok(rankForPercent(0.96) === 'SS' && rankForPercent(0.9) === 'S' && rankForPercen
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// 2–4 for both note shapes (settings.noteShape): the Bot, wrong play, speed
+// ---------------------------------------------------------------------------------------------------------------
+for (SHAPE of NOTE_SHAPES) {
+console.log(`info --- noteShape ${SHAPE} ---`);
+// ---------------------------------------------------------------------------------------------------------------
 // 2. the Bot plays every loadout at several frame rates
 // ---------------------------------------------------------------------------------------------------------------
 for (const name of Object.keys(charts)) {
@@ -250,7 +257,7 @@ expectPerfect('twin-staff', charts['twin-staff'], { hz: 72, speedScale: 0.8 });
 expectPerfect('fists', charts.fists, { hz: 45, speedScale: 1.2 });
 { // tiny steps and a different eye height must not matter
   const r = play(charts.hammers, { hz: 400, jitter: 0 });
-  ok(r.results.counts.perfect + r.results.counts.great === charts.hammers.notes.length && r.results.fullCombo, 'hammers @400Hz (tiny steps)', summary(r));
+  ok(r.results.counts.perfect + r.results.counts.great === charts.hammers.notes.length && r.results.fullCombo, `[${SHAPE}] hammers @400Hz (tiny steps)`, summary(r));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -341,7 +348,47 @@ const flip = (chart, f) => ({ ...chart, notes: chart.notes.map(f) });
   const t0 = performance.now();
   const r = play(big, { hz: 90, jitter: 0 });
   const ms = performance.now() - t0;
-  ok(ms < 5000 && r.results.counts.perfect + r.results.counts.great === 900, '900 notes / 3 min at 90 Hz', `${ms.toFixed(0)} ms for ${r.frames} frames (${(ms / r.frames * 1000).toFixed(1)} µs per frame) · ${summary(r)}`);
+  ok(ms < 5000 && r.results.counts.perfect + r.results.counts.great === 900, `[${SHAPE}] 900 notes / 3 min at 90 Hz`, `${ms.toFixed(0)} ms for ${r.frames} frames (${(ms / r.frames * 1000).toFixed(1)} µs per frame) · ${summary(r)}`);
+}
+
+} // both note shapes
+SHAPE = 'cube';
+
+// ---------------------------------------------------------------------------------------------------------------
+// 4b. the cube collider: a straight blade (axis along −Z, through the whole note) swept across a slash note
+// ---------------------------------------------------------------------------------------------------------------
+{
+  const V = () => new THREE.Vector3();
+  const blade = () => ({ active: true, kind: 'slash', radius: 0.025, base: V(), tip: V(), prevBase: V(), prevTip: V(), velocity: V(), baseVelocity: V() });
+  /** One note (hand 1, lane 2 / row 1, dir) and a blade crossing its lane line at song time 2 moving along (ux, uy) at
+   *  5 m/s, `off` m beside the centre (across the motion). Returns 'hit' | 'bad:reason' | 'miss'. */
+  const pass = (shape, dir, ux, uy, off) => {
+    const c = chartOf({ left: 'blade', right: 'blade' }, { notes: [[2, 1, 2, 1, dir]] });
+    const s = new GameSession({ chart: c, eyeHeight: EYE, noteShape: shape });
+    const hs = [blade(), blade()]; hs[0].active = false;
+    const kin = { hands: hs };
+    const cx = laneX(2), cy = laneY(1, EYE), l = Math.hypot(ux, uy); ux /= l; uy /= l;
+    const at = (t, p, q) => { const k = (t - 2) * 5; const x = cx + ux * k - uy * off, y = cy + uy * k + ux * off; p.set(x, y, -0.2); q.set(x, y, -1.5); };
+    let out = 'miss';
+    s.on('hit', () => { out = 'hit'; }); s.on('bad', (b) => { out = `bad:${b.reason}`; });
+    const w = hs[1]; w.velocity.set(ux * 5, uy * 5, 0); w.baseVelocity.copy(w.velocity);
+    at(1.5, w.base, w.tip);
+    for (let t = 1.5; t < 3 && out === 'miss'; t += 1 / 72) {
+      w.prevBase.copy(w.base); w.prevTip.copy(w.tip);
+      at(t, w.base, w.tip);
+      s.update(t, 1 / 72, kin, { position: new THREE.Vector3(0, EYE, 0) });
+    }
+    return out;
+  };
+  const r1 = pass('cube', E, 1, 0, 0.18), r2 = pass('cube', E, 1, 0, 0.26);
+  ok(r1 === 'hit' && r2 === 'miss', 'cube: a cut 0.18 m off-centre hits its face, 0.26 m off-centre misses', `${r1} / ${r2}`);
+  // a diagonal note is the cube turned 45°: its corner reaches 0.2·√2 = 0.28 m along the axes
+  const r3 = pass('cube', NE, 1, 0, 0.25), r4 = pass('cube', E, 1, 0, 0.25), r5 = pass('flat', NE, 1, 0, 0.25);
+  ok(r3 === 'hit' && r4 === 'miss' && r5 === 'miss', 'cube: a cut clipping the top corner of a 45°-turned (NE) cube hits; not the square E cube, not the old sphere',
+    `NE cube ${r3} · E cube ${r4} · NE flat ${r5}`);
+  const r6 = pass('cube', N, 0, 1, -0.19), r7 = pass('cube', SW, -1, -1, 0.27);
+  ok(r6 === 'hit' && r7 === 'miss', 'cube: an upward cut 0.19 m beside the centre hits; a diagonal cut 0.27 m beside a SW cube misses', `${r6} / ${r7}`);
+  ok(CUBE.half === RADIUS.slash, 'cube edge = 2 × RADIUS.slash');
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -534,7 +534,15 @@ export class Menus extends Emitter {
         drawText(c, it.name, cx, rc.y + 128, { size: 28, weight: 700, align: 'center', color: sel ? THEME.text : THEME.dim, maxW: rc.w - 12 });
       },
     }));
-    drawText(ctx, '左手の音晶は暖色、右手の音晶は寒色で飛んできます', X + 4, 1214, { size: 30, color: THEME.dim, maxW: IW });
+    drawText(ctx, '左手は暖色・右手は寒色', X + IW - 4, 806, { size: 26, color: THEME.dim, align: 'right', maxW: IW - 360 });
+    drawLabel(ctx, 'ノーツの形', 'NOTE SHAPE', X + 4, 1214, { size: 32, enSize: 24 });
+    p.add(segmented({
+      id: 'noteShape', x: X + IW - 600, y: 1164, w: 600, h: 76, gap: 10, size: 28,
+      items: [{ id: 'cube', label: '立方体（標準）' }, { id: 'flat', label: '平面' }],
+      get: () => (st.get('noteShape') === 'flat' ? 'flat' : 'cube'),
+      set: (v) => { this._set('noteShape', v); p.refresh('noteShape'); },
+    }));
+    drawText(ctx, '立方体は当たり判定も箱の形です', X + 4, 1282, { size: 26, color: THEME.faint, maxW: IW });
   }
 
   _buildSettings(p, ctx) {

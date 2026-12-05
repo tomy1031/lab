@@ -23,10 +23,10 @@
 // triggerDown, triggerUp, triggerHeld) — exactly what WeaponKinematics.update() and XRRig.setOverride() take.
 
 import * as THREE from 'three';
-import { laneX, laneY, shotX, shotY, HIT_Z, RADIUS, DIR_VECTORS, DEFAULT_EYE_HEIGHT } from '../core/constants.js';
+import { laneX, laneY, shotX, shotY, HIT_Z, RADIUS, CUBE, cubeAngle, DIR_VECTORS, DEFAULT_EYE_HEIGHT } from '../core/constants.js';
 import { WEAPONS, normalizeLoadout, weaponForHand } from '../core/weapons.js';
 import { sortedByTime } from './scoring.js';
-import { closestOnSegment, distToDisc, makeContactOut } from './collision.js';
+import { closestOnSegment, distToDisc, makeContactOut, weaponBoxGap } from './collision.js';
 
 /** Hands never move faster than this (m/s); a chart that needs more is not playable. */
 export const MAX_HAND_SPEED = 12;
@@ -48,6 +48,7 @@ const V = () => new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _x = V(), _y = V(), _z = V(), _t = V(), _p1 = V(), _p2 = V();
 const _pos = V(), _axis = V(), _pa = V(), _pb = V();
+const _rod = { kind: 'slash', radius: 0, base: V(), tip: V(), prevBase: V(), prevTip: V() };  // a blade / rod for weaponBoxGap
 const _q = new THREE.Quaternion();
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -240,6 +241,8 @@ export class Bot {
     this.eyeHeight = opts.eyeHeight > 0 ? opts.eyeHeight : DEFAULT_EYE_HEIGHT;
     this.speedScale = opts.speedScale > 0 ? opts.speedScale : 1;
     this.bladeTiltDeg = Number.isFinite(opts.bladeTiltDeg) ? opts.bladeTiltDeg : 0;
+    /** settings.noteShape of the session it plays: 'cube' = slash notes are first touched on their cube. */
+    this.noteShape = opts.noteShape === 'flat' ? 'flat' : 'cube';
     this.loadout = normalizeLoadout(chart.loadout);
     this.speed = (chart.speed > 0 ? chart.speed : 11) * this.speedScale;
     /** @type {[object, object]} HandInput-like, reused every update */
@@ -402,11 +405,41 @@ export class Bot {
       if (kind !== 'shot') {
         for (const n of this._notes) {
           if ((n.hand === 1 ? 1 : 0) === hand) continue;
-          H.push({ t: n.t, x: laneX(n.x), y: laneY(n.y, eye), z: HIT_Z[kind], R: RADIUS[kind] * 0.6, end: n.t + 0.015 });
+          // the inner core (WRONG_HAND_CORE of js/game/session.js); a cube's core by its bounding sphere
+          const R = kind === 'slash' && this.noteShape === 'cube' ? CUBE.half * 0.6 * Math.sqrt(3) : RADIUS[kind] * 0.6;
+          H.push({ t: n.t, x: laneX(n.x), y: laneY(n.y, eye), z: HIT_Z[kind], R, end: n.t + 0.015 });
         }
       }
     }
     return H.sort((a, b) => a.t - b.t);
+  }
+
+  /**
+   * Slash notes drawn as cubes: the lead (s) from the first contact of the stroke with the note's cube (at it.t, the
+   * note at HIT_Z.slash) to the centre pass, solved on the stroke's own path (bisection). The staff's working point
+   * meets the flying note, so its P.z moves with the lead.
+   */
+  _cubeLead(st, it, staff) {
+    const roll = cubeAngle(it.dir), ca = Math.cos(roll), sa = Math.sin(roll);
+    const cx = laneX(it.x), cy = laneY(it.y, this.eyeHeight), cz = HIT_Z.slash, sp = this.speed;
+    const g = staff ? WEAPONS.staff.geom : WEAPONS.blade.geom;
+    const r0 = staff ? g.handle : g.start, r1 = staff ? g.halfLength : g.start + g.length;
+    _rod.radius = g.radius;
+    const gap = (lead) => {
+      if (staff) st.P.z = cz + sp * lead;
+      strokePose(st, strokeS(st, -lead), _pos, _axis);
+      let best = Infinity;
+      for (let k = staff ? -1 : 1; k <= 1; k += 2) {
+        _rod.base.copy(_pos).addScaledVector(_axis, r0 * k); _rod.tip.copy(_pos).addScaledVector(_axis, r1 * k);
+        _rod.prevBase.copy(_rod.base); _rod.prevTip.copy(_rod.tip);
+        best = Math.min(best, weaponBoxGap(_rod, 1, cx, cy, cz, CUBE.half, ca, sa, _out));
+      }
+      return best;
+    };
+    let lo = 0, hi = 0.2;
+    for (let i = 0; i < 28; i++) { const m = (lo + hi) / 2; if (gap(m) > 0) hi = m; else lo = m; }
+    if (staff) st.P.z = cz + sp * hi;
+    return hi;
   }
 
   /** Distance (m) from a point to the collider of an actor in the pose (pos, axis). */
@@ -582,6 +615,7 @@ export class Bot {
       st.aN.subVectors(st.P, _t);
       st.rho = st.aN.length();
       st.aN.normalize();
+      if (!it.bead && this.noteShape === 'cube') st.tc = it.t + this._cubeLead(st, it, false);
     }
     return st;
   }
@@ -674,6 +708,7 @@ export class Bot {
         const len = _t.length();
         if (len < 0.56) st.Cn.copy(st.P).addScaledVector(_t.multiplyScalar(1 / Math.max(len, 1e-6)), 0.56);
         else if (len > 1.0) st.Cn.copy(st.P).addScaledVector(_t.multiplyScalar(1 / len), 1.0);
+        if (!it.bead && this.noteShape === 'cube') st.tc = it.t + this._cubeLead(st, it, true);
         if (!it.bead) { lastDir[it.hand] = st.d.clone(); lastT[it.hand] = it.t; }
       }
       st.bead = it.bead;

@@ -176,7 +176,23 @@ function verify(chart, a, info) {
       prevEnd = arr[arr.length - 1].t; prevId = id;
       for (const n of notes) if ((staff || n.hand === arr[0].hand) && n.t > arr[0].t - 0.05 + 1e-9 && n.t < prevEnd + 0.15 - 1e-9) excl = `note at ${n.t.toFixed(3)} inside chain ${id} (${arr[0].t.toFixed(3)}–${prevEnd.toFixed(3)})`;
     }
-    ok('bead-chains', !why, why); ok('bead-note-exclusive', !excl, excl); }
+    ok('bead-chains', !why, why); ok('bead-note-exclusive', !excl, excl);
+    // a chain is its own phrase: its head is a bead with no note of either hand within ±80 ms; the chain's hand rests
+    // max(0.6 s, a beat) before the first and after the last bead (the staff: both ends), the other hand 0.25 s;
+    // no wall or mine within 0.5 s of a bead
+    const C = info.saneBeats ? R.chainClear(beatLen) - 0.02 : R.chainClear(0), oc = R.CHAIN_OTHER_CLEAR, hz = R.CHAIN_HAZARD_CLEAR;
+    let head = '', own = '', other = '', haz = '';
+    for (const [id, arr] of chains) {
+      const h = arr[0].hand, t0 = arr[0].t, t1 = arr[arr.length - 1].t;
+      for (const n of notes) {
+        if (Math.abs(n.t - t0) <= 0.08 + 1e-9) head = `note at ${n.t.toFixed(3)} on the head of chain ${id} (${t0.toFixed(3)})`;
+        if ((staff || n.hand === h) && n.t > t0 - C + 1e-6 && n.t < t1 + C - 1e-6) own = `hand ${n.hand} note at ${n.t.toFixed(3)} within ${C.toFixed(2)} s of chain ${id} (${t0.toFixed(3)}–${t1.toFixed(3)})`;
+        if (n.t > t0 - oc + 1e-6 && n.t < t1 + oc - 1e-6) other = `note (hand ${n.hand}) at ${n.t.toFixed(3)} during chain ${id} (${t0.toFixed(3)}–${t1.toFixed(3)})`;
+      }
+      for (const w of walls) if (w.t < t1 + hz && w.t + w.dur > t0 - hz) haz = `wall at ${w.t.toFixed(2)} by chain ${id}`;
+      for (const m of mines) if (m.t > t0 - hz - 1e-9 && m.t < t1 + hz + 1e-9) haz = `mine at ${m.t.toFixed(2)} by chain ${id}`;
+    }
+    ok('chain-head-is-a-bead', !head, head); ok('chain-hand-clearance', !own, own); ok('chain-other-hand-rests', !other, other); ok('chain-no-hazards', !haz, haz); }
 
   // walls and mines
   { let why = '', prevEnd = -99;

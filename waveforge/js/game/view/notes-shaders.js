@@ -1,7 +1,8 @@
 // js/game/view/notes-shaders.js — the unlit materials of the notes and their effects (faked lighting only).
 //   crystalMaterial : cut gemstone lit from inside (flat facets, fresnel rim, ray-traced core line, banding,
 //                     glowing cracks, cut plane with a white-hot band and a molten inside, noise dissolve);
-//                     `face` = the 刃晶 gem face: dark table with one big white direction wedge / ANY dot
+//                     `face` = the 刃晶 gem face: dark table with one big white direction wedge / ANY dot;
+//                     face 3 / 4 = the 刃晶 cube: coloured forged body, bright bevels, the same mark on its +Z face
 //   ringMaterial    : thin additive orbit rings      decalMaterial : flat glyphs (shot sigil + timing ring, punch marks)
 //   glowMaterial    : ONE camera-facing batch for every halo, flash, streak, comet tail and bead ribbon
 //   sparkMaterial   : GPU sparks (birth time + velocity in the vertex shader, streaked along their velocity)
@@ -52,8 +53,9 @@ uniform float uCrack;    // glowing cracks
 uniform float uDark;     // 1 = dark body (mine) — colour lives in the rim and core only
 uniform float uGloss;    // smooth orb: softer bands
 uniform vec3 uMolten;
-uniform float uFace;     // 1 = 刃晶 face with a direction wedge (+Y), 2 = face with a "no direction" dot (ANY)
+uniform float uFace;     // 1 = 刃晶 face with a direction wedge (+Y), 2 = face with a "no direction" dot (ANY); 3 / 4 = the same on a cube
 uniform float uTableZ;   // object z of the flat table that carries the mark
+uniform float uBevel;    // cube: width of the bevel band (object units, the cube is ±1)
 varying vec3 vObj;
 varying vec3 vEyeObj;
 varying vec3 vN;
@@ -119,7 +121,42 @@ void main() {
     float vein = 1.0 - smoothstep(0.0, 0.045, abs(nzc - 0.5));
     col = mix(col * 0.45, base * 2.2 + vec3(0.6), vein * uCrack * (0.7 + 0.3 * shimmer));
   }
-  if (uFace > 0.0) {
+  if (uFace > 2.5) {
+    // 刃晶 cube: a forged crystal block — saturated colour from dark (back, below) to full (front), bright bevels,
+    // a faint glow inside; the +Z face carries ONE white-hot mark with a dark outline (wedge + entry bar, or a dot)
+    vec3 a = abs(vObj);
+    float amx = max(a.x, max(a.y, a.z)), amn = min(a.x, min(a.y, a.z));
+    float mid = a.x + a.y + a.z - amx - amn;                       // ≥ 1 − bevel on an edge band
+    float edge = smoothstep(1.0 - uBevel - 0.08, 1.0 - uBevel + 0.005, mid);
+    float depth = smoothstep(-1.0, 1.0, vObj.z) * (0.75 + 0.25 * smoothstep(-1.0, 1.0, vObj.y));
+    col = base * (0.1 + 0.55 * lam) * mix(0.22, 1.15, depth) * shimmer;
+    col += base * fres * 1.1 + vec3(fres * fres * 0.25);
+    col += mix(base, vec3(1.0), 0.5) * core * 0.55 * shimmer;
+    if (vObj.z > 1.0 - 0.004) {
+      vec2 q = vObj.xy;
+      float sq = max(a.x, a.y);
+      // dark heart → full colour towards the bevel, a thin bright inlay line just inside it
+      col = base * (0.2 + 0.85 * smoothstep(0.1, 0.9, sq) + 0.05 * sin(uTime * 2.3 + vParams.z * 20.0 + q.y * 2.0)) * shimmer;
+      float inlay = 1.0 - smoothstep(0.0, fwidth(sq) * 1.5 + 0.012, abs(sq - 0.8));
+      col += mix(base, vec3(1.0), 0.45) * inlay * 0.6;
+      col += mix(base, vec3(1.0), 0.6) * edge * 1.5;
+      float m;
+      if (uFace < 3.5) {
+        float tri = sdTri(q, vec2(-0.42, -0.46), vec2(0.42, -0.46), vec2(0.0, 0.8));
+        vec2 bq = abs(q - vec2(0.0, -0.68)) - vec2(0.42, 0.09);
+        m = min(tri, length(max(bq, 0.0)) + min(max(bq.x, bq.y), 0.0));
+      } else {
+        m = length(q) - 0.44;                                     // big dot: "any direction"
+      }
+      float aa = fwidth(m) * 0.75 + 1e-4;
+      float ink = 1.0 - smoothstep(-aa, aa, m);
+      float rim = 1.0 - smoothstep(0.1 - aa, 0.1 + aa, m);
+      col = mix(col, vec3(0.012, 0.01, 0.018), rim);
+      col = mix(col, mix(vec3(1.0, 0.98, 0.94), base, 0.08) * 1.25, ink);
+    } else {
+      col += mix(base, vec3(1.0), 0.55) * edge * (0.9 + 0.6 * depth);
+    }
+  } else if (uFace > 0.0) {
     // forged gem face: saturated coloured bevel frame, the table a dark field with ONE big white-hot mark
     col = base * (0.42 + 0.55 * lam) * shimmer + base * fres * 1.2 + vec3(fres * fres * 0.25);
     if (vObj.z > uTableZ - 0.004) {
@@ -162,7 +199,7 @@ void main() {
 
 /**
  * Crystal material. One instance per shape family (same program, own uniforms).
- * @param {object} o {coreA, coreB, coreW, grad:[lo,hi,tipLo,tipHi], tip, crack, dark, gloss, glitch, face, tableZ} + shared uTime
+ * @param {object} o {coreA, coreB, coreW, grad:[lo,hi,tipLo,tipHi], tip, crack, dark, gloss, glitch, face, tableZ, bevel} + shared uTime
  */
 export function crystalMaterial(uTime, o = {}) {
   return new THREE.ShaderMaterial({
@@ -180,6 +217,7 @@ export function crystalMaterial(uTime, o = {}) {
       uMolten: { value: new THREE.Color(1.0, 0.45, 0.12) },
       uFace: { value: o.face || 0 },
       uTableZ: { value: o.tableZ || 0 },
+      uBevel: { value: o.bevel || 0 },
     },
     vertexShader: CRYSTAL_VS,
     fragmentShader: CRYSTAL_FS,

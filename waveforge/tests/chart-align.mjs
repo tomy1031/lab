@@ -68,13 +68,11 @@ const med = (v) => { if (!v.length) return NaN; const s = v.slice().sort((a, b) 
 const f2 = (v, w = 5, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : '  -').padStart(w);
 const SRC_TRUE = { kick: 'kick', snare: 'snare', hat: 'hat', perc: 'perc', vocal: 'melody', melody: 'melody' };
 
-/** chain heads from the beads of a chart: one step before the first bead of every chain */
+/** chain heads from the beads of a chart: the first bead of every chain (it sits on the lead note's onset) */
 function chainHeads(beads) {
   const by = new Map();
-  for (const b of beads) { if (!by.has(b.chain)) by.set(b.chain, []); by.get(b.chain).push(b.t); }
-  const out = [];
-  for (const ts of by.values()) if (ts.length >= 2) out.push(ts[0] - (ts[1] - ts[0]));
-  return out;
+  for (const b of beads) if (!by.has(b.chain)) by.set(b.chain, b.t);
+  return [...by.values()];
 }
 
 function scoreChart(chart, truth, T, tiers) {

@@ -32,6 +32,13 @@ export const SHOT_DEG = Object.freeze([35, 50, 70, 95]);
 export const RESET_GAP = 0.6;
 /** No note, bead or mine this long (s) before a wall arrives and after it has passed. */
 export const WALL_CLEAR = 0.6;
+/** Bead chains are their own phrase. The chain's hand rests chainClear(beatLen) s before the first bead and after the
+ *  last; the other hand rests CHAIN_OTHER_CLEAR s around the chain (so nothing at all sits at the chain head); no wall
+ *  or mine within CHAIN_HAZARD_CLEAR s of a bead. A chain needs CHAIN_MIN beads. */
+export const CHAIN_OTHER_CLEAR = 0.25;
+export const CHAIN_HAZARD_CLEAR = 0.5;
+export const CHAIN_MIN = 3;
+export function chainClear(beatLen) { return Math.max(0.6, beatLen); }
 /** First note not before this time; nothing in the last END_CLEAR seconds. */
 export const FIRST_NOTE = 2.0;
 export const END_CLEAR = 0.5;
