@@ -1,13 +1,73 @@
 [
   {
+    "name": "start-meadow-morning",
+    "x": 0,
+    "z": 540,
+    "yaw": 0,
+    "t": 8.5,
+    "fps": 2,
+    "drawCalls": 209,
+    "triangles": 187080
+  },
+  {
+    "name": "north-approach-sunset",
+    "x": -20,
+    "z": 440,
+    "yaw": 330,
+    "t": 17.5,
+    "fps": 4,
+    "drawCalls": 75,
+    "triangles": 142671
+  },
+  {
+    "name": "west-edge-morning",
+    "x": -380,
+    "z": 40,
+    "yaw": 250,
+    "t": 10,
+    "fps": 3,
+    "drawCalls": 60,
+    "triangles": 115946
+  },
+  {
+    "name": "east-hills-late-afternoon",
+    "x": 400,
+    "z": 60,
+    "yaw": 60,
+    "t": 16.5,
+    "fps": 4,
+    "drawCalls": 54,
+    "triangles": 82606
+  },
+  {
+    "name": "south-shore-night",
+    "x": 20,
+    "z": -300,
+    "yaw": 10,
+    "t": 21.5,
+    "fps": 3,
+    "drawCalls": 90,
+    "triangles": 105013
+  },
+  {
+    "name": "far-southeast-dawn",
+    "x": 480,
+    "z": 500,
+    "yaw": 90,
+    "t": 6.2,
+    "fps": 4,
+    "drawCalls": 52,
+    "triangles": 82022
+  },
+  {
     "name": "vista_v_awakening",
     "x": 0,
     "z": 532,
     "yaw": 0,
     "t": 7,
-    "fps": 10,
-    "drawCalls": 76,
-    "triangles": 140093
+    "fps": 2,
+    "drawCalls": 231,
+    "triangles": 203662
   },
   {
     "name": "vista_v_tower",
@@ -15,9 +75,9 @@
     "z": 328,
     "yaw": 300,
     "t": 17.5,
-    "fps": 4,
-    "drawCalls": 52,
-    "triangles": 127385
+    "fps": 3,
+    "drawCalls": 100,
+    "triangles": 141077
   },
   {
     "name": "vista_v_elder",
@@ -25,9 +85,9 @@
     "z": 108,
     "yaw": 232,
     "t": 10,
-    "fps": 2,
-    "drawCalls": 53,
-    "triangles": 102834
+    "fps": 1,
+    "drawCalls": 63,
+    "triangles": 105724
   },
   {
     "name": "vista_v_arch",
@@ -35,9 +95,9 @@
     "z": 120,
     "yaw": 285,
     "t": 18.25,
-    "fps": 2,
-    "drawCalls": 68,
-    "triangles": 128725
+    "fps": 4,
+    "drawCalls": 148,
+    "triangles": 153043
   },
   {
     "name": "vista_v_aurora",
@@ -45,9 +105,9 @@
     "z": -330,
     "yaw": 320,
     "t": 23,
-    "fps": 2,
-    "drawCalls": 50,
-    "triangles": 98137
+    "fps": 3,
+    "drawCalls": 56,
+    "triangles": 99389
   },
   {
     "name": "vista_v_cape",
@@ -55,9 +115,9 @@
     "z": 496,
     "yaw": 90,
     "t": 5.75,
-    "fps": 3,
-    "drawCalls": 42,
-    "triangles": 77082
+    "fps": 5,
+    "drawCalls": 45,
+    "triangles": 76822
   },
   {
     "name": "vista_v_pier",
@@ -66,7 +126,7 @@
     "yaw": 0,
     "t": 21,
     "fps": 4,
-    "drawCalls": 51,
-    "triangles": 112535
+    "drawCalls": 61,
+    "triangles": 116785
   }
 ]

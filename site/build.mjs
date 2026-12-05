@@ -311,16 +311,19 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
-// 10 DREAM DRIFT — kart racing (gamepad / keyboard / touch / hand gestures). Static files: the page, ES modules
-// and images (three.js and MediaPipe come from the CDN).
+// 10 DREAM DRIFT — kart racing (gamepad / keyboard / touch / hand gestures / VR). Its own tools/bundle.mjs copies
+// what ships (page, manifest, ES modules incl. the vendored three.js / MediaPipe + hand model / fonts, images, icons)
+// and fills sw.js with the build id and the file list, so it works with no network once opened.
 {
   const dest = path.join(out, 'dream-drift');
   try {
     const src = exportDir(refs.dreamdrift, 'dream-drift');
-    fs.mkdirSync(dest, { recursive: true });
-    for (const f of ['index.html', 'js', 'img']) if (fs.existsSync(path.join(src, f))) copy(path.join(src, f), path.join(dest, f));
+    const { bundle } = await import(pathToFileURL(path.join(src, 'tools', 'bundle.mjs')).href);
+    const build = sh(`git -C "${root}" rev-parse "${refs.dreamdrift}:dream-drift"`).slice(0, 12);
+    const r = bundle(src, dest, build);
     const preview = path.join(src, 'docs', 'preview.jpg');
     if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'dream-drift.jpg'));
+    console.log(`dream-drift build ${r.build}: ${r.files} files`);
   } catch (e) {
     console.warn(`dream-drift not found at ${refs.dreamdrift}; publishing a link page instead:`, e.message);
     fs.rmSync(dest, { recursive: true, force: true });

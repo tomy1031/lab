@@ -1238,7 +1238,7 @@ export async function createAudio(ctx) → { resume(), setMuted(b), play(name, o
 
 ### 10.14 起動の流れと、欠けても動くための約束
 
-1. `index.html`：import map（`three` → `https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js`、`three/addons/` → `https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/`）、ランディング、`<div id="aw-overlay">`、`<script type="module" src="js/main.js">`。
+1. `index.html`：import map（`three` → `./js/vendor/three/build/three.module.js`、`three/addons/` → `./js/vendor/three/examples/jsm/`。three.js r186.1 を同梱し、CDN は使わない）、ランディング、`<div id="aw-overlay">`、`<script type="module" src="js/main.js">`。
 2. `main.js`：`window.AW = { ready: false, errors: [], debug: {} }` を最初に作り、`error`／`unhandledrejection` を集める。
 3. URL を読む：`?desktop`（ランディングを飛ばして PC プレビュー）、`?autoplay`、`?seed=N`、`?t=時`、`?pos=x,z,yaw`、`?nosound`、`?fresh`（保存を使わない）、`?quality=low|mid|high`。
 4. レンダラー（`antialias: true`、`powerPreference: 'high-performance'`、`outputColorSpace = SRGBColorSpace`、トーンマッピングなし、影なし、`xr.enabled = true`、`local-floor`）、シーン、カメラ、リグ、`ctx` を作る。

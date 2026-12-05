@@ -51,7 +51,7 @@ page.on('pageerror', (e) => errors.push(`${phase} pageerror: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`${phase} console: ${m.text()}`); });
 ctx.on('request', (r) => { const u = new URL(r.url()); if (/^https?:/.test(u.protocol) && u.origin !== origin) thirdParty.push(`${phase} ${r.url()}`); });
 ctx.on('requestfailed', (r) => { if (r.url().startsWith(origin)) ownFailed.push(`${phase} ${r.url()} ${r.failure()?.errorText}`); });
-const until = (fn, timeout = 90000, arg) => page.waitForFunction(fn, arg, { timeout, polling: 250 });
+const until = (fn, timeout = 90000, arg) => { console.log(`     … ${phase}: ${String(fn).slice(0, 70)}`); return page.waitForFunction(fn, arg, { timeout, polling: 250 }); };
 
 /** title → town (turn the view) → a scene's briefing → practice; returns what was seen. */
 async function playThrough() {

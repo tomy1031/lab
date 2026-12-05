@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "serve": "python3 -m http.server 8765",
+    "test:offline": "node tools/offline.mjs",
     "build:nexmax": "node tools/build-nexmax.mjs",
     "export:nexmax": "node tools/export-nexmax.mjs"
   },

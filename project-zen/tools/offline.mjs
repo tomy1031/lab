@@ -39,7 +39,10 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
 async function pcBout(page, label) {
   await until(page, () => window.__app && document.getElementById('loading').classList.contains('hidden'), null, 60000);
   await page.click('#btn-pc');
-  await until(page, () => window.__app.state === 'menu').catch(async () => console.log('DBG', await page.evaluate(() => [window.__app.state, window.__app.mode, document.getElementById('start').className]), errors));
+  await until(page, () => window.__app.state === 'menu').catch(async (e) => {
+    console.log(`BAD ${label}: no menu after 「PC で遊ぶ」 (state ${await page.evaluate(() => window.__app.state)})`, errors);
+    throw e;
+  });
   const r = await page.evaluate(() => {
     const app = window.__app, g = app.game;
     const choose = (id) => {

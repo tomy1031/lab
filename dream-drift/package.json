@@ -9,6 +9,9 @@
     "test:gestures": "node tests/gestures.mjs",
     "test:smoke": "node tests/smoke.cjs",
     "test:xr": "node tests/xr.cjs",
+    "test:offline": "node tests/offline.mjs",
+    "bundle": "node tools/bundle.mjs",
+    "icons": "node tools/icons.mjs",
     "shots": "node tests/shots.cjs"
   },
   "devDependencies": {
