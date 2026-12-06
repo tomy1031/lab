@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
+import { CHORAL_VARIANTS, applyChoralStyle } from './choralStyles.js';
 
 export const POLYFORK_MANIFEST = {
   // Buildings
@@ -53,11 +54,11 @@ export const NPC_MODEL_MAP = {
   gando: 'char_smith',       // 男性・老鍛冶屋（髭・鍛冶エプロン）
   leon: 'char_knight',       // 男性・冒険者ギルド長（騎士鎧）
   marco: 'char_merchant',    // 男性・道具＆武器屋（商人マント・革袋）
-  towa: 'char_mage',         // 女性・ミナの妹（金髪・明るい顔立ち）
+  towa: 'char_towa',         // 女性・ミナの妹（Choral Star Girl：栗色髪・蒼色チュニック・スカーフ・サイドリボン）
   hana: 'char_townswoman',   // 女性・宿屋の女将（青いエプロンドレス・頭巾）
   lina: 'char_herbalist',    // 女性・薬草と果実売り（籠を持つ女性）
   kuro: 'char_guard',        // 男性・町の衛兵隊長（兜・剣）
-  mio: 'char_girl',          // 女の子・双子の妹（金髪ロング・白い服）
+  mio: 'char_girl',          // 女の子・双子の妹（Choral Star Girl・子どもサイズ）
   sora: 'char_boy',          // 男の子・双子の兄（短髪・赤いシャツ）
   // Canopy Hamlet (Forest)
   sera: 'char_dryad',        // 女性・森の守り手（緑の葉衣・杖）
@@ -69,8 +70,9 @@ export const NPC_MODEL_MAP = {
   // Frost Watch & Pier Hamlet
   yukime: 'char_scout',      // 女性・雪山の観測者（防寒フード）
   toto: 'char_fisherman',    // 男性・港の老釣り人（釣り竿・白ひげ）
-  // Memory Flashbacks / defaults
-  aria: 'char_oracle',       // 女性・蒼風の巫女（白と金の神官服）
+  // Heroine & Memory Flashbacks / defaults
+  mina: 'char_mina',         // 女性・ヒロイン ミナ（Choral Star Girl：金髪・生成り＆薔薇色ドレス・ケープ・花冠）
+  aria: 'char_mina',         // 記憶のミナ（同上・Choral Star Girl ヒロイン衣装）
   sentinel: 'char_knight',
   pilgrim: 'char_mage',
   keeper: 'char_oracle',
@@ -120,10 +122,16 @@ export function createPolyforkLibrary() {
     return Number.isFinite(box.min.y) ? box.min.y : 0;
   }
 
+  function resolveVariant(key) {
+    const v = CHORAL_VARIANTS[key];
+    return v ? { baseKey: v.base, variant: v } : { baseKey: key, variant: null };
+  }
+
   function loadOne(key) {
-    if (gltfs.has(key)) return Promise.resolve(gltfs.get(key));
-    if (loading.has(key)) return loading.get(key);
-    const rel = POLYFORK_MANIFEST[key];
+    const { baseKey } = resolveVariant(key);
+    if (gltfs.has(baseKey)) return Promise.resolve(gltfs.get(baseKey));
+    if (loading.has(baseKey)) return loading.get(baseKey);
+    const rel = POLYFORK_MANIFEST[baseKey];
     if (!rel) return Promise.resolve(null);
     const p = loader.loadAsync(resolveModelUrl(rel)).then((gltf) => {
       gltf.scene.traverse((o) => {
@@ -133,20 +141,20 @@ export function createPolyforkLibrary() {
           else o.material = toLightweightMat(o.material);
         }
       });
-      baseOffsets.set(key, computeMinY(gltf.scene));
-      gltfs.set(key, gltf);
-      const list = waiters.get(key);
+      baseOffsets.set(baseKey, computeMinY(gltf.scene));
+      gltfs.set(baseKey, gltf);
+      const list = waiters.get(baseKey);
       if (list) {
-        waiters.delete(key);
+        waiters.delete(baseKey);
         for (const fn of list) { try { fn(gltf); } catch { /* ignore */ } }
       }
       return gltf;
     }).catch((err) => {
-      console.warn('[Polyfork] failed to load', key, err && err.message);
-      loading.delete(key);
+      console.warn('[Polyfork] failed to load', baseKey, err && err.message);
+      loading.delete(baseKey);
       return null;
     });
-    loading.set(key, p);
+    loading.set(baseKey, p);
     return p;
   }
 
@@ -154,16 +162,17 @@ export function createPolyforkLibrary() {
   function preloadAll() {
     if (allStarted) return;
     allStarted = true;
-    const starter = ['cottage', 'thatched_cottage', 'tavern', 'smithy', 'windmill', 'char_mage', 'char_oracle', 'char_townswoman', 'horse'];
+    const starter = ['cottage', 'thatched_cottage', 'tavern', 'smithy', 'windmill', 'char_girl', 'char_smith', 'char_townswoman', 'horse'];
     setTimeout(() => { starter.forEach(loadOne); }, 900);
   }
 
   function whenLoaded(key, cb) {
-    if (gltfs.has(key)) { cb(gltfs.get(key)); return; }
-    let list = waiters.get(key);
-    if (!list) { list = []; waiters.set(key, list); }
+    const { baseKey } = resolveVariant(key);
+    if (gltfs.has(baseKey)) { cb(gltfs.get(baseKey)); return; }
+    let list = waiters.get(baseKey);
+    if (!list) { list = []; waiters.set(baseKey, list); }
     list.push(cb);
-    loadOne(key);
+    loadOne(baseKey);
   }
 
   /** Spawn a static building or prop grounded at y = 0 (minus optional sink). */
@@ -191,11 +200,15 @@ export function createPolyforkLibrary() {
 
   /** Spawn an animated rigged character or animal with Idle/Walk/Run AnimationMixer. */
   function spawnAnimated(key, { clip = 'Idle', scale = 1, timeOffset = 0, tint = null } = {}) {
-    const gltf = gltfs.get(key);
+    const { baseKey, variant } = resolveVariant(key);
+    const gltf = gltfs.get(baseKey);
     if (!gltf) return null;
     let hasSkinned = false;
     gltf.scene.traverse((o) => { if (o.isSkinnedMesh) hasSkinned = true; });
     const model = hasSkinned ? skeletonClone(gltf.scene) : gltf.scene.clone(true);
+    if (variant) {
+      applyChoralStyle(model, variant.style);
+    }
     model.traverse((o) => {
       if (o.isMesh) {
         o.frustumCulled = false;
@@ -205,11 +218,12 @@ export function createPolyforkLibrary() {
         }
       }
     });
+    const finalScale = scale * (variant?.baseScale || 1);
     const root = new THREE.Group();
     root.name = `pf-anim-${key}`;
-    const minY = baseOffsets.get(key) || 0;
-    model.position.y = -minY;
-    model.scale.setScalar(scale);
+    const minY = baseOffsets.get(baseKey) || 0;
+    model.position.y = -minY * finalScale;
+    model.scale.setScalar(finalScale);
     // Polyfork humanoids/animals face +Z; AETHERWALK folk face -Z (yaw=0 -> North/-Z), so rotate Y by PI
     model.rotation.y = Math.PI;
     root.add(model);
@@ -262,7 +276,7 @@ export function createPolyforkLibrary() {
   return {
     manifest: POLYFORK_MANIFEST,
     npcMap: NPC_MODEL_MAP,
-    has: (k) => gltfs.has(k),
+    has: (k) => gltfs.has(resolveVariant(k).baseKey),
     loadedCount: () => gltfs.size,
     loadOne,
     preloadAll,
