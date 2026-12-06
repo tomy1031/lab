@@ -560,7 +560,7 @@ export function createFolk(env) {
       const pf = env.polyfork;
       if (pf) {
         S2.pfKey = pf.npcMap[id] || (kind === 'child' ? 'char_girl' : kind === 'elder' ? 'char_elder' : 'char_townswoman');
-        S2.pfScale = kind === 'child' ? 0.96 : (id === 'towa' ? 0.92 : 1.0);
+        S2.pfScale = kind === 'child' ? 0.96 : 1.0;
       }
     }
     list.push(f);

@@ -460,9 +460,9 @@ export function createPrologue(ctx, G) {
         return [px, heightAt(ctx, px, pz), pz];
       };
       const [mx, my, mz] = place(0.0, 0.15);
-      spawnActor({ id: 'mina', key: 'char_oracle', scale: 1.04, clip: 'Idle', prop: 'bread' }, mx, my, mz, camYaw + 180);
+      spawnActor({ id: 'mina', key: 'char_mina', scale: 1.0, clip: 'Idle', prop: 'bread' }, mx, my, mz, camYaw + 180);
       const [tx, ty, tz] = place(-1.35, -0.25);
-      spawnActor({ id: 'towa', key: 'char_mage', scale: 0.96, clip: 'Idle' }, tx, ty, tz, camYaw + 158);
+      spawnActor({ id: 'towa', key: 'char_towa', scale: 1.0, clip: 'Idle' }, tx, ty, tz, camYaw + 158);
       const [gx, gy, gz] = place(1.45, -0.30);
       spawnActor({ id: 'gando', key: 'char_smith', scale: 1.05, clip: 'Idle', prop: 'sword' }, gx, gy, gz, camYaw + 205);
     } else if (t === 'storm_gate') {
@@ -532,8 +532,8 @@ export function createPrologue(ctx, G) {
       spawnActor({ id: 'sk1', key: 'char_knight', scale: 1.18, clip: 'Walk', shadow: true, color: 0xa32eff, opacity: 0.82, noHalo: true }, camX - 2.35, camY, gz + 1.6, 165);
       spawnActor({ id: 'sk2', key: 'char_guard', scale: 1.18, clip: 'Walk', shadow: true, color: 0xff2b55, opacity: 0.82, noHalo: true }, camX + 2.35, camY, gz + 1.7, 195);
       // Front-line heroes defending!
-      spawnActor({ id: 'mina', key: 'char_oracle', scale: 1.04, clip: 'Idle' }, camX + 0.05, camY, camZ - 3.25, 180);
-      spawnActor({ id: 'towa', key: 'char_mage', scale: 0.96, clip: 'Idle' }, camX - 1.35, camY, camZ - 2.95, 155);
+      spawnActor({ id: 'mina', key: 'char_mina', scale: 1.0, clip: 'Idle' }, camX + 0.05, camY, camZ - 3.25, 180);
+      spawnActor({ id: 'towa', key: 'char_towa', scale: 1.0, clip: 'Idle' }, camX - 1.35, camY, camZ - 2.95, 155);
       spawnActor({ id: 'gando', key: 'char_smith', scale: 1.05, clip: 'Idle', prop: 'hammer' }, camX + 1.6, camY, camZ - 3.05, 205);
     } else if (t === 'lake_bridge') {
       // ── ACT 4: 360° Moonlit Mirror Lake Stone Bridge (low wounded eye-level + 4 glowing horizon barrier towers!) ──
@@ -613,7 +613,7 @@ export function createPrologue(ctx, G) {
       stage.add(moonLt);
 
       // Mina close before your fallen low sightline with Lake Castle visible past her shoulder!
-      spawnActor({ id: 'mina', key: 'char_oracle', scale: 1.04, clip: 'Idle' }, camX - 0.15, camY, camZ - 2.75, 180);
+      spawnActor({ id: 'mina', key: 'char_mina', scale: 1.0, clip: 'Idle' }, camX - 0.15, camY, camZ - 2.75, 180);
     } else if (t === 'inn_bedroom') {
       // ── ACT 5A: Cozy Sunlit Timber Cottage Bedroom (waking up after 1 year!) ──
       setFogEnabled(false);
@@ -682,7 +682,7 @@ export function createPrologue(ctx, G) {
       }
 
       // Towa close beside your bed (-22°), Hana stepping into the sunlit doorway (+26°) holding warm soup!
-      spawnActor({ id: 'towa', key: 'char_mage', scale: 0.96, clip: 'Idle' }, camX - 0.88, camY, camZ - 2.05, 158);
+      spawnActor({ id: 'towa', key: 'char_towa', scale: 1.0, clip: 'Idle' }, camX - 0.88, camY, camZ - 2.05, 158);
       spawnActor({ id: 'hana', key: 'char_townswoman', scale: 1.02, clip: 'Idle', prop: 'soup' }, camX + 1.15, camY, camZ - 2.55, 206);
     } else if (t === 'awakening_hill') {
       // ── ACT 5B: Sweeping Sunlit Awakening Hill Overlooking the Entire Island ──
@@ -702,7 +702,7 @@ export function createPrologue(ctx, G) {
         return [px, heightAt(ctx, px, pz), pz];
       };
       const [tx, ty, tz] = place(-0.75, -0.2);
-      spawnActor({ id: 'towa', key: 'char_mage', scale: 0.98, clip: 'Idle' }, tx, ty, tz, camYaw + 168);
+      spawnActor({ id: 'towa', key: 'char_towa', scale: 1.0, clip: 'Idle' }, tx, ty, tz, camYaw + 168);
       const [gx, gy, gz] = place(1.15, -0.1);
       spawnActor({ id: 'gando', key: 'char_smith', scale: 1.05, clip: 'Idle', prop: 'sword' }, gx, gy, gz, camYaw + 204);
       const [hx, hy, hz] = place(-2.3, -1.1);
