@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ISLANDS, ITEMS, RECIPES, QUESTS, RESIDENTS_DATA, REMOVE_HOLD_SEC } from '../js/core/constants.js';
+import { ISLANDS, ITEMS, RECIPES, QUESTS, STORY_CHAPTERS, RESIDENTS_DATA, REMOVE_HOLD_SEC } from '../js/core/constants.js';
 import { STRINGS, t, L } from '../js/core/i18n.js';
 import { SoundEngine, BGM_TRACKS } from '../js/core/audio.js';
 import { GameState } from '../js/core/state.js';
@@ -27,18 +27,16 @@ function test(name, fn) {
 
 console.log('Running もふもふクラフトVR simulation tests...');
 
-test('7 floating islands, 9 residents, resources & landmarks generate cleanly', () => {
+test('16 floating islands, 16 residents, resources & landmarks generate cleanly', () => {
   const world = new VoxelWorld();
   const { resources, landmarks } = generateSkyWorld(world);
-  assert.equal(ISLANDS.length, 7, 'Expected 7 floating sky islands');
-  assert.equal(RESIDENTS_DATA.length, 9, 'Expected 9 original plush residents');
-  assert.ok(world.blocks.size > 1800, `Expected >1800 voxel blocks across 7 islands, got ${world.blocks.size}`);
-  assert.ok(resources.length >= 30, `Expected >=30 gatherable resources, got ${resources.length}`);
-  assert.ok(landmarks.some((l) => l.kind === 'windmill'), 'Village windmill landmark present');
-  assert.ok(landmarks.some((l) => l.kind === 'grand_windmill'), 'Windmill Hill grand windmill present');
-  assert.ok(landmarks.some((l) => l.kind === 'pavilion'), 'Rainbow Falls pavilion present');
-  assert.ok(landmarks.some((l) => l.kind === 'grand_castle'), 'Cloud Castle landmark present');
-  assert.ok(landmarks.some((l) => l.kind === 'cloud_star_tree'), 'Star Sky Island cloud-star tree present');
+  assert.equal(ISLANDS.length, 16, 'Expected 16 floating sky islands');
+  assert.equal(RESIDENTS_DATA.length, 16, 'Expected 16 original plush residents');
+  assert.ok(world.blocks.size > 4000, `Expected >4000 voxel blocks across 16 islands, got ${world.blocks.size}`);
+  assert.ok(resources.length >= 60, `Expected >=60 gatherable resources, got ${resources.length}`);
+  for (const kind of ['windmill', 'grand_windmill', 'pavilion', 'grand_castle', 'cloud_star_tree', 'hotspring_pool', 'music_gazebo', 'balloon_dock', 'library_dome', 'clock_tower', 'aurora_ring', 'sheep_monument']) {
+    assert.ok(landmarks.some((l) => l.kind === kind), `Landmark ${kind} present`);
+  }
   for (const isl of ISLANDS) {
     const surf = world.findSurfaceY(isl.spawn.x + 0.5, isl.spawn.z + 0.5, isl.spawn.y + 4);
     assert.ok(surf !== null, `Island ${isl.id} spawn should have walkable floor`);
@@ -46,7 +44,7 @@ test('7 floating islands, 9 residents, resources & landmarks generate cleanly', 
   assert.equal(world.exportDeltas().length, 0, 'Fresh world has 0 deltas relative to base');
 });
 
-test('JA / EN bilingual i18n covers every key, item, island, resident, and quest', () => {
+test('JA / EN bilingual i18n covers every key, item, island, resident, chapter, and 30 story episodes', () => {
   for (const k of Object.keys(STRINGS.ja)) {
     assert.ok(STRINGS.en[k], `Missing EN translation for key "${k}"`);
   }
@@ -61,8 +59,13 @@ test('JA / EN bilingual i18n covers every key, item, island, resident, and quest
   for (const r of RESIDENTS_DATA) {
     assert.ok(r.nameEn && r.roleEn && r.greetingsEn?.length >= 2, `Resident ${r.id} missing EN text`);
   }
+  assert.equal(STORY_CHAPTERS.length, 5, 'Expected 5 story chapters');
+  assert.equal(QUESTS.length, 30, 'Expected 30 story episodes');
+  for (const ch of STORY_CHAPTERS) {
+    assert.ok(ch.titleEn && ch.subtitleEn && ch.shardNameEn, `Chapter ${ch.id} missing EN text`);
+  }
   for (const q of QUESTS) {
-    assert.ok(q.titleEn && q.descEn && q.rewardTextEn, `Quest ${q.id} missing EN text`);
+    assert.ok(q.titleEn && q.descEn && q.rewardTextEn && q.introEn && q.outroEn, `Episode ${q.id} missing EN text`);
   }
 });
 
@@ -142,7 +145,7 @@ test('BuildingSystem: continuous line placement lays multiple bridge blocks at o
   assert.equal(state.getCount('bridge_plank'), 8);
 });
 
-test('Crafting system validates materials, crafts blocks/furniture & completes quest 2', () => {
+test('Crafting system validates materials, crafts blocks/furniture & completes Ep.2', () => {
   const state = new GameState();
   const rec = RECIPES.find((r) => r.id === 'r_cream_plush');
   assert.equal(canCraft(state, rec), true);
@@ -152,12 +155,12 @@ test('Crafting system validates materials, crafts blocks/furniture & completes q
   const res = craftRecipe(state, 'r_cream_plush');
   assert.equal(res.ok, true);
   assert.equal(state.getCount('cotton'), beforeCotton - 2);
-  // Quest 2 reward also adds +6 cream_plush on first craft!
+  // Ep.2 reward also adds +6 cream_plush on first craft!
   assert.equal(state.quests.q2_craft.done, true);
   assert.equal(state.getCount('cream_plush'), beforePlush + 4 + 6);
 });
 
-test('Farming system plants seed, waters, grows to stage 2, harvests & completes quest 5', () => {
+test('Farming system plants seed, waters, grows to stage 2, harvests & completes Ep.5', () => {
   const world = new VoxelWorld();
   generateSkyWorld(world);
   const state = new GameState();
@@ -182,7 +185,7 @@ test('Farming system plants seed, waters, grows to stage 2, harvests & completes
   assert.equal(farming.getCropAt(5, 0, 3), null);
 });
 
-test('All 7 guided quests and delta world save/load round-trip cleanly', () => {
+test('30-episode story campaign, 5 Star Shards & delta world save/load round-trip cleanly', () => {
   const world = new VoxelWorld();
   generateSkyWorld(world);
   const state = new GameState();
@@ -191,11 +194,16 @@ test('All 7 guided quests and delta world save/load round-trip cleanly', () => {
   world.set(-2, 1, -2, 'pink_plush', 2, '#C7BAFA');
   world.set(-2, 2, -2, 'lantern', 0, null);
   state.advanceQuest('q1_meet', 1);
-  state.recordIslandVisited('meadow');
-  state.recordCrystalMined(3);
-  state.recordIslandVisited('star');
-  state.recordIslandVisited('windmill');
-  state.recordIslandVisited('castle');
+  for (let i = 0; i < 26; i++) state.recordBlockPlaced('pink_plush');
+  for (let i = 0; i < 4; i++) state.recordBlockPlaced('lantern');
+  for (const isl of ISLANDS) state.recordIslandVisited(isl.id);
+  for (let i = 0; i < 3; i++) state.recordHarvest();
+  state.recordCrystalMined(6);
+  for (let i = 0; i < 10; i++) state.recordCraft();
+  for (let i = 0; i < 12; i++) state.addFriendship('mokku', 1);
+
+  assert.equal(state.getCompletedQuestCount(), 30, 'All 30 story episodes completed');
+  assert.equal(state.getEarnedStarShards(), 5, 'All 5 chapter Star Shards earned');
 
   const snap = state.serialize(world, farming);
   assert.equal(snap.deltas.length, 2, 'Only 2 modified voxels stored in compact delta');
@@ -215,7 +223,8 @@ test('All 7 guided quests and delta world save/load round-trip cleanly', () => {
   assert.equal(state2.quests.q7_star.done, true);
   assert.equal(state2.quests.q8_hills.done, true);
   assert.equal(state2.quests.q9_castle.done, true);
-  assert.equal(QUESTS.length, 9);
+  assert.equal(state2.quests.q5_6_finale.done, true);
+  assert.equal(state2.getEarnedStarShards(), 5);
 });
 
 test('SoundEngine resolves cute fai-music BGM tracks by time of day & manual selection', () => {
@@ -238,22 +247,25 @@ test('SoundEngine resolves cute fai-music BGM tracks by time of day & manual sel
   assert.equal(se.getResolvedTrackId(), 'sweetcandy');
 });
 
-test('tools/bundle.mjs builds complete offline PWA dist with valid sw.js', () => {
+test('tools/bundle.mjs builds complete offline PWA dist with JA/EN title assets & guide illustrations', () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'mofumofu-bundle-'));
   try {
     const r = bundle(root, tmpOut);
-    assert.ok(r.files >= 18, `Expected >=18 precached files, got ${r.files}`);
+    assert.ok(r.files >= 28, `Expected >=28 precached files, got ${r.files}`);
     const swText = fs.readFileSync(path.join(tmpOut, 'sw.js'), 'utf8');
     assert.ok(!swText.includes('__BUILD__'), 'sw.js BUILD placeholder replaced');
     assert.ok(!swText.includes('__PRECACHE__'), 'sw.js PRECACHE placeholder replaced');
     assert.ok(swText.includes('three.module.min.js'), 'Vendored three.js is precached for offline play');
-    assert.ok(swText.includes('audio/pokapoka.mp3'), 'Cute BGM pokapoka.mp3 is precached for offline play');
-    assert.ok(swText.includes('audio/sweetcandy.mp3'), 'Cute BGM sweetcandy.mp3 is precached for offline play');
-    assert.ok(swText.includes('audio/nightglow.mp3'), 'Cute BGM nightglow.mp3 is precached for offline play');
-    for (const asset of ['bg.jpg', 'logo.png', 'banner.png', 'btn-start.png', 'btn-howto.png', 'btn-settings.png', 'btn-info.png']) {
-      assert.ok(swText.includes(`img/title/${asset}`), `Title asset img/title/${asset} is precached`);
+    assert.ok(swText.includes('audio/pokapoka.mp3'), 'Cute BGM pokapoka.mp3 is precached');
+    assert.ok(swText.includes('audio/sweetcandy.mp3'), 'Cute BGM sweetcandy.mp3 is precached');
+    assert.ok(swText.includes('audio/nightglow.mp3'), 'Cute BGM nightglow.mp3 is precached');
+    for (const asset of ['logo.png', 'banner.png', 'btn-start.png', 'btn-howto.png', 'btn-settings.png', 'btn-info.png']) {
+      assert.ok(swText.includes(`img/title/${asset}`), `JA title asset img/title/${asset} precached`);
+      assert.ok(swText.includes(`img/title/en/${asset}`), `EN title asset img/title/en/${asset} precached`);
     }
+    assert.ok(swText.includes('img/guide/howto.jpg'), 'How-to guide illustration precached');
+    assert.ok(swText.includes('img/guide/world.jpg'), 'World story illustration precached');
     const html = fs.readFileSync(path.join(tmpOut, 'index.html'), 'utf8');
     assert.ok(html.includes('window.MOFUMOFU_BUILD'), 'Build ID injected into index.html');
   } finally {

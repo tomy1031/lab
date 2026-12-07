@@ -1,14 +1,15 @@
 // js/main.js — MOFUMOFU CRAFT VR (もふもふクラフトVR) entry point.
-// Three.js / WebXR, 7 floating sky islands, 9 original plush residents + 6 animals,
-// 3D fur-shell plush shaders, bilingual JA/EN UI, building, crafting, farming & offline PWA.
+// Three.js / WebXR, 16 floating sky islands, 16 original plush residents + 14 animals,
+// 5-chapter 30-episode story, radiant pastel bloom, bilingual JA/EN UI & offline PWA.
 import * as THREE from 'three';
-import { ISLANDS, ITEMS, MAX_REACH, PLACEABLE_KINDS } from './core/constants.js';
+import { ISLANDS, ITEMS, MAX_REACH, PLACEABLE_KINDS, RESIDENTS_DATA, STORY_CHAPTERS } from './core/constants.js';
 import { t, L } from './core/i18n.js';
 import { GameState } from './core/state.js';
 import { SoundEngine } from './core/audio.js';
 import { VoxelWorld } from './world/voxel.js';
 import { generateSkyWorld } from './world/islands.js';
 import { SkyEnvironment } from './world/sky.js';
+import { PastelBloomComposer } from './world/bloom.js';
 import { WorldRenderer } from './world/renderer.js';
 import { ResidentManager } from './entities/residents.js';
 import { BuildingSystem } from './systems/building.js';
@@ -27,14 +28,15 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.xr.enabled = true;
 stage.appendChild(renderer.domElement);
 
+const bloom = new PastelBloomComposer(renderer, window.innerWidth, window.innerHeight);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.08, 280);
+const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.08, 420);
 
 // === 2. Core State, Audio, World & Systems ===
 const state = new GameState();
@@ -105,7 +107,7 @@ function cycleTimeOfDay() {
 }
 
 function takePhotoSnapshot() {
-  renderer.render(scene, camera);
+  bloom.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/png');
   const a = document.createElement('a');
   a.href = url;
@@ -113,6 +115,19 @@ function takePhotoSnapshot() {
   a.click();
   audio.playCraft();
   hud.toast(t(lang(), 'toastPhoto'));
+}
+
+function showEpisodeStoryLine(questDef, field = 'outro') {
+  if (!questDef) return;
+  const line = L(questDef, field, lang());
+  if (!line) return;
+  const sp = RESIDENTS_DATA.find((r) => r.id === questDef.speaker) || RESIDENTS_DATA[0];
+  const ch = STORY_CHAPTERS.find((c) => c.id === questDef.chapter);
+  const speakerLabel = `${L(sp, 'name', lang())}（${L(sp, 'role', lang())}）`;
+  const epLabel = questDef.chapterClear && field === 'outro' && ch
+    ? t(lang(), 'storyChapterClear', { chapter: L(ch, 'title', lang()) })
+    : L(questDef, 'title', lang());
+  hud.showStoryDialog(speakerLabel, epLabel, line);
 }
 
 function exportIslandFile() {
@@ -203,6 +218,9 @@ state.onChange((ev, payload) => {
       title: L(payload, 'title', lang()),
       reward: L(payload, 'rewardText', lang()),
     }), 4800);
+    showEpisodeStoryLine(payload, 'outro');
+    const nextQ = state.getActiveQuest();
+    if (nextQ) showEpisodeStoryLine(nextQ, 'intro');
     scheduleSave();
   }
   if (ev === 'inventory' || ev === 'undoStack') scheduleSave();
@@ -361,6 +379,10 @@ function enterPlayMode() {
     touchEl?.classList.remove('hidden');
   }
   hud.toast(t(lang(), hadSave ? 'toastWelcomeBack' : 'toastWelcome'), 4800);
+  if (!hadSave && !state.quests.q1_meet?.done) {
+    const firstEp = state.getActiveQuest();
+    if (firstEp) showEpisodeStoryLine(firstEp, 'intro');
+  }
 }
 
 btnPC?.addEventListener('click', () => {
@@ -404,6 +426,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  bloom.setSize(window.innerWidth, window.innerHeight);
 });
 
 document.addEventListener('pointerlockchange', () => {
@@ -548,18 +571,26 @@ function detectCurrentIsland(pos) {
   }
 }
 
+// Frame the LIVE 3D title camera just like bg.jpg: lush sunlit Starter Village, cottages, sakura & sheep
+// in the lower half, with cerulean sky, rainbow, hot-air balloons, Star Tree, Cloud Castle & sunbeams above!
+function setTitleCameraPose(angle) {
+  const sx = Math.sin(angle) * 4.2 + 0.8;
+  const sy = 6.2 + Math.sin(angle * 0.7) * 0.45;
+  const sz = 17.6 + Math.cos(angle) * 1.8;
+  rig.root.position.set(sx, sy, sz);
+  rig.headPivot.rotation.set(0, 0, 0);
+  camera.rotation.set(0, 0, 0);
+  camera.lookAt(0.2, 5.2, -12.0);
+}
+
 // === 8. Main Animation Loop ===
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
   lastTime = now;
 
   if (!rig.playing && !renderer.xr.isPresenting) {
-    orbitAngle += dt * 0.14;
-    const r = 19;
-    rig.root.position.set(Math.cos(orbitAngle) * r, 7.5, Math.sin(orbitAngle) * r - 2);
-    rig.headPivot.rotation.set(0, 0, 0);
-    camera.rotation.set(0, 0, 0);
-    camera.lookAt(0, 2.2, -1);
+    orbitAngle += dt * 0.16;
+    setTitleCameraPose(orbitAngle);
   } else {
     rig.update(dt, {
       onToggleWristMenu: () => wristMenu.toggle(),
@@ -626,14 +657,18 @@ renderer.setAnimationLoop((now) => {
   worldRenderer.update(dt);
   residents.update(dt, rig.getPlayerWorldPos());
 
-  renderer.render(scene, camera);
+  bloom.render(scene, camera);
 });
 
 // Optional ?shot=title|village|castle|windmill|panorama static-frame verification mode
 const shotMode = urlParams.get('shot');
 if (shotMode) {
+  const reqTime = urlParams.get('time') || 'day';
+  state.settings.timeOfDay = reqTime;
+  sky.setTimeOfDay(reqTime, true);
+  hud.renderModeChips();
   if (shotMode === 'title') {
-    orbitAngle = 0.85;
+    orbitAngle = 0.16;
   } else {
     rig.playing = true;
     titleEl.classList.add('hidden');
@@ -655,20 +690,17 @@ if (shotMode) {
       rig.pitch = -0.05;
       hud.setIslandById('windmill');
     } else if (shotMode === 'panorama') {
+      titleEl.classList.add('hidden');
       hudEl.classList.add('hidden');
       rig.playing = false;
-      orbitAngle = 0.72;
+      orbitAngle = 0.16;
     }
   }
   let framesLeft = 4;
   renderer.setAnimationLoop(() => {
     const dt = 0.016;
     if (!rig.playing) {
-      const r = 18.5;
-      rig.root.position.set(Math.cos(orbitAngle) * r, 7.6, Math.sin(orbitAngle) * r + 1.8);
-      rig.headPivot.rotation.set(0, 0, 0);
-      camera.rotation.set(0, 0, 0);
-      camera.lookAt(0.5, 2.0, -1.5);
+      setTitleCameraPose(orbitAngle);
     } else {
       rig.update(dt, {});
       const { origin, dir } = rig.getAimRay();
@@ -679,13 +711,13 @@ if (shotMode) {
     farming.update(dt);
     worldRenderer.update(dt);
     residents.update(dt, rig.getPlayerWorldPos());
-    renderer.render(scene, camera);
+    bloom.render(scene, camera);
     framesLeft -= 1;
     if (framesLeft <= 0) renderer.setAnimationLoop(null);
   });
 }
 
-window.__MOFUMOFU__ = { state, voxelWorld, building, farming, sky, rig, residents, warpToIsland };
+window.__MOFUMOFU__ = { state, voxelWorld, building, farming, sky, rig, residents, bloom, warpToIsland };
 
 if ('serviceWorker' in navigator && window.MOFUMOFU_BUILD) {
   navigator.serviceWorker.register('./sw.js').then((reg) => {

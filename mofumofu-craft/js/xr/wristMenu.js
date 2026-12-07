@@ -331,13 +331,19 @@ export class VRWristMenu {
   }
 
   _drawVillageTab(ctx, lang) {
+    const perPage = 8;
+    const totalPages = Math.max(1, Math.ceil(ISLANDS.length / perPage));
+    this.page = ((this.page % totalPages) + totalPages) % totalPages;
+    const slice = ISLANDS.slice(this.page * perPage, this.page * perPage + perPage);
+
     ctx.fillStyle = '#FFE4F0';
     ctx.font = 'bold 25px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(t(lang, 'vrVillageHead'), 244, 62);
+    ctx.fillText(`${t(lang, 'vrVillageHead')} (${this.page + 1}/${totalPages})`, 244, 62);
+    this._drawPager(ctx, totalPages);
 
-    // Compact 7-island warp grid (4 + 3 cards)
-    ISLANDS.forEach((isl, i) => {
+    // Compact 8-island-per-page warp grid (4 x 2 cards)
+    slice.forEach((isl, i) => {
       const col = i % 4;
       const row = Math.floor(i / 4);
       const bx = 240 + col * 188;
@@ -347,7 +353,7 @@ export class VRWristMenu {
       ctx.fillStyle = this.hoveredId === `isl_${isl.id}` ? 'rgba(115,184,236,0.6)' : 'rgba(255,255,255,0.13)';
       ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 18px sans-serif';
+      ctx.font = 'bold 17px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(`☁️ ${L(isl, 'name', lang)}`, bx + bw / 2, by + 46);
 
