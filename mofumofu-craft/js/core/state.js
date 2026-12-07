@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS = {
   handedness: 'right',       // 'right' | 'left'
   volume: 0.7,
   bgm: true,
+  bgmTrack: 'auto',          // 'auto' | 'pokapoka' | 'sweetcandy' | 'nightglow'
   textSize: 'normal',        // 'normal' | 'large'
   creative: false,           // true = infinite blocks & crafting
   timeOfDay: 'day',          // 'day' | 'sunset' | 'night'

@@ -1,35 +1,136 @@
-// js/core/audio.js — Gentle procedural Web Audio API soundscape (works 100% offline).
-// Soft wood taps, fluffy cotton puffs, sparkling crystal chimes, water splashes, resident chirps & cozy music-box BGM.
+// js/core/audio.js — Cute royalty-free BGM playback (ふぁいの音楽置き場 / fai-music.com) +
+// gentle procedural Web Audio API sound effects (works 100% offline in PWA!).
+
+export const BGM_TRACKS = [
+  {
+    id: 'pokapoka',
+    file: './audio/pokapoka.mp3',
+    title: 'ぽかぽか日和',
+    titleEn: 'Sunny Cozy Day',
+    sourceUrl: 'https://fai-music.com/contents/028',
+  },
+  {
+    id: 'sweetcandy',
+    file: './audio/sweetcandy.mp3',
+    title: 'すうぃーときゃんでぃ',
+    titleEn: 'Sweet Candy',
+    sourceUrl: 'https://fai-music.com/contents/009',
+  },
+  {
+    id: 'nightglow',
+    file: './audio/nightglow.mp3',
+    title: 'NightGlow',
+    titleEn: 'NightGlow',
+    sourceUrl: 'https://fai-music.com/contents/025',
+  },
+];
+
+const TIME_TO_TRACK = {
+  day: 'pokapoka',
+  sunset: 'sweetcandy',
+  night: 'nightglow',
+};
 
 export class SoundEngine {
   constructor() {
     this.ctx = null;
     this.master = null;
-    this.bgmGain = null;
     this.volume = 0.7;
     this.bgmEnabled = true;
-    this._bgmTimer = null;
-    this._bgmStep = 0;
+    this.bgmMode = 'auto'; // 'auto' | 'pokapoka' | 'sweetcandy' | 'nightglow'
+    this.timeOfDay = 'day';
+    this.unlocked = false;
+
+    this._audioEls = new Map();
+    this._activeTrackId = null;
+    this._bgmBaseScale = 0.42; // Cozy background level beneath SFX
+    this._fadeTimer = null;
+  }
+
+  getResolvedTrackId() {
+    if (this.bgmMode !== 'auto' && BGM_TRACKS.some((tr) => tr.id === this.bgmMode)) {
+      return this.bgmMode;
+    }
+    return TIME_TO_TRACK[this.timeOfDay] || 'pokapoka';
+  }
+
+  getCurrentTrackMeta() {
+    const id = this.getResolvedTrackId();
+    return BGM_TRACKS.find((tr) => tr.id === id) || BGM_TRACKS[0];
+  }
+
+  _getAudioElement(trackId) {
+    if (typeof Audio === 'undefined') return null;
+    if (!this._audioEls.has(trackId)) {
+      const meta = BGM_TRACKS.find((tr) => tr.id === trackId) || BGM_TRACKS[0];
+      const el = new Audio(meta.file);
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 0;
+      this._audioEls.set(trackId, el);
+    }
+    return this._audioEls.get(trackId);
+  }
+
+  _targetBgmVolume() {
+    return this.bgmEnabled ? Math.max(0, Math.min(1, this.volume * this._bgmBaseScale)) : 0;
+  }
+
+  _syncBgmPlayback() {
+    if (typeof Audio === 'undefined') return;
+    if (!this.unlocked) return;
+
+    const wantId = this.getResolvedTrackId();
+    const targetVol = this._targetBgmVolume();
+
+    if (this.bgmEnabled) {
+      const wantEl = this._getAudioElement(wantId);
+      if (wantEl && wantEl.paused) {
+        wantEl.play().catch(() => {
+          // Browser autoplay guard: will retry on next user gesture via unlock()
+        });
+      }
+      this._activeTrackId = wantId;
+    }
+
+    // Smooth crossfade / volume fade across any loaded audio elements
+    if (this._fadeTimer) clearInterval(this._fadeTimer);
+    this._fadeTimer = setInterval(() => {
+      let anyMoving = false;
+      for (const [id, el] of this._audioEls.entries()) {
+        const goal = this.bgmEnabled && id === wantId ? targetVol : 0;
+        const diff = goal - el.volume;
+        if (Math.abs(diff) <= 0.025) {
+          el.volume = goal;
+          if (goal === 0 && !el.paused) el.pause();
+        } else {
+          el.volume = Math.max(0, Math.min(1, el.volume + Math.sign(diff) * 0.025));
+          anyMoving = true;
+        }
+      }
+      if (!anyMoving) {
+        clearInterval(this._fadeTimer);
+        this._fadeTimer = null;
+      }
+    }, 45);
   }
 
   unlock() {
     if (typeof window === 'undefined') return;
+    this.unlocked = true;
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!this.ctx) {
-      this.ctx = new AC();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this.volume;
-      this.master.connect(this.ctx.destination);
-
-      this.bgmGain = this.ctx.createGain();
-      this.bgmGain.gain.value = this.bgmEnabled ? 0.14 : 0;
-      this.bgmGain.connect(this.master);
-      this._startBgmLoop();
+    if (AC) {
+      if (!this.ctx) {
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.volume;
+        this.master.connect(this.ctx.destination);
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
+    this._syncBgmPlayback();
   }
 
   setVolume(v) {
@@ -37,61 +138,22 @@ export class SoundEngine {
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.05);
     }
+    this._syncBgmPlayback();
   }
 
   setBgm(enabled) {
     this.bgmEnabled = !!enabled;
-    if (this.bgmGain && this.ctx) {
-      this.bgmGain.gain.setTargetAtTime(this.bgmEnabled ? 0.14 : 0, this.ctx.currentTime, 0.2);
-    }
+    this._syncBgmPlayback();
   }
 
-  _startBgmLoop() {
-    if (this._bgmTimer) return;
-    // Gentle pastel pentatonic lullaby (C major / A minor floating cloud melody)
-    const melody = [
-      523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 0,
-      587.33, 659.25, 783.99, 1046.5, 880.0, 783.99, 587.33, 0,
-      523.25, 659.25, 880.0, 783.99, 659.25, 587.33, 523.25, 0,
-      392.0, 523.25, 659.25, 783.99, 659.25, 0, 523.25, 0,
-    ];
-    const bass = [261.63, 0, 0, 0, 220.0, 0, 0, 0, 174.61, 0, 0, 0, 196.0, 0, 0, 0];
+  setBgmTrack(mode) {
+    this.bgmMode = mode || 'auto';
+    this._syncBgmPlayback();
+  }
 
-    this._bgmTimer = setInterval(() => {
-      if (!this.ctx || this.ctx.state !== 'running' || !this.bgmEnabled) return;
-      const now = this.ctx.currentTime;
-      const freq = melody[this._bgmStep % melody.length];
-      const bFreq = bass[this._bgmStep % bass.length];
-      this._bgmStep += 1;
-
-      if (freq > 0) {
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.28, now + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
-        osc.connect(g);
-        g.connect(this.bgmGain);
-        osc.start(now);
-        osc.stop(now + 1.2);
-      }
-
-      if (bFreq > 0) {
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(bFreq, now);
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.18, now + 0.08);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
-        osc.connect(g);
-        g.connect(this.bgmGain);
-        osc.start(now);
-        osc.stop(now + 1.9);
-      }
-    }, 620);
+  setTimeOfDay(tod) {
+    this.timeOfDay = tod || 'day';
+    if (this.bgmMode === 'auto') this._syncBgmPlayback();
   }
 
   _noiseBurst(duration, cutoff, gainVal) {
@@ -247,7 +309,11 @@ export class SoundEngine {
     this.unlock();
     if (!this.ctx || !this.master) return;
     const now = this.ctx.currentTime;
-    const base = species === 'chick' ? 760 : species === 'sheep' ? 440 : species === 'fox' ? 560 : 340;
+    const pitchMap = {
+      chick: 780, bunny: 680, cat: 640, fox: 560,
+      puppy: 520, sheep: 450, alpaca: 420, owl: 390, bear: 340,
+    };
+    const base = pitchMap[species] || 440;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sine';

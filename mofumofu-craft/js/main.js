@@ -50,6 +50,8 @@ const lang = () => state.settings.lang || 'ja';
 const audio = new SoundEngine();
 audio.setVolume(state.settings.volume);
 audio.setBgm(state.settings.bgm);
+audio.setBgmTrack(state.settings.bgmTrack || 'auto');
+audio.setTimeOfDay(state.settings.timeOfDay || 'day');
 
 const voxelWorld = new VoxelWorld();
 const { resources, landmarks } = generateSkyWorld(voxelWorld);
@@ -64,6 +66,7 @@ rig.attachTextures(worldRenderer.textures, worldRenderer.roundedBoxGeo);
 
 const hadSave = state.loadFromStorage(voxelWorld, farming);
 sky.setTimeOfDay(state.settings.timeOfDay, true);
+audio.setTimeOfDay(state.settings.timeOfDay);
 worldRenderer.syncVoxels(true);
 
 let currentIslandId = 'village';
@@ -95,6 +98,8 @@ function cycleTimeOfDay() {
   const next = order[idx];
   state.updateSetting('timeOfDay', next);
   sky.setTimeOfDay(next);
+  audio.setTimeOfDay(next);
+  hud.renderModeChips();
   const k = next === 'day' ? 'timeDayFull' : next === 'sunset' ? 'timeSunsetFull' : 'timeNightFull';
   hud.toast(t(lang(), 'toastTime', { label: t(lang(), k) }));
 }
@@ -139,7 +144,11 @@ scene.add(wristMenu.group);
 const hud = new HudUI(state, audio, {
   onMenuToggle: () => {},
   onTeleportIsland: warpToIsland,
-  onSetTime: (mode) => sky.setTimeOfDay(mode),
+  onSetTime: (mode) => {
+    sky.setTimeOfDay(mode);
+    audio.setTimeOfDay(mode);
+    hud.renderModeChips();
+  },
   onSave: () => {
     state.saveToStorage(voxelWorld, farming);
     hud.toast(t(lang(), 'toastSaved'));
@@ -149,6 +158,7 @@ const hud = new HudUI(state, audio, {
   onImportIsland: (data) => {
     if (state.applySnapshot(data, voxelWorld, farming)) {
       sky.setTimeOfDay(state.settings.timeOfDay);
+      audio.setTimeOfDay(state.settings.timeOfDay);
       worldRenderer.syncVoxels(true);
       state.saveToStorage(voxelWorld, farming);
     }
@@ -458,6 +468,14 @@ window.addEventListener('keydown', (e) => {
     if (building.undo()) hud.toast(t(lang(), 'toastUndo'));
   } else if (e.code === 'KeyT') {
     cycleTimeOfDay();
+  } else if (e.code === 'KeyM') {
+    const next = !state.settings.bgm;
+    state.updateSetting('bgm', next);
+    audio.unlock();
+    audio.setBgm(next);
+    hud.renderModeChips();
+    const tr = audio.getCurrentTrackMeta();
+    hud.toast(next ? t(lang(), 'toastBgmOn', { title: L(tr, 'title', lang()) }) : t(lang(), 'toastBgmOff'));
   } else if (e.code === 'KeyP') {
     takePhotoSnapshot();
   }
