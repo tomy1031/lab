@@ -1,6 +1,7 @@
-// js/ui/hud.js — Pastel Glassmorphic HUD, Hotbar, 4-Tab Wrist Menu Overlay (建築/クラフト/もちもの/むら・設定),
-// Quest Tracker, Toast notifications & Island JSON Export/Import + Photo Snapshot.
+// js/ui/hud.js — Complete Bilingual (JA / EN) Pastel Glassmorphic HUD, Hotbar with Friendship Hearts,
+// 4-Tab Wrist Menu Overlay, Quest Tracker, Toast notifications & Island Export/Import + Photo Snapshot.
 import { ITEMS, RECIPES, DYE_COLORS, ISLANDS, QUESTS } from '../core/constants.js';
+import { t, L } from '../core/i18n.js';
 import { canCraft, craftRecipe } from '../systems/crafting.js';
 import { renderItemIconSvg } from './icons.js';
 
@@ -12,11 +13,13 @@ export class HudUI {
 
     this.menuOpen = false;
     this.activeTab = 'build';
+    this.currentIslandId = 'village';
     this._toastTimer = null;
 
     this.el = {
       hud: document.getElementById('hud'),
       hotbar: document.getElementById('hotbar'),
+      heartsBar: document.getElementById('hearts-bar'),
       questTitle: document.getElementById('quest-title'),
       questDesc: document.getElementById('quest-desc'),
       questBar: document.getElementById('quest-bar-fill'),
@@ -31,12 +34,24 @@ export class HudUI {
       menuTabs: document.querySelectorAll('#wrist-tabs button'),
       btnCloseMenu: document.getElementById('btn-close-wrist'),
       btnOpenMenu: document.getElementById('btn-open-wrist'),
+      btnLangTitle: document.getElementById('btn-lang-title'),
+      btnLangHud: document.getElementById('btn-lang-hud'),
       importInput: document.getElementById('island-import-input'),
     };
 
     this._bindEvents();
     this.state.onChange(() => this.refresh());
     this.refresh();
+  }
+
+  get lang() {
+    return this.state.settings.lang || 'ja';
+  }
+
+  _toggleLanguage() {
+    const next = this.lang === 'ja' ? 'en' : 'ja';
+    this.state.updateSetting('lang', next);
+    this.audio?.playUiClick();
   }
 
   _bindEvents() {
@@ -51,6 +66,8 @@ export class HudUI {
 
     this.el.btnCloseMenu?.addEventListener('click', () => this.setMenuOpen(false));
     this.el.btnOpenMenu?.addEventListener('click', () => this.setMenuOpen(!this.menuOpen));
+    this.el.btnLangTitle?.addEventListener('click', () => this._toggleLanguage());
+    this.el.btnLangHud?.addEventListener('click', () => this._toggleLanguage());
 
     this.el.importInput?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
@@ -59,9 +76,9 @@ export class HudUI {
         const text = await file.text();
         const data = JSON.parse(text);
         this.cb?.onImportIsland?.(data);
-        this.toast('☁️ 空島のデータを読み込みました！');
+        this.toast(t(this.lang, 'toastImportOk'));
       } catch {
-        this.toast('ファイルの読み込みに失敗しました');
+        this.toast(t(this.lang, 'toastImportErr'));
       }
       e.target.value = '';
     });
@@ -75,6 +92,12 @@ export class HudUI {
       this.renderMenuBody();
     }
     this.cb?.onMenuToggle?.(this.menuOpen);
+  }
+
+  setIslandById(islandId) {
+    this.currentIslandId = islandId;
+    const isl = ISLANDS.find((i) => i.id === islandId) || ISLANDS[0];
+    if (this.el.islandBadge) this.el.islandBadge.textContent = `☁️ ${L(isl, 'name', this.lang)}`;
   }
 
   setIslandName(name) {
@@ -110,16 +133,85 @@ export class HudUI {
     }, duration);
   }
 
+  applyStaticLanguage() {
+    const lang = this.lang;
+    document.documentElement.lang = lang;
+    document.title = t(lang, 'titlePage');
+
+    const setText = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = t(lang, key);
+    };
+    const setHtml = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = t(lang, key);
+    };
+
+    setText('t-brand-pill', 'brandPill');
+    setText('t-brand-main', 'brandMain');
+    setText('t-tagline', 'tagline');
+    setText('t-lead', 'lead');
+    setText('t-btn-vr', 'btnVr');
+    setText('t-btn-pc', 'btnPc');
+    setText('t-btn-pc-sub', 'btnPcSub');
+    setText('t-p1-t', 'pillar1Title');
+    setText('t-p1-d', 'pillar1Desc');
+    setText('t-p2-t', 'pillar2Title');
+    setText('t-p2-d', 'pillar2Desc');
+    setText('t-p3-t', 'pillar3Title');
+    setText('t-p3-d', 'pillar3Desc');
+    setText('t-p4-t', 'pillar4Title');
+    setText('t-p4-d', 'pillar4Desc');
+    setText('t-howto-title', 'howtoTitle');
+    setHtml('t-howto-pc', 'howtoPc');
+    setHtml('t-howto-vr', 'howtoVr');
+    setText('t-design-link', 'designLink');
+    setText('t-back-lab', 'backToLab');
+    setText('btn-open-wrist', 'btnMenu');
+    setText('btn-close-wrist', 'btnClose');
+    setText('t-place', 'touchPlace');
+    setText('t-remove', 'touchRemove');
+    setText('t-jump', 'touchJump');
+
+    if (this.el.btnLangTitle) this.el.btnLangTitle.textContent = lang === 'ja' ? '🌐 English' : '🌐 日本語';
+    if (this.el.btnLangHud) this.el.btnLangHud.textContent = lang === 'ja' ? '🌐 EN' : '🌐 日本語';
+
+    document.getElementById('hud')?.setAttribute('aria-label', lang === 'ja' ? 'ゲーム画面HUD' : 'Game HUD');
+    this.el.heartsBar?.setAttribute('aria-label', lang === 'ja' ? 'なかよしハート' : 'Friendship Hearts');
+    this.el.hotbar?.setAttribute('aria-label', lang === 'ja' ? 'クイックスロット' : 'Quick Hotbar');
+
+    const tabKeys = { build: 'tabBuild', craft: 'tabCraft', tools: 'tabTools', village: 'tabVillage' };
+    this.el.menuTabs.forEach((b) => {
+      const k = tabKeys[b.dataset.tab];
+      if (k) b.textContent = t(lang, k);
+    });
+
+    this.setIslandById(this.currentIslandId);
+  }
+
   refresh() {
     document.body.classList.toggle('large-text', this.state.settings.textSize === 'large');
+    this.applyStaticLanguage();
+    this.renderHearts();
     this.renderHotbar();
     this.renderQuest();
     this.renderModeChips();
     if (this.menuOpen) this.renderMenuBody();
   }
 
+  renderHearts() {
+    if (!this.el.heartsBar) return;
+    const filled = this.state.getTotalFriendshipHearts();
+    let html = '';
+    for (let i = 0; i < 5; i++) {
+      html += `<span class="heart-ico ${i < filled ? 'on' : ''}" aria-hidden="true">♥</span>`;
+    }
+    this.el.heartsBar.innerHTML = html;
+  }
+
   renderHotbar() {
     if (!this.el.hotbar) return;
+    const lang = this.lang;
     this.el.hotbar.innerHTML = '';
     this.state.hotbar.forEach((itemId, idx) => {
       const it = ITEMS[itemId];
@@ -128,15 +220,7 @@ export class HudUI {
       btn.type = 'button';
       btn.className = 'slot' + (idx === this.state.hotbarIndex ? ' active' : '');
       const cnt = it.kind === 'tool' ? '' : (this.state.settings.creative ? '∞' : this.state.getCount(itemId));
-      const shortLabel = {
-        roof_block: 'もふ屋根',
-        lantern: 'ランプ',
-        bridge_plank: 'くも橋',
-        pickaxe: 'つるはし',
-        watering_can: 'ジョウロ',
-        dye_brush: '色ブラシ',
-        lavender_plush: 'ラベンダー',
-      }[itemId] || it.name;
+      const shortLabel = L(it, 'short', lang) || L(it, 'name', lang);
       btn.innerHTML = `
         <span class="slot-key">${idx + 1}</span>
         <span class="slot-swatch">${renderItemIconSvg(itemId)}</span>
@@ -152,16 +236,17 @@ export class HudUI {
   }
 
   renderQuest() {
+    const lang = this.lang;
     const q = this.state.getActiveQuest();
     if (!this.el.questTitle) return;
     if (!q) {
-      this.el.questTitle.textContent = '✨ すべての案内クエスト達成！';
-      this.el.questDesc.textContent = 'あとは自由に島を飾ったり、住民と暮らして楽しもう♪';
+      this.el.questTitle.textContent = t(lang, 'questAllDoneTitle');
+      this.el.questDesc.textContent = t(lang, 'questAllDoneDesc');
       if (this.el.questBar) this.el.questBar.style.width = '100%';
       return;
     }
-    this.el.questTitle.textContent = q.title;
-    this.el.questDesc.textContent = `${q.desc} (${q.progress}/${q.target})`;
+    this.el.questTitle.textContent = L(q, 'title', lang);
+    this.el.questDesc.textContent = `${L(q, 'desc', lang)} (${q.progress}/${q.target})`;
     if (this.el.questBar) {
       this.el.questBar.style.width = `${Math.round((q.progress / q.target) * 100)}%`;
     }
@@ -169,25 +254,27 @@ export class HudUI {
 
   renderModeChips() {
     if (!this.el.modeChips) return;
+    const lang = this.lang;
     const dye = this.state.getCurrentDye();
-    const timeLabel = this.state.settings.timeOfDay === 'day' ? '☀️ 昼' : this.state.settings.timeOfDay === 'sunset' ? '🌅 夕' : '🌙 星の夜';
+    const timeKey = this.state.settings.timeOfDay === 'day' ? 'timeDay' : this.state.settings.timeOfDay === 'sunset' ? 'timeSunset' : 'timeNight';
     this.el.modeChips.innerHTML = `
-      <span class="chip">↻ 向き ${this.state.rotation * 90}° <kbd>R</kbd></span>
-      <span class="chip ${this.state.lineMode ? 'on' : ''}">📏 連続配置 ${this.state.lineMode ? 'ON' : 'OFF'} <kbd>L</kbd></span>
-      <span class="chip"><i class="dot" style="background:${dye.hex}"></i>色:${dye.name} <kbd>C</kbd></span>
-      <span class="chip">${timeLabel} <kbd>T</kbd></span>
-      ${this.state.settings.creative ? '<span class="chip on">✨ 自由建築</span>' : ''}
+      <span class="chip">${t(lang, 'chipRot', { deg: this.state.rotation * 90 })} <kbd>R</kbd></span>
+      <span class="chip ${this.state.lineMode ? 'on' : ''}">${t(lang, this.state.lineMode ? 'chipLineOn' : 'chipLineOff')} <kbd>L</kbd></span>
+      <span class="chip"><i class="dot" style="background:${dye.hex}"></i>${t(lang, 'chipColor', { name: L(dye, 'name', lang) })} <kbd>C</kbd></span>
+      <span class="chip">${t(lang, timeKey)} <kbd>T</kbd></span>
+      ${this.state.settings.creative ? `<span class="chip on">${t(lang, 'chipCreative')}</span>` : ''}
     `;
   }
 
   renderMenuBody() {
     const body = this.el.menuBody;
     if (!body) return;
+    const lang = this.lang;
 
     if (this.activeTab === 'build') {
       const list = Object.values(ITEMS).filter((it) => it.kind === 'block' || it.kind === 'prop');
       body.innerHTML = `
-        <p class="menu-lead">クリックすると今のスロットにセットしてすぐ置けます（合計 ${list.length} 種類）</p>
+        <p class="menu-lead">${t(lang, 'buildLead', { count: list.length })}</p>
         <div class="card-grid">
           ${list.map((it) => {
             const cnt = this.state.settings.creative ? '∞' : this.state.getCount(it.id);
@@ -195,9 +282,9 @@ export class HudUI {
             return `
               <button type="button" class="item-card ${active}" data-equip="${it.id}">
                 <span class="ic-swatch">${renderItemIconSvg(it.id)}</span>
-                <b>${it.name}</b>
-                <small>${it.desc}</small>
-                <span class="ic-cnt ${cnt === 0 ? 'zero' : ''}">所持: ${cnt}</span>
+                <b>${L(it, 'name', lang)}</b>
+                <small>${L(it, 'desc', lang)}</small>
+                <span class="ic-cnt ${cnt === 0 ? 'zero' : ''}">${t(lang, 'owned', { count: cnt })}</span>
               </button>
             `;
           }).join('')}
@@ -207,12 +294,12 @@ export class HudUI {
         b.addEventListener('click', () => {
           this.state.assignHotbar(this.state.hotbarIndex, b.dataset.equip);
           this.audio?.playUiClick();
-          this.toast(`${ITEMS[b.dataset.equip].name} を手元にセットしました`);
+          this.toast(t(lang, 'toastEquipped', { name: L(ITEMS[b.dataset.equip], 'name', lang) }));
         });
       });
     } else if (this.activeTab === 'craft') {
       body.innerHTML = `
-        <p class="menu-lead">集めた素材からブロック・家具・道具を作れます（作業台でも同じ画面が開きます）</p>
+        <p class="menu-lead">${t(lang, 'craftLead')}</p>
         <div class="recipe-grid">
           ${RECIPES.map((r) => {
             const ok = canCraft(this.state, r);
@@ -221,7 +308,7 @@ export class HudUI {
               const m = ITEMS[mid];
               const have = this.state.getCount(mid);
               const enough = this.state.settings.creative || have >= need;
-              return `<span class="mat-pill ${enough ? 'ok' : 'ng'}">${m.icon}${m.name} ${this.state.settings.creative ? '∞' : have}/${need}</span>`;
+              return `<span class="mat-pill ${enough ? 'ok' : 'ng'}">${m.icon}${L(m, 'name', lang)} ${this.state.settings.creative ? '∞' : have}/${need}</span>`;
             }).join('');
             return `
               <div class="recipe-card ${ok ? 'ok' : 'ng'}">
@@ -229,10 +316,10 @@ export class HudUI {
                 <div class="rc-arrow">→</div>
                 <div class="rc-out">
                   <span class="ic-swatch">${renderItemIconSvg(out.id)}</span>
-                  <div><b>${out.name} ×${r.count}</b><small>${out.desc}</small></div>
+                  <div><b>${L(out, 'name', lang)} ×${r.count}</b><small>${L(out, 'desc', lang)}</small></div>
                 </div>
                 <button type="button" class="btn-craft ${ok ? '' : 'disabled'}" data-craft="${r.id}" ${ok ? '' : 'disabled'}>
-                  ${ok ? '✓ つくる' : '✕ 素材不足'}
+                  ${t(lang, ok ? 'craftDo' : 'craftLack')}
                 </button>
               </div>
             `;
@@ -243,7 +330,7 @@ export class HudUI {
         b.addEventListener('click', () => {
           const res = craftRecipe(this.state, b.dataset.craft, this.audio);
           if (res.ok) {
-            this.toast(`✨ ${res.item.name} ×${res.recipe.count} を作りました！`);
+            this.toast(t(lang, 'toastCrafted', { name: L(res.item, 'name', lang), count: res.recipe.count }));
             this.renderMenuBody();
           }
         });
@@ -252,30 +339,30 @@ export class HudUI {
       const tools = Object.values(ITEMS).filter((it) => it.kind === 'tool' || it.kind === 'seed');
       const mats = Object.values(ITEMS).filter((it) => it.kind === 'material');
       body.innerHTML = `
-        <h3 class="sec-h">どうぐ・畑の種（クリックで手元に装備）</h3>
+        <h3 class="sec-h">${t(lang, 'secTools')}</h3>
         <div class="card-grid compact">
           ${tools.map((it) => `
             <button type="button" class="item-card ${this.state.getSelectedItemId() === it.id ? 'active' : ''}" data-equip="${it.id}">
               <span class="ic-swatch">${renderItemIconSvg(it.id)}</span>
-              <b>${it.name}</b>
-              <small>${it.desc}</small>
-              ${it.kind === 'seed' ? `<span class="ic-cnt">所持: ${this.state.getCount(it.id)}</span>` : ''}
+              <b>${L(it, 'name', lang)}</b>
+              <small>${L(it, 'desc', lang)}</small>
+              ${it.kind === 'seed' ? `<span class="ic-cnt">${t(lang, 'owned', { count: this.state.getCount(it.id) })}</span>` : ''}
             </button>
           `).join('')}
         </div>
-        <h3 class="sec-h">色かえブラシのカラー（フワリ直伝）</h3>
+        <h3 class="sec-h">${t(lang, 'secDye')}</h3>
         <div class="dye-row">
           ${DYE_COLORS.map((d, idx) => `
             <button type="button" class="dye-btn ${this.state.dyeIndex === idx ? 'active' : ''}" data-dye="${idx}" style="background:${d.hex}">
-              ${d.name}
+              ${L(d, 'name', lang)}
             </button>
           `).join('')}
         </div>
-        <h3 class="sec-h">集めた素材</h3>
+        <h3 class="sec-h">${t(lang, 'secBag')}</h3>
         <div class="mat-bag">
           ${mats.map((m) => `
             <div class="bag-chip">
-              <span>${m.icon} ${m.name}</span>
+              <span>${m.icon} ${L(m, 'name', lang)}</span>
               <b>${this.state.settings.creative ? '∞' : this.state.getCount(m.id)}</b>
             </div>
           `).join('')}
@@ -292,84 +379,89 @@ export class HudUI {
           this.state.dyeIndex = Number(b.dataset.dye);
           this.state.assignHotbar(this.state.hotbarIndex, 'dye_brush');
           this.audio?.playUiClick();
-          this.toast(`🖌️ 色かえブラシを「${this.state.getCurrentDye().name}」にしました`);
+          this.toast(t(lang, 'toastDyePick', { name: L(this.state.getCurrentDye(), 'name', lang) }));
           this.renderMenuBody();
         });
       });
     } else {
-      // Village, Islands, Quests, Comfort & Save/Share
       const s = this.state.settings;
       body.innerHTML = `
-        <h3 class="sec-h">空島への移動（橋をかけて渡ることも、すぐ移動することもできます）</h3>
+        <h3 class="sec-h">${t(lang, 'secIslands')}</h3>
         <div class="island-grid">
           ${ISLANDS.map((isl) => `
             <button type="button" class="island-btn" data-warp="${isl.id}">
-              <b>☁️ ${isl.name}</b>
-              <small>${isl.subtitle}</small>
+              <b>☁️ ${L(isl, 'name', lang)}</b>
+              <small>${L(isl, 'subtitle', lang)}</small>
             </button>
           `).join('')}
         </div>
 
-        <h3 class="sec-h">クエストの進みぐあい（最初の20分＋探索ガイド）</h3>
+        <h3 class="sec-h">${t(lang, 'secQuests')}</h3>
         <div class="quest-list">
           ${QUESTS.map((q) => {
             const st = this.state.quests[q.id] || { progress: 0, done: false };
             return `<div class="ql-item ${st.done ? 'done' : ''}">
-              <span>${st.done ? '✅' : '🌱'} <b>${q.title}</b> — ${q.desc}</span>
-              <small>ごほうび: ${q.rewardText}</small>
+              <span>${st.done ? '✅' : '🌱'} <b>${L(q, 'title', lang)}</b> — ${L(q, 'desc', lang)}</span>
+              <small>${t(lang, 'questReward', { text: L(q, 'rewardText', lang) })}</small>
             </div>`;
           }).join('')}
         </div>
 
-        <h3 class="sec-h">あそびやすさ・VR酔い対策設定</h3>
+        <h3 class="sec-h">${t(lang, 'secSettings')}</h3>
         <div class="settings-grid">
-          <label>VR移動方式
+          <label>${t(lang, 'setLang')}
+            <select id="set-lang">
+              <option value="ja" ${lang === 'ja' ? 'selected' : ''}>日本語 (Japanese)</option>
+              <option value="en" ${lang === 'en' ? 'selected' : ''}>English (英語)</option>
+            </select>
+          </label>
+          <label>${t(lang, 'setLoco')}
             <select id="set-loco">
-              <option value="teleport" ${s.locomotion === 'teleport' ? 'selected' : ''}>テレポート（酔いにくい標準）</option>
-              <option value="smooth" ${s.locomotion === 'smooth' ? 'selected' : ''}>連続移動（スティック）</option>
+              <option value="teleport" ${s.locomotion === 'teleport' ? 'selected' : ''}>${t(lang, 'locoTeleport')}</option>
+              <option value="smooth" ${s.locomotion === 'smooth' ? 'selected' : ''}>${t(lang, 'locoSmooth')}</option>
             </select>
           </label>
-          <label>VR段階回転
+          <label>${t(lang, 'setSnap')}
             <select id="set-snap">
-              <option value="45" ${s.snapTurn === 45 ? 'selected' : ''}>45° 段階回転（標準）</option>
-              <option value="30" ${s.snapTurn === 30 ? 'selected' : ''}>30° 段階回転</option>
-              <option value="0" ${s.snapTurn === 0 ? 'selected' : ''}>なめらか回転</option>
+              <option value="45" ${s.snapTurn === 45 ? 'selected' : ''}>${t(lang, 'snap45')}</option>
+              <option value="30" ${s.snapTurn === 30 ? 'selected' : ''}>${t(lang, 'snap30')}</option>
+              <option value="0" ${s.snapTurn === 0 ? 'selected' : ''}>${t(lang, 'snap0')}</option>
             </select>
           </label>
-          <label>利き手
+          <label>${t(lang, 'setHand')}
             <select id="set-hand">
-              <option value="right" ${s.handedness === 'right' ? 'selected' : ''}>右利き</option>
-              <option value="left" ${s.handedness === 'left' ? 'selected' : ''}>左利き</option>
+              <option value="right" ${s.handedness === 'right' ? 'selected' : ''}>${t(lang, 'handRight')}</option>
+              <option value="left" ${s.handedness === 'left' ? 'selected' : ''}>${t(lang, 'handLeft')}</option>
             </select>
           </label>
-          <label>空のじかん
+          <label>${t(lang, 'setTime')}
             <select id="set-time">
-              <option value="day" ${s.timeOfDay === 'day' ? 'selected' : ''}>☀️ 明るい昼</option>
-              <option value="sunset" ${s.timeOfDay === 'sunset' ? 'selected' : ''}>🌅 ゆめいろ夕方</option>
-              <option value="night" ${s.timeOfDay === 'night' ? 'selected' : ''}>🌙 星の夜</option>
+              <option value="day" ${s.timeOfDay === 'day' ? 'selected' : ''}>${t(lang, 'timeDayFull')}</option>
+              <option value="sunset" ${s.timeOfDay === 'sunset' ? 'selected' : ''}>${t(lang, 'timeSunsetFull')}</option>
+              <option value="night" ${s.timeOfDay === 'night' ? 'selected' : ''}>${t(lang, 'timeNightFull')}</option>
             </select>
           </label>
-          <label>文字サイズ
+          <label>${t(lang, 'setText')}
             <select id="set-text">
-              <option value="normal" ${s.textSize === 'normal' ? 'selected' : ''}>標準</option>
-              <option value="large" ${s.textSize === 'large' ? 'selected' : ''}>大きめ</option>
+              <option value="normal" ${s.textSize === 'normal' ? 'selected' : ''}>${t(lang, 'textNormal')}</option>
+              <option value="large" ${s.textSize === 'large' ? 'selected' : ''}>${t(lang, 'textLarge')}</option>
             </select>
           </label>
-          <label>音量
+          <label>${t(lang, 'setVol')}
             <input id="set-vol" type="range" min="0" max="1" step="0.05" value="${s.volume}">
           </label>
-          <label class="tog"><input id="set-seated" type="checkbox" ${s.seated ? 'checked' : ''}> 座位モード（座ったまま建築）</label>
-          <label class="tog"><input id="set-bgm" type="checkbox" ${s.bgm ? 'checked' : ''}> やさしいBGMを流す</label>
-          <label class="tog"><input id="set-creative" type="checkbox" ${s.creative ? 'checked' : ''}> ✨ 自由建築モード（素材∞）</label>
+          <label class="tog"><input id="set-seated" type="checkbox" ${s.seated ? 'checked' : ''}> ${t(lang, 'setSeated')}</label>
+          <label class="tog"><input id="set-bgm" type="checkbox" ${s.bgm ? 'checked' : ''}> ${t(lang, 'setBgm')}</label>
+          <label class="tog"><input id="set-creative" type="checkbox" ${s.creative ? 'checked' : ''}> ${t(lang, 'setCreative')}</label>
         </div>
 
-        <h3 class="sec-h">島の保存・共有・記念写真</h3>
+        <h3 class="sec-h">${t(lang, 'secSave')}</h3>
         <div class="action-row">
-          <button type="button" class="act-btn primary" id="btn-save-now">💾 いま保存する</button>
-          <button type="button" class="act-btn" id="btn-photo-now">📸 記念写真を撮る</button>
-          <button type="button" class="act-btn" id="btn-export-island">📤 島を書き出す (.json)</button>
-          <button type="button" class="act-btn" id="btn-import-island">📥 島を読み込む</button>
-          <button type="button" class="act-btn danger" id="btn-reset-world">🔄 島を初期状態に戻す</button>
+          <button type="button" class="act-btn primary" id="btn-save-now">${t(lang, 'btnSave')}</button>
+          <button type="button" class="act-btn" id="btn-photo-now">${t(lang, 'btnPhoto')}</button>
+          <button type="button" class="act-btn" id="btn-export-island">${t(lang, 'btnExport')}</button>
+          <button type="button" class="act-btn" id="btn-import-island">${t(lang, 'btnImport')}</button>
+          <button type="button" class="act-btn danger" id="btn-reset-world">${t(lang, 'btnReset')}</button>
         </div>
       `;
 
@@ -379,6 +471,7 @@ export class HudUI {
           this.setMenuOpen(false);
         });
       });
+      body.querySelector('#set-lang')?.addEventListener('change', (e) => this.state.updateSetting('lang', e.target.value));
       body.querySelector('#set-loco')?.addEventListener('change', (e) => this.state.updateSetting('locomotion', e.target.value));
       body.querySelector('#set-snap')?.addEventListener('change', (e) => this.state.updateSetting('snapTurn', Number(e.target.value)));
       body.querySelector('#set-hand')?.addEventListener('change', (e) => this.state.updateSetting('handedness', e.target.value));
@@ -403,7 +496,7 @@ export class HudUI {
       body.querySelector('#btn-export-island')?.addEventListener('click', () => this.cb?.onExportIsland?.());
       body.querySelector('#btn-import-island')?.addEventListener('click', () => this.el.importInput?.click());
       body.querySelector('#btn-reset-world')?.addEventListener('click', () => {
-        if (confirm('つくった建築を初期状態にもどしますか？')) {
+        if (confirm(t(lang, 'confirmReset'))) {
           this.cb?.onResetWorld?.();
           this.setMenuOpen(false);
         }

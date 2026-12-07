@@ -1,7 +1,7 @@
-// js/xr/wristMenu.js — 3D world-space VR Wrist Menu (CanvasTexture + laser pointer raycast).
-// Mirrors the concept art: left category rail (建築/クラフト/道具/むら) + large pastel cards + action bar.
+// js/xr/wristMenu.js — Bilingual (JA / EN) 3D world-space VR Wrist Menu with 7-island warp & language switch.
 import * as THREE from 'three';
 import { ITEMS, RECIPES, DYE_COLORS, ISLANDS } from '../core/constants.js';
+import { t, L } from '../core/i18n.js';
 import { canCraft, craftRecipe } from '../systems/crafting.js';
 
 const W = 1024;
@@ -11,13 +11,13 @@ export class VRWristMenu {
   constructor(state, audio, callbacks) {
     this.state = state;
     this.audio = audio;
-    this.cb = callbacks; // { onUndo, onTeleportIsland, onToggleTime, onSave }
+    this.cb = callbacks;
 
     this.visible = false;
-    this.tab = 'build'; // 'build' | 'craft' | 'tools' | 'village'
+    this.tab = 'build';
     this.page = 0;
     this.hoveredId = null;
-    this.hitZones = []; // { id, x, y, w, h, action }
+    this.hitZones = [];
 
     this.canvas = document.createElement('canvas');
     this.canvas.width = W;
@@ -42,6 +42,10 @@ export class VRWristMenu {
     this.redraw();
   }
 
+  get lang() {
+    return this.state.settings.lang || 'ja';
+  }
+
   toggle(force = null) {
     this.visible = force === null ? !this.visible : !!force;
     this.group.visible = this.visible;
@@ -49,7 +53,6 @@ export class VRWristMenu {
     if (this.audio) this.audio.playUiClick();
   }
 
-  /** Anchor floating menu comfortably in front of the off-hand wrist, facing the head camera. */
   followWrist(handWorldPos, headWorldPos) {
     if (!this.visible) return;
     const target = handWorldPos.clone();
@@ -58,7 +61,6 @@ export class VRWristMenu {
     this.group.lookAt(headWorldPos);
   }
 
-  /** Raycast laser against the 3D panel; returns { hitPoint, hitZone } or null. */
   raycast(rayOrigin, rayDir) {
     if (!this.visible) return null;
     const raycaster = new THREE.Raycaster(rayOrigin, rayDir, 0.05, 4.0);
@@ -101,84 +103,71 @@ export class VRWristMenu {
 
   redraw() {
     const ctx = this.ctx;
+    const lang = this.lang;
     this.hitZones.length = 0;
     ctx.clearRect(0, 0, W, H);
 
-    // Outer frosted pastel glass panel
-    ctx.fillStyle = 'rgba(34, 48, 86, 0.86)';
-    ctx.strokeStyle = 'rgba(176, 232, 255, 0.9)';
+    ctx.fillStyle = 'rgba(34, 48, 86, 0.88)';
+    ctx.strokeStyle = 'rgba(176, 232, 255, 0.92)';
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.roundRect(10, 10, W - 20, H - 20, 36);
     ctx.fill();
     ctx.stroke();
 
-    // Left Tab Rail (4 categories matching proposal §05)
     const tabs = [
-      { id: 'build', label: '🧱 建築' },
-      { id: 'craft', label: '🔨 クラフト' },
-      { id: 'tools', label: '🎨 道具・色' },
-      { id: 'village', label: '☁️ むら・設定' },
+      { id: 'build', label: t(lang, 'vrTabBuild') },
+      { id: 'craft', label: t(lang, 'vrTabCraft') },
+      { id: 'tools', label: t(lang, 'vrTabTools') },
+      { id: 'village', label: t(lang, 'vrTabVillage') },
     ];
-    tabs.forEach((t, i) => {
-      const bx = 28;
-      const by = 40 + i * 116;
-      const bw = 186;
-      const bh = 96;
-      const active = this.tab === t.id;
-      const hover = this.hoveredId === `tab_${t.id}`;
+    tabs.forEach((tab, i) => {
+      const bx = 28; const by = 40 + i * 116; const bw = 186; const bh = 96;
+      const active = this.tab === tab.id;
+      const hover = this.hoveredId === `tab_${tab.id}`;
       ctx.fillStyle = active ? '#73B8EC' : hover ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.1)';
       ctx.strokeStyle = active ? '#FFF9F4' : 'rgba(255,255,255,0.28)';
       ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, bw, bh, 22);
-      ctx.fill();
-      ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 22); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 26px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
+      ctx.font = 'bold 25px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(t.label, bx + bw / 2, by + bh / 2);
-      this._addBtn(`tab_${t.id}`, bx, by, bw, bh, () => {
-        this.tab = t.id;
+      ctx.fillText(tab.label, bx + bw / 2, by + bh / 2);
+      this._addBtn(`tab_${tab.id}`, bx, by, bw, bh, () => {
+        this.tab = tab.id;
         this.page = 0;
         if (this.audio) this.audio.playUiClick();
       });
     });
 
-    // Close button
     {
       const bx = 28; const by = 524; const bw = 186; const bh = 74;
       ctx.fillStyle = this.hoveredId === 'close' ? '#FF9AC0' : 'rgba(255,190,215,0.35)';
       ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 20); ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 24px sans-serif';
-      ctx.fillText('✕ とじる', bx + bw / 2, by + bh / 2);
+      ctx.font = 'bold 23px sans-serif';
+      ctx.fillText(t(lang, 'btnClose'), bx + bw / 2, by + bh / 2);
       this._addBtn('close', bx, by, bw, bh, () => this.toggle(false));
     }
 
-    // Main Content Area (x: 236..996, y: 34..512)
-    if (this.tab === 'build') this._drawBuildTab(ctx);
-    else if (this.tab === 'craft') this._drawCraftTab(ctx);
-    else if (this.tab === 'tools') this._drawToolsTab(ctx);
-    else this._drawVillageTab(ctx);
+    if (this.tab === 'build') this._drawBuildTab(ctx, lang);
+    else if (this.tab === 'craft') this._drawCraftTab(ctx, lang);
+    else if (this.tab === 'tools') this._drawToolsTab(ctx, lang);
+    else this._drawVillageTab(ctx, lang);
 
-    // Bottom Quick Action Strip
     const actions = [
-      { id: 'act_rot', label: `↻ 回転 (${this.state.rotation * 90}°)`, fn: () => { this.state.rotate90(); if (this.audio) this.audio.playUiClick(); } },
-      { id: 'act_line', label: this.state.lineMode ? '📏 連続: ON' : '📏 連続: OFF', fn: () => { this.state.toggleLineMode(); if (this.audio) this.audio.playUiClick(); } },
-      { id: 'act_undo', label: '↶ やり直す', fn: () => this.cb?.onUndo?.() },
-      { id: 'act_time', label: '🌤 空をかえる', fn: () => this.cb?.onToggleTime?.() },
+      { id: 'act_rot', label: t(lang, 'vrActRot', { deg: this.state.rotation * 90 }), fn: () => { this.state.rotate90(); if (this.audio) this.audio.playUiClick(); } },
+      { id: 'act_line', label: t(lang, this.state.lineMode ? 'vrActLineOn' : 'vrActLineOff'), fn: () => { this.state.toggleLineMode(); if (this.audio) this.audio.playUiClick(); } },
+      { id: 'act_undo', label: t(lang, 'vrActUndo'), fn: () => this.cb?.onUndo?.() },
+      { id: 'act_time', label: t(lang, 'vrActTime'), fn: () => this.cb?.onToggleTime?.() },
     ];
     actions.forEach((a, i) => {
-      const bx = 236 + i * 190;
-      const by = 528;
-      const bw = 178;
-      const bh = 68;
+      const bx = 236 + i * 190; const by = 528; const bw = 178; const bh = 68;
       ctx.fillStyle = this.hoveredId === a.id ? '#FFD7E5' : 'rgba(255,255,255,0.14)';
       ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill();
       ctx.fillStyle = this.hoveredId === a.id ? '#3B2B4A' : '#FFFFFF';
-      ctx.font = 'bold 21px sans-serif';
+      ctx.font = 'bold 20px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(a.label, bx + bw / 2, by + bh / 2);
@@ -188,7 +177,7 @@ export class VRWristMenu {
     this.texture.needsUpdate = true;
   }
 
-  _drawBuildTab(ctx) {
+  _drawBuildTab(ctx, lang) {
     const placeables = Object.values(ITEMS).filter((it) => it.kind === 'block' || it.kind === 'prop');
     const perPage = 12;
     const totalPages = Math.max(1, Math.ceil(placeables.length / perPage));
@@ -196,19 +185,14 @@ export class VRWristMenu {
     const slice = placeables.slice(this.page * perPage, this.page * perPage + perPage);
 
     ctx.fillStyle = '#FFE4F0';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 25px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`建築ブロック・家具 (${this.page + 1}/${totalPages})`, 244, 62);
-
+    ctx.fillText(t(lang, 'vrBuildHead', { page: this.page + 1, total: totalPages }), 244, 62);
     this._drawPager(ctx, totalPages);
 
     slice.forEach((it, idx) => {
-      const col = idx % 4;
-      const row = Math.floor(idx / 4);
-      const bx = 240 + col * 188;
-      const by = 92 + row * 134;
-      const bw = 176;
-      const bh = 122;
+      const col = idx % 4; const row = Math.floor(idx / 4);
+      const bx = 240 + col * 188; const by = 92 + row * 134; const bw = 176; const bh = 122;
       const sel = this.state.getSelectedItemId() === it.id;
       const hov = this.hoveredId === `item_${it.id}`;
       const cnt = this.state.getCount(it.id);
@@ -218,7 +202,6 @@ export class VRWristMenu {
       ctx.lineWidth = sel ? 4 : 2;
       ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 20); ctx.fill(); ctx.stroke();
 
-      // Color swatch dot
       ctx.fillStyle = it.color || '#FFF';
       ctx.beginPath(); ctx.arc(bx + 36, by + 40, 18, 0, Math.PI * 2); ctx.fill();
       ctx.font = '32px sans-serif';
@@ -226,12 +209,12 @@ export class VRWristMenu {
       ctx.fillText(it.icon, bx + bw / 2 + 12, by + 44);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 19px sans-serif';
-      ctx.fillText(it.name, bx + bw / 2, by + 84);
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText(L(it, 'short', lang) || L(it, 'name', lang), bx + bw / 2, by + 84);
 
       ctx.fillStyle = cnt > 0 ? '#B8F6FF' : '#FFB0C6';
-      ctx.font = 'bold 18px sans-serif';
-      ctx.fillText(this.state.settings.creative ? '∞' : `所持: ${cnt}`, bx + bw / 2, by + 108);
+      ctx.font = 'bold 17px sans-serif';
+      ctx.fillText(this.state.settings.creative ? '∞' : t(lang, 'vrOwned', { count: cnt }), bx + bw / 2, by + 108);
 
       this._addBtn(`item_${it.id}`, bx, by, bw, bh, () => {
         this.state.assignHotbar(this.state.hotbarIndex, it.id);
@@ -240,25 +223,21 @@ export class VRWristMenu {
     });
   }
 
-  _drawCraftTab(ctx) {
+  _drawCraftTab(ctx, lang) {
     const perPage = 6;
     const totalPages = Math.max(1, Math.ceil(RECIPES.length / perPage));
     this.page = ((this.page % totalPages) + totalPages) % totalPages;
     const slice = RECIPES.slice(this.page * perPage, this.page * perPage + perPage);
 
     ctx.fillStyle = '#FFE4F0';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 25px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`クラフトレシピ (${this.page + 1}/${totalPages})`, 244, 62);
+    ctx.fillText(t(lang, 'vrCraftHead', { page: this.page + 1, total: totalPages }), 244, 62);
     this._drawPager(ctx, totalPages);
 
     slice.forEach((r, idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const bx = 240 + col * 376;
-      const by = 92 + row * 134;
-      const bw = 362;
-      const bh = 122;
+      const col = idx % 2; const row = Math.floor(idx / 2);
+      const bx = 240 + col * 376; const by = 92 + row * 134; const bw = 362; const bh = 122;
       const ok = canCraft(this.state, r);
       const hov = this.hoveredId === `rec_${r.id}`;
       const outItem = ITEMS[r.out];
@@ -270,23 +249,22 @@ export class VRWristMenu {
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 23px sans-serif';
-      ctx.fillText(`${outItem.icon} ${outItem.name} ×${r.count}`, bx + 18, by + 36);
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText(`${outItem.icon} ${L(outItem, 'name', lang)} ×${r.count}`, bx + 18, by + 36);
 
       const mats = Object.entries(r.in)
-        .map(([k, n]) => `${ITEMS[k]?.icon || ''}${ITEMS[k]?.name || k} ${this.state.getCount(k)}/${n}`)
+        .map(([k, n]) => `${ITEMS[k]?.icon || ''}${L(ITEMS[k], 'name', lang)} ${this.state.getCount(k)}/${n}`)
         .join('  ');
       ctx.fillStyle = '#DCEEFF';
-      ctx.font = '18px sans-serif';
+      ctx.font = '17px sans-serif';
       ctx.fillText(mats, bx + 18, by + 72);
 
-      // Status pill
       ctx.fillStyle = ok ? '#87D65B' : 'rgba(255,150,175,0.45)';
-      ctx.beginPath(); ctx.roundRect(bx + 18, by + 88, 128, 26, 12); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(bx + 18, by + 88, 138, 26, 12); ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 16px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(ok ? '✓ つくる' : '✕ たらない', bx + 82, by + 101);
+      ctx.fillText(t(lang, ok ? 'vrCraftOk' : 'vrCraftNo'), bx + 87, by + 101);
 
       this._addBtn(`rec_${r.id}`, bx, by, bw, bh, () => {
         if (ok) {
@@ -297,19 +275,16 @@ export class VRWristMenu {
     });
   }
 
-  _drawToolsTab(ctx) {
+  _drawToolsTab(ctx, lang) {
     ctx.fillStyle = '#FFE4F0';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 25px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('どうぐ・畑の種・色かえパレット', 244, 62);
+    ctx.fillText(t(lang, 'vrToolsHead'), 244, 62);
 
     const tools = ['axe', 'pickaxe', 'watering_can', 'dye_brush', 'seed'];
     tools.forEach((id, idx) => {
       const it = ITEMS[id];
-      const bx = 240 + idx * 150;
-      const by = 96;
-      const bw = 138;
-      const bh = 132;
+      const bx = 240 + idx * 150; const by = 96; const bw = 138; const bh = 132;
       const sel = this.state.getSelectedItemId() === id;
       ctx.fillStyle = sel ? 'rgba(115,184,236,0.7)' : 'rgba(255,255,255,0.12)';
       ctx.strokeStyle = sel ? '#FFFFFF' : 'rgba(255,255,255,0.22)';
@@ -320,8 +295,8 @@ export class VRWristMenu {
       ctx.font = '38px sans-serif';
       ctx.fillText(it.icon, bx + bw / 2, by + 48);
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 19px sans-serif';
-      ctx.fillText(it.name, bx + bw / 2, by + 98);
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText(L(it, 'short', lang) || L(it, 'name', lang), bx + bw / 2, by + 98);
 
       this._addBtn(`tool_${id}`, bx, by, bw, bh, () => {
         this.state.assignHotbar(this.state.hotbarIndex, id);
@@ -329,17 +304,13 @@ export class VRWristMenu {
       });
     });
 
-    // Dye colors
     ctx.textAlign = 'left';
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillText('色かえブラシの色（えらんでブロックをクリック）', 244, 272);
+    ctx.font = 'bold 21px sans-serif';
+    ctx.fillText(t(lang, 'vrDyeHead'), 244, 272);
 
     DYE_COLORS.forEach((d, i) => {
-      const bx = 240 + i * 124;
-      const by = 296;
-      const bw = 114;
-      const bh = 98;
+      const bx = 240 + i * 124; const by = 296; const bw = 114; const bh = 98;
       const sel = this.state.dyeIndex === i;
       ctx.fillStyle = d.hex;
       ctx.strokeStyle = sel ? '#FFFFFF' : 'rgba(60,50,80,0.35)';
@@ -347,9 +318,9 @@ export class VRWristMenu {
       ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 20); ctx.fill(); ctx.stroke();
 
       ctx.fillStyle = '#3D304D';
-      ctx.font = 'bold 18px sans-serif';
+      ctx.font = 'bold 17px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(d.name, bx + bw / 2, by + bh / 2);
+      ctx.fillText(L(d, 'name', lang), bx + bw / 2, by + bh / 2);
 
       this._addBtn(`dye_${d.id}`, bx, by, bw, bh, () => {
         this.state.dyeIndex = i;
@@ -359,29 +330,26 @@ export class VRWristMenu {
     });
   }
 
-  _drawVillageTab(ctx) {
+  _drawVillageTab(ctx, lang) {
     ctx.fillStyle = '#FFE4F0';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 25px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('空島ワープ・VR快適設定', 244, 62);
+    ctx.fillText(t(lang, 'vrVillageHead'), 244, 62);
 
-    // 4 Island Fast-Travel buttons
+    // Compact 7-island warp grid (4 + 3 cards)
     ISLANDS.forEach((isl, i) => {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const bx = 240 + col * 376;
-      const by = 96 + row * 102;
-      const bw = 362;
-      const bh = 88;
-      ctx.fillStyle = this.hoveredId === `isl_${isl.id}` ? 'rgba(115,184,236,0.55)' : 'rgba(255,255,255,0.12)';
-      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 20); ctx.fill();
+      const col = i % 4;
+      const row = Math.floor(i / 4);
+      const bx = 240 + col * 188;
+      const by = 94 + row * 102;
+      const bw = 178;
+      const bh = 90;
+      ctx.fillStyle = this.hoveredId === `isl_${isl.id}` ? 'rgba(115,184,236,0.6)' : 'rgba(255,255,255,0.13)';
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 24px sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(`☁️ ${isl.name}`, bx + 22, by + 34);
-      ctx.fillStyle = '#CFE8FF';
-      ctx.font = '17px sans-serif';
-      ctx.fillText(isl.subtitle, bx + 22, by + 64);
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`☁️ ${L(isl, 'name', lang)}`, bx + bw / 2, by + 46);
 
       this._addBtn(`isl_${isl.id}`, bx, by, bw, bh, () => {
         this.cb?.onTeleportIsland?.(isl.id);
@@ -389,28 +357,23 @@ export class VRWristMenu {
       });
     });
 
-    // Comfort & Sandbox Toggles
     const toggles = [
-      { id: 'tog_loco', label: `移動: ${this.state.settings.locomotion === 'teleport' ? 'テレポート' : '連続移動'}`, fn: () => this.state.updateSetting('locomotion', this.state.settings.locomotion === 'teleport' ? 'smooth' : 'teleport') },
-      { id: 'tog_seat', label: `座位モード: ${this.state.settings.seated ? 'ON' : 'OFF'}`, fn: () => this.state.updateSetting('seated', !this.state.settings.seated) },
-      { id: 'tog_crea', label: `自由建築: ${this.state.settings.creative ? 'ON (∞)' : 'OFF'}`, fn: () => this.state.updateSetting('creative', !this.state.settings.creative) },
-      { id: 'tog_save', label: '💾 いま保存する', fn: () => this.cb?.onSave?.() },
+      { id: 'tog_loco', label: t(lang, this.state.settings.locomotion === 'teleport' ? 'vrTogLocoTp' : 'vrTogLocoSm'), fn: () => this.state.updateSetting('locomotion', this.state.settings.locomotion === 'teleport' ? 'smooth' : 'teleport') },
+      { id: 'tog_seat', label: t(lang, 'vrTogSeat', { v: this.state.settings.seated ? 'ON' : 'OFF' }), fn: () => this.state.updateSetting('seated', !this.state.settings.seated) },
+      { id: 'tog_crea', label: t(lang, 'vrTogCrea', { v: this.state.settings.creative ? 'ON' : 'OFF' }), fn: () => this.state.updateSetting('creative', !this.state.settings.creative) },
+      { id: 'tog_lang', label: t(lang, 'vrTogLang'), fn: () => this.state.updateSetting('lang', lang === 'ja' ? 'en' : 'ja') },
     ];
-    toggles.forEach((t, i) => {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const bx = 240 + col * 376;
-      const by = 320 + row * 94;
-      const bw = 362;
-      const bh = 80;
-      ctx.fillStyle = this.hoveredId === t.id ? '#FFD7E5' : 'rgba(255,255,255,0.14)';
+    toggles.forEach((tg, i) => {
+      const col = i % 2; const row = Math.floor(i / 2);
+      const bx = 240 + col * 376; const by = 324 + row * 94; const bw = 362; const bh = 80;
+      ctx.fillStyle = this.hoveredId === tg.id ? '#FFD7E5' : 'rgba(255,255,255,0.14)';
       ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill();
-      ctx.fillStyle = this.hoveredId === t.id ? '#3B2B4A' : '#FFFFFF';
-      ctx.font = 'bold 22px sans-serif';
+      ctx.fillStyle = this.hoveredId === tg.id ? '#3B2B4A' : '#FFFFFF';
+      ctx.font = 'bold 21px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(t.label, bx + bw / 2, by + bh / 2);
-      this._addBtn(t.id, bx, by, bw, bh, () => {
-        t.fn();
+      ctx.fillText(tg.label, bx + bw / 2, by + bh / 2);
+      this._addBtn(tg.id, bx, by, bw, bh, () => {
+        tg.fn();
         if (this.audio) this.audio.playUiClick();
       });
     });

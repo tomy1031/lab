@@ -1,8 +1,9 @@
 // js/main.js — MOFUMOFU CRAFT VR (もふもふクラフトVR) entry point.
-// Connects Three.js / WebXR renderer, 4 floating sky islands, plush residents,
-// building, crafting, farming, 3D VR wrist menu, desktop/touch HUD & offline PWA.
+// Three.js / WebXR, 7 floating sky islands, 9 original plush residents + 6 animals,
+// 3D fur-shell plush shaders, bilingual JA/EN UI, building, crafting, farming & offline PWA.
 import * as THREE from 'three';
 import { ISLANDS, ITEMS, MAX_REACH, PLACEABLE_KINDS } from './core/constants.js';
+import { t, L } from './core/i18n.js';
 import { GameState } from './core/state.js';
 import { SoundEngine } from './core/audio.js';
 import { VoxelWorld } from './world/voxel.js';
@@ -26,7 +27,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.xr.enabled = true;
@@ -38,6 +39,13 @@ const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerH
 // === 2. Core State, Audio, World & Systems ===
 const state = new GameState();
 state.loadSettings();
+
+// Optional URL override ?lang=en|ja
+const urlParams = new URLSearchParams(window.location.search);
+const urlLang = urlParams.get('lang');
+if (urlLang === 'ja' || urlLang === 'en') state.settings.lang = urlLang;
+
+const lang = () => state.settings.lang || 'ja';
 
 const audio = new SoundEngine();
 audio.setVolume(state.settings.volume);
@@ -54,7 +62,6 @@ const farming = new FarmingSystem(scene, voxelWorld, state, worldRenderer, audio
 const rig = new PlayerRig(renderer, scene, camera, voxelWorld, state, audio);
 rig.attachTextures(worldRenderer.textures, worldRenderer.roundedBoxGeo);
 
-// Restore saved world if present
 const hadSave = state.loadFromStorage(voxelWorld, farming);
 sky.setTimeOfDay(state.settings.timeOfDay, true);
 worldRenderer.syncVoxels(true);
@@ -63,6 +70,7 @@ let currentIslandId = 'village';
 let saveDebounce = null;
 let orbitAngle = 0.55;
 let lastTime = performance.now();
+let vrSupportState = 'checking';
 
 function scheduleSave() {
   clearTimeout(saveDebounce);
@@ -75,9 +83,10 @@ function warpToIsland(islandId) {
   const isl = ISLANDS.find((i) => i.id === islandId);
   if (!isl) return;
   rig.teleportTo(isl.spawn.x + 0.5, isl.spawn.y, isl.spawn.z + 0.5);
+  currentIslandId = isl.id;
   state.recordIslandVisited(isl.id);
-  hud.setIslandName(isl.name);
-  hud.toast(`☁️ 「${isl.name}」へやってきました！`);
+  hud.setIslandById(isl.id);
+  hud.toast(t(lang(), 'toastWarp', { name: L(isl, 'name', lang()) }));
 }
 
 function cycleTimeOfDay() {
@@ -86,8 +95,8 @@ function cycleTimeOfDay() {
   const next = order[idx];
   state.updateSetting('timeOfDay', next);
   sky.setTimeOfDay(next);
-  const label = next === 'day' ? '☀️ 明るい昼' : next === 'sunset' ? '🌅 ゆめいろ夕方' : '🌙 星の夜';
-  hud.toast(`空のじかんを「${label}」にしました`);
+  const k = next === 'day' ? 'timeDayFull' : next === 'sunset' ? 'timeSunsetFull' : 'timeNightFull';
+  hud.toast(t(lang(), 'toastTime', { label: t(lang(), k) }));
 }
 
 function takePhotoSnapshot() {
@@ -98,7 +107,7 @@ function takePhotoSnapshot() {
   a.download = `mofumofu-island-${Date.now()}.png`;
   a.click();
   audio.playCraft();
-  hud.toast('📸 記念写真を保存しました！');
+  hud.toast(t(lang(), 'toastPhoto'));
 }
 
 function exportIslandFile() {
@@ -110,34 +119,30 @@ function exportIslandFile() {
   a.download = `mofumofu-craft-island.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  hud.toast('📤 空島ファイルを書き出しました！');
+  hud.toast(t(lang(), 'toastExport'));
 }
 
 // === 3. VR 3D Wrist Menu & Desktop HUD ===
 const wristMenu = new VRWristMenu(state, audio, {
   onUndo: () => {
-    if (building.undo()) hud.toast('↶ 直前の操作を取り消しました');
+    if (building.undo()) hud.toast(t(lang(), 'toastUndo'));
   },
   onTeleportIsland: warpToIsland,
   onToggleTime: cycleTimeOfDay,
   onSave: () => {
     state.saveToStorage(voxelWorld, farming);
-    hud.toast('💾 空島を保存しました！');
+    hud.toast(t(lang(), 'toastSaved'));
   },
 });
 scene.add(wristMenu.group);
 
 const hud = new HudUI(state, audio, {
-  onMenuToggle: (open) => {
-    if (!open && rig.playing && !rig.inXR) {
-      // Allow clicking canvas again cleanly
-    }
-  },
+  onMenuToggle: () => {},
   onTeleportIsland: warpToIsland,
   onSetTime: (mode) => sky.setTimeOfDay(mode),
   onSave: () => {
     state.saveToStorage(voxelWorld, farming);
-    hud.toast('💾 空島を保存しました！');
+    hud.toast(t(lang(), 'toastSaved'));
   },
   onPhoto: takePhotoSnapshot,
   onExportIsland: exportIslandFile,
@@ -154,29 +159,52 @@ const hud = new HudUI(state, audio, {
     farming.crops.clear();
     farming.seedInitial();
     worldRenderer.syncVoxels(true);
-    hud.toast('🔄 島を最初の状態にもどしました');
+    hud.toast(t(lang(), 'toastReset'));
   },
 });
+
+const titleEl = document.getElementById('title');
+const hudEl = document.getElementById('hud');
+const btnVR = document.getElementById('btn-vr');
+const btnVRSub = document.getElementById('btn-vr-sub');
+const btnPC = document.getElementById('btn-pc');
+const touchEl = document.getElementById('touch-controls');
+
+function updateVrSupportLabel() {
+  if (!btnVRSub) return;
+  const k = vrSupportState === 'ready' ? 'btnVrReady'
+    : vrSupportState === 'none' ? 'btnVrNone'
+    : vrSupportState === 'unsupported' ? 'btnVrUnsupported'
+    : 'btnVrChecking';
+  btnVRSub.textContent = t(lang(), k);
+}
 
 state.onChange((ev, payload) => {
   rig.updateHeldVisual(state.getSelectedItemId());
   if (wristMenu.visible) wristMenu.redraw();
+  if (ev === 'setting' && payload?.key === 'lang') {
+    updateVrSupportLabel();
+    const offBadge = document.getElementById('offline-status');
+    if (offBadge) offBadge.textContent = t(lang(), window.MOFUMOFU_BUILD ? 'offlineReady' : 'offlineDefault');
+  }
   if (ev === 'questComplete' && payload) {
     audio.playQuestComplete();
-    hud.toast(`🎉 クエスト達成！「${payload.title}」ごほうび：${payload.rewardText}`, 4800);
+    hud.toast(t(lang(), 'toastQuestDone', {
+      title: L(payload, 'title', lang()),
+      reward: L(payload, 'rewardText', lang()),
+    }), 4800);
     scheduleSave();
   }
   if (ev === 'inventory' || ev === 'undoStack') scheduleSave();
 });
 
-// === 4. Unified Primary Action (Talk/Pat -> Gather -> Farm -> Workbench -> Dye -> Place) ===
+// === 4. Unified Primary Action ===
 function performPrimaryAction(fromVRController = null) {
   audio.unlock();
   rig.triggerHandSwing();
   const { origin, dir } = rig.getAimRay();
   const selItem = state.getSelectedItem();
 
-  // 1. VR Wrist Menu click takes top priority when open
   if (rig.inXR && wristMenu.visible) {
     const hitUi = wristMenu.raycast(origin, dir);
     if (hitUi && hitUi.zone) {
@@ -186,32 +214,27 @@ function performPrimaryAction(fromVRController = null) {
     }
   }
 
-  // 2. Talk / Pat Resident
+  // Talk / Pat any of the 9 residents
   const resHit = residents.raycast(origin, dir, 7.0);
   if (resHit) {
     const r = resHit.resident;
     let customLine = null;
     if (r.data.id === 'mokku') {
       const done1 = state.advanceQuest('q1_meet', 1);
-      if (done1) {
-        customLine = 'あいさつありがとう！木材と綿をあげたから、ブロックを作って左のエリアにおうちを建ててみてね！';
-      } else if (state.quests.q3_house?.done) {
-        customLine = 'わぁ、すてきなおうちだね！橋の板を渡したから、東の「花の草原」にも行ってみて！';
-      }
-    } else if (r.data.id === 'fuwari') {
-      customLine = state.quests.q5_farm?.done
-        ? 'とっても上手に育てたね♪ 色かえブラシでブロックの色も楽しんでね！'
-        : null;
+      if (done1) customLine = t(lang(), 'mokkuQuest1Done');
+      else if (state.quests.q3_house?.done) customLine = t(lang(), 'mokkuQuest3Done');
+    } else if (r.data.id === 'fuwari' && state.quests.q5_farm?.done) {
+      customLine = t(lang(), 'fuwariQuest5Done');
     }
-    const info = residents.interact(r, customLine);
+    const info = residents.interact(r, lang(), customLine);
     state.addFriendship(r.data.id, 1);
     audio.playChirp(r.data.species);
     rig.pulseHaptic(fromVRController, 0.25, 30);
-    hud.toast(`💬 ${info.name}: 「${info.line}」`, 4600);
+    hud.toast(`💬 ${info.name}: "${info.line}"`, 4600);
     return;
   }
 
-  // 3. Gather Resource Node (tree / cotton / flower / stone / crystal / star_crystal)
+  // Gather Resource Node
   const nodeHit = worldRenderer.raycastResources(origin, dir, 7.0);
   if (nodeHit) {
     const node = nodeHit.resource;
@@ -231,31 +254,30 @@ function performPrimaryAction(fromVRController = null) {
     rig.pulseHaptic(fromVRController, 0.4, 40);
 
     if (node.hp <= 0) {
-      node.cooldown = 18; // gently regrows so island stays lush!
+      node.cooldown = 18;
       const gained = [];
       for (const [k, amt] of Object.entries(node.drops)) {
         state.addItem(k, amt);
-        gained.push(`${ITEMS[k]?.icon || ''}${ITEMS[k]?.name || k}×${amt}`);
+        gained.push(`${ITEMS[k]?.icon || ''}${L(ITEMS[k], 'name', lang())}×${amt}`);
         if (k === 'crystal') state.recordCrystalMined(amt);
         if (k === 'star_shard') state.advanceQuest('q7_star', 1);
       }
-      hud.toast(`✨ ${gained.join('・')} を手に入れました！`);
+      hud.toast(t(lang(), 'toastGained', { items: gained.join(' / ') }));
       scheduleSave();
     }
     return;
   }
 
-  // 4. Voxel Block Raycast
+  // Voxel Block Raycast
   const hit = voxelWorld.raycast(origin, dir, MAX_REACH);
   if (!hit) return;
 
-  // 4a. Mature Crop Harvest (any tool/hand) or Farm Plant/Water
   const crop = farming.getCropAt(hit.x, hit.y, hit.z);
   if (crop && crop.stage >= 2) {
     const h = farming.harvest(hit.x, hit.y, hit.z);
     if (h.ok) {
       rig.pulseHaptic(fromVRController, 0.35, 35);
-      hud.toast(h.kind === 'flower' ? '🌸 お花×2・畑の種×2 を収穫しました！' : '🥕 にんじん×2・畑の種×2 を収穫しました！');
+      hud.toast(t(lang(), h.kind === 'flower' ? 'toastHarvestFlower' : 'toastHarvestCarrot'));
       scheduleSave();
     }
     return;
@@ -264,10 +286,10 @@ function performPrimaryAction(fromVRController = null) {
     const p = farming.plant(hit.x, hit.y, hit.z);
     if (p.ok) {
       rig.pulseHaptic(fromVRController, 0.25, 25);
-      hud.toast('🌱 畑に種を植えました！ジョウロで水をあげよう');
+      hud.toast(t(lang(), 'toastPlanted'));
       scheduleSave();
     } else if (p.reason === 'no_seed') {
-      hud.toast('畑の種がたりません（花を摘むかクラフトしよう）');
+      hud.toast(t(lang(), 'toastNoSeed'));
     }
     return;
   }
@@ -275,13 +297,12 @@ function performPrimaryAction(fromVRController = null) {
     const w = farming.water(hit.x, hit.y, hit.z);
     if (w.ok) {
       rig.pulseHaptic(fromVRController, 0.2, 25);
-      hud.toast(w.stage >= 2 ? '✨ 作物がぐんぐん育って収穫できるよ！' : '💧 水をあげました！すくすく育っています');
+      hud.toast(t(lang(), w.stage >= 2 ? 'toastWaterReady' : 'toastWatered'));
       scheduleSave();
     }
     return;
   }
 
-  // 4b. Workbench opens Crafting screen directly!
   if (hit.block.id === 'workbench' && !PLACEABLE_KINDS.has(selItem.kind)) {
     if (rig.inXR) {
       wristMenu.tab = 'craft';
@@ -295,39 +316,30 @@ function performPrimaryAction(fromVRController = null) {
     return;
   }
 
-  // 4c. Dye Brush recolors blocks/furniture
   if (selItem.id === 'dye_brush') {
     const d = building.dyeAt(hit);
     if (d.ok) {
       rig.pulseHaptic(fromVRController, 0.3, 30);
-      hud.toast(`🖌️ 「${d.dye.name}」色に塗り替えました！`);
+      hud.toast(t(lang(), 'toastDyeDone', { name: L(d.dye, 'name', lang()) }));
       scheduleSave();
     } else {
-      hud.toast('このブロックは色かえできません（綿ブロック・屋根・家具に使えます）');
+      hud.toast(t(lang(), 'toastDyeCant'));
     }
     return;
   }
 
-  // 4d. Place Block / Furniture
   if (PLACEABLE_KINDS.has(selItem.kind)) {
     const placed = building.placeAt(hit, rig.getPlayerWorldPos(), dir);
     if (placed.ok) {
       rig.pulseHaptic(fromVRController, 0.32, 28);
       scheduleSave();
     } else if (placed.reason === 'no_stock') {
-      hud.toast(`${selItem.name} がたりません。クラフトで作るか自由建築をONにしよう！`);
+      hud.toast(t(lang(), 'toastNoStock', { name: L(selItem, 'name', lang()) }));
     }
   }
 }
 
-// === 5. Landing Title Screen & WebXR Session Controls ===
-const titleEl = document.getElementById('title');
-const hudEl = document.getElementById('hud');
-const btnVR = document.getElementById('btn-vr');
-const btnVRSub = document.getElementById('btn-vr-sub');
-const btnPC = document.getElementById('btn-pc');
-const touchEl = document.getElementById('touch-controls');
-
+// === 5. Landing Title Screen & WebXR Controls ===
 function enterPlayMode() {
   audio.unlock();
   rig.playing = true;
@@ -337,33 +349,28 @@ function enterPlayMode() {
   if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
     touchEl?.classList.remove('hidden');
   }
-  hud.toast(hadSave ? '☁️ 前回の空島を読み込みました！おかえりなさい♪' : '☁️ もふもふクラフトVRへようこそ！まずはくまのモックに話しかけてみよう♪', 4800);
+  hud.toast(t(lang(), hadSave ? 'toastWelcomeBack' : 'toastWelcome'), 4800);
 }
 
 btnPC?.addEventListener('click', () => {
   enterPlayMode();
-  if (!('ontouchstart' in window)) {
-    renderer.domElement.requestPointerLock?.();
-  }
+  if (!('ontouchstart' in window)) renderer.domElement.requestPointerLock?.();
 });
 
-// Check WebXR VR support (Meta Quest 3/3S & WebXR browsers)
 if (navigator.xr && navigator.xr.isSessionSupported) {
   navigator.xr.isSessionSupported('immersive-vr').then((supported) => {
-    if (supported) {
-      btnVR.disabled = false;
-      btnVRSub.textContent = 'Meta Quest 3 / 3S 対応';
-    } else {
-      btnVR.disabled = true;
-      btnVRSub.textContent = 'この端末ではVR未検出（PCで遊べます）';
-    }
+    btnVR.disabled = !supported;
+    vrSupportState = supported ? 'ready' : 'none';
+    updateVrSupportLabel();
   }).catch(() => {
     btnVR.disabled = true;
-    btnVRSub.textContent = 'VR未対応ブラウザ';
+    vrSupportState = 'unsupported';
+    updateVrSupportLabel();
   });
 } else {
   btnVR.disabled = true;
-  btnVRSub.textContent = 'VR未対応ブラウザ（PCで遊べます）';
+  vrSupportState = 'unsupported';
+  updateVrSupportLabel();
 }
 
 btnVR?.addEventListener('click', async () => {
@@ -373,17 +380,15 @@ btnVR?.addEventListener('click', async () => {
     const session = await navigator.xr.requestSession('immersive-vr', {
       optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'],
     });
-    session.addEventListener('end', () => {
-      wristMenu.toggle(false);
-    });
+    session.addEventListener('end', () => wristMenu.toggle(false));
     await renderer.xr.setSession(session);
     enterPlayMode();
   } catch (err) {
-    hud.toast(`VRを開始できませんでした: ${err.message}`);
+    hud.toast(t(lang(), 'toastVrErr', { msg: err.message }));
   }
 });
 
-// === 6. Desktop Keyboard, Mouse & Touch Input Wiring ===
+// === 6. Desktop Keyboard, Mouse & Touch Controls ===
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -404,17 +409,12 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   if (e.button === 2) rig.mouseSecondaryHeld = true;
 });
 
-window.addEventListener('mouseup', (e) => {
-  if (e.button === 2) rig.mouseSecondaryHeld = false;
-});
-
+window.addEventListener('mouseup', (e) => { if (e.button === 2) rig.mouseSecondaryHeld = false; });
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
 window.addEventListener('mousemove', (e) => {
   if (!rig.playing || rig.inXR || hud.menuOpen) return;
-  if (rig.pointerLocked) {
-    rig.addLookDelta(e.movementX, e.movementY);
-  }
+  if (rig.pointerLocked) rig.addLookDelta(e.movementX, e.movementY);
 });
 
 window.addEventListener('wheel', (e) => {
@@ -441,24 +441,21 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code.startsWith('Digit')) {
     const n = Number(e.code.slice(5));
-    if (n >= 1 && n <= 9) {
-      state.selectHotbar(n - 1);
-      audio.playUiClick();
-    }
+    if (n >= 1 && n <= 9) { state.selectHotbar(n - 1); audio.playUiClick(); }
   } else if (e.code === 'KeyR') {
     state.rotate90();
     audio.playUiClick();
-    hud.toast(`↻ 向きを ${state.rotation * 90}° に回転しました`);
+    hud.toast(t(lang(), 'toastRotate', { deg: state.rotation * 90 }));
   } else if (e.code === 'KeyL') {
     const on = state.toggleLineMode();
     audio.playUiClick();
-    hud.toast(on ? '📏 連続配置モード ON（橋や壁をまとめて置けます！）' : '📏 連続配置モード OFF（1マスずつ配置）');
+    hud.toast(t(lang(), on ? 'toastLineOn' : 'toastLineOff'));
   } else if (e.code === 'KeyC') {
     const dye = state.cycleDye();
     audio.playUiClick();
-    hud.toast(`🖌️ 色かえカラー: 「${dye.name}」`);
+    hud.toast(t(lang(), 'toastDyePick', { name: L(dye, 'name', lang()) }));
   } else if (e.code === 'KeyZ') {
-    if (building.undo()) hud.toast('↶ 直前の操作を取り消しました');
+    if (building.undo()) hud.toast(t(lang(), 'toastUndo'));
   } else if (e.code === 'KeyT') {
     cycleTimeOfDay();
   } else if (e.code === 'KeyP') {
@@ -468,7 +465,6 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => rig.keys.delete(e.code));
 
-// Touch controls (mobile/tablet support)
 (() => {
   const stick = document.getElementById('touch-stick');
   const knob = stick?.querySelector('i');
@@ -477,17 +473,12 @@ window.addEventListener('keyup', (e) => rig.keys.delete(e.code));
   let lookLastX = 0;
   let lookLastY = 0;
 
-  stick?.addEventListener('pointerdown', (e) => {
-    stickId = e.pointerId;
-    stick.setPointerCapture(e.pointerId);
-  });
+  stick?.addEventListener('pointerdown', (e) => { stickId = e.pointerId; stick.setPointerCapture(e.pointerId); });
   stick?.addEventListener('pointermove', (e) => {
     if (e.pointerId !== stickId) return;
     const rect = stick.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const dx = Math.max(-44, Math.min(44, e.clientX - cx));
-    const dy = Math.max(-44, Math.min(44, e.clientY - cy));
+    const dx = Math.max(-44, Math.min(44, e.clientX - (rect.left + rect.width / 2)));
+    const dy = Math.max(-44, Math.min(44, e.clientY - (rect.top + rect.height / 2)));
     rig.touchMove.x = dx / 44;
     rig.touchMove.y = -dy / 44;
     if (knob) knob.style.transform = `translate(${dx}px, ${dy}px)`;
@@ -495,8 +486,7 @@ window.addEventListener('keyup', (e) => rig.keys.delete(e.code));
   const endStick = (e) => {
     if (e.pointerId !== stickId) return;
     stickId = null;
-    rig.touchMove.x = 0;
-    rig.touchMove.y = 0;
+    rig.touchMove.x = 0; rig.touchMove.y = 0;
     if (knob) knob.style.transform = '';
   };
   stick?.addEventListener('pointerup', endStick);
@@ -504,15 +494,12 @@ window.addEventListener('keyup', (e) => rig.keys.delete(e.code));
 
   renderer.domElement.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch' || !rig.playing || hud.menuOpen) return;
-    lookId = e.pointerId;
-    lookLastX = e.clientX;
-    lookLastY = e.clientY;
+    lookId = e.pointerId; lookLastX = e.clientX; lookLastY = e.clientY;
   });
   renderer.domElement.addEventListener('pointermove', (e) => {
     if (e.pointerId !== lookId) return;
     rig.addLookDelta((e.clientX - lookLastX) * 1.6, (e.clientY - lookLastY) * 1.6);
-    lookLastX = e.clientX;
-    lookLastY = e.clientY;
+    lookLastX = e.clientX; lookLastY = e.clientY;
   });
   renderer.domElement.addEventListener('pointerup', (e) => { if (e.pointerId === lookId) lookId = null; });
 
@@ -536,18 +523,17 @@ function detectCurrentIsland(pos) {
   }
   if (bestD <= nearest.radius + 3 && nearest.id !== currentIslandId) {
     currentIslandId = nearest.id;
-    hud.setIslandName(nearest.name);
+    hud.setIslandById(nearest.id);
     state.recordIslandVisited(nearest.id);
-    hud.toast(`☁️ 「${nearest.name}」に到着しました！`);
+    hud.toast(t(lang(), 'toastArrive', { name: L(nearest, 'name', lang()) }));
   }
 }
 
-// === 8. Main Animation Loop (works seamlessly for both XR & Desktop) ===
+// === 8. Main Animation Loop ===
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
   lastTime = now;
 
-  // Scenic orbit camera while on Title screen
   if (!rig.playing && !renderer.xr.isPresenting) {
     orbitAngle += dt * 0.14;
     const r = 19;
@@ -558,15 +544,13 @@ renderer.setAnimationLoop((now) => {
   } else {
     rig.update(dt, {
       onToggleWristMenu: () => wristMenu.toggle(),
-      onToast: (msg) => hud.toast(msg),
+      onToast: () => hud.toast(t(lang(), 'toastRescue')),
     });
 
     const pPos = rig.getPlayerWorldPos();
     detectCurrentIsland(pPos);
-
     const { origin, dir } = rig.getAimRay();
 
-    // VR Wrist Menu anchor & hover + VR controller actions
     if (rig.inXR) {
       const dom = rig.getDominantController();
       const off = rig.getOffController();
@@ -574,11 +558,9 @@ renderer.setAnimationLoop((now) => {
       off.ctrl.getWorldPosition(offPos);
       wristMenu.followWrist(offPos, rig.getHeadWorldPos());
       if (wristMenu.visible) wristMenu.raycast(origin, dir);
-
       if (dom.triggerDown) performPrimaryAction(dom);
     }
 
-    // Raycast for ghost preview, hold-to-remove, and gentle contextual prompt
     const resHit = residents.raycast(origin, dir, 7.0);
     const nodeHit = !resHit ? worldRenderer.raycastResources(origin, dir, 7.0) : null;
     const hit = !resHit && !nodeHit ? voxelWorld.raycast(origin, dir, MAX_REACH) : null;
@@ -592,27 +574,28 @@ renderer.setAnimationLoop((now) => {
     const rem = building.tickHoldRemove(dt, holdingRemove, hit);
     hud.setHoldProgress(rem.progress);
     if (rem.removed) {
-      hud.toast(`📦 ${ITEMS[rem.removed.id]?.name || 'ブロック'} を手元に戻しました`, 1800);
+      hud.toast(t(lang(), 'toastRemoved', { name: L(ITEMS[rem.removed.id], 'name', lang()) }), 1800);
       scheduleSave();
     }
 
-    // Contextual non-intrusive hint below crosshair (Desktop)
     if (!rig.inXR && !hud.menuOpen) {
+      const lg = lang();
       if (resHit) {
-        hud.setContextHint(`💬 左クリック: ${resHit.resident.data.name}（${resHit.resident.data.role}）と話す・なでる`);
+        const rd = resHit.resident.data;
+        hud.setContextHint(t(lg, 'hintTalk', { name: L(rd, 'name', lg), role: L(rd, 'role', lg) }));
       } else if (nodeHit) {
-        const lbl = nodeHit.resource.kind === 'tree' ? '木を切る' : nodeHit.resource.kind === 'crystal' || nodeHit.resource.kind === 'star_crystal' ? '水晶を採掘' : '素材を採集';
-        hud.setContextHint(`✨ 左クリック: ${lbl}`);
+        const rk = nodeHit.resource.kind;
+        hud.setContextHint(t(lg, rk === 'tree' ? 'hintChop' : rk === 'crystal' || rk === 'star_crystal' ? 'hintMine' : 'hintGather'));
       } else if (hit) {
         const crop = farming.getCropAt(hit.x, hit.y, hit.z);
         const sel = state.getSelectedItem();
-        if (crop && crop.stage >= 2) hud.setContextHint('🥕 左クリック: 作物を収穫する');
-        else if (sel.id === 'seed' && hit.block.id === 'farm_soil') hud.setContextHint('🌱 左クリック: 種を植える');
-        else if (sel.id === 'watering_can' && crop) hud.setContextHint('💧 左クリック: 水をあげる');
-        else if (hit.block.id === 'workbench' && !PLACEABLE_KINDS.has(sel.kind)) hud.setContextHint('🔨 左クリック: 作業台でクラフト');
-        else if (sel.id === 'dye_brush') hud.setContextHint(`🖌️ 左クリック: 「${state.getCurrentDye().name}」色に塗り替え`);
-        else if (PLACEABLE_KINDS.has(sel.kind)) hud.setContextHint(`🧱 左クリック: ${sel.name}を置く / 右長押し: 取り外す`);
-        else hud.setContextHint('右長押し: ブロックを取り外す');
+        if (crop && crop.stage >= 2) hud.setContextHint(t(lg, 'hintHarvest'));
+        else if (sel.id === 'seed' && hit.block.id === 'farm_soil') hud.setContextHint(t(lg, 'hintPlant'));
+        else if (sel.id === 'watering_can' && crop) hud.setContextHint(t(lg, 'hintWater'));
+        else if (hit.block.id === 'workbench' && !PLACEABLE_KINDS.has(sel.kind)) hud.setContextHint(t(lg, 'hintWorkbench'));
+        else if (sel.id === 'dye_brush') hud.setContextHint(t(lg, 'hintDye', { name: L(state.getCurrentDye(), 'name', lg) }));
+        else if (PLACEABLE_KINDS.has(sel.kind)) hud.setContextHint(t(lg, 'hintPlace', { name: L(sel, 'name', lg) }));
+        else hud.setContextHint(t(lg, 'hintRemove'));
       } else {
         hud.setContextHint('');
       }
@@ -627,8 +610,8 @@ renderer.setAnimationLoop((now) => {
   renderer.render(scene, camera);
 });
 
-// Optional ?shot=title|village|bridge|star|sunset static-frame verification mode (pauses loop after warm-up frames)
-const shotMode = new URLSearchParams(window.location.search).get('shot');
+// Optional ?shot=title|village|castle|windmill|panorama static-frame verification mode
+const shotMode = urlParams.get('shot');
 if (shotMode) {
   if (shotMode === 'title') {
     orbitAngle = 0.85;
@@ -640,31 +623,30 @@ if (shotMode) {
       rig.root.position.set(1.4, 1.0, 4.9);
       rig.yaw = 0.08;
       rig.pitch = -0.14;
-      state.selectHotbar(1); // pink_plush two-tone!
-    } else if (shotMode === 'bridge') {
-      rig.root.position.set(10.2, 1.0, -1.3);
-      rig.yaw = -Math.PI / 2;
-      rig.pitch = -0.22;
-      state.selectHotbar(6); // bridge_plank
-    } else if (shotMode === 'star') {
-      rig.root.position.set(8.5, 5.0, -19.5);
+      state.selectHotbar(1); // pink_plush two-tone with 3D fur shells!
+    } else if (shotMode === 'castle') {
+      rig.root.position.set(-14.0, 7.0, -21.2);
       rig.yaw = 0.0;
-      rig.pitch = 0.08;
-      sky.setTimeOfDay('night', true);
-      hud.setIslandName('星の空島');
+      rig.pitch = 0.06;
+      hud.setIslandById('castle');
+      state.selectHotbar(1);
+    } else if (shotMode === 'windmill') {
+      rig.root.position.set(-13.8, 3.0, 14.5);
+      rig.yaw = 0.72;
+      rig.pitch = -0.05;
+      hud.setIslandById('windmill');
     } else if (shotMode === 'panorama') {
-      // Clean HUD-free panorama of the floating sky world for preview screenshot!
       hudEl.classList.add('hidden');
       rig.playing = false;
       orbitAngle = 0.72;
     }
   }
   let framesLeft = 4;
-  renderer.setAnimationLoop((now) => {
+  renderer.setAnimationLoop(() => {
     const dt = 0.016;
     if (!rig.playing) {
-      const r = 17.5;
-      rig.root.position.set(Math.cos(orbitAngle) * r, 7.2, Math.sin(orbitAngle) * r + 1.5);
+      const r = 18.5;
+      rig.root.position.set(Math.cos(orbitAngle) * r, 7.6, Math.sin(orbitAngle) * r + 1.8);
       rig.headPivot.rotation.set(0, 0, 0);
       camera.rotation.set(0, 0, 0);
       camera.lookAt(0.5, 2.0, -1.5);
@@ -684,14 +666,12 @@ if (shotMode) {
   });
 }
 
-// Expose clean debug hook for automated browser inspection & verification
 window.__MOFUMOFU__ = { state, voxelWorld, building, farming, sky, rig, residents, warpToIsland };
 
-// === 9. Offline PWA Service Worker Registration (active in published builds) ===
 if ('serviceWorker' in navigator && window.MOFUMOFU_BUILD) {
   navigator.serviceWorker.register('./sw.js').then((reg) => {
     const badge = document.getElementById('offline-status');
-    if (badge) badge.textContent = 'オフライン対応済み ✓';
+    if (badge) badge.textContent = t(lang(), 'offlineReady');
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
       nw?.addEventListener('statechange', () => {

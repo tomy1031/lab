@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>もふもふクラフトVR — 雲の島をつくる、やさしいサンドボックス</title>
-<meta name="description" content="ふわふわした素材で建築し、空に浮かぶ4つの島を探索し、かわいい住民と暮らす Three.js / WebXR サンドボックスゲーム（Meta Quest 3/3S・PC・スマホ対応、オフライン対応）。">
+<meta name="description" content="ふわふわした素材で建築し、空に浮かぶ7つの島を探索し、9人の住民と暮らす Three.js / WebXR サンドボックスゲーム（日本語・英語対応、Meta Quest 3/3S・PC・スマホ、オフライン対応）。">
 <meta name="theme-color" content="#73B8EC">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
@@ -22,43 +22,46 @@
 
 <!-- Title Sheet over Live 3D Floating Sky Islands -->
 <section id="title" aria-label="もふもふクラフトVR タイトル">
-  <div class="brand">
-    <span class="brand-pill">MOFUMOFU CRAFT • WEBXR SANDBOX</span>
-    <h1>もふもふクラフト<span class="vr-badge">VR</span></h1>
-    <p class="tagline">雲の島をつくる、やさしいサンドボックス。</p>
+  <div class="title-top-row">
+    <span class="brand-pill" id="t-brand-pill">MOFUMOFU CRAFT • WEBXR SANDBOX</span>
+    <button type="button" id="btn-lang-title" class="lang-pill" aria-label="Switch Language">🌐 日本語 / EN</button>
   </div>
-  <p class="lead">
-    ふわふわした素材で建築し、空に浮かぶ4つの島を探索し、オリジナルの住民たちと暮らす箱庭ゲームです。
+  <div class="brand">
+    <h1><span id="t-brand-main">もふもふクラフト</span><span class="vr-badge">VR</span></h1>
+    <p class="tagline" id="t-tagline">雲の島をつくる、やさしいサンドボックス。</p>
+  </div>
+  <p class="lead" id="t-lead">
+    ふわふわした素材で建築し、空に浮かぶ7つの島を探索し、9人のオリジナル住民と暮らす箱庭ゲームです。
     強い敵も時間制限もありません。自分のペースでのんびり空島を育てましょう。
   </p>
 
   <div class="start-actions">
     <button type="button" id="btn-vr" class="btn-hero vr" disabled>
-      <b>🥽 VR で始める</b>
+      <b id="t-btn-vr">🥽 VR で始める</b>
       <small id="btn-vr-sub">VRヘッドセットを確認中…</small>
     </button>
     <button type="button" id="btn-pc" class="btn-hero pc">
-      <b>☁️ 空島へあそびに行く（PC・スマホ）</b>
-      <small>すぐ遊べます・データは自動保存</small>
+      <b id="t-btn-pc">☁️ 空島へあそびに行く（PC・スマホ）</b>
+      <small id="t-btn-pc-sub">すぐ遊べます・データは自動保存</small>
     </button>
   </div>
 
   <div class="pillars">
-    <div class="pillar"><b>🧱 つくる</b>まるい綿ブロック・屋根・橋・家具を配置＆色かえ</div>
-    <div class="pillar"><b>🏝️ みつける</b>はじまりの村・花の草原・水晶の洞窟・星の空島</div>
-    <div class="pillar"><b>🌱 くらす</b>畑づくり・ジョウロ・クラフト・住民4人との交流</div>
-    <div class="pillar"><b>🥽 やさしいVR</b>テレポート標準・段階回転・座位モード・左手首メニュー</div>
+    <div class="pillar"><b id="t-p1-t">🧱 つくる</b><span id="t-p1-d">もふもふ綿ブロック・屋根・橋・家具を配置＆色かえ</span></div>
+    <div class="pillar"><b id="t-p2-t">🏝️ みつける</b><span id="t-p2-d">村・草原・水晶洞窟・星島・風車の丘・虹の滝・雲のお城の7島</span></div>
+    <div class="pillar"><b id="t-p3-t">🌱 くらす</b><span id="t-p3-d">畑づくり・ジョウロ・クラフト・9人の住民＆動物と交流</span></div>
+    <div class="pillar"><b id="t-p4-t">🥽 やさしいVR</b><span id="t-p4-d">テレポート標準・段階回転・座位モード・左手首3Dメニュー</span></div>
   </div>
 
   <div class="howto-box">
-    <h2>あそびかた</h2>
-    <div><b>PC:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 ／ <kbd>Space</kbd> ジャンプ ／ <b>左クリック</b> 置く・採集・話す ／ <b>右長押し</b> 取り外す ／ <kbd>R</kbd> 90°回転 ／ <kbd>L</kbd> 連続配置 ／ <kbd>C</kbd> 色かえ ／ <kbd>Z</kbd> やり直す ／ <kbd>E</kbd> メニュー ／ <kbd>T</kbd> 昼・夕・夜</div>
-    <div style="margin-top:4px"><b>VR (Quest):</b> 右トリガー 配置・採集・話す ／ 右グリップ長押し 取り外し ／ 左スティック テレポート移動 ／ 右スティック 段階回転 ／ 左X 手首メニュー ／ 右B 90°回転</div>
+    <h2 id="t-howto-title">あそびかた</h2>
+    <div id="t-howto-pc"><b>PC:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 ／ <kbd>Space</kbd> ジャンプ ／ <b>左クリック</b> 置く・採集・話す ／ <b>右長押し</b> 取り外す ／ <kbd>R</kbd> 90°回転 ／ <kbd>L</kbd> 連続配置 ／ <kbd>C</kbd> 色かえ ／ <kbd>Z</kbd> やり直す ／ <kbd>E</kbd> メニュー ／ <kbd>T</kbd> 昼・夕・夜</div>
+    <div id="t-howto-vr" style="margin-top:4px"><b>VR (Quest):</b> 右トリガー 配置・採集・話す ／ 右グリップ長押し 取り外し ／ 左スティック テレポート移動 ／ 右スティック 段階回転 ／ 左X 手首メニュー ／ 右B 90°回転</div>
   </div>
 
   <div class="title-foot">
     <span id="offline-status">Three.js / WebXR・オフライン対応</span>
-    <span><a href="docs/DESIGN.md">設計ドキュメント</a> ・ <a href="../">lab にもどる</a></span>
+    <span><a id="t-design-link" href="docs/DESIGN.md">設計ドキュメント</a> ・ <a id="t-back-lab" href="../">lab にもどる</a></span>
   </div>
 </section>
 
@@ -74,7 +77,10 @@
   </div>
 
   <div class="hud-top-right">
-    <button type="button" id="btn-open-wrist">☁️ メニュー・クラフト (E)</button>
+    <div class="hud-btn-row">
+      <button type="button" id="btn-lang-hud" class="lang-pill" aria-label="Switch Language">🌐 JP/EN</button>
+      <button type="button" id="btn-open-wrist">☁️ メニュー・クラフト (E)</button>
+    </div>
     <div id="mode-chips"></div>
   </div>
 
@@ -84,10 +90,13 @@
   </svg>
   <div id="context-hint" class="hidden"></div>
 
-  <div id="hotbar" role="toolbar" aria-label="クイックスロット"></div>
+  <div class="hud-bottom-dock">
+    <div id="hearts-bar" class="hearts-bar" aria-label="なかよしハート"></div>
+    <div id="hotbar" role="toolbar" aria-label="クイックスロット"></div>
+  </div>
 </div>
 
-<!-- Touch Controls (shown on touch devices) -->
+<!-- Touch Controls -->
 <div id="touch-controls" class="hidden">
   <div id="touch-stick"><i></i></div>
   <div class="touch-btns">

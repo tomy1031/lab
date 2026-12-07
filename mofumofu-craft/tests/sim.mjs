@@ -7,7 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ISLANDS, ITEMS, RECIPES, QUESTS, REMOVE_HOLD_SEC } from '../js/core/constants.js';
+import { ISLANDS, ITEMS, RECIPES, QUESTS, RESIDENTS_DATA, REMOVE_HOLD_SEC } from '../js/core/constants.js';
+import { STRINGS, t, L } from '../js/core/i18n.js';
 import { GameState } from '../js/core/state.js';
 import { VoxelWorld } from '../js/world/voxel.js';
 import { generateSkyWorld } from '../js/world/islands.js';
@@ -25,19 +26,43 @@ function test(name, fn) {
 
 console.log('Running もふもふクラフトVR simulation tests...');
 
-test('4 floating islands, resources & landmarks generate cleanly', () => {
+test('7 floating islands, 9 residents, resources & landmarks generate cleanly', () => {
   const world = new VoxelWorld();
   const { resources, landmarks } = generateSkyWorld(world);
-  assert.ok(world.blocks.size > 900, `Expected >900 voxel blocks, got ${world.blocks.size}`);
-  assert.ok(resources.length >= 20, `Expected >=20 gatherable resources, got ${resources.length}`);
+  assert.equal(ISLANDS.length, 7, 'Expected 7 floating sky islands');
+  assert.equal(RESIDENTS_DATA.length, 9, 'Expected 9 original plush residents');
+  assert.ok(world.blocks.size > 1800, `Expected >1800 voxel blocks across 7 islands, got ${world.blocks.size}`);
+  assert.ok(resources.length >= 30, `Expected >=30 gatherable resources, got ${resources.length}`);
   assert.ok(landmarks.some((l) => l.kind === 'windmill'), 'Village windmill landmark present');
+  assert.ok(landmarks.some((l) => l.kind === 'grand_windmill'), 'Windmill Hill grand windmill present');
+  assert.ok(landmarks.some((l) => l.kind === 'pavilion'), 'Rainbow Falls pavilion present');
+  assert.ok(landmarks.some((l) => l.kind === 'grand_castle'), 'Cloud Castle landmark present');
   assert.ok(landmarks.some((l) => l.kind === 'cloud_star_tree'), 'Star Sky Island cloud-star tree present');
-  // Verify each of the 4 islands has walkable terrain at its spawn point
   for (const isl of ISLANDS) {
     const surf = world.findSurfaceY(isl.spawn.x + 0.5, isl.spawn.z + 0.5, isl.spawn.y + 4);
     assert.ok(surf !== null, `Island ${isl.id} spawn should have walkable floor`);
   }
   assert.equal(world.exportDeltas().length, 0, 'Fresh world has 0 deltas relative to base');
+});
+
+test('JA / EN bilingual i18n covers every key, item, island, resident, and quest', () => {
+  for (const k of Object.keys(STRINGS.ja)) {
+    assert.ok(STRINGS.en[k], `Missing EN translation for key "${k}"`);
+  }
+  assert.equal(t('en', 'tabCraft'), '🔨 Craft');
+  assert.equal(t('ja', 'tabCraft'), '🔨 クラフト');
+  for (const it of Object.values(ITEMS)) {
+    assert.ok(L(it, 'name', 'en').length > 0, `Item ${it.id} missing nameEn`);
+  }
+  for (const isl of ISLANDS) {
+    assert.ok(L(isl, 'name', 'en').length > 0, `Island ${isl.id} missing nameEn`);
+  }
+  for (const r of RESIDENTS_DATA) {
+    assert.ok(r.nameEn && r.roleEn && r.greetingsEn?.length >= 2, `Resident ${r.id} missing EN text`);
+  }
+  for (const q of QUESTS) {
+    assert.ok(q.titleEn && q.descEn && q.rewardTextEn, `Quest ${q.id} missing EN text`);
+  }
 });
 
 test('3D DDA voxel raycast hits exact block face and adjacent placement cell', () => {
@@ -168,6 +193,8 @@ test('All 7 guided quests and delta world save/load round-trip cleanly', () => {
   state.recordIslandVisited('meadow');
   state.recordCrystalMined(3);
   state.recordIslandVisited('star');
+  state.recordIslandVisited('windmill');
+  state.recordIslandVisited('castle');
 
   const snap = state.serialize(world, farming);
   assert.equal(snap.deltas.length, 2, 'Only 2 modified voxels stored in compact delta');
@@ -185,7 +212,9 @@ test('All 7 guided quests and delta world save/load round-trip cleanly', () => {
   assert.equal(state2.quests.q4_meadow.done, true);
   assert.equal(state2.quests.q6_crystal.done, true);
   assert.equal(state2.quests.q7_star.done, true);
-  assert.equal(QUESTS.length, 7);
+  assert.equal(state2.quests.q8_hills.done, true);
+  assert.equal(state2.quests.q9_castle.done, true);
+  assert.equal(QUESTS.length, 9);
 });
 
 test('tools/bundle.mjs builds complete offline PWA dist with valid sw.js', () => {

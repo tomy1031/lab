@@ -382,15 +382,18 @@ export class SkyEnvironment {
     halo.rotation.z = -0.22;
     castle.add(halo);
 
-    // Mini distant waterfall spilling off castle island
+    // Mini distant waterfall spilling off castle island + soft cloud base wrap
     const wf = new THREE.Mesh(
       new THREE.BoxGeometry(2.2, 16, 0.5),
       new THREE.MeshBasicMaterial({ color: '#9BE5FF', transparent: true, opacity: 0.7 }),
     );
     wf.position.set(1.5, -8, 10.5);
     castle.add(wf);
+    const baseCloud = this._makeCloudCluster(5.8, 0xffffff);
+    baseCloud.position.set(0, -6.5, 0);
+    castle.add(baseCloud);
 
-    castle.position.set(-46, 15, -66);
+    castle.position.set(58, 18, -78);
     this.scene.add(castle);
 
     // 2. Distant Sakura Blossom Islet (East-South horizon)

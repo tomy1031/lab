@@ -6,7 +6,7 @@ import { ITEMS } from '../core/constants.js';
 import { createBlockTextures, createRoundedBoxGeometry, applyPlushFresnel } from './textures.js';
 import { parseKey } from './voxel.js';
 
-const MAX_INSTANCES_PER_TYPE = 1800;
+const MAX_INSTANCES_PER_TYPE = 3200;
 
 function createFivePointStarGeometry(outerR = 0.34, innerR = 0.15, depth = 0.12) {
   const shape = new THREE.Shape();
@@ -84,14 +84,12 @@ export class WorldRenderer {
     c.width = 128; c.height = 128;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 128, 128);
-    // Soft green grass blades at bottom
     ctx.strokeStyle = '#7ED25A';
     ctx.lineWidth = 6;
     ctx.lineCap = 'round';
     for (const [bx, tx, ty] of [[64, 42, 74], [64, 86, 78], [64, 64, 58]]) {
       ctx.beginPath(); ctx.moveTo(bx, 122); ctx.quadraticCurveTo(bx, 92, tx, ty); ctx.stroke();
     }
-    // Cute 5-petal pastel daisy blossom at top
     const drawFlower = (cx, cy, r, petalCol) => {
       ctx.fillStyle = petalCol;
       for (let p = 0; p < 5; p++) {
@@ -112,7 +110,6 @@ export class WorldRenderer {
   }
 
   _buildAmbientLights() {
-    // 3 strategic warm/crystal PointLights so dusk & starlight night radiate storybook warmth
     const plazaGlow = new THREE.PointLight('#FFD782', 2.4, 18, 1.5);
     plazaGlow.position.set(2.5, 3.6, -0.5);
     const cottageGlow = new THREE.PointLight('#FFCE70', 2.2, 16, 1.5);
@@ -133,25 +130,43 @@ export class WorldRenderer {
       if (item.id === 'grass') {
         const sideMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
           map: this.textures.grass,
-          bumpMap: this.textures.plushBump,
-          bumpScale: 0.038,
-          roughness: 0.88,
-        }), '#FFF5EB', 2.6, 0.24);
+          normalMap: this.textures.plushNormal,
+          normalScale: new THREE.Vector2(0.55, 0.55),
+          roughness: 0.9,
+        }), '#FFF4EA', 2.1, 0.28);
         const topMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
           map: this.textures.grassTop,
-          bumpMap: this.textures.plushBump,
-          bumpScale: 0.035,
-          roughness: 0.85,
-        }), '#E8FFD2', 2.4, 0.26);
+          normalMap: this.textures.grassNormal,
+          normalScale: new THREE.Vector2(0.62, 0.62),
+          roughness: 0.88,
+        }), '#EAFFD6', 2.0, 0.28);
         const bottomMat = new THREE.MeshStandardMaterial({ color: '#E8C4A0', roughness: 0.92 });
+        mat = [sideMat, sideMat, topMat, bottomMat, sideMat, sideMat];
+      } else if (item.id === 'pink_plush') {
+        const sideMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
+          map: this.textures.plush_two_tone,
+          normalMap: this.textures.plushNormal,
+          normalScale: new THREE.Vector2(0.58, 0.58),
+          roughness: 0.92,
+        }), '#FFF4FA', 2.0, 0.34);
+        const topMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
+          map: this.textures.plush_pink_top,
+          normalMap: this.textures.plushNormal,
+          normalScale: new THREE.Vector2(0.62, 0.62),
+          roughness: 0.92,
+        }), '#FFF6FA', 2.0, 0.36);
+        const bottomMat = new THREE.MeshStandardMaterial({
+          map: this.textures.plush_cream_bottom,
+          roughness: 0.92,
+        });
         mat = [sideMat, sideMat, topMat, bottomMat, sideMat, sideMat];
       } else if (item.id === 'crystal_block') {
         mat = new THREE.MeshStandardMaterial({
           map: tex,
           color: 0xffffff,
           emissive: new THREE.Color(item.emissive || '#38B8E8'),
-          emissiveIntensity: 0.55,
-          roughness: 0.16,
+          emissiveIntensity: 0.58,
+          roughness: 0.14,
           metalness: 0.12,
           transparent: true,
           opacity: 0.88,
@@ -161,20 +176,22 @@ export class WorldRenderer {
           map: tex,
           color: 0xffffff,
           emissive: new THREE.Color(item.emissive || '#FFD65A'),
-          emissiveIntensity: 0.68,
-          roughness: 0.3,
+          emissiveIntensity: 0.72,
+          roughness: 0.28,
         });
       } else {
+        const isWood = item.texture === 'wood';
+        const isStone = item.texture === 'stone';
         const m = new THREE.MeshStandardMaterial({
           map: tex,
-          bumpMap: this.textures.plushBump,
-          bumpScale: item.texture === 'wood' ? 0.02 : 0.042,
+          normalMap: isWood ? this.textures.woodNormal : isStone ? this.textures.stoneNormal : this.textures.plushNormal,
+          normalScale: isWood ? new THREE.Vector2(0.50, 0.50) : isStone ? new THREE.Vector2(0.45, 0.45) : new THREE.Vector2(0.55, 0.55),
           color: 0xffffff,
-          roughness: 0.88,
+          roughness: isWood ? 0.8 : 0.92,
         });
-        mat = item.texture === 'wood' || item.texture === 'stone'
+        mat = isWood
           ? m
-          : applyPlushFresnel(m, '#FFF6FB', 2.5, 0.3);
+          : applyPlushFresnel(m, '#FFF6FB', 2.05, isStone ? 0.20 : 0.34);
       }
 
       const im = new THREE.InstancedMesh(this.roundedBoxGeo, mat, MAX_INSTANCES_PER_TYPE);
@@ -427,20 +444,42 @@ export class WorldRenderer {
     baseTrim.position.y = 0.17;
     g.add(body, baseTrim);
 
-    // Thick Pitched Pillowy Roof + cloud ridge puffs + cute scalloped eave cushions
+    // Thick Pitched Pillowy Roof + scalloped puffy shingle cushions (matching image_4.png!) + cloud ridge puffs
     const roofL = new THREE.Mesh(this.propBoxGeo, roofMat);
-    roofL.scale.set(2.55, 0.5, 3.68);
-    roofL.position.set(-0.92, 2.9, 0);
+    roofL.scale.set(2.55, 0.44, 3.66);
+    roofL.position.set(-0.92, 2.86, 0);
     roofL.rotation.z = 0.62;
     const roofR = new THREE.Mesh(this.propBoxGeo, roofMat);
-    roofR.scale.set(2.55, 0.5, 3.68);
-    roofR.position.set(0.92, 2.9, 0);
+    roofR.scale.set(2.55, 0.44, 3.66);
+    roofR.position.set(0.92, 2.86, 0);
     roofR.rotation.z = -0.62;
     g.add(roofL, roofR);
 
+    // Overlapping plump pillowy roof shingles along both slopes!
+    const tileMatAlt = applyPlushFresnel(new THREE.MeshStandardMaterial({
+      color: new THREE.Color(lm.roofColor || '#FFB8D2').lerp(new THREE.Color('#FFFFFF'), 0.25),
+      map: this.textures.plush,
+      normalMap: this.textures.plushNormal,
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      roughness: 0.85,
+    }), '#FFFFFF', 2.0, 0.36);
+    for (let side of [-1, 1]) {
+      for (let row = 0; row < 3; row++) {
+        const dist = 0.48 + row * 0.68;
+        const yOff = 3.45 - row * 0.48;
+        for (let col = -2; col <= 2; col++) {
+          const tile = new THREE.Mesh(this.propBoxGeo, (row + col) % 2 === 0 ? roofMat : tileMatAlt);
+          tile.scale.set(0.76, 0.34, 0.78);
+          tile.position.set(side * dist, yOff, col * 0.72);
+          tile.rotation.z = -side * 0.62;
+          g.add(tile);
+        }
+      }
+    }
+
     for (let i = -3; i <= 3; i++) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), cloudTrimMat);
-      puff.position.set(0, 3.74, i * 0.5);
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), cloudTrimMat);
+      puff.position.set(0, 3.78, i * 0.5);
       g.add(puff);
     }
 
@@ -690,6 +729,162 @@ export class WorldRenderer {
           this.hangingStars.push({ group: sg, phase: i * 0.78 });
         }
         g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        this.landmarkGroup.add(g);
+      } else if (lm.kind === 'grand_windmill') {
+        // Tall breezy pastel Windmill for Windmill Hill!
+        const g = new THREE.Group();
+        g.position.set(lm.x, lm.y, lm.z);
+        const tower = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.45, 2.25, 6.8, 14),
+          applyPlushFresnel(new THREE.MeshStandardMaterial({
+            color: '#FFF8F0',
+            map: this.textures.plush,
+            normalMap: this.textures.plushNormal,
+            normalScale: new THREE.Vector2(0.38, 0.38),
+            roughness: 0.88,
+          }), '#FFFFFF', 2.2, 0.3),
+        );
+        tower.position.y = 3.4;
+        const cap = new THREE.Mesh(
+          new THREE.ConeGeometry(1.9, 2.2, 14),
+          applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#9BD6FF', map: this.textures.plush, roughness: 0.8 }), '#FFFFFF', 2.2, 0.34),
+        );
+        cap.position.y = 7.9;
+        const rotor = new THREE.Group();
+        rotor.position.set(0, 5.9, 1.65);
+        const sailMat = new THREE.MeshStandardMaterial({ color: '#FFF6DE', roughness: 0.72 });
+        const armMat = new THREE.MeshStandardMaterial({ color: '#C99362', roughness: 0.8 });
+        for (let i = 0; i < 4; i++) {
+          const arm = new THREE.Group();
+          arm.rotation.z = (i * Math.PI) / 2;
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.8, 0.14), armMat); beam.position.y = 1.9;
+          const sail = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.8, 0.08), sailMat); sail.position.set(0.45, 2.2, 0.02);
+          arm.add(beam, sail);
+          rotor.add(arm);
+        }
+        g.add(tower, cap, rotor);
+        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        this.landmarkGroup.add(g);
+        this.windmillBlades.push(rotor);
+      } else if (lm.kind === 'pavilion') {
+        // Cozy Rainbow Falls Lakeside Pavilion with fluffy cloud-puff dome!
+        const g = new THREE.Group();
+        g.position.set(lm.x, lm.y, lm.z);
+        const woodMat = new THREE.MeshStandardMaterial({ color: '#E3B482', map: this.textures.wood, roughness: 0.8 });
+        const floor = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.4, 0.28, 12), woodMat); floor.position.y = 0.14;
+        g.add(floor);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.7, 8), woodMat);
+          col.position.set(Math.cos(a) * 1.9, 1.5, Math.sin(a) * 1.9);
+          g.add(col);
+        }
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(2.35, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+          applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#FFBBD5', map: this.textures.plush, roughness: 0.82 }), '#FFFFFF', 2.1, 0.35),
+        );
+        dome.position.y = 2.75;
+        const finial = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.72 }));
+        finial.position.y = 5.15;
+        g.add(dome, finial);
+        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        this.landmarkGroup.add(g);
+      } else if (lm.kind === 'grand_castle') {
+        // Walkable Pastel Cloud Castle (inspired by 01_世界全景.jpg & 02_浮遊島の村.jpg!)
+        const g = new THREE.Group();
+        g.position.set(lm.x, lm.y, lm.z);
+        const wallMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
+          color: '#FFF9F4',
+          map: this.textures.plush,
+          normalMap: this.textures.plushNormal,
+          normalScale: new THREE.Vector2(0.32, 0.32),
+          roughness: 0.88,
+        }), '#FFF4FA', 2.2, 0.28);
+        const trimMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
+          color: '#FFFFFF', map: this.textures.cloud, roughness: 0.86,
+        }), '#FFFFFF', 2.0, 0.3);
+        const woodDoorMat = new THREE.MeshStandardMaterial({ color: '#D69E6C', map: this.textures.wood, roughness: 0.8 });
+        const roofMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
+          color: '#82C8FA', map: this.textures.plush, normalMap: this.textures.plushNormal, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.82,
+        }), '#EAF8FF', 2.0, 0.34);
+        const pinkRoofMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
+          color: '#FFBBD6', map: this.textures.plush, normalMap: this.textures.plushNormal, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.82,
+        }), '#FFF4FA', 2.0, 0.34);
+        const glowMat = new THREE.MeshStandardMaterial({ color: '#FFF6C8', emissive: '#FFCC58', emissiveIntensity: 1.25 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: '#FFE580', emissive: '#FFD048', emissiveIntensity: 0.72 });
+
+        // Main plush keep + fluffy cloud-puff parapet
+        const keep = new THREE.Mesh(this.propBoxGeo, wallMat);
+        keep.scale.set(6.4, 4.4, 4.4); keep.position.y = 2.2;
+        g.add(keep);
+
+        for (let bx = -2.7; bx <= 2.7; bx += 0.9) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), trimMat);
+          puff.position.set(bx, 4.42, 2.05);
+          g.add(puff);
+        }
+
+        // Storybook Arched Castle Gate + Warm Transom Window + Porch Lanterns
+        const archFrame = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.18, 8, 20, Math.PI), trimMat);
+        archFrame.position.set(0, 1.55, 2.22);
+        const archBack = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.22, 16, 1, false, 0, Math.PI), glowMat);
+        archBack.rotation.z = Math.PI / 2; archBack.rotation.y = Math.PI / 2;
+        archBack.position.set(0, 1.55, 2.18);
+        const doorRect = new THREE.Mesh(new THREE.BoxGeometry(1.72, 1.6, 0.24), woodDoorMat);
+        doorRect.position.set(0, 0.8, 2.18);
+        const doorSeam = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.56, 0.28), goldMat);
+        doorSeam.position.set(0, 0.8, 2.2);
+        const roseWin = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.18, 16), glowMat);
+        roseWin.rotation.x = Math.PI / 2; roseWin.position.set(0, 3.35, 2.2);
+        const roseRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.08, 8, 18), goldMat);
+        roseRing.position.set(0, 3.35, 2.24);
+        g.add(archFrame, archBack, doorRect, doorSeam, roseWin, roseRing);
+
+        for (const lx of [-1.25, 1.25]) {
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), glowMat);
+          lamp.position.set(lx, 1.72, 2.38);
+          const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: this.warmGlowTex, color: '#FFE080', transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false,
+          }));
+          halo.scale.set(1.1, 1.1, 1);
+          halo.position.set(lx, 1.72, 2.42);
+          g.add(lamp, halo);
+        }
+
+        // 5 Fairy Spires with plush collar trims & glowing castle windows!
+        const spires = [
+          [0, 5.2, -0.4, 1.45, 5.8, roofMat],
+          [-3.1, 3.6, 1.4, 1.05, 4.6, pinkRoofMat],
+          [3.1, 3.6, 1.4, 1.05, 4.6, pinkRoofMat],
+          [-3.2, 4.2, -1.8, 1.1, 5.2, roofMat],
+          [3.2, 4.2, -1.8, 1.1, 5.2, roofMat],
+        ];
+        for (const [tx, ty, tz, r, h, rm] of spires) {
+          const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.06, h, 14), wallMat);
+          t.position.set(tx, ty, tz);
+          const collar = new THREE.Mesh(new THREE.TorusGeometry(r * 1.05, 0.16, 8, 18), trimMat);
+          collar.rotation.x = Math.PI / 2;
+          collar.position.set(tx, ty + h * 0.5 - 0.08, tz);
+          const rf = new THREE.Mesh(new THREE.ConeGeometry(r * 1.38, r * 2.1, 14), rm);
+          rf.position.set(tx, ty + h * 0.5 + r * 0.95, tz);
+          const fin = new THREE.Mesh(new THREE.OctahedronGeometry(r * 0.26, 0), goldMat);
+          fin.position.set(tx, ty + h * 0.5 + r * 2.1, tz);
+          const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.18, 10), glowMat);
+          tw.rotation.x = Math.PI / 2;
+          tw.position.set(tx, ty + h * 0.12, tz + r * 0.98);
+          g.add(t, collar, rf, fin, tw);
+        }
+
+        // Glowing celestial cyan halo ring behind the Cloud Castle!
+        const halo = new THREE.Mesh(
+          new THREE.TorusGeometry(6.8, 0.22, 8, 44, Math.PI * 1.12),
+          new THREE.MeshBasicMaterial({ color: '#94F2FF', transparent: true, opacity: 0.8 }),
+        );
+        halo.position.set(0, 5.0, -2.8);
+        halo.rotation.z = -0.2;
+        g.add(halo);
+
+        g.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
         this.landmarkGroup.add(g);
       }
     }
