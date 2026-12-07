@@ -1,6 +1,6 @@
 // js/ui/hud.js — Complete Bilingual (JA / EN) Pastel Glassmorphic HUD, Hotbar with Friendship Hearts,
-// 4-Tab Wrist Menu Overlay, Quest Tracker, Toast notifications & Island Export/Import + Photo Snapshot.
-import { ITEMS, RECIPES, DYE_COLORS, ISLANDS, QUESTS } from '../core/constants.js';
+// Illustrated Title Modals, 4-Tab Wrist Menu Overlay, Quest Tracker, Toast notifications & World Export.
+import { ITEMS, RECIPES, DYE_COLORS, ISLANDS, QUESTS, RESIDENTS_DATA } from '../core/constants.js';
 import { t, L } from '../core/i18n.js';
 import { canCraft, craftRecipe } from '../systems/crafting.js';
 import { renderItemIconSvg } from './icons.js';
@@ -13,6 +13,7 @@ export class HudUI {
 
     this.menuOpen = false;
     this.activeTab = 'build';
+    this.titleModalKind = null; // null | 'howto' | 'settings' | 'info'
     this.currentIslandId = 'village';
     this._toastTimer = null;
 
@@ -37,6 +38,13 @@ export class HudUI {
       btnLangTitle: document.getElementById('btn-lang-title'),
       btnLangHud: document.getElementById('btn-lang-hud'),
       importInput: document.getElementById('island-import-input'),
+      titleModal: document.getElementById('title-modal'),
+      titleModalHeading: document.getElementById('title-modal-heading'),
+      titleModalBody: document.getElementById('title-modal-body'),
+      btnCloseTitleModal: document.getElementById('btn-close-title-modal'),
+      btnTitleHowto: document.getElementById('btn-title-howto'),
+      btnTitleSettings: document.getElementById('btn-title-settings'),
+      btnTitleInfo: document.getElementById('btn-title-info'),
     };
 
     this._bindEvents();
@@ -69,6 +77,17 @@ export class HudUI {
     this.el.btnLangTitle?.addEventListener('click', () => this._toggleLanguage());
     this.el.btnLangHud?.addEventListener('click', () => this._toggleLanguage());
 
+    this.el.btnTitleHowto?.addEventListener('click', () => this.openTitleModal('howto'));
+    this.el.btnTitleSettings?.addEventListener('click', () => this.openTitleModal('settings'));
+    this.el.btnTitleInfo?.addEventListener('click', () => this.openTitleModal('info'));
+    this.el.btnCloseTitleModal?.addEventListener('click', () => this.closeTitleModal());
+    this.el.titleModal?.addEventListener('click', (e) => {
+      if (e.target === this.el.titleModal) this.closeTitleModal();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && this.titleModalKind) this.closeTitleModal();
+    });
+
     this.el.importInput?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -82,6 +101,18 @@ export class HudUI {
       }
       e.target.value = '';
     });
+  }
+
+  openTitleModal(kind) {
+    this.titleModalKind = kind;
+    this.el.titleModal?.classList.remove('hidden');
+    this.audio?.playUiClick();
+    this.renderTitleModal();
+  }
+
+  closeTitleModal() {
+    this.titleModalKind = null;
+    this.el.titleModal?.classList.add('hidden');
   }
 
   setMenuOpen(open) {
@@ -147,32 +178,17 @@ export class HudUI {
       if (el) el.innerHTML = t(lang, key);
     };
 
-    setText('t-brand-pill', 'brandPill');
-    setText('t-brand-main', 'brandMain');
-    setText('t-tagline', 'tagline');
-    setText('t-lead', 'lead');
     setText('t-btn-vr', 'btnVr');
-    setText('t-btn-pc', 'btnPc');
-    setText('t-btn-pc-sub', 'btnPcSub');
-    setText('t-p1-t', 'pillar1Title');
-    setText('t-p1-d', 'pillar1Desc');
-    setText('t-p2-t', 'pillar2Title');
-    setText('t-p2-d', 'pillar2Desc');
-    setText('t-p3-t', 'pillar3Title');
-    setText('t-p3-d', 'pillar3Desc');
-    setText('t-p4-t', 'pillar4Title');
-    setText('t-p4-d', 'pillar4Desc');
-    setText('t-howto-title', 'howtoTitle');
-    setHtml('t-howto-pc', 'howtoPc');
-    setHtml('t-howto-vr', 'howtoVr');
-    setText('t-design-link', 'designLink');
     setText('t-bgm-credit', 'bgmCredit');
-    setText('t-back-lab', 'backToLab');
     setText('btn-open-wrist', 'btnMenu');
     setText('btn-close-wrist', 'btnClose');
+    setText('btn-close-title-modal', 'btnClose');
     setText('t-place', 'touchPlace');
     setText('t-remove', 'touchRemove');
     setText('t-jump', 'touchJump');
+
+    const backPill = document.getElementById('t-back-lab-pill');
+    if (backPill) backPill.textContent = lang === 'ja' ? '← lab にもどる' : '← Back to lab';
 
     if (this.el.btnLangTitle) this.el.btnLangTitle.textContent = lang === 'ja' ? '🌐 English' : '🌐 日本語';
     if (this.el.btnLangHud) this.el.btnLangHud.textContent = lang === 'ja' ? '🌐 EN' : '🌐 日本語';
@@ -198,6 +214,138 @@ export class HudUI {
     this.renderQuest();
     this.renderModeChips();
     if (this.menuOpen) this.renderMenuBody();
+    if (this.titleModalKind) this.renderTitleModal();
+  }
+
+  renderTitleModal() {
+    const body = this.el.titleModalBody;
+    const head = this.el.titleModalHeading;
+    if (!body || !head || !this.titleModalKind) return;
+    const lang = this.lang;
+
+    if (this.titleModalKind === 'howto') {
+      head.textContent = t(lang, 'modalHowto');
+      body.innerHTML = `
+        <div class="pillars">
+          <div class="pillar"><b>${t(lang, 'pillar1Title')}</b><span>${t(lang, 'pillar1Desc')}</span></div>
+          <div class="pillar"><b>${t(lang, 'pillar2Title')}</b><span>${t(lang, 'pillar2Desc')}</span></div>
+          <div class="pillar"><b>${t(lang, 'pillar3Title')}</b><span>${t(lang, 'pillar3Desc')}</span></div>
+          <div class="pillar"><b>${t(lang, 'pillar4Title')}</b><span>${t(lang, 'pillar4Desc')}</span></div>
+        </div>
+        <div class="howto-box">
+          <h3>${t(lang, 'howtoTitle')}</h3>
+          <div>${t(lang, 'howtoPc')}</div>
+          <div style="margin-top:6px">${t(lang, 'howtoVr')}</div>
+        </div>
+      `;
+    } else if (this.titleModalKind === 'settings') {
+      const s = this.state.settings;
+      head.textContent = t(lang, 'modalSettings');
+      body.innerHTML = `
+        <div class="settings-grid">
+          <label>${t(lang, 'setLang')}
+            <select id="tset-lang">
+              <option value="ja" ${lang === 'ja' ? 'selected' : ''}>日本語 (Japanese)</option>
+              <option value="en" ${lang === 'en' ? 'selected' : ''}>English (英語)</option>
+            </select>
+          </label>
+          <label>${t(lang, 'setBgmTrack')}
+            <select id="tset-bgm-track">
+              <option value="auto" ${(s.bgmTrack || 'auto') === 'auto' ? 'selected' : ''}>${t(lang, 'bgmAuto')}</option>
+              <option value="pokapoka" ${s.bgmTrack === 'pokapoka' ? 'selected' : ''}>${t(lang, 'bgmPokapoka')}</option>
+              <option value="sweetcandy" ${s.bgmTrack === 'sweetcandy' ? 'selected' : ''}>${t(lang, 'bgmSweetcandy')}</option>
+              <option value="nightglow" ${s.bgmTrack === 'nightglow' ? 'selected' : ''}>${t(lang, 'bgmNightglow')}</option>
+            </select>
+          </label>
+          <label>${t(lang, 'setVol')}
+            <input id="tset-vol" type="range" min="0" max="1" step="0.05" value="${s.volume}">
+          </label>
+          <label>${t(lang, 'setTime')}
+            <select id="tset-time">
+              <option value="day" ${s.timeOfDay === 'day' ? 'selected' : ''}>${t(lang, 'timeDayFull')}</option>
+              <option value="sunset" ${s.timeOfDay === 'sunset' ? 'selected' : ''}>${t(lang, 'timeSunsetFull')}</option>
+              <option value="night" ${s.timeOfDay === 'night' ? 'selected' : ''}>${t(lang, 'timeNightFull')}</option>
+            </select>
+          </label>
+          <label>${t(lang, 'setLoco')}
+            <select id="tset-loco">
+              <option value="teleport" ${s.locomotion === 'teleport' ? 'selected' : ''}>${t(lang, 'locoTeleport')}</option>
+              <option value="smooth" ${s.locomotion === 'smooth' ? 'selected' : ''}>${t(lang, 'locoSmooth')}</option>
+            </select>
+          </label>
+          <label>${t(lang, 'setSnap')}
+            <select id="tset-snap">
+              <option value="45" ${s.snapTurn === 45 ? 'selected' : ''}>${t(lang, 'snap45')}</option>
+              <option value="30" ${s.snapTurn === 30 ? 'selected' : ''}>${t(lang, 'snap30')}</option>
+              <option value="0" ${s.snapTurn === 0 ? 'selected' : ''}>${t(lang, 'snap0')}</option>
+            </select>
+          </label>
+          <label>${t(lang, 'setHand')}
+            <select id="tset-hand">
+              <option value="right" ${s.handedness === 'right' ? 'selected' : ''}>${t(lang, 'handRight')}</option>
+              <option value="left" ${s.handedness === 'left' ? 'selected' : ''}>${t(lang, 'handLeft')}</option>
+            </select>
+          </label>
+          <label>${t(lang, 'setText')}
+            <select id="tset-text">
+              <option value="normal" ${s.textSize === 'normal' ? 'selected' : ''}>${t(lang, 'textNormal')}</option>
+              <option value="large" ${s.textSize === 'large' ? 'selected' : ''}>${t(lang, 'textLarge')}</option>
+            </select>
+          </label>
+          <label class="tog"><input id="tset-bgm" type="checkbox" ${s.bgm ? 'checked' : ''}> ${t(lang, 'setBgm')}</label>
+          <label class="tog"><input id="tset-seated" type="checkbox" ${s.seated ? 'checked' : ''}> ${t(lang, 'setSeated')}</label>
+          <label class="tog"><input id="tset-creative" type="checkbox" ${s.creative ? 'checked' : ''}> ${t(lang, 'setCreative')}</label>
+        </div>
+      `;
+      body.querySelector('#tset-lang')?.addEventListener('change', (e) => this.state.updateSetting('lang', e.target.value));
+      body.querySelector('#tset-bgm-track')?.addEventListener('change', (e) => {
+        this.state.updateSetting('bgmTrack', e.target.value);
+        this.audio?.unlock?.();
+        this.audio?.setBgmTrack(e.target.value);
+      });
+      body.querySelector('#tset-vol')?.addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        this.state.updateSetting('volume', v);
+        this.audio?.setVolume(v);
+      });
+      body.querySelector('#tset-time')?.addEventListener('change', (e) => {
+        this.state.updateSetting('timeOfDay', e.target.value);
+        this.cb?.onSetTime?.(e.target.value);
+      });
+      body.querySelector('#tset-loco')?.addEventListener('change', (e) => this.state.updateSetting('locomotion', e.target.value));
+      body.querySelector('#tset-snap')?.addEventListener('change', (e) => this.state.updateSetting('snapTurn', Number(e.target.value)));
+      body.querySelector('#tset-hand')?.addEventListener('change', (e) => this.state.updateSetting('handedness', e.target.value));
+      body.querySelector('#tset-text')?.addEventListener('change', (e) => this.state.updateSetting('textSize', e.target.value));
+      body.querySelector('#tset-bgm')?.addEventListener('change', (e) => {
+        this.state.updateSetting('bgm', e.target.checked);
+        this.audio?.unlock?.();
+        this.audio?.setBgm(e.target.checked);
+      });
+      body.querySelector('#tset-seated')?.addEventListener('change', (e) => this.state.updateSetting('seated', e.target.checked));
+      body.querySelector('#tset-creative')?.addEventListener('change', (e) => this.state.updateSetting('creative', e.target.checked));
+    } else if (this.titleModalKind === 'info') {
+      head.textContent = t(lang, 'modalInfo');
+      body.innerHTML = `
+        <p class="info-lead">${t(lang, 'lead')}</p>
+        <h3 class="sec-h">${t(lang, 'infoIslandsTitle')}</h3>
+        <div class="info-tag-grid">
+          ${ISLANDS.map((isl) => `<span class="info-tag">☁️ ${L(isl, 'name', lang)}</span>`).join('')}
+        </div>
+        <h3 class="sec-h">${t(lang, 'infoResidentsTitle')}</h3>
+        <div class="info-tag-grid">
+          ${RESIDENTS_DATA.map((r) => `<span class="info-tag">${L(r, 'name', lang)}（${L(r, 'role', lang)}）</span>`).join('')}
+        </div>
+        <h3 class="sec-h">${t(lang, 'infoCreditsTitle')}</h3>
+        <p class="info-lead" style="margin-bottom:6px">
+          <a href="https://fai-music.com/contents" target="_blank" rel="noopener noreferrer" style="color:var(--sky-deep);font-weight:800;">${t(lang, 'bgmCredit')}</a>
+          （ぽかぽか日和 / すうぃーときゃんでぃ / NightGlow）
+        </p>
+        <div class="info-links-row">
+          <a class="info-link-btn" href="docs/DESIGN.md">📄 ${t(lang, 'designLink')}</a>
+          <a class="info-link-btn" href="../">🏠 ${t(lang, 'backToLab')}</a>
+        </div>
+      `;
+    }
   }
 
   renderHearts() {
