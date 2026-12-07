@@ -20,50 +20,64 @@
 <body>
 <div id="stage"></div>
 
-<!-- Title Sheet over Live 3D Floating Sky Islands -->
+<!-- Full-Screen Illustrated Title Screen -->
 <section id="title" aria-label="もふもふクラフトVR タイトル">
-  <div class="title-top-row">
-    <span class="brand-pill" id="t-brand-pill">MOFUMOFU CRAFT • WEBXR SANDBOX</span>
-    <button type="button" id="btn-lang-title" class="lang-pill" aria-label="Switch Language">🌐 日本語 / EN</button>
-  </div>
-  <div class="brand">
-    <h1><span id="t-brand-main">もふもふクラフト</span><span class="vr-badge">VR</span></h1>
-    <p class="tagline" id="t-tagline">雲の島をつくる、やさしいサンドボックス。</p>
-  </div>
-  <p class="lead" id="t-lead">
-    ふわふわした素材で建築し、空に浮かぶ7つの島を探索し、9人のオリジナル住民と暮らす箱庭ゲームです。
-    強い敵も時間制限もありません。自分のペースでのんびり空島を育てましょう。
-  </p>
-
-  <div class="start-actions">
-    <button type="button" id="btn-vr" class="btn-hero vr" disabled>
-      <b id="t-btn-vr">🥽 VR で始める</b>
-      <small id="btn-vr-sub">VRヘッドセットを確認中…</small>
-    </button>
-    <button type="button" id="btn-pc" class="btn-hero pc">
-      <b id="t-btn-pc">☁️ 空島へあそびに行く（PC・スマホ）</b>
-      <small id="t-btn-pc-sub">すぐ遊べます・データは自動保存</small>
-    </button>
+  <div class="title-top-bar">
+    <a id="t-back-lab-pill" class="title-chip-link" href="../">← lab</a>
+    <div class="title-top-actions">
+      <button type="button" id="btn-vr" class="title-vr-pill" disabled>
+        <span id="t-btn-vr">🥽 VR で始める</span>
+        <small id="btn-vr-sub" class="sr-only">VRヘッドセットを確認中…</small>
+      </button>
+      <button type="button" id="btn-lang-title" class="lang-pill" aria-label="Switch Language">🌐 English</button>
+    </div>
   </div>
 
-  <div class="pillars">
-    <div class="pillar"><b id="t-p1-t">🧱 つくる</b><span id="t-p1-d">もふもふ綿ブロック・屋根・橋・家具を配置＆色かえ</span></div>
-    <div class="pillar"><b id="t-p2-t">🏝️ みつける</b><span id="t-p2-d">村・草原・水晶洞窟・星島・風車の丘・虹の滝・雲のお城の7島</span></div>
-    <div class="pillar"><b id="t-p3-t">🌱 くらす</b><span id="t-p3-d">畑づくり・ジョウロ・クラフト・9人の住民＆動物と交流</span></div>
-    <div class="pillar"><b id="t-p4-t">🥽 やさしいVR</b><span id="t-p4-d">テレポート標準・段階回転・座位モード・左手首3Dメニュー</span></div>
+  <div class="title-center">
+    <h1 class="title-logo-wrap">
+      <img src="img/title/logo.png" alt="もふもふクラフト VR" class="title-logo-img" draggable="false">
+    </h1>
+
+    <div class="title-banner-wrap">
+      <img src="img/title/banner.png" alt="雲の島をつくる、やさしいサンドボックス。" class="title-banner-img" draggable="false">
+    </div>
+
+    <div class="title-primary-row">
+      <button type="button" id="btn-pc" class="img-btn start-img-btn" aria-label="はじめる">
+        <img src="img/title/btn-start.png" alt="はじめる" draggable="false">
+      </button>
+    </div>
+
+    <div class="title-sub-row">
+      <button type="button" id="btn-title-howto" class="img-btn sub-img-btn howto-img-btn" aria-label="あそびかた">
+        <img src="img/title/btn-howto.png" alt="あそびかた" draggable="false">
+      </button>
+      <button type="button" id="btn-title-settings" class="img-btn sub-img-btn sq-img-btn" aria-label="せってい">
+        <img src="img/title/btn-settings.png" alt="せってい" draggable="false">
+      </button>
+      <button type="button" id="btn-title-info" class="img-btn sub-img-btn sq-img-btn" aria-label="くわしい情報">
+        <img src="img/title/btn-info.png" alt="くわしい情報" draggable="false">
+      </button>
+    </div>
   </div>
 
-  <div class="howto-box">
-    <h2 id="t-howto-title">あそびかた</h2>
-    <div id="t-howto-pc"><b>PC:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 ／ <kbd>Space</kbd> ジャンプ ／ <b>左クリック</b> 置く・採集・話す ／ <b>右長押し</b> 取り外す ／ <kbd>R</kbd> 90°回転 ／ <kbd>L</kbd> 連続配置 ／ <kbd>C</kbd> 色かえ ／ <kbd>Z</kbd> やり直す ／ <kbd>E</kbd> メニュー ／ <kbd>T</kbd> 昼・夕・夜</div>
-    <div id="t-howto-vr" style="margin-top:4px"><b>VR (Quest):</b> 右トリガー 配置・採集・話す ／ 右グリップ長押し 取り外し ／ 左スティック テレポート移動 ／ 右スティック 段階回転 ／ 左X 手首メニュー ／ 右B 90°回転</div>
-  </div>
-
-  <div class="title-foot">
+  <div class="title-corner-foot">
     <span id="offline-status">Three.js / WebXR・オフライン対応</span>
-    <span><a id="t-bgm-credit" href="https://fai-music.com/contents" target="_blank" rel="noopener noreferrer">🎵 BGM: ふぁいの音楽置き場</a> ・ <a id="t-design-link" href="docs/DESIGN.md">設計ドキュメント</a> ・ <a id="t-back-lab" href="../">lab にもどる</a></span>
+    <span>・</span>
+    <a id="t-bgm-credit" href="https://fai-music.com/contents" target="_blank" rel="noopener noreferrer">🎵 BGM: ふぁいの音楽置き場</a>
   </div>
 </section>
+
+<!-- Title Info / How-to / Settings Modal -->
+<div id="title-modal" class="hidden" role="dialog" aria-modal="true" aria-label="メニュー">
+  <div class="wrist-sheet title-modal-sheet">
+    <div class="wrist-head">
+      <h2 id="title-modal-heading" class="title-modal-heading">あそびかた</h2>
+      <button type="button" id="btn-close-title-modal">✕ とじる</button>
+    </div>
+    <div id="title-modal-body" class="title-modal-body"></div>
+  </div>
+</div>
 
 <!-- Playing HUD -->
 <div id="hud" class="hidden" aria-label="ゲーム画面HUD">
@@ -78,7 +92,7 @@
 
   <div class="hud-top-right">
     <div class="hud-btn-row">
-      <button type="button" id="btn-lang-hud" class="lang-pill" aria-label="Switch Language">🌐 JP/EN</button>
+      <button type="button" id="btn-lang-hud" class="lang-pill" aria-label="Switch Language">🌐 EN</button>
       <button type="button" id="btn-open-wrist">☁️ メニュー・クラフト (E)</button>
     </div>
     <div id="mode-chips"></div>

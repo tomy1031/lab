@@ -352,6 +352,7 @@ function performPrimaryAction(fromVRController = null) {
 // === 5. Landing Title Screen & WebXR Controls ===
 function enterPlayMode() {
   audio.unlock();
+  hud.closeTitleModal();
   rig.playing = true;
   titleEl.classList.add('hidden');
   hudEl.classList.remove('hidden');

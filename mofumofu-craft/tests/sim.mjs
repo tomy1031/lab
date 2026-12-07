@@ -251,6 +251,9 @@ test('tools/bundle.mjs builds complete offline PWA dist with valid sw.js', () =>
     assert.ok(swText.includes('audio/pokapoka.mp3'), 'Cute BGM pokapoka.mp3 is precached for offline play');
     assert.ok(swText.includes('audio/sweetcandy.mp3'), 'Cute BGM sweetcandy.mp3 is precached for offline play');
     assert.ok(swText.includes('audio/nightglow.mp3'), 'Cute BGM nightglow.mp3 is precached for offline play');
+    for (const asset of ['bg.jpg', 'logo.png', 'banner.png', 'btn-start.png', 'btn-howto.png', 'btn-settings.png', 'btn-info.png']) {
+      assert.ok(swText.includes(`img/title/${asset}`), `Title asset img/title/${asset} is precached`);
+    }
     const html = fs.readFileSync(path.join(tmpOut, 'index.html'), 'utf8');
     assert.ok(html.includes('window.MOFUMOFU_BUILD'), 'Build ID injected into index.html');
   } finally {
