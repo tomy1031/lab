@@ -1,15 +1,12 @@
-// js/world/islands.js — Generates the 4 cozy floating sky islands, storybook cottages, windmill,
-// market stall, bunting flags, curved bridge arches, crystal grotto, cloud-star tree & gatherable nodes.
+// js/world/islands.js — Generates all 7 playable floating sky islands:
+// 1. Starter Village, 2. Flower Meadow, 3. Crystal Cave, 4. Star Sky Island,
+// 5. Windmill Hill (NEW!), 6. Rainbow Falls Island (NEW!), 7. Cloud Castle Island (NEW!)
 
 function hash2(x, z) {
   const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
   return n - Math.floor(n);
 }
 
-/**
- * Populate a VoxelWorld with the 4 floating islands and return resource nodes + scenic landmarks.
- * Returns { resources: Array, landmarks: Array }
- */
 export function generateSkyWorld(world) {
   const resources = [];
   const landmarks = [];
@@ -17,7 +14,7 @@ export function generateSkyWorld(world) {
   const addResource = (id, kind, x, y, z, drops) => {
     resources.push({
       id,
-      kind, // 'tree' | 'cotton' | 'flower' | 'stone' | 'crystal' | 'star_crystal'
+      kind,
       x, y, z,
       hp: kind === 'tree' || kind === 'crystal' || kind === 'star_crystal' ? 3 : 2,
       maxHp: kind === 'tree' || kind === 'crystal' || kind === 'star_crystal' ? 3 : 2,
@@ -50,11 +47,10 @@ export function generateSkyWorld(world) {
   }
 
   // =========================================================================
-  // 1. はじまりの村 (Starter Village: center 0,0,0)
+  // 1. はじまりの村 / Starter Village (0, 0, 0)
   // =========================================================================
   buildIsland({ cx: 0, cy: 0, cz: 0, rx: 11, rz: 10, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 5 });
 
-  // Soft pastel stepping-stone plaza paths
   for (let z = -6; z <= 7; z++) {
     world.set(1, 0, z, z % 2 === 0 ? 'cream_plush' : 'wood_plank', 0, null, true);
     world.set(2, 0, z, z % 2 === 0 ? 'wood_plank' : 'cream_plush', 0, null, true);
@@ -64,7 +60,7 @@ export function generateSkyWorld(world) {
     world.set(x, 0, 2, 'cream_plush', 0, null, true);
   }
 
-  // Marked "My House Plot" (おうち建築エリア: x -5..0, z -6..-1) — warm flat meadow framed with flower blocks
+  // My House Plot
   world.set(-5, 0, -6, 'flower_block', 0, null, false);
   world.set(0, 0, -6, 'flower_block', 0, null, false);
   world.set(-5, 0, -1, 'flower_block', 0, null, false);
@@ -72,30 +68,22 @@ export function generateSkyWorld(world) {
   world.set(0, 1, -1, 'lantern', 0, null, false);
   world.set(-5, 1, -1, 'flowerpot', 0, null, false);
 
-  // Village Workbench & Chest near Mokku (Bear Carpenter)
   world.set(3, 1, -1, 'workbench', 0, null, false);
   world.set(4, 1, -1, 'chest', 0, null, false);
   world.set(3, 1, 0, 'lantern', 0, null, false);
 
-  // Cozy Storybook Cottage #1 (North-East: x 5..8, z -6..-3) — sculpted storybook landmark on top of wood deck!
   for (let x = 5; x <= 8; x++) {
     for (let z = -6; z <= -3; z++) {
       world.set(x, 0, z, 'wood_plank', 0, null, true);
     }
   }
   landmarks.push({ kind: 'cottage', x: 6.8, y: 1, z: -4.5, roofColor: '#9ED6FF', rotY: -0.25 });
-
-  // Cozy Storybook Bakery/Shop Cottage #2 (West-North: x -9..-6, z -3..0) with pastel striped awning!
   landmarks.push({ kind: 'cottage', x: -7.2, y: 1, z: -1.8, roofColor: '#FFB8D2', rotY: 1.25 });
-
-  // Pastel Village Market Stall with glowing crystal crate (South-West plaza, matching 07_協力プレイの村.jpg!)
   landmarks.push({ kind: 'market_stall', x: -3.2, y: 1, z: 4.5, rotY: 0.4 });
-
-  // Festive Pastel Bunting Garland over the village plaza
   landmarks.push({ kind: 'bunting', x1: -4.5, y1: 4.2, z1: 2.5, x2: 4.5, y2: 4.2, z2: 2.5 });
   landmarks.push({ kind: 'bunting', x1: 2.0, y1: 4.0, z1: -2.0, x2: 7.5, y2: 4.0, z2: 2.2 });
 
-  // Starter Farm Plot (South-East of Village near Fuwari: x 5..8, z 3..5)
+  // Starter Farm Plot
   for (let x = 5; x <= 8; x++) {
     for (let z = 3; z <= 5; z++) {
       world.set(x, 0, z, 'farm_soil', 0, null, false);
@@ -108,7 +96,7 @@ export function generateSkyWorld(world) {
   world.set(4, 1, 5, 'fence', 1, null, false);
   world.set(9, 1, 3, 'lantern', 0, null, false);
 
-  // Bridge Anchor Dock (East edge toward Flower Meadow: x=9..12, z=-2..-1)
+  // East Bridge Dock (toward Flower Meadow)
   for (let x = 9; x <= 12; x++) {
     world.set(x, 0, -2, 'bridge_plank', 0, null, false);
     world.set(x, 0, -1, 'bridge_plank', 0, null, false);
@@ -116,19 +104,17 @@ export function generateSkyWorld(world) {
   world.set(11, 1, -3, 'lantern', 0, null, false);
   landmarks.push({ kind: 'bridge_arch', x: 14.0, y: 0, z: -1.0, span: 6 });
 
-  // Bridge Anchor Dock (West edge toward Crystal Cave: x=-11..-9, z=-4..-3)
+  // West Bridge Dock (toward Crystal Cave)
   for (let x = -11; x <= -9; x++) {
     world.set(x, 0, -4, 'bridge_plank', 0, null, false);
     world.set(x, 0, -3, 'bridge_plank', 0, null, false);
   }
   world.set(-11, 1, -5, 'lantern', 0, null, false);
 
-  // Landmarks in Starter Village
   landmarks.push({ kind: 'windmill', x: -7.8, y: 1, z: 4.5 });
   landmarks.push({ kind: 'waterfall', x: -1.5, y: 0.4, z: 9.8, height: 14 });
   landmarks.push({ kind: 'arch', x: 1.5, y: 1, z: 7.5 });
 
-  // Starter Village Gatherable Resources
   addResource('v_tree1', 'tree', -6.8, 1, -6.5, { wood: 3, cotton: 1 });
   addResource('v_tree2', 'tree', -1.8, 1, -8.2, { wood: 3, flower: 1 });
   addResource('v_tree3', 'tree', 8.5, 1, -6.8, { wood: 3, cotton: 1 });
@@ -139,7 +125,7 @@ export function generateSkyWorld(world) {
   addResource('v_stone1', 'stone', -9.2, 1, 0.8, { stone: 3 });
 
   // =========================================================================
-  // 2. 花の草原 (Flower Meadow Island: center 24, 0, -2)
+  // 2. 花の草原 / Flower Meadow (24, 0, -2)
   // =========================================================================
   buildIsland({ cx: 24, cy: 0, cz: -2, rx: 8, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 4 });
   for (let x = 16; x <= 18; x++) {
@@ -169,7 +155,7 @@ export function generateSkyWorld(world) {
   addResource('m_flower3', 'flower', 23.0, 1, 2.0, { flower: 3, seed: 2 });
 
   // =========================================================================
-  // 3. 水晶の洞窟 (Crystal Cave Island: center -24, 1, -8)
+  // 3. 水晶の洞窟 / Crystal Cave (-24, 1, -8)
   // =========================================================================
   buildIsland({ cx: -24, cy: 1, cz: -8, rx: 8, rz: 7, topBlock: 'soft_stone', underBlock: 'soft_stone', maxDepth: 5 });
   world.set(-16, 1, -5, 'bridge_plank', 0, null, false);
@@ -204,7 +190,7 @@ export function generateSkyWorld(world) {
   addResource('c_stone2', 'stone', -27.5, 2, -4.5, { stone: 4 });
 
   // =========================================================================
-  // 4. 星の空島 (Star Sky Island: center 8, 4, -26)
+  // 4. 星の空島 / Star Sky Island (8, 4, -26)
   // =========================================================================
   buildIsland({ cx: 8, cy: 4, cz: -26, rx: 8, rz: 7, topBlock: 'lavender_plush', underBlock: 'cloud_block', maxDepth: 5 });
 
@@ -227,6 +213,98 @@ export function generateSkyWorld(world) {
   addResource('s_star2', 'star_crystal', 11.5, 5, -27.0, { star_shard: 2, crystal: 2 });
   addResource('s_cotton1', 'cotton', 4.5, 5, -22.5, { cotton: 4, flower: 2 });
   addResource('s_flower1', 'flower', 11.5, 5, -22.5, { flower: 4, seed: 2 });
+
+  // =========================================================================
+  // 5. 風車の丘 / Windmill Hill (-18, 2, 18) — NEW!
+  // =========================================================================
+  buildIsland({ cx: -18, cy: 2, cz: 18, rx: 8, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 4 });
+  // Stepping cloud path from Village south-west toward Windmill Hill
+  world.set(-9, 1, 9, 'bridge_plank', 0, null, false);
+  world.set(-10, 1, 10, 'bridge_plank', 0, null, false);
+  world.set(-11, 2, 11, 'bridge_plank', 0, null, false);
+  world.set(-12, 2, 12, 'bridge_plank', 0, null, false);
+  world.set(-13, 2, 13, 'bridge_plank', 0, null, false);
+
+  // Terraced golden farm plots & grand pastel windmill
+  for (let x = -18; x <= -14; x++) {
+    for (let z = 18; z <= 20; z++) {
+      world.set(x, 2, z, 'farm_soil', 0, null, false);
+    }
+  }
+  for (let x = -19; x <= -13; x++) world.set(x, 3, 21, 'fence', 0, null, false);
+  world.set(-14, 3, 15, 'lantern', 0, null, false);
+  world.set(-19, 3, 15, 'lantern', 0, null, false);
+  landmarks.push({ kind: 'grand_windmill', x: -21.5, y: 3, z: 18.0 });
+  landmarks.push({ kind: 'cottage', x: -16.5, y: 3, z: 13.8, roofColor: '#FFE29E', rotY: 0.45 });
+  landmarks.push({ kind: 'bunting', x1: -20.5, y1: 6.2, z1: 16.5, x2: -14.5, y2: 5.8, z2: 17.5 });
+
+  addResource('w_tree1', 'tree', -23.0, 3, 14.5, { wood: 4, cotton: 2 });
+  addResource('w_tree2', 'tree', -12.5, 3, 20.0, { wood: 4, flower: 2 });
+  addResource('w_cotton1', 'cotton', -22.0, 3, 22.0, { cotton: 4 });
+  addResource('w_flower1', 'flower', -14.0, 3, 17.2, { flower: 3, seed: 3 });
+
+  // =========================================================================
+  // 6. 虹の滝の島 / Rainbow Falls Island (20, 2, 18) — NEW!
+  // =========================================================================
+  buildIsland({ cx: 20, cy: 2, cz: 18, rx: 8, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 5 });
+  // Elevated upper waterfall terrace
+  for (let x = 20; x <= 25; x++) {
+    for (let z = 15; z <= 20; z++) {
+      if ((x - 22.5) ** 2 + (z - 17.5) ** 2 < 8.5) {
+        world.set(x, 3, z, (x + z) % 2 === 0 ? 'flower_block' : 'grass', 0, null, false);
+      }
+    }
+  }
+  // Stepping cloud path from Village south-east toward Rainbow Falls
+  world.set(9, 1, 9, 'bridge_plank', 0, null, false);
+  world.set(10, 1, 10, 'bridge_plank', 0, null, false);
+  world.set(12, 2, 12, 'bridge_plank', 0, null, false);
+  world.set(14, 2, 13, 'bridge_plank', 0, null, false);
+
+  world.set(17, 3, 16, 'lantern', 0, null, false);
+  world.set(22, 4, 17, 'lantern', 0, null, false);
+  world.set(18, 2, 18, 'crystal_block', 0, null, false);
+  world.set(19, 2, 18, 'crystal_block', 0, null, false);
+
+  landmarks.push({ kind: 'pavilion', x: 17.5, y: 3, z: 20.5 });
+  landmarks.push({ kind: 'waterfall', x: 24.5, y: 3.4, z: 21.8, height: 15 });
+  landmarks.push({ kind: 'waterfall', x: 16.5, y: 2.4, z: 24.5, height: 14 });
+
+  addResource('r_tree1', 'tree', 23.0, 4, 16.5, { wood: 4, flower: 3 });
+  addResource('r_tree2', 'tree', 14.5, 3, 19.5, { wood: 4, cotton: 2 });
+  addResource('r_crys1', 'crystal', 21.0, 3, 22.0, { crystal: 3, flower: 1 });
+  addResource('r_flower1', 'flower', 16.0, 3, 15.0, { flower: 4, seed: 3 });
+
+  // =========================================================================
+  // 7. 雲のお城の島 / Cloud Castle Island (-14, 6, -28) — NEW!
+  // =========================================================================
+  buildIsland({ cx: -14, cy: 6, cz: -28, rx: 9, rz: 8, topBlock: 'cream_plush', underBlock: 'cloud_block', maxDepth: 5 });
+
+  // Pastel pink & sky-blue royal plaza carpet
+  for (let x = -16; x <= -12; x++) {
+    for (let z = -26; z <= -21; z++) {
+      world.set(x, 6, z, (x + z) % 2 === 0 ? 'pink_plush' : 'sky_plush', 0, null, false);
+    }
+  }
+  // Stepping cloud stairs from Star Sky Island (x=0 -> -5) to Cloud Castle Island
+  world.set(-2, 5, -26, 'cloud_block', 0, null, false);
+  world.set(-3, 5, -26, 'cloud_block', 0, null, false);
+  world.set(-4, 6, -26, 'star_block', 0, null, false);
+  world.set(-5, 6, -26, 'star_block', 0, null, false);
+
+  world.set(-16, 7, -22, 'lantern', 0, null, false);
+  world.set(-12, 7, -22, 'lantern', 0, null, false);
+  world.set(-18, 7, -25, 'lantern', 0, null, false);
+  world.set(-10, 7, -25, 'lantern', 0, null, false);
+
+  landmarks.push({ kind: 'grand_castle', x: -14.0, y: 7, z: -31.5 });
+  landmarks.push({ kind: 'arch', x: -14.0, y: 7, z: -22.5 });
+  landmarks.push({ kind: 'waterfall', x: -8.0, y: 6.4, z: -22.0, height: 18 });
+
+  addResource('k_star1', 'star_crystal', -19.5, 7, -27.0, { star_shard: 3, crystal: 2 });
+  addResource('k_star2', 'star_crystal', -8.5, 7, -27.5, { star_shard: 3, crystal: 2 });
+  addResource('k_tree1', 'tree', -19.5, 7, -23.5, { wood: 4, flower: 3 });
+  addResource('k_tree2', 'tree', -9.0, 7, -24.5, { wood: 4, cotton: 3 });
 
   world.commitBase();
   return { resources, landmarks };

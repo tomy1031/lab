@@ -3,6 +3,7 @@
 // parabolic teleport arc, snap turn, seated mode, handedness swap, smooth desktop FPS + auto cloud-rescue.
 import * as THREE from 'three';
 import { EYE_HEIGHT_STANDING, EYE_HEIGHT_SEATED_OFFSET, ITEMS } from '../core/constants.js';
+import { applyPlushFresnel, addFurShells } from '../world/textures.js';
 
 export class PlayerRig {
   constructor(renderer, scene, camera, voxelWorld, state, audio) {
@@ -77,8 +78,8 @@ export class PlayerRig {
     paw.rotation.set(0.24, -0.38, 0.18);
     this.desktopHandAnchor.add(paw);
     this.desktopHeldAnchor = new THREE.Group();
-    this.desktopHeldAnchor.position.set(-0.05, 0.04, -0.06);
-    this.desktopHeldAnchor.rotation.set(0.22, -0.45, 0.1);
+    this.desktopHeldAnchor.position.set(-0.04, 0.055, -0.05);
+    this.desktopHeldAnchor.rotation.set(0.28, -0.58, 0.14);
     this.desktopHandAnchor.add(this.desktopHeldAnchor);
 
     this._handSwing = 0;
@@ -103,19 +104,21 @@ export class PlayerRig {
 
   _createPlushHandMesh(withWatch = false) {
     const g = new THREE.Group();
-    const furMat = new THREE.MeshStandardMaterial({
+    const furMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
       color: '#FFF9F5',
-      roughness: 0.9,
+      roughness: 0.92,
       emissive: '#FFEBF5',
-      emissiveIntensity: 0.16,
-    });
+      emissiveIntensity: 0.18,
+    }), '#FFFFFF', 1.85, 0.45);
     const palm = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), furMat);
     palm.scale.set(1.02, 0.84, 1.28);
+    addFurShells(palm, '#FFF9F5', null, 3, 0.06);
     const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), furMat);
     thumb.position.set(withWatch ? 0.056 : -0.056, 0.015, -0.01);
     const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.062, 0.15, 10), furMat);
     wrist.rotation.x = Math.PI / 2;
     wrist.position.z = 0.11;
+    addFurShells(wrist, '#FFF9F5', null, 2, 0.05);
     g.add(palm, thumb, wrist);
 
     if (withWatch) {
@@ -146,6 +149,14 @@ export class PlayerRig {
       );
       face.position.set(0, 0.06, 0.095);
       g.add(band, face);
+    } else {
+      // Delicate glowing pastel cyan wrist ring (matches image.png right hand!)
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.058, 0.006, 8, 20),
+        new THREE.MeshBasicMaterial({ color: '#B4F0FF', transparent: true, opacity: 0.85 }),
+      );
+      ring.position.z = 0.085;
+      g.add(ring);
     }
     return g;
   }
@@ -240,21 +251,58 @@ export class PlayerRig {
         g.add(head);
       } else {
         const tex = this._blockTextures && item.texture ? this._blockTextures[item.texture] : null;
-        const bump = this._blockTextures ? this._blockTextures.plushBump : null;
+        const nMap = this._blockTextures ? this._blockTextures.plushNormal : null;
         const geo = this._miniBoxGeo || new THREE.BoxGeometry(1, 1, 1);
-        const m = new THREE.Mesh(
-          geo,
-          new THREE.MeshStandardMaterial({
+        let mat;
+        let furTex = tex;
+        if (item.id === 'pink_plush' && this._blockTextures?.plush_pink_top) {
+          const sideMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
+            map: this._blockTextures.plush_two_tone,
+            normalMap: nMap,
+            normalScale: new THREE.Vector2(0.62, 0.62),
+            emissive: new THREE.Color('#FFF2F8'),
+            emissiveIntensity: 0.1,
+            roughness: 0.9,
+          }), '#FFF6FA', 1.85, 0.4);
+          const topMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
+            map: this._blockTextures.plush_pink_top,
+            normalMap: nMap,
+            normalScale: new THREE.Vector2(0.65, 0.65),
+            emissive: new THREE.Color('#FFF2F8'),
+            emissiveIntensity: 0.12,
+            roughness: 0.9,
+          }), '#FFF6FA', 1.85, 0.42);
+          const botMat = new THREE.MeshStandardMaterial({
+            map: this._blockTextures.plush_cream_bottom,
+            roughness: 0.9,
+          });
+          mat = [sideMat, sideMat, topMat, botMat, sideMat, sideMat];
+          furTex = [
+            this._blockTextures.plush_two_tone,
+            this._blockTextures.plush_two_tone,
+            this._blockTextures.plush_pink_top,
+            this._blockTextures.plush_cream_bottom,
+            this._blockTextures.plush_two_tone,
+            this._blockTextures.plush_two_tone,
+          ];
+        } else {
+          const isTwoTone = item.id === 'pink_plush' || item.id === 'grass' || item.id === 'wood_plank';
+          mat = applyPlushFresnel(new THREE.MeshStandardMaterial({
             map: tex,
-            bumpMap: bump,
-            bumpScale: 0.02,
-            color: tex && (item.id === 'pink_plush' || item.id === 'grass' || item.id === 'wood_plank') ? 0xffffff : (item.color || '#FFF6EB'),
+            normalMap: nMap,
+            normalScale: new THREE.Vector2(0.62, 0.62),
+            color: tex && isTwoTone ? 0xffffff : (item.color || '#FFF6EB'),
             emissive: item.emissive ? new THREE.Color(item.emissive) : new THREE.Color('#FFF2F8'),
-            emissiveIntensity: item.emissive ? 0.55 : 0.08,
-            roughness: 0.84,
-          }),
-        );
-        m.scale.setScalar(0.15);
+            emissiveIntensity: item.emissive ? 0.55 : 0.1,
+            roughness: 0.9,
+          }), '#FFF6FA', 1.85, 0.4);
+        }
+        const m = new THREE.Mesh(geo, mat);
+        m.scale.setScalar(0.162);
+        // True 3D fluffy multi-shell fur around held plush blocks (just like image.png!)
+        if (item.sound === 'cotton') {
+          addFurShells(m, item.color || '#FFF6EB', furTex, 3, 0.068);
+        }
         g.add(m);
       }
       return g;

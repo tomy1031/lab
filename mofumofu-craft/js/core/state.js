@@ -1,19 +1,21 @@
 // js/core/state.js — Persistent game state, inventory, hotbar, quests, undo/redo, settings & world export.
 import { DEFAULT_HOTBAR, INITIAL_INVENTORY, ITEMS, QUESTS, DYE_COLORS } from './constants.js';
+import { detectDefaultLang } from './i18n.js';
 
 const SAVE_KEY = 'mofumofu_craft_vr_save_v1';
 const SETTINGS_KEY = 'mofumofu_craft_vr_settings_v1';
 
 export const DEFAULT_SETTINGS = {
-  locomotion: 'teleport', // 'teleport' | 'smooth'
-  snapTurn: 45,           // 30 | 45 | 0 (smooth)
+  lang: detectDefaultLang(), // 'ja' | 'en'
+  locomotion: 'teleport',    // 'teleport' | 'smooth'
+  snapTurn: 45,              // 30 | 45 | 0 (smooth)
   seated: false,
-  handedness: 'right',    // 'right' | 'left'
+  handedness: 'right',       // 'right' | 'left'
   volume: 0.7,
   bgm: true,
-  textSize: 'normal',     // 'normal' | 'large'
-  creative: false,        // true = infinite blocks & crafting
-  timeOfDay: 'day',       // 'day' | 'sunset' | 'night'
+  textSize: 'normal',        // 'normal' | 'large'
+  creative: false,           // true = infinite blocks & crafting
+  timeOfDay: 'day',          // 'day' | 'sunset' | 'night'
 };
 
 export class GameState {
@@ -21,13 +23,16 @@ export class GameState {
     this.inventory = { ...INITIAL_INVENTORY };
     this.hotbar = [...DEFAULT_HOTBAR];
     this.hotbarIndex = 0;
-    this.rotation = 0; // 0, 1, 2, 3 (90 deg steps)
+    this.rotation = 0;
     this.dyeIndex = 0;
     this.lineMode = false;
 
     this.settings = { ...DEFAULT_SETTINGS };
-    this.quests = {}; // questId -> { progress: number, done: boolean }
-    this.friendship = { mokku: 0, fuwari: 0, piyo: 0, konta: 0 };
+    this.quests = {};
+    this.friendship = {
+      mokku: 0, fuwari: 0, piyo: 0, mimi: 0,
+      konta: 0, moko: 0, popo: 0, chai: 0, luna: 0,
+    };
     this.stats = {
       blocksPlaced: 0,
       lampsPlaced: 0,
@@ -203,6 +208,13 @@ export class GameState {
     }
     if (islandId === 'meadow') this.advanceQuest('q4_meadow', 1);
     if (islandId === 'star') this.advanceQuest('q7_star', 1);
+    if (islandId === 'windmill' || islandId === 'rainbow') this.advanceQuest('q8_hills', 1);
+    if (islandId === 'castle') this.advanceQuest('q9_castle', 1);
+  }
+
+  getTotalFriendshipHearts() {
+    const sum = Object.values(this.friendship).reduce((a, b) => a + (b || 0), 0);
+    return Math.max(1, Math.min(5, 1 + Math.floor(sum / 2)));
   }
 
   addFriendship(residentId, amount = 1) {
