@@ -342,7 +342,7 @@ export class VRWristMenu {
     ctx.fillText(`${t(lang, 'vrVillageHead')} (${this.page + 1}/${totalPages})`, 244, 62);
     this._drawPager(ctx, totalPages);
 
-    // Compact 8-island-per-page warp grid (4 x 2 cards)
+    // Compact 8-island-per-page warp grid (4 x 2 cards) respecting progressive Rainbow Sky Bridge unlocks!
     slice.forEach((isl, i) => {
       const col = i % 4;
       const row = Math.floor(i / 4);
@@ -350,17 +350,22 @@ export class VRWristMenu {
       const by = 94 + row * 102;
       const bw = 178;
       const bh = 90;
-      ctx.fillStyle = this.hoveredId === `isl_${isl.id}` ? 'rgba(115,184,236,0.6)' : 'rgba(255,255,255,0.13)';
+      const isOpen = this.state.isIslandUnlocked(isl.id);
+      ctx.fillStyle = !isOpen
+        ? 'rgba(40,48,74,0.35)'
+        : this.hoveredId === `isl_${isl.id}` ? 'rgba(115,184,236,0.6)' : 'rgba(255,255,255,0.13)';
       ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = isOpen ? '#FFFFFF' : '#B6BED8';
       ctx.font = 'bold 17px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`☁️ ${L(isl, 'name', lang)}`, bx + bw / 2, by + 46);
+      ctx.fillText(`${isOpen ? '☁️' : '🔒'} ${L(isl, 'name', lang)}`, bx + bw / 2, by + 46);
 
-      this._addBtn(`isl_${isl.id}`, bx, by, bw, bh, () => {
-        this.cb?.onTeleportIsland?.(isl.id);
-        this.toggle(false);
-      });
+      if (isOpen) {
+        this._addBtn(`isl_${isl.id}`, bx, by, bw, bh, () => {
+          this.cb?.onTeleportIsland?.(isl.id);
+          this.toggle(false);
+        });
+      }
     });
 
     const toggles = [

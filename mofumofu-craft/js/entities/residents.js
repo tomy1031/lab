@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RESIDENTS_DATA } from '../core/constants.js';
 import { L } from '../core/i18n.js';
-import { applyPlushFresnel, addFurShells } from '../world/textures.js';
+import { applyPlushFresnel } from '../world/textures.js';
 
 function makeSpeechSprite(text, name) {
   const canvas = document.createElement('canvas');
@@ -78,35 +78,34 @@ export class ResidentManager {
     this._spawnAmbientAnimals();
   }
 
+  // Clean, smooth, silky-velvet plush shader (zero gritty felt noise or speckled fur dots!)
   _plushMat(color) {
     const m = new THREE.MeshStandardMaterial({
       color,
-      map: this.worldRenderer?.textures?.plush || null,
-      normalMap: this.worldRenderer?.textures?.plushNormal || null,
-      normalScale: new THREE.Vector2(0.95, 0.95),
-      roughness: 0.92,
+      roughness: 0.82,
+      metalness: 0.0,
     });
-    return applyPlushFresnel(m, '#FFF6FB', 1.9, 0.44);
+    return applyPlushFresnel(m, '#FFF9FC', 2.35, 0.36);
   }
 
   _addCuteFace(parent, eyeY, eyeZ, isBeak = false) {
-    const eyeMat = new THREE.MeshStandardMaterial({ color: '#382940', roughness: 0.14, metalness: 0.1 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: '#382940', roughness: 0.12, metalness: 0.08 });
     const glintMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
-    const cheekMat = new THREE.MeshBasicMaterial({ color: '#FFA0C4', transparent: true, opacity: 0.88 });
+    const cheekMat = new THREE.MeshBasicMaterial({ color: '#FFA4C8', transparent: true, opacity: 0.78 });
 
     for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), eyeMat);
-      eye.position.set(side * 0.135, eyeY, eyeZ);
-      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), glintMat);
-      glint.position.set(side * 0.135 + 0.017, eyeY + 0.019, eyeZ + 0.044);
-      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.064, 8, 6), cheekMat);
-      cheek.scale.set(1.25, 0.68, 0.35);
-      cheek.position.set(side * 0.215, eyeY - 0.072, eyeZ - 0.01);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 12), eyeMat);
+      eye.position.set(side * 0.138, eyeY, eyeZ);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), glintMat);
+      glint.position.set(side * 0.138 + 0.017, eyeY + 0.019, eyeZ + 0.045);
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 10), cheekMat);
+      cheek.scale.set(1.25, 0.65, 0.32);
+      cheek.position.set(side * 0.22, eyeY - 0.072, eyeZ - 0.008);
       parent.add(eye, glint, cheek);
     }
 
     if (!isBeak) {
-      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 6), eyeMat);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), eyeMat);
       nose.scale.set(1.2, 0.85, 0.8);
       nose.position.set(0, eyeY - 0.06, eyeZ + 0.09);
       parent.add(nose);
@@ -128,22 +127,21 @@ export class ResidentManager {
     const furParts = [];
 
     if (data.species === 'bear') {
-      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 12), primary);
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.44, 22, 16), primary);
       torso.scale.set(1.0, 1.05, 0.96); torso.position.y = 0.48;
-      const apron = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.44, 12, 1, false, -0.95, 1.9), outfit);
+      const apron = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.44, 18, 1, false, -0.95, 1.9), outfit);
       apron.position.set(0, 0.46, 0.15);
       const pack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.42, 0.24), new THREE.MeshStandardMaterial({ color: '#9D7B5E', roughness: 0.85 }));
       pack.position.set(0, 0.54, -0.38);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), primary);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 18), primary);
       head.position.y = 1.06;
-      furParts.push([torso, data.primaryColor], [head, data.primaryColor]);
-      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), accent);
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), accent);
       snout.scale.set(1.2, 0.88, 0.85); snout.position.set(0, 0.98, 0.34);
       for (const s of [-1, 1]) {
-        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), primary); ear.position.set(s * 0.29, 1.38, 0);
-        const earIn = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), accent); earIn.position.set(s * 0.29, 1.38, 0.08);
-        const paw = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), primary); paw.position.set(s * 0.44, 0.58, 0.14);
-        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), primary); foot.scale.set(0.95, 0.72, 1.25); foot.position.set(s * 0.2, 0.11, 0.08);
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), primary); ear.position.set(s * 0.29, 1.38, 0);
+        const earIn = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), accent); earIn.position.set(s * 0.29, 1.38, 0.08);
+        const paw = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), primary); paw.position.set(s * 0.44, 0.58, 0.14);
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 12), primary); foot.scale.set(0.95, 0.72, 1.25); foot.position.set(s * 0.2, 0.11, 0.08);
         bodyGroup.add(ear, earIn, paw, foot);
       }
       const hStick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.34, 6), woodMat);
@@ -398,11 +396,6 @@ export class ResidentManager {
       this._addCuteFace(bodyGroup, 1.03, 0.34, false);
     }
 
-    // Apply real 3D fuzzy multi-shell fur to every plush resident!
-    for (const [mesh, col] of furParts) {
-      addFurShells(mesh, col, null, 2, 0.055);
-    }
-
     const shadowDisc = new THREE.Mesh(
       new THREE.CircleGeometry(0.56, 16),
       new THREE.MeshBasicMaterial({ color: '#584878', transparent: true, opacity: 0.22, depthWrite: false }),
@@ -449,13 +442,12 @@ export class ResidentManager {
     for (const s of sheepSpots) {
       const g = new THREE.Group();
       g.position.set(s.x, s.y, s.z);
-      const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), woolMat); b1.scale.set(1.05, 0.92, 1.25); b1.position.y = 0.46;
-      addFurShells(b1, '#FFF9F4', null, 2, 0.06);
-      const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), woolMat); b2.position.set(-0.2, 0.5, 0.1);
-      const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), woolMat); b3.position.set(0.2, 0.5, -0.1);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), faceMat); head.position.set(0, 0.58, 0.42);
+      const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12), woolMat); b1.scale.set(1.05, 0.92, 1.25); b1.position.y = 0.46;
+      const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), woolMat); b2.position.set(-0.2, 0.5, 0.1);
+      const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), woolMat); b3.position.set(0.2, 0.5, -0.1);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), faceMat); head.position.set(0, 0.58, 0.42);
       for (const [lx, lz] of [[-0.16, -0.2], [0.16, -0.2], [-0.16, 0.2], [0.16, 0.2]]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.26, 6), legMat); leg.position.set(lx, 0.13, lz); g.add(leg);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.26, 8), legMat); leg.position.set(lx, 0.13, lz); g.add(leg);
       }
       const sh = new THREE.Mesh(new THREE.CircleGeometry(0.48, 14), new THREE.MeshBasicMaterial({ color: '#584878', transparent: true, opacity: 0.2, depthWrite: false }));
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.025;
@@ -472,20 +464,19 @@ export class ResidentManager {
     for (const cw of cowSpots) {
       const g = new THREE.Group();
       g.position.set(cw.x, cw.y, cw.z);
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), woolMat); body.scale.set(0.95, 0.92, 1.38); body.position.y = 0.54;
-      addFurShells(body, '#FFF8F4', null, 2, 0.045);
-      const spotMat = new THREE.MeshStandardMaterial({ color: '#9E858C', roughness: 0.88 });
-      const sp1 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), spotMat); sp1.position.set(0.32, 0.58, 0.08);
-      const sp2 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), spotMat); sp2.position.set(-0.3, 0.52, -0.2);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), woolMat); head.position.set(0, 0.72, 0.62);
-      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), this._plushMat('#FFD4E2')); snout.scale.set(1.25, 0.8, 0.75); snout.position.set(0, 0.64, 0.86);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12), woolMat); body.scale.set(0.95, 0.92, 1.38); body.position.y = 0.54;
+      const spotMat = new THREE.MeshStandardMaterial({ color: '#9E858C', roughness: 0.85 });
+      const sp1 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), spotMat); sp1.position.set(0.32, 0.58, 0.08);
+      const sp2 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), spotMat); sp2.position.set(-0.3, 0.52, -0.2);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), woolMat); head.position.set(0, 0.72, 0.62);
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), this._plushMat('#FFD4E2')); snout.scale.set(1.25, 0.8, 0.75); snout.position.set(0, 0.64, 0.86);
       const hornMat = new THREE.MeshStandardMaterial({ color: '#FFE08A', roughness: 0.6 });
       for (const side of [-1, 1]) {
-        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 6), hornMat); horn.position.set(side * 0.16, 0.98, 0.58); horn.rotation.z = -side * 0.25;
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 8), hornMat); horn.position.set(side * 0.16, 0.98, 0.58); horn.rotation.z = -side * 0.25;
         g.add(horn);
       }
       for (const [lx, lz] of [[-0.22, -0.28], [0.22, -0.28], [-0.22, 0.28], [0.22, 0.28]]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.3, 6), spotMat); leg.position.set(lx, 0.15, lz); g.add(leg);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.3, 8), spotMat); leg.position.set(lx, 0.15, lz); g.add(leg);
       }
       const sh = new THREE.Mesh(new THREE.CircleGeometry(0.6, 14), new THREE.MeshBasicMaterial({ color: '#584878', transparent: true, opacity: 0.22, depthWrite: false }));
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.025;
@@ -506,9 +497,8 @@ export class ResidentManager {
     for (const c of chickSpots) {
       const g = new THREE.Group();
       g.position.set(c.x, c.y, c.z);
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), chickMat); b.position.y = 0.24;
-      addFurShells(b, '#FFE46B', null, 2, 0.06);
-      const bk = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 5), new THREE.MeshStandardMaterial({ color: '#FF9E52' }));
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), chickMat); b.position.y = 0.24;
+      const bk = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 6), new THREE.MeshStandardMaterial({ color: '#FF9E52' }));
       bk.rotation.x = Math.PI / 2; bk.position.set(0, 0.26, 0.24);
       g.add(b, bk);
       this.group.add(g);
@@ -562,6 +552,52 @@ export class ResidentManager {
     return { id: resident.data.id, name: rName, role: rRole, line };
   }
 
+  _makeNameBadge(label, isQuestTarget = false) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 72;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 72);
+    ctx.fillStyle = isQuestTarget ? 'rgba(255, 245, 206, 0.96)' : 'rgba(255, 250, 246, 0.88)';
+    ctx.strokeStyle = isQuestTarget ? '#F6B83B' : '#9AD4FA';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(14, 14, 228, 44, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isQuestTarget ? '#7C4800' : '#433556';
+    ctx.font = 'bold 22px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(isQuestTarget ? `★ ${label} !` : label, 128, 37);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sp.scale.set(isQuestTarget ? 0.92 : 0.76, isQuestTarget ? 0.26 : 0.22, 1);
+    return sp;
+  }
+
+  setActiveQuestResident(residentId, lang = 'ja') {
+    this._activeQuestResidentId = residentId || null;
+    this._badgeLang = lang;
+    for (const r of this.residents) {
+      if (r.nameBadge) {
+        r.group.remove(r.nameBadge);
+        r.nameBadge.material.map.dispose();
+        r.nameBadge.material.dispose();
+        r.nameBadge = null;
+      }
+      const isTarget = r.data.id === this._activeQuestResidentId;
+      const sp = this._makeNameBadge(L(r.data, 'name', lang), isTarget);
+      const baseY = r.data.species === 'chick' ? 1.25 : r.data.species === 'alpaca' ? 2.05 : 1.78;
+      sp.position.set(0, baseY, 0);
+      sp.userData.baseY = baseY;
+      sp.userData.isTarget = isTarget;
+      r.group.add(sp);
+      r.nameBadge = sp;
+    }
+  }
+
   update(dt, playerPos) {
     this._t += dt;
     for (let i = 0; i < this.residents.length; i++) {
@@ -576,16 +612,27 @@ export class ResidentManager {
         r.bodyGroup.position.y = 0;
       }
 
+      let dist = 99;
       if (playerPos) {
         const dx = playerPos.x - r.group.position.x;
         const dz = playerPos.z - r.group.position.z;
-        const dist = Math.hypot(dx, dz);
+        dist = Math.hypot(dx, dz);
         if (dist < 11) {
           const targetYaw = Math.atan2(dx, dz);
           let diff = targetYaw - r.group.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
           r.group.rotation.y += diff * Math.min(1, dt * 4.0);
+        }
+      }
+
+      if (r.nameBadge) {
+        const isTarget = !!r.nameBadge.userData.isTarget;
+        const show = !r.speechSprite && (isTarget ? dist < 34 : dist < 12);
+        r.nameBadge.visible = show;
+        if (show) {
+          const bob = isTarget ? Math.sin(this._t * 4.2) * 0.1 : 0;
+          r.nameBadge.position.y = r.nameBadge.userData.baseY + bob;
         }
       }
 

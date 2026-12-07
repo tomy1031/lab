@@ -85,14 +85,24 @@
 <div id="hud" class="hidden" aria-label="ゲーム画面HUD">
   <div class="hud-top-left">
     <div id="island-badge">☁️ はじまりの村</div>
-    <div class="quest-card">
+    <button type="button" id="quest-card" class="quest-card" title="クリックでヒントを見る">
       <div class="quest-card-top">
-        <div id="quest-title">Ep.1 モックにあいさつしよう</div>
+        <span id="quest-step-pill" class="quest-step-pill">第1話 / 30</span>
         <div id="star-shards-badge" class="shards-badge" aria-label="星のかけら">☆☆☆☆☆</div>
       </div>
-      <div id="quest-desc">くまの大工「モック」に近づいて話しかけよう</div>
+      <div id="quest-title">1-1. くまの大工モックにあいさつしよう</div>
+      <div id="quest-desc">目の前の光る★にいる「モック」に近づいてクリックしよう</div>
       <div class="quest-bar"><div id="quest-bar-fill"></div></div>
-    </div>
+      <div id="quest-next-bridge" class="quest-next-bridge">🌈 次の架け橋：花の草原（第3話クリア）</div>
+    </button>
+  </div>
+
+  <!-- Live Top-Center Step-by-Step Objective Compass Pill -->
+  <div id="guide-banner" class="guide-banner">
+    <span id="guide-arrow" class="guide-arrow">↑</span>
+    <span id="guide-dist" class="guide-dist">6m</span>
+    <span id="guide-text" class="guide-text">目の前の光る★にいるモックに近づいてクリック！</span>
+    <button type="button" id="btn-guide-bridge" class="guide-bridge-btn hidden">🌈 橋の入口へ</button>
   </div>
 
   <div class="hud-top-right">
@@ -103,20 +113,24 @@
     <div id="mode-chips"></div>
   </div>
 
+  <div id="episode-clear-banner" class="episode-clear-banner hidden" role="status" aria-live="polite"></div>
+
   <div id="crosshair" aria-hidden="true"></div>
   <svg id="hold-ring" class="hidden" viewBox="0 0 48 48" aria-hidden="true">
     <circle id="hold-ring-circle" cx="24" cy="24" r="20"></circle>
   </svg>
   <div id="context-hint" class="hidden"></div>
 
-  <!-- Story Episode Dialogue Overlay -->
+  <!-- Story Episode Dialogue Overlay (with Rainbow Bridge Unlock Celebration!) -->
   <div id="story-dialog" class="hidden" role="dialog" aria-live="polite">
     <div class="story-dialog-head">
       <span id="story-dialog-speaker" class="story-speaker-pill">🐻 モック</span>
       <span id="story-dialog-ep" class="story-ep-tag">第1章</span>
     </div>
+    <div id="story-bridge-banner" class="story-bridge-banner hidden"></div>
     <p id="story-dialog-text" class="story-dialog-text"></p>
     <div class="story-dialog-foot">
+      <button type="button" id="btn-story-visit-bridge" class="story-bridge-go-btn hidden">🌈 新しい橋を見る</button>
       <button type="button" id="btn-story-next" class="story-next-btn">つぎへ ▸</button>
     </div>
   </div>
@@ -124,6 +138,20 @@
   <div class="hud-bottom-dock">
     <div id="hearts-bar" class="hearts-bar" aria-label="なかよしハート"></div>
     <div id="hotbar" role="toolbar" aria-label="クイックスロット"></div>
+  </div>
+
+  <div id="controls-strip" class="controls-strip" aria-hidden="true">
+    <kbd>WASD</kbd> 移動 · <kbd>クリック</kbd> 話す/置く · <kbd>右長押し</kbd> 撤去 · <kbd>E</kbd> メニュー · <kbd>T</kbd> 空 · <kbd>M</kbd> BGM
+  </div>
+</div>
+
+<!-- First-Time Cozy World-Intro Prologue Modal -->
+<div id="prologue-modal" class="hidden" role="dialog" aria-modal="true" aria-label="物語のはじまり">
+  <div class="wrist-sheet prologue-sheet">
+    <div class="wrist-head">
+      <h2 id="prologue-heading" class="title-modal-heading">☁️ もふもふの空島へようこそ！</h2>
+    </div>
+    <div id="prologue-body" class="title-modal-body"></div>
   </div>
 </div>
 

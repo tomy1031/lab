@@ -190,18 +190,9 @@ export function generateSkyWorld(world) {
   addResource('c_stone2', 'stone', -27.5, 2, -4.5, { stone: 4 });
 
   // =========================================================================
-  // 4. 星の空島 / Star Sky Island (8, 4, -26)
+  // 4. 星の空島 / Star Sky Island (8, 4, -26) — Bridge unlocked by Ep.18 (Ch.3 Clear)
   // =========================================================================
   buildIsland({ cx: 8, cy: 4, cz: -26, rx: 8, rz: 7, topBlock: 'lavender_plush', underBlock: 'cloud_block', maxDepth: 5 });
-
-  world.set(4, 1, -11, 'cloud_block', 0, null, false);
-  world.set(5, 1, -11, 'cloud_block', 0, null, false);
-  world.set(5, 2, -13, 'cloud_block', 0, null, false);
-  world.set(6, 2, -13, 'cloud_block', 0, null, false);
-  world.set(6, 3, -16, 'cloud_block', 0, null, false);
-  world.set(7, 3, -16, 'cloud_block', 0, null, false);
-  world.set(7, 4, -19, 'star_block', 0, null, false);
-  world.set(8, 4, -19, 'star_block', 0, null, false);
 
   world.set(5, 5, -24, 'lantern', 0, null, false);
   world.set(11, 5, -24, 'lantern', 0, null, false);
@@ -215,15 +206,9 @@ export function generateSkyWorld(world) {
   addResource('s_flower1', 'flower', 11.5, 5, -22.5, { flower: 4, seed: 2 });
 
   // =========================================================================
-  // 5. 風車の丘 / Windmill Hill (-18, 2, 18) — NEW!
+  // 5. 風車の丘 / Windmill Hill (-18, 2, 18) — Bridge unlocked by Ep.6 (Ch.1 Clear)
   // =========================================================================
   buildIsland({ cx: -18, cy: 2, cz: 18, rx: 8, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 4 });
-  // Stepping cloud path from Village south-west toward Windmill Hill
-  world.set(-9, 1, 9, 'bridge_plank', 0, null, false);
-  world.set(-10, 1, 10, 'bridge_plank', 0, null, false);
-  world.set(-11, 2, 11, 'bridge_plank', 0, null, false);
-  world.set(-12, 2, 12, 'bridge_plank', 0, null, false);
-  world.set(-13, 2, 13, 'bridge_plank', 0, null, false);
 
   // Terraced golden farm plots & grand pastel windmill
   for (let x = -18; x <= -14; x++) {
@@ -244,7 +229,7 @@ export function generateSkyWorld(world) {
   addResource('w_flower1', 'flower', -14.0, 3, 17.2, { flower: 3, seed: 3 });
 
   // =========================================================================
-  // 6. 虹の滝の島 / Rainbow Falls Island (20, 2, 18) — NEW!
+  // 6. 虹の滝の島 / Rainbow Falls Island (20, 2, 18) — Bridge unlocked by Ep.7
   // =========================================================================
   buildIsland({ cx: 20, cy: 2, cz: 18, rx: 8, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 5 });
   // Elevated upper waterfall terrace
@@ -255,11 +240,6 @@ export function generateSkyWorld(world) {
       }
     }
   }
-  // Stepping cloud path from Village south-east toward Rainbow Falls
-  world.set(9, 1, 9, 'bridge_plank', 0, null, false);
-  world.set(10, 1, 10, 'bridge_plank', 0, null, false);
-  world.set(12, 2, 12, 'bridge_plank', 0, null, false);
-  world.set(14, 2, 13, 'bridge_plank', 0, null, false);
 
   world.set(17, 3, 16, 'lantern', 0, null, false);
   world.set(22, 4, 17, 'lantern', 0, null, false);
@@ -276,7 +256,7 @@ export function generateSkyWorld(world) {
   addResource('r_flower1', 'flower', 16.0, 3, 15.0, { flower: 4, seed: 3 });
 
   // =========================================================================
-  // 7. 雲のお城の島 / Cloud Castle Island (-14, 6, -28) — NEW!
+  // 7. 雲のお城の島 / Cloud Castle Island (-14, 6, -28) — Bridge unlocked by Ep.25
   // =========================================================================
   buildIsland({ cx: -14, cy: 6, cz: -28, rx: 9, rz: 8, topBlock: 'cream_plush', underBlock: 'cloud_block', maxDepth: 5 });
 
@@ -286,11 +266,6 @@ export function generateSkyWorld(world) {
       world.set(x, 6, z, (x + z) % 2 === 0 ? 'pink_plush' : 'sky_plush', 0, null, false);
     }
   }
-  // Stepping cloud stairs from Star Sky Island (x=0 -> -5) to Cloud Castle Island
-  world.set(-2, 5, -26, 'cloud_block', 0, null, false);
-  world.set(-3, 5, -26, 'cloud_block', 0, null, false);
-  world.set(-4, 6, -26, 'star_block', 0, null, false);
-  world.set(-5, 6, -26, 'star_block', 0, null, false);
 
   world.set(-16, 7, -22, 'lantern', 0, null, false);
   world.set(-12, 7, -22, 'lantern', 0, null, false);
@@ -307,12 +282,9 @@ export function generateSkyWorld(world) {
   addResource('k_tree2', 'tree', -9.0, 7, -24.5, { wood: 4, cotton: 3 });
 
   // =========================================================================
-  // 8. もも色果樹園 / Peach Blossom Orchard (44, 1, -8)
+  // 8. もも色果樹園 / Peach Blossom Orchard (44, 1, -8) — Bridge unlocked by Ep.5
   // =========================================================================
   buildIsland({ cx: 44, cy: 1, cz: -8, rx: 7, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 4 });
-  for (let i = 0; i < 5; i++) {
-    world.set(33 + i, 1, -5 - Math.floor(i * 0.4), 'bridge_plank', 0, null, false);
-  }
   for (let x = 42; x <= 46; x++) world.set(x, 1, -8, 'peach_plush', 0, null, false);
   world.set(41, 2, -6, 'lantern', 0, null, false);
   world.set(46, 2, -9, 'table', 0, null, false);
@@ -327,10 +299,9 @@ export function generateSkyWorld(world) {
   addResource('o_cotton1', 'cotton', 40.5, 2, -9.0, { cotton: 4 });
 
   // =========================================================================
-  // 9. ふわふわ温泉島 / Fluffy Cloud Springs (-46, 2, -6)
+  // 9. ふわふわ温泉島 / Fluffy Cloud Springs (-46, 2, -6) — Bridge unlocked by Ep.9
   // =========================================================================
   buildIsland({ cx: -46, cy: 2, cz: -6, rx: 7, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 4 });
-  for (let x = -38; x <= -33; x++) world.set(x, 2, -7, 'bridge_plank', 0, null, false);
   for (let x = -48; x <= -44; x++) {
     for (let z = -8; z <= -4; z++) {
       world.set(x, 2, z, 'spring_tile', 0, null, false);
@@ -347,7 +318,7 @@ export function generateSkyWorld(world) {
   addResource('h_cotton1', 'cotton', -42.5, 3, -2.5, { cotton: 4 });
 
   // =========================================================================
-  // 10. オルゴール音楽島 / Music Box Isle (0, 3, 34)
+  // 10. オルゴール音楽島 / Music Box Isle (0, 3, 34) — Bridge unlocked by Ep.10
   // =========================================================================
   buildIsland({ cx: 0, cy: 3, cz: 34, rx: 7, rz: 7, topBlock: 'cream_plush', underBlock: 'cloud_block', maxDepth: 4 });
   for (let x = -3; x <= 3; x++) {
@@ -368,14 +339,13 @@ export function generateSkyWorld(world) {
   addResource('mu_crys1', 'crystal', 4.2, 4, 32.0, { crystal: 3 });
 
   // =========================================================================
-  // 11. 気球の空港 / Sky Balloon Harbor (32, 4, -28)
+  // 11. 気球の空港 / Sky Balloon Harbor (32, 4, -28) — Bridge unlocked by Ep.12 (Ch.2 Clear)
   // =========================================================================
   buildIsland({ cx: 32, cy: 4, cz: -28, rx: 8, rz: 7, topBlock: 'sky_plush', underBlock: 'cloud_block', maxDepth: 5 });
   for (let x = 26; x <= 38; x++) {
     world.set(x, 4, -28, 'wood_plank', 0, null, false);
     world.set(x, 4, -27, 'wood_plank', 0, null, false);
   }
-  for (let x = 18; x <= 23; x++) world.set(x, 4, -27, 'bridge_plank', 0, null, false);
   world.set(27, 5, -26, 'lantern', 0, null, false);
   world.set(36, 5, -26, 'lantern', 0, null, false);
   world.set(34, 5, -29, 'chest', 0, null, false);
@@ -387,7 +357,7 @@ export function generateSkyWorld(world) {
   addResource('hb_stone1', 'stone', 36.5, 5, -31.0, { stone: 4 });
 
   // =========================================================================
-  // 12. スイーツお菓子の島 / Sweet Pastry Isle (-38, 4, -28)
+  // 12. スイーツお菓子の島 / Sweet Pastry Isle (-38, 4, -28) — Bridge unlocked by Ep.13
   // =========================================================================
   buildIsland({ cx: -38, cy: 4, cz: -28, rx: 7, rz: 7, topBlock: 'macaron_block', underBlock: 'pink_plush', maxDepth: 4 });
   for (let x = -40; x <= -36; x++) {
@@ -395,7 +365,6 @@ export function generateSkyWorld(world) {
       world.set(x, 4, z, (x + z) % 2 === 0 ? 'cream_plush' : 'pink_plush', 0, null, false);
     }
   }
-  for (let x = -30; x <= -25; x++) world.set(x, 5, -28, 'bridge_plank', 0, null, false);
   world.set(-36, 5, -25, 'table', 0, null, false);
   world.set(-39, 5, -25, 'plush_sofa', 0, null, false);
   world.set(-35, 5, -26, 'lantern', 0, null, false);
@@ -408,10 +377,9 @@ export function generateSkyWorld(world) {
   addResource('bk_flower1', 'flower', -41.5, 5, -30.5, { flower: 4, seed: 3 });
 
   // =========================================================================
-  // 13. 雲のとしょかん島 / Cloud Library Isle (42, 3, 22)
+  // 13. 雲のとしょかん島 / Cloud Library Isle (42, 3, 22) — Bridge unlocked by Ep.14
   // =========================================================================
   buildIsland({ cx: 42, cy: 3, cz: 22, rx: 7, rz: 7, topBlock: 'cream_plush', underBlock: 'soft_stone', maxDepth: 4 });
-  for (let x = 29; x <= 34; x++) world.set(x, 3, 20, 'bridge_plank', 0, null, false);
   world.set(39, 4, 20, 'lantern', 0, null, false);
   world.set(44, 4, 20, 'lantern', 0, null, false);
   world.set(40, 4, 23, 'bookshelf', 0, null, false);
@@ -423,10 +391,9 @@ export function generateSkyWorld(world) {
   addResource('lb_flower1', 'flower', 45.0, 4, 18.5, { flower: 4, seed: 3 });
 
   // =========================================================================
-  // 14. おもちゃ時計島 / Toy Clockwork Isle (-40, 3, 24)
+  // 14. おもちゃ時計島 / Toy Clockwork Isle (-40, 3, 24) — Bridge unlocked by Ep.15
   // =========================================================================
   buildIsland({ cx: -40, cy: 3, cz: 24, rx: 7, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 4 });
-  for (let x = -32; x <= -27; x++) world.set(x, 3, 21, 'bridge_plank', 0, null, false);
   for (let x = -42; x <= -38; x++) world.set(x, 3, 24, 'wood_plank', 0, null, false);
   world.set(-37, 4, 22, 'lantern', 0, null, false);
   world.set(-42, 4, 22, 'toy_clock', 0, null, false);
@@ -438,10 +405,9 @@ export function generateSkyWorld(world) {
   addResource('ck_crys1', 'crystal', -36.0, 4, 20.5, { crystal: 3 });
 
   // =========================================================================
-  // 15. オーロラ水晶島 / Aurora Crystal Isle (20, 7, -50)
+  // 15. オーロラ水晶島 / Aurora Crystal Isle (20, 7, -50) — Bridge unlocked by Ep.19
   // =========================================================================
   buildIsland({ cx: 20, cy: 7, cz: -50, rx: 7, rz: 7, topBlock: 'lavender_plush', underBlock: 'cloud_block', maxDepth: 5 });
-  for (let i = 0; i < 4; i++) world.set(14 + i, 6 + Math.floor(i / 2), -38 - i * 2, 'star_block', 0, null, false);
   world.set(17, 8, -47, 'lantern', 0, null, false);
   world.set(23, 8, -47, 'lantern', 0, null, false);
   world.set(20, 8, -46, 'star_arch', 0, null, false);

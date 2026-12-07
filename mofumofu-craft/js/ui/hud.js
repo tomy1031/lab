@@ -3,6 +3,7 @@
 import { ITEMS, RECIPES, DYE_COLORS, ISLANDS, QUESTS, STORY_CHAPTERS, RESIDENTS_DATA } from '../core/constants.js';
 import { t, L } from '../core/i18n.js';
 import { canCraft, craftRecipe } from '../systems/crafting.js';
+import { SKY_BRIDGES } from '../world/bridges.js';
 import { renderItemIconSvg } from './icons.js';
 
 export class HudUI {
@@ -12,21 +13,35 @@ export class HudUI {
     this.cb = callbacks;
 
     this.menuOpen = false;
+    this.prologueOpen = false;
     this.activeTab = 'build';
     this.titleModalKind = null; // null | 'howto' | 'settings' | 'info'
     this.currentIslandId = 'village';
     this._toastTimer = null;
+    this._clearTimer = null;
     this._storyQueue = [];
+    this._currentStoryBridgeId = null;
+    this._guideBridgeIslandId = null;
 
     this.el = {
       hud: document.getElementById('hud'),
       hotbar: document.getElementById('hotbar'),
       heartsBar: document.getElementById('hearts-bar'),
+      questCard: document.getElementById('quest-card'),
+      questStepPill: document.getElementById('quest-step-pill'),
       questTitle: document.getElementById('quest-title'),
       questDesc: document.getElementById('quest-desc'),
       questBar: document.getElementById('quest-bar-fill'),
+      questNextBridge: document.getElementById('quest-next-bridge'),
       starShardsBadge: document.getElementById('star-shards-badge'),
       islandBadge: document.getElementById('island-badge'),
+      guideBanner: document.getElementById('guide-banner'),
+      guideArrow: document.getElementById('guide-arrow'),
+      guideDist: document.getElementById('guide-dist'),
+      guideText: document.getElementById('guide-text'),
+      btnGuideBridge: document.getElementById('btn-guide-bridge'),
+      clearBanner: document.getElementById('episode-clear-banner'),
+      controlsStrip: document.getElementById('controls-strip'),
       modeChips: document.getElementById('mode-chips'),
       contextHint: document.getElementById('context-hint'),
       holdRing: document.getElementById('hold-ring'),
@@ -35,8 +50,13 @@ export class HudUI {
       storyDialog: document.getElementById('story-dialog'),
       storySpeaker: document.getElementById('story-dialog-speaker'),
       storyEp: document.getElementById('story-dialog-ep'),
+      storyBridgeBanner: document.getElementById('story-bridge-banner'),
       storyText: document.getElementById('story-dialog-text'),
+      btnStoryVisitBridge: document.getElementById('btn-story-visit-bridge'),
       btnStoryNext: document.getElementById('btn-story-next'),
+      prologueModal: document.getElementById('prologue-modal'),
+      prologueHeading: document.getElementById('prologue-heading'),
+      prologueBody: document.getElementById('prologue-body'),
       menuModal: document.getElementById('wrist-modal'),
       menuBody: document.getElementById('wrist-body'),
       menuTabs: document.querySelectorAll('#wrist-tabs button'),
@@ -90,6 +110,21 @@ export class HudUI {
     this.el.btnLangTitle?.addEventListener('click', () => this._toggleLanguage());
     this.el.btnLangHud?.addEventListener('click', () => this._toggleLanguage());
     this.el.btnStoryNext?.addEventListener('click', () => this.advanceStoryDialog());
+    this.el.btnStoryVisitBridge?.addEventListener('click', () => {
+      const targetId = this._currentStoryBridgeId;
+      this.advanceStoryDialog();
+      if (targetId) this.cb?.onGoToBridge?.(targetId);
+    });
+    this.el.btnGuideBridge?.addEventListener('click', () => {
+      if (this._guideBridgeIslandId) {
+        this.audio?.playUiClick();
+        this.cb?.onGoToBridge?.(this._guideBridgeIslandId);
+      }
+    });
+    this.el.questCard?.addEventListener('click', () => {
+      this.audio?.playUiClick();
+      this.cb?.onQuestCardClick?.();
+    });
 
     this.el.btnTitleHowto?.addEventListener('click', () => this.openTitleModal('howto'));
     this.el.btnTitleSettings?.addEventListener('click', () => this.openTitleModal('settings'));
@@ -117,6 +152,38 @@ export class HudUI {
     });
   }
 
+  openPrologue() {
+    if (!this.el.prologueModal || !this.el.prologueBody) return;
+    this.prologueOpen = true;
+    const lang = this.lang;
+    if (this.el.prologueHeading) this.el.prologueHeading.textContent = t(lang, 'prologueTitle');
+    this.el.prologueBody.innerHTML = `
+      <div class="guide-illus-wrap">
+        <img src="img/guide/world.jpg" alt="${t(lang, 'prologueTitle')}" class="guide-illus" draggable="false">
+      </div>
+      <p class="info-lead">${t(lang, 'prologueLead')}</p>
+      <div class="prologue-steps">
+        <div class="prologue-step"><b>${t(lang, 'prologueStep1Title')}</b><span>${t(lang, 'prologueStep1Desc')}</span></div>
+        <div class="prologue-step"><b>${t(lang, 'prologueStep2Title')}</b><span>${t(lang, 'prologueStep2Desc')}</span></div>
+        <div class="prologue-step"><b>${t(lang, 'prologueStep3Title')}</b><span>${t(lang, 'prologueStep3Desc')}</span></div>
+      </div>
+      <div class="prologue-goal-box">${t(lang, 'prologueFirstGoal')}</div>
+      <div class="prologue-cta-row">
+        <button type="button" id="btn-prologue-start" class="prologue-start-btn">${t(lang, 'prologueStartBtn')}</button>
+      </div>
+    `;
+    this.el.prologueBody.querySelector('#btn-prologue-start')?.addEventListener('click', () => {
+      this.closePrologue();
+      this.cb?.onPrologueDone?.();
+    });
+    this.el.prologueModal.classList.remove('hidden');
+  }
+
+  closePrologue() {
+    this.prologueOpen = false;
+    this.el.prologueModal?.classList.add('hidden');
+  }
+
   openTitleModal(kind) {
     this.titleModalKind = kind;
     this.el.titleModal?.classList.remove('hidden');
@@ -129,9 +196,20 @@ export class HudUI {
     this.el.titleModal?.classList.add('hidden');
   }
 
-  showStoryDialog(speakerName, epLabel, text) {
+  showEpisodeClearBanner(label) {
+    const el = this.el.clearBanner;
+    if (!el || !label) return;
+    el.textContent = label;
+    el.classList.add('hidden');
+    void el.offsetWidth; // restart keyframe animation cleanly
+    el.classList.remove('hidden');
+    clearTimeout(this._clearTimer);
+    this._clearTimer = setTimeout(() => el.classList.add('hidden'), 3650);
+  }
+
+  showStoryDialog(speakerName, epLabel, text, bridgeInfo = null) {
     if (!this.el.storyDialog || !text) return;
-    this._storyQueue.push({ speakerName, epLabel, text });
+    this._storyQueue.push({ speakerName, epLabel, text, bridgeInfo });
     if (this.el.storyDialog.classList.contains('hidden')) {
       this._renderNextStoryItem();
     }
@@ -142,12 +220,29 @@ export class HudUI {
     const item = this._storyQueue.shift();
     if (!item) {
       this.el.storyDialog.classList.add('hidden');
+      this._currentStoryBridgeId = null;
       return;
     }
     if (this.el.storySpeaker) this.el.storySpeaker.textContent = item.speakerName;
     if (this.el.storyEp) this.el.storyEp.textContent = item.epLabel;
     if (this.el.storyText) this.el.storyText.textContent = item.text;
     if (this.el.btnStoryNext) this.el.btnStoryNext.textContent = t(this.lang, 'storyNext');
+
+    if (item.bridgeInfo && this.el.storyBridgeBanner && this.el.btnStoryVisitBridge) {
+      this.el.storyBridgeBanner.textContent = t(this.lang, 'bridgeUnlockedBanner', {
+        from: item.bridgeInfo.fromName,
+        to: item.bridgeInfo.toName,
+      });
+      this.el.storyBridgeBanner.classList.remove('hidden');
+      this.el.btnStoryVisitBridge.textContent = t(this.lang, 'btnVisitBridge');
+      this.el.btnStoryVisitBridge.classList.remove('hidden');
+      this._currentStoryBridgeId = item.bridgeInfo.islandId;
+    } else {
+      this.el.storyBridgeBanner?.classList.add('hidden');
+      this.el.btnStoryVisitBridge?.classList.add('hidden');
+      this._currentStoryBridgeId = null;
+    }
+
     this.el.storyDialog.classList.remove('hidden');
   }
 
@@ -473,18 +568,113 @@ export class HudUI {
       const shards = this.state.getEarnedStarShards();
       this.el.starShardsBadge.textContent = '★'.repeat(shards) + '☆'.repeat(5 - shards);
     }
+    if (this.el.controlsStrip) {
+      this.el.controlsStrip.innerHTML = lang === 'en'
+        ? '<kbd>WASD</kbd> Move · <kbd>Click</kbd> Talk/Place · <kbd>Hold Right</kbd> Remove · <kbd>E</kbd> Menu · <kbd>T</kbd> Sky · <kbd>M</kbd> BGM'
+        : '<kbd>WASD</kbd> 移動 · <kbd>クリック</kbd> 話す/置く · <kbd>右長押し</kbd> 撤去 · <kbd>E</kbd> メニュー · <kbd>T</kbd> 空 · <kbd>M</kbd> BGM';
+    }
+    if (this.el.questCard) {
+      this.el.questCard.title = t(lang, 'questCardTip');
+    }
     if (!this.el.questTitle) return;
+
     if (!q) {
+      if (this.el.questStepPill) this.el.questStepPill.textContent = t(lang, 'stepBadge', { ep: QUESTS.length, total: QUESTS.length });
       this.el.questTitle.textContent = t(lang, 'questAllDoneTitle');
       this.el.questDesc.textContent = t(lang, 'questAllDoneDesc');
       if (this.el.questBar) this.el.questBar.style.width = '100%';
+      if (this.el.questNextBridge) this.el.questNextBridge.textContent = t(lang, 'nextBridgeDoneChip');
+      this.el.guideBanner?.classList.add('hidden');
       return;
+    }
+
+    if (this.el.questStepPill) {
+      this.el.questStepPill.textContent = t(lang, 'stepBadge', { ep: q.ep, total: QUESTS.length });
     }
     this.el.questTitle.textContent = L(q, 'title', lang);
     this.el.questDesc.textContent = `${L(q, 'desc', lang)} (${q.progress}/${q.target})`;
     if (this.el.questBar) {
       this.el.questBar.style.width = `${Math.round((q.progress / q.target) * 100)}%`;
     }
+
+    if (this.el.questNextBridge) {
+      const nextBrQ = this.state.getNextBridgeQuest();
+      const brIsland = nextBrQ ? ISLANDS.find((i) => i.id === nextBrQ.unlocksIsland) : null;
+      this.el.questNextBridge.textContent = brIsland
+        ? t(lang, 'nextBridgeChip', { name: L(brIsland, 'name', lang), ep: nextBrQ.ep })
+        : t(lang, 'nextBridgeDoneChip');
+    }
+
+    if (this.el.guideBanner) {
+      this.el.guideBanner.classList.remove('hidden');
+      if (this.el.guideText) this.el.guideText.textContent = L(q, 'stepHint', lang) || L(q, 'desc', lang);
+      // Show quick "Go to Bridge" helper when target is on another unlocked island!
+      const showBridgeBtn = q.action === 'visit_island' && q.targetIsland && this.state.isIslandUnlocked(q.targetIsland);
+      this._guideBridgeIslandId = showBridgeBtn ? q.targetIsland : null;
+      if (this.el.btnGuideBridge) {
+        this.el.btnGuideBridge.textContent = t(lang, 'btnGuideBridge');
+        this.el.btnGuideBridge.classList.toggle('hidden', !showBridgeBtn);
+      }
+    }
+  }
+
+  updateCompass(info) {
+    if (!this.el.guideBanner || !info) return;
+    if (this.el.guideArrow) this.el.guideArrow.textContent = info.arrow;
+    if (this.el.guideDist) this.el.guideDist.textContent = `${info.dist}m`;
+  }
+
+  _renderSkyMapSvg(lang) {
+    const unlocked = new Set(this.state.getUnlockedIslands());
+    const visited = new Set(this.state.stats.visitedIslands);
+    const activeQ = this.state.getActiveQuest();
+    const targetIslandId = activeQ?.targetIsland || (activeQ?.guide?.id && ISLANDS.some((i) => i.id === activeQ.guide.id) ? activeQ.guide.id : null);
+
+    // Map XZ world coords (-52..50, -58..38) to SVG (0..540, 0..240)
+    const toSvg = (x, z) => [
+      Math.round(((x + 54) / 106) * 490 + 25),
+      Math.round(((z + 60) / 102) * 206 + 18),
+    ];
+    const islMap = new Map(ISLANDS.map((i) => [i.id, i]));
+
+    const bridgeLines = SKY_BRIDGES.map((br) => {
+      const a = islMap.get(br.fromIsland);
+      const b = islMap.get(br.toIsland);
+      if (!a || !b) return '';
+      const [x1, y1] = toSvg(a.center.x, a.center.z);
+      const [x2, y2] = toSvg(b.center.x, b.center.z);
+      const open = unlocked.has(br.toIsland);
+      return open
+        ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${br.color || '#FF9EC4'}" stroke-width="4" stroke-linecap="round" opacity="0.92"/>`
+        : `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#b9c6df" stroke-width="2" stroke-dasharray="5 5" opacity="0.55"/>`;
+    }).join('');
+
+    const nodes = ISLANDS.map((isl) => {
+      const [cx, cy] = toSvg(isl.center.x, isl.center.z);
+      const isOpen = unlocked.has(isl.id);
+      const isHere = this.currentIslandId === isl.id;
+      const isTarget = targetIslandId === isl.id;
+      const isVis = visited.has(isl.id);
+      const fill = isHere ? '#FFD34E' : isOpen ? (isVis ? '#82D1FF' : '#FFB5D6') : '#CFD7E6';
+      const stroke = isTarget ? '#FF7FB6' : '#FFFFFF';
+      const label = L(isl, 'name', lang).slice(0, lang === 'en' ? 11 : 6);
+      return `
+        <g class="sky-map-node ${isOpen ? '' : 'locked'}" data-map-warp="${isl.id}" data-locked="${isOpen ? '0' : '1'}">
+          ${isTarget ? `<circle cx="${cx}" cy="${cy}" r="14" fill="none" stroke="#FF8AC2" stroke-width="2.5" opacity="0.85"/>` : ''}
+          <circle cx="${cx}" cy="${cy}" r="${isHere ? 9.5 : 7.5}" fill="${fill}" stroke="${stroke}" stroke-width="2.4"/>
+          <text x="${cx}" y="${cy + 17}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${isOpen ? '#3C314C' : '#85809A'}">${isOpen ? '' : '🔒'}${label}</text>
+        </g>
+      `;
+    }).join('');
+
+    return `
+      <div class="sky-map-wrap">
+        <svg class="sky-map-svg" viewBox="0 0 540 242" role="img" aria-label="${t(lang, 'secIslands')}">
+          ${bridgeLines}
+          ${nodes}
+        </svg>
+      </div>
+    `;
   }
 
   renderModeChips() {
@@ -661,15 +851,24 @@ export class HudUI {
       `;
     } else {
       const s = this.state.settings;
+      const unlocked = new Set(this.state.getUnlockedIslands());
       body.innerHTML = `
-        <h3 class="sec-h">${t(lang, 'secIslands')}</h3>
+        <h3 class="sec-h">${t(lang, 'secIslands')} (${unlocked.size}/${ISLANDS.length})</h3>
+        ${this._renderSkyMapSvg(lang)}
         <div class="island-grid">
           ${ISLANDS.map((isl) => {
+            const isOpen = unlocked.has(isl.id);
             const visited = this.state.stats.visitedIslands.includes(isl.id);
+            const isHere = this.currentIslandId === isl.id;
+            const unlockEp = this.state.getIslandUnlockEpisode(isl.id);
+            const statusText = !isOpen && unlockEp
+              ? t(lang, 'islandLockedHint', { ep: unlockEp.ep })
+              : visited ? t(lang, 'islandVisitedTag') : t(lang, 'islandUnlockedTag');
             return `
-              <button type="button" class="island-btn" data-warp="${isl.id}">
-                <b>${visited ? '✨' : '☁️'} ${L(isl, 'name', lang)}</b>
+              <button type="button" class="island-btn ${isOpen ? '' : 'locked'} ${isHere ? 'current-island' : ''}" data-warp="${isl.id}" ${isOpen ? '' : 'disabled'}>
+                <b>${!isOpen ? '🔒' : visited ? '✨' : '🌈'} ${L(isl, 'name', lang)}</b>
                 <small>${L(isl, 'subtitle', lang)}</small>
+                <span class="island-status-tag">${statusText}</span>
               </button>
             `;
           }).join('')}
@@ -747,7 +946,16 @@ export class HudUI {
 
       body.querySelectorAll('[data-warp]').forEach((b) => {
         b.addEventListener('click', () => {
+          if (!this.state.isIslandUnlocked(b.dataset.warp)) return;
           this.cb?.onTeleportIsland?.(b.dataset.warp);
+          this.setMenuOpen(false);
+        });
+      });
+      body.querySelectorAll('[data-map-warp]').forEach((g) => {
+        g.addEventListener('click', () => {
+          const id = g.dataset.mapWarp;
+          if (!id || !this.state.isIslandUnlocked(id)) return;
+          this.cb?.onTeleportIsland?.(id);
           this.setMenuOpen(false);
         });
       });

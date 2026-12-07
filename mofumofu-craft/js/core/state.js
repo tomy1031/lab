@@ -1,8 +1,8 @@
 // js/core/state.js — Persistent game state, inventory, hotbar, quests, undo/redo, settings & world export.
-import { DEFAULT_HOTBAR, INITIAL_INVENTORY, ITEMS, QUESTS, DYE_COLORS } from './constants.js';
+import { DEFAULT_HOTBAR, INITIAL_INVENTORY, ITEMS, QUESTS, ISLANDS, DYE_COLORS } from './constants.js';
 import { detectDefaultLang } from './i18n.js';
 
-const SAVE_KEY = 'mofumofu_craft_vr_save_v1';
+const SAVE_KEY = 'mofumofu_craft_vr_save_v2';
 const SETTINGS_KEY = 'mofumofu_craft_vr_settings_v1';
 
 export const DEFAULT_SETTINGS = {
@@ -15,7 +15,7 @@ export const DEFAULT_SETTINGS = {
   bgm: true,
   bgmTrack: 'auto',          // 'auto' | 'pokapoka' | 'sweetcandy' | 'nightglow'
   textSize: 'normal',        // 'normal' | 'large'
-  creative: false,           // true = infinite blocks & crafting
+  creative: false,           // true = infinite blocks, crafting & all 16 islands unlocked
   timeOfDay: 'day',          // 'day' | 'sunset' | 'night'
 };
 
@@ -38,10 +38,13 @@ export class GameState {
     this.stats = {
       blocksPlaced: 0,
       lampsPlaced: 0,
+      ep3Blocks: 0,
+      ep3Lamps: 0,
       crafted: 0,
       harvested: 0,
       crystalsMined: 0,
       totalTalks: 0,
+      prologueSeen: false,
       visitedIslands: ['village'],
     };
 
@@ -85,7 +88,6 @@ export class GameState {
   assignHotbar(slotIndex, itemId) {
     if (!ITEMS[itemId]) return;
     if (slotIndex < 0 || slotIndex >= this.hotbar.length) return;
-    // If already in hotbar, just focus it
     const existing = this.hotbar.indexOf(itemId);
     if (existing !== -1) {
       this.hotbarIndex = existing;
@@ -150,10 +152,39 @@ export class GameState {
     this.emit('undoStack');
   }
 
-  // Quest & Story progression (30 episodes / 5 Star Shards)
+  // === Strictly Sequential Story Progression (30 episodes / 5 Star Shards / 15 Sky Bridges) ===
   getActiveQuest() {
     for (const q of QUESTS) {
       if (!this.quests[q.id]?.done) return { ...q, ...(this.quests[q.id] || { progress: 0, done: false }) };
+    }
+    return null;
+  }
+
+  getUnlockedIslands() {
+    if (this.settings.creative) return ISLANDS.map((i) => i.id);
+    const unlocked = ['village'];
+    for (const q of QUESTS) {
+      if (q.unlocksIsland && this.quests[q.id]?.done && !unlocked.includes(q.unlocksIsland)) {
+        unlocked.push(q.unlocksIsland);
+      }
+    }
+    return unlocked;
+  }
+
+  isIslandUnlocked(islandId) {
+    return this.getUnlockedIslands().includes(islandId);
+  }
+
+  getIslandUnlockEpisode(islandId) {
+    return QUESTS.find((q) => q.unlocksIsland === islandId) || null;
+  }
+
+  getNextBridgeQuest() {
+    const active = this.getActiveQuest();
+    if (!active) return null;
+    const idx = QUESTS.findIndex((q) => q.id === active.id);
+    for (let i = Math.max(0, idx); i < QUESTS.length; i++) {
+      if (QUESTS[i].unlocksIsland) return QUESTS[i];
     }
     return null;
   }
@@ -174,7 +205,14 @@ export class GameState {
     return count;
   }
 
+  /**
+   * Advances ONLY the currently active sequential episode!
+   * Prevents confusing out-of-order completions (e.g. clearing Ep.3 while still on Ep.1).
+   */
   advanceQuest(questId, progressValue = null, delta = 0) {
+    const active = this.getActiveQuest();
+    if (!active || active.id !== questId) return false;
+
     const def = QUESTS.find((q) => q.id === questId);
     if (!def) return false;
     const st = this.quests[questId] || (this.quests[questId] = { progress: 0, done: false });
@@ -189,6 +227,9 @@ export class GameState {
       for (const [id, cnt] of Object.entries(def.reward || {})) {
         this.addItem(id, cnt);
       }
+      if (def.unlocksIsland) {
+        this.emit('bridgeUnlocked', { islandId: def.unlocksIsland, quest: def });
+      }
       this.emit('questComplete', def);
       return true;
     }
@@ -198,33 +239,45 @@ export class GameState {
 
   recordBlockPlaced(itemId) {
     this.stats.blocksPlaced += 1;
-    if (ITEMS[itemId]?.isLamp) this.stats.lampsPlaced += 1;
-    // Ep.3: 5 blocks + 1 lamp = 6
-    const bScore = Math.min(5, this.stats.blocksPlaced);
-    const lScore = Math.min(1, this.stats.lampsPlaced);
-    this.advanceQuest('q3_house', bScore + lScore);
-    this.advanceQuest('q2_6_decor', this.stats.blocksPlaced);
-    this.advanceQuest('q4_4_lamps', this.stats.lampsPlaced);
-    this.advanceQuest('q5_3_build30', this.stats.blocksPlaced);
+    const isLamp = !!ITEMS[itemId]?.isLamp;
+    if (isLamp) this.stats.lampsPlaced += 1;
+
+    const active = this.getActiveQuest();
+    if (!active) return;
+
+    if (active.action === 'build_house') {
+      if (isLamp) this.stats.ep3Lamps = Math.min(1, (this.stats.ep3Lamps || 0) + 1);
+      else this.stats.ep3Blocks = Math.min(4, (this.stats.ep3Blocks || 0) + 1);
+      this.advanceQuest(active.id, (this.stats.ep3Blocks || 0) + (this.stats.ep3Lamps || 0));
+    } else if (active.action === 'place_block') {
+      this.advanceQuest(active.id, null, 1);
+    } else if (active.action === 'place_lamp' && isLamp) {
+      this.advanceQuest(active.id, null, 1);
+    }
   }
 
   recordCraft() {
     this.stats.crafted += 1;
-    this.advanceQuest('q2_craft', 1);
-    this.advanceQuest('q3_5_craft5', this.stats.crafted);
-    this.advanceQuest('q5_6_finale', this.stats.crafted);
+    const active = this.getActiveQuest();
+    if (active && active.action === 'craft') {
+      this.advanceQuest(active.id, null, 1);
+    }
   }
 
   recordHarvest() {
     this.stats.harvested += 1;
-    this.advanceQuest('q5_farm', 1);
-    this.advanceQuest('q4_3_harvest3', this.stats.harvested);
+    const active = this.getActiveQuest();
+    if (active && active.action === 'harvest') {
+      this.advanceQuest(active.id, null, 1);
+    }
   }
 
   recordCrystalMined(amount = 1) {
     this.stats.crystalsMined += amount;
-    this.advanceQuest('q6_crystal', this.stats.crystalsMined);
-    this.advanceQuest('q4_5_mine6', this.stats.crystalsMined);
+    const active = this.getActiveQuest();
+    if (active && active.action === 'mine_crystal') {
+      this.advanceQuest(active.id, null, amount);
+    }
   }
 
   recordIslandVisited(islandId) {
@@ -232,24 +285,10 @@ export class GameState {
       this.stats.visitedIslands.push(islandId);
       this.emit('islandDiscovered', islandId);
     }
-    if (islandId === 'meadow') this.advanceQuest('q4_meadow', 1);
-    if (islandId === 'orchard') this.advanceQuest('q1_6_orchard', 1);
-    if (islandId === 'windmill') this.advanceQuest('q8_hills', 1);
-    if (islandId === 'rainbow') this.advanceQuest('q2_2_rainbow', 1);
-    if (islandId === 'hotspring') this.advanceQuest('q2_4_hotspring', 1);
-    if (islandId === 'music') this.advanceQuest('q2_5_music', 1);
-    if (islandId === 'harbor') this.advanceQuest('q3_1_harbor', 1);
-    if (islandId === 'bakery') this.advanceQuest('q3_2_bakery', 1);
-    if (islandId === 'library') this.advanceQuest('q3_3_library', 1);
-    if (islandId === 'clockwork') this.advanceQuest('q3_4_clockwork', 1);
-    if (islandId === 'star') this.advanceQuest('q7_star', 1);
-    if (islandId === 'aurora') this.advanceQuest('q4_2_aurora', 1);
-    if (islandId === 'sanctuary') this.advanceQuest('q5_1_sanctuary', 1);
-    if (islandId === 'castle') this.advanceQuest('q9_castle', 1);
-
-    const visitedCount = this.stats.visitedIslands.length;
-    this.advanceQuest('q4_6_explore10', visitedCount);
-    this.advanceQuest('q5_5_all16', visitedCount);
+    const active = this.getActiveQuest();
+    if (active && active.action === 'visit_island' && active.targetIsland === islandId) {
+      this.advanceQuest(active.id, 1);
+    }
   }
 
   getTotalFriendshipHearts() {
@@ -260,8 +299,14 @@ export class GameState {
   addFriendship(residentId, amount = 1) {
     this.friendship[residentId] = Math.min(5, (this.friendship[residentId] || 0) + amount);
     this.stats.totalTalks = (this.stats.totalTalks || 0) + 1;
-    this.advanceQuest('q3_6_friends', this.stats.totalTalks);
-    this.advanceQuest('q5_4_friends12', this.stats.totalTalks);
+    const active = this.getActiveQuest();
+    if (active) {
+      if (active.action === 'talk_resident' && active.targetResident === residentId) {
+        this.advanceQuest(active.id, 1);
+      } else if (active.action === 'talk_any') {
+        this.advanceQuest(active.id, null, 1);
+      }
+    }
     this.emit('friendship', { residentId, level: this.friendship[residentId] });
   }
 

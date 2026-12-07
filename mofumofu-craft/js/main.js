@@ -8,6 +8,8 @@ import { GameState } from './core/state.js';
 import { SoundEngine } from './core/audio.js';
 import { VoxelWorld } from './world/voxel.js';
 import { generateSkyWorld } from './world/islands.js';
+import { syncUnlockedBridges, getBridgeForIsland, buildBridgeVoxels } from './world/bridges.js';
+import { GuidanceSystem } from './world/guidance.js';
 import { SkyEnvironment } from './world/sky.js';
 import { PastelBloomComposer } from './world/bloom.js';
 import { WorldRenderer } from './world/renderer.js';
@@ -60,6 +62,7 @@ const { resources, landmarks } = generateSkyWorld(voxelWorld);
 
 const sky = new SkyEnvironment(scene, landmarks);
 const worldRenderer = new WorldRenderer(scene, voxelWorld, resources, landmarks);
+const guidance = new GuidanceSystem(scene);
 const residents = new ResidentManager(scene, worldRenderer);
 const building = new BuildingSystem(scene, voxelWorld, state, worldRenderer, audio);
 const farming = new FarmingSystem(scene, voxelWorld, state, worldRenderer, audio);
@@ -69,6 +72,8 @@ rig.attachTextures(worldRenderer.textures, worldRenderer.roundedBoxGeo);
 const hadSave = state.loadFromStorage(voxelWorld, farming);
 sky.setTimeOfDay(state.settings.timeOfDay, true);
 audio.setTimeOfDay(state.settings.timeOfDay);
+syncUnlockedBridges(voxelWorld, state.getUnlockedIslands());
+guidance.syncBridges(state.getUnlockedIslands());
 worldRenderer.syncVoxels(true);
 
 let currentIslandId = 'village';
@@ -76,6 +81,7 @@ let saveDebounce = null;
 let orbitAngle = 0.55;
 let lastTime = performance.now();
 let vrSupportState = 'checking';
+const _camFwd = new THREE.Vector3();
 
 function scheduleSave() {
   clearTimeout(saveDebounce);
@@ -84,7 +90,30 @@ function scheduleSave() {
   }, 4000);
 }
 
+function syncStoryProgressionVisuals() {
+  const unlocked = state.getUnlockedIslands();
+  const changed = syncUnlockedBridges(voxelWorld, unlocked);
+  if (changed) worldRenderer.syncVoxels(true);
+  guidance.syncBridges(unlocked);
+
+  const q = state.getActiveQuest();
+  if (!q) {
+    guidance.setTarget(null);
+    residents.setActiveQuestResident(null, lang());
+    return;
+  }
+  const pos = q.guide?.pos || null;
+  guidance.setTarget(pos);
+  const highlightRes = q.action === 'talk_resident'
+    ? q.targetResident
+    : q.action === 'talk_any'
+      ? q.speaker
+      : null;
+  residents.setActiveQuestResident(highlightRes, lang());
+}
+
 function warpToIsland(islandId) {
+  if (!state.isIslandUnlocked(islandId)) return;
   const isl = ISLANDS.find((i) => i.id === islandId);
   if (!isl) return;
   rig.teleportTo(isl.spawn.x + 0.5, isl.spawn.y, isl.spawn.z + 0.5);
@@ -92,6 +121,23 @@ function warpToIsland(islandId) {
   state.recordIslandVisited(isl.id);
   hud.setIslandById(isl.id);
   hud.toast(t(lang(), 'toastWarp', { name: L(isl, 'name', lang()) }));
+}
+
+function goToBridgeForIsland(islandId) {
+  const br = getBridgeForIsland(islandId);
+  if (!br || !state.isIslandUnlocked(islandId)) {
+    warpToIsland(islandId);
+    return;
+  }
+  if (br.dockView) {
+    rig.teleportTo(br.dockView.x, br.dockView.y, br.dockView.z);
+    rig.yaw = br.dockView.yaw;
+    rig.pitch = -0.06;
+  }
+  currentIslandId = br.fromIsland;
+  hud.setIslandById(br.fromIsland);
+  const toIsl = ISLANDS.find((i) => i.id === islandId);
+  if (toIsl) hud.toast(t(lang(), 'toastBridgeUnlocked', { name: L(toIsl, 'name', lang()) }), 3800);
 }
 
 function cycleTimeOfDay() {
@@ -117,7 +163,7 @@ function takePhotoSnapshot() {
   hud.toast(t(lang(), 'toastPhoto'));
 }
 
-function showEpisodeStoryLine(questDef, field = 'outro') {
+function showEpisodeStoryLine(questDef, field = 'outro', withBridgeCelebration = false) {
   if (!questDef) return;
   const line = L(questDef, field, lang());
   if (!line) return;
@@ -127,7 +173,21 @@ function showEpisodeStoryLine(questDef, field = 'outro') {
   const epLabel = questDef.chapterClear && field === 'outro' && ch
     ? t(lang(), 'storyChapterClear', { chapter: L(ch, 'title', lang()) })
     : L(questDef, 'title', lang());
-  hud.showStoryDialog(speakerLabel, epLabel, line);
+
+  let bridgeInfo = null;
+  if (withBridgeCelebration && questDef.unlocksIsland) {
+    const br = getBridgeForIsland(questDef.unlocksIsland);
+    const fromIsl = ISLANDS.find((i) => i.id === (br?.fromIsland || 'village'));
+    const toIsl = ISLANDS.find((i) => i.id === questDef.unlocksIsland);
+    if (fromIsl && toIsl) {
+      bridgeInfo = {
+        islandId: toIsl.id,
+        fromName: L(fromIsl, 'name', lang()),
+        toName: L(toIsl, 'name', lang()),
+      };
+    }
+  }
+  hud.showStoryDialog(speakerLabel, epLabel, line, bridgeInfo);
 }
 
 function exportIslandFile() {
@@ -159,6 +219,18 @@ scene.add(wristMenu.group);
 const hud = new HudUI(state, audio, {
   onMenuToggle: () => {},
   onTeleportIsland: warpToIsland,
+  onGoToBridge: goToBridgeForIsland,
+  onQuestCardClick: () => {
+    const active = state.getActiveQuest();
+    if (active) showEpisodeStoryLine(active, 'intro');
+  },
+  onPrologueDone: () => {
+    state.stats.prologueSeen = true;
+    scheduleSave();
+    if (!('ontouchstart' in window)) renderer.domElement.requestPointerLock?.();
+    const firstEp = state.getActiveQuest();
+    if (firstEp) showEpisodeStoryLine(firstEp, 'intro');
+  },
   onSetTime: (mode) => {
     sky.setTimeOfDay(mode);
     audio.setTimeOfDay(mode);
@@ -174,6 +246,7 @@ const hud = new HudUI(state, audio, {
     if (state.applySnapshot(data, voxelWorld, farming)) {
       sky.setTimeOfDay(state.settings.timeOfDay);
       audio.setTimeOfDay(state.settings.timeOfDay);
+      syncStoryProgressionVisuals();
       worldRenderer.syncVoxels(true);
       state.saveToStorage(voxelWorld, farming);
     }
@@ -183,6 +256,7 @@ const hud = new HudUI(state, audio, {
     voxelWorld.importDeltas([]);
     farming.crops.clear();
     farming.seedInitial();
+    syncStoryProgressionVisuals();
     worldRenderer.syncVoxels(true);
     hud.toast(t(lang(), 'toastReset'));
   },
@@ -204,23 +278,45 @@ function updateVrSupportLabel() {
   btnVRSub.textContent = t(lang(), k);
 }
 
+syncStoryProgressionVisuals();
+
 state.onChange((ev, payload) => {
   rig.updateHeldVisual(state.getSelectedItemId());
   if (wristMenu.visible) wristMenu.redraw();
-  if (ev === 'setting' && payload?.key === 'lang') {
-    updateVrSupportLabel();
-    const offBadge = document.getElementById('offline-status');
-    if (offBadge) offBadge.textContent = t(lang(), window.MOFUMOFU_BUILD ? 'offlineReady' : 'offlineDefault');
+  if (ev === 'setting' && (payload?.key === 'lang' || payload?.key === 'creative')) {
+    if (payload?.key === 'lang') {
+      updateVrSupportLabel();
+      const offBadge = document.getElementById('offline-status');
+      if (offBadge) offBadge.textContent = t(lang(), window.MOFUMOFU_BUILD ? 'offlineReady' : 'offlineDefault');
+    }
+    syncStoryProgressionVisuals();
+  }
+  if (ev === 'bridgeUnlocked' && payload?.islandId) {
+    syncStoryProgressionVisuals();
+    const br = getBridgeForIsland(payload.islandId);
+    if (br) {
+      const cells = buildBridgeVoxels(br);
+      for (let i = 0; i < cells.length; i += 3) {
+        worldRenderer.spawnBurst(cells[i].x + 0.5, cells[i].y + 1.3, cells[i].z + 0.5, br.color || '#FFE880', 4, 'star');
+      }
+    }
+    const isl = ISLANDS.find((i) => i.id === payload.islandId);
+    if (isl) hud.toast(t(lang(), 'toastBridgeUnlocked', { name: L(isl, 'name', lang()) }), 5200);
   }
   if (ev === 'questComplete' && payload) {
     audio.playQuestComplete();
+    const p = rig.getPlayerWorldPos();
+    worldRenderer.spawnBurst(p.x, p.y + 1.8, p.z, '#FFE47A', 14, 'star');
+    worldRenderer.spawnBurst(p.x, p.y + 1.6, p.z, '#FF9EC7', 10, 'heart');
+    hud.showEpisodeClearBanner(`✨ ${L(payload, 'title', lang())} — CLEAR!`);
     hud.toast(t(lang(), 'toastQuestDone', {
       title: L(payload, 'title', lang()),
       reward: L(payload, 'rewardText', lang()),
     }), 4800);
-    showEpisodeStoryLine(payload, 'outro');
+    showEpisodeStoryLine(payload, 'outro', true);
     const nextQ = state.getActiveQuest();
-    if (nextQ) showEpisodeStoryLine(nextQ, 'intro');
+    if (nextQ) showEpisodeStoryLine(nextQ, 'intro', false);
+    syncStoryProgressionVisuals();
     scheduleSave();
   }
   if (ev === 'inventory' || ev === 'undoStack') scheduleSave();
@@ -242,20 +338,20 @@ function performPrimaryAction(fromVRController = null) {
     }
   }
 
-  // Talk / Pat any of the 9 residents
+  // Talk / Pat any of the 16 plush residents
   const resHit = residents.raycast(origin, dir, 7.0);
   if (resHit) {
     const r = resHit.resident;
+    const wasEp1 = !state.quests.q1_meet?.done;
+    state.addFriendship(r.data.id, 1);
     let customLine = null;
     if (r.data.id === 'mokku') {
-      const done1 = state.advanceQuest('q1_meet', 1);
-      if (done1) customLine = t(lang(), 'mokkuQuest1Done');
+      if (wasEp1 && state.quests.q1_meet?.done) customLine = t(lang(), 'mokkuQuest1Done');
       else if (state.quests.q3_house?.done) customLine = t(lang(), 'mokkuQuest3Done');
     } else if (r.data.id === 'fuwari' && state.quests.q5_farm?.done) {
       customLine = t(lang(), 'fuwariQuest5Done');
     }
     const info = residents.interact(r, lang(), customLine);
-    state.addFriendship(r.data.id, 1);
     audio.playChirp(r.data.species);
     rig.pulseHaptic(fromVRController, 0.25, 30);
     hud.toast(`💬 ${info.name}: "${info.line}"`, 4600);
@@ -378,16 +474,29 @@ function enterPlayMode() {
   if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
     touchEl?.classList.remove('hidden');
   }
-  hud.toast(t(lang(), hadSave ? 'toastWelcomeBack' : 'toastWelcome'), 4800);
-  if (!hadSave && !state.quests.q1_meet?.done) {
-    const firstEp = state.getActiveQuest();
-    if (firstEp) showEpisodeStoryLine(firstEp, 'intro');
+  syncStoryProgressionVisuals();
+
+  // First-time players start facing Mokku & the golden ★ beacon, with a clear 10-second World Prologue!
+  if (!hadSave && !state.stats.prologueSeen && !state.quests.q1_meet?.done) {
+    rig.root.position.set(0.5, 1.0, 6.5);
+    rig.yaw = -0.27;
+    rig.pitch = -0.04;
+    if (!rig.inXR) {
+      hud.openPrologue();
+    } else {
+      state.stats.prologueSeen = true;
+      const firstEp = state.getActiveQuest();
+      if (firstEp) showEpisodeStoryLine(firstEp, 'intro');
+    }
+    return;
   }
+
+  hud.toast(t(lang(), hadSave ? 'toastWelcomeBack' : 'toastWelcome'), 4800);
 }
 
 btnPC?.addEventListener('click', () => {
   enterPlayMode();
-  if (!('ontouchstart' in window)) renderer.domElement.requestPointerLock?.();
+  if (!hud.prologueOpen && !('ontouchstart' in window)) renderer.domElement.requestPointerLock?.();
 });
 
 if (navigator.xr && navigator.xr.isSessionSupported) {
@@ -434,7 +543,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 renderer.domElement.addEventListener('mousedown', (e) => {
-  if (!rig.playing || rig.inXR || hud.menuOpen) return;
+  if (!rig.playing || rig.inXR || hud.menuOpen || hud.prologueOpen) return;
   audio.unlock();
   if (!rig.pointerLocked && !('ontouchstart' in window)) {
     renderer.domElement.requestPointerLock?.();
@@ -447,18 +556,18 @@ window.addEventListener('mouseup', (e) => { if (e.button === 2) rig.mouseSeconda
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
 window.addEventListener('mousemove', (e) => {
-  if (!rig.playing || rig.inXR || hud.menuOpen) return;
+  if (!rig.playing || rig.inXR || hud.menuOpen || hud.prologueOpen) return;
   if (rig.pointerLocked) rig.addLookDelta(e.movementX, e.movementY);
 });
 
 window.addEventListener('wheel', (e) => {
-  if (!rig.playing || hud.menuOpen) return;
+  if (!rig.playing || hud.menuOpen || hud.prologueOpen) return;
   state.selectHotbar(state.hotbarIndex + (e.deltaY > 0 ? 1 : -1));
   audio.playUiClick();
 }, { passive: true });
 
 window.addEventListener('keydown', (e) => {
-  if (!rig.playing) return;
+  if (!rig.playing || hud.prologueOpen) return;
   rig.keys.add(e.code);
 
   if (e.code === 'KeyE' || e.code === 'Tab') {
@@ -652,7 +761,16 @@ renderer.setAnimationLoop((now) => {
     }
   }
 
+  guidance.visible = rig.playing;
+  if (!rig.playing) guidance.beaconGroup.visible = false;
+  else if (guidance.targetPos) {
+    guidance.beaconGroup.visible = true;
+    camera.getWorldDirection(_camFwd);
+    hud.updateCompass(guidance.getCompassInfo(rig.getPlayerWorldPos(), _camFwd));
+  }
+
   sky.update(dt, rig.playing ? rig.getPlayerWorldPos() : new THREE.Vector3(0, 1, 0));
+  guidance.update(dt);
   farming.update(dt);
   worldRenderer.update(dt);
   residents.update(dt, rig.getPlayerWorldPos());
@@ -660,7 +778,7 @@ renderer.setAnimationLoop((now) => {
   bloom.render(scene, camera);
 });
 
-// Optional ?shot=title|village|castle|windmill|panorama static-frame verification mode
+// Optional ?shot=title|village|mokku|prologue|castle|windmill|panorama static-frame verification mode
 const shotMode = urlParams.get('shot');
 if (shotMode) {
   const reqTime = urlParams.get('time') || 'day';
@@ -674,10 +792,21 @@ if (shotMode) {
     titleEl.classList.add('hidden');
     hudEl.classList.remove('hidden');
     if (shotMode === 'village') {
-      rig.root.position.set(1.4, 1.0, 4.9);
-      rig.yaw = 0.08;
-      rig.pitch = -0.14;
-      state.selectHotbar(1); // pink_plush two-tone with 3D fur shells!
+      rig.root.position.set(0.5, 1.0, 6.5);
+      rig.yaw = -0.27;
+      rig.pitch = -0.04;
+      state.selectHotbar(1);
+    } else if (shotMode === 'mokku') {
+      // Close-up right in front of Mokku to inspect clean velvety plush shading!
+      rig.root.position.set(2.45, 1.0, 1.15);
+      rig.yaw = 0.0;
+      rig.pitch = -0.24;
+      state.selectHotbar(0);
+    } else if (shotMode === 'prologue') {
+      rig.root.position.set(0.5, 1.0, 6.5);
+      rig.yaw = -0.27;
+      rig.pitch = -0.04;
+      hud.openPrologue();
     } else if (shotMode === 'castle') {
       rig.root.position.set(-14.0, 7.0, -21.2);
       rig.yaw = 0.0;
@@ -696,18 +825,26 @@ if (shotMode) {
       orbitAngle = 0.16;
     }
   }
+  syncStoryProgressionVisuals();
   let framesLeft = 4;
   renderer.setAnimationLoop(() => {
     const dt = 0.016;
     if (!rig.playing) {
+      guidance.visible = false;
+      guidance.beaconGroup.visible = false;
       setTitleCameraPose(orbitAngle);
     } else {
+      guidance.visible = shotMode !== 'mokku';
+      guidance.beaconGroup.visible = guidance.visible && !!guidance.targetPos;
       rig.update(dt, {});
+      camera.getWorldDirection(_camFwd);
+      hud.updateCompass(guidance.getCompassInfo(rig.getPlayerWorldPos(), _camFwd));
       const { origin, dir } = rig.getAimRay();
       const hit = voxelWorld.raycast(origin, dir, MAX_REACH);
       building.updatePreview(hit, rig.getPlayerWorldPos(), dir);
     }
     sky.update(dt, rig.playing ? rig.getPlayerWorldPos() : new THREE.Vector3(0, 1, 0));
+    guidance.update(dt);
     farming.update(dt);
     worldRenderer.update(dt);
     residents.update(dt, rig.getPlayerWorldPos());
@@ -717,7 +854,7 @@ if (shotMode) {
   });
 }
 
-window.__MOFUMOFU__ = { state, voxelWorld, building, farming, sky, rig, residents, bloom, warpToIsland };
+window.__MOFUMOFU__ = { state, voxelWorld, building, farming, sky, rig, residents, bloom, guidance, warpToIsland, goToBridgeForIsland };
 
 if ('serviceWorker' in navigator && window.MOFUMOFU_BUILD) {
   navigator.serviceWorker.register('./sw.js').then((reg) => {
