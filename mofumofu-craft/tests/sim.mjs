@@ -13,6 +13,7 @@ import { SoundEngine, BGM_TRACKS } from '../js/core/audio.js';
 import { GameState } from '../js/core/state.js';
 import { VoxelWorld } from '../js/world/voxel.js';
 import { generateSkyWorld } from '../js/world/islands.js';
+import { SKY_BRIDGES, syncUnlockedBridges } from '../js/world/bridges.js';
 import { BuildingSystem } from '../js/systems/building.js';
 import { FarmingSystem } from '../js/systems/farming.js';
 import { canCraft, craftRecipe } from '../js/systems/crafting.js';
@@ -32,6 +33,7 @@ test('16 floating islands, 16 residents, resources & landmarks generate cleanly'
   const { resources, landmarks } = generateSkyWorld(world);
   assert.equal(ISLANDS.length, 16, 'Expected 16 floating sky islands');
   assert.equal(RESIDENTS_DATA.length, 16, 'Expected 16 original plush residents');
+  assert.equal(SKY_BRIDGES.length, 15, 'Expected 15 progressive Rainbow Sky Bridges');
   assert.ok(world.blocks.size > 4000, `Expected >4000 voxel blocks across 16 islands, got ${world.blocks.size}`);
   assert.ok(resources.length >= 60, `Expected >=60 gatherable resources, got ${resources.length}`);
   for (const kind of ['windmill', 'grand_windmill', 'pavilion', 'grand_castle', 'cloud_star_tree', 'hotspring_pool', 'music_gazebo', 'balloon_dock', 'library_dome', 'clock_tower', 'aurora_ring', 'sheep_monument']) {
@@ -65,7 +67,7 @@ test('JA / EN bilingual i18n covers every key, item, island, resident, chapter, 
     assert.ok(ch.titleEn && ch.subtitleEn && ch.shardNameEn, `Chapter ${ch.id} missing EN text`);
   }
   for (const q of QUESTS) {
-    assert.ok(q.titleEn && q.descEn && q.rewardTextEn && q.introEn && q.outroEn, `Episode ${q.id} missing EN text`);
+    assert.ok(q.titleEn && q.descEn && q.stepHintEn && q.rewardTextEn && q.introEn && q.outroEn, `Episode ${q.id} missing EN text`);
   }
 });
 
@@ -145,8 +147,13 @@ test('BuildingSystem: continuous line placement lays multiple bridge blocks at o
   assert.equal(state.getCount('bridge_plank'), 8);
 });
 
-test('Crafting system validates materials, crafts blocks/furniture & completes Ep.2', () => {
+test('Crafting system validates materials, crafts blocks/furniture & completes Ep.2 in sequence', () => {
   const state = new GameState();
+  // First clear Ep.1 (Meet Mokku) so Ep.2 is the active sequential episode
+  state.addFriendship('mokku', 1);
+  assert.equal(state.quests.q1_meet.done, true);
+  assert.equal(state.getActiveQuest().id, 'q2_craft');
+
   const rec = RECIPES.find((r) => r.id === 'r_cream_plush');
   assert.equal(canCraft(state, rec), true);
   const beforeCotton = state.getCount('cotton');
@@ -155,16 +162,24 @@ test('Crafting system validates materials, crafts blocks/furniture & completes E
   const res = craftRecipe(state, 'r_cream_plush');
   assert.equal(res.ok, true);
   assert.equal(state.getCount('cotton'), beforeCotton - 2);
-  // Ep.2 reward also adds +6 cream_plush on first craft!
+  // Ep.2 reward also adds +8 cream_plush on completion!
   assert.equal(state.quests.q2_craft.done, true);
-  assert.equal(state.getCount('cream_plush'), beforePlush + 4 + 6);
+  assert.equal(state.getCount('cream_plush'), beforePlush + 4 + 8);
 });
 
-test('Farming system plants seed, waters, grows to stage 2, harvests & completes Ep.5', () => {
+test('Farming system plants seed, waters, grows to stage 2, harvests & completes Ep.5 in sequence', () => {
   const world = new VoxelWorld();
   generateSkyWorld(world);
   const state = new GameState();
   const farming = new FarmingSystem(null, world, state, null, null);
+
+  // Advance Ep.1 -> Ep.4 sequentially so Ep.5 is active
+  state.addFriendship('mokku', 1);
+  state.recordCraft();
+  for (let i = 0; i < 4; i++) state.recordBlockPlaced('cream_plush');
+  state.recordBlockPlaced('lantern');
+  state.recordIslandVisited('meadow');
+  assert.equal(state.getActiveQuest().id, 'q5_farm');
 
   // Plant on empty farm_soil at (5, 0, 3)
   const p = farming.plant(5, 0, 3);
@@ -182,31 +197,72 @@ test('Farming system plants seed, waters, grows to stage 2, harvests & completes
   const h = farming.harvest(5, 0, 3);
   assert.equal(h.ok, true);
   assert.equal(state.quests.q5_farm.done, true);
+  assert.equal(state.isIslandUnlocked('orchard'), true, 'Clearing Ep.5 unlocks Peach Orchard bridge');
   assert.equal(farming.getCropAt(5, 0, 3), null);
 });
 
-test('30-episode story campaign, 5 Star Shards & delta world save/load round-trip cleanly', () => {
+test('Strict sequential 30-episode story, 15 Rainbow Sky Bridges, 5 Star Shards & delta save round-trip', () => {
   const world = new VoxelWorld();
   generateSkyWorld(world);
   const state = new GameState();
   const farming = new FarmingSystem(null, world, state, null, null);
 
-  world.set(-2, 1, -2, 'pink_plush', 2, '#C7BAFA');
-  world.set(-2, 2, -2, 'lantern', 0, null);
-  state.advanceQuest('q1_meet', 1);
-  for (let i = 0; i < 26; i++) state.recordBlockPlaced('pink_plush');
-  for (let i = 0; i < 4; i++) state.recordBlockPlaced('lantern');
-  for (const isl of ISLANDS) state.recordIslandVisited(isl.id);
-  for (let i = 0; i < 3; i++) state.recordHarvest();
-  state.recordCrystalMined(6);
-  for (let i = 0; i < 10; i++) state.recordCraft();
-  for (let i = 0; i < 12; i++) state.addFriendship('mokku', 1);
+  // Guard check: placing 10 blocks + lanterns on Ep.1 must NEVER accidentally finish Ep.3!
+  for (let i = 0; i < 8; i++) state.recordBlockPlaced('cream_plush');
+  state.recordBlockPlaced('lantern');
+  assert.equal(state.quests.q3_house.done, false, 'Ep.3 must NOT complete while still on Ep.1!');
+  assert.equal(state.getActiveQuest().id, 'q1_meet');
+  assert.deepEqual(state.getUnlockedIslands(), ['village'], 'Only Starter Village unlocked initially');
+  assert.equal(world.has(14, 0, -2), false, 'Meadow sky gap is open before Ep.3');
 
-  assert.equal(state.getCompletedQuestCount(), 30, 'All 30 story episodes completed');
+  // Step through all 30 episodes sequentially one-by-one!
+  state.addFriendship('mokku', 1); // Ep.1
+  state.recordCraft(); // Ep.2
+  for (let i = 0; i < 4; i++) state.recordBlockPlaced('cream_plush');
+  state.recordBlockPlaced('lantern'); // Ep.3 -> unlocks meadow bridge!
+  assert.equal(state.quests.q3_house.done, true);
+  assert.equal(state.isIslandUnlocked('meadow'), true);
+  syncUnlockedBridges(world, state.getUnlockedIslands());
+  assert.equal(world.has(14, 0, -2), true, 'Rainbow Bridge to Flower Meadow materialized!');
+
+  state.recordIslandVisited('meadow'); // Ep.4
+  state.recordHarvest(); // Ep.5 -> unlocks orchard
+  state.recordIslandVisited('orchard'); // Ep.6 (Ch.1) -> unlocks windmill
+  state.recordIslandVisited('windmill'); // Ep.7 -> unlocks rainbow
+  state.recordIslandVisited('rainbow'); // Ep.8 -> unlocks crystal
+  state.recordCrystalMined(3); // Ep.9 -> unlocks hotspring
+  state.recordIslandVisited('hotspring'); // Ep.10 -> unlocks music
+  state.recordIslandVisited('music'); // Ep.11
+  for (let i = 0; i < 5; i++) state.recordBlockPlaced('pink_plush'); // Ep.12 (Ch.2) -> unlocks harbor
+  state.recordIslandVisited('harbor'); // Ep.13 -> unlocks bakery
+  state.recordIslandVisited('bakery'); // Ep.14 -> unlocks library
+  state.recordIslandVisited('library'); // Ep.15 -> unlocks clockwork
+  state.recordIslandVisited('clockwork'); // Ep.16
+  for (let i = 0; i < 3; i++) state.recordCraft(); // Ep.17
+  for (let i = 0; i < 3; i++) state.addFriendship('mokku', 1); // Ep.18 (Ch.3) -> unlocks star
+  state.recordIslandVisited('star'); // Ep.19 -> unlocks aurora
+  state.recordIslandVisited('aurora'); // Ep.20
+  for (let i = 0; i < 2; i++) state.recordHarvest(); // Ep.21
+  for (let i = 0; i < 3; i++) state.recordBlockPlaced('lantern'); // Ep.22
+  state.recordCrystalMined(3); // Ep.23
+  state.addFriendship('popo', 1); // Ep.24 (Ch.4) -> unlocks sanctuary
+  state.recordIslandVisited('sanctuary'); // Ep.25 -> unlocks castle
+  state.recordIslandVisited('castle'); // Ep.26
+  for (let i = 0; i < 6; i++) state.recordBlockPlaced('star_block'); // Ep.27
+  for (let i = 0; i < 3; i++) state.addFriendship('luna', 1); // Ep.28
+  state.addFriendship('luna', 1); // Ep.29
+  for (let i = 0; i < 2; i++) state.recordCraft(); // Ep.30 (Ch.5 Finale!)
+
+  assert.equal(state.getCompletedQuestCount(), 30, 'All 30 story episodes completed sequentially');
+  assert.equal(state.getUnlockedIslands().length, 16, 'All 16 sky islands unlocked via bridges');
   assert.equal(state.getEarnedStarShards(), 5, 'All 5 chapter Star Shards earned');
 
+  syncUnlockedBridges(world, state.getUnlockedIslands());
+  world.set(-2, 1, -2, 'pink_plush', 2, '#C7BAFA');
+  world.set(-2, 2, -2, 'lantern', 0, null);
+
   const snap = state.serialize(world, farming);
-  assert.equal(snap.deltas.length, 2, 'Only 2 modified voxels stored in compact delta');
+  assert.equal(snap.deltas.length, 2, 'Only 2 player-modified voxels stored in compact delta (bridges kept clean)');
 
   const world2 = new VoxelWorld();
   generateSkyWorld(world2);
@@ -218,12 +274,8 @@ test('30-episode story campaign, 5 Star Shards & delta world save/load round-tri
   assert.equal(world2.get(-2, 1, -2)?.rot, 2);
   assert.equal(world2.get(-2, 1, -2)?.dye, '#C7BAFA');
   assert.equal(state2.quests.q1_meet.done, true);
-  assert.equal(state2.quests.q4_meadow.done, true);
-  assert.equal(state2.quests.q6_crystal.done, true);
-  assert.equal(state2.quests.q7_star.done, true);
-  assert.equal(state2.quests.q8_hills.done, true);
-  assert.equal(state2.quests.q9_castle.done, true);
   assert.equal(state2.quests.q5_6_finale.done, true);
+  assert.equal(state2.getUnlockedIslands().length, 16);
   assert.equal(state2.getEarnedStarShards(), 5);
 });
 
