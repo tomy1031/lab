@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ISLANDS, ITEMS, RECIPES, QUESTS, RESIDENTS_DATA, REMOVE_HOLD_SEC } from '../js/core/constants.js';
 import { STRINGS, t, L } from '../js/core/i18n.js';
+import { SoundEngine, BGM_TRACKS } from '../js/core/audio.js';
 import { GameState } from '../js/core/state.js';
 import { VoxelWorld } from '../js/world/voxel.js';
 import { generateSkyWorld } from '../js/world/islands.js';
@@ -217,16 +218,39 @@ test('All 7 guided quests and delta world save/load round-trip cleanly', () => {
   assert.equal(QUESTS.length, 9);
 });
 
+test('SoundEngine resolves cute fai-music BGM tracks by time of day & manual selection', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  assert.equal(BGM_TRACKS.length, 3);
+  for (const tr of BGM_TRACKS) {
+    const abs = path.join(root, tr.file);
+    assert.ok(fs.existsSync(abs), `Missing BGM audio file: ${tr.file}`);
+    assert.ok(fs.statSync(abs).size > 100000, `BGM file too small: ${tr.file}`);
+  }
+  const se = new SoundEngine();
+  se.setTimeOfDay('day');
+  assert.equal(se.getResolvedTrackId(), 'pokapoka');
+  se.setTimeOfDay('sunset');
+  assert.equal(se.getResolvedTrackId(), 'sweetcandy');
+  se.setTimeOfDay('night');
+  assert.equal(se.getResolvedTrackId(), 'nightglow');
+  se.setBgmTrack('sweetcandy');
+  se.setTimeOfDay('day');
+  assert.equal(se.getResolvedTrackId(), 'sweetcandy');
+});
+
 test('tools/bundle.mjs builds complete offline PWA dist with valid sw.js', () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'mofumofu-bundle-'));
   try {
     const r = bundle(root, tmpOut);
-    assert.ok(r.files >= 15, `Expected >=15 precached files, got ${r.files}`);
+    assert.ok(r.files >= 18, `Expected >=18 precached files, got ${r.files}`);
     const swText = fs.readFileSync(path.join(tmpOut, 'sw.js'), 'utf8');
     assert.ok(!swText.includes('__BUILD__'), 'sw.js BUILD placeholder replaced');
     assert.ok(!swText.includes('__PRECACHE__'), 'sw.js PRECACHE placeholder replaced');
     assert.ok(swText.includes('three.module.min.js'), 'Vendored three.js is precached for offline play');
+    assert.ok(swText.includes('audio/pokapoka.mp3'), 'Cute BGM pokapoka.mp3 is precached for offline play');
+    assert.ok(swText.includes('audio/sweetcandy.mp3'), 'Cute BGM sweetcandy.mp3 is precached for offline play');
+    assert.ok(swText.includes('audio/nightglow.mp3'), 'Cute BGM nightglow.mp3 is precached for offline play');
     const html = fs.readFileSync(path.join(tmpOut, 'index.html'), 'utf8');
     assert.ok(html.includes('window.MOFUMOFU_BUILD'), 'Build ID injected into index.html');
   } finally {

@@ -166,6 +166,7 @@ export class HudUI {
     setHtml('t-howto-pc', 'howtoPc');
     setHtml('t-howto-vr', 'howtoVr');
     setText('t-design-link', 'designLink');
+    setText('t-bgm-credit', 'bgmCredit');
     setText('t-back-lab', 'backToLab');
     setText('btn-open-wrist', 'btnMenu');
     setText('btn-close-wrist', 'btnClose');
@@ -257,11 +258,16 @@ export class HudUI {
     const lang = this.lang;
     const dye = this.state.getCurrentDye();
     const timeKey = this.state.settings.timeOfDay === 'day' ? 'timeDay' : this.state.settings.timeOfDay === 'sunset' ? 'timeSunset' : 'timeNight';
+    const trackMeta = this.audio?.getCurrentTrackMeta?.();
+    const bgmLabel = this.state.settings.bgm && trackMeta
+      ? t(lang, 'chipBgmOn', { title: L(trackMeta, 'title', lang) })
+      : t(lang, 'chipBgmOff');
     this.el.modeChips.innerHTML = `
       <span class="chip">${t(lang, 'chipRot', { deg: this.state.rotation * 90 })} <kbd>R</kbd></span>
       <span class="chip ${this.state.lineMode ? 'on' : ''}">${t(lang, this.state.lineMode ? 'chipLineOn' : 'chipLineOff')} <kbd>L</kbd></span>
       <span class="chip"><i class="dot" style="background:${dye.hex}"></i>${t(lang, 'chipColor', { name: L(dye, 'name', lang) })} <kbd>C</kbd></span>
       <span class="chip">${t(lang, timeKey)} <kbd>T</kbd></span>
+      <span class="chip ${this.state.settings.bgm ? 'on' : ''}">${bgmLabel} <kbd>M</kbd></span>
       ${this.state.settings.creative ? `<span class="chip on">${t(lang, 'chipCreative')}</span>` : ''}
     `;
   }
@@ -447,6 +453,14 @@ export class HudUI {
               <option value="large" ${s.textSize === 'large' ? 'selected' : ''}>${t(lang, 'textLarge')}</option>
             </select>
           </label>
+          <label>${t(lang, 'setBgmTrack')}
+            <select id="set-bgm-track">
+              <option value="auto" ${(s.bgmTrack || 'auto') === 'auto' ? 'selected' : ''}>${t(lang, 'bgmAuto')}</option>
+              <option value="pokapoka" ${s.bgmTrack === 'pokapoka' ? 'selected' : ''}>${t(lang, 'bgmPokapoka')}</option>
+              <option value="sweetcandy" ${s.bgmTrack === 'sweetcandy' ? 'selected' : ''}>${t(lang, 'bgmSweetcandy')}</option>
+              <option value="nightglow" ${s.bgmTrack === 'nightglow' ? 'selected' : ''}>${t(lang, 'bgmNightglow')}</option>
+            </select>
+          </label>
           <label>${t(lang, 'setVol')}
             <input id="set-vol" type="range" min="0" max="1" step="0.05" value="${s.volume}">
           </label>
@@ -454,6 +468,10 @@ export class HudUI {
           <label class="tog"><input id="set-bgm" type="checkbox" ${s.bgm ? 'checked' : ''}> ${t(lang, 'setBgm')}</label>
           <label class="tog"><input id="set-creative" type="checkbox" ${s.creative ? 'checked' : ''}> ${t(lang, 'setCreative')}</label>
         </div>
+        <p class="menu-lead" style="margin-top:8px;font-size:12px;">
+          <a href="https://fai-music.com/contents" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:700;">${t(lang, 'bgmCredit')}</a>
+          （ぽかぽか日和 / すうぃーときゃんでぃ / NightGlow）
+        </p>
 
         <h3 class="sec-h">${t(lang, 'secSave')}</h3>
         <div class="action-row">
@@ -480,6 +498,12 @@ export class HudUI {
         this.cb?.onSetTime?.(e.target.value);
       });
       body.querySelector('#set-text')?.addEventListener('change', (e) => this.state.updateSetting('textSize', e.target.value));
+      body.querySelector('#set-bgm-track')?.addEventListener('change', (e) => {
+        this.state.updateSetting('bgmTrack', e.target.value);
+        this.audio?.unlock?.();
+        this.audio?.setBgmTrack(e.target.value);
+        this.renderModeChips();
+      });
       body.querySelector('#set-vol')?.addEventListener('input', (e) => {
         const v = Number(e.target.value);
         this.state.updateSetting('volume', v);
@@ -488,7 +512,9 @@ export class HudUI {
       body.querySelector('#set-seated')?.addEventListener('change', (e) => this.state.updateSetting('seated', e.target.checked));
       body.querySelector('#set-bgm')?.addEventListener('change', (e) => {
         this.state.updateSetting('bgm', e.target.checked);
+        this.audio?.unlock?.();
         this.audio?.setBgm(e.target.checked);
+        this.renderModeChips();
       });
       body.querySelector('#set-creative')?.addEventListener('change', (e) => this.state.updateSetting('creative', e.target.checked));
       body.querySelector('#btn-save-now')?.addEventListener('click', () => this.cb?.onSave?.());

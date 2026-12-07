@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const INCLUDE = ['index.html', 'manifest.webmanifest', 'css', 'js', 'img', 'docs/DESIGN.md'];
+const INCLUDE = ['index.html', 'manifest.webmanifest', 'css', 'js', 'img', 'audio', 'docs/DESIGN.md'];
 const SKIP_NAMES = new Set(['.DS_Store', 'Thumbs.db']);
 const MAIN_TAG = '<script type="module" src="js/main.js"></script>';
 

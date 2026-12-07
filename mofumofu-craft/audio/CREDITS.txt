@@ -1,0 +1,14 @@
+BGM Credits — もふもふクラフトVR / MOFUMOFU CRAFT VR
+=====================================================
+
+All background music tracks in this directory are royalty-free "かわいい (Cute)" tracks
+provided by ふぁいの音楽置き場 (fai-musics):
+  https://fai-music.com/contents
+
+Tracks included (in-game BGM only):
+- pokapoka.mp3    : ぽかぽか日和 (https://fai-music.com/contents/028)
+- sweetcandy.mp3  : すうぃーときゃんでぃ (https://fai-music.com/contents/009)
+- nightglow.mp3   : NightGlow (https://fai-music.com/contents/025)
+
+Copyright belongs to ふぁいの音楽置き場 / fai-musics (https://fai-music.com/terms).
+Embedded strictly as in-game background music; standalone redistribution of the audio files is prohibited.
