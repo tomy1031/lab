@@ -140,6 +140,15 @@ on:
       - 'waveforge/img/**'
       - 'waveforge/docs/preview.jpg'
       - 'waveforge/tools/bundle.mjs'
+      - 'mofumofu-craft/index.html'
+      - 'mofumofu-craft/manifest.webmanifest'
+      - 'mofumofu-craft/sw.js'
+      - 'mofumofu-craft/css/**'
+      - 'mofumofu-craft/js/**'
+      - 'mofumofu-craft/img/**'
+      - 'mofumofu-craft/docs/DESIGN.md'
+      - 'mofumofu-craft/docs/preview.jpg'
+      - 'mofumofu-craft/tools/bundle.mjs'
       - '.github/workflows/pages.yml'
   schedule:
     - cron: '23 18 * * *' # daily, picks up changes on the other project branches

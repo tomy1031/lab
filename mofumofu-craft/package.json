@@ -1,0 +1,11 @@
+{
+  "name": "mofumofu-craft",
+  "private": true,
+  "type": "module",
+  "description": "もふもふクラフトVR — 雲の島をつくる、やさしいサンドボックス (Three.js / WebXR, no build step, works offline on Meta Quest 3/3S & PC)",
+  "scripts": {
+    "serve": "node tools/serve.mjs 8080",
+    "bundle": "node tools/bundle.mjs",
+    "test": "node --import ./tests/loader.mjs tests/sim.mjs"
+  }
+}

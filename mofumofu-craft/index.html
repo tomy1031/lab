@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>もふもふクラフトVR — 雲の島をつくる、やさしいサンドボックス</title>
+<meta name="description" content="ふわふわした素材で建築し、空に浮かぶ4つの島を探索し、かわいい住民と暮らす Three.js / WebXR サンドボックスゲーム（Meta Quest 3/3S・PC・スマホ対応、オフライン対応）。">
+<meta name="theme-color" content="#73B8EC">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="もふもふクラフトVR">
+<script type="importmap">
+{ "imports": { "three": "./js/vendor/three.module.min.js" } }
+</script>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="stage"></div>
+
+<!-- Title Sheet over Live 3D Floating Sky Islands -->
+<section id="title" aria-label="もふもふクラフトVR タイトル">
+  <div class="brand">
+    <span class="brand-pill">MOFUMOFU CRAFT • WEBXR SANDBOX</span>
+    <h1>もふもふクラフト<span class="vr-badge">VR</span></h1>
+    <p class="tagline">雲の島をつくる、やさしいサンドボックス。</p>
+  </div>
+  <p class="lead">
+    ふわふわした素材で建築し、空に浮かぶ4つの島を探索し、オリジナルの住民たちと暮らす箱庭ゲームです。
+    強い敵も時間制限もありません。自分のペースでのんびり空島を育てましょう。
+  </p>
+
+  <div class="start-actions">
+    <button type="button" id="btn-vr" class="btn-hero vr" disabled>
+      <b>🥽 VR で始める</b>
+      <small id="btn-vr-sub">VRヘッドセットを確認中…</small>
+    </button>
+    <button type="button" id="btn-pc" class="btn-hero pc">
+      <b>☁️ 空島へあそびに行く（PC・スマホ）</b>
+      <small>すぐ遊べます・データは自動保存</small>
+    </button>
+  </div>
+
+  <div class="pillars">
+    <div class="pillar"><b>🧱 つくる</b>まるい綿ブロック・屋根・橋・家具を配置＆色かえ</div>
+    <div class="pillar"><b>🏝️ みつける</b>はじまりの村・花の草原・水晶の洞窟・星の空島</div>
+    <div class="pillar"><b>🌱 くらす</b>畑づくり・ジョウロ・クラフト・住民4人との交流</div>
+    <div class="pillar"><b>🥽 やさしいVR</b>テレポート標準・段階回転・座位モード・左手首メニュー</div>
+  </div>
+
+  <div class="howto-box">
+    <h2>あそびかた</h2>
+    <div><b>PC:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 ／ <kbd>Space</kbd> ジャンプ ／ <b>左クリック</b> 置く・採集・話す ／ <b>右長押し</b> 取り外す ／ <kbd>R</kbd> 90°回転 ／ <kbd>L</kbd> 連続配置 ／ <kbd>C</kbd> 色かえ ／ <kbd>Z</kbd> やり直す ／ <kbd>E</kbd> メニュー ／ <kbd>T</kbd> 昼・夕・夜</div>
+    <div style="margin-top:4px"><b>VR (Quest):</b> 右トリガー 配置・採集・話す ／ 右グリップ長押し 取り外し ／ 左スティック テレポート移動 ／ 右スティック 段階回転 ／ 左X 手首メニュー ／ 右B 90°回転</div>
+  </div>
+
+  <div class="title-foot">
+    <span id="offline-status">Three.js / WebXR・オフライン対応</span>
+    <span><a href="docs/DESIGN.md">設計ドキュメント</a> ・ <a href="../">lab にもどる</a></span>
+  </div>
+</section>
+
+<!-- Playing HUD -->
+<div id="hud" class="hidden" aria-label="ゲーム画面HUD">
+  <div class="hud-top-left">
+    <div id="island-badge">☁️ はじまりの村</div>
+    <div class="quest-card">
+      <div id="quest-title">① モックにあいさつしよう</div>
+      <div id="quest-desc">くまの大工「モック」に近づいて話しかけよう</div>
+      <div class="quest-bar"><div id="quest-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <div class="hud-top-right">
+    <button type="button" id="btn-open-wrist">☁️ メニュー・クラフト (E)</button>
+    <div id="mode-chips"></div>
+  </div>
+
+  <div id="crosshair" aria-hidden="true"></div>
+  <svg id="hold-ring" class="hidden" viewBox="0 0 48 48" aria-hidden="true">
+    <circle id="hold-ring-circle" cx="24" cy="24" r="20"></circle>
+  </svg>
+  <div id="context-hint" class="hidden"></div>
+
+  <div id="hotbar" role="toolbar" aria-label="クイックスロット"></div>
+</div>
+
+<!-- Touch Controls (shown on touch devices) -->
+<div id="touch-controls" class="hidden">
+  <div id="touch-stick"><i></i></div>
+  <div class="touch-btns">
+    <button type="button" id="t-place">置く / 話す</button>
+    <button type="button" id="t-remove" class="pink">長押し撤去</button>
+    <button type="button" id="t-jump">ジャンプ</button>
+  </div>
+</div>
+
+<!-- 4-Tab Pastel Wrist Menu Modal -->
+<div id="wrist-modal" class="hidden" role="dialog" aria-modal="true" aria-label="手首メニュー">
+  <div class="wrist-sheet">
+    <div class="wrist-head">
+      <div id="wrist-tabs">
+        <button type="button" data-tab="build" class="active">🧱 建築・家具</button>
+        <button type="button" data-tab="craft">🔨 クラフト</button>
+        <button type="button" data-tab="tools">🎨 道具・色かえ</button>
+        <button type="button" data-tab="village">☁️ むら・設定</button>
+      </div>
+      <button type="button" id="btn-close-wrist">✕ とじる</button>
+    </div>
+    <div id="wrist-body"></div>
+  </div>
+</div>
+
+<input type="file" id="island-import-input" class="hidden" accept=".json,application/json">
+<div id="toast" class="hidden" role="status" aria-live="polite"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
