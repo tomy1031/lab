@@ -33,6 +33,7 @@ export class GameState {
     this.friendship = {
       mokku: 0, fuwari: 0, piyo: 0, mimi: 0,
       konta: 0, moko: 0, popo: 0, chai: 0, luna: 0,
+      momo: 0, yuzu: 0, riri: 0, sora: 0, miruku: 0, haku: 0, toto: 0,
     };
     this.stats = {
       blocksPlaced: 0,
@@ -40,6 +41,7 @@ export class GameState {
       crafted: 0,
       harvested: 0,
       crystalsMined: 0,
+      totalTalks: 0,
       visitedIslands: ['village'],
     };
 
@@ -148,12 +150,28 @@ export class GameState {
     this.emit('undoStack');
   }
 
-  // Quest progression
+  // Quest & Story progression (30 episodes / 5 Star Shards)
   getActiveQuest() {
     for (const q of QUESTS) {
       if (!this.quests[q.id]?.done) return { ...q, ...(this.quests[q.id] || { progress: 0, done: false }) };
     }
     return null;
+  }
+
+  getEarnedStarShards() {
+    let count = 0;
+    for (const q of QUESTS) {
+      if (q.chapterClear && this.quests[q.id]?.done) count += 1;
+    }
+    return count;
+  }
+
+  getCompletedQuestCount() {
+    let count = 0;
+    for (const q of QUESTS) {
+      if (this.quests[q.id]?.done) count += 1;
+    }
+    return count;
   }
 
   advanceQuest(questId, progressValue = null, delta = 0) {
@@ -181,25 +199,32 @@ export class GameState {
   recordBlockPlaced(itemId) {
     this.stats.blocksPlaced += 1;
     if (ITEMS[itemId]?.isLamp) this.stats.lampsPlaced += 1;
-    // Quest 3: 6 blocks + 1 lamp = 7
-    const bScore = Math.min(6, this.stats.blocksPlaced);
+    // Ep.3: 5 blocks + 1 lamp = 6
+    const bScore = Math.min(5, this.stats.blocksPlaced);
     const lScore = Math.min(1, this.stats.lampsPlaced);
     this.advanceQuest('q3_house', bScore + lScore);
+    this.advanceQuest('q2_6_decor', this.stats.blocksPlaced);
+    this.advanceQuest('q4_4_lamps', this.stats.lampsPlaced);
+    this.advanceQuest('q5_3_build30', this.stats.blocksPlaced);
   }
 
   recordCraft() {
     this.stats.crafted += 1;
     this.advanceQuest('q2_craft', 1);
+    this.advanceQuest('q3_5_craft5', this.stats.crafted);
+    this.advanceQuest('q5_6_finale', this.stats.crafted);
   }
 
   recordHarvest() {
     this.stats.harvested += 1;
     this.advanceQuest('q5_farm', 1);
+    this.advanceQuest('q4_3_harvest3', this.stats.harvested);
   }
 
   recordCrystalMined(amount = 1) {
     this.stats.crystalsMined += amount;
     this.advanceQuest('q6_crystal', this.stats.crystalsMined);
+    this.advanceQuest('q4_5_mine6', this.stats.crystalsMined);
   }
 
   recordIslandVisited(islandId) {
@@ -208,18 +233,35 @@ export class GameState {
       this.emit('islandDiscovered', islandId);
     }
     if (islandId === 'meadow') this.advanceQuest('q4_meadow', 1);
+    if (islandId === 'orchard') this.advanceQuest('q1_6_orchard', 1);
+    if (islandId === 'windmill') this.advanceQuest('q8_hills', 1);
+    if (islandId === 'rainbow') this.advanceQuest('q2_2_rainbow', 1);
+    if (islandId === 'hotspring') this.advanceQuest('q2_4_hotspring', 1);
+    if (islandId === 'music') this.advanceQuest('q2_5_music', 1);
+    if (islandId === 'harbor') this.advanceQuest('q3_1_harbor', 1);
+    if (islandId === 'bakery') this.advanceQuest('q3_2_bakery', 1);
+    if (islandId === 'library') this.advanceQuest('q3_3_library', 1);
+    if (islandId === 'clockwork') this.advanceQuest('q3_4_clockwork', 1);
     if (islandId === 'star') this.advanceQuest('q7_star', 1);
-    if (islandId === 'windmill' || islandId === 'rainbow') this.advanceQuest('q8_hills', 1);
+    if (islandId === 'aurora') this.advanceQuest('q4_2_aurora', 1);
+    if (islandId === 'sanctuary') this.advanceQuest('q5_1_sanctuary', 1);
     if (islandId === 'castle') this.advanceQuest('q9_castle', 1);
+
+    const visitedCount = this.stats.visitedIslands.length;
+    this.advanceQuest('q4_6_explore10', visitedCount);
+    this.advanceQuest('q5_5_all16', visitedCount);
   }
 
   getTotalFriendshipHearts() {
     const sum = Object.values(this.friendship).reduce((a, b) => a + (b || 0), 0);
-    return Math.max(1, Math.min(5, 1 + Math.floor(sum / 2)));
+    return Math.max(1, Math.min(5, 1 + Math.floor(sum / 3)));
   }
 
   addFriendship(residentId, amount = 1) {
     this.friendship[residentId] = Math.min(5, (this.friendship[residentId] || 0) + amount);
+    this.stats.totalTalks = (this.stats.totalTalks || 0) + 1;
+    this.advanceQuest('q3_6_friends', this.stats.totalTalks);
+    this.advanceQuest('q5_4_friends12', this.stats.totalTalks);
     this.emit('friendship', { residentId, level: this.friendship[residentId] });
   }
 

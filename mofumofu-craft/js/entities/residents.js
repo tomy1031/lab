@@ -272,6 +272,108 @@ export class ResidentManager {
       tail.position.set(0, 0.46, -0.44); tail.rotation.x = -0.7;
       bodyGroup.add(torso, head, cape, crown, tail);
       this._addCuteFace(bodyGroup, 0.99, 0.34, false);
+    } else if (data.species === 'squirrel') {
+      // モモ — Fluffy Peach-Orchard Squirrel with giant curling plush tail!
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12), primary); torso.position.y = 0.44;
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), accent); belly.position.set(0, 0.44, 0.2);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 12), primary); head.position.y = 0.98;
+      const tail1 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), primary); tail1.scale.set(0.85, 1.35, 0.95); tail1.position.set(0, 0.56, -0.46);
+      const tail2 = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), accent); tail2.position.set(0, 0.92, -0.52);
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.075, 8, 16), outfit); scarf.rotation.x = Math.PI / 2; scarf.position.y = 0.72;
+      furParts.push([torso, data.primaryColor], [head, data.primaryColor], [tail1, data.primaryColor]);
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), primary); ear.scale.set(0.8, 1.35, 0.6); ear.position.set(s * 0.24, 1.34, 0);
+        bodyGroup.add(ear);
+      }
+      const peach = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), this._plushMat('#FFB09E')); peach.position.set(0.32, 0.54, 0.3);
+      bodyGroup.add(torso, belly, head, tail1, tail2, scarf, peach);
+      this._addCuteFace(bodyGroup, 0.99, 0.34, false);
+    } else if (data.species === 'capybara') {
+      // ユズ — Chill Spa Capybara with a fresh golden yuzu perched on its head!
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), primary); torso.scale.set(1.06, 0.96, 1.18); torso.position.y = 0.46;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12), primary); head.scale.set(1.0, 0.92, 1.18); head.position.set(0, 0.98, 0.12);
+      const towel = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.08, 0.36), outfit); towel.position.set(0, 1.34, 0.08);
+      const yuzu = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshStandardMaterial({ color: '#FFE054', roughness: 0.45 })); yuzu.position.set(0, 1.48, 0.08);
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshStandardMaterial({ color: '#7ED25A' })); leaf.scale.set(1.8, 0.5, 0.8); leaf.position.set(0.1, 1.58, 0.08);
+      furParts.push([torso, data.primaryColor], [head, data.primaryColor]);
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), primary); ear.position.set(s * 0.28, 1.24, -0.04);
+        bodyGroup.add(ear);
+      }
+      bodyGroup.add(torso, head, towel, yuzu, leaf);
+      this._addCuteFace(bodyGroup, 1.0, 0.52, false);
+    } else if (data.species === 'bird') {
+      // リリ — Sky-Blue Songbird Musician with musical crest & golden bow!
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), primary); body.scale.set(1.02, 1.12, 1.0); body.position.y = 0.48;
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), accent); belly.position.set(0, 0.44, 0.22);
+      furParts.push([body, data.primaryColor]);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 6), new THREE.MeshStandardMaterial({ color: '#FFB85C', roughness: 0.5 }));
+      beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.62, 0.42);
+      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 6), outfit); crest.position.set(0, 1.0, -0.02); crest.rotation.x = -0.25;
+      const bow = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.08), outfit); bow.position.set(0, 0.28, 0.36);
+      for (const s of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), primary); wing.scale.set(0.55, 1.15, 0.95); wing.position.set(s * 0.41, 0.5, 0);
+        bodyGroup.add(wing);
+      }
+      bodyGroup.add(body, belly, beak, crest, bow);
+      this._addCuteFace(bodyGroup, 0.66, 0.38, true);
+    } else if (data.species === 'penguin') {
+      // ソラ — Plump Penguin Airship Captain with aviator cap & rosy scarf!
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 12), primary); body.scale.set(1.0, 1.18, 0.96); body.position.y = 0.54;
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 10), accent); belly.scale.set(0.92, 1.08, 0.72); belly.position.set(0, 0.5, 0.22);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 12), primary); head.position.y = 1.08;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.16, 12), new THREE.MeshStandardMaterial({ color: '#FFF4E6', roughness: 0.6 })); cap.position.y = 1.42;
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.18, 6), new THREE.MeshStandardMaterial({ color: '#FFA44F', roughness: 0.5 }));
+      beak.rotation.x = Math.PI / 2; beak.position.set(0, 1.02, 0.38);
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.085, 8, 16), outfit); scarf.rotation.x = Math.PI / 2; scarf.position.y = 0.84;
+      furParts.push([body, data.primaryColor], [head, data.primaryColor]);
+      for (const s of [-1, 1]) {
+        const flipper = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), primary); flipper.scale.set(0.48, 1.4, 0.85); flipper.position.set(s * 0.44, 0.56, 0.02); flipper.rotation.z = s * 0.22;
+        bodyGroup.add(flipper);
+      }
+      bodyGroup.add(body, belly, head, cap, beak, scarf);
+      this._addCuteFace(bodyGroup, 1.1, 0.32, true);
+    } else if (data.species === 'kitten') {
+      // ミルク — Pastel Kitten Patissier with tall white chef toque & frosting apron!
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12), primary); torso.position.y = 0.44;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.39, 14, 12), primary); head.position.y = 0.98;
+      const apron = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.38, 12, 1, false, -0.95, 1.9), outfit); apron.position.set(0, 0.44, 0.14);
+      const hatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.2, 12), new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.7 })); hatBase.position.y = 1.38;
+      const hatPuff = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.7 })); hatPuff.position.y = 1.56;
+      furParts.push([torso, data.primaryColor], [head, data.primaryColor]);
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 6), primary); ear.position.set(s * 0.24, 1.32, 0); ear.rotation.z = -s * 0.22;
+        const earIn = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.15, 6), accent); earIn.position.set(s * 0.24, 1.31, 0.06); earIn.rotation.z = -s * 0.22;
+        bodyGroup.add(ear, earIn);
+      }
+      bodyGroup.add(torso, head, apron, hatBase, hatPuff);
+      this._addCuteFace(bodyGroup, 1.0, 0.35, false);
+    } else if (data.species === 'polarbear') {
+      // ハク — Gentle Snowy Polar Bear Librarian with round glasses & storybook!
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), primary); torso.scale.set(1.02, 1.08, 0.98); torso.position.y = 0.5;
+      const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.46, 12, 1, false, -1.0, 2.0), outfit); vest.position.set(0, 0.48, 0.12);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.41, 14, 12), primary); head.position.y = 1.1;
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), accent); snout.scale.set(1.18, 0.85, 0.85); snout.position.set(0, 1.02, 0.36);
+      const book = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.08), new THREE.MeshStandardMaterial({ color: '#FF9EC4', roughness: 0.65 })); book.position.set(0.4, 0.64, 0.32); book.rotation.y = -0.35;
+      furParts.push([torso, data.primaryColor], [head, data.primaryColor]);
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 8), primary); ear.position.set(s * 0.29, 1.42, 0);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 6, 14), new THREE.MeshStandardMaterial({ color: '#D8A852', roughness: 0.3 })); rim.position.set(s * 0.135, 1.12, 0.41);
+        bodyGroup.add(ear, rim);
+      }
+      bodyGroup.add(torso, vest, head, snout, book);
+      this._addCuteFace(bodyGroup, 1.12, 0.36, false);
+    } else if (data.species === 'hedgehog') {
+      // トト — Round Plush Hedgehog Toymaker with soft cocoa quill hood & golden wrench!
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.41, 14, 12), accent); torso.position.y = 0.45;
+      const quills = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), primary); quills.position.set(0, 0.66, -0.18);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 12), accent); head.position.set(0, 0.96, 0.08);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), primary); cap.position.set(0, 1.02, -0.02); cap.rotation.x = -0.35;
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.08, 8, 16), outfit); scarf.rotation.x = Math.PI / 2; scarf.position.y = 0.72;
+      const gear = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 6, 12), new THREE.MeshStandardMaterial({ color: '#FFE066', roughness: 0.35 })); gear.position.set(0.42, 0.58, 0.25);
+      furParts.push([quills, data.primaryColor], [torso, data.accentColor]);
+      bodyGroup.add(torso, quills, head, cap, scarf, gear);
+      this._addCuteFace(bodyGroup, 0.98, 0.42, false);
     } else {
       // コンタ — Fluffy Fox Explorer with goggles & crystal pickaxe
       const torso = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), primary); torso.position.y = 0.46;
@@ -328,17 +430,21 @@ export class ResidentManager {
     };
   }
 
-  /** Spawn 6 adorable ambient plush animals: 3 fluffy sheep, 1 pastel spotted cow (08_農業と採掘.jpg!), 2 baby chicks! */
+  /** Spawn 14 adorable ambient plush animals across the 16 floating sky islands! */
   _spawnAmbientAnimals() {
     const woolMat = this._plushMat('#FFF9F4');
     const faceMat = this._plushMat('#FFEBD9');
     const legMat = new THREE.MeshStandardMaterial({ color: '#D6B094', roughness: 0.85 });
 
-    // 3 Fluffy Grazing Sheep (Village + Windmill Hill)
+    // 7 Fluffy Grazing Sheep across Village, Meadow, Windmill, Orchard, Rainbow & Sanctuary
     const sheepSpots = [
       { x: 6.8, y: 1.0, z: 7.2, phase: 0 },
       { x: 8.6, y: 1.0, z: 1.8, phase: 2.3 },
       { x: -16.0, y: 3.0, z: 19.5, phase: 4.1 },
+      { x: 22.0, y: 1.0, z: -4.2, phase: 1.5 },
+      { x: 43.2, y: 2.0, z: -5.2, phase: 3.6 },
+      { x: -5.5, y: 10.0, z: -51.5, phase: 0.8 },
+      { x: -2.2, y: 10.0, z: -51.0, phase: 5.0 },
     ];
     for (const s of sheepSpots) {
       const g = new THREE.Group();
@@ -358,11 +464,14 @@ export class ResidentManager {
       this.ambientAnimals.push({ group: g, baseX: s.x, baseZ: s.z, phase: s.phase, hop: false });
     }
 
-    // 1 Cute Pastel Spotted Cow near the Starter Village Farm (matching 08_農業と採掘.jpg!)
-    {
+    // 2 Cute Pastel Spotted Cows (Starter Village Farm & Windmill Hill)
+    const cowSpots = [
+      { x: 3.2, y: 1.0, z: 4.6, phase: 1.2 },
+      { x: -19.5, y: 3.0, z: 16.5, phase: 3.9 },
+    ];
+    for (const cw of cowSpots) {
       const g = new THREE.Group();
-      const sx = 3.2; const sy = 1.0; const sz = 4.6;
-      g.position.set(sx, sy, sz);
+      g.position.set(cw.x, cw.y, cw.z);
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), woolMat); body.scale.set(0.95, 0.92, 1.38); body.position.y = 0.54;
       addFurShells(body, '#FFF8F4', null, 2, 0.045);
       const spotMat = new THREE.MeshStandardMaterial({ color: '#9E858C', roughness: 0.88 });
@@ -382,14 +491,17 @@ export class ResidentManager {
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.025;
       g.add(body, sp1, sp2, head, snout, sh);
       this.group.add(g);
-      this.ambientAnimals.push({ group: g, baseX: sx, baseZ: sz, phase: 1.2, hop: false });
+      this.ambientAnimals.push({ group: g, baseX: cw.x, baseZ: cw.z, phase: cw.phase, hop: false });
     }
 
-    // 2 Hopping Baby Chicks!
+    // 5 Hopping Baby Chicks across Village, Meadow, Music Isle, Bakery & Library!
     const chickMat = this._plushMat('#FFE46B');
     const chickSpots = [
       { x: -1.4, y: 1.0, z: 5.5, phase: 0.6 },
       { x: 22.8, y: 1.0, z: 0.8, phase: 3.1 },
+      { x: -1.5, y: 4.0, z: 32.2, phase: 1.9 },
+      { x: -35.8, y: 5.0, z: -26.5, phase: 4.4 },
+      { x: 40.5, y: 4.0, z: 19.5, phase: 2.7 },
     ];
     for (const c of chickSpots) {
       const g = new THREE.Group();

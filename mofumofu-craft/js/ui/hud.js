@@ -1,6 +1,6 @@
 // js/ui/hud.js — Complete Bilingual (JA / EN) Pastel Glassmorphic HUD, Hotbar with Friendship Hearts,
-// Illustrated Title Modals, 4-Tab Wrist Menu Overlay, Quest Tracker, Toast notifications & World Export.
-import { ITEMS, RECIPES, DYE_COLORS, ISLANDS, QUESTS, RESIDENTS_DATA } from '../core/constants.js';
+// Live-3D JA/EN Illustrated Title Modals, 5-Tab Wrist Menu (with Story Journal), Story Dialogue & World Export.
+import { ITEMS, RECIPES, DYE_COLORS, ISLANDS, QUESTS, STORY_CHAPTERS, RESIDENTS_DATA } from '../core/constants.js';
 import { t, L } from '../core/i18n.js';
 import { canCraft, craftRecipe } from '../systems/crafting.js';
 import { renderItemIconSvg } from './icons.js';
@@ -16,6 +16,7 @@ export class HudUI {
     this.titleModalKind = null; // null | 'howto' | 'settings' | 'info'
     this.currentIslandId = 'village';
     this._toastTimer = null;
+    this._storyQueue = [];
 
     this.el = {
       hud: document.getElementById('hud'),
@@ -24,12 +25,18 @@ export class HudUI {
       questTitle: document.getElementById('quest-title'),
       questDesc: document.getElementById('quest-desc'),
       questBar: document.getElementById('quest-bar-fill'),
+      starShardsBadge: document.getElementById('star-shards-badge'),
       islandBadge: document.getElementById('island-badge'),
       modeChips: document.getElementById('mode-chips'),
       contextHint: document.getElementById('context-hint'),
       holdRing: document.getElementById('hold-ring'),
       holdCircle: document.getElementById('hold-ring-circle'),
       toast: document.getElementById('toast'),
+      storyDialog: document.getElementById('story-dialog'),
+      storySpeaker: document.getElementById('story-dialog-speaker'),
+      storyEp: document.getElementById('story-dialog-ep'),
+      storyText: document.getElementById('story-dialog-text'),
+      btnStoryNext: document.getElementById('btn-story-next'),
       menuModal: document.getElementById('wrist-modal'),
       menuBody: document.getElementById('wrist-body'),
       menuTabs: document.querySelectorAll('#wrist-tabs button'),
@@ -45,6 +52,12 @@ export class HudUI {
       btnTitleHowto: document.getElementById('btn-title-howto'),
       btnTitleSettings: document.getElementById('btn-title-settings'),
       btnTitleInfo: document.getElementById('btn-title-info'),
+      imgTitleLogo: document.getElementById('img-title-logo'),
+      imgTitleBanner: document.getElementById('img-title-banner'),
+      imgBtnStart: document.getElementById('img-btn-start'),
+      imgBtnHowto: document.getElementById('img-btn-howto'),
+      imgBtnSettings: document.getElementById('img-btn-settings'),
+      imgBtnInfo: document.getElementById('img-btn-info'),
     };
 
     this._bindEvents();
@@ -76,6 +89,7 @@ export class HudUI {
     this.el.btnOpenMenu?.addEventListener('click', () => this.setMenuOpen(!this.menuOpen));
     this.el.btnLangTitle?.addEventListener('click', () => this._toggleLanguage());
     this.el.btnLangHud?.addEventListener('click', () => this._toggleLanguage());
+    this.el.btnStoryNext?.addEventListener('click', () => this.advanceStoryDialog());
 
     this.el.btnTitleHowto?.addEventListener('click', () => this.openTitleModal('howto'));
     this.el.btnTitleSettings?.addEventListener('click', () => this.openTitleModal('settings'));
@@ -113,6 +127,33 @@ export class HudUI {
   closeTitleModal() {
     this.titleModalKind = null;
     this.el.titleModal?.classList.add('hidden');
+  }
+
+  showStoryDialog(speakerName, epLabel, text) {
+    if (!this.el.storyDialog || !text) return;
+    this._storyQueue.push({ speakerName, epLabel, text });
+    if (this.el.storyDialog.classList.contains('hidden')) {
+      this._renderNextStoryItem();
+    }
+  }
+
+  _renderNextStoryItem() {
+    if (!this.el.storyDialog) return;
+    const item = this._storyQueue.shift();
+    if (!item) {
+      this.el.storyDialog.classList.add('hidden');
+      return;
+    }
+    if (this.el.storySpeaker) this.el.storySpeaker.textContent = item.speakerName;
+    if (this.el.storyEp) this.el.storyEp.textContent = item.epLabel;
+    if (this.el.storyText) this.el.storyText.textContent = item.text;
+    if (this.el.btnStoryNext) this.el.btnStoryNext.textContent = t(this.lang, 'storyNext');
+    this.el.storyDialog.classList.remove('hidden');
+  }
+
+  advanceStoryDialog() {
+    this.audio?.playUiClick();
+    this._renderNextStoryItem();
   }
 
   setMenuOpen(open) {
@@ -173,16 +214,47 @@ export class HudUI {
       const el = document.getElementById(id);
       if (el) el.textContent = t(lang, key);
     };
-    const setHtml = (id, key) => {
-      const el = document.getElementById(id);
-      if (el) el.innerHTML = t(lang, key);
-    };
+
+    // Swap all 6 illustrated title UI PNGs between JA and EN!
+    const prefix = lang === 'en' ? 'img/title/en/' : 'img/title/';
+    if (this.el.imgTitleLogo) {
+      this.el.imgTitleLogo.src = `${prefix}logo.png`;
+      this.el.imgTitleLogo.alt = lang === 'en' ? 'MOFUMOFU CRAFT VR' : 'もふもふクラフト VR';
+    }
+    if (this.el.imgTitleBanner) {
+      this.el.imgTitleBanner.src = `${prefix}banner.png`;
+      this.el.imgTitleBanner.alt = lang === 'en' ? 'Build a Cozy Cloud Island Sandbox.' : '雲の島をつくる、やさしいサンドボックス。';
+    }
+    if (this.el.imgBtnStart) {
+      this.el.imgBtnStart.src = `${prefix}btn-start.png`;
+      this.el.imgBtnStart.alt = lang === 'en' ? 'START' : 'はじめる';
+    }
+    if (this.el.imgBtnHowto) {
+      this.el.imgBtnHowto.src = `${prefix}btn-howto.png`;
+      this.el.imgBtnHowto.alt = lang === 'en' ? 'HOW TO PLAY' : 'あそびかた';
+    }
+    if (this.el.imgBtnSettings) {
+      this.el.imgBtnSettings.src = `${prefix}btn-settings.png`;
+      this.el.imgBtnSettings.alt = lang === 'en' ? 'SETTINGS' : 'せってい';
+    }
+    if (this.el.imgBtnInfo) {
+      this.el.imgBtnInfo.src = `${prefix}btn-info.png`;
+      this.el.imgBtnInfo.alt = lang === 'en' ? 'INFO' : 'くわしい情報';
+    }
+    document.getElementById('btn-pc')?.setAttribute('aria-label', lang === 'en' ? 'Start game' : 'はじめる');
+    this.el.btnTitleHowto?.setAttribute('aria-label', lang === 'en' ? 'How to Play' : 'あそびかた');
+    this.el.btnTitleSettings?.setAttribute('aria-label', lang === 'en' ? 'Settings' : 'せってい');
+    this.el.btnTitleInfo?.setAttribute('aria-label', lang === 'en' ? 'More Info' : 'くわしい情報');
+
+    const offBadge = document.getElementById('offline-status');
+    if (offBadge) offBadge.textContent = t(lang, window.MOFUMOFU_BUILD ? 'offlineReady' : 'offlineDefault');
 
     setText('t-btn-vr', 'btnVr');
     setText('t-bgm-credit', 'bgmCredit');
     setText('btn-open-wrist', 'btnMenu');
     setText('btn-close-wrist', 'btnClose');
     setText('btn-close-title-modal', 'btnClose');
+    setText('btn-story-next', 'storyNext');
     setText('t-place', 'touchPlace');
     setText('t-remove', 'touchRemove');
     setText('t-jump', 'touchJump');
@@ -197,7 +269,7 @@ export class HudUI {
     this.el.heartsBar?.setAttribute('aria-label', lang === 'ja' ? 'なかよしハート' : 'Friendship Hearts');
     this.el.hotbar?.setAttribute('aria-label', lang === 'ja' ? 'クイックスロット' : 'Quick Hotbar');
 
-    const tabKeys = { build: 'tabBuild', craft: 'tabCraft', tools: 'tabTools', village: 'tabVillage' };
+    const tabKeys = { build: 'tabBuild', craft: 'tabCraft', tools: 'tabTools', story: 'tabStory', village: 'tabVillage' };
     this.el.menuTabs.forEach((b) => {
       const k = tabKeys[b.dataset.tab];
       if (k) b.textContent = t(lang, k);
@@ -226,6 +298,9 @@ export class HudUI {
     if (this.titleModalKind === 'howto') {
       head.textContent = t(lang, 'modalHowto');
       body.innerHTML = `
+        <div class="guide-illus-wrap">
+          <img src="img/guide/howto.jpg" alt="${t(lang, 'modalHowto')}" class="guide-illus" draggable="false">
+        </div>
         <div class="pillars">
           <div class="pillar"><b>${t(lang, 'pillar1Title')}</b><span>${t(lang, 'pillar1Desc')}</span></div>
           <div class="pillar"><b>${t(lang, 'pillar2Title')}</b><span>${t(lang, 'pillar2Desc')}</span></div>
@@ -326,7 +401,14 @@ export class HudUI {
     } else if (this.titleModalKind === 'info') {
       head.textContent = t(lang, 'modalInfo');
       body.innerHTML = `
+        <div class="guide-illus-wrap">
+          <img src="img/guide/world.jpg" alt="${t(lang, 'modalInfo')}" class="guide-illus" draggable="false">
+        </div>
         <p class="info-lead">${t(lang, 'lead')}</p>
+        <h3 class="sec-h">${t(lang, 'infoStoryTitle')} — ${t(lang, 'storyTitle')}</h3>
+        <div class="info-tag-grid">
+          ${STORY_CHAPTERS.map((ch) => `<span class="info-tag">★ ${L(ch, 'title', lang)}</span>`).join('')}
+        </div>
         <h3 class="sec-h">${t(lang, 'infoIslandsTitle')}</h3>
         <div class="info-tag-grid">
           ${ISLANDS.map((isl) => `<span class="info-tag">☁️ ${L(isl, 'name', lang)}</span>`).join('')}
@@ -387,6 +469,10 @@ export class HudUI {
   renderQuest() {
     const lang = this.lang;
     const q = this.state.getActiveQuest();
+    if (this.el.starShardsBadge) {
+      const shards = this.state.getEarnedStarShards();
+      this.el.starShardsBadge.textContent = '★'.repeat(shards) + '☆'.repeat(5 - shards);
+    }
     if (!this.el.questTitle) return;
     if (!q) {
       this.el.questTitle.textContent = t(lang, 'questAllDoneTitle');
@@ -537,27 +623,55 @@ export class HudUI {
           this.renderMenuBody();
         });
       });
+    } else if (this.activeTab === 'story') {
+      const shards = this.state.getEarnedStarShards();
+      const doneCnt = this.state.getCompletedQuestCount();
+      body.innerHTML = `
+        <div class="guide-illus-wrap">
+          <img src="img/guide/world.jpg" alt="${t(lang, 'storyTitle')}" class="guide-illus" draggable="false">
+        </div>
+        <div class="story-summary-bar">
+          <span>📖 ${t(lang, 'storyTitle')}</span>
+          <span class="shard-stars">${'★'.repeat(shards)}${'☆'.repeat(5 - shards)}</span>
+          <span>${t(lang, 'storyEpisodesDone', { done: doneCnt, total: QUESTS.length })}</span>
+        </div>
+        <p class="menu-lead">${t(lang, 'storyLead')}</p>
+        ${STORY_CHAPTERS.map((ch) => {
+          const eps = QUESTS.filter((q) => q.chapter === ch.id);
+          const chDone = eps.every((q) => this.state.quests[q.id]?.done);
+          return `
+            <div class="chapter-card ${chDone ? 'cleared' : ''}">
+              <div class="chapter-head">
+                <b>${chDone ? '🌟' : '📘'} ${L(ch, 'title', lang)}</b>
+                <span class="chapter-shard-pill ${chDone ? 'on' : ''}">${chDone ? '★' : '☆'} ${L(ch, 'shardName', lang)}</span>
+              </div>
+              <p class="chapter-desc">${L(ch, 'subtitle', lang)}</p>
+              <div class="quest-list">
+                ${eps.map((q) => {
+                  const st = this.state.quests[q.id] || { progress: 0, done: false };
+                  return `<div class="ql-item ${st.done ? 'done' : ''}">
+                    <span>${st.done ? '✅' : '🌱'} <b>${L(q, 'title', lang)}</b> — ${L(q, 'desc', lang)} (${st.progress}/${q.target})</span>
+                    <small>${t(lang, 'questReward', { text: L(q, 'rewardText', lang) })}</small>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
     } else {
       const s = this.state.settings;
       body.innerHTML = `
         <h3 class="sec-h">${t(lang, 'secIslands')}</h3>
         <div class="island-grid">
-          ${ISLANDS.map((isl) => `
-            <button type="button" class="island-btn" data-warp="${isl.id}">
-              <b>☁️ ${L(isl, 'name', lang)}</b>
-              <small>${L(isl, 'subtitle', lang)}</small>
-            </button>
-          `).join('')}
-        </div>
-
-        <h3 class="sec-h">${t(lang, 'secQuests')}</h3>
-        <div class="quest-list">
-          ${QUESTS.map((q) => {
-            const st = this.state.quests[q.id] || { progress: 0, done: false };
-            return `<div class="ql-item ${st.done ? 'done' : ''}">
-              <span>${st.done ? '✅' : '🌱'} <b>${L(q, 'title', lang)}</b> — ${L(q, 'desc', lang)}</span>
-              <small>${t(lang, 'questReward', { text: L(q, 'rewardText', lang) })}</small>
-            </div>`;
+          ${ISLANDS.map((isl) => {
+            const visited = this.state.stats.visitedIslands.includes(isl.id);
+            return `
+              <button type="button" class="island-btn" data-warp="${isl.id}">
+                <b>${visited ? '✨' : '☁️'} ${L(isl, 'name', lang)}</b>
+                <small>${L(isl, 'subtitle', lang)}</small>
+              </button>
+            `;
           }).join('')}
         </div>
 

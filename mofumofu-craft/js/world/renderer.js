@@ -6,7 +6,7 @@ import { ITEMS } from '../core/constants.js';
 import { createBlockTextures, createRoundedBoxGeometry, applyPlushFresnel } from './textures.js';
 import { parseKey } from './voxel.js';
 
-const MAX_INSTANCES_PER_TYPE = 3200;
+const MAX_INSTANCES_PER_TYPE = 9500;
 
 function createFivePointStarGeometry(outerR = 0.34, innerR = 0.15, depth = 0.12) {
   const shape = new THREE.Shape();
@@ -53,6 +53,8 @@ export class WorldRenderer {
     this.windmillBlades = [];
     this.hangingStars = [];
     this.chimneys = [];
+    this.clockGears = [];
+    this.auroraRings = [];
     this._t = 0;
 
     this._initInstancedMeshes();
@@ -317,6 +319,49 @@ export class WorldRenderer {
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.22), new THREE.MeshStandardMaterial({ color: '#8ED0F9' }));
       head.position.set(0.08, 0.4, -0.02);
       g.add(base, top, handle, head);
+    } else if (id === 'music_box') {
+      const box = new THREE.Mesh(this.propBoxGeo, woodMat); box.scale.set(0.76, 0.48, 0.62); box.position.y = -0.24;
+      const lid = new THREE.Mesh(this.propBoxGeo, plushMat(mainCol)); lid.scale.set(0.74, 0.1, 0.6); lid.position.set(0, 0.14, -0.24); lid.rotation.x = -0.9;
+      const key = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.03, 6, 12), new THREE.MeshStandardMaterial({ color: '#FFE066', roughness: 0.3 })); key.position.set(0.42, -0.24, 0);
+      const note = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), new THREE.MeshStandardMaterial({ color: '#FF9EC4', emissive: '#FF9EC4', emissiveIntensity: 0.55 })); note.position.set(0, 0.2, 0.04);
+      g.add(box, lid, key, note);
+    } else if (id === 'toy_clock') {
+      const body = new THREE.Mesh(this.propBoxGeo, woodMat); body.scale.set(0.72, 0.88, 0.46); body.position.y = -0.04;
+      const face = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.08, 16), new THREE.MeshStandardMaterial({ color: '#FFFDF8', emissive: '#FFF5C4', emissiveIntensity: 0.45 }));
+      face.rotation.x = Math.PI / 2; face.position.set(0, 0.08, 0.24);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.3, 4), plushMat('#FFB8D2')); roof.position.y = 0.54; roof.rotation.y = Math.PI / 4;
+      g.add(body, face, roof);
+    } else if (id === 'plush_sofa') {
+      const seat = new THREE.Mesh(this.propBoxGeo, plushMat(mainCol)); seat.scale.set(0.96, 0.36, 0.84); seat.position.set(0, -0.24, 0.06);
+      const back = new THREE.Mesh(this.propBoxGeo, plushMat(mainCol)); back.scale.set(0.96, 0.54, 0.26); back.position.set(0, 0.06, -0.32);
+      const armL = new THREE.Mesh(this.propBoxGeo, plushMat('#FFF8F2')); armL.scale.set(0.2, 0.34, 0.82); armL.position.set(-0.42, -0.1, 0.04);
+      const armR = armL.clone(); armR.position.x = 0.42;
+      g.add(seat, back, armL, armR);
+    } else if (id === 'bookshelf') {
+      const frame = new THREE.Mesh(this.propBoxGeo, woodMat); frame.scale.set(0.94, 0.96, 0.42);
+      g.add(frame);
+      const bookCols = ['#FF9EC4', '#8ED0F9', '#FFE072', '#A4E27A', '#BBAFE7'];
+      for (let row = 0; row < 2; row++) {
+        for (let b = 0; b < 5; b++) {
+          const bk = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.32, 0.32), new THREE.MeshStandardMaterial({ color: bookCols[(row * 3 + b) % bookCols.length], roughness: 0.72 }));
+          bk.position.set(-0.32 + b * 0.16, row === 0 ? -0.22 : 0.2, 0.08);
+          g.add(bk);
+        }
+      }
+    } else if (id === 'star_arch') {
+      const glowGold = new THREE.MeshStandardMaterial({ color: '#FFF4B8', emissive: '#FFD048', emissiveIntensity: 0.95, roughness: 0.25 });
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.09, 8, 20, Math.PI), glowGold);
+      arc.position.y = -0.05;
+      const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.5, 8), glowGold); pL.position.set(-0.46, -0.26, 0);
+      const pR = pL.clone(); pR.position.x = 0.46;
+      const star = new THREE.Mesh(createFivePointStarGeometry(0.24, 0.11, 0.08), glowGold); star.position.y = 0.46;
+      g.add(arc, pL, pR, star);
+    } else if (id === 'royal_throne') {
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#FFE270', emissive: '#FFCC42', emissiveIntensity: 0.45, roughness: 0.32 });
+      const seat = new THREE.Mesh(this.propBoxGeo, plushMat(mainCol)); seat.scale.set(0.84, 0.38, 0.78); seat.position.set(0, -0.26, 0.06);
+      const back = new THREE.Mesh(this.propBoxGeo, plushMat('#BBAFE7')); back.scale.set(0.76, 0.76, 0.22); back.position.set(0, 0.12, -0.3);
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.18, 6), goldMat); crown.position.set(0, 0.56, -0.3);
+      g.add(seat, back, crown);
     }
 
     g.traverse((o) => {
@@ -370,7 +415,10 @@ export class WorldRenderer {
         im.setMatrixAt(idx, dummy.matrix);
 
         if (b.dye) colorTmp.set(b.dye);
-        else if (b.id === 'cream_plush' || b.id === 'sky_plush' || b.id === 'lavender_plush') colorTmp.set(item.color);
+        else if (
+          b.id === 'cream_plush' || b.id === 'sky_plush' || b.id === 'lavender_plush' ||
+          b.id === 'peach_plush' || b.id === 'mint_plush' || b.id === 'macaron_block' || b.id === 'spring_tile'
+        ) colorTmp.set(item.color);
         else colorTmp.set(0xffffff);
         im.setColorAt(idx, colorTmp);
         counts.set(b.id, idx + 1);
@@ -416,7 +464,7 @@ export class WorldRenderer {
       bumpMap: this.textures.plushBump,
       bumpScale: 0.015,
       emissive: '#FFF5E8',
-      emissiveIntensity: 0.12,
+      emissiveIntensity: 0.14,
       roughness: 0.86,
     }), '#FFFFFF', 2.4, 0.28);
     const roofMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
@@ -430,9 +478,9 @@ export class WorldRenderer {
     const woodMat = new THREE.MeshStandardMaterial({ color: '#D69E6C', map: this.textures.wood, roughness: 0.78 });
     const frameWoodMat = new THREE.MeshStandardMaterial({ color: '#B87E4E', roughness: 0.75 });
     const glowMat = new THREE.MeshStandardMaterial({
-      color: '#FFF6CC',
-      emissive: new THREE.Color('#FFCA58'),
-      emissiveIntensity: 1.3,
+      color: '#FFF8D4',
+      emissive: new THREE.Color('#FFD162'),
+      emissiveIntensity: 1.55,
       roughness: 0.18,
     });
 
@@ -886,6 +934,143 @@ export class WorldRenderer {
 
         g.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
         this.landmarkGroup.add(g);
+      } else if (lm.kind === 'hotspring_pool') {
+        // Steaming turquoise cloud spa pool with floating golden yuzu & plush boulder rim!
+        const g = new THREE.Group();
+        g.position.set(lm.x, lm.y, lm.z);
+        const water = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.35, 2.35, 0.16, 18),
+          new THREE.MeshStandardMaterial({ color: '#8CF4FF', emissive: '#38D4EC', emissiveIntensity: 0.42, roughness: 0.15, transparent: true, opacity: 0.88 }),
+        );
+        g.add(water);
+        const rockMat = new THREE.MeshStandardMaterial({ color: '#D6D0E4', map: this.textures.stone, roughness: 0.85 });
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55 + (i % 3) * 0.14, 1), rockMat);
+          rk.scale.set(1.2, 0.75, 1.0);
+          rk.position.set(Math.cos(a) * 2.45, 0.25, Math.sin(a) * 2.45);
+          g.add(rk);
+        }
+        const yuzuMat = new THREE.MeshStandardMaterial({ color: '#FFE254', roughness: 0.45 });
+        for (const [yx, yz] of [[0.6, 0.4], [-0.8, -0.3], [0.2, -0.9], [-0.4, 0.8]]) {
+          const yzMesh = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), yuzuMat);
+          yzMesh.position.set(yx, 0.16, yz);
+          g.add(yzMesh);
+        }
+        const steamPuffs = [];
+        for (let i = 0; i < 4; i++) {
+          const sp = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 }));
+          sp.position.set((i - 1.5) * 0.75, 0.9, ((i % 2) - 0.5) * 0.7);
+          g.add(sp);
+          steamPuffs.push({ mesh: sp, phase: i * 1.6 });
+        }
+        this.chimneys.push(steamPuffs);
+        this.landmarkGroup.add(g);
+      } else if (lm.kind === 'music_gazebo') {
+        // Pastel Music Box Gazebo with hanging golden notes & glowing crystal bell!
+        const g = new THREE.Group();
+        g.position.set(lm.x, lm.y, lm.z);
+        const woodMat = new THREE.MeshStandardMaterial({ color: '#E8BC8E', map: this.textures.wood, roughness: 0.78 });
+        const stage = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.9, 0.34, 14), woodMat); stage.position.y = 0.17;
+        g.add(stage);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.1, 8), woodMat);
+          col.position.set(Math.cos(a) * 2.25, 1.75, Math.sin(a) * 2.25);
+          g.add(col);
+        }
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(3.15, 2.0, 12),
+          applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#A5EEDB', map: this.textures.plush, roughness: 0.8 }), '#FFFFFF', 2.2, 0.34),
+        );
+        roof.position.y = 4.25;
+        const noteStar = new THREE.Mesh(createFivePointStarGeometry(0.55, 0.24, 0.16), new THREE.MeshStandardMaterial({ color: '#FFF4A8', emissive: '#FFD048', emissiveIntensity: 1.25 }));
+        noteStar.position.y = 5.55;
+        g.add(roof, noteStar);
+        this.landmarkGroup.add(g);
+      } else if (lm.kind === 'balloon_dock') {
+        // Sky Balloon Harbor Mast + tethered colorful hot-air balloon!
+        const g = new THREE.Group();
+        g.position.set(lm.x, lm.y, lm.z);
+        const woodMat = new THREE.MeshStandardMaterial({ color: '#D8A270', map: this.textures.wood, roughness: 0.8 });
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 5.2, 8), woodMat); mast.position.y = 2.6;
+        const basket = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.1), woodMat); basket.position.set(1.8, 2.2, 0);
+        const env = new THREE.Mesh(
+          new THREE.SphereGeometry(2.15, 14, 12),
+          applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#FFAED0', map: this.textures.awning, roughness: 0.72 }), '#FFFFFF', 2.2, 0.34),
+        );
+        env.scale.set(1.0, 1.16, 1.0); env.position.set(1.8, 5.5, 0);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.16, 8, 20), new THREE.MeshStandardMaterial({ color: '#FFE072', emissive: '#FFCC42', emissiveIntensity: 0.4 }));
+        band.rotation.x = Math.PI / 2; band.position.set(1.8, 5.4, 0);
+        g.add(mast, basket, env, band);
+        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        this.landmarkGroup.add(g);
+      } else if (lm.kind === 'library_dome') {
+        // Domed Cloud Library with warm arched glowing windows!
+        const g = new THREE.Group();
+        g.position.set(lm.x, lm.y, lm.z);
+        const wallMat = applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#FFF8F0', map: this.textures.plush, roughness: 0.86 }), '#FFFFFF', 2.2, 0.28);
+        const domeMat = applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#9BD6FF', map: this.textures.plush, roughness: 0.78 }), '#EAF8FF', 2.2, 0.34);
+        const glowMat = new THREE.MeshStandardMaterial({ color: '#FFF8CE', emissive: '#FFD058', emissiveIntensity: 1.4 });
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.95, 3.0, 14), wallMat); cyl.position.y = 1.5;
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(2.9, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), domeMat); dome.position.y = 2.95;
+        const win = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.24, 14), glowMat); win.rotation.x = Math.PI / 2; win.position.set(0, 1.7, 2.86);
+        const finial = new THREE.Mesh(createFivePointStarGeometry(0.45, 0.2, 0.14), glowMat); finial.position.y = 6.2;
+        g.add(cyl, dome, win, finial);
+        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        this.landmarkGroup.add(g);
+      } else if (lm.kind === 'clock_tower') {
+        // Whimsical Wooden Toy Clock Tower with spinning pastel gears!
+        const g = new THREE.Group();
+        g.position.set(lm.x, lm.y, lm.z);
+        const wallMat = applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#FFF5E8', map: this.textures.plush, roughness: 0.86 }), '#FFFFFF', 2.2, 0.28);
+        const roofMat = applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#FFB8D2', map: this.textures.plush, roughness: 0.8 }), '#FFFFFF', 2.2, 0.34);
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(2.4, 5.6, 2.4), wallMat); tower.position.y = 2.8;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(2.05, 2.2, 4), roofMat); cap.position.y = 6.7; cap.rotation.y = Math.PI / 4;
+        const face = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.16, 18), new THREE.MeshStandardMaterial({ color: '#FFFDF6', emissive: '#FFF0B8', emissiveIntensity: 0.7 }));
+        face.rotation.x = Math.PI / 2; face.position.set(0, 4.1, 1.24);
+        const gear1 = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.14, 6, 12), new THREE.MeshStandardMaterial({ color: '#FFE066', roughness: 0.4 }));
+        gear1.position.set(1.32, 3.0, 0.6); gear1.rotation.y = Math.PI / 2;
+        const gear2 = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.12, 6, 10), new THREE.MeshStandardMaterial({ color: '#8ED0F9', roughness: 0.4 }));
+        gear2.position.set(-1.32, 2.4, 0.6); gear2.rotation.y = Math.PI / 2;
+        g.add(tower, cap, face, gear1, gear2);
+        this.clockGears.push(gear1, gear2);
+        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        this.landmarkGroup.add(g);
+      } else if (lm.kind === 'aurora_ring') {
+        // Shimmering Triple Pastel Aurora Crystal Rings!
+        const g = new THREE.Group();
+        g.position.set(lm.x, lm.y, lm.z);
+        const ringCols = ['#8AF0FF', '#FFB8E4', '#FFE58A'];
+        ringCols.forEach((col, i) => {
+          const rMesh = new THREE.Mesh(
+            new THREE.TorusGeometry(2.4 + i * 0.9, 0.14, 8, 36),
+            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.78 }),
+          );
+          rMesh.position.y = 3.2;
+          rMesh.rotation.set(0.35 * i, 0.5 * i, 0.25 * i);
+          g.add(rMesh);
+          this.auroraRings.push({ mesh: rMesh, speed: (i % 2 === 0 ? 1 : -1) * (0.28 + i * 0.12) });
+        });
+        const coreStar = new THREE.Mesh(createFivePointStarGeometry(0.9, 0.4, 0.24), new THREE.MeshStandardMaterial({ color: '#FFFFEA', emissive: '#FFE066', emissiveIntensity: 1.6 }));
+        coreStar.position.y = 3.2;
+        g.add(coreStar);
+        this.landmarkGroup.add(g);
+      } else if (lm.kind === 'sheep_monument') {
+        // Sacred Giant Golden-Crowned Plush Sheep Monument at Sheep Cloud Sanctuary!
+        const g = new THREE.Group();
+        g.position.set(lm.x, lm.y, lm.z);
+        const cloudMat = applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#FFFFFF', map: this.textures.cloud, emissive: '#FFF4FA', emissiveIntensity: 0.22, roughness: 0.74 }), '#FFFFFF', 2.0, 0.4);
+        const goldMat = new THREE.MeshStandardMaterial({ color: '#FFF2A8', emissive: '#FFD048', emissiveIntensity: 1.35, roughness: 0.25 });
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.2, 1.1, 14), new THREE.MeshStandardMaterial({ color: '#FFF6EA', map: this.textures.stone, roughness: 0.8 })); ped.position.y = 0.55;
+        const body = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 12), cloudMat); body.scale.set(1.15, 0.95, 1.25); body.position.y = 2.6;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#FFEBD9', roughness: 0.85 }), '#FFFFFF', 2.0, 0.3)); head.position.set(0, 3.3, 2.0);
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.52, 0.55, 6), goldMat); crown.position.set(0, 4.55, 1.95);
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.18, 8, 36), new THREE.MeshBasicMaterial({ color: '#FFE88A', transparent: true, opacity: 0.85 }));
+        halo.position.set(0, 3.8, -0.5);
+        g.add(ped, body, head, crown, halo);
+        g.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
+        this.landmarkGroup.add(g);
       }
     }
   }
@@ -1098,17 +1283,24 @@ export class WorldRenderer {
     this.syncVoxels(false);
 
     for (const rotor of this.windmillBlades) rotor.rotation.z -= dt * 0.55;
+    for (let i = 0; i < this.clockGears.length; i++) {
+      this.clockGears[i].rotation.x += dt * (i % 2 === 0 ? 0.65 : -0.85);
+    }
+    for (const ar of this.auroraRings) {
+      ar.mesh.rotation.y += dt * ar.speed;
+      ar.mesh.rotation.z += dt * ar.speed * 0.4;
+    }
 
     for (const hs of this.hangingStars) {
       hs.group.rotation.z = Math.sin(this._t * 1.6 + hs.phase) * 0.12;
       hs.group.rotation.x = Math.cos(this._t * 1.3 + hs.phase) * 0.08;
     }
 
-    // Gentle chimney smoke puffs rising from cottages
+    // Gentle chimney smoke / hot-spring steam puffs rising
     for (const list of this.chimneys) {
       for (const sp of list) {
         const cycle = (this._t * 0.45 + sp.phase) % 2.4;
-        sp.mesh.position.y = 4.35 + cycle * 0.85;
+        sp.mesh.position.y = (sp.mesh.geometry.parameters.radius > 0.35 ? 0.65 : 4.35) + cycle * 0.85;
         sp.mesh.scale.setScalar(0.55 + cycle * 0.35);
         sp.mesh.material.opacity = Math.max(0, 0.72 * (1 - cycle / 2.4));
       }

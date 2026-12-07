@@ -321,21 +321,21 @@ export function createBlockTextures() {
     }
     ctx.closePath();
     ctx.clip();
-    drawShaggyPlush(ctx, 256, '#96D866', 'rgba(232,255,178,0.50)', 'rgba(78,154,56,0.32)', 37, true);
+    drawShaggyPlush(ctx, 256, '#9EE35C', 'rgba(242,255,192,0.54)', 'rgba(72,158,52,0.28)', 37, true);
     ctx.restore();
     cache.grass = wrapTex(c);
 
-    // Top velvety meadow turf (rich sunlit pastel matcha green like image.png!)
+    // Top velvety meadow turf (luminous sunlit spring-lime green matching bg.jpg!)
     const ct = makeCanvas(256);
     const ctxt = ct.getContext('2d');
-    drawShaggyPlush(ctxt, 256, '#98DA68', 'rgba(234,255,184,0.48)', 'rgba(76,154,54,0.30)', 41, false);
+    drawShaggyPlush(ctxt, 256, '#A2E55E', 'rgba(244,255,196,0.54)', 'rgba(72,158,50,0.26)', 41, false);
     const rand = seededRand(44);
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 28; i++) {
       const fx = 16 + rand() * 224;
       const fy = 16 + rand() * 224;
-      ctxt.fillStyle = i % 3 === 0 ? '#FFFDF8' : i % 3 === 1 ? '#FFE0EE' : '#FFF4B0';
+      ctxt.fillStyle = i % 3 === 0 ? '#FFFDF8' : i % 3 === 1 ? '#FFD6EA' : '#FFF4A8';
       ctxt.beginPath();
-      ctxt.arc(fx, fy, 3.0 + rand() * 1.4, 0, Math.PI * 2);
+      ctxt.arc(fx, fy, 3.2 + rand() * 1.4, 0, Math.PI * 2);
       ctxt.fill();
     }
     cache.grassTop = wrapTex(ct);

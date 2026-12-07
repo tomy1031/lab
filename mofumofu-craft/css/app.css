@@ -42,7 +42,7 @@ button { cursor: pointer; }
   display: block;
 }
 
-/* === Full-Screen Illustrated Title Screen === */
+/* === Live 3D World Title Screen Overlay === */
 #title {
   position: fixed;
   inset: 0;
@@ -52,13 +52,13 @@ button { cursor: pointer; }
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: url("../img/title/bg.jpg") center / cover no-repeat;
+  background: transparent;
 }
 #title::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 44%, rgba(255, 255, 255, 0.08) 0%, rgba(115, 184, 236, 0.06) 55%, rgba(60, 49, 76, 0.14) 100%);
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.04) 0%, rgba(115, 184, 236, 0.04) 58%, rgba(60, 49, 76, 0.14) 100%);
   pointer-events: none;
 }
 
@@ -957,6 +957,160 @@ button { cursor: pointer; }
   font-size: 14px;
 }
 .touch-btns button.pink { background: rgba(255, 158, 196, 0.9); }
+
+/* === Guide Illustrations in How-to / Info / Story Screens === */
+.guide-illus-wrap {
+  margin: 0 0 14px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 8px 22px rgba(74, 118, 178, 0.22);
+  background: #eaf6ff;
+}
+.guide-illus {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 440px;
+  object-fit: contain;
+  background: #fff9ee;
+}
+
+/* === Quest Card Star Shards Badge === */
+.quest-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.shards-badge {
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: #f3a81e;
+  text-shadow: 0 1px 4px rgba(255, 210, 80, 0.45);
+  white-space: nowrap;
+}
+
+/* === Story Episode Dialogue Overlay === */
+#story-dialog {
+  position: fixed;
+  left: 50%;
+  bottom: 112px;
+  transform: translateX(-50%);
+  width: min(620px, 92vw);
+  z-index: 16;
+  background: rgba(255, 251, 247, 0.96);
+  border: 3px solid #96d3fa;
+  border-radius: 22px;
+  padding: 14px 18px;
+  box-shadow: 0 14px 34px rgba(64, 96, 152, 0.28);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+.story-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.story-speaker-pill {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #ff9ec4, #ffb6d2);
+  color: #fff;
+  font-weight: 900;
+  font-size: 13px;
+}
+.story-ep-tag {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--sky-deep);
+}
+.story-dialog-text {
+  margin: 4px 0 10px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  font-weight: 700;
+  color: var(--ink);
+}
+.story-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.story-next-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 18px;
+  background: linear-gradient(120deg, #6bb9f0, #9d94e6);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  box-shadow: 0 4px 12px rgba(96, 146, 212, 0.35);
+}
+
+/* === Story Journal Tab (5 Chapters / 30 Episodes) === */
+.story-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #eef7ff, #fff0f6);
+  border: 2px solid #d4e8fb;
+  font-weight: 800;
+  font-size: 13.5px;
+}
+.shard-stars {
+  color: #f3a81e;
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+.chapter-card {
+  background: #fff;
+  border: 2px solid #dbeafb;
+  border-radius: 18px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.chapter-card.cleared {
+  border-color: #ffd466;
+  background: linear-gradient(180deg, #fffdf4, #ffffff);
+}
+.chapter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.chapter-head b {
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.chapter-shard-pill {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f2f5fb;
+  color: var(--ink-soft);
+}
+.chapter-shard-pill.on {
+  background: #fff3c4;
+  color: #9e6a00;
+}
+.chapter-desc {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
 
 @media (max-width: 640px) {
   .recipe-grid { grid-template-columns: 1fr; }

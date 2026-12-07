@@ -106,6 +106,46 @@ const CUSTOM_SVGS = {
     <ellipse cx="17" cy="20" rx="8" ry="5" transform="rotate(-24 17 20)" fill="#A4E27A" stroke="#FFFFFF" stroke-width="1.4"/>
     <ellipse cx="31" cy="20" rx="8" ry="5" transform="rotate(24 31 20)" fill="#8FD668" stroke="#FFFFFF" stroke-width="1.4"/>
   </svg>`,
+
+  music_box: `<svg viewBox="0 0 48 48" class="iso-ico" aria-hidden="true">
+    <rect x="9" y="21" width="30" height="17" rx="5" fill="#F2D4B0" stroke="#A67448" stroke-width="1.8"/>
+    <path d="M24 10 L24 21 M24 10 L32 8 L32 16" fill="none" stroke="#FF8EB8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="22" cy="21" r="3" fill="#FF8EB8"/><circle cx="30" cy="17" r="3" fill="#8ED0F9"/>
+  </svg>`,
+
+  toy_clock: `<svg viewBox="0 0 48 48" class="iso-ico" aria-hidden="true">
+    <rect x="11" y="13" width="26" height="27" rx="6" fill="#EBBF8C" stroke="#A67448" stroke-width="1.8"/>
+    <circle cx="24" cy="24" r="9" fill="#FFFDF8" stroke="#C99362" stroke-width="2"/>
+    <line x1="24" y1="24" x2="24" y2="18" stroke="#4D3D5C" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="24" y1="24" x2="29" y2="25" stroke="#FF8EB8" stroke-width="2.2" stroke-linecap="round"/>
+  </svg>`,
+
+  plush_sofa: `<svg viewBox="0 0 48 48" class="iso-ico" aria-hidden="true">
+    <rect x="7" y="14" width="34" height="14" rx="7" fill="#FFBBD4" stroke="#E08AAA" stroke-width="1.6"/>
+    <rect x="6" y="24" width="36" height="12" rx="5" fill="#FFD3E4" stroke="#E08AAA" stroke-width="1.6"/>
+    <rect x="10" y="36" width="5" height="4" rx="2" fill="#C99362"/><rect x="33" y="36" width="5" height="4" rx="2" fill="#C99362"/>
+  </svg>`,
+
+  bookshelf: `<svg viewBox="0 0 48 48" class="iso-ico" aria-hidden="true">
+    <rect x="9" y="8" width="30" height="32" rx="4" fill="#DFAD7A" stroke="#9F6E44" stroke-width="1.8"/>
+    <rect x="13" y="12" width="5" height="10" rx="1.5" fill="#FF9EC4"/>
+    <rect x="19" y="13" width="5" height="9" rx="1.5" fill="#8ED0F9"/>
+    <rect x="25" y="11" width="5" height="11" rx="1.5" fill="#FFE072"/>
+    <rect x="13" y="26" width="6" height="10" rx="1.5" fill="#A4E27A"/>
+    <rect x="21" y="25" width="5" height="11" rx="1.5" fill="#BBAFE7"/>
+    <rect x="28" y="26" width="6" height="10" rx="1.5" fill="#FFBFA8"/>
+  </svg>`,
+
+  star_arch: `<svg viewBox="0 0 48 48" class="iso-ico" aria-hidden="true">
+    <path d="M10 40 L10 22 A14 14 0 0 1 38 22 L38 40" fill="none" stroke="#FFE584" stroke-width="6" stroke-linecap="round"/>
+    <path d="M24 6 L26 12 L32 13 L27 17 L29 23 L24 19 L19 23 L21 17 L16 13 L22 12 Z" fill="#FFF2A0" stroke="#E8B028" stroke-width="1.3"/>
+  </svg>`,
+
+  royal_throne: `<svg viewBox="0 0 48 48" class="iso-ico" aria-hidden="true">
+    <rect x="13" y="10" width="22" height="18" rx="6" fill="#BBAFE7" stroke="#E5B942" stroke-width="2.2"/>
+    <rect x="9" y="25" width="30" height="12" rx="5" fill="#FFCCE0" stroke="#E5B942" stroke-width="2"/>
+    <path d="M18 10 L21 5 L24 9 L27 5 L30 10 Z" fill="#FFE26A" stroke="#D89F24" stroke-width="1.2"/>
+  </svg>`,
 };
 
 export function renderItemIconSvg(itemId) {

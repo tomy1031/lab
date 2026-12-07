@@ -310,8 +310,9 @@ export class SoundEngine {
     if (!this.ctx || !this.master) return;
     const now = this.ctx.currentTime;
     const pitchMap = {
-      chick: 780, bunny: 680, cat: 640, fox: 560,
-      puppy: 520, sheep: 450, alpaca: 420, owl: 390, bear: 340,
+      chick: 780, bird: 820, bunny: 680, kitten: 700, cat: 640, squirrel: 660,
+      fox: 560, puppy: 520, hedgehog: 540, penguin: 500, sheep: 450,
+      alpaca: 420, owl: 390, capybara: 360, bear: 340, polarbear: 315,
     };
     const base = pitchMap[species] || 440;
     const osc = this.ctx.createOscillator();

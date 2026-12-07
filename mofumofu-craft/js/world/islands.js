@@ -306,6 +306,171 @@ export function generateSkyWorld(world) {
   addResource('k_tree1', 'tree', -19.5, 7, -23.5, { wood: 4, flower: 3 });
   addResource('k_tree2', 'tree', -9.0, 7, -24.5, { wood: 4, cotton: 3 });
 
+  // =========================================================================
+  // 8. もも色果樹園 / Peach Blossom Orchard (44, 1, -8)
+  // =========================================================================
+  buildIsland({ cx: 44, cy: 1, cz: -8, rx: 7, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 4 });
+  for (let i = 0; i < 5; i++) {
+    world.set(33 + i, 1, -5 - Math.floor(i * 0.4), 'bridge_plank', 0, null, false);
+  }
+  for (let x = 42; x <= 46; x++) world.set(x, 1, -8, 'peach_plush', 0, null, false);
+  world.set(41, 2, -6, 'lantern', 0, null, false);
+  world.set(46, 2, -9, 'table', 0, null, false);
+  world.set(45, 2, -9, 'flowerpot', 0, null, false);
+  landmarks.push({ kind: 'cottage', x: 46.2, y: 2, z: -11.0, roofColor: '#FFBFA8', rotY: -0.7 });
+  landmarks.push({ kind: 'bunting', x1: 41.0, y1: 4.8, z1: -6.0, x2: 47.0, y2: 4.8, z2: -9.5 });
+
+  addResource('o_tree1', 'tree', 41.0, 2, -11.5, { wood: 4, flower: 3 });
+  addResource('o_tree2', 'tree', 47.8, 2, -5.5, { wood: 4, cotton: 2 });
+  addResource('o_tree3', 'tree', 42.5, 2, -3.5, { wood: 4, flower: 3 });
+  addResource('o_flower1', 'flower', 45.0, 2, -5.0, { flower: 4, seed: 3 });
+  addResource('o_cotton1', 'cotton', 40.5, 2, -9.0, { cotton: 4 });
+
+  // =========================================================================
+  // 9. ふわふわ温泉島 / Fluffy Cloud Springs (-46, 2, -6)
+  // =========================================================================
+  buildIsland({ cx: -46, cy: 2, cz: -6, rx: 7, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 4 });
+  for (let x = -38; x <= -33; x++) world.set(x, 2, -7, 'bridge_plank', 0, null, false);
+  for (let x = -48; x <= -44; x++) {
+    for (let z = -8; z <= -4; z++) {
+      world.set(x, 2, z, 'spring_tile', 0, null, false);
+    }
+  }
+  world.set(-43, 3, -5, 'lantern', 0, null, false);
+  world.set(-49, 3, -8, 'lantern', 0, null, false);
+  landmarks.push({ kind: 'hotspring_pool', x: -46.0, y: 3.05, z: -6.0 });
+  landmarks.push({ kind: 'waterfall', x: -50.8, y: 2.4, z: -2.0, height: 14 });
+
+  addResource('h_tree1', 'tree', -49.5, 3, -9.5, { wood: 4, flower: 2 });
+  addResource('h_stone1', 'stone', -42.0, 3, -9.5, { stone: 4 });
+  addResource('h_crys1', 'crystal', -49.0, 3, -3.0, { crystal: 3, stone: 1 });
+  addResource('h_cotton1', 'cotton', -42.5, 3, -2.5, { cotton: 4 });
+
+  // =========================================================================
+  // 10. オルゴール音楽島 / Music Box Isle (0, 3, 34)
+  // =========================================================================
+  buildIsland({ cx: 0, cy: 3, cz: 34, rx: 7, rz: 7, topBlock: 'cream_plush', underBlock: 'cloud_block', maxDepth: 4 });
+  for (let x = -3; x <= 3; x++) {
+    for (let z = 31; z <= 37; z++) {
+      if ((x + z) % 2 === 0) world.set(x, 3, z, 'mint_plush', 0, null, false);
+    }
+  }
+  world.set(-3, 4, 30, 'lantern', 0, null, false);
+  world.set(3, 4, 30, 'lantern', 0, null, false);
+  world.set(-2, 4, 34, 'music_box', 0, null, false);
+  world.set(2, 4, 34, 'music_box', 0, null, false);
+  landmarks.push({ kind: 'music_gazebo', x: 0, y: 4, z: 34.5 });
+  landmarks.push({ kind: 'bunting', x1: -4.5, y1: 7.2, z1: 31.5, x2: 4.5, y2: 7.2, z2: 31.5 });
+
+  addResource('mu_tree1', 'tree', -4.8, 4, 36.5, { wood: 4, flower: 3 });
+  addResource('mu_tree2', 'tree', 4.8, 4, 36.5, { wood: 4, cotton: 3 });
+  addResource('mu_flower1', 'flower', -4.2, 4, 32.0, { flower: 4, seed: 3 });
+  addResource('mu_crys1', 'crystal', 4.2, 4, 32.0, { crystal: 3 });
+
+  // =========================================================================
+  // 11. 気球の空港 / Sky Balloon Harbor (32, 4, -28)
+  // =========================================================================
+  buildIsland({ cx: 32, cy: 4, cz: -28, rx: 8, rz: 7, topBlock: 'sky_plush', underBlock: 'cloud_block', maxDepth: 5 });
+  for (let x = 26; x <= 38; x++) {
+    world.set(x, 4, -28, 'wood_plank', 0, null, false);
+    world.set(x, 4, -27, 'wood_plank', 0, null, false);
+  }
+  for (let x = 18; x <= 23; x++) world.set(x, 4, -27, 'bridge_plank', 0, null, false);
+  world.set(27, 5, -26, 'lantern', 0, null, false);
+  world.set(36, 5, -26, 'lantern', 0, null, false);
+  world.set(34, 5, -29, 'chest', 0, null, false);
+  landmarks.push({ kind: 'balloon_dock', x: 34.5, y: 5, z: -30.0 });
+  landmarks.push({ kind: 'cottage', x: 28.5, y: 5, z: -31.5, roofColor: '#8ED0F9', rotY: 0.35 });
+
+  addResource('hb_tree1', 'tree', 37.0, 5, -24.5, { wood: 4, cotton: 3 });
+  addResource('hb_cotton1', 'cotton', 27.5, 5, -24.0, { cotton: 5 });
+  addResource('hb_stone1', 'stone', 36.5, 5, -31.0, { stone: 4 });
+
+  // =========================================================================
+  // 12. スイーツお菓子の島 / Sweet Pastry Isle (-38, 4, -28)
+  // =========================================================================
+  buildIsland({ cx: -38, cy: 4, cz: -28, rx: 7, rz: 7, topBlock: 'macaron_block', underBlock: 'pink_plush', maxDepth: 4 });
+  for (let x = -40; x <= -36; x++) {
+    for (let z = -30; z <= -26; z++) {
+      world.set(x, 4, z, (x + z) % 2 === 0 ? 'cream_plush' : 'pink_plush', 0, null, false);
+    }
+  }
+  for (let x = -30; x <= -25; x++) world.set(x, 5, -28, 'bridge_plank', 0, null, false);
+  world.set(-36, 5, -25, 'table', 0, null, false);
+  world.set(-39, 5, -25, 'plush_sofa', 0, null, false);
+  world.set(-35, 5, -26, 'lantern', 0, null, false);
+  landmarks.push({ kind: 'cottage', x: -39.5, y: 5, z: -31.2, roofColor: '#FFA6CE', rotY: 0.28 });
+  landmarks.push({ kind: 'market_stall', x: -35.2, y: 5, z: -29.8, rotY: -0.45 });
+  landmarks.push({ kind: 'bunting', x1: -42.0, y1: 8.2, z1: -27.0, x2: -34.0, y2: 8.2, z2: -27.0 });
+
+  addResource('bk_tree1', 'tree', -42.5, 5, -25.0, { wood: 4, flower: 3 });
+  addResource('bk_cotton1', 'cotton', -33.5, 5, -24.5, { cotton: 5 });
+  addResource('bk_flower1', 'flower', -41.5, 5, -30.5, { flower: 4, seed: 3 });
+
+  // =========================================================================
+  // 13. 雲のとしょかん島 / Cloud Library Isle (42, 3, 22)
+  // =========================================================================
+  buildIsland({ cx: 42, cy: 3, cz: 22, rx: 7, rz: 7, topBlock: 'cream_plush', underBlock: 'soft_stone', maxDepth: 4 });
+  for (let x = 29; x <= 34; x++) world.set(x, 3, 20, 'bridge_plank', 0, null, false);
+  world.set(39, 4, 20, 'lantern', 0, null, false);
+  world.set(44, 4, 20, 'lantern', 0, null, false);
+  world.set(40, 4, 23, 'bookshelf', 0, null, false);
+  world.set(44, 4, 23, 'bookshelf', 0, null, false);
+  landmarks.push({ kind: 'library_dome', x: 42.0, y: 4, z: 24.5 });
+
+  addResource('lb_tree1', 'tree', 38.0, 4, 25.5, { wood: 4, flower: 2 });
+  addResource('lb_tree2', 'tree', 46.5, 4, 24.5, { wood: 4, cotton: 2 });
+  addResource('lb_flower1', 'flower', 45.0, 4, 18.5, { flower: 4, seed: 3 });
+
+  // =========================================================================
+  // 14. おもちゃ時計島 / Toy Clockwork Isle (-40, 3, 24)
+  // =========================================================================
+  buildIsland({ cx: -40, cy: 3, cz: 24, rx: 7, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 4 });
+  for (let x = -32; x <= -27; x++) world.set(x, 3, 21, 'bridge_plank', 0, null, false);
+  for (let x = -42; x <= -38; x++) world.set(x, 3, 24, 'wood_plank', 0, null, false);
+  world.set(-37, 4, 22, 'lantern', 0, null, false);
+  world.set(-42, 4, 22, 'toy_clock', 0, null, false);
+  landmarks.push({ kind: 'clock_tower', x: -41.5, y: 4, z: 26.5 });
+  landmarks.push({ kind: 'bunting', x1: -44.0, y1: 7.4, z1: 23.0, x2: -36.5, y2: 7.0, z2: 24.5 });
+
+  addResource('ck_tree1', 'tree', -36.5, 4, 27.0, { wood: 4, cotton: 2 });
+  addResource('ck_stone1', 'stone', -44.0, 4, 21.0, { stone: 4 });
+  addResource('ck_crys1', 'crystal', -36.0, 4, 20.5, { crystal: 3 });
+
+  // =========================================================================
+  // 15. オーロラ水晶島 / Aurora Crystal Isle (20, 7, -50)
+  // =========================================================================
+  buildIsland({ cx: 20, cy: 7, cz: -50, rx: 7, rz: 7, topBlock: 'lavender_plush', underBlock: 'cloud_block', maxDepth: 5 });
+  for (let i = 0; i < 4; i++) world.set(14 + i, 6 + Math.floor(i / 2), -38 - i * 2, 'star_block', 0, null, false);
+  world.set(17, 8, -47, 'lantern', 0, null, false);
+  world.set(23, 8, -47, 'lantern', 0, null, false);
+  world.set(20, 8, -46, 'star_arch', 0, null, false);
+  landmarks.push({ kind: 'aurora_ring', x: 20.0, y: 8.5, z: -51.0 });
+
+  addResource('au_star1', 'star_crystal', 16.5, 8, -51.5, { star_shard: 3, crystal: 3 });
+  addResource('au_star2', 'star_crystal', 23.5, 8, -51.5, { star_shard: 3, crystal: 3 });
+  addResource('au_crys1', 'crystal', 20.0, 8, -54.0, { crystal: 4 });
+
+  // =========================================================================
+  // 16. ひつじ雲の聖域 / Sheep Cloud Sanctuary (-4, 9, -54)
+  // =========================================================================
+  buildIsland({ cx: -4, cy: 9, cz: -54, rx: 8, rz: 8, topBlock: 'cloud_block', underBlock: 'cloud_block', maxDepth: 6 });
+  for (let x = -7; x <= -1; x++) {
+    for (let z = -52; z <= -48; z++) {
+      world.set(x, 9, z, (x + z) % 2 === 0 ? 'star_block' : 'cream_plush', 0, null, false);
+    }
+  }
+  world.set(-7, 10, -49, 'lantern', 0, null, false);
+  world.set(-1, 10, -49, 'lantern', 0, null, false);
+  world.set(-4, 10, -47, 'star_arch', 0, null, false);
+  landmarks.push({ kind: 'sheep_monument', x: -4.0, y: 10, z: -56.0 });
+  landmarks.push({ kind: 'waterfall', x: 2.5, y: 9.4, z: -50.0, height: 22 });
+
+  addResource('sn_star1', 'star_crystal', -9.0, 10, -54.0, { star_shard: 4, crystal: 3 });
+  addResource('sn_star2', 'star_crystal', 1.0, 10, -54.0, { star_shard: 4, crystal: 3 });
+  addResource('sn_cotton1', 'cotton', -8.0, 10, -50.0, { cotton: 5, flower: 3 });
+
   world.commitBase();
   return { resources, landmarks };
 }
+
