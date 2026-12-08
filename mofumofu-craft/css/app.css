@@ -172,6 +172,24 @@ button { cursor: pointer; }
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.vr-hero-btn {
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  padding: 15px 32px;
+  background: linear-gradient(125deg, #5eb8f8, #9d8ef0, #ff99c6);
+  color: #ffffff;
+  font-size: clamp(17px, 2.6vw, 22px);
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  box-shadow: 0 12px 28px rgba(96, 134, 214, 0.45), 0 0 22px rgba(154, 226, 255, 0.6);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+}
+.vr-hero-btn:hover {
+  transform: translateY(-4px) scale(1.045);
+  box-shadow: 0 16px 34px rgba(96, 134, 214, 0.56), 0 0 30px rgba(154, 226, 255, 0.8);
 }
 
 .img-btn {
@@ -624,6 +642,20 @@ button { cursor: pointer; }
   box-shadow: 0 0 16px rgba(124, 228, 255, 0.7);
   transform: translateY(-4px);
 }
+@keyframes slotGoldPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #ffd85e, 0 0 18px rgba(255, 212, 82, 0.85);
+    transform: translateY(-3px) scale(1.02);
+  }
+  50% {
+    box-shadow: 0 0 0 4px #fff2a6, 0 0 28px rgba(255, 212, 82, 1);
+    transform: translateY(-6px) scale(1.07);
+  }
+}
+.slot.slot-pulse {
+  border-color: #ffd85e;
+  animation: slotGoldPulse 1.25s ease-in-out infinite;
+}
 .slot-key {
   position: absolute;
   top: 3px;
@@ -796,6 +828,22 @@ button { cursor: pointer; }
   padding: 10px 12px;
 }
 .recipe-card.ok { border-color: #9edb74; }
+.recipe-card.recommended {
+  border-color: #ffbd42;
+  background: linear-gradient(120deg, #fffdf2, #fff4f8);
+  box-shadow: 0 6px 18px rgba(255, 190, 66, 0.25);
+}
+.rc-rec-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #ffbe42, #ff8eb8);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 900;
+  vertical-align: middle;
+}
 .rc-mats { display: flex; flex-wrap: wrap; gap: 4px; }
 .mat-pill {
   font-size: 11.5px;
@@ -995,9 +1043,9 @@ button { cursor: pointer; }
 #story-dialog {
   position: fixed;
   left: 50%;
-  bottom: 112px;
+  bottom: 136px;
   transform: translateX(-50%);
-  width: min(620px, 92vw);
+  width: min(580px, 92vw);
   z-index: 16;
   background: rgba(255, 251, 247, 0.96);
   border: 3px solid #96d3fa;
@@ -1006,6 +1054,7 @@ button { cursor: pointer; }
   box-shadow: 0 14px 34px rgba(64, 96, 152, 0.28);
   backdrop-filter: blur(10px);
   pointer-events: auto;
+  cursor: pointer;
 }
 .story-dialog-head {
   display: flex;
@@ -1155,14 +1204,65 @@ button.quest-card:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: min(560px, 52vw);
+  max-width: min(680px, 78vw);
   padding: 7px 14px;
   border-radius: 999px;
-  background: rgba(255, 251, 246, 0.92);
+  background: rgba(255, 251, 246, 0.94);
   border: 2.5px solid #ffd56b;
   box-shadow: 0 8px 22px rgba(64, 102, 160, 0.22);
   backdrop-filter: blur(8px);
   pointer-events: auto;
+}
+.guide-step {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #6ec4f8, #a99cf0);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.guide-progress {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e9f6ff;
+  border: 1.5px solid #b5defa;
+  color: var(--sky-deep);
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.move-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 13;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(42, 52, 88, 0.78);
+  border: 2px solid rgba(255, 255, 255, 0.78);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(34, 48, 86, 0.24);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.move-hint kbd {
+  display: inline-block;
+  margin: 0 1px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 900;
 }
 .guide-arrow {
   display: inline-flex;

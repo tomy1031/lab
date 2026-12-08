@@ -1256,6 +1256,40 @@ export class WorldRenderer {
     }
   }
 
+  /** Lightweight 0.24s elastic squash-pop & pastel ground ripple when placing a block/prop! */
+  spawnPlacePop(x, y, z, colorHex = '#FFF4E8') {
+    if (!this.fxGroup) return;
+    if (!this._placePops) this._placePops = [];
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.32, 0.52, 20),
+      new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.82,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x + 0.5, y + 0.04, z + 0.5);
+
+    const pulse = new THREE.Mesh(
+      this.roundedBoxGeo || new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    pulse.position.set(x + 0.5, y + 0.5, z + 0.5);
+    pulse.scale.set(1.18, 0.78, 1.18);
+
+    this.fxGroup.add(ring, pulse);
+    this._placePops.push({ ring, pulse, life: 0, maxLife: 0.25 });
+  }
+
   raycastResources(origin, dir, maxDist = 7.5) {
     let best = null;
     let bestDist = maxDist;
@@ -1343,6 +1377,28 @@ export class WorldRenderer {
       p.mesh.position.z += p.vz * dt;
       const k = 1 - p.life / p.maxLife;
       p.mesh.scale.setScalar(Math.max(0.05, k));
+    }
+
+    if (this._placePops) {
+      for (let i = this._placePops.length - 1; i >= 0; i--) {
+        const pp = this._placePops[i];
+        pp.life += dt;
+        const u = Math.min(1, pp.life / pp.maxLife);
+        if (u >= 1) {
+          this.fxGroup.remove(pp.ring, pp.pulse);
+          pp.ring.material.dispose();
+          pp.pulse.material.dispose();
+          this._placePops.splice(i, 1);
+          continue;
+        }
+        // Expanding pastel landing ripple + squash-to-overshoot pop
+        pp.ring.scale.setScalar(0.8 + u * 1.45);
+        pp.ring.material.opacity = 0.82 * (1 - u);
+        const sx = 1.18 - u * 0.16 + Math.sin(u * Math.PI) * 0.08;
+        const sy = 0.78 + u * 0.28 + Math.sin(u * Math.PI) * 0.1;
+        pp.pulse.scale.set(sx, sy, sx);
+        pp.pulse.material.opacity = 0.34 * (1 - u);
+      }
     }
   }
 }

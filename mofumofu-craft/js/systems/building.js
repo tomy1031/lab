@@ -38,11 +38,32 @@ export class BuildingSystem {
       opacity: 0.95,
     });
 
+    this._ghostFillMat = fillMat;
+
+    // Directional front arrow geometry (shows orientation clearly for roofs, stairs, benches & doors!)
+    const arrowShape = new THREE.Shape();
+    arrowShape.moveTo(0, 0.3);
+    arrowShape.lineTo(-0.22, -0.14);
+    arrowShape.lineTo(0.22, -0.14);
+    arrowShape.closePath();
+    const arrowGeo = new THREE.ShapeGeometry(arrowShape);
+    const arrowMat = new THREE.MeshBasicMaterial({
+      color: '#FFF7AE',
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+
     // Pool of 6 luminous holographic ghost cubes (1 for single mode, up to 6 for continuous line mode!)
     for (let i = 0; i < 6; i++) {
       const g = new THREE.Group();
       g.add(new THREE.Mesh(boxGeo, fillMat));
       g.add(new THREE.LineSegments(edgeGeo, edgeMat));
+      const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+      arrow.rotation.x = -Math.PI / 2;
+      arrow.position.y = 0.525;
+      g.add(arrow);
       g.visible = false;
       this.ghostGroup.add(g);
       this.ghostPool.push(g);
@@ -117,6 +138,9 @@ export class BuildingSystem {
     for (const g of this.ghostPool) g.visible = false;
 
     if (showPlace) {
+      if (this._ghostFillMat && item.color) {
+        this._ghostFillMat.color.set('#B8F6FF').lerp(new THREE.Color(item.color), 0.45);
+      }
       const cells = this.computePlaceCells(hit, playerPos, aimDir);
       cells.forEach((c, idx) => {
         const g = this.ghostPool[idx];
@@ -146,6 +170,7 @@ export class BuildingSystem {
       this.state.recordBlockPlaced(item.id);
       if (this.renderer) {
         this.renderer.spawnBurst(c.x + 0.5, c.y + 0.5, c.z + 0.5, item.color || '#FFF9F4', 8, 'puff');
+        this.renderer.spawnPlacePop?.(c.x, c.y, c.z, item.color || '#FFF4E8');
       }
     }
 
@@ -193,8 +218,9 @@ export class BuildingSystem {
       this.holdTimer = 0;
     }
 
-    // Do not remove locked bedrock-under-village base? Allow removing player blocks & top props freely!
-    if (hit.block.locked && hit.y < 0) {
+    // Protect essential story blocks (bedrock, workbench, village farm soil, unlocked Rainbow Sky Bridges)
+    const essentialProtected = hit.block.id === 'workbench' || hit.block.id === 'chest' || hit.block.id === 'farm_soil' || hit.block.id === 'bridge_plank' || hit.block.id === 'star_block';
+    if (hit.block.locked && (hit.y < 0 || essentialProtected)) {
       if (this.removeBox) this.removeBox.visible = false;
       return { progress: 0, removed: null, locked: true };
     }

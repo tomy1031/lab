@@ -36,10 +36,13 @@ export class HudUI {
       starShardsBadge: document.getElementById('star-shards-badge'),
       islandBadge: document.getElementById('island-badge'),
       guideBanner: document.getElementById('guide-banner'),
+      guideStep: document.getElementById('guide-step'),
       guideArrow: document.getElementById('guide-arrow'),
       guideDist: document.getElementById('guide-dist'),
       guideText: document.getElementById('guide-text'),
+      guideProgress: document.getElementById('guide-progress'),
       btnGuideBridge: document.getElementById('btn-guide-bridge'),
+      moveHint: document.getElementById('move-hint'),
       clearBanner: document.getElementById('episode-clear-banner'),
       controlsStrip: document.getElementById('controls-strip'),
       modeChips: document.getElementById('mode-chips'),
@@ -109,8 +112,16 @@ export class HudUI {
     this.el.btnOpenMenu?.addEventListener('click', () => this.setMenuOpen(!this.menuOpen));
     this.el.btnLangTitle?.addEventListener('click', () => this._toggleLanguage());
     this.el.btnLangHud?.addEventListener('click', () => this._toggleLanguage());
-    this.el.btnStoryNext?.addEventListener('click', () => this.advanceStoryDialog());
-    this.el.btnStoryVisitBridge?.addEventListener('click', () => {
+    this.el.btnStoryNext?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.advanceStoryDialog();
+    });
+    this.el.storyDialog?.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-story-visit-bridge')) return;
+      this.advanceStoryDialog();
+    });
+    this.el.btnStoryVisitBridge?.addEventListener('click', (e) => {
+      e.stopPropagation();
       const targetId = this._currentStoryBridgeId;
       this.advanceStoryDialog();
       if (targetId) this.cb?.onGoToBridge?.(targetId);
@@ -226,7 +237,7 @@ export class HudUI {
     if (this.el.storySpeaker) this.el.storySpeaker.textContent = item.speakerName;
     if (this.el.storyEp) this.el.storyEp.textContent = item.epLabel;
     if (this.el.storyText) this.el.storyText.textContent = item.text;
-    if (this.el.btnStoryNext) this.el.btnStoryNext.textContent = t(this.lang, 'storyNext');
+    if (this.el.btnStoryNext) this.el.btnStoryNext.textContent = t(this.lang, 'storyNextKey');
 
     if (item.bridgeInfo && this.el.storyBridgeBanner && this.el.btnStoryVisitBridge) {
       this.el.storyBridgeBanner.textContent = t(this.lang, 'bridgeUnlockedBanner', {
@@ -246,6 +257,10 @@ export class HudUI {
     this.el.storyDialog.classList.remove('hidden');
   }
 
+  isStoryDialogOpen() {
+    return !!this.el.storyDialog && !this.el.storyDialog.classList.contains('hidden');
+  }
+
   advanceStoryDialog() {
     this.audio?.playUiClick();
     this._renderNextStoryItem();
@@ -256,6 +271,14 @@ export class HudUI {
     this.el.menuModal?.classList.toggle('hidden', !this.menuOpen);
     if (this.menuOpen) {
       if (document.pointerLockElement) document.exitPointerLock?.();
+      const stage = this.state.getUnlockStage();
+      // Stage <= 2: single-focus Craft sheet so first-time users aren't overwhelmed by 5 tabs!
+      if (stage <= 2) this.activeTab = 'craft';
+      this.el.menuTabs.forEach((b) => {
+        const showTab = stage >= 3 || b.dataset.tab === 'craft';
+        b.classList.toggle('hidden', !showTab);
+        b.classList.toggle('active', b.dataset.tab === this.activeTab);
+      });
       this.renderMenuBody();
     }
     this.cb?.onMenuToggle?.(this.menuOpen);
@@ -345,11 +368,13 @@ export class HudUI {
     if (offBadge) offBadge.textContent = t(lang, window.MOFUMOFU_BUILD ? 'offlineReady' : 'offlineDefault');
 
     setText('t-btn-vr', 'btnVr');
+    setText('t-btn-vr-hero', 'btnVr');
     setText('t-bgm-credit', 'bgmCredit');
     setText('btn-open-wrist', 'btnMenu');
     setText('btn-close-wrist', 'btnClose');
     setText('btn-close-title-modal', 'btnClose');
-    setText('btn-story-next', 'storyNext');
+    setText('btn-story-next', 'storyNextKey');
+    if (this.el.moveHint) this.el.moveHint.innerHTML = t(lang, 'moveHint');
     setText('t-place', 'touchPlace');
     setText('t-remove', 'touchRemove');
     setText('t-jump', 'touchJump');
@@ -373,9 +398,30 @@ export class HudUI {
     this.setIslandById(this.currentIslandId);
   }
 
+  /**
+   * Progressive Disclosure (Stage 1 -> 5): reveal UI elements one step at a time so
+   * first-time players see an uncluttered, cozy sky world with a single unmistakable goal.
+   */
+  applyUnlockStage() {
+    const stage = this.state.getUnlockStage();
+    const showHotbar = stage >= 3;
+    const showHearts = stage >= 4;
+    const showFullHud = stage >= 5;
+
+    this.el.islandBadge?.classList.toggle('hidden', stage < 2);
+    this.el.questCard?.classList.toggle('hidden', !showFullHud);
+    this.el.btnOpenMenu?.classList.toggle('hidden', !showFullHud);
+    this.el.modeChips?.classList.toggle('hidden', !showFullHud);
+    this.el.controlsStrip?.classList.toggle('hidden', !showFullHud);
+    this.el.heartsBar?.classList.toggle('hidden', !showHearts);
+    this.el.hotbar?.classList.toggle('hidden', !showHotbar);
+    this.el.moveHint?.classList.toggle('hidden', stage !== 1 || !!this.state.stats.hasMoved);
+  }
+
   refresh() {
     document.body.classList.toggle('large-text', this.state.settings.textSize === 'large');
     this.applyStaticLanguage();
+    this.applyUnlockStage();
     this.renderHearts();
     this.renderHotbar();
     this.renderQuest();
@@ -538,13 +584,26 @@ export class HudUI {
   renderHotbar() {
     if (!this.el.hotbar) return;
     const lang = this.lang;
+    const visibleBar = this.state.getVisibleHotbar();
+    const activeQ = this.state.getActiveQuest();
+    const activeIdx = Math.min(this.state.hotbarIndex, Math.max(0, visibleBar.length - 1));
+
+    // Decide which slot should gently pulse gold to guide the next onboarding step
+    let pulseId = null;
+    if (activeQ?.id === 'q3_house' && (this.state.stats.ep3Blocks || 0) >= 4 && (this.state.stats.ep3Lamps || 0) < 1) {
+      pulseId = 'lantern';
+    } else if (activeQ?.id === 'q5_farm') {
+      pulseId = this.state.getSelectedItemId() === 'watering_can' ? 'watering_can' : 'seed';
+    }
+
     this.el.hotbar.innerHTML = '';
-    this.state.hotbar.forEach((itemId, idx) => {
+    visibleBar.forEach((itemId, idx) => {
       const it = ITEMS[itemId];
       if (!it) return;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'slot' + (idx === this.state.hotbarIndex ? ' active' : '');
+      const isPulse = pulseId === itemId;
+      btn.className = 'slot' + (idx === activeIdx ? ' active' : '') + (isPulse ? ' slot-pulse' : '');
       const cnt = it.kind === 'tool' ? '' : (this.state.settings.creative ? '∞' : this.state.getCount(itemId));
       const shortLabel = L(it, 'short', lang) || L(it, 'name', lang);
       btn.innerHTML = `
@@ -588,11 +647,17 @@ export class HudUI {
       return;
     }
 
+    const ep3Blocks = this.state.stats.ep3Blocks || 0;
+    const ep3Lamps = this.state.stats.ep3Lamps || 0;
+    const progressLabel = q.id === 'q3_house'
+      ? `🧱 ${ep3Blocks}/4 · 🏮 ${ep3Lamps}/1`
+      : `${q.progress}/${q.target}`;
+
     if (this.el.questStepPill) {
       this.el.questStepPill.textContent = t(lang, 'stepBadge', { ep: q.ep, total: QUESTS.length });
     }
     this.el.questTitle.textContent = L(q, 'title', lang);
-    this.el.questDesc.textContent = `${L(q, 'desc', lang)} (${q.progress}/${q.target})`;
+    this.el.questDesc.textContent = `${L(q, 'desc', lang)} (${progressLabel})`;
     if (this.el.questBar) {
       this.el.questBar.style.width = `${Math.round((q.progress / q.target) * 100)}%`;
     }
@@ -607,6 +672,8 @@ export class HudUI {
 
     if (this.el.guideBanner) {
       this.el.guideBanner.classList.remove('hidden');
+      if (this.el.guideStep) this.el.guideStep.textContent = t(lang, 'stepShort', { ep: q.ep });
+      if (this.el.guideProgress) this.el.guideProgress.textContent = progressLabel;
       if (this.el.guideText) this.el.guideText.textContent = L(q, 'stepHint', lang) || L(q, 'desc', lang);
       // Show quick "Go to Bridge" helper when target is on another unlocked island!
       const showBridgeBtn = q.action === 'visit_island' && q.targetIsland && this.state.isIslandUnlocked(q.targetIsland);
@@ -728,11 +795,17 @@ export class HudUI {
         });
       });
     } else if (this.activeTab === 'craft') {
+      const stage = this.state.getUnlockStage();
+      const STARTER_IDS = ['r_cream_plush', 'r_pink_plush', 'r_lantern'];
+      const recipes = stage <= 2
+        ? RECIPES.filter((r) => STARTER_IDS.includes(r.id))
+        : RECIPES;
       body.innerHTML = `
-        <p class="menu-lead">${t(lang, 'craftLead')}</p>
+        <p class="menu-lead">${t(lang, stage <= 2 ? 'craftStage2Lead' : 'craftLead')}</p>
         <div class="recipe-grid">
-          ${RECIPES.map((r) => {
+          ${recipes.map((r) => {
             const ok = canCraft(this.state, r);
+            const isRec = stage <= 2 && r.id === 'r_cream_plush';
             const out = ITEMS[r.out];
             const mats = Object.entries(r.in).map(([mid, need]) => {
               const m = ITEMS[mid];
@@ -741,12 +814,15 @@ export class HudUI {
               return `<span class="mat-pill ${enough ? 'ok' : 'ng'}">${m.icon}${L(m, 'name', lang)} ${this.state.settings.creative ? '∞' : have}/${need}</span>`;
             }).join('');
             return `
-              <div class="recipe-card ${ok ? 'ok' : 'ng'}">
+              <div class="recipe-card ${ok ? 'ok' : 'ng'} ${isRec ? 'recommended' : ''}">
                 <div class="rc-mats">${mats}</div>
                 <div class="rc-arrow">→</div>
                 <div class="rc-out">
                   <span class="ic-swatch">${renderItemIconSvg(out.id)}</span>
-                  <div><b>${L(out, 'name', lang)} ×${r.count}</b><small>${L(out, 'desc', lang)}</small></div>
+                  <div>
+                    <b>${L(out, 'name', lang)} ×${r.count}${isRec ? `<span class="rc-rec-badge">${t(lang, 'recommendedBadge')}</span>` : ''}</b>
+                    <small>${L(out, 'desc', lang)}</small>
+                  </div>
                 </div>
                 <button type="button" class="btn-craft ${ok ? '' : 'disabled'}" data-craft="${r.id}" ${ok ? '' : 'disabled'}>
                   ${t(lang, ok ? 'craftDo' : 'craftLack')}
@@ -758,10 +834,16 @@ export class HudUI {
       `;
       body.querySelectorAll('[data-craft]').forEach((b) => {
         b.addEventListener('click', () => {
+          const wasStage2 = this.state.getUnlockStage() <= 2;
           const res = craftRecipe(this.state, b.dataset.craft, this.audio);
           if (res.ok) {
             this.toast(t(lang, 'toastCrafted', { name: L(res.item, 'name', lang), count: res.recipe.count }));
-            this.renderMenuBody();
+            // Smooth Ep.2 -> Ep.3 transition: auto-close the starter Craft sheet right after the first craft!
+            if (wasStage2 && this.state.getUnlockStage() >= 3) {
+              this.setMenuOpen(false);
+            } else {
+              this.renderMenuBody();
+            }
           }
         });
       });

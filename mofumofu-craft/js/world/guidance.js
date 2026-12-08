@@ -1,5 +1,5 @@
-// js/world/guidance.js — 3D Glowing Objective Sky Beacon + Progressive Rainbow Bridge Light Arches!
-// Guides first-time players visually to every single task (resident, workbench, plot, farm, bridge, island).
+// js/world/guidance.js — 3D Spatial Affordances: Objective Sky Beacon, Flowing Stardust Trail,
+// Single-Focus 3D Action Signpost, Glowing Ep.3 House Plot Frame & Animated Rainbow Bridge Arches!
 import * as THREE from 'three';
 import { SKY_BRIDGES } from './bridges.js';
 
@@ -9,6 +9,7 @@ export class GuidanceSystem {
     this._t = 0;
     this.targetPos = null;
     this.visible = true;
+    this._rainbowTrailTimer = 0;
 
     // 1. Objective Sky Beacon (soft golden light pillar + floating star crystal + pulsing ground halo)
     this.beaconGroup = new THREE.Group();
@@ -63,11 +64,118 @@ export class GuidanceSystem {
     this.beaconGroup.add(this.beam, this.star, this.halo, this.groundRing);
     scene.add(this.beaconGroup);
 
-    // 2. Shimmering Rainbow Light Arches for each unlocked Sky Bridge!
+    // 2. Flowing 3D Stardust Firefly Trail (6 delicate foot-level glowing orbs drifting from feet -> target!)
+    this.trailGroup = new THREE.Group();
+    this.trailOrbs = [];
+    const trailCols = ['#FFE97A', '#FFA8D6', '#84DCFF', '#C4A8FF', '#94ECC0', '#FFD87A'];
+    const orbGeo = new THREE.SphereGeometry(0.068, 10, 8);
+    const glowRingGeo = new THREE.SphereGeometry(0.12, 8, 6);
+    for (let i = 0; i < 6; i++) {
+      const wrap = new THREE.Group();
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: trailCols[i],
+        transparent: true,
+        opacity: 0.9,
+      });
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: trailCols[i],
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      wrap.add(new THREE.Mesh(orbGeo, coreMat), new THREE.Mesh(glowRingGeo, glowMat));
+      wrap.visible = false;
+      this.trailGroup.add(wrap);
+      this.trailOrbs.push({ wrap, coreMat, glowMat, baseCol: trailCols[i], phase: i / 6 });
+    }
+    scene.add(this.trailGroup);
+
+    // 3. Single-Focus World-Space 3D Action Signpost (floats ONLY over the current active objective!)
+    this._signCanvas = document.createElement('canvas');
+    this._signCanvas.width = 512;
+    this._signCanvas.height = 112;
+    this._signCtx = this._signCanvas.getContext('2d');
+    this._signTex = new THREE.CanvasTexture(this._signCanvas);
+    this._signTex.colorSpace = THREE.SRGBColorSpace;
+    this.signSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this._signTex,
+      transparent: true,
+      depthTest: false,
+      toneMapped: false,
+    }));
+    this.signSprite.scale.set(2.55, 0.56, 1);
+    this.signSprite.renderOrder = 12;
+    this.signSprite.visible = false;
+    this._signText = '';
+    this._signBaseY = 2.4;
+    scene.add(this.signSprite);
+
+    // 4. Ep.3 Glowing Ground Build Plot Frame (x: -5..0, z: -6..-1 -> width 6, depth 6, center -2.0, -3.0)
+    this.housePlotGroup = this._buildHousePlotFrame();
+    this.housePlotGroup.visible = false;
+    scene.add(this.housePlotGroup);
+
+    // 5. Shimmering Rainbow Light Arches for each unlocked Sky Bridge!
     this.bridgeGroup = new THREE.Group();
     scene.add(this.bridgeGroup);
     this._bridgeMeshes = new Map();
+    this._archReveals = new Map(); // islandId -> progress 0..1
     this._buildBridgeArches();
+  }
+
+  _buildHousePlotFrame() {
+    const g = new THREE.Group();
+    // Covers voxels x=-5..0 (world -5..1) and z=-6..-1 (world -6..0)
+    g.position.set(-2.0, 1.04, -3.0);
+
+    // Soft glowing translucent ground carpet
+    this._plotFloorMat = new THREE.MeshBasicMaterial({
+      color: '#FFF1B8',
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(5.85, 5.85), this._plotFloorMat);
+    floor.rotation.x = -Math.PI / 2;
+    g.add(floor);
+
+    // Luminous perimeter border bars
+    this._plotBorderMat = new THREE.MeshBasicMaterial({
+      color: '#FFD85E',
+      transparent: true,
+      opacity: 0.88,
+    });
+    const barThick = 0.12;
+    const north = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.06, barThick), this._plotBorderMat);
+    north.position.set(0, 0.03, -2.95);
+    const south = north.clone(); south.position.z = 2.95;
+    const west = new THREE.Mesh(new THREE.BoxGeometry(barThick, 0.06, 6.0), this._plotBorderMat);
+    west.position.set(-2.95, 0.03, 0);
+    const east = west.clone(); east.position.x = 2.95;
+    g.add(north, south, west, east);
+
+    // 4 cute pastel corner posts with floating star orbs
+    const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 0.85, 10);
+    const postMat = new THREE.MeshStandardMaterial({
+      color: '#FFE084',
+      emissive: '#FFC947',
+      emissiveIntensity: 0.55,
+      roughness: 0.35,
+    });
+    const capGeo = new THREE.OctahedronGeometry(0.16, 0);
+    const capMat = new THREE.MeshBasicMaterial({ color: '#FFB4DA' });
+    this._plotCaps = [];
+    for (const [cx, cz] of [[-2.95, -2.95], [2.95, -2.95], [-2.95, 2.95], [2.95, 2.95]]) {
+      const post = new THREE.Mesh(postGeo, postMat);
+      post.position.set(cx, 0.42, cz);
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.set(cx, 1.02, cz);
+      g.add(post, cap);
+      this._plotCaps.push(cap);
+    }
+    return g;
   }
 
   _buildBridgeArches() {
@@ -82,7 +190,6 @@ export class GuidanceSystem {
       const dist = Math.hypot(dx, dz);
       const yaw = Math.atan2(dx, dz);
 
-      // Unlocked shimmering pastel arch + floating lantern posts at both ends
       const openGroup = new THREE.Group();
       openGroup.position.set(midX, midY, midZ);
       openGroup.rotation.y = yaw;
@@ -94,7 +201,7 @@ export class GuidanceSystem {
           new THREE.MeshBasicMaterial({
             color: hex,
             transparent: true,
-            opacity: 0.52,
+            opacity: 0.56,
             depthWrite: false,
             blending: THREE.AdditiveBlending,
           }),
@@ -126,17 +233,84 @@ export class GuidanceSystem {
       const open = unlocked.has(islandId);
       entry.root.visible = open;
       entry.openGroup.visible = open;
+      if (open && !this._archReveals.has(islandId)) {
+        entry.openGroup.scale.setScalar(1);
+      }
     }
+  }
+
+  /** Play elastic scale-in reveal on a freshly built Rainbow Sky Bridge arch! */
+  playBridgeArchReveal(islandId) {
+    const entry = this._bridgeMeshes.get(islandId);
+    if (!entry) return;
+    entry.root.visible = true;
+    entry.openGroup.visible = true;
+    entry.openGroup.scale.setScalar(0.01);
+    this._archReveals.set(islandId, 0);
+  }
+
+  /** Briefly pulse the stardust trail in rainbow colors (ideal VR cue when a new bridge opens!). */
+  pulseRainbow(seconds = 3.5) {
+    this._rainbowTrailTimer = Math.max(this._rainbowTrailTimer, seconds);
   }
 
   setTarget(pos) {
     if (!pos) {
       this.targetPos = null;
       this.beaconGroup.visible = false;
+      for (const o of this.trailOrbs) o.wrap.visible = false;
       return;
     }
-    this.targetPos = new THREE.Vector3(pos.x, pos.y, pos.z);
+    const next = new THREE.Vector3(pos.x, pos.y, pos.z);
+    if (!this.targetPos) {
+      this.beaconGroup.position.copy(next);
+    }
+    this.targetPos = next;
     this.beaconGroup.visible = this.visible;
+  }
+
+  setHousePlotVisible(show) {
+    this._plotActive = !!show;
+    this.housePlotGroup.visible = this._plotActive && this.visible;
+  }
+
+  /** Render ONE crisp pastel world-space 3D action signpost over the current active objective. */
+  setSignpost(pos, text) {
+    if (!pos || !text) {
+      this._signActive = false;
+      this.signSprite.visible = false;
+      return;
+    }
+    this._signActive = true;
+    this.signSprite.visible = this.visible;
+    this._signBaseY = pos.y;
+    this.signSprite.position.set(pos.x, pos.y, pos.z);
+
+    if (this._signText !== text) {
+      this._signText = text;
+      const ctx = this._signCtx;
+      const w = this._signCanvas.width;
+      const h = this._signCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Crisp high-readability pastel pill (calibrated below bloom threshold so text stays razor sharp!)
+      ctx.save();
+      ctx.fillStyle = 'rgba(46, 56, 98, 0.88)';
+      ctx.strokeStyle = '#FFD35E';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.roundRect(14, 14, w - 28, h - 28, 42);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 32px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, w / 2, h / 2 + 1);
+      ctx.restore();
+      this._signTex.needsUpdate = true;
+    }
   }
 
   /** Compute compass direction arrow and distance relative to player position & look yaw. */
@@ -155,10 +329,9 @@ export class GuidanceSystem {
       const nfz = fz / fLen;
       const ndx = dx / dist;
       const ndz = dz / dist;
-      // Signed angle from camera forward to target in XZ plane (positive = right, negative = left)
       const dot = nfx * ndx + nfz * ndz;
       const cross = nfx * ndz - nfz * ndx;
-      const angle = Math.atan2(cross, dot); // 0 = straight ahead, +PI/2 = right, -PI/2 = left
+      const angle = Math.atan2(cross, dot);
       const deg = (angle * 180) / Math.PI;
       if (deg >= -22.5 && deg < 22.5) arrow = '↑';
       else if (deg >= 22.5 && deg < 67.5) arrow = '↗';
@@ -172,8 +345,11 @@ export class GuidanceSystem {
     return { dist: Math.round(dist), arrow };
   }
 
-  update(dt) {
+  update(dt, playerPos = null) {
     this._t += dt;
+    if (this._rainbowTrailTimer > 0) this._rainbowTrailTimer = Math.max(0, this._rainbowTrailTimer - dt);
+
+    // 1. Objective Beacon pulse
     if (this.targetPos && this.beaconGroup.visible) {
       this.beaconGroup.position.lerp(this.targetPos, Math.min(1, dt * 8));
       this.star.rotation.y = this._t * 1.9;
@@ -183,6 +359,88 @@ export class GuidanceSystem {
       const pulse = 0.85 + 0.25 * Math.sin(this._t * 3.6);
       this.groundRing.scale.setScalar(pulse);
       this.beam.material.opacity = 0.18 + 0.08 * Math.sin(this._t * 2.4);
+    }
+
+    // 2. Flowing Stardust Trail hugging the ground from player feet -> active target (auto-hides within 3.5m!)
+    const showTrail = this.visible && this.targetPos && playerPos;
+    if (showTrail) {
+      const dx = this.targetPos.x - playerPos.x;
+      const dz = this.targetPos.z - playerPos.z;
+      const horizDist = Math.hypot(dx, dz);
+      if (horizDist < 3.5) {
+        for (const o of this.trailOrbs) o.wrap.visible = false;
+      } else {
+        const fadeNear = Math.min(1, (horizDist - 3.5) / 2.2);
+        const dirX = dx / horizDist;
+        const dirZ = dz / horizDist;
+        const startX = playerPos.x + dirX * 1.6;
+        const startY = playerPos.y + 0.22;
+        const startZ = playerPos.z + dirZ * 1.6;
+        const endDist = Math.min(horizDist - 1.1, 14.0);
+        const endX = playerPos.x + dirX * endDist;
+        const endY = this.targetPos.y + 0.22;
+        const endZ = playerPos.z + dirZ * endDist;
+        const rainbowActive = this._rainbowTrailTimer > 0;
+
+        for (let i = 0; i < this.trailOrbs.length; i++) {
+          const o = this.trailOrbs[i];
+          const u = (this._t * 0.42 + o.phase) % 1;
+          const arcY = Math.sin(u * Math.PI) * 0.24 + Math.sin(this._t * 3.5 + i) * 0.05;
+          const sway = Math.sin(u * Math.PI * 2 + this._t * 2.2) * 0.26;
+          const px = startX + (endX - startX) * u - dirZ * sway;
+          const py = startY + (endY - startY) * u + arcY;
+          const pz = startZ + (endZ - startZ) * u + dirX * sway;
+          o.wrap.position.set(px, py, pz);
+          o.wrap.visible = true;
+          const edgeFade = Math.sin(u * Math.PI);
+          const sc = (0.68 + 0.48 * edgeFade) * (rainbowActive ? 1.32 : 1.0);
+          o.wrap.scale.setScalar(sc);
+          o.coreMat.opacity = Math.min(0.95, fadeNear * edgeFade * 1.15);
+          o.glowMat.opacity = Math.min(0.38, fadeNear * edgeFade * (rainbowActive ? 0.6 : 0.34));
+          if (rainbowActive) {
+            o.coreMat.color.setHSL(((this._t * 0.7 + i * 0.16) % 1), 0.9, 0.74);
+            o.glowMat.color.copy(o.coreMat.color);
+          } else {
+            o.coreMat.color.set(o.baseCol);
+            o.glowMat.color.set(o.baseCol);
+          }
+        }
+      }
+    } else {
+      for (const o of this.trailOrbs) o.wrap.visible = false;
+    }
+
+    // 3. Gentle float on the single 3D Action Signpost
+    this.signSprite.visible = this.visible && !!this._signActive;
+    if (this.signSprite.visible) {
+      this.signSprite.position.y = this._signBaseY + Math.sin(this._t * 2.8) * 0.08;
+    }
+
+    // 4. Breathing glow on Ep.3 House Plot Frame
+    this.housePlotGroup.visible = this.visible && !!this._plotActive;
+    if (this.housePlotGroup.visible) {
+      const b = 0.5 + 0.5 * Math.sin(this._t * 3.0);
+      this._plotFloorMat.opacity = 0.15 + b * 0.14;
+      this._plotBorderMat.opacity = 0.72 + b * 0.26;
+      for (let i = 0; i < this._plotCaps.length; i++) {
+        this._plotCaps[i].rotation.y = this._t * 2.1 + i;
+        this._plotCaps[i].position.y = 1.02 + Math.sin(this._t * 3.2 + i) * 0.08;
+      }
+    }
+
+    // 5. Elastic reveal animation for newly unlocked Rainbow Bridge Light Arches
+    for (const [islandId, p] of Array.from(this._archReveals.entries())) {
+      const next = Math.min(1, p + dt * 1.35);
+      const entry = this._bridgeMeshes.get(islandId);
+      if (entry) {
+        // Elastic ease-out pop (0 -> 1.06 -> 1.0)
+        const s = next < 0.75
+          ? (next / 0.75) * 1.06
+          : 1.06 - ((next - 0.75) / 0.25) * 0.06;
+        entry.openGroup.scale.setScalar(Math.max(0.01, s));
+      }
+      if (next >= 1) this._archReveals.delete(islandId);
+      else this._archReveals.set(islandId, next);
     }
   }
 }
