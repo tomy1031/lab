@@ -360,7 +360,7 @@ export const ISLANDS = [
     spawn: { x: 18, y: 1, z: -2 },
   },
   {
-    id: 'windmill', chapter: 1,
+    id: 'windmill', chapter: 2,
     name: '風車の丘', nameEn: 'Windmill Hill',
     subtitle: '大きな風車と段々畑が広がる風の島', subtitleEn: 'Breezy terraced farms & grand twin windmill',
     center: { x: -18, y: 2, z: 18 },

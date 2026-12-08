@@ -2,8 +2,11 @@
 import { DEFAULT_HOTBAR, INITIAL_INVENTORY, ITEMS, QUESTS, ISLANDS, DYE_COLORS } from './constants.js';
 import { detectDefaultLang } from './i18n.js';
 
-const SAVE_KEY = 'mofumofu_craft_vr_save_v2';
+const SAVE_KEY = 'mofumofu_craft_vr_save_v3';
 const SETTINGS_KEY = 'mofumofu_craft_vr_settings_v1';
+
+const STAGE3_HOTBAR = ['cream_plush', 'pink_plush', 'roof_block', 'lantern'];
+const STAGE4_HOTBAR = ['cream_plush', 'pink_plush', 'roof_block', 'lantern', 'seed', 'watering_can'];
 
 export const DEFAULT_SETTINGS = {
   lang: detectDefaultLang(), // 'ja' | 'en'
@@ -44,7 +47,7 @@ export class GameState {
       harvested: 0,
       crystalsMined: 0,
       totalTalks: 0,
-      prologueSeen: false,
+      hasMoved: false,
       visitedIslands: ['village'],
     };
 
@@ -71,8 +74,35 @@ export class GameState {
     for (const fn of this.listeners) fn(event, payload);
   }
 
+  /**
+   * Progressive Disclosure Stage (1..5):
+   * 1: Ep.1 Meet Mokku (0 hotbar, minimal 1-line HUD)
+   * 2: Ep.2 First Craft at Workbench (0 hotbar, 3 starter recipes)
+   * 3: Ep.3-4 Build Cozy House & Cross First Rainbow Bridge (4 focused slots)
+   * 4: Ep.5 Grow & Harvest Farm + Peach Orchard (6 slots incl. Seed & Watering Can)
+   * 5: Chapter 1 Clear+ / Creative Mode (full 9 slots, all 37 recipes, mode chips & 16-island map)
+   */
+  getUnlockStage() {
+    if (this.settings.creative || this.quests.q1_6_orchard?.done) return 5;
+    if (this.quests.q4_meadow?.done) return 4;
+    if (this.quests.q2_craft?.done) return 3;
+    if (this.quests.q1_meet?.done) return 2;
+    return 1;
+  }
+
+  getVisibleHotbar() {
+    const stage = this.getUnlockStage();
+    if (stage <= 2) return [];
+    if (stage === 3) return STAGE3_HOTBAR;
+    if (stage === 4) return STAGE4_HOTBAR;
+    return this.hotbar;
+  }
+
   getSelectedItemId() {
-    return this.hotbar[this.hotbarIndex] || 'cream_plush';
+    const vis = this.getVisibleHotbar();
+    if (vis.length === 0) return this.hotbar[this.hotbarIndex] || 'cream_plush';
+    const idx = Math.min(this.hotbarIndex, vis.length - 1);
+    return vis[Math.max(0, idx)] || vis[0];
   }
 
   getSelectedItem() {
@@ -80,9 +110,22 @@ export class GameState {
   }
 
   selectHotbar(index) {
-    const len = this.hotbar.length;
+    const vis = this.getVisibleHotbar();
+    const len = vis.length > 0 ? vis.length : this.hotbar.length;
     this.hotbarIndex = ((index % len) + len) % len;
     this.emit('hotbar', this.hotbarIndex);
+  }
+
+  selectItemById(itemId) {
+    const vis = this.getVisibleHotbar();
+    const list = vis.length > 0 ? vis : this.hotbar;
+    const idx = list.indexOf(itemId);
+    if (idx !== -1) {
+      this.hotbarIndex = idx;
+      this.emit('hotbar', this.hotbarIndex);
+      return true;
+    }
+    return false;
   }
 
   assignHotbar(slotIndex, itemId) {
@@ -222,10 +265,25 @@ export class GameState {
     else st.progress += delta;
 
     if (st.progress >= def.target) {
+      const prevStage = this.getUnlockStage();
       st.progress = def.target;
       st.done = true;
       for (const [id, cnt] of Object.entries(def.reward || {})) {
         this.addItem(id, cnt);
+      }
+      // Stage transitions: auto-select the exact tool/block needed for the next tutorial step!
+      const nextStage = this.getUnlockStage();
+      if (nextStage === 3 && prevStage < 3) {
+        if (this.getCount('lantern') < 2) this.addItem('lantern', 2);
+        this.hotbarIndex = 0; // cream_plush ready for Ep.3 house!
+      } else if (nextStage === 4 && prevStage < 4) {
+        if (this.getCount('seed') < 3) this.addItem('seed', 3);
+        this.selectItemById('seed'); // seed ready for Ep.5 farm!
+      } else if (nextStage === 5 && prevStage < 5) {
+        this.hotbarIndex = 0;
+      }
+      if (nextStage > prevStage) {
+        this.emit('stageUnlock', { prevStage, nextStage });
       }
       if (def.unlocksIsland) {
         this.emit('bridgeUnlocked', { islandId: def.unlocksIsland, quest: def });
@@ -248,12 +306,28 @@ export class GameState {
     if (active.action === 'build_house') {
       if (isLamp) this.stats.ep3Lamps = Math.min(1, (this.stats.ep3Lamps || 0) + 1);
       else this.stats.ep3Blocks = Math.min(4, (this.stats.ep3Blocks || 0) + 1);
-      this.advanceQuest(active.id, (this.stats.ep3Blocks || 0) + (this.stats.ep3Lamps || 0));
+      const completed = this.advanceQuest(active.id, (this.stats.ep3Blocks || 0) + (this.stats.ep3Lamps || 0));
+      // Smart tutorial helper: as soon as 4 blocks are placed, auto-select Lantern so the 5th step is unmistakable!
+      if (!completed && this.stats.ep3Blocks >= 4 && this.stats.ep3Lamps < 1) {
+        if (this.getCount('lantern') < 1) this.addItem('lantern', 1);
+        this.selectItemById('lantern');
+      }
     } else if (active.action === 'place_block') {
       this.advanceQuest(active.id, null, 1);
     } else if (active.action === 'place_lamp' && isLamp) {
       this.advanceQuest(active.id, null, 1);
     }
+  }
+
+  /** Safety net: if player is on Ep.3 and still needs a lantern but ran out of stock, gift 1! */
+  ensureEp3LanternSafety() {
+    const active = this.getActiveQuest();
+    if (active?.id === 'q3_house' && (this.stats.ep3Lamps || 0) < 1 && this.getCount('lantern') < 1) {
+      this.addItem('lantern', 1);
+      this.selectItemById('lantern');
+      return true;
+    }
+    return false;
   }
 
   recordCraft() {

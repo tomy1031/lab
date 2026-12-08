@@ -165,6 +165,7 @@ export class FarmingSystem {
   }
 
   update(dt) {
+    this._t = (this._t || 0) + dt;
     for (const [k, crop] of this.crops.entries()) {
       const { x, y, z } = parseKey(k);
       if (!this.world.has(x, y, z)) {
@@ -180,6 +181,20 @@ export class FarmingSystem {
           crop.stage += 1;
           crop.watered = false;
           if (this.scene) this._syncMesh(k);
+        }
+      } else {
+        // Harvest-ready affordance: soft joyful bob + occasional golden sparkle!
+        const m = this.meshes.get(k);
+        if (m) {
+          m.position.y = y + 1.0 + Math.abs(Math.sin(this._t * 3.1 + x + z)) * 0.09;
+          m.rotation.y = Math.sin(this._t * 1.9 + x) * 0.14;
+        }
+        crop._sparkle = (crop._sparkle || Math.random() * 2.2) - dt;
+        if (crop._sparkle <= 0) {
+          crop._sparkle = 2.4 + Math.random() * 1.2;
+          if (this.renderer) {
+            this.renderer.spawnBurst(x + 0.5, y + 1.5, z + 0.5, '#FFE878', 2, 'star');
+          }
         }
       }
     }

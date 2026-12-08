@@ -83,11 +83,19 @@ export class PlayerRig {
     this.desktopHandAnchor.add(this.desktopHeldAnchor);
 
     this._handSwing = 0;
+    this._heldVisible = true;
+    this._lastWatchHandedness = null;
     this._blockTextures = null;
     this._miniBoxGeo = null;
 
     this._initVRControllers();
     this.updateHeldVisual(state.getSelectedItemId());
+  }
+
+  setHeldVisible(visible) {
+    this._heldVisible = !!visible;
+    if (this.desktopHeldAnchor) this.desktopHeldAnchor.visible = this._heldVisible;
+    if (this.vrHeldAnchor) this.vrHeldAnchor.visible = this._heldVisible;
   }
 
   attachTextures(textures, roundedBoxGeo) {
@@ -159,6 +167,20 @@ export class PlayerRig {
     return g;
   }
 
+  _syncControllerHandVisuals() {
+    const off = this.getOffController();
+    for (const c of this.controllers) {
+      if (!c) continue;
+      const wantWatch = c === off;
+      if (c.hasWatch === wantWatch && c.handMesh) continue;
+      if (c.handMesh) c.ctrl.remove(c.handMesh);
+      c.handMesh = this._createPlushHandMesh(wantWatch);
+      c.hasWatch = wantWatch;
+      c.ctrl.add(c.handMesh);
+    }
+    this._lastWatchHandedness = this.state.settings.handedness;
+  }
+
   _initVRControllers() {
     for (let i = 0; i < 2; i++) {
       const ctrl = this.renderer.xr.getController(i);
@@ -169,6 +191,7 @@ export class PlayerRig {
       const stateObj = {
         ctrl,
         handMesh,
+        hasWatch: i === 0,
         source: null,
         handedness: i === 0 ? 'left' : 'right',
         triggerHeld: false,
@@ -186,6 +209,7 @@ export class PlayerRig {
       ctrl.addEventListener('connected', (e) => {
         stateObj.source = e.data;
         stateObj.handedness = e.data.handedness || (i === 0 ? 'left' : 'right');
+        this._syncControllerHandVisuals();
       });
       ctrl.addEventListener('disconnected', () => {
         stateObj.source = null;
@@ -204,6 +228,121 @@ export class PlayerRig {
 
     this.vrHeldAnchor = new THREE.Group();
     this.vrHeldAnchor.position.set(0, 0.04, -0.14);
+    this.vrHeldAnchor.visible = this._heldVisible;
+
+    // VR Wrist Mini-Goal Pill (fades in softly above off-hand watch when player glances at wrist!)
+    this._vrWristGoal = this._createMiniPillSprite(480, 96, 0.25, 0.052, '#FFF8DC', '#FFD25A');
+    this._vrWristGoal.sprite.position.set(0, 0.135, 0.08);
+    this._vrWristGoal.sprite.visible = false;
+
+    // VR First-Time Hand-Back Mini Control Labels (vanish automatically after first move / first trigger!)
+    this._vrCueMove = this._createMiniPillSprite(360, 76, 0.18, 0.038, 'rgba(38,52,92,0.88)', '#9FE4FF', '#FFFFFF');
+    this._vrCueMove.sprite.position.set(0, 0.095, -0.02);
+    this._vrCueMove.sprite.visible = false;
+
+    this._vrCueDom = this._createMiniPillSprite(380, 76, 0.19, 0.038, 'rgba(38,52,92,0.88)', '#FFB8DA', '#FFFFFF');
+    this._vrCueDom.sprite.position.set(0, 0.095, -0.02);
+    this._vrCueDom.sprite.visible = false;
+
+    this._vrMovedOnce = false;
+    this._vrTriggeredOnce = false;
+    this._vrSlotCueTimer = 0;
+    this._vrSlotCueText = '';
+  }
+
+  _createMiniPillSprite(cw, ch, sx, sy, bg, border, fg = '#3C2F4E') {
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(sx, sy, 1);
+    sprite.renderOrder = 15;
+    return { canvas, ctx, tex, mat, sprite, bg, border, fg, lastText: '' };
+  }
+
+  _drawMiniPill(pill, text) {
+    if (!pill || pill.lastText === text) return;
+    pill.lastText = text;
+    const { ctx, canvas, bg, border, fg, tex } = pill;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(8, 8, w - 16, h - 16, (h - 16) * 0.48);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = fg;
+    ctx.font = `900 ${Math.round(h * 0.36)}px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2 + 1);
+    tex.needsUpdate = true;
+  }
+
+  /** Briefly show the VR dominant-hand "A: Next Item" cue when Stage 3 hotbar unlocks. */
+  showSlotSwitchCue(text) {
+    this._vrSlotCueText = text || '';
+    this._vrSlotCueTimer = 4.5;
+  }
+
+  /** Update VR off-hand glanceable goal pill and one-time hand-back control cues. */
+  updateVrOverlays(dt, goalText, moveCueText, actionCueText, menuOpen) {
+    if (!this.inXR) {
+      if (this._vrWristGoal) this._vrWristGoal.sprite.visible = false;
+      if (this._vrCueMove) this._vrCueMove.sprite.visible = false;
+      if (this._vrCueDom) this._vrCueDom.sprite.visible = false;
+      return;
+    }
+    const off = this.getOffController();
+    const dom = this.getDominantController();
+    if (this._vrWristGoal.sprite.parent !== off.ctrl) off.ctrl.add(this._vrWristGoal.sprite);
+    if (this._vrCueMove.sprite.parent !== off.ctrl) off.ctrl.add(this._vrCueMove.sprite);
+    if (this._vrCueDom.sprite.parent !== dom.ctrl) dom.ctrl.add(this._vrCueDom.sprite);
+
+    // Wrist glance check: show compact mini-goal when off-hand is within ~0.78m & angled toward head
+    if (!menuOpen && goalText) {
+      const wPos = new THREE.Vector3();
+      const hPos = this.getHeadWorldPos();
+      off.ctrl.getWorldPosition(wPos);
+      const dist = wPos.distanceTo(hPos);
+      const up = new THREE.Vector3(0, 1, 0);
+      const wq = new THREE.Quaternion();
+      off.ctrl.getWorldQuaternion(wq);
+      up.applyQuaternion(wq);
+      const toHead = hPos.clone().sub(wPos).normalize();
+      const glancing = dist < 0.78 && up.dot(toHead) > 0.25;
+      this._vrWristGoal.sprite.visible = glancing;
+      if (glancing) this._drawMiniPill(this._vrWristGoal, goalText);
+    } else {
+      this._vrWristGoal.sprite.visible = false;
+    }
+
+    // One-time off-hand movement cue (vanishes after first move/teleport)
+    if (!this._vrMovedOnce && !menuOpen && moveCueText) {
+      this._vrCueMove.sprite.visible = true;
+      this._drawMiniPill(this._vrCueMove, moveCueText);
+    } else {
+      this._vrCueMove.sprite.visible = false;
+    }
+
+    // Dominant-hand cue: initial trigger cue until first trigger, OR timed Stage 3 slot-switch cue
+    if (this._vrSlotCueTimer > 0 && !menuOpen && this._vrSlotCueText) {
+      this._vrSlotCueTimer = Math.max(0, this._vrSlotCueTimer - dt);
+      this._vrCueDom.sprite.visible = true;
+      this._drawMiniPill(this._vrCueDom, this._vrSlotCueText);
+    } else if (!this._vrTriggeredOnce && !menuOpen && actionCueText) {
+      this._vrCueDom.sprite.visible = true;
+      this._drawMiniPill(this._vrCueDom, actionCueText);
+    } else {
+      this._vrCueDom.sprite.visible = false;
+    }
   }
 
   _buildTeleportVisuals() {
@@ -226,21 +365,127 @@ export class PlayerRig {
     this.scene.add(this.teleportArc, this.teleportRing);
   }
 
-  updateHeldVisual(itemId) {
-    if (this.heldItemId === itemId) return;
+  updateHeldVisual(itemId, force = false) {
+    if (!force && this.heldItemId === itemId) return;
     this.heldItemId = itemId;
 
     const makeMini = () => {
       const item = ITEMS[itemId] || ITEMS.cream_plush;
       const g = new THREE.Group();
-      if (item.kind === 'tool') {
+
+      if (item.id === 'lantern') {
+        // Cute glowing miniature Warm Lantern with wooden cap, base, warm amber glass & arch handle!
+        const woodMat = new THREE.MeshStandardMaterial({ color: '#B87F52', roughness: 0.78 });
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.076, 0.028, 12), woodMat);
+        base.position.y = -0.055;
+        const glow = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.056, 0.058, 0.115, 12),
+          new THREE.MeshStandardMaterial({
+            color: '#FFF4B8',
+            emissive: '#FFBE42',
+            emissiveIntensity: 1.05,
+            roughness: 0.25,
+          }),
+        );
+        glow.position.y = 0.012;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.055, 12), woodMat);
+        cap.position.y = 0.092;
         const handle = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.018, 0.02, 0.3, 8),
+          new THREE.TorusGeometry(0.042, 0.008, 6, 16, Math.PI),
+          new THREE.MeshStandardMaterial({ color: '#E8C57B', roughness: 0.45 }),
+        );
+        handle.position.y = 0.11;
+        g.add(base, glow, cap, handle);
+      } else if (item.id === 'seed') {
+        // Adorable cream cloth seed pouch tied with pastel ribbon + two bright sprout leaves!
+        const bagMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
+          color: '#FFF4DC',
+          roughness: 0.85,
+        }), '#FFFFFF', 2.0, 0.3);
+        const pouch = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), bagMat);
+        pouch.scale.set(1.02, 1.08, 0.88);
+        pouch.position.y = -0.01;
+        const neck = new THREE.Mesh(
+          new THREE.TorusGeometry(0.042, 0.011, 8, 16),
+          new THREE.MeshStandardMaterial({ color: '#FF9EC4', roughness: 0.6 }),
+        );
+        neck.rotation.x = Math.PI / 2;
+        neck.position.y = 0.058;
+        const leafMat = new THREE.MeshStandardMaterial({ color: '#84DA56', emissive: '#4AA82E', emissiveIntensity: 0.18, roughness: 0.5 });
+        const leafL = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), leafMat);
+        leafL.scale.set(1.4, 0.55, 0.85);
+        leafL.position.set(-0.034, 0.095, 0);
+        leafL.rotation.z = 0.45;
+        const leafR = leafL.clone();
+        leafR.position.x = 0.034;
+        leafR.rotation.z = -0.45;
+        g.add(pouch, neck, leafL, leafR);
+      } else if (item.id === 'watering_can') {
+        // Pastel sky-blue cute Watering Can with angled spout & handle!
+        const canMat = new THREE.MeshStandardMaterial({ color: '#78C4F5', roughness: 0.42, metalness: 0.08 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.072, 0.115, 14), canMat);
+        const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.024, 0.125, 10), canMat);
+        spout.position.set(0, 0.02, -0.085);
+        spout.rotation.x = -0.95;
+        const rose = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.028, 0.015, 0.025, 10),
+          new THREE.MeshStandardMaterial({ color: '#FFE084', roughness: 0.4 }),
+        );
+        rose.position.set(0, 0.062, -0.14);
+        rose.rotation.x = -0.95;
+        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.01, 6, 16, Math.PI * 1.15), canMat);
+        handle.rotation.y = Math.PI / 2;
+        handle.position.set(0, 0.015, 0.055);
+        g.add(body, spout, rose, handle);
+      } else if (item.id === 'dye_brush') {
+        // Wooden brush handle + fluffy plush brush tip tinted in the live selected dye color!
+        const handle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.016, 0.02, 0.22, 10),
+          new THREE.MeshStandardMaterial({ color: '#C79263', roughness: 0.8 }),
+        );
+        handle.rotation.x = -0.45;
+        const ferrule = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.024, 0.019, 0.035, 10),
+          new THREE.MeshStandardMaterial({ color: '#E8D8A0', roughness: 0.4 }),
+        );
+        ferrule.position.set(0, 0.095, -0.048);
+        ferrule.rotation.x = -0.45;
+        const tip = new THREE.Mesh(
+          new THREE.SphereGeometry(0.046, 12, 10),
+          new THREE.MeshStandardMaterial({
+            color: this.state.getCurrentDye().hex,
+            emissive: this.state.getCurrentDye().hex,
+            emissiveIntensity: 0.22,
+            roughness: 0.72,
+          }),
+        );
+        tip.scale.set(1.0, 1.35, 0.85);
+        tip.position.set(0, 0.14, -0.072);
+        tip.rotation.x = -0.45;
+        g.add(handle, ferrule, tip);
+      } else if (item.id === 'roof_block') {
+        // Miniature cozy peaked pastel roof!
+        const roofMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
+          color: item.color || '#FFB8D6',
+          roughness: 0.82,
+        }), '#FFF6FA', 2.0, 0.35);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.125, 4), roofMat);
+        cone.rotation.y = Math.PI / 4;
+        cone.position.y = 0.025;
+        const trim = new THREE.Mesh(
+          new THREE.BoxGeometry(0.155, 0.032, 0.155),
+          new THREE.MeshStandardMaterial({ color: '#FFF8EE', roughness: 0.85 }),
+        );
+        trim.position.y = -0.045;
+        g.add(cone, trim);
+      } else if (item.kind === 'tool') {
+        const handle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.018, 0.02, 0.28, 8),
           new THREE.MeshStandardMaterial({ color: '#C79263', roughness: 0.8 }),
         );
         handle.rotation.x = -0.45;
         g.add(handle);
-        const headCol = item.id === 'watering_can' ? '#73B8EC' : item.id === 'dye_brush' ? this.state.getCurrentDye().hex : '#92DCFF';
+        const headCol = '#92DCFF';
         const head = new THREE.Mesh(
           new THREE.BoxGeometry(0.11, 0.075, 0.15),
           new THREE.MeshStandardMaterial({ color: headCol, roughness: 0.45 }),
@@ -382,6 +627,9 @@ export class PlayerRig {
   }
 
   _updateVR(dt, callbacks) {
+    if (this._lastWatchHandedness !== this.state.settings.handedness) {
+      this._syncControllerHandVisuals();
+    }
     const dom = this.getDominantController();
     const off = this.getOffController();
 
@@ -432,8 +680,15 @@ export class PlayerRig {
     posAttr.needsUpdate = true;
     this.aimRayLine.visible = true;
 
-    // Off-hand A/X toggles 3D Wrist Menu; Dominant B/Y rotates block 90°
+    // Off-hand A/X toggles 3D Wrist Menu; Dominant A cycles visible hotbar slots; Dominant B rotates 90°
+    if (dom.triggerDown) this._vrTriggeredOnce = true;
     if (off.aDown) callbacks?.onToggleWristMenu?.();
+    if (dom.aDown && this.state.getVisibleHotbar().length > 1) {
+      this._vrSlotCueTimer = 0;
+      this.state.selectHotbar(this.state.hotbarIndex + 1);
+      this.audio?.playUiClick();
+      this.pulseHaptic(dom, 0.22, 22);
+    }
     if (dom.bDown) {
       this.state.rotate90();
       this.pulseHaptic(dom, 0.25, 25);
@@ -460,6 +715,7 @@ export class PlayerRig {
         if (this.teleportTarget) {
           this.teleportTo(this.teleportTarget.x, this.teleportTarget.y, this.teleportTarget.z);
           this.pulseHaptic(off, 0.3, 30);
+          this._vrMovedOnce = true;
         }
         this.teleportActive = false;
         this.teleportTarget = null;
@@ -482,6 +738,7 @@ export class PlayerRig {
         if (surf !== null && Math.abs(surf - this.root.position.y) <= 1.5) {
           this.root.position.set(nx, surf, nz);
           this.lastSafePos.copy(this.root.position);
+          this._vrMovedOnce = true;
         }
       }
     }

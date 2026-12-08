@@ -68,9 +68,10 @@ export function generateSkyWorld(world) {
   world.set(0, 1, -1, 'lantern', 0, null, false);
   world.set(-5, 1, -1, 'flowerpot', 0, null, false);
 
-  world.set(3, 1, -1, 'workbench', 0, null, false);
-  world.set(4, 1, -1, 'chest', 0, null, false);
-  world.set(3, 1, 0, 'lantern', 0, null, false);
+  // Workbench & Chest clearly separated (2.5m east of Mokku) and protected from accidental removal
+  world.set(5, 1, 0, 'workbench', 0, null, true);
+  world.set(6, 1, 0, 'chest', 0, null, true);
+  world.set(5, 1, -1, 'lantern', 0, null, false);
 
   for (let x = 5; x <= 8; x++) {
     for (let z = -6; z <= -3; z++) {
@@ -83,10 +84,10 @@ export function generateSkyWorld(world) {
   landmarks.push({ kind: 'bunting', x1: -4.5, y1: 4.2, z1: 2.5, x2: 4.5, y2: 4.2, z2: 2.5 });
   landmarks.push({ kind: 'bunting', x1: 2.0, y1: 4.0, z1: -2.0, x2: 7.5, y2: 4.0, z2: 2.2 });
 
-  // Starter Farm Plot
+  // Starter Farm Plot (locked so players never accidentally delete the village farm soil!)
   for (let x = 5; x <= 8; x++) {
     for (let z = 3; z <= 5; z++) {
-      world.set(x, 0, z, 'farm_soil', 0, null, false);
+      world.set(x, 0, z, 'farm_soil', 0, null, true);
     }
   }
   for (let x = 4; x <= 9; x++) world.set(x, 1, 6, 'fence', 0, null, false);
@@ -96,13 +97,12 @@ export function generateSkyWorld(world) {
   world.set(4, 1, 5, 'fence', 1, null, false);
   world.set(9, 1, 3, 'lantern', 0, null, false);
 
-  // East Bridge Dock (toward Flower Meadow)
+  // East Bridge Dock (toward Flower Meadow — Rainbow Bridge materializes here when Ep.3 completes!)
   for (let x = 9; x <= 12; x++) {
-    world.set(x, 0, -2, 'bridge_plank', 0, null, false);
-    world.set(x, 0, -1, 'bridge_plank', 0, null, false);
+    world.set(x, 0, -2, 'bridge_plank', 0, null, true);
+    world.set(x, 0, -1, 'bridge_plank', 0, null, true);
   }
   world.set(11, 1, -3, 'lantern', 0, null, false);
-  landmarks.push({ kind: 'bridge_arch', x: 14.0, y: 0, z: -1.0, span: 6 });
 
   // West Bridge Dock (toward Crystal Cave)
   for (let x = -11; x <= -9; x++) {

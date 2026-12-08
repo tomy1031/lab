@@ -208,6 +208,54 @@ export function buildBridgeVoxels(bridge) {
 }
 
 /**
+ * Group a bridge's voxels into ordered sequential rows (from -> to) for animated wave construction!
+ */
+export function buildBridgeSteps(bridge) {
+  const { from, to, blockId } = bridge;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dz = to.z - from.z;
+  const steps = Math.max(Math.abs(dx), Math.abs(dz), Math.abs(dy) * 2, 1);
+  const perpX = Math.abs(dx) >= Math.abs(dz) ? 0 : 1;
+  const perpZ = Math.abs(dx) >= Math.abs(dz) ? 1 : 0;
+
+  const seen = new Set();
+  const rows = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = Math.round(from.x + dx * t);
+    const y = Math.round(from.y + dy * t);
+    const z = Math.round(from.z + dz * t);
+    const id = blockId === 'star_block'
+      ? (i % 3 === 0 ? 'star_block' : 'cloud_block')
+      : blockId;
+    const row = [];
+    for (const [cx, cz] of [[x, z], [x + perpX, z + perpZ]]) {
+      const k = `${cx},${y},${cz}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      row.push({ x: cx, y, z: cz, id });
+    }
+    if (row.length > 0) rows.push(row);
+  }
+  return rows;
+}
+
+/** Place a single animated wave row of bridge blocks into VoxelWorld as protected base blocks. */
+export function placeBridgeStep(voxelWorld, rowCells) {
+  if (!voxelWorld || !rowCells) return 0;
+  let placed = 0;
+  for (const c of rowCells) {
+    if (!voxelWorld.get(c.x, c.y, c.z)) {
+      voxelWorld.set(c.x, c.y, c.z, c.id, 0, null, true);
+      voxelWorld.baseBlocks?.set?.(`${c.x},${c.y},${c.z}`, { id: c.id, rot: 0, dye: null });
+      placed += 1;
+    }
+  }
+  return placed;
+}
+
+/**
  * Synchronizes unlocked sky bridges into VoxelWorld (as system/base blocks so player deltas stay clean!).
  * Returns true if any block changed.
  */

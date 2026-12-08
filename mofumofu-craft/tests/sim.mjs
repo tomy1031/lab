@@ -13,7 +13,7 @@ import { SoundEngine, BGM_TRACKS } from '../js/core/audio.js';
 import { GameState } from '../js/core/state.js';
 import { VoxelWorld } from '../js/world/voxel.js';
 import { generateSkyWorld } from '../js/world/islands.js';
-import { SKY_BRIDGES, syncUnlockedBridges } from '../js/world/bridges.js';
+import { SKY_BRIDGES, syncUnlockedBridges, buildBridgeSteps, placeBridgeStep } from '../js/world/bridges.js';
 import { BuildingSystem } from '../js/systems/building.js';
 import { FarmingSystem } from '../js/systems/farming.js';
 import { canCraft, craftRecipe } from '../js/systems/crafting.js';
@@ -277,6 +277,84 @@ test('Strict sequential 30-episode story, 15 Rainbow Sky Bridges, 5 Star Shards 
   assert.equal(state2.quests.q5_6_finale.done, true);
   assert.equal(state2.getUnlockedIslands().length, 16);
   assert.equal(state2.getEarnedStarShards(), 5);
+});
+
+test('Progressive Disclosure unlocks HUD/hotbar 1 step at a time (0->0->4->6->9) and protects essential story blocks', () => {
+  const world = new VoxelWorld();
+  generateSkyWorld(world);
+  const state = new GameState();
+  const building = new BuildingSystem(null, world, state, null, null);
+
+  // Stage 1 (Ep.1): 0 hotbar slots
+  assert.equal(state.getUnlockStage(), 1);
+  assert.equal(state.getVisibleHotbar().length, 0);
+
+  // Clear Ep.1 -> Stage 2 (Ep.2): still 0 hotbar slots (focused on Workbench Craft)
+  state.addFriendship('mokku', 1);
+  assert.equal(state.getUnlockStage(), 2);
+  assert.equal(state.getVisibleHotbar().length, 0);
+
+  // Clear Ep.2 -> Stage 3 (Ep.3): 4 focused building slots
+  state.recordCraft();
+  assert.equal(state.getUnlockStage(), 3);
+  assert.deepEqual(state.getVisibleHotbar(), ['cream_plush', 'pink_plush', 'roof_block', 'lantern']);
+
+  // Place 4 blocks on Ep.3 -> auto-selects lantern for the 5th step!
+  for (let i = 0; i < 4; i++) state.recordBlockPlaced('cream_plush');
+  assert.equal(state.stats.ep3Blocks, 4);
+  assert.equal(state.stats.ep3Lamps, 0);
+  assert.equal(state.getSelectedItemId(), 'lantern', 'After 4 house blocks, lantern is auto-selected');
+
+  // Place lantern + visit Flower Meadow -> Stage 4 (Ep.5): 6 slots incl. seed & watering_can, auto-selects seed
+  state.recordBlockPlaced('lantern');
+  state.recordIslandVisited('meadow');
+  assert.equal(state.getUnlockStage(), 4);
+  assert.equal(state.getVisibleHotbar().length, 6);
+  assert.ok(state.getVisibleHotbar().includes('seed'));
+  assert.ok(state.getVisibleHotbar().includes('watering_can'));
+  assert.equal(state.getSelectedItemId(), 'seed');
+
+  // Clear Ep.5 + Ep.6 -> Stage 5: full 9-slot hotbar
+  state.recordHarvest();
+  state.recordIslandVisited('orchard');
+  assert.equal(state.getUnlockStage(), 5);
+  assert.equal(state.getVisibleHotbar().length, 9);
+
+  // Essential story blocks (workbench at 5,1,0 & farm_soil at 5,0,3) cannot be accidentally deleted!
+  const wbHit = { x: 5, y: 1, z: 0, block: world.get(5, 1, 0) };
+  assert.equal(wbHit.block?.id, 'workbench');
+  const wbRes = building.tickHoldRemove(REMOVE_HOLD_SEC * 2, true, wbHit);
+  assert.equal(wbRes.removed, null, 'Workbench is protected from hold-remove');
+  assert.equal(world.get(5, 1, 0)?.id, 'workbench');
+
+  const soilHit = { x: 5, y: 0, z: 3, block: world.get(5, 0, 3) };
+  assert.equal(soilHit.block?.id, 'farm_soil');
+  const soilRes = building.tickHoldRemove(REMOVE_HOLD_SEC * 2, true, soilHit);
+  assert.equal(soilRes.removed, null, 'Farm soil is protected from hold-remove');
+});
+
+test('Rainbow Sky Bridges build step-by-step via buildBridgeSteps/placeBridgeStep & Ep.3 lantern safety net prevents soft-lock', () => {
+  const world = new VoxelWorld();
+  generateSkyWorld(world);
+  const bridge = SKY_BRIDGES.find((b) => b.id === 'bridge_meadow');
+  const rows = buildBridgeSteps(bridge);
+  assert.ok(rows.length >= 4, `Expected >=4 wave rows for bridge_meadow, got ${rows.length}`);
+  assert.equal(world.has(14, 0, -2), false, 'Gap open before wave build');
+  for (const row of rows) placeBridgeStep(world, row);
+  assert.equal(world.has(14, 0, -2), true, 'Gap filled cleanly after wave build');
+  assert.equal(world.exportDeltas().length, 0, 'Wave-built bridge stays in baseBlocks (0 player deltas)');
+
+  // Ep.3 lantern safety net: if player runs out of lanterns on Ep.3, ensureEp3LanternSafety gifts 1 & selects it!
+  const state = new GameState();
+  state.addFriendship('mokku', 1);
+  state.recordCraft();
+  assert.equal(state.getActiveQuest().id, 'q3_house');
+  delete state.inventory.lantern;
+  assert.equal(state.getCount('lantern'), 0);
+  const gifted = state.ensureEp3LanternSafety();
+  assert.equal(gifted, true, 'Safety net gifts a lantern when stock is 0 on Ep.3');
+  assert.equal(state.getCount('lantern'), 1);
+  assert.equal(state.getSelectedItemId(), 'lantern');
 });
 
 test('SoundEngine resolves cute fai-music BGM tracks by time of day & manual selection', () => {

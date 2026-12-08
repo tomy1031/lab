@@ -305,6 +305,25 @@ export class SoundEngine {
     });
   }
 
+  /** Ascending gentle marimba/bell chime for each step of a Rainbow Sky Bridge appearing! */
+  playBridgeStep(stepIndex = 0) {
+    this.unlock();
+    if (!this.ctx || !this.master) return;
+    const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5];
+    const freq = scale[stepIndex % scale.length];
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.36);
+  }
+
   playChirp(species = 'bear') {
     this.unlock();
     if (!this.ctx || !this.master) return;

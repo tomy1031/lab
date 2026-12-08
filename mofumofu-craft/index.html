@@ -45,6 +45,9 @@
     </div>
 
     <div class="title-primary-row">
+      <button type="button" id="btn-vr-hero" class="vr-hero-btn hidden" aria-label="VR で始める">
+        <span id="t-btn-vr-hero">🥽 VR で始める</span>
+      </button>
       <button type="button" id="btn-pc" class="img-btn start-img-btn" aria-label="はじめる">
         <img id="img-btn-start" src="img/title/btn-start.png" alt="はじめる" draggable="false">
       </button>
@@ -97,11 +100,13 @@
     </button>
   </div>
 
-  <!-- Live Top-Center Step-by-Step Objective Compass Pill -->
+  <!-- Unified Top-Center Step-by-Step Mission & Compass Pill -->
   <div id="guide-banner" class="guide-banner">
+    <span id="guide-step" class="guide-step">第1話</span>
     <span id="guide-arrow" class="guide-arrow">↑</span>
     <span id="guide-dist" class="guide-dist">6m</span>
     <span id="guide-text" class="guide-text">目の前の光る★にいるモックに近づいてクリック！</span>
+    <span id="guide-progress" class="guide-progress">0/1</span>
     <button type="button" id="btn-guide-bridge" class="guide-bridge-btn hidden">🌈 橋の入口へ</button>
   </div>
 
@@ -121,7 +126,7 @@
   </svg>
   <div id="context-hint" class="hidden"></div>
 
-  <!-- Story Episode Dialogue Overlay (with Rainbow Bridge Unlock Celebration!) -->
+  <!-- Story Episode Dialogue Overlay (Enter/Space/Click to continue; never overlaps hotbar!) -->
   <div id="story-dialog" class="hidden" role="dialog" aria-live="polite">
     <div class="story-dialog-head">
       <span id="story-dialog-speaker" class="story-speaker-pill">🐻 モック</span>
@@ -131,8 +136,13 @@
     <p id="story-dialog-text" class="story-dialog-text"></p>
     <div class="story-dialog-foot">
       <button type="button" id="btn-story-visit-bridge" class="story-bridge-go-btn hidden">🌈 新しい橋を見る</button>
-      <button type="button" id="btn-story-next" class="story-next-btn">つぎへ ▸</button>
+      <button type="button" id="btn-story-next" class="story-next-btn">つぎへ ▸ [Enter]</button>
     </div>
+  </div>
+
+  <!-- Gentle First-Time Movement Micro-Hint (fades automatically after walking 2m!) -->
+  <div id="move-hint" class="move-hint hidden" role="status">
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 · <b>マウス</b> 視点 · <b>クリック</b> はなす
   </div>
 
   <div class="hud-bottom-dock">

@@ -8,7 +8,7 @@ import { GameState } from './core/state.js';
 import { SoundEngine } from './core/audio.js';
 import { VoxelWorld } from './world/voxel.js';
 import { generateSkyWorld } from './world/islands.js';
-import { syncUnlockedBridges, getBridgeForIsland, buildBridgeVoxels } from './world/bridges.js';
+import { syncUnlockedBridges, getBridgeForIsland, buildBridgeSteps, placeBridgeStep } from './world/bridges.js';
 import { GuidanceSystem } from './world/guidance.js';
 import { SkyEnvironment } from './world/sky.js';
 import { PastelBloomComposer } from './world/bloom.js';
@@ -81,6 +81,8 @@ let saveDebounce = null;
 let orbitAngle = 0.55;
 let lastTime = performance.now();
 let vrSupportState = 'checking';
+const activeBridgeBuilds = []; // [{ bridge, rows, idx, timer }]
+let bridgeCameraPan = null;    // { targetYaw, targetPitch, remaining }
 const _camFwd = new THREE.Vector3();
 
 function scheduleSave() {
@@ -90,20 +92,49 @@ function scheduleSave() {
   }, 4000);
 }
 
-function syncStoryProgressionVisuals() {
+function updateActiveSignpost(q) {
+  if (!q) {
+    guidance.setSignpost(null, '');
+    return;
+  }
+  const lg = lang();
+  const vr = rig.inXR;
+  if (q.id === 'q1_meet') {
+    guidance.setSignpost({ x: 2.5, y: 2.85, z: -0.5 }, t(lg, vr ? 'signTalkVr' : 'signTalkPc'));
+  } else if (q.id === 'q2_craft') {
+    guidance.setSignpost({ x: 5.5, y: 2.55, z: 0.5 }, t(lg, vr ? 'signCraftVr' : 'signCraftPc'));
+  } else if (q.id === 'q3_house') {
+    const prog = `🧱${state.stats.ep3Blocks || 0}/4・🏮${state.stats.ep3Lamps || 0}/1`;
+    guidance.setSignpost({ x: -2.0, y: 2.45, z: -3.0 }, t(lg, 'signHousePlot', { prog }));
+  } else if (q.id === 'q4_meadow') {
+    guidance.setSignpost({ x: 12.5, y: 2.45, z: -1.5 }, t(lg, 'signBridgeCross'));
+  } else if (q.id === 'q5_farm') {
+    guidance.setSignpost({ x: 6.5, y: 2.35, z: 4.0 }, t(lg, vr ? 'signFarmVr' : 'signFarmPc'));
+  } else {
+    guidance.setSignpost(null, '');
+  }
+}
+
+function syncStoryProgressionVisuals(skipBridgeSync = false) {
   const unlocked = state.getUnlockedIslands();
-  const changed = syncUnlockedBridges(voxelWorld, unlocked);
-  if (changed) worldRenderer.syncVoxels(true);
-  guidance.syncBridges(unlocked);
+  if (!skipBridgeSync) {
+    const changed = syncUnlockedBridges(voxelWorld, unlocked);
+    if (changed) worldRenderer.syncVoxels(true);
+    guidance.syncBridges(unlocked);
+  }
 
   const q = state.getActiveQuest();
   if (!q) {
     guidance.setTarget(null);
+    guidance.setHousePlotVisible(false);
+    guidance.setSignpost(null, '');
     residents.setActiveQuestResident(null, lang());
     return;
   }
   const pos = q.guide?.pos || null;
   guidance.setTarget(pos);
+  guidance.setHousePlotVisible(q.id === 'q3_house');
+  updateActiveSignpost(q);
   const highlightRes = q.action === 'talk_resident'
     ? q.targetResident
     : q.action === 'talk_any'
@@ -265,6 +296,7 @@ const hud = new HudUI(state, audio, {
 const titleEl = document.getElementById('title');
 const hudEl = document.getElementById('hud');
 const btnVR = document.getElementById('btn-vr');
+const btnVRHero = document.getElementById('btn-vr-hero');
 const btnVRSub = document.getElementById('btn-vr-sub');
 const btnPC = document.getElementById('btn-pc');
 const touchEl = document.getElementById('touch-controls');
@@ -278,11 +310,47 @@ function updateVrSupportLabel() {
   btnVRSub.textContent = t(lang(), k);
 }
 
+function startBridgeBuildAnimation(islandId) {
+  const br = getBridgeForIsland(islandId);
+  if (!br) return;
+  const rows = buildBridgeSteps(br);
+  if (rows.length === 0) return;
+  activeBridgeBuilds.push({ bridge: br, rows, idx: 0, timer: 0.02 });
+
+  // Guide player's gaze cleanly toward the emerging Rainbow Sky Bridge!
+  if (rig.inXR) {
+    // VR comfort rule: NEVER force camera rotation! Pulse rainbow stardust trail instead!
+    guidance.pulseRainbow(3.8);
+  } else {
+    const p = rig.getPlayerWorldPos();
+    const midX = (br.from.x + br.to.x) * 0.5 + 0.5;
+    const midY = (br.from.y + br.to.y) * 0.5 + 1.2;
+    const midZ = (br.from.z + br.to.z) * 0.5 + 0.5;
+    const dx = midX - p.x;
+    const dy = midY - (p.y + 1.55);
+    const dz = midZ - p.z;
+    const horiz = Math.max(0.1, Math.hypot(dx, dz));
+    bridgeCameraPan = {
+      targetYaw: Math.atan2(-dx, -dz),
+      targetPitch: Math.max(-0.55, Math.min(0.45, Math.atan2(dy, horiz))),
+      remaining: 2.0,
+    };
+  }
+}
+
 syncStoryProgressionVisuals();
+rig.setHeldVisible(state.getUnlockStage() >= 3);
 
 state.onChange((ev, payload) => {
-  rig.updateHeldVisual(state.getSelectedItemId());
+  rig.updateHeldVisual(state.getSelectedItemId(), ev === 'dye');
+  rig.setHeldVisible(state.getUnlockStage() >= 3);
   if (wristMenu.visible) wristMenu.redraw();
+  if (ev === 'questProgress') {
+    updateActiveSignpost(state.getActiveQuest());
+  }
+  if (ev === 'stageUnlock' && payload?.nextStage === 3 && rig.inXR) {
+    rig.showSlotSwitchCue(t(lang(), 'vrCueSlot'));
+  }
   if (ev === 'setting' && (payload?.key === 'lang' || payload?.key === 'creative')) {
     if (payload?.key === 'lang') {
       updateVrSupportLabel();
@@ -292,31 +360,19 @@ state.onChange((ev, payload) => {
     syncStoryProgressionVisuals();
   }
   if (ev === 'bridgeUnlocked' && payload?.islandId) {
-    syncStoryProgressionVisuals();
-    const br = getBridgeForIsland(payload.islandId);
-    if (br) {
-      const cells = buildBridgeVoxels(br);
-      for (let i = 0; i < cells.length; i += 3) {
-        worldRenderer.spawnBurst(cells[i].x + 0.5, cells[i].y + 1.3, cells[i].z + 0.5, br.color || '#FFE880', 4, 'star');
-      }
-    }
-    const isl = ISLANDS.find((i) => i.id === payload.islandId);
-    if (isl) hud.toast(t(lang(), 'toastBridgeUnlocked', { name: L(isl, 'name', lang()) }), 5200);
+    // Animate step-by-step wave construction with ascending musical chimes!
+    startBridgeBuildAnimation(payload.islandId);
   }
   if (ev === 'questComplete' && payload) {
     audio.playQuestComplete();
     const p = rig.getPlayerWorldPos();
     worldRenderer.spawnBurst(p.x, p.y + 1.8, p.z, '#FFE47A', 14, 'star');
     worldRenderer.spawnBurst(p.x, p.y + 1.6, p.z, '#FF9EC7', 10, 'heart');
+    // Clean commercial celebration: 1 crisp ribbon + 1 concise dialog (top mission pill updates immediately to next step!)
     hud.showEpisodeClearBanner(`✨ ${L(payload, 'title', lang())} — CLEAR!`);
-    hud.toast(t(lang(), 'toastQuestDone', {
-      title: L(payload, 'title', lang()),
-      reward: L(payload, 'rewardText', lang()),
-    }), 4800);
     showEpisodeStoryLine(payload, 'outro', true);
-    const nextQ = state.getActiveQuest();
-    if (nextQ) showEpisodeStoryLine(nextQ, 'intro', false);
-    syncStoryProgressionVisuals();
+    // Keep newly unlocked bridge un-synced momentarily so the wave-build animation reveals it smoothly!
+    syncStoryProgressionVisuals(!!payload.unlocksIsland);
     scheduleSave();
   }
   if (ev === 'inventory' || ev === 'undoStack') scheduleSave();
@@ -328,6 +384,8 @@ function performPrimaryAction(fromVRController = null) {
   rig.triggerHandSwing();
   const { origin, dir } = rig.getAimRay();
   const selItem = state.getSelectedItem();
+  const stage = state.getUnlockStage();
+  const activeQ = state.getActiveQuest();
 
   if (rig.inXR && wristMenu.visible) {
     const hitUi = wristMenu.raycast(origin, dir);
@@ -344,6 +402,8 @@ function performPrimaryAction(fromVRController = null) {
     const r = resHit.resident;
     const wasEp1 = !state.quests.q1_meet?.done;
     state.addFriendship(r.data.id, 1);
+    // Ep.3 lantern soft-lock safety net when chatting with Mokku or Mimi!
+    const giftedLantern = (r.data.id === 'mokku' || r.data.id === 'mimi') && state.ensureEp3LanternSafety();
     let customLine = null;
     if (r.data.id === 'mokku') {
       if (wasEp1 && state.quests.q1_meet?.done) customLine = t(lang(), 'mokkuQuest1Done');
@@ -354,7 +414,11 @@ function performPrimaryAction(fromVRController = null) {
     const info = residents.interact(r, lang(), customLine);
     audio.playChirp(r.data.species);
     rig.pulseHaptic(fromVRController, 0.25, 30);
-    hud.toast(`💬 ${info.name}: "${info.line}"`, 4600);
+    if (giftedLantern) {
+      hud.toast(t(lang(), 'toastLanternGift'), 4200);
+    } else if (!hud.isStoryDialogOpen()) {
+      hud.toast(`💬 ${info.name}: "${info.line}"`, 4200);
+    }
     return;
   }
 
@@ -396,6 +460,20 @@ function performPrimaryAction(fromVRController = null) {
   const hit = voxelWorld.raycast(origin, dir, MAX_REACH);
   if (!hit) return;
 
+  // P0-1 Fix: Clicking a Workbench ALWAYS opens Craft regardless of held item!
+  if (hit.block.id === 'workbench') {
+    if (rig.inXR) {
+      wristMenu.tab = 'craft';
+      wristMenu.toggle(true);
+    } else {
+      hud.activeTab = 'craft';
+      hud.setMenuOpen(true);
+    }
+    audio.playUiClick();
+    return;
+  }
+
+  // P0-2 Fix: Smart-click Farming on farm_soil (Harvest -> Water -> Plant automatically!)
   const crop = farming.getCropAt(hit.x, hit.y, hit.z);
   if (crop && crop.stage >= 2) {
     const h = farming.harvest(hit.x, hit.y, hit.z);
@@ -406,18 +484,8 @@ function performPrimaryAction(fromVRController = null) {
     }
     return;
   }
-  if (selItem.id === 'seed' && hit.block.id === 'farm_soil') {
-    const p = farming.plant(hit.x, hit.y, hit.z);
-    if (p.ok) {
-      rig.pulseHaptic(fromVRController, 0.25, 25);
-      hud.toast(t(lang(), 'toastPlanted'));
-      scheduleSave();
-    } else if (p.reason === 'no_seed') {
-      hud.toast(t(lang(), 'toastNoSeed'));
-    }
-    return;
-  }
-  if (selItem.id === 'watering_can' && crop) {
+  if (crop && crop.stage < 2 && (selItem.id === 'watering_can' || hit.block.id === 'farm_soil')) {
+    if (stage >= 4) state.selectItemById('watering_can');
     const w = farming.water(hit.x, hit.y, hit.z);
     if (w.ok) {
       rig.pulseHaptic(fromVRController, 0.2, 25);
@@ -426,21 +494,24 @@ function performPrimaryAction(fromVRController = null) {
     }
     return;
   }
-
-  if (hit.block.id === 'workbench' && !PLACEABLE_KINDS.has(selItem.kind)) {
-    if (rig.inXR) {
-      wristMenu.tab = 'craft';
-      wristMenu.toggle(true);
-    } else {
-      hud.activeTab = 'craft';
-      hud.el.menuTabs.forEach((b) => b.classList.toggle('active', b.dataset.tab === 'craft'));
-      hud.setMenuOpen(true);
+  if (!crop && hit.block.id === 'farm_soil' && (selItem.id === 'seed' || activeQ?.id === 'q5_farm' || stage < 5)) {
+    if (activeQ?.id === 'q5_farm' && state.getCount('seed') < 1) {
+      state.addItem('seed', 1);
     }
-    audio.playUiClick();
+    if (stage >= 4) state.selectItemById('seed');
+    const p = farming.plant(hit.x, hit.y, hit.z);
+    if (p.ok) {
+      rig.pulseHaptic(fromVRController, 0.25, 25);
+      if (stage >= 4) state.selectItemById('watering_can');
+      hud.toast(t(lang(), 'toastPlanted'));
+      scheduleSave();
+    } else if (p.reason === 'no_seed') {
+      hud.toast(t(lang(), 'toastNoSeed'));
+    }
     return;
   }
 
-  if (selItem.id === 'dye_brush') {
+  if (stage >= 3 && selItem.id === 'dye_brush') {
     const d = building.dyeAt(hit);
     if (d.ok) {
       rig.pulseHaptic(fromVRController, 0.3, 30);
@@ -452,7 +523,7 @@ function performPrimaryAction(fromVRController = null) {
     return;
   }
 
-  if (PLACEABLE_KINDS.has(selItem.kind)) {
+  if (stage >= 3 && PLACEABLE_KINDS.has(selItem.kind)) {
     const placed = building.placeAt(hit, rig.getPlayerWorldPos(), dir);
     if (placed.ok) {
       rig.pulseHaptic(fromVRController, 0.32, 28);
@@ -474,48 +545,53 @@ function enterPlayMode() {
   if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
     touchEl?.classList.remove('hidden');
   }
+  guidance.visible = true;
   syncStoryProgressionVisuals();
+  rig.setHeldVisible(state.getUnlockStage() >= 3);
+  hud.refresh();
 
-  // First-time players start facing Mokku & the golden ★ beacon, with a clear 10-second World Prologue!
-  if (!hadSave && !state.stats.prologueSeen && !state.quests.q1_meet?.done) {
+  // P0-3 Fix: Seamless zero-wall entry directly into sunlit Starter Village facing Mokku!
+  if (!hadSave && !state.quests.q1_meet?.done) {
     rig.root.position.set(0.5, 1.0, 6.5);
     rig.yaw = -0.27;
     rig.pitch = -0.04;
-    if (!rig.inXR) {
-      hud.openPrologue();
-    } else {
-      state.stats.prologueSeen = true;
-      const firstEp = state.getActiveQuest();
-      if (firstEp) showEpisodeStoryLine(firstEp, 'intro');
-    }
+    state.stats.prologueSeen = true;
+    const firstEp = state.getActiveQuest();
+    if (firstEp) showEpisodeStoryLine(firstEp, 'intro');
     return;
   }
 
-  hud.toast(t(lang(), hadSave ? 'toastWelcomeBack' : 'toastWelcome'), 4800);
+  hud.toast(t(lang(), hadSave ? 'toastWelcomeBack' : 'toastWelcome'), 4200);
 }
 
 btnPC?.addEventListener('click', () => {
   enterPlayMode();
-  if (!hud.prologueOpen && !('ontouchstart' in window)) renderer.domElement.requestPointerLock?.();
+  // Don't trap pointer while the welcoming story dialog is open; Enter/Space or click starts immediately!
+  if (!hud.isStoryDialogOpen() && !('ontouchstart' in window)) {
+    renderer.domElement.requestPointerLock?.();
+  }
 });
 
 if (navigator.xr && navigator.xr.isSessionSupported) {
   navigator.xr.isSessionSupported('immersive-vr').then((supported) => {
     btnVR.disabled = !supported;
+    btnVRHero?.classList.toggle('hidden', !supported);
     vrSupportState = supported ? 'ready' : 'none';
     updateVrSupportLabel();
   }).catch(() => {
     btnVR.disabled = true;
+    btnVRHero?.classList.add('hidden');
     vrSupportState = 'unsupported';
     updateVrSupportLabel();
   });
 } else {
   btnVR.disabled = true;
+  btnVRHero?.classList.add('hidden');
   vrSupportState = 'unsupported';
   updateVrSupportLabel();
 }
 
-btnVR?.addEventListener('click', async () => {
+async function startVrSession() {
   if (!navigator.xr) return;
   try {
     audio.unlock();
@@ -528,7 +604,10 @@ btnVR?.addEventListener('click', async () => {
   } catch (err) {
     hud.toast(t(lang(), 'toastVrErr', { msg: err.message }));
   }
-});
+}
+
+btnVR?.addEventListener('click', startVrSession);
+btnVRHero?.addEventListener('click', startVrSession);
 
 // === 6. Desktop Keyboard, Mouse & Touch Controls ===
 window.addEventListener('resize', () => {
@@ -545,6 +624,13 @@ document.addEventListener('pointerlockchange', () => {
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (!rig.playing || rig.inXR || hud.menuOpen || hud.prologueOpen) return;
   audio.unlock();
+  if (hud.isStoryDialogOpen()) {
+    hud.advanceStoryDialog();
+    if (!hud.isStoryDialogOpen() && !rig.pointerLocked && !('ontouchstart' in window)) {
+      renderer.domElement.requestPointerLock?.();
+    }
+    return;
+  }
   if (!rig.pointerLocked && !('ontouchstart' in window)) {
     renderer.domElement.requestPointerLock?.();
   }
@@ -557,23 +643,42 @@ renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
 window.addEventListener('mousemove', (e) => {
   if (!rig.playing || rig.inXR || hud.menuOpen || hud.prologueOpen) return;
-  if (rig.pointerLocked) rig.addLookDelta(e.movementX, e.movementY);
+  if (rig.pointerLocked) {
+    if (bridgeCameraPan && (Math.abs(e.movementX) > 3 || Math.abs(e.movementY) > 3)) {
+      bridgeCameraPan = null;
+    }
+    rig.addLookDelta(e.movementX, e.movementY);
+  }
 });
 
 window.addEventListener('wheel', (e) => {
   if (!rig.playing || hud.menuOpen || hud.prologueOpen) return;
+  if (state.getVisibleHotbar().length === 0) return;
   state.selectHotbar(state.hotbarIndex + (e.deltaY > 0 ? 1 : -1));
   audio.playUiClick();
 }, { passive: true });
 
 window.addEventListener('keydown', (e) => {
   if (!rig.playing || hud.prologueOpen) return;
+
+  // P0-3 Fix: Enter or Space smoothly dismisses/advances Story Dialogue even while pointer-locked!
+  if (hud.isStoryDialogOpen() && (e.code === 'Enter' || e.code === 'Space')) {
+    e.preventDefault();
+    hud.advanceStoryDialog();
+    if (!hud.isStoryDialogOpen() && !rig.pointerLocked && !('ontouchstart' in window)) {
+      renderer.domElement.requestPointerLock?.();
+    }
+    return;
+  }
+
   rig.keys.add(e.code);
 
   if (e.code === 'KeyE' || e.code === 'Tab') {
     e.preventDefault();
-    hud.setMenuOpen(!hud.menuOpen);
-    audio.playUiClick();
+    if (state.getUnlockStage() >= 2) {
+      hud.setMenuOpen(!hud.menuOpen);
+      audio.playUiClick();
+    }
     return;
   }
   if (e.code === 'Escape' && hud.menuOpen) {
@@ -582,22 +687,23 @@ window.addEventListener('keydown', (e) => {
   }
   if (hud.menuOpen) return;
 
-  if (e.code.startsWith('Digit')) {
+  const visLen = state.getVisibleHotbar().length;
+  if (e.code.startsWith('Digit') && visLen > 0) {
     const n = Number(e.code.slice(5));
-    if (n >= 1 && n <= 9) { state.selectHotbar(n - 1); audio.playUiClick(); }
-  } else if (e.code === 'KeyR') {
+    if (n >= 1 && n <= visLen) { state.selectHotbar(n - 1); audio.playUiClick(); }
+  } else if (e.code === 'KeyR' && state.getUnlockStage() >= 3) {
     state.rotate90();
     audio.playUiClick();
     hud.toast(t(lang(), 'toastRotate', { deg: state.rotation * 90 }));
-  } else if (e.code === 'KeyL') {
+  } else if (e.code === 'KeyL' && state.getUnlockStage() >= 5) {
     const on = state.toggleLineMode();
     audio.playUiClick();
     hud.toast(t(lang(), on ? 'toastLineOn' : 'toastLineOff'));
-  } else if (e.code === 'KeyC') {
+  } else if (e.code === 'KeyC' && state.getUnlockStage() >= 5) {
     const dye = state.cycleDye();
     audio.playUiClick();
     hud.toast(t(lang(), 'toastDyePick', { name: L(dye, 'name', lang()) }));
-  } else if (e.code === 'KeyZ') {
+  } else if (e.code === 'KeyZ' && state.getUnlockStage() >= 3) {
     if (building.undo()) hud.toast(t(lang(), 'toastUndo'));
   } else if (e.code === 'KeyT') {
     cycleTimeOfDay();
@@ -708,7 +814,12 @@ renderer.setAnimationLoop((now) => {
 
     const pPos = rig.getPlayerWorldPos();
     detectCurrentIsland(pPos);
+    if (!state.stats.hasMoved && Math.hypot(pPos.x - 0.5, pPos.z - 6.5) > 2.0) {
+      state.stats.hasMoved = true;
+      hud.applyUnlockStage();
+    }
     const { origin, dir } = rig.getAimRay();
+    const stage = state.getUnlockStage();
 
     if (rig.inXR) {
       const dom = rig.getDominantController();
@@ -724,13 +835,13 @@ renderer.setAnimationLoop((now) => {
     const nodeHit = !resHit ? worldRenderer.raycastResources(origin, dir, 7.0) : null;
     const hit = !resHit && !nodeHit ? voxelWorld.raycast(origin, dir, MAX_REACH) : null;
 
-    building.updatePreview(hit, pPos, dir);
+    building.updatePreview(stage >= 3 ? hit : null, pPos, dir);
 
     const holdingRemove = rig.inXR
       ? rig.getDominantController().squeezeHeld && !wristMenu.visible
       : rig.mouseSecondaryHeld && !hud.menuOpen;
 
-    const rem = building.tickHoldRemove(dt, holdingRemove, hit);
+    const rem = building.tickHoldRemove(dt, stage >= 3 && holdingRemove, hit);
     hud.setHoldProgress(rem.progress);
     if (rem.removed) {
       hud.toast(t(lang(), 'toastRemoved', { name: L(ITEMS[rem.removed.id], 'name', lang()) }), 1800);
@@ -739,6 +850,7 @@ renderer.setAnimationLoop((now) => {
 
     if (!rig.inXR && !hud.menuOpen) {
       const lg = lang();
+      const activeQ = state.getActiveQuest();
       if (resHit) {
         const rd = resHit.resident.data;
         hud.setContextHint(t(lg, 'hintTalk', { name: L(rd, 'name', lg), role: L(rd, 'role', lg) }));
@@ -748,29 +860,89 @@ renderer.setAnimationLoop((now) => {
       } else if (hit) {
         const crop = farming.getCropAt(hit.x, hit.y, hit.z);
         const sel = state.getSelectedItem();
-        if (crop && crop.stage >= 2) hud.setContextHint(t(lg, 'hintHarvest'));
-        else if (sel.id === 'seed' && hit.block.id === 'farm_soil') hud.setContextHint(t(lg, 'hintPlant'));
-        else if (sel.id === 'watering_can' && crop) hud.setContextHint(t(lg, 'hintWater'));
-        else if (hit.block.id === 'workbench' && !PLACEABLE_KINDS.has(sel.kind)) hud.setContextHint(t(lg, 'hintWorkbench'));
-        else if (sel.id === 'dye_brush') hud.setContextHint(t(lg, 'hintDye', { name: L(state.getCurrentDye(), 'name', lg) }));
-        else if (PLACEABLE_KINDS.has(sel.kind)) hud.setContextHint(t(lg, 'hintPlace', { name: L(sel, 'name', lg) }));
-        else hud.setContextHint(t(lg, 'hintRemove'));
+        if (hit.block.id === 'workbench') hud.setContextHint(t(lg, 'hintWorkbench'));
+        else if (crop && crop.stage >= 2) hud.setContextHint(t(lg, 'hintHarvest'));
+        else if (crop && crop.stage < 2 && (sel.id === 'watering_can' || hit.block.id === 'farm_soil')) hud.setContextHint(t(lg, 'hintWater'));
+        else if (!crop && hit.block.id === 'farm_soil' && (sel.id === 'seed' || activeQ?.id === 'q5_farm' || stage < 5)) hud.setContextHint(t(lg, 'hintPlant'));
+        else if (stage >= 3 && sel.id === 'dye_brush') hud.setContextHint(t(lg, 'hintDye', { name: L(state.getCurrentDye(), 'name', lg) }));
+        else if (stage >= 3 && PLACEABLE_KINDS.has(sel.kind)) hud.setContextHint(t(lg, 'hintPlace', { name: L(sel, 'name', lg) }));
+        else if (stage >= 3) hud.setContextHint(t(lg, 'hintRemove'));
+        else hud.setContextHint('');
       } else {
         hud.setContextHint('');
       }
     }
   }
 
-  guidance.visible = rig.playing;
-  if (!rig.playing) guidance.beaconGroup.visible = false;
-  else if (guidance.targetPos) {
-    guidance.beaconGroup.visible = true;
-    camera.getWorldDirection(_camFwd);
-    hud.updateCompass(guidance.getCompassInfo(rig.getPlayerWorldPos(), _camFwd));
+  // Tick wave-by-wave Rainbow Sky Bridge construction with ascending musical scale!
+  for (let i = activeBridgeBuilds.length - 1; i >= 0; i--) {
+    const job = activeBridgeBuilds[i];
+    job.timer -= dt;
+    if (job.timer <= 0) {
+      const row = job.rows[job.idx];
+      if (row) {
+        const added = placeBridgeStep(voxelWorld, row);
+        if (added > 0) worldRenderer.syncVoxels(true);
+        audio.playBridgeStep(job.idx);
+        const c0 = row[0];
+        if (c0) {
+          worldRenderer.spawnBurst(c0.x + 0.5, c0.y + 1.25, c0.z + 0.5, job.bridge.color || '#FFE880', 6, 'star');
+          worldRenderer.spawnPlacePop?.(c0.x, c0.y, c0.z, job.bridge.color || '#FFE880');
+        }
+      }
+      job.idx += 1;
+      job.timer = 0.13;
+      if (job.idx >= job.rows.length) {
+        guidance.playBridgeArchReveal(job.bridge.toIsland);
+        activeBridgeBuilds.splice(i, 1);
+      }
+    }
   }
 
-  sky.update(dt, rig.playing ? rig.getPlayerWorldPos() : new THREE.Vector3(0, 1, 0));
-  guidance.update(dt);
+  // Smooth PC-only camera pan toward a newly revealed Rainbow Sky Bridge (never rotates VR!)
+  if (bridgeCameraPan && rig.playing && !rig.inXR) {
+    bridgeCameraPan.remaining -= dt;
+    const ease = Math.min(1, dt * 3.2);
+    let dyaw = bridgeCameraPan.targetYaw - rig.yaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    rig.yaw += dyaw * ease;
+    rig.pitch += (bridgeCameraPan.targetPitch - rig.pitch) * ease;
+    if (bridgeCameraPan.remaining <= 0 || (Math.abs(dyaw) < 0.025 && Math.abs(bridgeCameraPan.targetPitch - rig.pitch) < 0.025)) {
+      bridgeCameraPan = null;
+    }
+  }
+
+  const curPlayerPos = rig.playing ? rig.getPlayerWorldPos() : null;
+  guidance.visible = rig.playing;
+  if (!rig.playing) {
+    guidance.beaconGroup.visible = false;
+  } else if (guidance.targetPos) {
+    guidance.beaconGroup.visible = true;
+    camera.getWorldDirection(_camFwd);
+    hud.updateCompass(guidance.getCompassInfo(curPlayerPos, _camFwd));
+  }
+
+  if (rig.playing && rig._lastSignInXR !== rig.inXR) {
+    rig._lastSignInXR = rig.inXR;
+    updateActiveSignpost(state.getActiveQuest());
+  }
+
+  if (rig.inXR && rig.playing) {
+    const q = state.getActiveQuest();
+    const lg = lang();
+    let vrGoal = '';
+    if (q) {
+      const prog = q.id === 'q3_house'
+        ? `🧱${state.stats.ep3Blocks || 0}/4 🏮${state.stats.ep3Lamps || 0}/1`
+        : `${q.progress}/${q.target}`;
+      vrGoal = `★ ${t(lg, 'stepShort', { ep: q.ep })} ${L(q, 'title', lg).slice(0, 14)} (${prog})`;
+    }
+    rig.updateVrOverlays(dt, vrGoal, t(lg, 'vrCueMove'), t(lg, 'vrCueAction'), wristMenu.visible);
+  }
+
+  sky.update(dt, curPlayerPos || new THREE.Vector3(0, 1, 0));
+  guidance.update(dt, curPlayerPos);
   farming.update(dt);
   worldRenderer.update(dt);
   residents.update(dt, rig.getPlayerWorldPos());
@@ -778,7 +950,7 @@ renderer.setAnimationLoop((now) => {
   bloom.render(scene, camera);
 });
 
-// Optional ?shot=title|village|mokku|prologue|castle|windmill|panorama static-frame verification mode
+// Optional ?shot=title|ep1|ep2|ep3|bridge|ep5|village|mokku|castle|windmill|panorama static-frame verification mode
 const shotMode = urlParams.get('shot');
 if (shotMode) {
   const reqTime = urlParams.get('time') || 'day';
@@ -791,29 +963,61 @@ if (shotMode) {
     rig.playing = true;
     titleEl.classList.add('hidden');
     hudEl.classList.remove('hidden');
-    if (shotMode === 'village') {
+    if (shotMode === 'ep1' || shotMode === 'village') {
       rig.root.position.set(0.5, 1.0, 6.5);
       rig.yaw = -0.27;
       rig.pitch = -0.04;
-      state.selectHotbar(1);
+      const firstEp = state.getActiveQuest();
+      if (shotMode === 'ep1' && firstEp) showEpisodeStoryLine(firstEp, 'intro');
+    } else if (shotMode === 'ep2') {
+      state.quests.q1_meet.done = true;
+      state.quests.q1_meet.progress = 1;
+      rig.root.position.set(3.2, 1.0, 4.4);
+      rig.yaw = -0.52;
+      rig.pitch = -0.14;
+      hud.activeTab = 'craft';
+      hud.setMenuOpen(true);
+    } else if (shotMode === 'ep3') {
+      state.quests.q1_meet.done = true; state.quests.q1_meet.progress = 1;
+      state.quests.q2_craft.done = true; state.quests.q2_craft.progress = 1;
+      state.stats.ep3Blocks = 4;
+      state.stats.ep3Lamps = 0;
+      state.quests.q3_house.progress = 4;
+      state.selectItemById('lantern');
+      rig.root.position.set(1.5, 1.0, 4.2);
+      rig.yaw = 0.42;
+      rig.pitch = -0.12;
+    } else if (shotMode === 'bridge') {
+      for (const id of ['q1_meet', 'q2_craft', 'q3_house']) {
+        state.quests[id].done = true;
+        state.quests[id].progress = 1;
+      }
+      rig.root.position.set(6.4, 1.0, -0.5);
+      rig.yaw = -1.42;
+      rig.pitch = -0.06;
+    } else if (shotMode === 'ep5') {
+      for (const id of ['q1_meet', 'q2_craft', 'q3_house', 'q4_meadow']) {
+        state.quests[id].done = true;
+        state.quests[id].progress = 1;
+      }
+      state.selectItemById('seed');
+      rig.root.position.set(2.4, 1.0, 5.4);
+      rig.yaw = -1.22;
+      rig.pitch = -0.24;
     } else if (shotMode === 'mokku') {
       // Close-up right in front of Mokku to inspect clean velvety plush shading!
       rig.root.position.set(2.45, 1.0, 1.15);
       rig.yaw = 0.0;
       rig.pitch = -0.24;
-      state.selectHotbar(0);
-    } else if (shotMode === 'prologue') {
-      rig.root.position.set(0.5, 1.0, 6.5);
-      rig.yaw = -0.27;
-      rig.pitch = -0.04;
-      hud.openPrologue();
     } else if (shotMode === 'castle') {
+      state.settings.creative = true;
       rig.root.position.set(-14.0, 7.0, -21.2);
       rig.yaw = 0.0;
       rig.pitch = 0.06;
       hud.setIslandById('castle');
       state.selectHotbar(1);
     } else if (shotMode === 'windmill') {
+      state.settings.creative = true;
       rig.root.position.set(-13.8, 3.0, 14.5);
       rig.yaw = 0.72;
       rig.pitch = -0.05;
@@ -825,6 +1029,9 @@ if (shotMode) {
       orbitAngle = 0.16;
     }
   }
+  rig.setHeldVisible(state.getUnlockStage() >= 3);
+  rig.updateHeldVisual(state.getSelectedItemId(), true);
+  hud.refresh();
   syncStoryProgressionVisuals();
   let framesLeft = 4;
   renderer.setAnimationLoop(() => {
@@ -841,10 +1048,11 @@ if (shotMode) {
       hud.updateCompass(guidance.getCompassInfo(rig.getPlayerWorldPos(), _camFwd));
       const { origin, dir } = rig.getAimRay();
       const hit = voxelWorld.raycast(origin, dir, MAX_REACH);
-      building.updatePreview(hit, rig.getPlayerWorldPos(), dir);
+      building.updatePreview(state.getUnlockStage() >= 3 ? hit : null, rig.getPlayerWorldPos(), dir);
     }
-    sky.update(dt, rig.playing ? rig.getPlayerWorldPos() : new THREE.Vector3(0, 1, 0));
-    guidance.update(dt);
+    const pPos = rig.playing ? rig.getPlayerWorldPos() : null;
+    sky.update(dt, pPos || new THREE.Vector3(0, 1, 0));
+    guidance.update(dt, pPos);
     farming.update(dt);
     worldRenderer.update(dt);
     residents.update(dt, rig.getPlayerWorldPos());
