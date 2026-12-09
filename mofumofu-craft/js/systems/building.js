@@ -184,6 +184,40 @@ export class BuildingSystem {
     return { ok: false, reason: 'none' };
   }
 
+  /**
+   * Direct single-cell placement onto a glowing Dragon Quest Builders blueprint guide cell `(x, y, z)`.
+   * Allows effortless ground-level building of walls, high roofs (y=3), and interior lantern in PC & VR!
+   */
+  placeAtCell(x, y, z, preferredItemId = null, playerPos = null) {
+    const itemId = preferredItemId || this.state.getSelectedItemId();
+    const item = ITEMS[itemId];
+    if (!item || !PLACEABLE_KINDS.has(item.kind)) return { ok: false, reason: 'not_placeable' };
+    if (this.world.has(x, y, z)) return { ok: false, reason: 'occupied' };
+    if (playerPos) {
+      const dx = Math.abs(playerPos.x - (x + 0.5));
+      const dz = Math.abs(playerPos.z - (z + 0.5));
+      const footY = playerPos.y;
+      if (dx < 0.62 && dz < 0.62 && (y === Math.floor(footY) || y === Math.floor(footY + 1.2))) {
+        return { ok: false, reason: 'blocked' };
+      }
+    }
+    if (!this.state.hasItem(item.id, 1)) return { ok: false, reason: 'no_stock' };
+    if (!this.state.consumeItem(item.id, 1)) return { ok: false, reason: 'no_stock' };
+
+    const prev = this.world.get(x, y, z);
+    const next = this.world.set(x, y, z, item.id, this.state.rotation, null, false);
+    const edits = [{ x, y, z, prev: prev ? { ...prev } : null, next: { ...next }, itemId: item.id }];
+    this.state.recordBlockPlaced(item.id, x, y, z);
+    this.state.pushUndo({ type: 'place', edits });
+
+    if (this.renderer) {
+      this.renderer.spawnBurst(x + 0.5, y + 0.5, z + 0.5, item.color || '#FFF9F4', 9, 'puff');
+      this.renderer.spawnPlacePop?.(x, y, z, item.color || '#FFF4E8');
+    }
+    if (this.audio) this.audio.playPlace(item.sound || 'cotton');
+    return { ok: true, count: 1, item, x, y, z };
+  }
+
   /** Dye an existing block/prop with the current pastel dye color. */
   dyeAt(hit) {
     if (!hit || !hit.block) return { ok: false, reason: 'no_hit' };

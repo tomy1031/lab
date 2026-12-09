@@ -9,6 +9,13 @@ import { SoundEngine } from './core/audio.js';
 import { VoxelWorld } from './world/voxel.js';
 import { generateSkyWorld } from './world/islands.js';
 import { syncUnlockedBridges, getBridgeForIsland, buildBridgeSteps, placeBridgeStep } from './world/bridges.js';
+import {
+  DEFAULT_BLUEPRINT_ORIGIN,
+  HOUSE_BLUEPRINT_LAYERS,
+  canPlaceHouseBlueprint,
+  computeBlueprintOriginFromHit,
+  evaluateHouseBlueprint,
+} from './world/blueprint.js';
 import { GuidanceSystem } from './world/guidance.js';
 import { SkyEnvironment } from './world/sky.js';
 import { PastelBloomComposer } from './world/bloom.js';
@@ -92,6 +99,11 @@ function scheduleSave() {
   }, 4000);
 }
 
+function getHouseCenter(origin) {
+  const o = origin || DEFAULT_BLUEPRINT_ORIGIN;
+  return { x: o.x + 1.5, y: o.y, z: o.z + 1.5 };
+}
+
 function updateActiveSignpost(q) {
   if (!q) {
     guidance.setSignpost(null, '');
@@ -104,13 +116,26 @@ function updateActiveSignpost(q) {
   } else if (q.id === 'q2_craft') {
     guidance.setSignpost({ x: 5.5, y: 2.55, z: 0.5 }, t(lg, vr ? 'signCraftVr' : 'signCraftPc'));
   } else if (q.id === 'q3_house') {
-    const blocks = state.stats.ep3Blocks || 0;
-    const lamps = state.stats.ep3Lamps || 0;
-    guidance.setHousePlotProgress(blocks, lamps);
-    const label = blocks < 4
-      ? t(lg, vr ? 'signHouseBlocksVr' : 'signHouseBlocksPc', { left: 4 - blocks })
-      : t(lg, vr ? 'signHouseLanternVr' : 'signHouseLanternPc');
-    guidance.setSignpost({ x: -2.0, y: 2.55, z: -3.0 }, label);
+    const center = getHouseCenter(state.houseBlueprintOrigin);
+    if (!state.houseBlueprintOrigin) {
+      guidance.setSignpost({ x: center.x, y: center.y + 1.65, z: center.z }, t(lg, vr ? 'signLayBlueprintVr' : 'signLayBlueprintPc'));
+    } else {
+      const layers = state.stats.ep3LayerStats;
+      const activeLayer = Array.isArray(layers) ? layers.find((l) => !l.complete) : null;
+      let label = t(lg, vr ? 'signWallLowVr' : 'signWallLowPc', { left: activeLayer ? activeLayer.remaining : 7 });
+      let signY = center.y + 2.55;
+      if (activeLayer?.id === 'wall_high') {
+        label = t(lg, vr ? 'signWallHighVr' : 'signWallHighPc', { left: activeLayer.remaining });
+        signY = center.y + 3.25;
+      } else if (activeLayer?.id === 'roof') {
+        label = t(lg, vr ? 'signRoofVr' : 'signRoofPc', { left: activeLayer.remaining });
+        signY = center.y + 4.1;
+      } else if (activeLayer?.id === 'lantern') {
+        label = t(lg, vr ? 'signHouseLanternVr' : 'signHouseLanternPc');
+        signY = center.y + 4.1;
+      }
+      guidance.setSignpost({ x: center.x, y: signY, z: center.z }, label);
+    }
   } else if (q.id === 'q4_meadow') {
     guidance.setSignpost({ x: 12.5, y: 2.45, z: -1.5 }, t(lg, 'signBridgeCross'));
   } else if (q.id === 'q5_farm') {
@@ -120,6 +145,49 @@ function updateActiveSignpost(q) {
   }
 }
 
+function syncHouseBlueprintVisuals(playLayerChime = false) {
+  const q = state.getActiveQuest();
+  const isEp3 = q?.id === 'q3_house';
+  const evalRes = evaluateHouseBlueprint(voxelWorld, state.houseBlueprintOrigin);
+  const res = state.syncHouseBlueprint(evalRes);
+
+  const stillEp3 = state.getActiveQuest()?.id === 'q3_house';
+  if (stillEp3) {
+    if (!state.houseBlueprintOrigin) {
+      guidance.setHousePlotVisible(true);
+      guidance.setBlueprintMat(null, false);
+      guidance.setBlueprintCells([]);
+      guidance.setHoveredBlueprintCell(null);
+      guidance.setTarget(getHouseCenter(DEFAULT_BLUEPRINT_ORIGIN));
+    } else {
+      guidance.setHousePlotVisible(false);
+      guidance.setBlueprintPreview(null);
+      guidance.setBlueprintMat(state.houseBlueprintOrigin, true);
+      guidance.setBlueprintCells(evalRes.missingInActiveLayer);
+      guidance.setTarget(getHouseCenter(state.houseBlueprintOrigin));
+    }
+    updateActiveSignpost(state.getActiveQuest());
+  } else {
+    guidance.setHousePlotVisible(false);
+    guidance.setBlueprintPreview(null);
+    guidance.setBlueprintMat(null, false);
+    guidance.setBlueprintCells([]);
+    guidance.setHoveredBlueprintCell(null);
+  }
+
+  if (playLayerChime && isEp3 && res.layerCompleted && !res.completed) {
+    audio.playCraft();
+    const c = getHouseCenter(state.houseBlueprintOrigin);
+    worldRenderer.spawnBurst(c.x, c.y + 1.8, c.z, '#FFE880', 14, 'star');
+    worldRenderer.spawnBurst(c.x, c.y + 1.6, c.z, '#FFB8DC', 10, 'puff');
+    const toastKey = res.layerCompleted === 1 ? 'toastLayerDone1' : res.layerCompleted === 2 ? 'toastLayerDone2' : 'toastLayerDone3';
+    hud?.toast(t(lang(), toastKey), 3800);
+  }
+  hud?.renderHotbar();
+  hud?.renderQuest();
+  return { evalRes, ...res };
+}
+
 function syncStoryProgressionVisuals(skipBridgeSync = false) {
   const unlocked = state.getUnlockedIslands();
   if (!skipBridgeSync) {
@@ -127,25 +195,30 @@ function syncStoryProgressionVisuals(skipBridgeSync = false) {
     if (changed) worldRenderer.syncVoxels(true);
     guidance.syncBridges(unlocked);
   }
-  if (worldRenderer._playerCottageAnim === null) {
-    worldRenderer.setPlayerCottageVisible(!!state.quests.q3_house?.done, false);
-  }
 
   const q = state.getActiveQuest();
   if (!q) {
     guidance.setTarget(null);
     guidance.setHousePlotVisible(false);
+    guidance.setBlueprintPreview(null);
+    guidance.setBlueprintMat(null, false);
+    guidance.setBlueprintCells([]);
     guidance.setSignpost(null, '');
     residents.setActiveQuestResident(null, lang());
     return;
   }
-  const pos = q.guide?.pos || null;
-  guidance.setTarget(pos);
-  guidance.setHousePlotVisible(q.id === 'q3_house');
+
   if (q.id === 'q3_house') {
-    guidance.setHousePlotProgress(state.stats.ep3Blocks || 0, state.stats.ep3Lamps || 0);
+    syncHouseBlueprintVisuals(false);
+  } else {
+    guidance.setTarget(q.guide?.pos || null);
+    guidance.setHousePlotVisible(false);
+    guidance.setBlueprintPreview(null);
+    guidance.setBlueprintMat(null, false);
+    guidance.setBlueprintCells([]);
+    updateActiveSignpost(q);
   }
-  updateActiveSignpost(q);
+
   const highlightRes = q.action === 'talk_resident'
     ? q.targetResident
     : q.action === 'talk_any'
@@ -271,15 +344,19 @@ function handleCraftFx(item, count, unlockedHouseStep) {
   worldRenderer.spawnBurst(5.5, 2.0, 0.5, '#FFB8DC', 10, 'puff');
   worldRenderer.spawnPlacePop?.(5, 1, 0, '#FFE47A');
   if (rig.inXR && unlockedHouseStep) {
+    const c = getHouseCenter(DEFAULT_BLUEPRINT_ORIGIN);
     guidance.pulseRainbow(4.2);
-    worldRenderer.spawnBurst(-2.0, 2.2, -3.0, '#FFE47A', 16, 'star');
+    worldRenderer.spawnBurst(c.x, c.y + 1.2, c.z, '#FFE47A', 16, 'star');
   }
 }
 
 // === 3. VR 3D Wrist Menu & Desktop HUD ===
 const wristMenu = new VRWristMenu(state, audio, {
   onUndo: () => {
-    if (building.undo()) hud.toast(t(lang(), 'toastUndo'));
+    if (building.undo()) {
+      syncHouseBlueprintVisuals(false);
+      hud.toast(t(lang(), 'toastUndo'));
+    }
   },
   onTeleportIsland: warpToIsland,
   onToggleTime: cycleTimeOfDay,
@@ -297,10 +374,11 @@ const hud = new HudUI(state, audio, {
   onGoToBridge: goToBridgeForIsland,
   onCraftDone: handleCraftFx,
   onFirstCraftRevealHouse: () => {
-    // Smoothly pan PC camera from the Workbench directly to the glowing House Plot with 3D guides!
-    focusCameraOn({ x: -2.0, y: 1.65, z: -3.0 }, 2.2);
-    worldRenderer.spawnBurst(-2.0, 2.1, -3.0, '#FFE47A', 16, 'star');
-    worldRenderer.spawnBurst(-2.0, 1.9, -3.0, '#9BE8FF', 12, 'puff');
+    // Smoothly pan PC camera from the Workbench directly to the sunny House Plot where player lays their Blueprint!
+    const c = getHouseCenter(DEFAULT_BLUEPRINT_ORIGIN);
+    focusCameraOn({ x: c.x, y: c.y + 0.65, z: c.z }, 2.2);
+    worldRenderer.spawnBurst(c.x, c.y + 1.1, c.z, '#FFE47A', 16, 'star');
+    worldRenderer.spawnBurst(c.x, c.y + 0.9, c.z, '#9BE8FF', 12, 'puff');
     if (pendingEp2Outro) {
       const q = pendingEp2Outro;
       pendingEp2Outro = null;
@@ -340,6 +418,7 @@ const hud = new HudUI(state, audio, {
   },
   onResetWorld: () => {
     state.clearSave();
+    state.houseBlueprintOrigin = null;
     voxelWorld.importDeltas([]);
     farming.crops.clear();
     farming.seedInitial();
@@ -388,7 +467,7 @@ state.onChange((ev, payload) => {
   rig.updateHeldVisual(state.getSelectedItemId(), ev === 'dye');
   rig.setHeldVisible(state.getUnlockStage() >= 3);
   if (wristMenu.visible) wristMenu.redraw();
-  if (ev === 'questProgress') {
+  if (ev === 'questProgress' || ev === 'blueprintPlaced') {
     updateActiveSignpost(state.getActiveQuest());
   }
   if (ev === 'stageUnlock' && payload?.nextStage === 3 && rig.inXR) {
@@ -403,9 +482,9 @@ state.onChange((ev, payload) => {
     syncStoryProgressionVisuals();
   }
   if (ev === 'bridgeUnlocked' && payload?.islandId) {
-    // On Ep.3 clear, let the player admire their brand-new My Cottage popping up first (1.35s), then build the Rainbow Bridge!
+    // On Ep.3 clear, let the player admire their own hand-built house first (1.55s), then build the Rainbow Bridge!
     if (payload.quest?.id === 'q3_house') {
-      setTimeout(() => startBridgeBuildAnimation(payload.islandId), 1350);
+      setTimeout(() => startBridgeBuildAnimation(payload.islandId), 1550);
     } else {
       startBridgeBuildAnimation(payload.islandId);
     }
@@ -415,20 +494,13 @@ state.onChange((ev, payload) => {
     const p = rig.getPlayerWorldPos();
     worldRenderer.spawnBurst(p.x, p.y + 1.8, p.z, '#FFE47A', 14, 'star');
     worldRenderer.spawnBurst(p.x, p.y + 1.6, p.z, '#FF9EC7', 10, 'heart');
-    // Ep.3 Magic House Completion: transform the foundation plot into a real, adorable pastel My Cottage!
+    // Ep.3 Real Hand-Built House Celebration: keep ALL 24 player voxels permanently & shower them in golden stars!
     if (payload.id === 'q3_house') {
-      for (let x = -4; x <= 0; x++) {
-        for (let z = -5; z <= -2; z++) {
-          for (let y = 1; y <= 3; y++) {
-            const b = voxelWorld.get(x, y, z);
-            if (b && !b.locked) voxelWorld.remove(x, y, z);
-          }
-        }
-      }
-      worldRenderer.syncVoxels(true);
-      worldRenderer.setPlayerCottageVisible(true, true);
+      const c = getHouseCenter(state.houseBlueprintOrigin);
+      worldRenderer.spawnBurst(c.x, c.y + 2.4, c.z, '#FFE47A', 22, 'star');
+      worldRenderer.spawnBurst(c.x, c.y + 2.1, c.z, '#FFA4CE', 16, 'heart');
       audio.playCraft();
-      focusCameraOn({ x: -2.0, y: 2.2, z: -3.4 }, 1.25);
+      focusCameraOn({ x: c.x, y: c.y + 1.6, z: c.z }, 1.45);
     }
     // Clean commercial celebration: 1 crisp ribbon + 1 concise dialog (top mission pill updates immediately to next step!)
     hud.showEpisodeClearBanner(`✨ ${L(payload, 'title', lang())} — CLEAR!`);
@@ -469,7 +541,7 @@ function performPrimaryAction(fromVRController = null, allowBlockPlace = true) {
     const r = resHit.resident;
     const wasEp1 = !state.quests.q1_meet?.done;
     state.addFriendship(r.data.id, 1);
-    // Ep.3 lantern soft-lock safety net when chatting with Mokku or Mimi!
+    // Ep.3 lantern/blueprint soft-lock safety net when chatting with Mokku or Mimi!
     const giftedLantern = (r.data.id === 'mokku' || r.data.id === 'mimi') && state.ensureEp3LanternSafety();
     let customLine = null;
     if (r.data.id === 'mokku') {
@@ -523,8 +595,58 @@ function performPrimaryAction(fromVRController = null, allowBlockPlace = true) {
     return;
   }
 
-  // Voxel Block Raycast
+  // Voxel Block Raycast (needed for occlusion checks & ground/block interactions)
   const hit = voxelWorld.raycast(origin, dir, MAX_REACH);
+
+  // DQB Step 0: Lay down "📜 House Blueprint" scroll onto flat grass!
+  if (allowBlockPlace && stage >= 3 && selItem.id === 'house_blueprint' && !state.houseBlueprintOrigin) {
+    if (!hit || hit.ny !== 1) {
+      hud.toast(t(lang(), 'toastBlueprintBadSpot'), 3200);
+      return;
+    }
+    const cand = computeBlueprintOriginFromHit(hit);
+    const check = canPlaceHouseBlueprint(voxelWorld, cand, landmarks, resources);
+    if (!check.ok) {
+      hud.toast(t(lang(), 'toastBlueprintBadSpot'), 3200);
+      return;
+    }
+    state.placeHouseBlueprint(check.origin);
+    audio.playCraft();
+    rig.pulseHaptic(fromVRController, 0.4, 45);
+    const c = getHouseCenter(check.origin);
+    worldRenderer.spawnBurst(c.x, c.y + 0.4, c.z, '#78C8FF', 18, 'star');
+    worldRenderer.spawnBurst(c.x, c.y + 0.3, c.z, '#FFE680', 14, 'puff');
+    syncHouseBlueprintVisuals(false);
+    hud.toast(t(lang(), 'toastBlueprintLaid'), 4200);
+    scheduleSave();
+    return;
+  }
+
+  // DQB Steps 1-4: Direct raycast-snap onto any glowing 3D Blueprint Ghost cell!
+  if (allowBlockPlace && activeQ?.id === 'q3_house' && state.houseBlueprintOrigin) {
+    const bpHit = guidance.raycastBlueprint(origin, dir, MAX_REACH);
+    if (bpHit && (!hit || bpHit.dist <= hit.dist + 0.12)) {
+      const cell = bpHit.cell;
+      const selIsLamp = !!selItem.isLamp;
+      const selMatches = cell.kind === 'lantern'
+        ? selIsLamp
+        : (PLACEABLE_KINDS.has(selItem.kind) && !selIsLamp);
+      let placeId = selMatches && state.hasItem(selItem.id, 1) ? selItem.id : cell.itemId;
+      if (!state.hasItem(placeId, 1)) {
+        state.addItem(cell.itemId, 1);
+        placeId = cell.itemId;
+      }
+      if (state.getSelectedItemId() !== placeId) state.selectItemById(placeId);
+      const placed = building.placeAtCell(cell.x, cell.y, cell.z, placeId, rig.getPlayerWorldPos());
+      if (placed.ok) {
+        rig.pulseHaptic(fromVRController, 0.34, 28);
+        syncHouseBlueprintVisuals(true);
+        scheduleSave();
+      }
+      return;
+    }
+  }
+
   if (!hit) return;
 
   // P0-1 Fix: Clicking a Workbench ALWAYS opens Craft regardless of held item!
@@ -594,8 +716,13 @@ function performPrimaryAction(fromVRController = null, allowBlockPlace = true) {
     const placed = building.placeAt(hit, rig.getPlayerWorldPos(), dir);
     if (placed.ok) {
       rig.pulseHaptic(fromVRController, 0.32, 28);
-      if (placed.outsidePlot && !hud.isStoryDialogOpen()) {
-        hud.toast(t(lang(), 'toastOutsidePlot'), 3200);
+      if (activeQ?.id === 'q3_house') {
+        const bpRes = syncHouseBlueprintVisuals(true);
+        if (!state.houseBlueprintOrigin && !hud.isStoryDialogOpen()) {
+          hud.toast(t(lang(), 'toastBlueprintBadSpot'), 3200);
+        } else if (placed.outsidePlot && !bpRes.completed && !hud.isStoryDialogOpen()) {
+          hud.toast(t(lang(), 'toastOutsidePlot'), 3200);
+        }
       }
       scheduleSave();
     } else if (placed.reason === 'no_stock') {
@@ -776,7 +903,10 @@ window.addEventListener('keydown', (e) => {
     audio.playUiClick();
     hud.toast(t(lang(), 'toastDyePick', { name: L(dye, 'name', lang()) }));
   } else if (e.code === 'KeyZ' && state.getUnlockStage() >= 3) {
-    if (building.undo()) hud.toast(t(lang(), 'toastUndo'));
+    if (building.undo()) {
+      syncHouseBlueprintVisuals(false);
+      hud.toast(t(lang(), 'toastUndo'));
+    }
   } else if (e.code === 'KeyT') {
     cycleTimeOfDay();
   } else if (e.code === 'KeyM') {
@@ -892,6 +1022,8 @@ renderer.setAnimationLoop((now) => {
     }
     const { origin, dir } = rig.getAimRay();
     const stage = state.getUnlockStage();
+    const activeQ = state.getActiveQuest();
+    const sel = state.getSelectedItem();
 
     if (rig.inXR) {
       const dom = rig.getDominantController();
@@ -907,7 +1039,28 @@ renderer.setAnimationLoop((now) => {
     const nodeHit = !resHit ? worldRenderer.raycastResources(origin, dir, 7.0) : null;
     const hit = !resHit && !nodeHit ? voxelWorld.raycast(origin, dir, MAX_REACH) : null;
 
-    building.updatePreview(stage >= 3 ? hit : null, pPos, dir);
+    // Dragon Quest Builders live preview:
+    //  1) Holding 📜 House Blueprint -> live 3x3 parchment footprint preview!
+    //  2) Building on laid Blueprint -> highlight hovered glowing 3D Blueprint Ghost cell!
+    let bpPreviewCheck = null;
+    let bpHoverHit = null;
+    if (stage >= 3 && sel.id === 'house_blueprint' && !state.houseBlueprintOrigin && hit && hit.ny === 1) {
+      const cand = computeBlueprintOriginFromHit(hit);
+      bpPreviewCheck = canPlaceHouseBlueprint(voxelWorld, cand, landmarks, resources);
+      guidance.setBlueprintPreview(cand, bpPreviewCheck.ok);
+      guidance.setHoveredBlueprintCell(null);
+      building.updatePreview(null, pPos, dir);
+    } else {
+      guidance.setBlueprintPreview(null);
+      if (!resHit && !nodeHit && activeQ?.id === 'q3_house' && state.houseBlueprintOrigin) {
+        const rawBp = guidance.raycastBlueprint(origin, dir, MAX_REACH);
+        if (rawBp && (!hit || rawBp.dist <= hit.dist + 0.12)) {
+          bpHoverHit = rawBp;
+        }
+      }
+      guidance.setHoveredBlueprintCell(bpHoverHit ? bpHoverHit.cell : null);
+      building.updatePreview(stage >= 3 && !bpHoverHit ? hit : null, pPos, dir);
+    }
 
     const holdingRemove = rig.inXR
       ? rig.getDominantController().squeezeHeld && !wristMenu.visible
@@ -916,22 +1069,26 @@ renderer.setAnimationLoop((now) => {
     const rem = building.tickHoldRemove(dt, stage >= 3 && holdingRemove, hit);
     hud.setHoldProgress(rem.progress);
     if (rem.removed) {
+      syncHouseBlueprintVisuals(false);
       hud.toast(t(lang(), 'toastRemoved', { name: L(ITEMS[rem.removed.id], 'name', lang()) }), 1800);
       scheduleSave();
     }
 
     if (!rig.inXR && !hud.menuOpen) {
       const lg = lang();
-      const activeQ = state.getActiveQuest();
       if (resHit) {
         const rd = resHit.resident.data;
         hud.setContextHint(t(lg, 'hintTalk', { name: L(rd, 'name', lg), role: L(rd, 'role', lg) }));
       } else if (nodeHit) {
         const rk = nodeHit.resource.kind;
         hud.setContextHint(t(lg, rk === 'tree' ? 'hintChop' : rk === 'crystal' || rk === 'star_crystal' ? 'hintMine' : 'hintGather'));
+      } else if (bpPreviewCheck) {
+        hud.setContextHint(t(lg, bpPreviewCheck.ok ? 'hintLayBlueprintOk' : 'hintLayBlueprintNo'));
+      } else if (bpHoverHit) {
+        const recItem = ITEMS[bpHoverHit.cell.itemId] || sel;
+        hud.setContextHint(t(lg, 'hintSnapBlueprint', { name: L(recItem, 'name', lg) }));
       } else if (hit) {
         const crop = farming.getCropAt(hit.x, hit.y, hit.z);
-        const sel = state.getSelectedItem();
         if (hit.block.id === 'workbench') hud.setContextHint(t(lg, 'hintWorkbench'));
         else if (crop && crop.stage >= 2) hud.setContextHint(t(lg, 'hintHarvest'));
         else if (crop && crop.stage < 2 && (sel.id === 'watering_can' || hit.block.id === 'farm_soil')) hud.setContextHint(t(lg, 'hintWater'));
@@ -1006,7 +1163,7 @@ renderer.setAnimationLoop((now) => {
     let vrGoal = '';
     if (q) {
       const prog = q.id === 'q3_house'
-        ? `🧱${state.stats.ep3Blocks || 0}/4 🏮${state.stats.ep3Lamps || 0}/1`
+        ? (state.houseBlueprintOrigin ? `🏠${q.progress}/${q.target}` : '📜0/1')
         : `${q.progress}/${q.target}`;
       vrGoal = `★ ${t(lg, 'stepShort', { ep: q.ep })} ${L(q, 'title', lg).slice(0, 14)} (${prog})`;
     }
@@ -1022,13 +1179,24 @@ renderer.setAnimationLoop((now) => {
   bloom.render(scene, camera);
 });
 
-// Optional ?shot=title|ep1|ep2|ep3|bridge|ep5|village|mokku|castle|windmill|panorama static-frame verification mode
+// Optional ?shot=title|ep1|ep2|craftfx|ep3lay|ep3a|ep3roof|myhouse|bridge|ep5|mokku|castle|windmill|panorama
 const shotMode = urlParams.get('shot');
 if (shotMode) {
   const reqTime = urlParams.get('time') || 'day';
   state.settings.timeOfDay = reqTime;
   sky.setTimeOfDay(reqTime, true);
   hud.renderModeChips();
+  const buildLayersUpTo = (layerCount) => {
+    const o = DEFAULT_BLUEPRINT_ORIGIN;
+    for (let li = 0; li < layerCount; li++) {
+      const layer = HOUSE_BLUEPRINT_LAYERS[li];
+      for (const off of layer.offsets) {
+        voxelWorld.set(o.x + off.dx, o.y + off.dy, o.z + off.dz, layer.itemId, 0, null, false);
+      }
+    }
+    worldRenderer.syncVoxels(true);
+  };
+
   if (shotMode === 'title') {
     orbitAngle = 0.16;
   } else {
@@ -1057,7 +1225,6 @@ if (shotMode) {
       rig.pitch = -0.14;
       hud.activeTab = 'craft';
       hud.setMenuOpen(true);
-      // Freeze the celebration card cleanly in-frame for visual QA!
       hud.showCraftCelebration(ITEMS.cream_plush, 4);
       clearTimeout(hud._craftCelebTimer);
       if (hud.el.craftCeleb) {
@@ -1066,37 +1233,48 @@ if (shotMode) {
         if (card) card.style.animation = 'none';
         if (burst) burst.style.animation = 'none';
       }
-    } else if (shotMode === 'ep3a') {
+    } else if (shotMode === 'ep3lay') {
+      // Step 0: Holding 📜 House Blueprint aimed at the glowing sunny plot with live 3x3 preview!
       state.quests.q1_meet.done = true; state.quests.q1_meet.progress = 1;
       state.quests.q2_craft.done = true; state.quests.q2_craft.progress = 1;
-      state.stats.ep3Blocks = 0;
-      state.stats.ep3Lamps = 0;
-      state.quests.q3_house.progress = 0;
-      state.selectItemById('cream_plush');
-      rig.root.position.set(4.0, 1.0, 1.6);
-      // Exact camera angle produced by focusCameraOn({ x: -2.0, y: 1.65, z: -3.0 }) from Workbench!
-      const dx = -2.0 - 4.0;
-      const dz = -3.0 - 1.6;
+      state.addItem('house_blueprint', 1);
+      state.houseBlueprintOrigin = null;
+      state.selectItemById('house_blueprint');
+      rig.root.position.set(1.2, 1.0, 2.2);
+      const dx = -1.5 - 1.2;
+      const dz = -2.5 - 2.2;
       rig.yaw = Math.atan2(-dx, -dz);
-      rig.pitch = -0.14;
-    } else if (shotMode === 'ep3') {
+      rig.pitch = -0.27;
+    } else if (shotMode === 'ep3a') {
+      // Step 1: Blueprint Mat laid down on the ground + 7 glowing cream lower-wall hologram cubes!
       state.quests.q1_meet.done = true; state.quests.q1_meet.progress = 1;
       state.quests.q2_craft.done = true; state.quests.q2_craft.progress = 1;
-      state.stats.ep3Blocks = 4;
-      state.stats.ep3Lamps = 0;
-      state.quests.q3_house.progress = 4;
-      state.selectItemById('lantern');
-      rig.root.position.set(1.5, 1.0, 4.2);
-      rig.yaw = 0.42;
-      rig.pitch = -0.12;
+      state.houseBlueprintOrigin = { ...DEFAULT_BLUEPRINT_ORIGIN };
+      state.selectItemById('cream_plush');
+      rig.root.position.set(1.3, 1.0, 2.6);
+      rig.yaw = 0.48;
+      rig.pitch = -0.22;
+    } else if (shotMode === 'ep3roof') {
+      // Step 3: 14 real cream & sakura wall blocks already built + 9 glowing roof hologram guides!
+      state.quests.q1_meet.done = true; state.quests.q1_meet.progress = 1;
+      state.quests.q2_craft.done = true; state.quests.q2_craft.progress = 1;
+      state.houseBlueprintOrigin = { ...DEFAULT_BLUEPRINT_ORIGIN };
+      buildLayersUpTo(2);
+      state.selectItemById('roof_block');
+      rig.root.position.set(1.6, 1.0, 3.0);
+      rig.yaw = 0.50;
+      rig.pitch = -0.06;
     } else if (shotMode === 'myhouse') {
+      // Finished: ALL 24 real hand-built voxels standing proudly with glowing lantern inside doorway!
+      state.houseBlueprintOrigin = { ...DEFAULT_BLUEPRINT_ORIGIN };
+      buildLayersUpTo(4);
       for (const id of ['q1_meet', 'q2_craft', 'q3_house']) {
         state.quests[id].done = true;
-        state.quests[id].progress = 1;
+        state.quests[id].progress = id === 'q3_house' ? 24 : 1;
       }
-      rig.root.position.set(1.2, 1.0, 4.0);
+      rig.root.position.set(1.2, 1.0, 3.2);
       rig.yaw = 0.44;
-      rig.pitch = -0.02;
+      rig.pitch = -0.06;
     } else if (shotMode === 'bridge') {
       for (const id of ['q1_meet', 'q2_craft', 'q3_house']) {
         state.quests[id].done = true;
@@ -1115,7 +1293,6 @@ if (shotMode) {
       rig.yaw = -1.22;
       rig.pitch = -0.24;
     } else if (shotMode === 'mokku') {
-      // Close-up right in front of Mokku to inspect clean velvety plush shading!
       rig.root.position.set(2.45, 1.0, 1.15);
       rig.yaw = 0.0;
       rig.pitch = -0.24;
@@ -1158,7 +1335,18 @@ if (shotMode) {
       hud.updateCompass(guidance.getCompassInfo(rig.getPlayerWorldPos(), _camFwd));
       const { origin, dir } = rig.getAimRay();
       const hit = voxelWorld.raycast(origin, dir, MAX_REACH);
-      building.updatePreview(state.getUnlockStage() >= 3 ? hit : null, rig.getPlayerWorldPos(), dir);
+      if (shotMode === 'ep3lay') {
+        guidance.setBlueprintPreview(DEFAULT_BLUEPRINT_ORIGIN, true);
+        building.updatePreview(null, rig.getPlayerWorldPos(), dir);
+      } else if (shotMode === 'myhouse') {
+        building.updatePreview(null, rig.getPlayerWorldPos(), dir);
+      } else {
+        const bpHover = state.getActiveQuest()?.id === 'q3_house' && state.houseBlueprintOrigin
+          ? guidance.raycastBlueprint(origin, dir, MAX_REACH)
+          : null;
+        guidance.setHoveredBlueprintCell(bpHover ? bpHover.cell : null);
+        building.updatePreview(state.getUnlockStage() >= 3 && !bpHover ? hit : null, rig.getPlayerWorldPos(), dir);
+      }
     }
     const pPos = rig.playing ? rig.getPlayerWorldPos() : null;
     sky.update(dt, pPos || new THREE.Vector3(0, 1, 0));

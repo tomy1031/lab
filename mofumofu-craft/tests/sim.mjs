@@ -14,6 +14,13 @@ import { GameState } from '../js/core/state.js';
 import { VoxelWorld } from '../js/world/voxel.js';
 import { generateSkyWorld } from '../js/world/islands.js';
 import { SKY_BRIDGES, syncUnlockedBridges, buildBridgeSteps, placeBridgeStep } from '../js/world/bridges.js';
+import {
+  DEFAULT_BLUEPRINT_ORIGIN,
+  HOUSE_BLUEPRINT_LAYERS,
+  HOUSE_BLUEPRINT_TOTAL,
+  canPlaceHouseBlueprint,
+  evaluateHouseBlueprint,
+} from '../js/world/blueprint.js';
 import { BuildingSystem } from '../js/systems/building.js';
 import { FarmingSystem } from '../js/systems/farming.js';
 import { canCraft, craftRecipe } from '../js/systems/crafting.js';
@@ -24,6 +31,17 @@ function test(name, fn) {
   fn();
   passed += 1;
   console.log(`  ✓ ${name}`);
+}
+
+function buildCompleteBlueprintHouse(world, state, building, origin = DEFAULT_BLUEPRINT_ORIGIN) {
+  state.placeHouseBlueprint(origin);
+  for (const layer of HOUSE_BLUEPRINT_LAYERS) {
+    for (const off of layer.offsets) {
+      const res = building.placeAtCell(origin.x + off.dx, origin.y + off.dy, origin.z + off.dz, layer.itemId);
+      assert.equal(res.ok, true, `Expected blueprint cell (${off.dx},${off.dy},${off.dz}) to place cleanly`);
+      state.syncHouseBlueprint(evaluateHouseBlueprint(world, state.houseBlueprintOrigin));
+    }
+  }
 }
 
 console.log('Running もふもふクラフトVR simulation tests...');
@@ -162,22 +180,23 @@ test('Crafting system validates materials, crafts blocks/furniture & completes E
   const res = craftRecipe(state, 'r_cream_plush');
   assert.equal(res.ok, true);
   assert.equal(state.getCount('cotton'), beforeCotton - 2);
-  // Ep.2 reward also adds +8 cream_plush on completion!
+  // Ep.2 reward adds 📜 House Blueprint + 16 cream_plush (plus 4 crafted)!
   assert.equal(state.quests.q2_craft.done, true);
-  assert.equal(state.getCount('cream_plush'), beforePlush + 4 + 8);
+  assert.equal(state.getCount('house_blueprint'), 1);
+  assert.equal(state.getCount('cream_plush'), beforePlush + 4 + 16);
 });
 
 test('Farming system plants seed, waters, grows to stage 2, harvests & completes Ep.5 in sequence', () => {
   const world = new VoxelWorld();
   generateSkyWorld(world);
   const state = new GameState();
+  const building = new BuildingSystem(null, world, state, null, null);
   const farming = new FarmingSystem(null, world, state, null, null);
 
-  // Advance Ep.1 -> Ep.4 sequentially so Ep.5 is active
+  // Advance Ep.1 -> Ep.4 sequentially by laying blueprint & hand-building the 24-voxel house!
   state.addFriendship('mokku', 1);
   state.recordCraft();
-  for (let i = 0; i < 4; i++) state.recordBlockPlaced('cream_plush');
-  state.recordBlockPlaced('lantern');
+  buildCompleteBlueprintHouse(world, state, building);
   state.recordIslandVisited('meadow');
   assert.equal(state.getActiveQuest().id, 'q5_farm');
 
@@ -205,6 +224,7 @@ test('Strict sequential 30-episode story, 15 Rainbow Sky Bridges, 5 Star Shards 
   const world = new VoxelWorld();
   generateSkyWorld(world);
   const state = new GameState();
+  const building = new BuildingSystem(null, world, state, null, null);
   const farming = new FarmingSystem(null, world, state, null, null);
 
   // Guard check: placing 10 blocks + lanterns on Ep.1 must NEVER accidentally finish Ep.3!
@@ -218,8 +238,7 @@ test('Strict sequential 30-episode story, 15 Rainbow Sky Bridges, 5 Star Shards 
   // Step through all 30 episodes sequentially one-by-one!
   state.addFriendship('mokku', 1); // Ep.1
   state.recordCraft(); // Ep.2
-  for (let i = 0; i < 4; i++) state.recordBlockPlaced('cream_plush');
-  state.recordBlockPlaced('lantern'); // Ep.3 -> unlocks meadow bridge!
+  buildCompleteBlueprintHouse(world, state, building); // Ep.3 -> 24 real voxels -> unlocks meadow bridge!
   assert.equal(state.quests.q3_house.done, true);
   assert.equal(state.isIslandUnlocked('meadow'), true);
   syncUnlockedBridges(world, state.getUnlockedIslands());
@@ -258,11 +277,13 @@ test('Strict sequential 30-episode story, 15 Rainbow Sky Bridges, 5 Star Shards 
   assert.equal(state.getEarnedStarShards(), 5, 'All 5 chapter Star Shards earned');
 
   syncUnlockedBridges(world, state.getUnlockedIslands());
-  world.set(-2, 1, -2, 'pink_plush', 2, '#C7BAFA');
-  world.set(-2, 2, -2, 'lantern', 0, null);
+  world.set(4, 1, -2, 'pink_plush', 2, '#C7BAFA');
+  world.set(4, 2, -2, 'lantern', 0, null);
 
   const snap = state.serialize(world, farming);
-  assert.equal(snap.deltas.length, 2, 'Only 2 player-modified voxels stored in compact delta (bridges kept clean)');
+  // 24 real hand-built house voxels + 2 extra blocks = 26 compact deltas (all 15 bridges stay clean in baseBlocks!)
+  assert.equal(snap.deltas.length, HOUSE_BLUEPRINT_TOTAL + 2);
+  assert.deepEqual(snap.houseBlueprintOrigin, DEFAULT_BLUEPRINT_ORIGIN);
 
   const world2 = new VoxelWorld();
   generateSkyWorld(world2);
@@ -270,18 +291,20 @@ test('Strict sequential 30-episode story, 15 Rainbow Sky Bridges, 5 Star Shards 
   const farming2 = new FarmingSystem(null, world2, state2, null, null);
   assert.equal(state2.applySnapshot(snap, world2, farming2), true);
 
-  assert.equal(world2.get(-2, 1, -2)?.id, 'pink_plush');
-  assert.equal(world2.get(-2, 1, -2)?.rot, 2);
-  assert.equal(world2.get(-2, 1, -2)?.dye, '#C7BAFA');
+  assert.equal(world2.get(4, 1, -2)?.id, 'pink_plush');
+  assert.equal(world2.get(4, 1, -2)?.rot, 2);
+  assert.equal(world2.get(4, 1, -2)?.dye, '#C7BAFA');
+  assert.deepEqual(state2.houseBlueprintOrigin, DEFAULT_BLUEPRINT_ORIGIN);
+  assert.equal(evaluateHouseBlueprint(world2, state2.houseBlueprintOrigin).complete, true, 'All 24 hand-built house voxels restored permanently!');
   assert.equal(state2.quests.q1_meet.done, true);
   assert.equal(state2.quests.q5_6_finale.done, true);
   assert.equal(state2.getUnlockedIslands().length, 16);
   assert.equal(state2.getEarnedStarShards(), 5);
 });
 
-test('Progressive Disclosure unlocks HUD/hotbar 1 step at a time (0->0->4->6->9) and protects essential story blocks', () => {
+test('Progressive Disclosure & Dragon Quest Builders Blueprint: lay scroll -> 4 layers -> 24 real voxels -> unlock', () => {
   const world = new VoxelWorld();
-  generateSkyWorld(world);
+  const { resources, landmarks } = generateSkyWorld(world);
   const state = new GameState();
   const building = new BuildingSystem(null, world, state, null, null);
 
@@ -294,19 +317,82 @@ test('Progressive Disclosure unlocks HUD/hotbar 1 step at a time (0->0->4->6->9)
   assert.equal(state.getUnlockStage(), 2);
   assert.equal(state.getVisibleHotbar().length, 0);
 
-  // Clear Ep.2 -> Stage 3 (Ep.3): 4 focused building slots
+  // Clear Ep.2 -> Stage 3 (Ep.3): starts holding 📜 House Blueprint in slot 1!
   state.recordCraft();
   assert.equal(state.getUnlockStage(), 3);
+  assert.deepEqual(state.getVisibleHotbar(), ['house_blueprint', 'cream_plush', 'pink_plush', 'roof_block', 'lantern']);
+  assert.equal(state.getSelectedItemId(), 'house_blueprint');
+
+  // Placement validation: sunny default plot passes, uneven cliff / workbench spot fails!
+  assert.equal(canPlaceHouseBlueprint(world, DEFAULT_BLUEPRINT_ORIGIN, landmarks, resources).ok, true);
+  assert.equal(canPlaceHouseBlueprint(world, { x: 4, y: 1, z: -1 }, landmarks, resources).ok, false, 'Workbench area blocked');
+  assert.equal(canPlaceHouseBlueprint(world, { x: 14, y: 1, z: -2 }, landmarks, resources).ok, false, 'Open sky gap blocked');
+
+  // Lay down the House Blueprint -> hotbar switches smoothly to 4 focused build slots & equips cream_plush!
+  assert.equal(state.placeHouseBlueprint(DEFAULT_BLUEPRINT_ORIGIN), true);
   assert.deepEqual(state.getVisibleHotbar(), ['cream_plush', 'pink_plush', 'roof_block', 'lantern']);
+  assert.equal(state.getSelectedItemId(), 'cream_plush');
 
-  // Place 4 blocks on Ep.3 -> auto-selects lantern for the 5th step!
-  for (let i = 0; i < 4; i++) state.recordBlockPlaced('cream_plush');
-  assert.equal(state.stats.ep3Blocks, 4);
-  assert.equal(state.stats.ep3Lamps, 0);
-  assert.equal(state.getSelectedItemId(), 'lantern', 'After 4 house blocks, lantern is auto-selected');
+  // Stray blocks outside the blueprint must NEVER advance Ep.3!
+  building.placeAtCell(4, 1, 2, 'cream_plush');
+  let ev = evaluateHouseBlueprint(world, state.houseBlueprintOrigin);
+  state.syncHouseBlueprint(ev);
+  assert.equal(ev.doneCount, 0, 'Stray block outside blueprint counts 0');
+  assert.equal(state.quests.q3_house.done, false);
 
-  // Place lantern + visit Flower Meadow -> Stage 4 (Ep.5): 6 slots incl. seed & watering_can, auto-selects seed
-  state.recordBlockPlaced('lantern');
+  // Layer 1 (7 cream_plush walls) -> auto-switches to pink_plush!
+  for (const off of HOUSE_BLUEPRINT_LAYERS[0].offsets) {
+    building.placeAtCell(DEFAULT_BLUEPRINT_ORIGIN.x + off.dx, DEFAULT_BLUEPRINT_ORIGIN.y + off.dy, DEFAULT_BLUEPRINT_ORIGIN.z + off.dz, 'cream_plush');
+  }
+  ev = evaluateHouseBlueprint(world, state.houseBlueprintOrigin);
+  const resL1 = state.syncHouseBlueprint(ev);
+  assert.equal(ev.doneCount, 7);
+  assert.equal(resL1.layerCompleted, 1);
+  assert.equal(state.getSelectedItemId(), 'pink_plush', 'Layer 1 done -> auto-selects pink_plush!');
+  assert.equal(state.quests.q3_house.done, false, '7 blocks is NOT a finished house!');
+
+  // Layer 2 (7 pink_plush upper walls) -> auto-switches to roof_block!
+  for (const off of HOUSE_BLUEPRINT_LAYERS[1].offsets) {
+    building.placeAtCell(DEFAULT_BLUEPRINT_ORIGIN.x + off.dx, DEFAULT_BLUEPRINT_ORIGIN.y + off.dy, DEFAULT_BLUEPRINT_ORIGIN.z + off.dz, 'pink_plush');
+  }
+  ev = evaluateHouseBlueprint(world, state.houseBlueprintOrigin);
+  const resL2 = state.syncHouseBlueprint(ev);
+  assert.equal(ev.doneCount, 14);
+  assert.equal(resL2.layerCompleted, 2);
+  assert.equal(state.getSelectedItemId(), 'roof_block', 'Layer 2 done -> auto-selects roof_block!');
+
+  // Layer 3 (9 roof_block roof) -> auto-switches to lantern!
+  for (const off of HOUSE_BLUEPRINT_LAYERS[2].offsets) {
+    building.placeAtCell(DEFAULT_BLUEPRINT_ORIGIN.x + off.dx, DEFAULT_BLUEPRINT_ORIGIN.y + off.dy, DEFAULT_BLUEPRINT_ORIGIN.z + off.dz, 'roof_block');
+  }
+  ev = evaluateHouseBlueprint(world, state.houseBlueprintOrigin);
+  const resL3 = state.syncHouseBlueprint(ev);
+  assert.equal(ev.doneCount, 23);
+  assert.equal(resL3.layerCompleted, 3);
+  assert.equal(state.getSelectedItemId(), 'lantern', 'Layer 3 done -> auto-selects lantern!');
+  assert.equal(state.quests.q3_house.done, false, 'Still needs final interior lantern!');
+
+  // Removing 1 wall block accurately drops progress from 23 -> 22!
+  building.removeAt(DEFAULT_BLUEPRINT_ORIGIN.x, DEFAULT_BLUEPRINT_ORIGIN.y, DEFAULT_BLUEPRINT_ORIGIN.z);
+  ev = evaluateHouseBlueprint(world, state.houseBlueprintOrigin);
+  state.syncHouseBlueprint(ev);
+  assert.equal(ev.doneCount, 22);
+  // Put it back cleanly
+  building.placeAtCell(DEFAULT_BLUEPRINT_ORIGIN.x, DEFAULT_BLUEPRINT_ORIGIN.y, DEFAULT_BLUEPRINT_ORIGIN.z, 'cream_plush');
+
+  // Layer 4 (1 interior lantern) -> completes Ep.3, leaves open 2-tall walkable doorway & keeps all 24 voxels!
+  const lOff = HOUSE_BLUEPRINT_LAYERS[3].offsets[0];
+  building.placeAtCell(DEFAULT_BLUEPRINT_ORIGIN.x + lOff.dx, DEFAULT_BLUEPRINT_ORIGIN.y + lOff.dy, DEFAULT_BLUEPRINT_ORIGIN.z + lOff.dz, 'lantern');
+  ev = evaluateHouseBlueprint(world, state.houseBlueprintOrigin);
+  const resDone = state.syncHouseBlueprint(ev);
+  assert.equal(ev.doneCount, HOUSE_BLUEPRINT_TOTAL);
+  assert.equal(resDone.completed, true);
+  assert.equal(state.quests.q3_house.done, true);
+  // Walkable 2-block-tall front doorway MUST stay open!
+  assert.equal(world.has(DEFAULT_BLUEPRINT_ORIGIN.x + 1, DEFAULT_BLUEPRINT_ORIGIN.y, DEFAULT_BLUEPRINT_ORIGIN.z + 2), false);
+  assert.equal(world.has(DEFAULT_BLUEPRINT_ORIGIN.x + 1, DEFAULT_BLUEPRINT_ORIGIN.y + 1, DEFAULT_BLUEPRINT_ORIGIN.z + 2), false);
+
+  // Visit Flower Meadow -> Stage 4 (Ep.5): 6 slots incl. seed & watering_can, auto-selects seed
   state.recordIslandVisited('meadow');
   assert.equal(state.getUnlockStage(), 4);
   assert.equal(state.getVisibleHotbar().length, 6);
@@ -333,7 +419,7 @@ test('Progressive Disclosure unlocks HUD/hotbar 1 step at a time (0->0->4->6->9)
   assert.equal(soilRes.removed, null, 'Farm soil is protected from hold-remove');
 });
 
-test('Rainbow Sky Bridges build step-by-step via buildBridgeSteps/placeBridgeStep & Ep.3 lantern safety net prevents soft-lock', () => {
+test('Rainbow Sky Bridges build step-by-step via buildBridgeSteps/placeBridgeStep & Ep.3 safety net prevents soft-lock', () => {
   const world = new VoxelWorld();
   generateSkyWorld(world);
   const bridge = SKY_BRIDGES.find((b) => b.id === 'bridge_meadow');
@@ -344,31 +430,18 @@ test('Rainbow Sky Bridges build step-by-step via buildBridgeSteps/placeBridgeSte
   assert.equal(world.has(14, 0, -2), true, 'Gap filled cleanly after wave build');
   assert.equal(world.exportDeltas().length, 0, 'Wave-built bridge stays in baseBlocks (0 player deltas)');
 
-  // Ep.3 lantern safety net: if player runs out of lanterns on Ep.3, ensureEp3LanternSafety gifts 1 & selects it!
+  // Ep.3 safety net: if player somehow lacks lantern after laying blueprint, ensureEp3LanternSafety gifts 1!
   const state = new GameState();
   state.addFriendship('mokku', 1);
   state.recordCraft();
   assert.equal(state.getActiveQuest().id, 'q3_house');
+  state.placeHouseBlueprint(DEFAULT_BLUEPRINT_ORIGIN);
   delete state.inventory.lantern;
   assert.equal(state.getCount('lantern'), 0);
   const gifted = state.ensureEp3LanternSafety();
   assert.equal(gifted, true, 'Safety net gifts a lantern when stock is 0 on Ep.3');
   assert.equal(state.getCount('lantern'), 1);
   assert.equal(state.getSelectedItemId(), 'lantern');
-
-  // House Plot spatial bounds: stray blocks outside (x: -6..1, z: -7..0) must NOT advance Ep.3!
-  const stray = state.recordBlockPlaced('cream_plush', 8, 1, 5);
-  assert.equal(stray.outsidePlot, true);
-  assert.equal(state.stats.ep3Blocks, 0, 'Stray block outside plot does not count');
-  for (let i = 0; i < 4; i++) {
-    const inside = state.recordBlockPlaced('cream_plush', -3 + i, 1, -4);
-    assert.equal(inside.outsidePlot, false);
-  }
-  assert.equal(state.stats.ep3Blocks, 4);
-  assert.equal(state.quests.q3_house.done, false, 'Still needs final lantern inside plot');
-  const fin = state.recordBlockPlaced('lantern', -2, 1, -2);
-  assert.equal(fin.completed, true);
-  assert.equal(state.quests.q3_house.done, true);
 });
 
 test('SoundEngine resolves cute fai-music BGM tracks by time of day & manual selection', () => {
