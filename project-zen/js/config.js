@@ -1,20 +1,22 @@
 // js/config.js — every number of docs/DESIGN.md in one place (tune on the headset), plus the URL switches.
 // Pure data: no three.js, so the node tests can import it.
 
-// docs/LOOK.md: three hues and neutrals. Saturation belongs to 朱 (danger) and 金 (it worked) only.
+// docs/LOOK.md §7: a bright, high-key room; the dark things are what matter. Saturation belongs to 朱 and 金 only.
 export const COLORS = {
-  ai: 0x070b16,        // 藍 the air, shadows, fog
-  aiLight: 0x7f9fe0,   // 藍 moonlight (time stopped)
-  dawn: 0xffd4a8,      // 曙 the dawn light (a warm white, never orange: it must not compete with gold)
-  shoji: 0xffe3c2,     // the glowing paper
-  floor: 0x14161b,     // 濡羽 floor boards
-  wood: 0x2a2019,      // dark wood
-  washi: 0xe8dccb,     // the player's hands (a warm, low-saturation white)
-  koku: 0x1a1817,      // 黒楽 the vessels (dark, but a real glaze: its sheen shows the light)
+  paper: 0xfbf8f1,     // the room: washi white
+  shade: 0x8ea0c4,     // shadows and occlusion are a pale indigo, never grey
+  ai: 0x1c2a4c,        // 藍 the player's hands, ink
+  aiLight: 0xcfe0ff,   // the light when time stops
+  dawn: 0xfff4e4,      // the light when time runs (a warm white)
+  shoji: 0xffffff,
+  floor: 0xe9e4d9,
+  wood: 0xe4e1da,      // pale wood of the room
+  washi: 0xe8dccb,
+  koku: 0x0a0a0c,      // 黒楽 the vessels
   gold: 0xffb627,      // 金 glow
   goldMetal: 0xe6a73a, // 金 metal
-  shu: 0xff3a1c,       // 朱 danger only
-  geppaku: 0x9fb4c8,   // 月白
+  shu: 0xff2a12,       // 朱 danger only
+  geppaku: 0x9fb4c8,
 };
 
 export const TIME = {
@@ -80,7 +82,7 @@ export const PLAYER = {
   postureRegenDelay: 2.0, postureRegen: 15,
   brokenTime: 2.0, brokenBack: 50,
   blockCost: { fist: 12, palm: 8, open: 8, none: 10, bokken: 4, zabuton: 2, kettle: 6, teacup: 10, pebble: 10 },
-  blockDist: 0.10, blockMaxV: 0.8,
+  blockDist: 0.14, blockMaxV: 0.8,
   parryV: [0.8, 3.5], parryAngle: 45,
   grazeDist: 0.25, grazeCap: 0.5, grazeCapTime: 0.3,
   handR: 0.06,
@@ -151,7 +153,7 @@ export const ITEMS = {
   kettle:  { mass: 2.5, r: 0.11 },
   zabuton: { mass: 0.6, r: 0.25 },
   pebble:  { mass: 0.15, r: 0.03, speed: 9 },
-  grabDist: 0.11, grabOn: 0.60, grabOff: 0.35,
+  grabDist: 0.16, grabOn: 0.60, grabOff: 0.35,
   throwBoostHand: 1.15, throwWindowHand: 0.10, throwWindowCtl: 0.07,
   aimAssist: 12, aimMax: 6,
   catchScale: 2.5, catchWindow: 0.15,
@@ -172,7 +174,7 @@ export const HANDPOSE = {
 
 export const CONTROLLER = { grip: 0.6, gripOff: 0.3, trigger: 0.5, tipFwd: 0.05 };
 
-export const MENU = { hitV: 0.8 };
+export const MENU = { hitV: 0.5 };
 
 // The 5 stages (DESIGN §8). enemies: kind, armed, z (start distance). maxAt: max enemies in the fight at once.
 export const STAGES = [

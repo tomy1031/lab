@@ -80,36 +80,29 @@ const run = await page.evaluate(() => {
     const mv = e.move;
     const threat = (e.state === 'windup' || e.state === 'strike') && mv && !mv.done;
     if (threat && tut === 1) {
+      d.releaseGuard();
       if (mv.t > mv.windup * 0.3 || e.state === 'strike') d.keys.add('KeyA');
     } else if (threat) {
-      // guard: the left hand on the line, steady
-      d.guard = true;
-      const gz = h.z + g.head.fwd.z * 0.36;
-      d.guardY = lineY(mv, gz) - (h.y + g.head.fwd.y * 0.36 - 0.04);
-      if (tut === 3) {
-        // parry: start aside, flick across as the tip comes near
-        const near = e.state === 'strike' && mv.tip.distanceTo(g.hands[0].pos) < 0.35;
-        if (near || flick > 0) { flick++; d.guardX = -0.12 + 0.03 * flick; } else d.guardX = -0.12;
-      } else d.guardX = 0;
+      // guard: press early = block (the hand finds the line); press in the parry window = parry
+      if (tut === 3) { if (!d.guard && e.inParryWindow()) d.pressGuard(); }
+      else if (!d.guard) d.pressGuard();
     } else {
-      d.guard = false; flick = 0;
-      if (e.state === 'recover' && tut >= 4) {
-        d.keys.add('KeyW');
-        if (punchCD <= 0 && d.lean.length() > 0.25) { d.punch(); punchCD = 28; }
-      }
+      d.releaseGuard();
+      if (e.state === 'recover' && tut >= 4 && punchCD <= 0) { d.punch(); punchCD = 28; }
     }
     punchCD--;
     app.test.run(1);
   }
-  d.keys.clear(); d.guard = false;
-  return { frames, steps: [...steps], state: app.state, result: app.result, log: app.log.map((l) => l.type) };
+  d.keys.clear(); d.releaseGuard();
+  return { frames, steps: [...steps], state: app.state, result: app.result, log: app.log.map((l) => l.type), tail: app.log.slice(-14).map((l) => l.type) };
 });
 const has = (t) => run.log.includes(t);
+if (run.state !== 'result') console.log('last events:', run.tail.join(' '));
 check(run.steps.includes(5), `the guide went through all its steps (${run.steps.join(' → ')})`);
 check(has('dodge') || has('graze'), 'leaned away from the vermilion line: dodged');
-check(has('block'), 'held the open hand on the line: blocked');
-check(has('parry'), 'flicked the guard across in time: parried');
-check(run.log.filter((t) => t === 'hit').length >= 3, `leaned in and punched the openings: ${run.log.filter((t) => t === 'hit').length} hits`);
+check(has('block'), 'held the guard: the hand found the line and blocked');
+check(has('parry'), 'pressed the guard just before the blow: parried');
+check(run.log.filter((t) => t === 'hit').length >= 3, `punched the openings (the fist finds the enemy): ${run.log.filter((t) => t === 'hit').length} hits`);
 check(run.state === 'result' && run.result?.won && ['守', '破', '離'].includes(run.result.grade), `stage 一 cleared in ${(run.frames / 72).toFixed(0)} s: grade 「${run.result?.grade}」 (hurt ${run.result?.hurt}, parries ${run.result?.parry}, game time ${run.result?.game?.toFixed(1)} s)`);
 await page.evaluate(() => window.__app.test.step(40));
 await shot('result.png');

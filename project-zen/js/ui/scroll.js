@@ -16,7 +16,7 @@ export class Scroll {
     const W = 0.7, H = 1.4;
     this.paper = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: this.tex, color: 0xf2ead8 }));
     this.group.add(this.paper);
-    const mount = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.12, H + 0.16), lit(0x1a1512, { roughness: 0.8 })); mount.position.z = -0.005; this.group.add(mount);
+    const mount = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.12, H + 0.16), lit(0x2a3042, { roughness: 0.9 })); mount.position.z = -0.005; this.group.add(mount);
     for (const y of [H / 2 + 0.09, -H / 2 - 0.09]) {
       const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, W + 0.22, 10), lit(0x0d0b0a, { roughness: 0.3 })); rod.rotation.z = Math.PI / 2; rod.position.y = y; this.group.add(rod);
     }
@@ -115,7 +115,7 @@ export class Plaques {
       for (const h of hands) {
         if (!h.tracked || h.speed < MENU.hitV) continue;
         p.mesh.worldToLocal(local.copy(h.pos));
-        if (Math.abs(local.x) < 0.12 && Math.abs(local.y) < 0.2 && Math.abs(local.z) < 0.09) { this.cool = 0.5; p.hit = 1; return { id: p.id, hand: h }; }
+        if (Math.abs(local.x) < 0.14 && Math.abs(local.y) < 0.21 && Math.abs(local.z) < 0.12) { this.cool = 0.5; p.hit = 1; return { id: p.id, hand: h }; }
       }
     }
     return null;

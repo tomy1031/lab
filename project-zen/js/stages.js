@@ -35,10 +35,17 @@ export class Flow {
     this.result = null;
   }
 
+  // the scroll hangs at the player's own eye height (tall, short or seated)
+  anchor() {
+    const g = this.game;
+    g.scroll.home.y = Math.max(0.95, Math.min(1.7, g.head.pos.y - 0.05));
+  }
+
   // ---------- the menu ----------
   menu() {
     const g = this.game;
     this.clearFight();
+    this.anchor();
     this.state = 'menu';
     const best = this.store.best || {};
     g.scroll.place('home');
@@ -50,7 +57,7 @@ export class Flow {
 
   settingsMenu() {
     const g = this.game, s = g.settings;
-    this.state = 'settings';
+    this.state = 'settings'; this.anchor();
     g.scroll.show({ title: '設定', lines: [`座って遊ぶ: ${s.seated ? '入' : '切'}`, `振動の強さ: ${['弱', '中', '強'][s.haptic]}`, `音量: ${Math.round(s.volume * 100)}`, `時の粒: ${s.grains ? '入' : '切'}`, '', '座ると、物の置き場所が', '0.4 m 下がります'], foot: '木札を叩くと切り替わる' });
     g.plaques.set([
       { id: 'set-seated', label: '座り', on: s.seated }, { id: 'set-haptic', label: '振動' }, { id: 'set-volume', label: '音量' },
@@ -73,6 +80,7 @@ export class Flow {
       case 'set-volume': s.volume = s.volume >= 1 ? 0.25 : Math.round((s.volume + 0.25) * 100) / 100; break;
       case 'set-grains': s.grains = !s.grains; break;
       case 'resume': return this.resume();
+      case 'recenter': g.needRecenter = 'force'; return;
       case 'retry': return this.start(this.stageNo);
       case 'next': return this.start(Math.min(5, this.stageNo + 1));
     }
@@ -96,7 +104,7 @@ export class Flow {
     this.tut = 0; this.tutStill = 0; this.endT = 0; this.result = null;
     this.realStart = g.clock;
     if (skipBow) return this.beginFight();
-    this.state = 'bow'; this.bowT = 0;
+    this.state = 'bow'; this.bowT = 0; this.bowAll = 0; this.anchor();
     g.time.beginCalibration();
     g.scroll.place('home');
     g.scroll.show({ title: `${KANJI[n - 1]} ${base.name}`, sub: base.sub.replace(/^.+? — /, ''), big: '礼', lines: ['構えて、止まる。', `${TIME.calib} 秒、静かに。`, '', rescue ? '（構えを長めにしています）' : ''], foot: '止まっている間に、あなたの揺れを測る' });
@@ -142,8 +150,10 @@ export class Flow {
   update(dt, gdt) {
     const g = this.game;
     if (this.state === 'bow') {
-      if (g.time.m === 0) this.bowT += dt; else this.bowT = 0;
-      if (this.bowT >= TIME.calib) this.beginFight();
+      // quiet enough counts (a trembling hand should not restart the bow); never wait more than 6 s
+      this.bowAll += dt;
+      if (g.time.m < 0.12) this.bowT += dt; else this.bowT = Math.max(0, this.bowT - dt * 2);
+      if (this.bowT >= TIME.calib || this.bowAll >= 6) this.beginFight();
       return;
     }
     if (this.state !== 'fight') return;
@@ -189,7 +199,7 @@ export class Flow {
     } else this.store.losses[n] = (this.store.losses[n] || 0) + 1;
     saveStore(this.store);
     g.fight.log('result', { won, grade });
-    this.state = 'result';
+    this.state = 'result'; this.anchor();
     g.scroll.place('home');
     const fmt = (s) => `${s.toFixed(1)} 秒`;
     g.scroll.show({
@@ -209,9 +219,10 @@ export class Flow {
     const g = this.game;
     this.pausedFrom = this.state; this.state = 'paused';
     this.prevScroll = { spec: g.scroll.spec, where: g.scroll.where };
+    this.anchor();
     g.scroll.place('home');
     g.scroll.show({ title: '一時停止', big: '間', lines: ['時は止まっています。'] });
-    g.plaques.set([{ id: 'resume', label: '続ける' }, { id: 'retry', label: 'やり直す' }, { id: 'menu', label: 'やめる' }], g.scroll.home);
+    g.plaques.set([{ id: 'resume', label: '続ける' }, { id: 'retry', label: 'やり直す' }, ...(g.mode === 'xr' ? [{ id: 'recenter', label: '正面合せ' }] : []), { id: 'menu', label: 'やめる' }], g.scroll.home);
   }
   resume() {
     const g = this.game;

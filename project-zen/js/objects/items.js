@@ -10,24 +10,24 @@ const V = () => new THREE.Vector3();
 const rng = makeRng(3);
 
 // a lathe from a profile [[radius, y], ...] (y up), smooth normals
-const turn = (pts, segs = 40) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs); g.computeVertexNormals(); return g; };
+const turn = (pts, segs = 9) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs); g.computeVertexNormals(); return g; };
 
 // shared materials (docs/LOOK.md §3.4): low saturation everywhere; colour is for 朱 and 金
 const M = {};
 const mat = (k) => (M[k] ||= ({
-  oak: () => lit(0xa07b52, { roughness: 0.45, env: 1.1 }),
-  oakEnd: () => lit(0x5c4329, { roughness: 0.6 }),
-  ito: () => lit(0x2a3042, { roughness: 0.9 }),             // the hilt wrap: indigo-black cord
-  tsuba: () => lit(0x231f1c, { roughness: 0.28, metalness: 0.3, env: 1.4 }),
-  glaze: () => lit(0x7f988b, { roughness: 0.14, env: 1.5 }),  // a celadon-grey glaze, wet-looking
-  glazeIn: () => lit(0xa9b6aa, { roughness: 0.18, env: 1.2, side: THREE.BackSide }),
-  clay: () => lit(0x8c7258, { roughness: 0.95 }),            // the unglazed foot
-  iron: () => lit(0x45464a, { roughness: 0.62, metalness: 0.6, env: 1.3 }),
-  ironDark: () => lit(0x2d2e31, { roughness: 0.45, metalness: 0.7, env: 1.3 }),
-  cloth: () => lit(0x34406b, { roughness: 0.95, env: 0.6 }),   // indigo cotton
-  seam: () => lit(0x4a5784, { roughness: 0.95, env: 0.5 }),
-  tassel: () => lit(0xc9bda6, { roughness: 1.0 }),
-  stone: () => lit(0x7d786f, { roughness: 0.9 }),
+  oak: () => lit(0xa07b52, { facet: true, roughness: 0.45, env: 1.1 }),
+  oakEnd: () => lit(0x5c4329, { facet: true, roughness: 0.6 }),
+  ito: () => lit(0x2a3042, { facet: true, roughness: 0.9 }),             // the hilt wrap: indigo-black cord
+  tsuba: () => lit(0x231f1c, { facet: true, roughness: 0.28, metalness: 0.3, env: 1.4 }),
+  glaze: () => lit(0x7f988b, { facet: true, roughness: 0.14, env: 1.5 }),  // a celadon-grey glaze, wet-looking
+  glazeIn: () => lit(0xa9b6aa, { facet: true, roughness: 0.18, env: 1.2, side: THREE.BackSide }),
+  clay: () => lit(0x8c7258, { facet: true, roughness: 0.95 }),            // the unglazed foot
+  iron: () => lit(0x45464a, { facet: true, roughness: 0.62, metalness: 0.6, env: 1.3 }),
+  ironDark: () => lit(0x2d2e31, { facet: true, roughness: 0.45, metalness: 0.7, env: 1.3 }),
+  cloth: () => lit(0x34406b, { facet: true, roughness: 0.95, env: 0.6 }),   // indigo cotton
+  seam: () => lit(0x4a5784, { facet: true, roughness: 0.95, env: 0.5 }),
+  tassel: () => lit(0xc9bda6, { facet: true, roughness: 1.0 }),
+  stone: () => lit(0x7d786f, { facet: true, roughness: 0.9 }),
 })[k]());
 
 function makeMesh(type) {
@@ -38,7 +38,7 @@ function makeMesh(type) {
       // along −Z from the grip (local origin = the main grip point): a gently curved oak blade with an oval
       // section and a rounded tip, a lacquered guard, and a cord-wrapped hilt
       const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, -0.06), new THREE.Vector3(0, 0.022, -0.45), new THREE.Vector3(0, 0.012, -0.81));
-      const blade = new THREE.TubeGeometry(curve, 48, 0.0155, 12, false);
+      const blade = new THREE.TubeGeometry(curve, 10, 0.0155, 5, false);
       // flatten the section into an oval (a wooden blade is taller than it is wide)
       const bp = blade.attributes.position;
       for (let i = 0; i < bp.count; i++) {
@@ -50,12 +50,12 @@ function makeMesh(type) {
       }
       blade.computeVertexNormals();
       add(blade, mat('oak'));
-      const tip = add(new THREE.SphereGeometry(0.0155, 12, 10), mat('oak')); tip.scale.set(0.45, 0.85, 0.9); tip.position.set(0, 0.012, -0.81);
-      const tsuba = add(turn([[0.0005, -0.004], [0.036, -0.004], [0.038, 0], [0.036, 0.004], [0.0005, 0.004]], 36), mat('tsuba')); tsuba.rotation.x = Math.PI / 2; tsuba.position.z = -0.055; tsuba.scale.set(1, 1, 0.8);
-      const tsuka = add(turn([[0.0005, -0.12], [0.017, -0.118], [0.0185, -0.06], [0.018, 0.0], [0.0175, 0.1], [0.016, 0.118], [0.0005, 0.12]], 20), mat('ito')); tsuka.rotation.x = Math.PI / 2; tsuka.position.z = 0.07;
+      const tip = add(new THREE.IcosahedronGeometry(0.0155, 0), mat('oak')); tip.scale.set(0.45, 0.85, 0.9); tip.position.set(0, 0.012, -0.81);
+      const tsuba = add(turn([[0.0005, -0.004], [0.036, -0.004], [0.038, 0], [0.036, 0.004], [0.0005, 0.004]], 8), mat('tsuba')); tsuba.rotation.x = Math.PI / 2; tsuba.position.z = -0.055; tsuba.scale.set(1, 1, 0.8);
+      const tsuka = add(turn([[0.0005, -0.12], [0.017, -0.118], [0.0185, -0.06], [0.018, 0.0], [0.0175, 0.1], [0.016, 0.118], [0.0005, 0.12]], 7), mat('ito')); tsuka.rotation.x = Math.PI / 2; tsuka.position.z = 0.07;
       // the diamond pattern of the wrap: thin raised rings
-      for (let i = 0; i < 9; i++) { const r = add(new THREE.TorusGeometry(0.0182, 0.0018, 6, 20), mat('seam')); r.position.z = -0.03 + i * 0.024; }
-      const kashira = add(new THREE.SphereGeometry(0.0175, 16, 10), mat('tsuba')); kashira.scale.set(1, 1, 0.5); kashira.position.z = 0.19;
+      for (let i = 0; i < 9; i++) { const r = add(new THREE.TorusGeometry(0.0182, 0.0018, 3, 7), mat('seam')); r.position.z = -0.03 + i * 0.024; }
+      const kashira = add(new THREE.IcosahedronGeometry(0.0175, 0), mat('tsuba')); kashira.scale.set(1, 1, 0.5); kashira.position.z = 0.19;
       break;
     }
     case 'teacup': {
@@ -64,7 +64,7 @@ function makeMesh(type) {
       add(outer, mat('glaze'));
       const inner = turn([[0.0285, 0.044], [0.0275, 0.03], [0.025, 0.0], [0.023, -0.03], [0.0005, -0.034]]);
       add(inner, mat('glazeIn'));
-      const lip = add(new THREE.TorusGeometry(0.0302, 0.0019, 8, 40), mat('glaze')); lip.rotation.x = Math.PI / 2; lip.position.y = 0.044;
+      const lip = add(new THREE.TorusGeometry(0.0302, 0.0019, 4, 9), mat('glaze')); lip.rotation.x = Math.PI / 2; lip.position.y = 0.044;
       const foot = add(turn([[0.0005, -0.045], [0.021, -0.045], [0.0225, -0.04], [0.0235, -0.036], [0.0005, -0.036]]), mat('clay')); foot.position.y = -0.0005;
       break;
     }
@@ -72,19 +72,19 @@ function makeMesh(type) {
       // 鉄瓶: a round iron body, a shoulder ridge, a lid with a knob, a curved spout and an arched handle on lugs
       const body = turn([[0.0005, -0.08], [0.05, -0.08], [0.085, -0.06], [0.105, -0.025], [0.108, 0.0], [0.1, 0.03], [0.08, 0.055], [0.05, 0.066], [0.045, 0.07]]);
       add(body, mat('iron'));
-      const ridge = add(new THREE.TorusGeometry(0.104, 0.004, 8, 48), mat('ironDark')); ridge.rotation.x = Math.PI / 2; ridge.position.y = 0.012;
+      const ridge = add(new THREE.TorusGeometry(0.104, 0.004, 4, 9), mat('ironDark')); ridge.rotation.x = Math.PI / 2; ridge.position.y = 0.012;
       const lid = add(turn([[0.0005, 0.085], [0.02, 0.083], [0.04, 0.075], [0.047, 0.068], [0.047, 0.064], [0.0005, 0.064]]), mat('ironDark'));
-      const knob = add(new THREE.SphereGeometry(0.011, 16, 10), mat('ironDark')); knob.position.y = 0.092; knob.scale.set(1, 0.8, 1);
+      const knob = add(new THREE.IcosahedronGeometry(0.011, 0), mat('ironDark')); knob.position.y = 0.092; knob.scale.set(1, 0.8, 1);
       const sc = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, -0.01, 0.095), new THREE.Vector3(0, 0.0, 0.15), new THREE.Vector3(0, 0.05, 0.17));
-      add(new THREE.TubeGeometry(sc, 16, 0.011, 10, false), mat('iron'));
+      add(new THREE.TubeGeometry(sc, 5, 0.011, 5, false), mat('iron'));
       for (const x of [-1, 1]) { const lug = add(new THREE.TorusGeometry(0.008, 0.003, 6, 12), mat('ironDark')); lug.position.set(x * 0.052, 0.07, 0); lug.rotation.y = Math.PI / 2; }
       const arc = new THREE.CubicBezierCurve3(new THREE.Vector3(-0.052, 0.07, 0), new THREE.Vector3(-0.06, 0.15, 0), new THREE.Vector3(0.06, 0.15, 0), new THREE.Vector3(0.052, 0.07, 0));
-      add(new THREE.TubeGeometry(arc, 32, 0.0045, 8, false), mat('ironDark'));
+      add(new THREE.TubeGeometry(arc, 10, 0.0045, 4, false), mat('ironDark'));
       break;
     }
     case 'zabuton': {
       // 座布団: a soft square cushion that bulges in the middle, a centre tuft, corner tassels
-      const geo = new THREE.BoxGeometry(0.5, 0.08, 0.5, 16, 2, 16);
+      const geo = new THREE.BoxGeometry(0.5, 0.08, 0.5, 4, 2, 4);
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i) / 0.25, z = pos.getZ(i) / 0.25, y = pos.getY(i);
@@ -95,14 +95,14 @@ function makeMesh(type) {
       }
       geo.computeVertexNormals();
       add(geo, mat('cloth'));
-      const tuft = add(new THREE.SphereGeometry(0.012, 10, 8), mat('seam')); tuft.position.y = 0.036; tuft.scale.set(1, 0.6, 1);
+      const tuft = add(new THREE.IcosahedronGeometry(0.012, 0), mat('seam')); tuft.position.y = 0.036; tuft.scale.set(1, 0.6, 1);
       for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         const t = add(new THREE.ConeGeometry(0.008, 0.035, 8), mat('tassel')); t.position.set(x * 0.235, -0.005, z * 0.235); t.rotation.set(z * 0.9, 0, -x * 0.9);
       }
       break;
     }
     case 'pebble': {
-      const geo = new THREE.IcosahedronGeometry(0.03, 2);
+      const geo = new THREE.IcosahedronGeometry(0.03, 0);
       const p = geo.attributes.position;
       const k = [0.85 + rng() * 0.3, 0.7 + rng() * 0.2, 0.9 + rng() * 0.3];
       for (let i = 0; i < p.count; i++) { const v = V().fromBufferAttribute(p, i); const n = 0.93 + 0.07 * Math.sin(v.x * 140 + v.y * 90) * Math.cos(v.z * 120); p.setXYZ(i, v.x * k[0] * n, v.y * k[1] * n, v.z * k[2] * n); }

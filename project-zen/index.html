@@ -52,8 +52,20 @@
   .stages b { font-family: var(--mincho); color: var(--washi); margin-right: .5em; }
   .stages span { color: var(--muted); }
   .shu { color: var(--shu); } .kin { color: var(--gold); }
-  #help { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 6px 12px; font-size: 12.5px; color: #d8cfba; background: linear-gradient(transparent, rgba(5,7,12,.85)); text-align: center; pointer-events: none; }
-  #reticle { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(243,230,200,.7); z-index: 4; pointer-events: none; }
+  #help { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 6px 12px; font-size: 12.5px; color: #1c2a4c; background: linear-gradient(transparent, rgba(255,255,255,.85)); text-align: center; pointer-events: none; }
+  #reticle { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(28,42,76,.75); z-index: 4; pointer-events: none; }
+  #help kbd { border-color: rgba(28,42,76,.35); background: rgba(28,42,76,.06); }
+  #hud { position: fixed; left: 14px; top: 12px; z-index: 6; color: #1c2a4c; font-family: var(--mincho); font-size: 15px; background: rgba(255,255,255,.72); border: 1px solid rgba(28,42,76,.18); border-radius: 4px; padding: 8px 12px; pointer-events: none; min-width: 190px; }
+  #hud .row { display: flex; align-items: center; gap: 8px; line-height: 1.7; }
+  #hud .lab { width: 2.4em; font-weight: 700; font-size: 13px; color: #55668e; }
+  #hud-ki { letter-spacing: .18em; color: #1c2a4c; }
+  #hud .bar { flex: 1; height: 6px; background: rgba(28,42,76,.15); border-radius: 3px; overflow: hidden; }
+  #hud .bar i { display: block; height: 100%; width: 100%; background: #1c2a4c; transition: width .15s; }
+  #hud .bar i.low { background: var(--shu); }
+  #hud small { font-family: var(--sans); font-size: 11px; color: #55668e; margin-left: auto; }
+  #hud-tip { position: fixed; left: 50%; top: 76%; transform: translateX(-50%); z-index: 6; font-family: var(--mincho); font-size: 17px; color: #1c2a4c; background: rgba(255,255,255,.7); padding: 3px 14px; border-radius: 3px; pointer-events: none; white-space: nowrap; }
+  #hud-tip:empty { display: none; }
+  #hud-tip.now { color: #fff; background: var(--shu); font-weight: 700; }
   footer { margin-top: 28px; font-size: 12px; color: var(--muted); line-height: 1.7; }
   footer a { color: var(--gold); }
 </style>
@@ -62,8 +74,14 @@
 <div id="stage"></div>
 <div id="loading">暁の間</div>
 <div id="help" class="hidden"><div id="reticle"></div>
-  マウス 視線 ・ <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上体 ・ <kbd>C</kbd> しゃがむ ・ 左クリック 突き ・ <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 拳／掌底／手刀 ・ 右ボタン＋横に振る 受け・いなし ・ <kbd>E</kbd> つかむ／投げる ・ <kbd>F</kbd> 受け止め ・ <kbd>Space</kbd> 息を吐く ・ <kbd>Esc</kbd> 一時停止
+  マウス 視線 ・ <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上体 ・ <kbd>C</kbd> しゃがむ ・ 左クリック 突き ・ <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 拳／掌底／手刀 ・ 右ボタン（<kbd>Q</kbd>） 受け／打ちの直前に押すと いなし ・ <kbd>E</kbd> つかむ／投げる ・ <kbd>F</kbd> 受け止め ・ <kbd>Space</kbd> 息を吐く ・ <kbd>Esc</kbd> 一時停止
 </div>
+<div id="hud" class="hidden">
+  <div class="row"><span class="lab">気</span><span id="hud-ki">●●●●●</span></div>
+  <div class="row"><span class="lab">体勢</span><span class="bar"><i id="hud-posture"></i></span></div>
+  <div class="row"><span class="lab">手</span><span id="hud-shape">拳</span><small>1 拳・2 掌底・3 手刀</small></div>
+</div>
+<div id="hud-tip"></div>
 <main id="start">
   <div class="brand"><div class="zen" aria-hidden="true">禅</div><h1>Project ZEN<small>暁の間</small></h1></div>
   <p class="lead">止まれば世界が息をひそめ、動けば世界が動く。<br>夜明け前の道場で、黒陶の稽古人形「器」と<br><em>打つ・受ける・いなす・返す</em> を交わす、体で読む組手。</p>
