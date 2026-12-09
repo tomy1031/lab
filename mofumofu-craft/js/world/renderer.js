@@ -599,7 +599,55 @@ export class WorldRenderer {
     return g;
   }
 
+  setPlayerCottageVisible(show, animate = false) {
+    if (!this.playerCottage) return;
+    if (!show) {
+      this.playerCottage.visible = false;
+      this._playerCottageAnim = null;
+      return;
+    }
+    this.playerCottage.visible = true;
+    if (animate) {
+      this.playerCottage.scale.setScalar(0.01);
+      this._playerCottageAnim = 0;
+      const cx = -2.0;
+      const cz = -3.4;
+      this.spawnBurst(cx, 2.2, cz, '#FFF4E8', 22, 'puff');
+      this.spawnBurst(cx, 2.6, cz, '#FFE47A', 18, 'star');
+      this.spawnBurst(cx, 2.4, cz, '#FF9EC7', 12, 'heart');
+      this.spawnPlacePop(cx - 0.5, 1.0, cz - 0.5, '#FFE47A');
+    } else {
+      this.playerCottage.scale.setScalar(this._playerCottageBaseScale || 1);
+      this._playerCottageAnim = null;
+    }
+  }
+
   _buildLandmarks() {
+    // Player's own adorable My Cottage on the Starter Village House Plot (pops up when Ep.3 completes!)
+    this.playerCottage = this._buildCottage({
+      x: -1.35,
+      y: 1.0,
+      z: -3.7,
+      rotY: 0.06,
+      roof: '#98D8FF',
+    });
+    this._playerCottageBaseScale = 0.86;
+    // Perched glowing golden 5-point Star Crest cleanly atop the front gable apex!
+    const crest = new THREE.Mesh(
+      createFivePointStarGeometry(0.42, 0.19, 0.12),
+      new THREE.MeshStandardMaterial({
+        color: '#FFF6B2',
+        emissive: '#FFC938',
+        emissiveIntensity: 1.25,
+        roughness: 0.2,
+      }),
+    );
+    crest.position.set(0, 4.42, 1.52);
+    this.playerCottage.add(crest);
+    this.playerCottage.visible = false;
+    this._playerCottageAnim = null;
+    this.landmarkGroup.add(this.playerCottage);
+
     for (const lm of this.landmarks) {
       if (lm.kind === 'cottage') {
         this.landmarkGroup.add(this._buildCottage(lm));
@@ -1398,6 +1446,29 @@ export class WorldRenderer {
         const sy = 0.78 + u * 0.28 + Math.sin(u * Math.PI) * 0.1;
         pp.pulse.scale.set(sx, sy, sx);
         pp.pulse.material.opacity = 0.34 * (1 - u);
+      }
+    }
+
+    if (this._playerCottageAnim !== null && this.playerCottage) {
+      this._playerCottageAnim = Math.min(1, this._playerCottageAnim + dt * 1.25);
+      const t = this._playerCottageAnim;
+      // Joyful elastic pop: 0.01 -> 1.12 -> 0.96 -> 1.0!
+      let sc;
+      if (t < 0.6) {
+        const u = t / 0.6;
+        sc = 0.01 + (1.12 - 0.01) * (1 - Math.pow(1 - u, 3));
+      } else if (t < 0.85) {
+        const u = (t - 0.6) / 0.25;
+        sc = 1.12 - (1.12 - 0.96) * u;
+      } else {
+        const u = (t - 0.85) / 0.15;
+        sc = 0.96 + (1.0 - 0.96) * u;
+      }
+      const base = this._playerCottageBaseScale || 1;
+      this.playerCottage.scale.set(sc * base, sc * base * (t < 0.6 ? 1.06 : 1.0), sc * base);
+      if (t >= 1) {
+        this.playerCottage.scale.setScalar(base);
+        this._playerCottageAnim = null;
       }
     }
   }

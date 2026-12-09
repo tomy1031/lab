@@ -355,6 +355,20 @@ test('Rainbow Sky Bridges build step-by-step via buildBridgeSteps/placeBridgeSte
   assert.equal(gifted, true, 'Safety net gifts a lantern when stock is 0 on Ep.3');
   assert.equal(state.getCount('lantern'), 1);
   assert.equal(state.getSelectedItemId(), 'lantern');
+
+  // House Plot spatial bounds: stray blocks outside (x: -6..1, z: -7..0) must NOT advance Ep.3!
+  const stray = state.recordBlockPlaced('cream_plush', 8, 1, 5);
+  assert.equal(stray.outsidePlot, true);
+  assert.equal(state.stats.ep3Blocks, 0, 'Stray block outside plot does not count');
+  for (let i = 0; i < 4; i++) {
+    const inside = state.recordBlockPlaced('cream_plush', -3 + i, 1, -4);
+    assert.equal(inside.outsidePlot, false);
+  }
+  assert.equal(state.stats.ep3Blocks, 4);
+  assert.equal(state.quests.q3_house.done, false, 'Still needs final lantern inside plot');
+  const fin = state.recordBlockPlaced('lantern', -2, 1, -2);
+  assert.equal(fin.completed, true);
+  assert.equal(state.quests.q3_house.done, true);
 });
 
 test('SoundEngine resolves cute fai-music BGM tracks by time of day & manual selection', () => {
