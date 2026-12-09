@@ -227,6 +227,13 @@ export const STRINGS = {
     vrCueAction: '👆 トリガー：はなす・おく',
     vrCueSlot: '🔘 A：もちもの切替',
     toastLanternGift: '🏮 ランプを1つもらったよ！おうちのそばに置いてみよう',
+    craftCelebTag: '✨ できたよ！',
+    ep3HintBlocks: '光るガイドにむかって左クリック！ブロックを置こう（あと{left}個）',
+    ep3HintLantern: '仕上げ！光る場所に「🏮ランプ」を左クリックで1つ置こう！',
+    signHouseBlocksPc: '🧱 ここを左クリック！あと{left}個',
+    signHouseBlocksVr: '🧱 ここにトリガー！あと{left}個',
+    signHouseLanternPc: '🏮 仕上げ！ランプを左クリック',
+    signHouseLanternVr: '🏮 仕上げ！ランプをトリガー',
   },
 
   en: {
@@ -455,6 +462,13 @@ export const STRINGS = {
     vrCueAction: '👆 Trigger: Talk / Place',
     vrCueSlot: '🔘 A: Next Item',
     toastLanternGift: '🏮 Received a Warm Lantern! Place it by your house!',
+    craftCelebTag: '✨ CRAFTED!',
+    ep3HintBlocks: 'Aim at the glowing guides & Left-Click to place blocks ({left} left!)',
+    ep3HintLantern: 'Final touch! Left-Click to place 1 glowing 🏮 Lantern!',
+    signHouseBlocksPc: '🧱 Left-Click Here! {left} left',
+    signHouseBlocksVr: '🧱 Trigger Here! {left} left',
+    signHouseLanternPc: '🏮 Final Touch! Place 1 Lantern',
+    signHouseLanternVr: '🏮 Final Touch! Trigger 1 Lantern',
   },
 };
 

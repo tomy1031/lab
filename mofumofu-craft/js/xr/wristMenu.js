@@ -295,9 +295,13 @@ export class VRWristMenu {
       this._addBtn(`rec_${r.id}`, bx, by, bw, bh, () => {
         if (ok) {
           const wasStage2 = this.state.getUnlockStage() <= 2;
-          craftRecipe(this.state, r.id, this.audio);
-          this.state.assignHotbar(this.state.hotbarIndex, r.out);
-          if (wasStage2 && this.state.getUnlockStage() >= 3) this.toggle(false);
+          const res = craftRecipe(this.state, r.id, this.audio);
+          if (res?.ok) {
+            this.state.assignHotbar(this.state.hotbarIndex, r.out);
+            const unlockedHouse = wasStage2 && this.state.getUnlockStage() >= 3;
+            this.cb?.onCraftDone?.(res.item, res.recipe.count, unlockedHouse);
+            if (unlockedHouse) this.toggle(false);
+          }
         }
       });
     });

@@ -1528,3 +1528,103 @@ button.quest-card:hover {
   .slot { width: 58px; height: 64px; }
 }
 
+/* === Joyful Craft Celebration Animation Overlay === */
+@keyframes craftCardPop {
+  0% { opacity: 0; transform: scale(0.32) translateY(28px) rotate(-6deg); }
+  22% { opacity: 1; transform: scale(1.12) translateY(-6px) rotate(2deg); }
+  36% { opacity: 1; transform: scale(0.97) translateY(0) rotate(0deg); }
+  48% { opacity: 1; transform: scale(1.02) translateY(0) rotate(0deg); }
+  84% { opacity: 1; transform: scale(1) translateY(0); }
+  100% { opacity: 0; transform: scale(0.92) translateY(-16px); }
+}
+@keyframes craftSunSpin {
+  0% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  24% { opacity: 0.92; transform: scale(1.06) rotate(45deg); }
+  82% { opacity: 0.85; transform: scale(1) rotate(150deg); }
+  100% { opacity: 0; transform: scale(1.15) rotate(185deg); }
+}
+@keyframes craftSparkFloat {
+  0% { opacity: 0; transform: scale(0.3) translate(0, 0); }
+  25% { opacity: 1; transform: scale(1.2) translate(var(--sx, 0px), var(--sy, -22px)); }
+  100% { opacity: 0; transform: scale(0.75) translate(calc(var(--sx, 0px) * 1.55), calc(var(--sy, -22px) * 1.65)); }
+}
+.craft-celebration {
+  position: fixed;
+  inset: 0;
+  z-index: 38;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.craft-celeb-burst {
+  position: absolute;
+  width: 310px;
+  height: 310px;
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(
+      from 0deg,
+      rgba(255, 224, 114, 0.58) 0deg 15deg,
+      rgba(255, 186, 220, 0.16) 15deg 30deg
+    );
+  -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,1) 20%, rgba(0,0,0,0) 70%);
+  mask-image: radial-gradient(circle, rgba(0,0,0,1) 20%, rgba(0,0,0,0) 70%);
+  animation: craftSunSpin 1.2s ease-out forwards;
+}
+.craft-celeb-card {
+  position: relative;
+  min-width: 248px;
+  padding: 20px 28px 18px;
+  border-radius: 28px;
+  background: linear-gradient(155deg, rgba(255, 253, 246, 0.98), rgba(255, 238, 248, 0.98));
+  border: 4px solid #ffd55e;
+  box-shadow: 0 20px 48px rgba(72, 92, 160, 0.34), 0 0 36px rgba(255, 218, 102, 0.72);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: craftCardPop 1.2s cubic-bezier(0.22, 1.32, 0.36, 1) forwards;
+}
+.craft-celeb-tag {
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #ffbe42, #ff8eb8);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 12px rgba(242, 140, 152, 0.36);
+}
+.craft-celeb-icon {
+  width: 82px;
+  height: 82px;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #ffffff, #eef7ff);
+  border: 2.5px solid #d7ecff;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 -4px 10px rgba(115, 184, 236, 0.22);
+}
+.craft-celeb-icon .iso-ico {
+  width: 62px;
+  height: 62px;
+}
+.craft-celeb-icon .emoji-ico {
+  font-size: 46px;
+}
+.craft-celeb-name {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.craft-celeb-spark {
+  position: absolute;
+  font-size: 24px;
+  animation: craftSparkFloat 1.15s ease-out forwards;
+}
+.craft-celeb-spark.s1 { top: -8px; left: -10px; --sx: -36px; --sy: -32px; }
+.craft-celeb-spark.s2 { top: -10px; right: -8px; --sx: 38px; --sy: -30px; }
+.craft-celeb-spark.s3 { bottom: 6px; left: -14px; --sx: -40px; --sy: 20px; }
+.craft-celeb-spark.s4 { bottom: 6px; right: -14px; --sx: 40px; --sy: 22px; }
+
+
