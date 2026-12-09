@@ -127,6 +127,9 @@ function syncStoryProgressionVisuals(skipBridgeSync = false) {
     if (changed) worldRenderer.syncVoxels(true);
     guidance.syncBridges(unlocked);
   }
+  if (worldRenderer._playerCottageAnim === null) {
+    worldRenderer.setPlayerCottageVisible(!!state.quests.q3_house?.done, false);
+  }
 
   const q = state.getActiveQuest();
   if (!q) {
@@ -400,14 +403,33 @@ state.onChange((ev, payload) => {
     syncStoryProgressionVisuals();
   }
   if (ev === 'bridgeUnlocked' && payload?.islandId) {
-    // Animate step-by-step wave construction with ascending musical chimes!
-    startBridgeBuildAnimation(payload.islandId);
+    // On Ep.3 clear, let the player admire their brand-new My Cottage popping up first (1.35s), then build the Rainbow Bridge!
+    if (payload.quest?.id === 'q3_house') {
+      setTimeout(() => startBridgeBuildAnimation(payload.islandId), 1350);
+    } else {
+      startBridgeBuildAnimation(payload.islandId);
+    }
   }
   if (ev === 'questComplete' && payload) {
     audio.playQuestComplete();
     const p = rig.getPlayerWorldPos();
     worldRenderer.spawnBurst(p.x, p.y + 1.8, p.z, '#FFE47A', 14, 'star');
     worldRenderer.spawnBurst(p.x, p.y + 1.6, p.z, '#FF9EC7', 10, 'heart');
+    // Ep.3 Magic House Completion: transform the foundation plot into a real, adorable pastel My Cottage!
+    if (payload.id === 'q3_house') {
+      for (let x = -4; x <= 0; x++) {
+        for (let z = -5; z <= -2; z++) {
+          for (let y = 1; y <= 3; y++) {
+            const b = voxelWorld.get(x, y, z);
+            if (b && !b.locked) voxelWorld.remove(x, y, z);
+          }
+        }
+      }
+      worldRenderer.syncVoxels(true);
+      worldRenderer.setPlayerCottageVisible(true, true);
+      audio.playCraft();
+      focusCameraOn({ x: -2.0, y: 2.2, z: -3.4 }, 1.25);
+    }
     // Clean commercial celebration: 1 crisp ribbon + 1 concise dialog (top mission pill updates immediately to next step!)
     hud.showEpisodeClearBanner(`✨ ${L(payload, 'title', lang())} — CLEAR!`);
     if (payload.id === 'q2_craft' && !rig.inXR && hud.menuOpen) {
@@ -424,7 +446,7 @@ state.onChange((ev, payload) => {
 });
 
 // === 4. Unified Primary Action ===
-function performPrimaryAction(fromVRController = null) {
+function performPrimaryAction(fromVRController = null, allowBlockPlace = true) {
   audio.unlock();
   rig.triggerHandSwing();
   const { origin, dir } = rig.getAimRay();
@@ -568,10 +590,13 @@ function performPrimaryAction(fromVRController = null) {
     return;
   }
 
-  if (stage >= 3 && PLACEABLE_KINDS.has(selItem.kind)) {
+  if (allowBlockPlace && stage >= 3 && PLACEABLE_KINDS.has(selItem.kind)) {
     const placed = building.placeAt(hit, rig.getPlayerWorldPos(), dir);
     if (placed.ok) {
       rig.pulseHaptic(fromVRController, 0.32, 28);
+      if (placed.outsidePlot && !hud.isStoryDialogOpen()) {
+        hud.toast(t(lang(), 'toastOutsidePlot'), 3200);
+      }
       scheduleSave();
     } else if (placed.reason === 'no_stock') {
       hud.toast(t(lang(), 'toastNoStock', { name: L(selItem, 'name', lang()) }));
@@ -676,10 +701,12 @@ renderer.domElement.addEventListener('mousedown', (e) => {
     }
     return;
   }
+  const wasLocked = rig.pointerLocked || ('ontouchstart' in window);
   if (!rig.pointerLocked && !('ontouchstart' in window)) {
     renderer.domElement.requestPointerLock?.();
   }
-  if (e.button === 0) performPrimaryAction(null);
+  // Never accidentally drop a stray block on the click that just reacquires camera pointer lock!
+  if (e.button === 0) performPrimaryAction(null, wasLocked);
   if (e.button === 2) rig.mouseSecondaryHeld = true;
 });
 
@@ -1062,6 +1089,14 @@ if (shotMode) {
       rig.root.position.set(1.5, 1.0, 4.2);
       rig.yaw = 0.42;
       rig.pitch = -0.12;
+    } else if (shotMode === 'myhouse') {
+      for (const id of ['q1_meet', 'q2_craft', 'q3_house']) {
+        state.quests[id].done = true;
+        state.quests[id].progress = 1;
+      }
+      rig.root.position.set(1.2, 1.0, 4.0);
+      rig.yaw = 0.44;
+      rig.pitch = -0.02;
     } else if (shotMode === 'bridge') {
       for (const id of ['q1_meet', 'q2_craft', 'q3_house']) {
         state.quests[id].done = true;

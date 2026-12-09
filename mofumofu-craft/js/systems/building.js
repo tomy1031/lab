@@ -162,12 +162,14 @@ export class BuildingSystem {
     if (cells.length === 0) return { ok: false, reason: 'blocked' };
 
     const edits = [];
+    let outsidePlot = false;
     for (const c of cells) {
       if (!this.state.consumeItem(item.id, 1)) break;
       const prev = this.world.get(c.x, c.y, c.z);
       const next = this.world.set(c.x, c.y, c.z, item.id, this.state.rotation, null, false);
       edits.push({ x: c.x, y: c.y, z: c.z, prev: prev ? { ...prev } : null, next: { ...next }, itemId: item.id });
-      this.state.recordBlockPlaced(item.id);
+      const rec = this.state.recordBlockPlaced(item.id, c.x, c.y, c.z);
+      if (rec?.outsidePlot) outsidePlot = true;
       if (this.renderer) {
         this.renderer.spawnBurst(c.x + 0.5, c.y + 0.5, c.z + 0.5, item.color || '#FFF9F4', 8, 'puff');
         this.renderer.spawnPlacePop?.(c.x, c.y, c.z, item.color || '#FFF4E8');
@@ -177,7 +179,7 @@ export class BuildingSystem {
     if (edits.length > 0) {
       this.state.pushUndo({ type: 'place', edits });
       if (this.audio) this.audio.playPlace(item.sound || 'cotton');
-      return { ok: true, count: edits.length, item };
+      return { ok: true, count: edits.length, item, outsidePlot };
     }
     return { ok: false, reason: 'none' };
   }

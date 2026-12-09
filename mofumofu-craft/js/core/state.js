@@ -295,28 +295,35 @@ export class GameState {
     return false;
   }
 
-  recordBlockPlaced(itemId) {
+  recordBlockPlaced(itemId, x = undefined, y = undefined, z = undefined) {
     this.stats.blocksPlaced += 1;
     const isLamp = !!ITEMS[itemId]?.isLamp;
     if (isLamp) this.stats.lampsPlaced += 1;
 
     const active = this.getActiveQuest();
-    if (!active) return;
+    if (!active) return { counted: false, outsidePlot: false };
 
     if (active.action === 'build_house') {
+      // Only count blocks/lanterns placed inside (or on the rim of) the glowing House Plot (x:-5..0, z:-6..-1)!
+      if (x !== undefined && z !== undefined) {
+        const inPlot = x >= -6 && x <= 1 && z >= -7 && z <= 0;
+        if (!inPlot) return { counted: false, outsidePlot: true };
+      }
       if (isLamp) this.stats.ep3Lamps = Math.min(1, (this.stats.ep3Lamps || 0) + 1);
       else this.stats.ep3Blocks = Math.min(4, (this.stats.ep3Blocks || 0) + 1);
       const completed = this.advanceQuest(active.id, (this.stats.ep3Blocks || 0) + (this.stats.ep3Lamps || 0));
-      // Smart tutorial helper: as soon as 4 blocks are placed, auto-select Lantern so the 5th step is unmistakable!
+      // Smart tutorial helper: as soon as 4 foundation blocks are placed, auto-select Lantern so the 5th step is unmistakable!
       if (!completed && this.stats.ep3Blocks >= 4 && this.stats.ep3Lamps < 1) {
         if (this.getCount('lantern') < 1) this.addItem('lantern', 1);
         this.selectItemById('lantern');
       }
+      return { counted: true, outsidePlot: false, completed };
     } else if (active.action === 'place_block') {
       this.advanceQuest(active.id, null, 1);
     } else if (active.action === 'place_lamp' && isLamp) {
       this.advanceQuest(active.id, null, 1);
     }
+    return { counted: true, outsidePlot: false };
   }
 
   /** Safety net: if player is on Ep.3 and still needs a lantern but ran out of stock, gift 1! */
