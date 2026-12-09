@@ -49,6 +49,10 @@ export class HudUI {
       contextHint: document.getElementById('context-hint'),
       holdRing: document.getElementById('hold-ring'),
       holdCircle: document.getElementById('hold-ring-circle'),
+      craftCeleb: document.getElementById('craft-celebration'),
+      craftCelebTag: document.getElementById('craft-celeb-tag'),
+      craftCelebIcon: document.getElementById('craft-celeb-icon'),
+      craftCelebName: document.getElementById('craft-celeb-name'),
       toast: document.getElementById('toast'),
       storyDialog: document.getElementById('story-dialog'),
       storySpeaker: document.getElementById('story-dialog-speaker'),
@@ -323,6 +327,29 @@ export class HudUI {
     }, duration);
   }
 
+  /** Play joyful starburst pop-out animation whenever the player crafts an item! */
+  showCraftCelebration(item, count = 1, onDone = null) {
+    const el = this.el.craftCeleb;
+    if (!el || !item) {
+      onDone?.();
+      return;
+    }
+    const lang = this.lang;
+    if (this.el.craftCelebTag) this.el.craftCelebTag.textContent = t(lang, 'craftCelebTag');
+    if (this.el.craftCelebIcon) this.el.craftCelebIcon.innerHTML = renderItemIconSvg(item.id);
+    if (this.el.craftCelebName) this.el.craftCelebName.textContent = `${L(item, 'name', lang)} ×${count}`;
+
+    el.classList.add('hidden');
+    void el.offsetWidth; // restart CSS keyframe animations cleanly!
+    el.classList.remove('hidden');
+
+    clearTimeout(this._craftCelebTimer);
+    this._craftCelebTimer = setTimeout(() => {
+      el.classList.add('hidden');
+      onDone?.();
+    }, 1180);
+  }
+
   applyStaticLanguage() {
     const lang = this.lang;
     document.documentElement.lang = lang;
@@ -590,8 +617,9 @@ export class HudUI {
 
     // Decide which slot should gently pulse gold to guide the next onboarding step
     let pulseId = null;
-    if (activeQ?.id === 'q3_house' && (this.state.stats.ep3Blocks || 0) >= 4 && (this.state.stats.ep3Lamps || 0) < 1) {
-      pulseId = 'lantern';
+    if (activeQ?.id === 'q3_house') {
+      if ((this.state.stats.ep3Blocks || 0) === 0) pulseId = 'cream_plush';
+      else if ((this.state.stats.ep3Blocks || 0) >= 4 && (this.state.stats.ep3Lamps || 0) < 1) pulseId = 'lantern';
     } else if (activeQ?.id === 'q5_farm') {
       pulseId = this.state.getSelectedItemId() === 'watering_can' ? 'watering_can' : 'seed';
     }
@@ -674,7 +702,15 @@ export class HudUI {
       this.el.guideBanner.classList.remove('hidden');
       if (this.el.guideStep) this.el.guideStep.textContent = t(lang, 'stepShort', { ep: q.ep });
       if (this.el.guideProgress) this.el.guideProgress.textContent = progressLabel;
-      if (this.el.guideText) this.el.guideText.textContent = L(q, 'stepHint', lang) || L(q, 'desc', lang);
+      if (this.el.guideText) {
+        if (q.id === 'q3_house') {
+          this.el.guideText.textContent = ep3Blocks < 4
+            ? t(lang, 'ep3HintBlocks', { left: 4 - ep3Blocks })
+            : t(lang, 'ep3HintLantern');
+        } else {
+          this.el.guideText.textContent = L(q, 'stepHint', lang) || L(q, 'desc', lang);
+        }
+      }
       // Show quick "Go to Bridge" helper when target is on another unlocked island!
       const showBridgeBtn = q.action === 'visit_island' && q.targetIsland && this.state.isIslandUnlocked(q.targetIsland);
       this._guideBridgeIslandId = showBridgeBtn ? q.targetIsland : null;
@@ -837,11 +873,16 @@ export class HudUI {
           const wasStage2 = this.state.getUnlockStage() <= 2;
           const res = craftRecipe(this.state, b.dataset.craft, this.audio);
           if (res.ok) {
-            this.toast(t(lang, 'toastCrafted', { name: L(res.item, 'name', lang), count: res.recipe.count }));
-            // Smooth Ep.2 -> Ep.3 transition: auto-close the starter Craft sheet right after the first craft!
-            if (wasStage2 && this.state.getUnlockStage() >= 3) {
-              this.setMenuOpen(false);
+            const unlockedHouseStep = wasStage2 && this.state.getUnlockStage() >= 3;
+            this.cb?.onCraftDone?.(res.item, res.recipe.count, unlockedHouseStep);
+            if (unlockedHouseStep) {
+              // Play the celebratory pop-out animation first, then close modal & pan camera to the House Plot!
+              this.showCraftCelebration(res.item, res.recipe.count, () => {
+                this.setMenuOpen(false);
+                this.cb?.onFirstCraftRevealHouse?.();
+              });
             } else {
+              this.showCraftCelebration(res.item, res.recipe.count);
               this.renderMenuBody();
             }
           }

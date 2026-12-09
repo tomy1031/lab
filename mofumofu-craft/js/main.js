@@ -104,8 +104,13 @@ function updateActiveSignpost(q) {
   } else if (q.id === 'q2_craft') {
     guidance.setSignpost({ x: 5.5, y: 2.55, z: 0.5 }, t(lg, vr ? 'signCraftVr' : 'signCraftPc'));
   } else if (q.id === 'q3_house') {
-    const prog = `🧱${state.stats.ep3Blocks || 0}/4・🏮${state.stats.ep3Lamps || 0}/1`;
-    guidance.setSignpost({ x: -2.0, y: 2.45, z: -3.0 }, t(lg, 'signHousePlot', { prog }));
+    const blocks = state.stats.ep3Blocks || 0;
+    const lamps = state.stats.ep3Lamps || 0;
+    guidance.setHousePlotProgress(blocks, lamps);
+    const label = blocks < 4
+      ? t(lg, vr ? 'signHouseBlocksVr' : 'signHouseBlocksPc', { left: 4 - blocks })
+      : t(lg, vr ? 'signHouseLanternVr' : 'signHouseLanternPc');
+    guidance.setSignpost({ x: -2.0, y: 2.55, z: -3.0 }, label);
   } else if (q.id === 'q4_meadow') {
     guidance.setSignpost({ x: 12.5, y: 2.45, z: -1.5 }, t(lg, 'signBridgeCross'));
   } else if (q.id === 'q5_farm') {
@@ -134,6 +139,9 @@ function syncStoryProgressionVisuals(skipBridgeSync = false) {
   const pos = q.guide?.pos || null;
   guidance.setTarget(pos);
   guidance.setHousePlotVisible(q.id === 'q3_house');
+  if (q.id === 'q3_house') {
+    guidance.setHousePlotProgress(state.stats.ep3Blocks || 0, state.stats.ep3Lamps || 0);
+  }
   updateActiveSignpost(q);
   const highlightRes = q.action === 'talk_resident'
     ? q.targetResident
@@ -233,6 +241,38 @@ function exportIslandFile() {
   hud.toast(t(lang(), 'toastExport'));
 }
 
+let pendingEp2Outro = null;
+
+function focusCameraOn(targetPos, duration = 2.1) {
+  if (!targetPos) return;
+  if (rig.inXR) {
+    // VR comfort rule: NEVER force camera rotation! Pulse rainbow fireflies toward target instead!
+    guidance.pulseRainbow(4.0);
+    return;
+  }
+  const p = rig.getPlayerWorldPos();
+  const dx = targetPos.x - p.x;
+  const dy = targetPos.y - (p.y + 1.55);
+  const dz = targetPos.z - p.z;
+  const horiz = Math.max(0.1, Math.hypot(dx, dz));
+  bridgeCameraPan = {
+    targetYaw: Math.atan2(-dx, -dz),
+    targetPitch: Math.max(-0.55, Math.min(0.45, Math.atan2(dy, horiz))),
+    remaining: duration,
+  };
+}
+
+function handleCraftFx(item, count, unlockedHouseStep) {
+  // Celebrate right over the Workbench in 3D space (works in both PC & VR!)
+  worldRenderer.spawnBurst(5.5, 2.2, 0.5, item?.color || '#FFE880', 14, 'star');
+  worldRenderer.spawnBurst(5.5, 2.0, 0.5, '#FFB8DC', 10, 'puff');
+  worldRenderer.spawnPlacePop?.(5, 1, 0, '#FFE47A');
+  if (rig.inXR && unlockedHouseStep) {
+    guidance.pulseRainbow(4.2);
+    worldRenderer.spawnBurst(-2.0, 2.2, -3.0, '#FFE47A', 16, 'star');
+  }
+}
+
 // === 3. VR 3D Wrist Menu & Desktop HUD ===
 const wristMenu = new VRWristMenu(state, audio, {
   onUndo: () => {
@@ -240,6 +280,7 @@ const wristMenu = new VRWristMenu(state, audio, {
   },
   onTeleportIsland: warpToIsland,
   onToggleTime: cycleTimeOfDay,
+  onCraftDone: handleCraftFx,
   onSave: () => {
     state.saveToStorage(voxelWorld, farming);
     hud.toast(t(lang(), 'toastSaved'));
@@ -251,6 +292,18 @@ const hud = new HudUI(state, audio, {
   onMenuToggle: () => {},
   onTeleportIsland: warpToIsland,
   onGoToBridge: goToBridgeForIsland,
+  onCraftDone: handleCraftFx,
+  onFirstCraftRevealHouse: () => {
+    // Smoothly pan PC camera from the Workbench directly to the glowing House Plot with 3D guides!
+    focusCameraOn({ x: -2.0, y: 1.65, z: -3.0 }, 2.2);
+    worldRenderer.spawnBurst(-2.0, 2.1, -3.0, '#FFE47A', 16, 'star');
+    worldRenderer.spawnBurst(-2.0, 1.9, -3.0, '#9BE8FF', 12, 'puff');
+    if (pendingEp2Outro) {
+      const q = pendingEp2Outro;
+      pendingEp2Outro = null;
+      showEpisodeStoryLine(q, 'outro', false);
+    }
+  },
   onQuestCardClick: () => {
     const active = state.getActiveQuest();
     if (active) showEpisodeStoryLine(active, 'intro');
@@ -318,24 +371,11 @@ function startBridgeBuildAnimation(islandId) {
   activeBridgeBuilds.push({ bridge: br, rows, idx: 0, timer: 0.02 });
 
   // Guide player's gaze cleanly toward the emerging Rainbow Sky Bridge!
-  if (rig.inXR) {
-    // VR comfort rule: NEVER force camera rotation! Pulse rainbow stardust trail instead!
-    guidance.pulseRainbow(3.8);
-  } else {
-    const p = rig.getPlayerWorldPos();
-    const midX = (br.from.x + br.to.x) * 0.5 + 0.5;
-    const midY = (br.from.y + br.to.y) * 0.5 + 1.2;
-    const midZ = (br.from.z + br.to.z) * 0.5 + 0.5;
-    const dx = midX - p.x;
-    const dy = midY - (p.y + 1.55);
-    const dz = midZ - p.z;
-    const horiz = Math.max(0.1, Math.hypot(dx, dz));
-    bridgeCameraPan = {
-      targetYaw: Math.atan2(-dx, -dz),
-      targetPitch: Math.max(-0.55, Math.min(0.45, Math.atan2(dy, horiz))),
-      remaining: 2.0,
-    };
-  }
+  focusCameraOn({
+    x: (br.from.x + br.to.x) * 0.5 + 0.5,
+    y: (br.from.y + br.to.y) * 0.5 + 1.2,
+    z: (br.from.z + br.to.z) * 0.5 + 0.5,
+  }, 2.0);
 }
 
 syncStoryProgressionVisuals();
@@ -370,7 +410,12 @@ state.onChange((ev, payload) => {
     worldRenderer.spawnBurst(p.x, p.y + 1.6, p.z, '#FF9EC7', 10, 'heart');
     // Clean commercial celebration: 1 crisp ribbon + 1 concise dialog (top mission pill updates immediately to next step!)
     hud.showEpisodeClearBanner(`✨ ${L(payload, 'title', lang())} — CLEAR!`);
-    showEpisodeStoryLine(payload, 'outro', true);
+    if (payload.id === 'q2_craft' && !rig.inXR && hud.menuOpen) {
+      // Wait 1.18s for the Craft Celebration pop-out animation & camera pan to House Plot before showing Mokku's tip!
+      pendingEp2Outro = payload;
+    } else {
+      showEpisodeStoryLine(payload, 'outro', true);
+    }
     // Keep newly unlocked bridge un-synced momentarily so the wave-build animation reveals it smoothly!
     syncStoryProgressionVisuals(!!payload.unlocksIsland);
     scheduleSave();
@@ -977,6 +1022,36 @@ if (shotMode) {
       rig.pitch = -0.14;
       hud.activeTab = 'craft';
       hud.setMenuOpen(true);
+    } else if (shotMode === 'craftfx') {
+      state.quests.q1_meet.done = true;
+      state.quests.q1_meet.progress = 1;
+      rig.root.position.set(3.2, 1.0, 4.4);
+      rig.yaw = -0.52;
+      rig.pitch = -0.14;
+      hud.activeTab = 'craft';
+      hud.setMenuOpen(true);
+      // Freeze the celebration card cleanly in-frame for visual QA!
+      hud.showCraftCelebration(ITEMS.cream_plush, 4);
+      clearTimeout(hud._craftCelebTimer);
+      if (hud.el.craftCeleb) {
+        const card = hud.el.craftCeleb.querySelector('.craft-celeb-card');
+        const burst = hud.el.craftCeleb.querySelector('.craft-celeb-burst');
+        if (card) card.style.animation = 'none';
+        if (burst) burst.style.animation = 'none';
+      }
+    } else if (shotMode === 'ep3a') {
+      state.quests.q1_meet.done = true; state.quests.q1_meet.progress = 1;
+      state.quests.q2_craft.done = true; state.quests.q2_craft.progress = 1;
+      state.stats.ep3Blocks = 0;
+      state.stats.ep3Lamps = 0;
+      state.quests.q3_house.progress = 0;
+      state.selectItemById('cream_plush');
+      rig.root.position.set(4.0, 1.0, 1.6);
+      // Exact camera angle produced by focusCameraOn({ x: -2.0, y: 1.65, z: -3.0 }) from Workbench!
+      const dx = -2.0 - 4.0;
+      const dz = -3.0 - 1.6;
+      rig.yaw = Math.atan2(-dx, -dz);
+      rig.pitch = -0.14;
     } else if (shotMode === 'ep3') {
       state.quests.q1_meet.done = true; state.quests.q1_meet.progress = 1;
       state.quests.q2_craft.done = true; state.quests.q2_craft.progress = 1;

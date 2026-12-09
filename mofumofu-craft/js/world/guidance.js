@@ -175,6 +175,64 @@ export class GuidanceSystem {
       g.add(post, cap);
       this._plotCaps.push(cap);
     }
+
+    // 5 Holographic "Place Here!" Starter Blueprint Guides (4 foundation blocks + 1 glowing lantern silhouette!)
+    const ghostGeo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
+    const ghostEdges = new THREE.EdgesGeometry(ghostGeo);
+    this._plotBlockMat = new THREE.MeshBasicMaterial({
+      color: '#9BE8FF',
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+    });
+    const ghostLineMat = new THREE.LineBasicMaterial({
+      color: '#FFFFFF',
+      transparent: true,
+      opacity: 0.9,
+    });
+    this._plotBlockGuides = [];
+    // Cozy L-shape corner inside plot (local offsets relative to center (-2.0, 1.04, -3.0))
+    const blockOffsets = [
+      [-0.5, 0.48, -0.5],
+      [0.5, 0.48, -0.5],
+      [1.5, 0.48, -0.5],
+      [-0.5, 0.48, 0.5],
+    ];
+    for (const [bx, by, bz] of blockOffsets) {
+      const bg = new THREE.Group();
+      bg.position.set(bx, by, bz);
+      bg.add(new THREE.Mesh(ghostGeo, this._plotBlockMat), new THREE.LineSegments(ghostEdges, ghostLineMat));
+      g.add(bg);
+      this._plotBlockGuides.push(bg);
+    }
+
+    // Glowing golden Lantern placement silhouette right at the cozy front entrance!
+    const lg = new THREE.Group();
+    lg.position.set(0.5, 0.42, 0.5);
+    this._plotLanternCoreMat = new THREE.MeshBasicMaterial({
+      color: '#FFE678',
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+    });
+    const lBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.52, 12), this._plotLanternCoreMat);
+    const lCap = new THREE.Mesh(
+      new THREE.ConeGeometry(0.36, 0.24, 12),
+      new THREE.MeshBasicMaterial({ color: '#FFC654', transparent: true, opacity: 0.58, depthWrite: false }),
+    );
+    lCap.position.y = 0.36;
+    const lRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.36, 0.48, 24),
+      new THREE.MeshBasicMaterial({ color: '#FFF08A', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    lRing.rotation.x = -Math.PI / 2;
+    lRing.position.y = -0.38;
+    lg.add(lBody, lCap, lRing);
+    g.add(lg);
+    this._plotLanternGuide = lg;
+    this._ep3Blocks = 0;
+    this._ep3Lamps = 0;
+
     return g;
   }
 
@@ -272,6 +330,11 @@ export class GuidanceSystem {
   setHousePlotVisible(show) {
     this._plotActive = !!show;
     this.housePlotGroup.visible = this._plotActive && this.visible;
+  }
+
+  setHousePlotProgress(blocks = 0, lamps = 0) {
+    this._ep3Blocks = blocks;
+    this._ep3Lamps = lamps;
   }
 
   /** Render ONE crisp pastel world-space 3D action signpost over the current active objective. */
@@ -416,7 +479,7 @@ export class GuidanceSystem {
       this.signSprite.position.y = this._signBaseY + Math.sin(this._t * 2.8) * 0.08;
     }
 
-    // 4. Breathing glow on Ep.3 House Plot Frame
+    // 4. Breathing glow on Ep.3 House Plot Frame + 3D Blueprint Placement Guides!
     this.housePlotGroup.visible = this.visible && !!this._plotActive;
     if (this.housePlotGroup.visible) {
       const b = 0.5 + 0.5 * Math.sin(this._t * 3.0);
@@ -425,6 +488,24 @@ export class GuidanceSystem {
       for (let i = 0; i < this._plotCaps.length; i++) {
         this._plotCaps[i].rotation.y = this._t * 2.1 + i;
         this._plotCaps[i].position.y = 1.02 + Math.sin(this._t * 3.2 + i) * 0.08;
+      }
+      if (this._plotBlockGuides) {
+        this._plotBlockMat.opacity = 0.22 + b * 0.18;
+        for (let i = 0; i < this._plotBlockGuides.length; i++) {
+          const bg = this._plotBlockGuides[i];
+          bg.visible = i >= (this._ep3Blocks || 0);
+          if (bg.visible) {
+            bg.position.y = 0.48 + Math.sin(this._t * 2.8 + i * 0.9) * 0.04;
+          }
+        }
+      }
+      if (this._plotLanternGuide) {
+        this._plotLanternGuide.visible = (this._ep3Lamps || 0) < 1;
+        const focusLantern = (this._ep3Blocks || 0) >= 4;
+        const sc = focusLantern ? (1.12 + b * 0.14) : 0.85;
+        this._plotLanternGuide.scale.setScalar(sc);
+        this._plotLanternGuide.position.y = 0.42 + Math.sin(this._t * 3.6) * (focusLantern ? 0.08 : 0.03);
+        this._plotLanternCoreMat.opacity = focusLantern ? (0.48 + b * 0.34) : 0.22;
       }
     }
 
