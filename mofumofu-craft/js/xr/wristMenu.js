@@ -155,7 +155,7 @@ export class VRWristMenu {
     const activeQ = this.state.getActiveQuest();
     if (activeQ) {
       const prog = activeQ.id === 'q3_house'
-        ? `🧱${this.state.stats.ep3Blocks || 0}/4 🏮${this.state.stats.ep3Lamps || 0}/1`
+        ? (this.state.houseBlueprintOrigin ? `🏠${activeQ.progress}/${activeQ.target}` : '📜0/1')
         : `${activeQ.progress}/${activeQ.target}`;
       ctx.fillStyle = 'rgba(255, 241, 188, 0.94)';
       ctx.strokeStyle = '#FFD35C';

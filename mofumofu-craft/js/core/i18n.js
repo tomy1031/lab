@@ -258,6 +258,15 @@ export const STRINGS = {
     bpStep2: '② 上のかべ',
     bpStep3: '③ もふ屋根',
     bpStep4: '④ 中のランプ',
+    toastNewMaterial: '✨ 新素材「{icon}{name}」を発見！新しいレシピがクラフトできるよ！',
+    toastCraftReady: '🔨 素材がそろったよ！Eキー（または作業台）で「{name}」をクラフトしよう！',
+    hintGatherBiome: '✨ 左クリック: 「{icon}{name}」を採集する',
+    signGatherBiomePc: '✨ クリックで「{name}」を採集！',
+    signGatherBiomeVr: '✨ トリガーで「{name}」を採集！',
+    craftMissionBadge: '⭐ ミッション',
+    craftGatherPhaseHint: '{island}で「{icon}{mat}」を採集 ({have}/{need}) →「{target}」作成',
+    craftReadyPhaseHint: '🔨 素材OK！Eキー（作業台）で「{target}」をクラフト！',
+    btnOpenCraftReady: '🔨 クラフトする！(E)',
   },
 
   en: {
@@ -517,6 +526,15 @@ export const STRINGS = {
     bpStep2: '② Upper Walls',
     bpStep3: '③ Cozy Roof',
     bpStep4: '④ Interior Lantern',
+    toastNewMaterial: '✨ Discovered new material {icon}{name}! New crafting recipes unlocked!',
+    toastCraftReady: '🔨 Materials ready! Press E (or use Workbench) to craft {name}!',
+    hintGatherBiome: '✨ Left Click: Gather {icon}{name}',
+    signGatherBiomePc: '✨ Click to Gather {name}!',
+    signGatherBiomeVr: '✨ Trigger to Gather {name}!',
+    craftMissionBadge: '⭐ MISSION',
+    craftGatherPhaseHint: 'Gather {icon}{mat} at {island} ({have}/{need}) → Craft {target}!',
+    craftReadyPhaseHint: '🔨 Materials ready! Press E (or Workbench) to craft {target}!',
+    btnOpenCraftReady: '🔨 Craft Now! (E)',
   },
 };
 

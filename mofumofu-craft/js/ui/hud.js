@@ -114,7 +114,12 @@ export class HudUI {
     });
 
     this.el.btnCloseMenu?.addEventListener('click', () => this.setMenuOpen(false));
-    this.el.btnOpenMenu?.addEventListener('click', () => this.setMenuOpen(!this.menuOpen));
+    this.el.btnOpenMenu?.addEventListener('click', () => {
+      if (!this.menuOpen && this.state.isCraftQuestReady()) {
+        this.activeTab = 'craft';
+      }
+      this.setMenuOpen(!this.menuOpen);
+    });
     this.el.btnLangTitle?.addEventListener('click', () => this._toggleLanguage());
     this.el.btnLangHud?.addEventListener('click', () => this._toggleLanguage());
     this.el.btnStoryNext?.addEventListener('click', (e) => {
@@ -435,10 +440,16 @@ export class HudUI {
     const showHotbar = stage >= 3;
     const showHearts = stage >= 4;
     const showFullHud = stage >= 5;
+    const showMenuBtn = showFullHud || !!this.state.quests.q3_house?.done;
+    const craftReady = this.state.isCraftQuestReady();
 
     this.el.islandBadge?.classList.toggle('hidden', stage < 2);
     this.el.questCard?.classList.toggle('hidden', !showFullHud);
-    this.el.btnOpenMenu?.classList.toggle('hidden', !showFullHud);
+    if (this.el.btnOpenMenu) {
+      this.el.btnOpenMenu.classList.toggle('hidden', !showMenuBtn);
+      this.el.btnOpenMenu.classList.toggle('craft-ready-pulse', craftReady);
+      this.el.btnOpenMenu.textContent = t(this.lang, craftReady ? 'btnOpenCraftReady' : 'btnMenu');
+    }
     this.el.modeChips?.classList.toggle('hidden', !showFullHud);
     this.el.controlsStrip?.classList.toggle('hidden', !showFullHud);
     this.el.heartsBar?.classList.toggle('hidden', !showHearts);
@@ -723,9 +734,23 @@ export class HudUI {
     const bpPlaced = !!this.state.houseBlueprintOrigin;
     const bpLayers = this.state.stats.ep3LayerStats;
     const activeLayer = Array.isArray(bpLayers) ? bpLayers.find((l) => !l.complete) : null;
-    const progressLabel = q.id === 'q3_house'
-      ? (bpPlaced ? `🏠 ${q.progress}/${q.target}` : '📜 0/1')
-      : `${q.progress}/${q.target}`;
+    const isCraftItemQ = q.action === 'craft_item' && q.targetItem;
+    const craftReady = isCraftItemQ && this.state.isCraftQuestReady(q);
+    const gatherItemDef = q.gatherItem ? ITEMS[q.gatherItem] : null;
+    const targetItemDef = q.targetItem ? ITEMS[q.targetItem] : null;
+    const gatherHave = q.gatherItem ? Math.min(q.gatherNeed || 1, this.state.getCount(q.gatherItem)) : 0;
+    const gatherNeed = q.gatherNeed || 1;
+
+    let progressLabel = `${q.progress}/${q.target}`;
+    if (q.id === 'q3_house') {
+      progressLabel = bpPlaced ? `🏠 ${q.progress}/${q.target}` : '📜 0/1';
+    } else if (isCraftItemQ) {
+      progressLabel = craftReady
+        ? '🔨 OK!'
+        : (gatherItemDef ? `${gatherItemDef.icon} ${gatherHave}/${gatherNeed}` : `${q.progress}/${q.target}`);
+    } else if (q.action === 'gather_item' && targetItemDef) {
+      progressLabel = `${targetItemDef.icon} ${q.progress}/${q.target}`;
+    }
 
     if (this.el.questStepPill) {
       this.el.questStepPill.textContent = t(lang, 'stepBadge', { ep: q.ep, total: QUESTS.length });
@@ -761,12 +786,29 @@ export class HudUI {
           } else {
             this.el.guideText.textContent = t(lang, 'ep3HintLantern');
           }
+        } else if (isCraftItemQ && targetItemDef) {
+          if (craftReady) {
+            this.el.guideText.textContent = t(lang, 'craftReadyPhaseHint', { target: L(targetItemDef, 'name', lang) });
+          } else if (gatherItemDef) {
+            const isl = ISLANDS.find((i) => i.id === q.targetIsland) || ISLANDS[0];
+            this.el.guideText.textContent = t(lang, 'craftGatherPhaseHint', {
+              island: L(isl, 'name', lang),
+              icon: gatherItemDef.icon,
+              mat: L(gatherItemDef, 'name', lang),
+              have: gatherHave,
+              need: gatherNeed,
+              target: L(targetItemDef, 'name', lang),
+            });
+          } else {
+            this.el.guideText.textContent = L(q, 'stepHint', lang) || L(q, 'desc', lang);
+          }
         } else {
           this.el.guideText.textContent = L(q, 'stepHint', lang) || L(q, 'desc', lang);
         }
       }
-      // Show quick "Go to Bridge" helper when target is on another unlocked island!
-      const showBridgeBtn = q.action === 'visit_island' && q.targetIsland && this.state.isIslandUnlocked(q.targetIsland);
+      // Show quick "Go to Bridge" helper when target resource is on another unlocked island and still gathering!
+      const needIslandBridge = q.targetIsland && q.targetIsland !== 'village' && q.targetIsland !== this.currentIslandId && !craftReady;
+      const showBridgeBtn = !!needIslandBridge && this.state.isIslandUnlocked(q.targetIsland);
       this._guideBridgeIslandId = showBridgeBtn ? q.targetIsland : null;
       if (this.el.btnGuideBridge) {
         this.el.btnGuideBridge.textContent = t(lang, 'btnGuideBridge');
@@ -886,16 +928,26 @@ export class HudUI {
       });
     } else if (this.activeTab === 'craft') {
       const stage = this.state.getUnlockStage();
+      const activeQ = this.state.getActiveQuest();
+      const missionOutId = activeQ?.action === 'craft_item' ? activeQ.targetItem : null;
       const STARTER_IDS = ['r_cream_plush', 'r_pink_plush', 'r_lantern'];
-      const recipes = stage <= 2
+      const baseRecipes = stage <= 2
         ? RECIPES.filter((r) => STARTER_IDS.includes(r.id))
         : RECIPES;
+      // Pin active mission recipe to #1, followed by currently craftable recipes!
+      const recipes = [...baseRecipes].sort((a, b) => {
+        const am = a.out === missionOutId ? 2 : canCraft(this.state, a) ? 1 : 0;
+        const bm = b.out === missionOutId ? 2 : canCraft(this.state, b) ? 1 : 0;
+        return bm - am;
+      });
       body.innerHTML = `
         <p class="menu-lead">${t(lang, stage <= 2 ? 'craftStage2Lead' : 'craftLead')}</p>
         <div class="recipe-grid">
           ${recipes.map((r) => {
             const ok = canCraft(this.state, r);
-            const isRec = stage <= 2 && r.id === 'r_cream_plush';
+            const isMission = r.out === missionOutId;
+            const isRec = isMission || (stage <= 2 && r.id === 'r_cream_plush');
+            const badgeText = isMission ? t(lang, 'craftMissionBadge') : t(lang, 'recommendedBadge');
             const out = ITEMS[r.out];
             const mats = Object.entries(r.in).map(([mid, need]) => {
               const m = ITEMS[mid];
@@ -910,7 +962,7 @@ export class HudUI {
                 <div class="rc-out">
                   <span class="ic-swatch">${renderItemIconSvg(out.id)}</span>
                   <div>
-                    <b>${L(out, 'name', lang)} ×${r.count}${isRec ? `<span class="rc-rec-badge">${t(lang, 'recommendedBadge')}</span>` : ''}</b>
+                    <b>${L(out, 'name', lang)} ×${r.count}${isRec ? `<span class="rc-rec-badge">${badgeText}</span>` : ''}</b>
                     <small>${L(out, 'desc', lang)}</small>
                   </div>
                 </div>

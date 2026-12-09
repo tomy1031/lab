@@ -479,6 +479,12 @@ button { cursor: pointer; }
   font-size: 14px;
   box-shadow: 0 6px 16px rgba(72, 118, 175, 0.3);
 }
+#btn-open-wrist.craft-ready-pulse {
+  background: linear-gradient(120deg, #ffbe42, #ff8eb8);
+  border-color: #fff6c2;
+  box-shadow: 0 0 0 4px rgba(255, 224, 110, 0.45), 0 8px 22px rgba(242, 140, 152, 0.48);
+  animation: slotPulse 1.15s ease-in-out infinite;
+}
 
 #mode-chips {
   display: flex;
