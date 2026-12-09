@@ -142,6 +142,7 @@ export function generateSkyWorld(world) {
     }
   }
   world.set(24, 2, -2, 'lantern', 0, null, false);
+  world.set(21, 1, -3, 'workbench', 0, null, true);
   landmarks.push({ kind: 'cottage', x: 26.8, y: 1, z: -4.8, roofColor: '#FFB8D2', rotY: -1.1 });
   landmarks.push({ kind: 'waterfall', x: 25.5, y: 0.4, z: 4.8, height: 12 });
 
@@ -150,9 +151,9 @@ export function generateSkyWorld(world) {
   addResource('m_tree3', 'tree', 21.0, 1, 2.2, { wood: 4, flower: 2 });
   addResource('m_cotton1', 'cotton', 20.0, 1, 0.2, { cotton: 4 });
   addResource('m_cotton2', 'cotton', 24.5, 2, -3.5, { cotton: 4 });
-  addResource('m_flower1', 'flower', 21.5, 1, -2.5, { flower: 3, seed: 3 });
-  addResource('m_flower2', 'flower', 26.5, 1, -0.5, { flower: 3, seed: 2 });
-  addResource('m_flower3', 'flower', 23.0, 1, 2.0, { flower: 3, seed: 2 });
+  addResource('m_nectar1', 'nectar_flower', 21.5, 1, -2.0, { meadow_nectar: 2, flower: 2, seed: 2 });
+  addResource('m_nectar2', 'nectar_flower', 26.5, 1, -0.5, { meadow_nectar: 2, flower: 2, seed: 2 });
+  addResource('m_nectar3', 'nectar_flower', 23.0, 1, 2.0, { meadow_nectar: 2, flower: 2, seed: 2 });
 
   // =========================================================================
   // 3. 水晶の洞窟 / Crystal Cave (-24, 1, -8)
@@ -197,6 +198,7 @@ export function generateSkyWorld(world) {
   world.set(5, 5, -24, 'lantern', 0, null, false);
   world.set(11, 5, -24, 'lantern', 0, null, false);
   world.set(8, 4, -26, 'star_block', 0, null, true);
+  world.set(6, 5, -23, 'workbench', 0, null, true);
   landmarks.push({ kind: 'cloud_star_tree', x: 8.5, y: 5, z: -27.5 });
   landmarks.push({ kind: 'waterfall', x: 14.5, y: 4.4, z: -23.5, height: 16 });
 
@@ -219,13 +221,15 @@ export function generateSkyWorld(world) {
   for (let x = -19; x <= -13; x++) world.set(x, 3, 21, 'fence', 0, null, false);
   world.set(-14, 3, 15, 'lantern', 0, null, false);
   world.set(-19, 3, 15, 'lantern', 0, null, false);
+  world.set(-15, 3, 15, 'workbench', 0, null, true);
   landmarks.push({ kind: 'grand_windmill', x: -21.5, y: 3, z: 18.0 });
   landmarks.push({ kind: 'cottage', x: -16.5, y: 3, z: 13.8, roofColor: '#FFE29E', rotY: 0.45 });
   landmarks.push({ kind: 'bunting', x1: -20.5, y1: 6.2, z1: 16.5, x2: -14.5, y2: 5.8, z2: 17.5 });
 
   addResource('w_tree1', 'tree', -23.0, 3, 14.5, { wood: 4, cotton: 2 });
   addResource('w_tree2', 'tree', -12.5, 3, 20.0, { wood: 4, flower: 2 });
-  addResource('w_cotton1', 'cotton', -22.0, 3, 22.0, { cotton: 4 });
+  addResource('w_breeze1', 'breeze_bush', -16.5, 3, 16.5, { wind_feather: 2, cotton: 2 });
+  addResource('w_breeze2', 'breeze_bush', -22.0, 3, 22.0, { wind_feather: 2, cotton: 2 });
   addResource('w_flower1', 'flower', -14.0, 3, 17.2, { flower: 3, seed: 3 });
 
   // =========================================================================
@@ -251,7 +255,8 @@ export function generateSkyWorld(world) {
   landmarks.push({ kind: 'waterfall', x: 16.5, y: 2.4, z: 24.5, height: 14 });
 
   addResource('r_tree1', 'tree', 23.0, 4, 16.5, { wood: 4, flower: 3 });
-  addResource('r_tree2', 'tree', 14.5, 3, 19.5, { wood: 4, cotton: 2 });
+  addResource('r_yuzu1', 'yuzu_tree', 18.5, 3, 15.8, { yuzu_drop: 2, cotton: 2 });
+  addResource('r_yuzu2', 'yuzu_tree', 14.5, 3, 19.5, { yuzu_drop: 2, wood: 2 });
   addResource('r_crys1', 'crystal', 21.0, 3, 22.0, { crystal: 3, flower: 1 });
   addResource('r_flower1', 'flower', 16.0, 3, 15.0, { flower: 4, seed: 3 });
 
@@ -271,6 +276,7 @@ export function generateSkyWorld(world) {
   world.set(-12, 7, -22, 'lantern', 0, null, false);
   world.set(-18, 7, -25, 'lantern', 0, null, false);
   world.set(-10, 7, -25, 'lantern', 0, null, false);
+  world.set(-11, 7, -23, 'workbench', 0, null, true);
 
   landmarks.push({ kind: 'grand_castle', x: -14.0, y: 7, z: -31.5 });
   landmarks.push({ kind: 'arch', x: -14.0, y: 7, z: -22.5 });
@@ -287,15 +293,16 @@ export function generateSkyWorld(world) {
   buildIsland({ cx: 44, cy: 1, cz: -8, rx: 7, rz: 7, topBlock: 'grass', underBlock: 'soft_stone', maxDepth: 4 });
   for (let x = 42; x <= 46; x++) world.set(x, 1, -8, 'peach_plush', 0, null, false);
   world.set(41, 2, -6, 'lantern', 0, null, false);
+  world.set(43, 2, -7, 'workbench', 0, null, true);
   world.set(46, 2, -9, 'table', 0, null, false);
   world.set(45, 2, -9, 'flowerpot', 0, null, false);
   landmarks.push({ kind: 'cottage', x: 46.2, y: 2, z: -11.0, roofColor: '#FFBFA8', rotY: -0.7 });
   landmarks.push({ kind: 'bunting', x1: 41.0, y1: 4.8, z1: -6.0, x2: 47.0, y2: 4.8, z2: -9.5 });
 
-  addResource('o_tree1', 'tree', 41.0, 2, -11.5, { wood: 4, flower: 3 });
-  addResource('o_tree2', 'tree', 47.8, 2, -5.5, { wood: 4, cotton: 2 });
-  addResource('o_tree3', 'tree', 42.5, 2, -3.5, { wood: 4, flower: 3 });
-  addResource('o_flower1', 'flower', 45.0, 2, -5.0, { flower: 4, seed: 3 });
+  addResource('o_peach1', 'peach_tree', 41.5, 2, -10.5, { peach_fruit: 2, wood: 3 });
+  addResource('o_peach2', 'peach_tree', 47.5, 2, -5.5, { peach_fruit: 2, cotton: 2 });
+  addResource('o_peach3', 'peach_tree', 42.5, 2, -3.5, { peach_fruit: 2, wood: 3 });
+  addResource('o_flower1', 'nectar_flower', 45.0, 2, -5.0, { meadow_nectar: 2, flower: 3, seed: 2 });
   addResource('o_cotton1', 'cotton', 40.5, 2, -9.0, { cotton: 4 });
 
   // =========================================================================
@@ -312,7 +319,8 @@ export function generateSkyWorld(world) {
   landmarks.push({ kind: 'hotspring_pool', x: -46.0, y: 3.05, z: -6.0 });
   landmarks.push({ kind: 'waterfall', x: -50.8, y: 2.4, z: -2.0, height: 14 });
 
-  addResource('h_tree1', 'tree', -49.5, 3, -9.5, { wood: 4, flower: 2 });
+  addResource('h_yuzu1', 'yuzu_tree', -42.5, 3, -3.5, { yuzu_drop: 3, stone: 1 });
+  addResource('h_yuzu2', 'yuzu_tree', -49.5, 3, -9.5, { yuzu_drop: 3, wood: 2 });
   addResource('h_stone1', 'stone', -42.0, 3, -9.5, { stone: 4 });
   addResource('h_crys1', 'crystal', -49.0, 3, -3.0, { crystal: 3, stone: 1 });
   addResource('h_cotton1', 'cotton', -42.5, 3, -2.5, { cotton: 4 });
@@ -335,8 +343,8 @@ export function generateSkyWorld(world) {
 
   addResource('mu_tree1', 'tree', -4.8, 4, 36.5, { wood: 4, flower: 3 });
   addResource('mu_tree2', 'tree', 4.8, 4, 36.5, { wood: 4, cotton: 3 });
-  addResource('mu_flower1', 'flower', -4.2, 4, 32.0, { flower: 4, seed: 3 });
-  addResource('mu_crys1', 'crystal', 4.2, 4, 32.0, { crystal: 3 });
+  addResource('mu_melody1', 'melody_crystal', -3.5, 4, 32.0, { melody_gem: 2, wood: 2 });
+  addResource('mu_melody2', 'melody_crystal', 3.8, 4, 32.0, { melody_gem: 2, crystal: 1 });
 
   // =========================================================================
   // 11. 気球の空港 / Sky Balloon Harbor (32, 4, -28) — Bridge unlocked by Ep.12 (Ch.2 Clear)
@@ -348,11 +356,13 @@ export function generateSkyWorld(world) {
   }
   world.set(27, 5, -26, 'lantern', 0, null, false);
   world.set(36, 5, -26, 'lantern', 0, null, false);
+  world.set(33, 5, -26, 'workbench', 0, null, true);
   world.set(34, 5, -29, 'chest', 0, null, false);
   landmarks.push({ kind: 'balloon_dock', x: 34.5, y: 5, z: -30.0 });
   landmarks.push({ kind: 'cottage', x: 28.5, y: 5, z: -31.5, roofColor: '#8ED0F9', rotY: 0.35 });
 
-  addResource('hb_tree1', 'tree', 37.0, 5, -24.5, { wood: 4, cotton: 3 });
+  addResource('hb_breeze1', 'breeze_bush', 30.5, 5, -24.5, { wind_feather: 3, cotton: 2 });
+  addResource('hb_breeze2', 'breeze_bush', 37.0, 5, -24.5, { wind_feather: 3, wood: 2 });
   addResource('hb_cotton1', 'cotton', 27.5, 5, -24.0, { cotton: 5 });
   addResource('hb_stone1', 'stone', 36.5, 5, -31.0, { stone: 4 });
 
@@ -372,7 +382,8 @@ export function generateSkyWorld(world) {
   landmarks.push({ kind: 'market_stall', x: -35.2, y: 5, z: -29.8, rotY: -0.45 });
   landmarks.push({ kind: 'bunting', x1: -42.0, y1: 8.2, z1: -27.0, x2: -34.0, y2: 8.2, z2: -27.0 });
 
-  addResource('bk_tree1', 'tree', -42.5, 5, -25.0, { wood: 4, flower: 3 });
+  addResource('bk_candy1', 'candy_bush', -35.5, 5, -24.5, { sugar_berry: 2, cotton: 2 });
+  addResource('bk_candy2', 'candy_bush', -41.5, 5, -25.5, { sugar_berry: 2, wood: 2 });
   addResource('bk_cotton1', 'cotton', -33.5, 5, -24.5, { cotton: 5 });
   addResource('bk_flower1', 'flower', -41.5, 5, -30.5, { flower: 4, seed: 3 });
 
@@ -386,8 +397,8 @@ export function generateSkyWorld(world) {
   world.set(44, 4, 23, 'bookshelf', 0, null, false);
   landmarks.push({ kind: 'library_dome', x: 42.0, y: 4, z: 24.5 });
 
-  addResource('lb_tree1', 'tree', 38.0, 4, 25.5, { wood: 4, flower: 2 });
-  addResource('lb_tree2', 'tree', 46.5, 4, 24.5, { wood: 4, cotton: 2 });
+  addResource('lb_book1', 'book_tree', 38.5, 4, 24.5, { cloud_scroll: 2, wood: 3 });
+  addResource('lb_book2', 'book_tree', 46.0, 4, 23.5, { cloud_scroll: 2, cotton: 2 });
   addResource('lb_flower1', 'flower', 45.0, 4, 18.5, { flower: 4, seed: 3 });
 
   // =========================================================================
@@ -402,7 +413,8 @@ export function generateSkyWorld(world) {
 
   addResource('ck_tree1', 'tree', -36.5, 4, 27.0, { wood: 4, cotton: 2 });
   addResource('ck_stone1', 'stone', -44.0, 4, 21.0, { stone: 4 });
-  addResource('ck_crys1', 'crystal', -36.0, 4, 20.5, { crystal: 3 });
+  addResource('ck_melody1', 'melody_crystal', -36.5, 4, 20.5, { melody_gem: 2, stone: 2 });
+  addResource('ck_melody2', 'melody_crystal', -43.0, 4, 24.5, { melody_gem: 2, wood: 2 });
 
   // =========================================================================
   // 15. オーロラ水晶島 / Aurora Crystal Isle (20, 7, -50) — Bridge unlocked by Ep.19

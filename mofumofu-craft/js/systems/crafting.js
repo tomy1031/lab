@@ -22,7 +22,7 @@ export function craftRecipe(state, recipeId, audio = null) {
   }
 
   state.addItem(recipe.out, recipe.count);
-  state.recordCraft();
+  state.recordCraft(recipe.out);
 
   // Auto-select or offer in hotbar if not already there and a slot is free? Keep user's hotbar intact, emit event
   if (audio) audio.playCraft();

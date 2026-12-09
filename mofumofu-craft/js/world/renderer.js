@@ -1156,6 +1156,120 @@ export class WorldRenderer {
         const b1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 1), stoneMat); b1.position.set(0, 0.45, 0); b1.scale.set(1.18, 0.82, 1.0);
         const b2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.44, 1), stoneMat); b2.position.set(0.48, 0.28, 0.28);
         g.add(b1, b2);
+      } else if (r.kind === 'nectar_flower') {
+        // Giant glowing golden-hearted Meadow Nectar bloom cluster!
+        const stemMat = new THREE.MeshStandardMaterial({ color: '#78C858' });
+        const petalCols = ['#FFE278', '#FFB8DC', '#FFF5B8'];
+        const nectarCoreMat = new THREE.MeshStandardMaterial({ color: '#FFF08A', emissive: '#FFBE30', emissiveIntensity: 0.9, roughness: 0.25 });
+        for (let i = 0; i < 3; i++) {
+          const ang = (i / 3) * Math.PI * 2;
+          const fx = Math.cos(ang) * 0.36;
+          const fz = Math.sin(ang) * 0.36;
+          const h = 0.72 + (i === 0 ? 0.24 : 0);
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, h, 6), stemMat);
+          stem.position.set(fx, h * 0.5, fz);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), new THREE.MeshStandardMaterial({ color: petalCols[i], roughness: 0.62 }));
+          head.scale.set(1.25, 0.45, 1.25); head.position.set(fx, h + 0.06, fz);
+          const core = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), nectarCoreMat);
+          core.position.set(fx, h + 0.16, fz);
+          g.add(stem, head, core);
+        }
+      } else if (r.kind === 'peach_tree') {
+        // Warm peach-blossom tree hung with bright glowing pastel peaches!
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.26, 0.44, 2.0, 9),
+          new THREE.MeshStandardMaterial({ color: '#C69062', map: this.textures.wood, roughness: 0.86 }),
+        );
+        trunk.position.y = 1.0;
+        g.add(trunk);
+        const canopyMat = applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#FFD2BD', map: this.textures.plush, roughness: 0.82 }), '#FFF5EE', 2.2, 0.32);
+        for (const [cx, cy, cz, rad] of [[0, 2.55, 0, 1.18], [-0.82, 2.2, 0.4, 0.85], [0.82, 2.25, -0.35, 0.85], [0.1, 3.2, 0.1, 0.8]]) {
+          const sp = new THREE.Mesh(new THREE.SphereGeometry(rad, 10, 8), canopyMat);
+          sp.scale.set(1.12, 0.82, 1.12); sp.position.set(cx, cy, cz);
+          g.add(sp);
+        }
+        const peachMat = new THREE.MeshStandardMaterial({ color: '#FF9F84', emissive: '#FF7058', emissiveIntensity: 0.38, roughness: 0.38 });
+        for (const [px, py, pz] of [[-0.65, 1.82, 0.65], [0.68, 1.9, 0.52], [0.05, 1.95, -0.82], [-0.55, 2.55, -0.58], [0.58, 2.6, 0.35]]) {
+          const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), peachMat);
+          fruit.position.set(px, py, pz);
+          g.add(fruit);
+        }
+      } else if (r.kind === 'breeze_bush') {
+        // Sky-blue wind-feather plumes swaying cleanly in the sky breeze!
+        const base = new THREE.Mesh(new THREE.SphereGeometry(0.58, 10, 8), new THREE.MeshStandardMaterial({ color: '#A4E492', roughness: 0.86 }));
+        base.scale.set(1.2, 0.65, 1.2); base.position.y = 0.34;
+        g.add(base);
+        const featherMat = new THREE.MeshStandardMaterial({ color: '#B4ECFF', emissive: '#64C8FF', emissiveIntensity: 0.55, roughness: 0.35 });
+        for (let i = 0; i < 4; i++) {
+          const ang = (i / 4) * Math.PI * 2 + 0.3;
+          const plume = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.05, 7), featherMat);
+          plume.position.set(Math.cos(ang) * 0.28, 0.88 + (i % 2) * 0.14, Math.sin(ang) * 0.28);
+          plume.rotation.z = Math.cos(ang) * 0.25;
+          plume.rotation.x = Math.sin(ang) * 0.25;
+          g.add(plume);
+        }
+      } else if (r.kind === 'yuzu_tree') {
+        // Lush green citrus bush studded with bright glowing yellow Yuzu fruits!
+        const bush = new THREE.Mesh(
+          new THREE.SphereGeometry(0.78, 10, 8),
+          applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#86D678', map: this.textures.plush, roughness: 0.84 }), '#E4FFDA', 2.2, 0.26),
+        );
+        bush.scale.set(1.16, 0.92, 1.16); bush.position.y = 0.68;
+        g.add(bush);
+        const yuzuMat = new THREE.MeshStandardMaterial({ color: '#FFE052', emissive: '#FFBA20', emissiveIntensity: 0.55, roughness: 0.32 });
+        for (const [yx, yy, yz] of [[0, 1.25, 0.38], [-0.55, 0.85, 0.45], [0.58, 0.9, 0.32], [0.15, 0.88, -0.62], [-0.45, 1.08, -0.35]]) {
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), yuzuMat);
+          orb.position.set(yx, yy, yz);
+          g.add(orb);
+        }
+      } else if (r.kind === 'candy_bush') {
+        // Frosted pink cotton-candy bush studded with glossy Sugar Berries!
+        const bush = new THREE.Mesh(
+          new THREE.SphereGeometry(0.76, 10, 8),
+          applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#FFD4E8', map: this.textures.plush, roughness: 0.8 }), '#FFFFFF', 2.2, 0.35),
+        );
+        bush.scale.set(1.18, 0.85, 1.18); bush.position.y = 0.6;
+        g.add(bush);
+        const berryMat = new THREE.MeshStandardMaterial({ color: '#FF6EA6', emissive: '#FF4C8E', emissiveIntensity: 0.5, roughness: 0.22 });
+        for (const [bx, by, bz] of [[0, 1.16, 0.24], [-0.52, 0.78, 0.46], [0.54, 0.82, 0.34], [-0.28, 0.88, -0.58], [0.42, 0.95, -0.36]]) {
+          const berry = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), berryMat);
+          berry.position.set(bx, by, bz);
+          g.add(berry);
+        }
+      } else if (r.kind === 'book_tree') {
+        // Soft cloud-blossom library tree adorned with glowing golden Cloud Parchments!
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.4, 1.9, 9),
+          new THREE.MeshStandardMaterial({ color: '#D4A576', map: this.textures.wood, roughness: 0.84 }),
+        );
+        trunk.position.y = 0.95;
+        g.add(trunk);
+        const cloudMat = applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#E8F6FF', map: this.textures.cloud, roughness: 0.74 }), '#FFFFFF', 2.0, 0.35);
+        for (const [cx, cy, cz, rad] of [[0, 2.45, 0, 1.12], [-0.72, 2.1, 0.35, 0.78], [0.75, 2.15, -0.3, 0.78]]) {
+          const sp = new THREE.Mesh(new THREE.SphereGeometry(rad, 10, 8), cloudMat);
+          sp.scale.set(1.12, 0.82, 1.12); sp.position.set(cx, cy, cz);
+          g.add(sp);
+        }
+        const scrollMat = new THREE.MeshStandardMaterial({ color: '#FFF2B2', emissive: '#FFD054', emissiveIntensity: 0.65, roughness: 0.35 });
+        for (const [sx, sy, sz] of [[-0.6, 1.8, 0.55], [0.62, 1.85, 0.45], [0, 1.9, -0.72]]) {
+          const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.42, 10), scrollMat);
+          sc.rotation.z = 0.5;
+          sc.position.set(sx, sy, sz);
+          g.add(sc);
+        }
+      } else if (r.kind === 'melody_crystal') {
+        // Lavender-gold singing chime crystal spires!
+        const cMat = new THREE.MeshStandardMaterial({ color: '#E0C4FF', emissive: '#A874FF', emissiveIntensity: 0.95, roughness: 0.16 });
+        const gMat = new THREE.MeshStandardMaterial({ color: '#FFF2A6', emissive: '#FFD24C', emissiveIntensity: 0.85, roughness: 0.2 });
+        for (const [sx, sy, sz, rad, h, rz, mat] of [
+          [0, 0.78, 0, 0.3, 1.5, 0, cMat],
+          [-0.36, 0.55, 0.18, 0.22, 1.05, 0.26, gMat],
+          [0.36, 0.58, -0.16, 0.22, 1.1, -0.28, cMat],
+        ]) {
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), mat);
+          sp.position.set(sx, sy, sz); sp.rotation.z = rz;
+          g.add(sp);
+        }
       } else if (r.kind === 'crystal' || r.kind === 'star_crystal') {
         const isStar = r.kind === 'star_crystal';
         const cMat = new THREE.MeshStandardMaterial({

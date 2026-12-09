@@ -193,11 +193,20 @@ test('Farming system plants seed, waters, grows to stage 2, harvests & completes
   const building = new BuildingSystem(null, world, state, null, null);
   const farming = new FarmingSystem(null, world, state, null, null);
 
-  // Advance Ep.1 -> Ep.4 sequentially by laying blueprint & hand-building the 24-voxel house!
+  // Advance Ep.1 -> Ep.4 sequentially: house blueprint + Flower Meadow nectar -> flowerpot craft!
   state.addFriendship('mokku', 1);
   state.recordCraft();
   buildCompleteBlueprintHouse(world, state, building);
+  assert.equal(state.getActiveQuest().id, 'q4_meadow');
+  // Simply stepping on Flower Meadow must NOT clear Ep.4 — must gather Meadow Nectar & craft Flower Pot!
   state.recordIslandVisited('meadow');
+  assert.equal(state.quests.q4_meadow.done, false, 'Just visiting Flower Meadow must NOT clear Ep.4!');
+  state.addItem('meadow_nectar', 2);
+  const gNectar = state.recordGather('meadow_nectar', 2);
+  assert.equal(gNectar.isNewMaterial, true, 'First Meadow Nectar triggers new biome material discovery!');
+  assert.equal(gNectar.materialsReady, true, '2 Meadow Nectar + stone makes Flower Pot ready to craft!');
+  assert.equal(craftRecipe(state, 'r_flowerpot').ok, true);
+  assert.equal(state.quests.q4_meadow.done, true);
   assert.equal(state.getActiveQuest().id, 'q5_farm');
 
   // Plant on empty farm_soil at (5, 0, 3)
@@ -220,12 +229,31 @@ test('Farming system plants seed, waters, grows to stage 2, harvests & completes
   assert.equal(farming.getCropAt(5, 0, 3), null);
 });
 
-test('Strict sequential 30-episode story, 15 Rainbow Sky Bridges, 5 Star Shards & delta save round-trip', () => {
+test('Zero walk-only visit_island quests: all 30 episodes play through Minecraft Gather -> Craft -> Build & save round-trip', () => {
   const world = new VoxelWorld();
   generateSkyWorld(world);
   const state = new GameState();
   const building = new BuildingSystem(null, world, state, null, null);
   const farming = new FarmingSystem(null, world, state, null, null);
+
+  // Structural guarantee: ZERO boring walk-only `visit_island` episodes remain, and every recipe ingredient exists!
+  assert.equal(QUESTS.filter((q) => q.action === 'visit_island').length, 0, 'Zero walk-only visit_island quests!');
+  for (const r of RECIPES) {
+    assert.ok(ITEMS[r.out], `Recipe ${r.id} output ${r.out} exists`);
+    for (const matId of Object.keys(r.in)) {
+      assert.ok(ITEMS[matId], `Recipe ${r.id} ingredient ${matId} exists`);
+    }
+  }
+
+  // Helper: simulate gathering an island's materials & crafting the quest's target item!
+  const gatherAndCraft = (gatherDrops, recipeId) => {
+    for (const [mat, cnt] of Object.entries(gatherDrops)) {
+      state.addItem(mat, cnt);
+      state.recordGather(mat, cnt);
+    }
+    const r = craftRecipe(state, recipeId);
+    assert.equal(r.ok, true, `Expected recipe ${recipeId} to craft cleanly`);
+  };
 
   // Guard check: placing 10 blocks + lanterns on Ep.1 must NEVER accidentally finish Ep.3!
   for (let i = 0; i < 8; i++) state.recordBlockPlaced('cream_plush');
@@ -235,7 +263,7 @@ test('Strict sequential 30-episode story, 15 Rainbow Sky Bridges, 5 Star Shards 
   assert.deepEqual(state.getUnlockedIslands(), ['village'], 'Only Starter Village unlocked initially');
   assert.equal(world.has(14, 0, -2), false, 'Meadow sky gap is open before Ep.3');
 
-  // Step through all 30 episodes sequentially one-by-one!
+  // Play all 30 episodes sequentially through Gather -> Craft -> Build!
   state.addFriendship('mokku', 1); // Ep.1
   state.recordCraft(); // Ep.2
   buildCompleteBlueprintHouse(world, state, building); // Ep.3 -> 24 real voxels -> unlocks meadow bridge!
@@ -244,29 +272,29 @@ test('Strict sequential 30-episode story, 15 Rainbow Sky Bridges, 5 Star Shards 
   syncUnlockedBridges(world, state.getUnlockedIslands());
   assert.equal(world.has(14, 0, -2), true, 'Rainbow Bridge to Flower Meadow materialized!');
 
-  state.recordIslandVisited('meadow'); // Ep.4
+  gatherAndCraft({ meadow_nectar: 2 }, 'r_flowerpot'); // Ep.4 (Flower Meadow)
   state.recordHarvest(); // Ep.5 -> unlocks orchard
-  state.recordIslandVisited('orchard'); // Ep.6 (Ch.1) -> unlocks windmill
-  state.recordIslandVisited('windmill'); // Ep.7 -> unlocks rainbow
-  state.recordIslandVisited('rainbow'); // Ep.8 -> unlocks crystal
-  state.recordCrystalMined(3); // Ep.9 -> unlocks hotspring
-  state.recordIslandVisited('hotspring'); // Ep.10 -> unlocks music
-  state.recordIslandVisited('music'); // Ep.11
-  for (let i = 0; i < 5; i++) state.recordBlockPlaced('pink_plush'); // Ep.12 (Ch.2) -> unlocks harbor
-  state.recordIslandVisited('harbor'); // Ep.13 -> unlocks bakery
-  state.recordIslandVisited('bakery'); // Ep.14 -> unlocks library
-  state.recordIslandVisited('library'); // Ep.15 -> unlocks clockwork
-  state.recordIslandVisited('clockwork'); // Ep.16
-  for (let i = 0; i < 3; i++) state.recordCraft(); // Ep.17
+  gatherAndCraft({ peach_fruit: 2 }, 'r_peach_plush'); // Ep.6 (Peach Orchard, Ch.1) -> unlocks windmill
+  gatherAndCraft({ wind_feather: 2 }, 'r_cloud_block'); // Ep.7 (Windmill Hill) -> unlocks rainbow
+  gatherAndCraft({ yuzu_drop: 2 }, 'r_mint_plush'); // Ep.8 (Rainbow Falls) -> unlocks crystal
+  state.addItem('crystal', 3); state.recordGather('crystal', 3); // Ep.9 (Crystal Cave) -> unlocks hotspring
+  gatherAndCraft({ yuzu_drop: 2 }, 'r_spring_tile'); // Ep.10 (Cloud Springs) -> unlocks music
+  gatherAndCraft({ melody_gem: 2 }, 'r_music_box'); // Ep.11 (Music Box Isle)
+  for (let i = 0; i < 5; i++) state.recordBlockPlaced('music_box'); // Ep.12 (Ch.2) -> unlocks harbor
+  gatherAndCraft({ wind_feather: 2 }, 'r_sky_plush'); // Ep.13 (Balloon Harbor) -> unlocks bakery
+  gatherAndCraft({ sugar_berry: 2 }, 'r_macaron_block'); // Ep.14 (Sweet Pastry Isle) -> unlocks library
+  gatherAndCraft({ cloud_scroll: 2 }, 'r_bookshelf'); // Ep.15 (Cloud Library Isle) -> unlocks clockwork
+  gatherAndCraft({ melody_gem: 2 }, 'r_toy_clock'); // Ep.16 (Toy Clockwork Isle)
+  gatherAndCraft({ sugar_berry: 1 }, 'r_plush_sofa'); // Ep.17 (Home Furniture Craft)
   for (let i = 0; i < 3; i++) state.addFriendship('mokku', 1); // Ep.18 (Ch.3) -> unlocks star
-  state.recordIslandVisited('star'); // Ep.19 -> unlocks aurora
-  state.recordIslandVisited('aurora'); // Ep.20
+  gatherAndCraft({ star_shard: 2, crystal: 1 }, 'r_star_block'); // Ep.19 (Star Sky Island) -> unlocks aurora
+  gatherAndCraft({ crystal: 2 }, 'r_window_block'); // Ep.20 (Aurora Crystal Isle)
   for (let i = 0; i < 2; i++) state.recordHarvest(); // Ep.21
   for (let i = 0; i < 3; i++) state.recordBlockPlaced('lantern'); // Ep.22
-  state.recordCrystalMined(3); // Ep.23
+  state.addItem('star_shard', 3); state.recordGather('star_shard', 3); // Ep.23 (Star Crystal Mining)
   state.addFriendship('popo', 1); // Ep.24 (Ch.4) -> unlocks sanctuary
-  state.recordIslandVisited('sanctuary'); // Ep.25 -> unlocks castle
-  state.recordIslandVisited('castle'); // Ep.26
+  gatherAndCraft({ star_shard: 2 }, 'r_star_arch'); // Ep.25 (Cloud Sanctuary) -> unlocks castle
+  gatherAndCraft({ star_shard: 2 }, 'r_royal_throne'); // Ep.26 (Cloud Castle Throne Craft)
   for (let i = 0; i < 6; i++) state.recordBlockPlaced('star_block'); // Ep.27
   for (let i = 0; i < 3; i++) state.addFriendship('luna', 1); // Ep.28
   state.addFriendship('luna', 1); // Ep.29
@@ -275,6 +303,7 @@ test('Strict sequential 30-episode story, 15 Rainbow Sky Bridges, 5 Star Shards 
   assert.equal(state.getCompletedQuestCount(), 30, 'All 30 story episodes completed sequentially');
   assert.equal(state.getUnlockedIslands().length, 16, 'All 16 sky islands unlocked via bridges');
   assert.equal(state.getEarnedStarShards(), 5, 'All 5 chapter Star Shards earned');
+  assert.ok(state.stats.discoveredMaterials.length >= 8, 'Discovered all biome-exclusive materials across the islands');
 
   syncUnlockedBridges(world, state.getUnlockedIslands());
   world.set(4, 1, -2, 'pink_plush', 2, '#C7BAFA');
@@ -392,17 +421,21 @@ test('Progressive Disclosure & Dragon Quest Builders Blueprint: lay scroll -> 4 
   assert.equal(world.has(DEFAULT_BLUEPRINT_ORIGIN.x + 1, DEFAULT_BLUEPRINT_ORIGIN.y, DEFAULT_BLUEPRINT_ORIGIN.z + 2), false);
   assert.equal(world.has(DEFAULT_BLUEPRINT_ORIGIN.x + 1, DEFAULT_BLUEPRINT_ORIGIN.y + 1, DEFAULT_BLUEPRINT_ORIGIN.z + 2), false);
 
-  // Visit Flower Meadow -> Stage 4 (Ep.5): 6 slots incl. seed & watering_can, auto-selects seed
-  state.recordIslandVisited('meadow');
+  // Ep.4 Gather Meadow Nectar & Craft Flower Pot -> Stage 4 (Ep.5): 6 slots incl. seed & watering_can, auto-selects seed!
+  state.addItem('meadow_nectar', 2);
+  state.recordGather('meadow_nectar', 2);
+  assert.equal(craftRecipe(state, 'r_flowerpot').ok, true);
   assert.equal(state.getUnlockStage(), 4);
   assert.equal(state.getVisibleHotbar().length, 6);
   assert.ok(state.getVisibleHotbar().includes('seed'));
   assert.ok(state.getVisibleHotbar().includes('watering_can'));
   assert.equal(state.getSelectedItemId(), 'seed');
 
-  // Clear Ep.5 + Ep.6 -> Stage 5: full 9-slot hotbar
+  // Clear Ep.5 (Farm) + Ep.6 (Peach Orchard Gather -> Peach Plush Craft) -> Stage 5: full 9-slot hotbar!
   state.recordHarvest();
-  state.recordIslandVisited('orchard');
+  state.addItem('peach_fruit', 2);
+  state.recordGather('peach_fruit', 2);
+  assert.equal(craftRecipe(state, 'r_peach_plush').ok, true);
   assert.equal(state.getUnlockStage(), 5);
   assert.equal(state.getVisibleHotbar().length, 9);
 

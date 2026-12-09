@@ -1,5 +1,5 @@
 // js/core/state.js — Persistent game state, inventory, hotbar, quests, undo/redo, settings & world export.
-import { DEFAULT_HOTBAR, INITIAL_INVENTORY, ITEMS, QUESTS, ISLANDS, DYE_COLORS } from './constants.js';
+import { DEFAULT_HOTBAR, INITIAL_INVENTORY, ITEMS, RECIPES, QUESTS, ISLANDS, DYE_COLORS } from './constants.js';
 import { detectDefaultLang } from './i18n.js';
 
 const SAVE_KEY = 'mofumofu_craft_vr_save_v3';
@@ -8,6 +8,18 @@ const SETTINGS_KEY = 'mofumofu_craft_vr_settings_v1';
 const STAGE3_LAY_HOTBAR = ['house_blueprint', 'cream_plush', 'pink_plush', 'roof_block', 'lantern'];
 const STAGE3_HOTBAR = ['cream_plush', 'pink_plush', 'roof_block', 'lantern'];
 const STAGE4_HOTBAR = ['cream_plush', 'pink_plush', 'roof_block', 'lantern', 'seed', 'watering_can'];
+
+export const BIOME_DISCOVERY_MATERIALS = new Set([
+  'meadow_nectar',
+  'peach_fruit',
+  'wind_feather',
+  'yuzu_drop',
+  'crystal',
+  'melody_gem',
+  'sugar_berry',
+  'cloud_scroll',
+  'star_shard',
+]);
 
 export const DEFAULT_SETTINGS = {
   lang: detectDefaultLang(), // 'ja' | 'en'
@@ -51,6 +63,7 @@ export class GameState {
       totalTalks: 0,
       hasMoved: false,
       visitedIslands: ['village'],
+      discoveredMaterials: [],
     };
 
     this.undoStack = []; // { type: 'set', x,y,z, prev, next } or batch { type: 'batch', edits: [...] }
@@ -415,10 +428,59 @@ export class GameState {
     return false;
   }
 
-  recordCraft() {
+  /** Return the target Recipe object for a `craft_item` quest (or null). */
+  getQuestTargetRecipe(q = this.getActiveQuest()) {
+    if (!q || q.action !== 'craft_item' || !q.targetItem) return null;
+    return RECIPES.find((r) => r.out === q.targetItem) || null;
+  }
+
+  /** Return true when the player has gathered all ingredients needed for the active `craft_item` quest! */
+  isCraftQuestReady(q = this.getActiveQuest()) {
+    const rec = this.getQuestTargetRecipe(q);
+    if (!rec) return false;
+    if (this.settings.creative) return true;
+    for (const [matId, need] of Object.entries(rec.in)) {
+      if (!this.hasItem(matId, need)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Record gathering a material from a 3D resource node!
+   * Tracks first-time biome material discovery, advances `gather_item` quests,
+   * and detects the exact moment a `craft_item` quest becomes ready to craft!
+   */
+  recordGather(itemId, amount = 1) {
+    if (!Array.isArray(this.stats.discoveredMaterials)) this.stats.discoveredMaterials = [];
+    let isNewMaterial = false;
+    if (BIOME_DISCOVERY_MATERIALS.has(itemId) && !this.stats.discoveredMaterials.includes(itemId)) {
+      this.stats.discoveredMaterials.push(itemId);
+      isNewMaterial = true;
+      this.emit('materialDiscovered', { itemId });
+    }
+    if (itemId === 'crystal') this.stats.crystalsMined += amount;
+
+    const active = this.getActiveQuest();
+    let materialsReady = false;
+    if (active) {
+      if (active.action === 'gather_item' && active.targetItem === itemId) {
+        this.advanceQuest(active.id, null, amount);
+      } else if (active.action === 'mine_crystal' && itemId === 'crystal') {
+        this.advanceQuest(active.id, null, amount);
+      } else if (active.action === 'craft_item') {
+        materialsReady = this.isCraftQuestReady(active);
+      }
+    }
+    return { isNewMaterial, materialsReady };
+  }
+
+  recordCraft(itemId = null) {
     this.stats.crafted += 1;
     const active = this.getActiveQuest();
-    if (active && active.action === 'craft') {
+    if (!active) return;
+    if (active.action === 'craft') {
+      this.advanceQuest(active.id, null, 1);
+    } else if (active.action === 'craft_item' && active.targetItem && active.targetItem === itemId) {
       this.advanceQuest(active.id, null, 1);
     }
   }
@@ -432,11 +494,7 @@ export class GameState {
   }
 
   recordCrystalMined(amount = 1) {
-    this.stats.crystalsMined += amount;
-    const active = this.getActiveQuest();
-    if (active && active.action === 'mine_crystal') {
-      this.advanceQuest(active.id, null, amount);
-    }
+    return this.recordGather('crystal', amount);
   }
 
   recordIslandVisited(islandId) {

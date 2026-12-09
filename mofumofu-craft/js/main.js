@@ -136,10 +136,22 @@ function updateActiveSignpost(q) {
       }
       guidance.setSignpost({ x: center.x, y: signY, z: center.z }, label);
     }
-  } else if (q.id === 'q4_meadow') {
-    guidance.setSignpost({ x: 12.5, y: 2.45, z: -1.5 }, t(lg, 'signBridgeCross'));
   } else if (q.id === 'q5_farm') {
     guidance.setSignpost({ x: 6.5, y: 2.35, z: 4.0 }, t(lg, vr ? 'signFarmVr' : 'signFarmPc'));
+  } else if ((q.action === 'craft_item' || q.action === 'gather_item') && q.guide?.pos) {
+    const matId = q.action === 'gather_item' ? q.targetItem : q.gatherItem;
+    const matItem = matId ? ITEMS[matId] : null;
+    if (q.action === 'craft_item' && state.isCraftQuestReady(q)) {
+      guidance.setSignpost(null, '');
+    } else if (matItem) {
+      const p = q.guide.pos;
+      guidance.setSignpost(
+        { x: p.x, y: p.y + 2.35, z: p.z },
+        t(lg, vr ? 'signGatherBiomeVr' : 'signGatherBiomePc', { name: L(matItem, 'name', lg) }),
+      );
+    } else {
+      guidance.setSignpost(null, '');
+    }
   } else {
     guidance.setSignpost(null, '');
   }
@@ -561,35 +573,60 @@ function performPrimaryAction(fromVRController = null, allowBlockPlace = true) {
     return;
   }
 
-  // Gather Resource Node
+  // Gather Resource Node (Minecraft-style Biome Material Gathering & Recipe Discovery!)
   const nodeHit = worldRenderer.raycastResources(origin, dir, 7.0);
   if (nodeHit) {
     const node = nodeHit.resource;
-    const bonus = (node.kind === 'tree' && selItem.id === 'axe') ||
-      ((node.kind === 'stone' || node.kind === 'crystal' || node.kind === 'star_crystal') && selItem.id === 'pickaxe')
-      ? 2 : 1;
+    const isTreeLike = node.kind === 'tree' || node.kind === 'peach_tree' || node.kind === 'book_tree';
+    const isRockLike = node.kind === 'stone' || node.kind === 'crystal' || node.kind === 'star_crystal' || node.kind === 'melody_crystal';
+    const bonus = (isTreeLike && selItem.id === 'axe') || (isRockLike && selItem.id === 'pickaxe') ? 2 : 1;
     node.hp -= bonus;
     node.wobble = 1.0;
 
     const pColor = node.kind === 'tree' ? '#FFC7DC'
+      : node.kind === 'peach_tree' ? '#FFB49A'
+      : node.kind === 'nectar_flower' ? '#FFE478'
+      : node.kind === 'breeze_bush' ? '#A2E2FF'
+      : node.kind === 'yuzu_tree' ? '#FFE052'
+      : node.kind === 'candy_bush' ? '#FF8CC0'
+      : node.kind === 'book_tree' ? '#FFF0B8'
+      : node.kind === 'melody_crystal' ? '#D6B6FF'
       : node.kind === 'cotton' ? '#FFFFFF'
       : node.kind === 'crystal' ? '#7AE8FF'
       : node.kind === 'star_crystal' ? '#FFE37A'
       : '#D4CFE6';
     worldRenderer.spawnBurst(node.x, node.y + 0.9, node.z, pColor, 10, 'puff');
-    audio.playGather(node.kind === 'crystal' || node.kind === 'star_crystal' ? 'crystal' : node.kind === 'cotton' ? 'cotton' : 'wood');
+    audio.playGather(isRockLike ? 'crystal' : (node.kind === 'cotton' || node.kind === 'breeze_bush') ? 'cotton' : 'wood');
     rig.pulseHaptic(fromVRController, 0.4, 40);
 
     if (node.hp <= 0) {
       node.cooldown = 18;
       const gained = [];
+      let newDiscoveryItem = null;
+      let becameCraftReady = false;
+      const wasCraftReady = state.isCraftQuestReady();
       for (const [k, amt] of Object.entries(node.drops)) {
         state.addItem(k, amt);
         gained.push(`${ITEMS[k]?.icon || ''}${L(ITEMS[k], 'name', lang())}×${amt}`);
-        if (k === 'crystal') state.recordCrystalMined(amt);
-        if (k === 'star_shard') state.advanceQuest('q7_star', 1);
+        const gRes = state.recordGather(k, amt);
+        if (gRes?.isNewMaterial && !newDiscoveryItem) newDiscoveryItem = ITEMS[k];
+        if (gRes?.materialsReady) becameCraftReady = true;
       }
-      hud.toast(t(lang(), 'toastGained', { items: gained.join(' / ') }));
+
+      if (newDiscoveryItem) {
+        audio.playCraft();
+        worldRenderer.spawnBurst(node.x, node.y + 1.4, node.z, '#FFE880', 16, 'star');
+        hud.toast(t(lang(), 'toastNewMaterial', { icon: newDiscoveryItem.icon, name: L(newDiscoveryItem, 'name', lang()) }), 4400);
+      } else if (becameCraftReady && !wasCraftReady) {
+        const aq = state.getActiveQuest();
+        const targetDef = aq?.targetItem ? ITEMS[aq.targetItem] : null;
+        audio.playCraft();
+        hud.toast(t(lang(), 'toastCraftReady', { name: targetDef ? L(targetDef, 'name', lang()) : '' }), 4400);
+      } else {
+        hud.toast(t(lang(), 'toastGained', { items: gained.join(' / ') }));
+      }
+      updateActiveSignpost(state.getActiveQuest());
+      hud.refresh();
       scheduleSave();
     }
     return;
@@ -875,6 +912,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' || e.code === 'Tab') {
     e.preventDefault();
     if (state.getUnlockStage() >= 2) {
+      if (!hud.menuOpen && state.isCraftQuestReady()) {
+        hud.activeTab = 'craft';
+      }
       hud.setMenuOpen(!hud.menuOpen);
       audio.playUiClick();
     }
@@ -1080,8 +1120,14 @@ renderer.setAnimationLoop((now) => {
         const rd = resHit.resident.data;
         hud.setContextHint(t(lg, 'hintTalk', { name: L(rd, 'name', lg), role: L(rd, 'role', lg) }));
       } else if (nodeHit) {
-        const rk = nodeHit.resource.kind;
-        hud.setContextHint(t(lg, rk === 'tree' ? 'hintChop' : rk === 'crystal' || rk === 'star_crystal' ? 'hintMine' : 'hintGather'));
+        const dropKeys = Object.keys(nodeHit.resource.drops || {});
+        const firstDrop = dropKeys.length > 0 ? ITEMS[dropKeys[0]] : null;
+        if (firstDrop) {
+          hud.setContextHint(t(lg, 'hintGatherBiome', { icon: firstDrop.icon, name: L(firstDrop, 'name', lg) }));
+        } else {
+          const rk = nodeHit.resource.kind;
+          hud.setContextHint(t(lg, rk === 'tree' ? 'hintChop' : rk === 'crystal' || rk === 'star_crystal' ? 'hintMine' : 'hintGather'));
+        }
       } else if (bpPreviewCheck) {
         hud.setContextHint(t(lg, bpPreviewCheck.ok ? 'hintLayBlueprintOk' : 'hintLayBlueprintNo'));
       } else if (bpHoverHit) {
@@ -1283,6 +1329,32 @@ if (shotMode) {
       rig.root.position.set(6.4, 1.0, -0.5);
       rig.yaw = -1.42;
       rig.pitch = -0.06;
+    } else if (shotMode === 'meadow') {
+      // Ep.4 Flower Meadow Gather -> Craft showcase: giant glowing Nectar Blooms, Piyo, Island Workbench & 2-phase Mission Pill!
+      for (const id of ['q1_meet', 'q2_craft', 'q3_house']) {
+        state.quests[id].done = true;
+        state.quests[id].progress = id === 'q3_house' ? 24 : 1;
+      }
+      currentIslandId = 'meadow';
+      hud.setIslandById('meadow');
+      rig.root.position.set(18.5, 1.0, -1.5);
+      rig.yaw = -1.42;
+      rig.pitch = -0.14;
+    } else if (shotMode === 'craftquest') {
+      // Ep.4 Craft Ready showcase: after gathering 2 Meadow Nectar, Craft tab pins 🪴 Flower Pot at #1 with ⭐ MISSION!
+      for (const id of ['q1_meet', 'q2_craft', 'q3_house']) {
+        state.quests[id].done = true;
+        state.quests[id].progress = id === 'q3_house' ? 24 : 1;
+      }
+      state.addItem('meadow_nectar', 2);
+      state.addItem('stone', 2);
+      currentIslandId = 'meadow';
+      hud.setIslandById('meadow');
+      rig.root.position.set(18.5, 1.0, -1.5);
+      rig.yaw = -1.42;
+      rig.pitch = -0.14;
+      hud.activeTab = 'craft';
+      hud.setMenuOpen(true);
     } else if (shotMode === 'ep5') {
       for (const id of ['q1_meet', 'q2_craft', 'q3_house', 'q4_meadow']) {
         state.quests[id].done = true;
