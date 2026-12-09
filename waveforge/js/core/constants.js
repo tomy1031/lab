@@ -75,7 +75,12 @@ export const SLASH = Object.freeze({ maxAngle: Math.PI / 3, minSpeed: 1.2, fullS
 /** Smash: hammer head speed limits (m/s): below min = bad hit, at full = full power score. */
 export const SMASH = Object.freeze({ minSpeed: 2.0, fullSpeed: 7.0 });
 /** Punch: speed along the required direction (forward for ANY, sideways for E/W hooks, up for N uppercuts). */
-export const PUNCH = Object.freeze({ minSpeed: 1.0, fullSpeed: 4.5 });
+export const PUNCH = Object.freeze({
+  minSpeed: 1.0, fullSpeed: 4.5,
+  // hooks (E / W) and uppercuts (N) are arcs: the fist also travels forward. The move counts when the fist is fast
+  // enough overall, goes at least `minAlong` m/s the required way and is within ~78° of it (along ≥ minRatio × speed)
+  minAlong: 0.4, minRatio: 0.2,
+});
 /** Guard: the shield face must look at the incoming bolt (dot of shield normal and −Z of the bolt path ≥ minFacing). */
 export const GUARD = Object.freeze({ minFacing: 0.35, bashSpeed: 1.5 });
 /** Shot: the target must be within the aim cone (degrees) when the trigger is pressed inside TIMING.window. */
