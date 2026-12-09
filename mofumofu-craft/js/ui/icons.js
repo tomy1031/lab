@@ -101,6 +101,14 @@ const CUSTOM_SVGS = {
     <path d="M27 17 C31 9 40 10 38 19 C35 23 30 22 27 17 Z" fill="#FFA6CE" stroke="#FFFFFF" stroke-width="1.6"/>
   </svg>`,
 
+  house_blueprint: `<svg viewBox="0 0 48 48" class="iso-ico" aria-hidden="true">
+    <rect x="8" y="10" width="32" height="28" rx="5" fill="#6EC2FA" stroke="#FFF9F4" stroke-width="2.2"/>
+    <path d="M14 27 L24 17 L34 27 L34 33 L14 33 Z" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
+    <rect x="21" y="26" width="6" height="7" rx="1.5" fill="#FFE680"/>
+    <line x1="12" y1="14" x2="36" y2="14" stroke="rgba(255,255,255,0.45)" stroke-width="1.4" stroke-dasharray="3 2"/>
+    <circle cx="36" cy="12" r="4.5" fill="#FFB0D4" stroke="#FFFFFF" stroke-width="1.4"/>
+  </svg>`,
+
   seed: `<svg viewBox="0 0 48 48" class="iso-ico" aria-hidden="true">
     <path d="M24 37 L24 22" stroke="#7EC65A" stroke-width="3.5" stroke-linecap="round"/>
     <ellipse cx="17" cy="20" rx="8" ry="5" transform="rotate(-24 17 20)" fill="#A4E27A" stroke="#FFFFFF" stroke-width="1.4"/>

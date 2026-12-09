@@ -111,10 +111,28 @@ export class GuidanceSystem {
     this._signBaseY = 2.4;
     scene.add(this.signSprite);
 
-    // 4. Ep.3 Glowing Ground Build Plot Frame (x: -5..0, z: -6..-1 -> width 6, depth 6, center -2.0, -3.0)
+    // 4. Recommended Sunny House Plot Marker (visible before player lays down the Blueprint scroll!)
     this.housePlotGroup = this._buildHousePlotFrame();
     this.housePlotGroup.visible = false;
     scene.add(this.housePlotGroup);
+
+    // 4b. Dragon Quest Builders Live Blueprint Footprint Preview (follows cursor while holding 📜 Blueprint!)
+    this.blueprintPreviewGroup = this._buildBlueprintPreview();
+    this.blueprintPreviewGroup.visible = false;
+    scene.add(this.blueprintPreviewGroup);
+
+    // 4c. Laid-Down 3D Blueprint Parchment Mat + Interactive 9-Slot Layer-by-Layer Ghost Pool!
+    this.blueprintMatGroup = this._buildBlueprintMat();
+    this.blueprintMatGroup.visible = false;
+    scene.add(this.blueprintMatGroup);
+
+    this.blueprintGhostGroup = new THREE.Group();
+    this.blueprintGhostGroup.visible = false;
+    this._bpGhostSlots = [];
+    this._bpActiveCells = [];
+    this._bpHoveredKey = null;
+    this._buildBlueprintGhostPool();
+    scene.add(this.blueprintGhostGroup);
 
     // 5. Shimmering Rainbow Light Arches for each unlocked Sky Bridge!
     this.bridgeGroup = new THREE.Group();
@@ -124,116 +142,257 @@ export class GuidanceSystem {
     this._buildBridgeArches();
   }
 
+  _makeBlueprintMatTexture(isPreview = false) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 512, 512);
+
+    // Rounded sky-blue architectural parchment backing
+    ctx.fillStyle = isPreview ? 'rgba(116, 208, 255, 0.42)' : 'rgba(62, 152, 232, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(14, 14, 484, 484, 30);
+    ctx.fill();
+
+    // Crisp outer double blueprint frame
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 240, 150, 0.92)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([16, 10]);
+    ctx.beginPath();
+    ctx.roundRect(28, 28, 456, 456, 22);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Crisp 3x3 voxel grid lines (matches exact 3x3 house footprint!)
+    const pad = 42;
+    const inner = 512 - pad * 2;
+    const cell = inner / 3;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(pad, pad, inner, inner);
+    for (let i = 1; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(pad + cell * i, pad);
+      ctx.lineTo(pad + cell * i, pad + inner);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(pad, pad + cell * i);
+      ctx.lineTo(pad + inner, pad + cell * i);
+      ctx.stroke();
+    }
+
+    // Center lantern icon hint (dx=1, dz=1)
+    ctx.fillStyle = 'rgba(255, 235, 130, 0.48)';
+    ctx.beginPath();
+    ctx.arc(256, 256, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#FFF5B0';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Front Doorway chevron arrow at bottom-center (dx=1, dz=2 -> +Z front!)
+    const dx = 256;
+    const dy = pad + cell * 2.5;
+    ctx.fillStyle = '#FFE87A';
+    ctx.beginPath();
+    ctx.moveTo(dx, dy - 34);
+    ctx.lineTo(dx + 34, dy + 16);
+    ctx.lineTo(dx + 14, dy + 16);
+    ctx.lineTo(dx + 14, dy + 38);
+    ctx.lineTo(dx - 14, dy + 38);
+    ctx.lineTo(dx - 14, dy + 16);
+    ctx.lineTo(dx - 34, dy + 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   _buildHousePlotFrame() {
     const g = new THREE.Group();
-    // Covers voxels x=-5..0 (world -5..1) and z=-6..-1 (world -6..0)
-    g.position.set(-2.0, 1.04, -3.0);
+    // Highlights recommended sunny flat plot around DEFAULT_BLUEPRINT_ORIGIN (-3, 1, -4) -> center (-1.5, 1.03, -2.5)
+    g.position.set(-1.5, 1.03, -2.5);
 
-    // Soft glowing translucent ground carpet
     this._plotFloorMat = new THREE.MeshBasicMaterial({
       color: '#FFF1B8',
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.24,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(5.85, 5.85), this._plotFloorMat);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), this._plotFloorMat);
     floor.rotation.x = -Math.PI / 2;
     g.add(floor);
 
-    // Luminous perimeter border bars
     this._plotBorderMat = new THREE.MeshBasicMaterial({
       color: '#FFD85E',
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.9,
     });
-    const barThick = 0.12;
-    const north = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.06, barThick), this._plotBorderMat);
-    north.position.set(0, 0.03, -2.95);
-    const south = north.clone(); south.position.z = 2.95;
-    const west = new THREE.Mesh(new THREE.BoxGeometry(barThick, 0.06, 6.0), this._plotBorderMat);
-    west.position.set(-2.95, 0.03, 0);
-    const east = west.clone(); east.position.x = 2.95;
+    const barThick = 0.1;
+    const north = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.05, barThick), this._plotBorderMat);
+    north.position.set(0, 0.025, -1.7);
+    const south = north.clone(); south.position.z = 1.7;
+    const west = new THREE.Mesh(new THREE.BoxGeometry(barThick, 0.05, 3.5), this._plotBorderMat);
+    west.position.set(-1.7, 0.025, 0);
+    const east = west.clone(); east.position.x = 1.7;
     g.add(north, south, west, east);
 
-    // 4 cute pastel corner posts with floating star orbs
-    const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 0.85, 10);
+    const postGeo = new THREE.CylinderGeometry(0.065, 0.08, 0.65, 10);
     const postMat = new THREE.MeshStandardMaterial({
       color: '#FFE084',
       emissive: '#FFC947',
       emissiveIntensity: 0.55,
       roughness: 0.35,
     });
-    const capGeo = new THREE.OctahedronGeometry(0.16, 0);
-    const capMat = new THREE.MeshBasicMaterial({ color: '#FFB4DA' });
+    const capGeo = new THREE.OctahedronGeometry(0.13, 0);
+    const capMat = new THREE.MeshBasicMaterial({ color: '#9BE4FF' });
     this._plotCaps = [];
-    for (const [cx, cz] of [[-2.95, -2.95], [2.95, -2.95], [-2.95, 2.95], [2.95, 2.95]]) {
+    for (const [cx, cz] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]]) {
       const post = new THREE.Mesh(postGeo, postMat);
-      post.position.set(cx, 0.42, cz);
+      post.position.set(cx, 0.32, cz);
       const cap = new THREE.Mesh(capGeo, capMat);
-      cap.position.set(cx, 1.02, cz);
+      cap.position.set(cx, 0.82, cz);
       g.add(post, cap);
       this._plotCaps.push(cap);
     }
-
-    // 5 Holographic "Place Here!" Starter Blueprint Guides (4 foundation blocks + 1 glowing lantern silhouette!)
-    const ghostGeo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
-    const ghostEdges = new THREE.EdgesGeometry(ghostGeo);
-    this._plotBlockMat = new THREE.MeshBasicMaterial({
-      color: '#9BE8FF',
-      transparent: true,
-      opacity: 0.32,
-      depthWrite: false,
-    });
-    const ghostLineMat = new THREE.LineBasicMaterial({
-      color: '#FFFFFF',
-      transparent: true,
-      opacity: 0.9,
-    });
-    this._plotBlockGuides = [];
-    // Cozy L-shape corner inside plot (local offsets relative to center (-2.0, 1.04, -3.0))
-    const blockOffsets = [
-      [-0.5, 0.48, -0.5],
-      [0.5, 0.48, -0.5],
-      [1.5, 0.48, -0.5],
-      [-0.5, 0.48, 0.5],
-    ];
-    for (const [bx, by, bz] of blockOffsets) {
-      const bg = new THREE.Group();
-      bg.position.set(bx, by, bz);
-      bg.add(new THREE.Mesh(ghostGeo, this._plotBlockMat), new THREE.LineSegments(ghostEdges, ghostLineMat));
-      g.add(bg);
-      this._plotBlockGuides.push(bg);
-    }
-
-    // Glowing golden Lantern placement silhouette right at the cozy front entrance!
-    const lg = new THREE.Group();
-    lg.position.set(0.5, 0.42, 0.5);
-    this._plotLanternCoreMat = new THREE.MeshBasicMaterial({
-      color: '#FFE678',
-      transparent: true,
-      opacity: 0.48,
-      depthWrite: false,
-    });
-    const lBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.52, 12), this._plotLanternCoreMat);
-    const lCap = new THREE.Mesh(
-      new THREE.ConeGeometry(0.36, 0.24, 12),
-      new THREE.MeshBasicMaterial({ color: '#FFC654', transparent: true, opacity: 0.58, depthWrite: false }),
-    );
-    lCap.position.y = 0.36;
-    const lRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.36, 0.48, 24),
-      new THREE.MeshBasicMaterial({ color: '#FFF08A', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
-    );
-    lRing.rotation.x = -Math.PI / 2;
-    lRing.position.y = -0.38;
-    lg.add(lBody, lCap, lRing);
-    g.add(lg);
-    this._plotLanternGuide = lg;
-    this._ep3Blocks = 0;
-    this._ep3Lamps = 0;
-
     return g;
+  }
+
+  _buildBlueprintPreview() {
+    const g = new THREE.Group();
+    const tex = this._makeBlueprintMatTexture(true);
+    this._bpPreviewMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      color: '#B8F6FF',
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(3.36, 3.36), this._bpPreviewMat);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = 0.05;
+    g.add(plane);
+
+    // Translucent 3x3x3 wireframe volume box showing the cozy cottage size at a glance!
+    const volGeo = new THREE.BoxGeometry(3.0, 3.0, 3.0);
+    this._bpPreviewEdgeMat = new THREE.LineBasicMaterial({
+      color: '#FFF4A8',
+      transparent: true,
+      opacity: 0.92,
+    });
+    const wire = new THREE.LineSegments(new THREE.EdgesGeometry(volGeo), this._bpPreviewEdgeMat);
+    wire.position.y = 1.5;
+    g.add(wire);
+    return g;
+  }
+
+  _buildBlueprintMat() {
+    const g = new THREE.Group();
+    const tex = this._makeBlueprintMatTexture(false);
+    this._bpMatPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.38, 3.38),
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.94,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    this._bpMatPlane.rotation.x = -Math.PI / 2;
+    this._bpMatPlane.position.y = 0.035;
+    g.add(this._bpMatPlane);
+
+    // 4 cute blue-and-gold blueprint corner stakes around the 3x3 parchment mat
+    const stakeGeo = new THREE.CylinderGeometry(0.055, 0.07, 0.55, 10);
+    const stakeMat = new THREE.MeshStandardMaterial({
+      color: '#72C4FA',
+      emissive: '#3D9CE8',
+      emissiveIntensity: 0.45,
+      roughness: 0.35,
+    });
+    const gemGeo = new THREE.OctahedronGeometry(0.11, 0);
+    const gemMat = new THREE.MeshBasicMaterial({ color: '#FFE67A' });
+    this._bpMatGems = [];
+    for (const [cx, cz] of [[-1.65, -1.65], [1.65, -1.65], [-1.65, 1.65], [1.65, 1.65]]) {
+      const st = new THREE.Mesh(stakeGeo, stakeMat);
+      st.position.set(cx, 0.27, cz);
+      const gm = new THREE.Mesh(gemGeo, gemMat);
+      gm.position.set(cx, 0.68, cz);
+      g.add(st, gm);
+      this._bpMatGems.push(gm);
+    }
+    return g;
+  }
+
+  _buildBlueprintGhostPool() {
+    const boxGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+    const edgeGeo = new THREE.EdgesGeometry(boxGeo);
+    for (let i = 0; i < 9; i++) {
+      const wrap = new THREE.Group();
+      const fillMat = new THREE.MeshBasicMaterial({
+        color: '#FFF4DA',
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false,
+      });
+      const edgeMat = new THREE.LineBasicMaterial({
+        color: '#FFFFFF',
+        transparent: true,
+        opacity: 0.92,
+      });
+      const cube = new THREE.Mesh(boxGeo, fillMat);
+      const edges = new THREE.LineSegments(edgeGeo, edgeMat);
+
+      // Lantern silhouette (shown only when cell.kind === 'lantern')
+      const lanternGroup = new THREE.Group();
+      const lCoreMat = new THREE.MeshBasicMaterial({
+        color: '#FFE678',
+        transparent: true,
+        opacity: 0.58,
+        depthWrite: false,
+      });
+      const lBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.52, 12), lCoreMat);
+      const lCap = new THREE.Mesh(
+        new THREE.ConeGeometry(0.36, 0.24, 12),
+        new THREE.MeshBasicMaterial({ color: '#FFC654', transparent: true, opacity: 0.7, depthWrite: false }),
+      );
+      lCap.position.y = 0.35;
+      const lRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.36, 0.48, 24),
+        new THREE.MeshBasicMaterial({ color: '#FFF08A', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }),
+      );
+      lRing.rotation.x = -Math.PI / 2;
+      lRing.position.y = -0.4;
+      lanternGroup.add(lBody, lCap, lRing);
+      lanternGroup.visible = false;
+
+      wrap.add(cube, edges, lanternGroup);
+      wrap.visible = false;
+      this.blueprintGhostGroup.add(wrap);
+      this._bpGhostSlots.push({
+        wrap,
+        cube,
+        edges,
+        fillMat,
+        edgeMat,
+        lanternGroup,
+        lCoreMat,
+        cell: null,
+        baseY: 0,
+      });
+    }
   }
 
   _buildBridgeArches() {
@@ -332,9 +491,129 @@ export class GuidanceSystem {
     this.housePlotGroup.visible = this._plotActive && this.visible;
   }
 
-  setHousePlotProgress(blocks = 0, lamps = 0) {
-    this._ep3Blocks = blocks;
-    this._ep3Lamps = lamps;
+  /** Show live 3x3 Blueprint Mat placement preview at `origin` (turns mint-blue if valid, coral if blocked). */
+  setBlueprintPreview(origin, valid = true) {
+    if (!origin) {
+      this._bpPreviewActive = false;
+      this.blueprintPreviewGroup.visible = false;
+      return;
+    }
+    this._bpPreviewActive = true;
+    this.blueprintPreviewGroup.position.set(origin.x + 1.5, origin.y, origin.z + 1.5);
+    this._bpPreviewMat.color.set(valid ? '#B8F6FF' : '#FF9EB6');
+    this._bpPreviewEdgeMat.color.set(valid ? '#FFF4A8' : '#FF7C9C');
+    this.blueprintPreviewGroup.visible = this.visible;
+  }
+
+  /** Show or hide the laid-down 3D Blueprint Parchment Mat on the ground at `origin`. */
+  setBlueprintMat(origin, active = true) {
+    if (!origin || !active) {
+      this._bpMatActive = false;
+      this.blueprintMatGroup.visible = false;
+      return;
+    }
+    this._bpMatActive = true;
+    this.blueprintMatGroup.position.set(origin.x + 1.5, origin.y, origin.z + 1.5);
+    this.blueprintMatGroup.visible = this.visible;
+  }
+
+  /** Populate the interactive 9-slot 3D Blueprint Ghost Pool with the missing cells of the active layer. */
+  setBlueprintCells(cells = []) {
+    this._bpActiveCells = Array.isArray(cells) ? cells : [];
+    const hasAny = this._bpActiveCells.length > 0;
+    this._bpGhostsActive = hasAny;
+    this.blueprintGhostGroup.visible = this.visible && hasAny;
+
+    for (let i = 0; i < this._bpGhostSlots.length; i++) {
+      const slot = this._bpGhostSlots[i];
+      const cell = this._bpActiveCells[i] || null;
+      slot.cell = cell;
+      if (!cell) {
+        slot.wrap.visible = false;
+        continue;
+      }
+      slot.wrap.visible = true;
+      slot.baseY = cell.y + 0.5;
+      slot.wrap.position.set(cell.x + 0.5, slot.baseY, cell.z + 0.5);
+      const isLantern = cell.kind === 'lantern';
+      slot.cube.visible = !isLantern;
+      slot.edges.visible = !isLantern;
+      slot.lanternGroup.visible = isLantern;
+      if (!isLantern) {
+        slot.fillMat.color.set(cell.color || '#FFF4DA');
+      }
+    }
+  }
+
+  setHoveredBlueprintCell(cell) {
+    this._bpHoveredKey = cell ? `${cell.x},${cell.y},${cell.z}` : null;
+  }
+
+  /**
+   * Exact Ray-AABB intersection against the active layer's glowing 3D Blueprint Ghost cells!
+   * Returns `{ cell, dist }` for the closest hit within `maxDist`, or null.
+   */
+  raycastBlueprint(origin, dir, maxDist = 9.0) {
+    if (!this._bpGhostsActive || !this._bpActiveCells.length || !origin || !dir) return null;
+    let best = null;
+    let bestT = maxDist;
+
+    for (const cell of this._bpActiveCells) {
+      const minX = cell.x + 0.02;
+      const maxX = cell.x + 0.98;
+      const minY = cell.y + 0.02;
+      const maxY = cell.y + 0.98;
+      const minZ = cell.z + 0.02;
+      const maxZ = cell.z + 0.98;
+
+      let tmin = 0.05;
+      let tmax = bestT;
+
+      // X slab
+      if (Math.abs(dir.x) < 1e-6) {
+        if (origin.x < minX || origin.x > maxX) continue;
+      } else {
+        const inv = 1 / dir.x;
+        let t1 = (minX - origin.x) * inv;
+        let t2 = (maxX - origin.x) * inv;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) continue;
+      }
+
+      // Y slab
+      if (Math.abs(dir.y) < 1e-6) {
+        if (origin.y < minY || origin.y > maxY) continue;
+      } else {
+        const inv = 1 / dir.y;
+        let t1 = (minY - origin.y) * inv;
+        let t2 = (maxY - origin.y) * inv;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) continue;
+      }
+
+      // Z slab
+      if (Math.abs(dir.z) < 1e-6) {
+        if (origin.z < minZ || origin.z > maxZ) continue;
+      } else {
+        const inv = 1 / dir.z;
+        let t1 = (minZ - origin.z) * inv;
+        let t2 = (maxZ - origin.z) * inv;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) continue;
+      }
+
+      if (tmin >= 0.05 && tmin < bestT) {
+        bestT = tmin;
+        best = { cell, dist: tmin };
+      }
+    }
+    return best;
   }
 
   /** Render ONE crisp pastel world-space 3D action signpost over the current active objective. */
@@ -367,10 +646,10 @@ export class GuidanceSystem {
       ctx.stroke();
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '900 32px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
+      ctx.font = '900 30px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, w / 2, h / 2 + 1);
+      ctx.fillText(text, w / 2, h / 2 + 1, w - 68);
       ctx.restore();
       this._signTex.needsUpdate = true;
     }
@@ -479,33 +758,48 @@ export class GuidanceSystem {
       this.signSprite.position.y = this._signBaseY + Math.sin(this._t * 2.8) * 0.08;
     }
 
-    // 4. Breathing glow on Ep.3 House Plot Frame + 3D Blueprint Placement Guides!
+    // 4. Recommended Sunny House Plot Marker (before blueprint is laid down!)
+    const b = 0.5 + 0.5 * Math.sin(this._t * 3.0);
     this.housePlotGroup.visible = this.visible && !!this._plotActive;
     if (this.housePlotGroup.visible) {
-      const b = 0.5 + 0.5 * Math.sin(this._t * 3.0);
-      this._plotFloorMat.opacity = 0.15 + b * 0.14;
+      this._plotFloorMat.opacity = 0.16 + b * 0.14;
       this._plotBorderMat.opacity = 0.72 + b * 0.26;
       for (let i = 0; i < this._plotCaps.length; i++) {
         this._plotCaps[i].rotation.y = this._t * 2.1 + i;
-        this._plotCaps[i].position.y = 1.02 + Math.sin(this._t * 3.2 + i) * 0.08;
+        this._plotCaps[i].position.y = 0.82 + Math.sin(this._t * 3.2 + i) * 0.07;
       }
-      if (this._plotBlockGuides) {
-        this._plotBlockMat.opacity = 0.22 + b * 0.18;
-        for (let i = 0; i < this._plotBlockGuides.length; i++) {
-          const bg = this._plotBlockGuides[i];
-          bg.visible = i >= (this._ep3Blocks || 0);
-          if (bg.visible) {
-            bg.position.y = 0.48 + Math.sin(this._t * 2.8 + i * 0.9) * 0.04;
-          }
+    }
+
+    // 4b. Live Blueprint Footprint Preview
+    this.blueprintPreviewGroup.visible = this.visible && !!this._bpPreviewActive;
+
+    // 4c. Laid-down DQB Blueprint Parchment Mat & interactive layer-by-layer holographic ghosts!
+    this.blueprintMatGroup.visible = this.visible && !!this._bpMatActive;
+    if (this.blueprintMatGroup.visible) {
+      for (let i = 0; i < this._bpMatGems.length; i++) {
+        this._bpMatGems[i].rotation.y = this._t * 2.4 + i;
+        this._bpMatGems[i].position.y = 0.68 + Math.sin(this._t * 3.1 + i) * 0.06;
+      }
+    }
+
+    this.blueprintGhostGroup.visible = this.visible && !!this._bpGhostsActive;
+    if (this.blueprintGhostGroup.visible) {
+      for (let i = 0; i < this._bpGhostSlots.length; i++) {
+        const s = this._bpGhostSlots[i];
+        if (!s.cell) continue;
+        const key = `${s.cell.x},${s.cell.y},${s.cell.z}`;
+        const hovered = key === this._bpHoveredKey;
+        if (s.cell.kind === 'lantern') {
+          s.lCoreMat.opacity = hovered ? 0.88 : (0.5 + b * 0.28);
+          s.wrap.position.y = s.baseY + Math.sin(this._t * 3.6) * 0.05;
+          s.wrap.scale.setScalar(hovered ? 1.15 : (1.0 + b * 0.06));
+        } else {
+          s.fillMat.color.set(hovered ? '#FFF9B0' : (s.cell.color || '#FFF4DA'));
+          s.fillMat.opacity = hovered ? 0.68 : (0.28 + b * 0.16);
+          s.edgeMat.color.set(hovered ? '#FFE054' : '#FFFFFF');
+          s.wrap.position.y = s.baseY + Math.sin(this._t * 2.6 + i * 0.7) * 0.025;
+          s.wrap.scale.setScalar(hovered ? 1.04 : 1.0);
         }
-      }
-      if (this._plotLanternGuide) {
-        this._plotLanternGuide.visible = (this._ep3Lamps || 0) < 1;
-        const focusLantern = (this._ep3Blocks || 0) >= 4;
-        const sc = focusLantern ? (1.12 + b * 0.14) : 0.85;
-        this._plotLanternGuide.scale.setScalar(sc);
-        this._plotLanternGuide.position.y = 0.42 + Math.sin(this._t * 3.6) * (focusLantern ? 0.08 : 0.03);
-        this._plotLanternCoreMat.opacity = focusLantern ? (0.48 + b * 0.34) : 0.22;
       }
     }
 

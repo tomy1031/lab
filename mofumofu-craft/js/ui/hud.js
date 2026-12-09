@@ -33,6 +33,7 @@ export class HudUI {
       questDesc: document.getElementById('quest-desc'),
       questBar: document.getElementById('quest-bar-fill'),
       questNextBridge: document.getElementById('quest-next-bridge'),
+      blueprintPanel: document.getElementById('blueprint-panel'),
       starShardsBadge: document.getElementById('star-shards-badge'),
       islandBadge: document.getElementById('island-badge'),
       guideBanner: document.getElementById('guide-banner'),
@@ -618,8 +619,13 @@ export class HudUI {
     // Decide which slot should gently pulse gold to guide the next onboarding step
     let pulseId = null;
     if (activeQ?.id === 'q3_house') {
-      if ((this.state.stats.ep3Blocks || 0) === 0) pulseId = 'cream_plush';
-      else if ((this.state.stats.ep3Blocks || 0) >= 4 && (this.state.stats.ep3Lamps || 0) < 1) pulseId = 'lantern';
+      if (!this.state.houseBlueprintOrigin) {
+        pulseId = 'house_blueprint';
+      } else {
+        const layers = this.state.stats.ep3LayerStats;
+        const activeLayer = Array.isArray(layers) ? layers.find((l) => !l.complete) : null;
+        pulseId = activeLayer?.itemId || 'cream_plush';
+      }
     } else if (activeQ?.id === 'q5_farm') {
       pulseId = this.state.getSelectedItemId() === 'watering_can' ? 'watering_can' : 'seed';
     }
@@ -648,6 +654,44 @@ export class HudUI {
     });
   }
 
+  renderBlueprintPanel(q) {
+    const el = this.el.blueprintPanel;
+    if (!el) return;
+    const show = !!q && q.id === 'q3_house' && !!this.state.houseBlueprintOrigin;
+    el.classList.toggle('hidden', !show);
+    if (!show) return;
+
+    const lang = this.lang;
+    const stats = this.state.stats.ep3LayerStats || [
+      { id: 'wall_low', itemId: 'cream_plush', placed: 0, total: 7, complete: false },
+      { id: 'wall_high', itemId: 'pink_plush', placed: 0, total: 7, complete: false },
+      { id: 'roof', itemId: 'roof_block', placed: 0, total: 9, complete: false },
+      { id: 'lantern', itemId: 'lantern', placed: 0, total: 1, complete: false },
+    ];
+    const stepKeys = ['bpStep1', 'bpStep2', 'bpStep3', 'bpStep4'];
+    const activeIdx = stats.findIndex((l) => !l.complete);
+
+    el.innerHTML = `
+      <div class="bp-head">
+        <span>${t(lang, 'bpCardTitle')}</span>
+        <span class="bp-total">${q.progress}/${q.target}</span>
+      </div>
+      ${stats.map((l, i) => {
+        const cls = l.complete ? 'done' : i === activeIdx ? 'active' : '';
+        const cntLabel = l.complete ? '✅' : `${l.placed}/${l.total}`;
+        return `
+          <div class="bp-row ${cls}">
+            <span class="bp-row-left">
+              <span class="bp-ico">${renderItemIconSvg(l.itemId)}</span>
+              <span>${t(lang, stepKeys[i] || 'bpStep1')}</span>
+            </span>
+            <span class="bp-cnt">${cntLabel}</span>
+          </div>
+        `;
+      }).join('')}
+    `;
+  }
+
   renderQuest() {
     const lang = this.lang;
     const q = this.state.getActiveQuest();
@@ -663,6 +707,7 @@ export class HudUI {
     if (this.el.questCard) {
       this.el.questCard.title = t(lang, 'questCardTip');
     }
+    this.renderBlueprintPanel(q);
     if (!this.el.questTitle) return;
 
     if (!q) {
@@ -675,10 +720,11 @@ export class HudUI {
       return;
     }
 
-    const ep3Blocks = this.state.stats.ep3Blocks || 0;
-    const ep3Lamps = this.state.stats.ep3Lamps || 0;
+    const bpPlaced = !!this.state.houseBlueprintOrigin;
+    const bpLayers = this.state.stats.ep3LayerStats;
+    const activeLayer = Array.isArray(bpLayers) ? bpLayers.find((l) => !l.complete) : null;
     const progressLabel = q.id === 'q3_house'
-      ? `🧱 ${ep3Blocks}/4 · 🏮 ${ep3Lamps}/1`
+      ? (bpPlaced ? `🏠 ${q.progress}/${q.target}` : '📜 0/1')
       : `${q.progress}/${q.target}`;
 
     if (this.el.questStepPill) {
@@ -704,9 +750,17 @@ export class HudUI {
       if (this.el.guideProgress) this.el.guideProgress.textContent = progressLabel;
       if (this.el.guideText) {
         if (q.id === 'q3_house') {
-          this.el.guideText.textContent = ep3Blocks < 4
-            ? t(lang, 'ep3HintBlocks', { left: 4 - ep3Blocks })
-            : t(lang, 'ep3HintLantern');
+          if (!bpPlaced) {
+            this.el.guideText.textContent = t(lang, 'ep3HintLay');
+          } else if (!activeLayer || activeLayer.id === 'wall_low') {
+            this.el.guideText.textContent = t(lang, 'ep3HintWallLow', { left: activeLayer ? activeLayer.remaining : 7 });
+          } else if (activeLayer.id === 'wall_high') {
+            this.el.guideText.textContent = t(lang, 'ep3HintWallHigh', { left: activeLayer.remaining });
+          } else if (activeLayer.id === 'roof') {
+            this.el.guideText.textContent = t(lang, 'ep3HintRoof', { left: activeLayer.remaining });
+          } else {
+            this.el.guideText.textContent = t(lang, 'ep3HintLantern');
+          }
         } else {
           this.el.guideText.textContent = L(q, 'stepHint', lang) || L(q, 'desc', lang);
         }

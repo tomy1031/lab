@@ -57,6 +57,12 @@ export const ITEMS = {
     icon: '🖌️', kind: 'tool', category: 'tools', color: '#FFA8CF',
     desc: 'ブロックや家具の色をふわふわ塗り替えます', descEn: 'Recolor plush blocks and furniture in pastel hues',
   },
+  house_blueprint: {
+    id: 'house_blueprint', name: 'おうちの設計図', nameEn: 'House Blueprint', short: '設計図', shortEn: 'Blueprint',
+    icon: '📜', kind: 'blueprint', category: 'tools', color: '#78C8FF',
+    desc: '平らな地面にしいて、ガイド通りに自分の手でかわいいおうちを建てよう！',
+    descEn: 'Lay this blueprint on flat ground and hand-build your cozy 3×3 house step by step!',
+  },
 
   // === Raw Materials ===
   wood: {

@@ -5,6 +5,7 @@ import { detectDefaultLang } from './i18n.js';
 const SAVE_KEY = 'mofumofu_craft_vr_save_v3';
 const SETTINGS_KEY = 'mofumofu_craft_vr_settings_v1';
 
+const STAGE3_LAY_HOTBAR = ['house_blueprint', 'cream_plush', 'pink_plush', 'roof_block', 'lantern'];
 const STAGE3_HOTBAR = ['cream_plush', 'pink_plush', 'roof_block', 'lantern'];
 const STAGE4_HOTBAR = ['cream_plush', 'pink_plush', 'roof_block', 'lantern', 'seed', 'watering_can'];
 
@@ -33,6 +34,7 @@ export class GameState {
 
     this.settings = { ...DEFAULT_SETTINGS };
     this.quests = {};
+    this.houseBlueprintOrigin = null; // { x, y, z } once player lays down the DQB House Blueprint!
     this.friendship = {
       mokku: 0, fuwari: 0, piyo: 0, mimi: 0,
       konta: 0, moko: 0, popo: 0, chai: 0, luna: 0,
@@ -41,8 +43,8 @@ export class GameState {
     this.stats = {
       blocksPlaced: 0,
       lampsPlaced: 0,
-      ep3Blocks: 0,
-      ep3Lamps: 0,
+      ep3Layer: 0,
+      ep3LayerStats: null,
       crafted: 0,
       harvested: 0,
       crystalsMined: 0,
@@ -78,7 +80,7 @@ export class GameState {
    * Progressive Disclosure Stage (1..5):
    * 1: Ep.1 Meet Mokku (0 hotbar, minimal 1-line HUD)
    * 2: Ep.2 First Craft at Workbench (0 hotbar, 3 starter recipes)
-   * 3: Ep.3-4 Build Cozy House & Cross First Rainbow Bridge (4 focused slots)
+   * 3: Ep.3-4 Lay Blueprint, Hand-Build Cozy House & Cross First Rainbow Bridge
    * 4: Ep.5 Grow & Harvest Farm + Peach Orchard (6 slots incl. Seed & Watering Can)
    * 5: Chapter 1 Clear+ / Creative Mode (full 9 slots, all 37 recipes, mode chips & 16-island map)
    */
@@ -93,7 +95,10 @@ export class GameState {
   getVisibleHotbar() {
     const stage = this.getUnlockStage();
     if (stage <= 2) return [];
-    if (stage === 3) return STAGE3_HOTBAR;
+    if (stage === 3) {
+      if (!this.quests.q3_house?.done && !this.houseBlueprintOrigin) return STAGE3_LAY_HOTBAR;
+      return STAGE3_HOTBAR;
+    }
     if (stage === 4) return STAGE4_HOTBAR;
     return this.hotbar;
   }
@@ -274,8 +279,14 @@ export class GameState {
       // Stage transitions: auto-select the exact tool/block needed for the next tutorial step!
       const nextStage = this.getUnlockStage();
       if (nextStage === 3 && prevStage < 3) {
+        if (this.getCount('house_blueprint') < 1 && !this.houseBlueprintOrigin) {
+          this.addItem('house_blueprint', 1);
+        }
+        if (this.getCount('cream_plush') < 10) this.addItem('cream_plush', 10);
+        if (this.getCount('pink_plush') < 10) this.addItem('pink_plush', 10);
+        if (this.getCount('roof_block') < 10) this.addItem('roof_block', 10);
         if (this.getCount('lantern') < 2) this.addItem('lantern', 2);
-        this.hotbarIndex = 0; // cream_plush ready for Ep.3 house!
+        this.hotbarIndex = 0; // 📜 house_blueprint ready to lay down!
       } else if (nextStage === 4 && prevStage < 4) {
         if (this.getCount('seed') < 3) this.addItem('seed', 3);
         this.selectItemById('seed'); // seed ready for Ep.5 farm!
@@ -295,6 +306,73 @@ export class GameState {
     return false;
   }
 
+  /** Lay down the Dragon Quest Builders House Blueprint at a validated ground origin `{ x, y, z }`. */
+  placeHouseBlueprint(origin) {
+    if (!origin) return false;
+    this.houseBlueprintOrigin = {
+      x: Math.floor(origin.x),
+      y: Math.floor(origin.y),
+      z: Math.floor(origin.z),
+    };
+    this.consumeItem('house_blueprint', 1);
+    this.stats.ep3Layer = 0;
+    this.hotbarIndex = 0; // Automatically switch from blueprint scroll to cream_plush (Step 1)!
+    this.emit('blueprintPlaced', this.houseBlueprintOrigin);
+    return true;
+  }
+
+  /**
+   * Synchronize Ep.3 ("q3_house") directly from live VoxelWorld blueprint evaluation!
+   * Guarantees honest 24-voxel hand-built completion, auto-selects each layer's block on transition,
+   * and protects against material soft-locks.
+   */
+  syncHouseBlueprint(evalResult) {
+    if (!evalResult) return { layerCompleted: null, completed: false };
+    this.stats.ep3LayerStats = evalResult.layerStats;
+    const active = this.getActiveQuest();
+    if (!active || active.id !== 'q3_house') {
+      return { layerCompleted: null, completed: false };
+    }
+
+    const st = this.quests.q3_house || (this.quests.q3_house = { progress: 0, done: false });
+    if (st.done) return { layerCompleted: null, completed: false };
+
+    const prevLayer = this.stats.ep3Layer ?? 0;
+    const prevProgress = st.progress || 0;
+    st.progress = evalResult.doneCount;
+
+    let layerCompleted = null;
+    if (evalResult.placed) {
+      const nextLayer = evalResult.complete ? evalResult.layerStats.length : evalResult.activeLayerIndex;
+      if (nextLayer > prevLayer && prevLayer >= 0) {
+        layerCompleted = prevLayer + 1; // 1, 2, or 3
+        if (!evalResult.complete && evalResult.activeLayer) {
+          this.selectItemById(evalResult.activeLayer.itemId);
+        }
+      }
+      this.stats.ep3Layer = Math.max(0, nextLayer);
+
+      // Material safety net so a player can NEVER soft-lock mid-blueprint!
+      if (!evalResult.complete && evalResult.activeLayer) {
+        const needId = evalResult.activeLayer.itemId;
+        if (this.getCount(needId) < 1) {
+          this.addItem(needId, Math.max(1, Math.min(4, evalResult.activeLayer.remaining)));
+          this.selectItemById(needId);
+        }
+      }
+    }
+
+    if (evalResult.complete) {
+      const completed = this.advanceQuest('q3_house', evalResult.totalCount);
+      return { layerCompleted, completed };
+    }
+
+    if (st.progress !== prevProgress || layerCompleted) {
+      this.emit('questProgress', { def: active, st });
+    }
+    return { layerCompleted, completed: false };
+  }
+
   recordBlockPlaced(itemId, x = undefined, y = undefined, z = undefined) {
     this.stats.blocksPlaced += 1;
     const isLamp = !!ITEMS[itemId]?.isLamp;
@@ -304,20 +382,14 @@ export class GameState {
     if (!active) return { counted: false, outsidePlot: false };
 
     if (active.action === 'build_house') {
-      // Only count blocks/lanterns placed inside (or on the rim of) the glowing House Plot (x:-5..0, z:-6..-1)!
-      if (x !== undefined && z !== undefined) {
-        const inPlot = x >= -6 && x <= 1 && z >= -7 && z <= 0;
-        if (!inPlot) return { counted: false, outsidePlot: true };
+      // Ep.3 is evaluated directly from live VoxelWorld cells via syncHouseBlueprint()!
+      if (this.houseBlueprintOrigin && x !== undefined && z !== undefined) {
+        const ox = this.houseBlueprintOrigin.x;
+        const oz = this.houseBlueprintOrigin.z;
+        const inFootprint = x >= ox && x <= ox + 2 && z >= oz && z <= oz + 2;
+        return { counted: inFootprint, outsidePlot: !inFootprint };
       }
-      if (isLamp) this.stats.ep3Lamps = Math.min(1, (this.stats.ep3Lamps || 0) + 1);
-      else this.stats.ep3Blocks = Math.min(4, (this.stats.ep3Blocks || 0) + 1);
-      const completed = this.advanceQuest(active.id, (this.stats.ep3Blocks || 0) + (this.stats.ep3Lamps || 0));
-      // Smart tutorial helper: as soon as 4 foundation blocks are placed, auto-select Lantern so the 5th step is unmistakable!
-      if (!completed && this.stats.ep3Blocks >= 4 && this.stats.ep3Lamps < 1) {
-        if (this.getCount('lantern') < 1) this.addItem('lantern', 1);
-        this.selectItemById('lantern');
-      }
-      return { counted: true, outsidePlot: false, completed };
+      return { counted: false, outsidePlot: true };
     } else if (active.action === 'place_block') {
       this.advanceQuest(active.id, null, 1);
     } else if (active.action === 'place_lamp' && isLamp) {
@@ -326,10 +398,16 @@ export class GameState {
     return { counted: true, outsidePlot: false };
   }
 
-  /** Safety net: if player is on Ep.3 and still needs a lantern but ran out of stock, gift 1! */
+  /** Safety net: if player is on Ep.3 and runs out of lantern (or blueprint scroll), gift 1! */
   ensureEp3LanternSafety() {
     const active = this.getActiveQuest();
-    if (active?.id === 'q3_house' && (this.stats.ep3Lamps || 0) < 1 && this.getCount('lantern') < 1) {
+    if (active?.id !== 'q3_house') return false;
+    if (!this.houseBlueprintOrigin && this.getCount('house_blueprint') < 1) {
+      this.addItem('house_blueprint', 1);
+      this.selectItemById('house_blueprint');
+      return true;
+    }
+    if (this.getCount('lantern') < 1) {
       this.addItem('lantern', 1);
       this.selectItemById('lantern');
       return true;
@@ -422,6 +500,7 @@ export class GameState {
       hotbar: this.hotbar,
       hotbarIndex: this.hotbarIndex,
       quests: this.quests,
+      houseBlueprintOrigin: this.houseBlueprintOrigin,
       friendship: this.friendship,
       stats: this.stats,
       timeOfDay: this.settings.timeOfDay,
@@ -436,6 +515,7 @@ export class GameState {
     if (Array.isArray(data.hotbar) && data.hotbar.length > 0) this.hotbar = [...data.hotbar];
     if (typeof data.hotbarIndex === 'number') this.hotbarIndex = data.hotbarIndex;
     if (data.quests) this.quests = { ...data.quests };
+    this.houseBlueprintOrigin = data.houseBlueprintOrigin ? { ...data.houseBlueprintOrigin } : null;
     this._initQuests();
     if (data.friendship) this.friendship = { ...this.friendship, ...data.friendship };
     if (data.stats) this.stats = { ...this.stats, ...data.stats };

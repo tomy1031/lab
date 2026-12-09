@@ -437,6 +437,34 @@ export class PlayerRig {
         handle.rotation.y = Math.PI / 2;
         handle.position.set(0, 0.015, 0.055);
         g.add(body, spout, rose, handle);
+      } else if (item.id === 'house_blueprint') {
+        // Cute rolled pastel sky-blue House Blueprint scroll tied with a pink ribbon & wooden dowels!
+        const scrollMat = new THREE.MeshStandardMaterial({
+          color: '#72C4FA',
+          emissive: '#3D9CE8',
+          emissiveIntensity: 0.25,
+          roughness: 0.55,
+        });
+        const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.21, 16), scrollMat);
+        roll.rotation.z = Math.PI * 0.42;
+        roll.rotation.y = 0.28;
+        const ribbon = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.049, 0.049, 0.032, 16),
+          new THREE.MeshStandardMaterial({ color: '#FFA4CC', emissive: '#FF7EB6', emissiveIntensity: 0.22, roughness: 0.48 }),
+        );
+        ribbon.rotation.copy(roll.rotation);
+        const capMat = new THREE.MeshStandardMaterial({ color: '#FFF6E8', roughness: 0.72 });
+        const capL = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.018, 12), capMat);
+        capL.position.set(-0.105, -0.025, 0.03);
+        capL.rotation.copy(roll.rotation);
+        const capR = capL.clone();
+        capR.position.set(0.105, 0.025, -0.03);
+        const bow = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.028, 0),
+          new THREE.MeshStandardMaterial({ color: '#FFE47A', emissive: '#FFC840', emissiveIntensity: 0.5, roughness: 0.35 }),
+        );
+        bow.position.set(0, 0.052, 0.01);
+        g.add(roll, ribbon, capL, capR, bow);
       } else if (item.id === 'dye_brush') {
         // Wooden brush handle + fluffy plush brush tip tinted in the live selected dye color!
         const handle = new THREE.Mesh(
