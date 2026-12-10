@@ -62,7 +62,7 @@ export function outlineMaterial(color = 0x050608, thickness = 0.004) {
 // ---------- 金継ぎ on 黒楽 ----------
 const K_VERT_HEAD = 'varying vec3 vObj;\n';
 const K_FRAG_HEAD = `
-uniform float uCrack; uniform float uFlash; uniform float uSeed; uniform float uDim; uniform vec3 uGold; uniform vec3 uGoldGlow;
+uniform float uCrack; uniform float uFlash; uniform float uSeed; uniform float uDim; uniform vec3 uGold; uniform vec3 uGoldGlow; uniform vec3 uGlass;
 varying vec3 vObj;
 float kCrack;
 // a well-behaved hash for integer cell coordinates (the fract-only hash collided on the lattice and filled whole cells with gold)
@@ -106,22 +106,37 @@ const K_SURFACE = `
     roughnessFactor = mix(roughnessFactor * (0.75 + 0.5 * kNoise(vObj * 14.0 + uSeed)), 0.22, kCrack);
   }
 `;
+// after lighting: turn the lit surface into tinted glass — each facet a slightly different depth of colour,
+// see-through where you look straight in, denser and brighter toward the edges (fresnel); gold seams stay solid
+const K_GLASS = `
+  {
+    vec3 fn = normalize(cross(dFdx(vObj), dFdy(vObj)));                  // the facet (object space: steady as it moves)
+    float fr = fract(sin(dot(floor(fn * 6.0 + 0.5), vec3(12.9898, 78.233, 37.719)) + uSeed) * 43758.5453);
+    float fres = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 1.6);
+    vec3 lit = gl_FragColor.rgb;
+    vec3 glass = uGlass * (0.45 + 0.95 * fr * fr) + lit * 0.1 + vec3(0.75, 1.0, 0.92) * (pow(fres, 2.2) * 0.55) + vec3(1.0) * uFlash * 0.5;
+    glass = mix(glass, vec3(dot(glass, vec3(0.33))) * 1.1, 0.45 * uDim);
+    gl_FragColor.rgb = mix(glass, lit, kCrack);
+    gl_FragColor.a = mix(clamp(0.66 + 0.3 * fres + 0.12 * fr, 0.0, 0.97), 1.0, kCrack);
+  }
+`;
 const K_EMISSIVE = `
   totalEmissiveRadiance += uGoldGlow * (kCrack * (0.38 + 1.4 * uFlash) * (1.0 - 0.6 * uDim) + uFlash * 0.06);
 `;
 
 export function kintsugiMaterial(seed = 0) {
-  const m = new THREE.MeshStandardMaterial({ color: COLORS.koku, roughness: 0.5, metalness: 0.0, envMapIntensity: 0.4, flatShading: true });
+  const m = new THREE.MeshStandardMaterial({ color: COLORS.glass, roughness: 0.12, metalness: 0.0, envMapIntensity: 1.0, flatShading: true, transparent: true });
   m.userData.uniforms = {
     uCrack: { value: 0 }, uFlash: { value: 0 }, uSeed: { value: seed }, uDim: { value: 0 },
-    uGold: { value: new THREE.Color(COLORS.goldMetal) }, uGoldGlow: { value: hdr(COLORS.gold, 1.2) },
+    uGold: { value: new THREE.Color(COLORS.goldMetal) }, uGoldGlow: { value: hdr(COLORS.gold, 1.2) }, uGlass: { value: new THREE.Color(COLORS.glass) },
   };
   const extra = (sh) => {
     Object.assign(sh.uniforms, m.userData.uniforms);
     sh.vertexShader = K_VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
     sh.fragmentShader = K_FRAG_HEAD + sh.fragmentShader
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + K_SURFACE)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + K_EMISSIVE);
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + K_EMISSIVE)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + K_GLASS);
   };
   extra.key = 'kintsugi';
   return tinted(m, extra);
