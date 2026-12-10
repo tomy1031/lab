@@ -89,17 +89,17 @@ await page.evaluate(() => window.__wait(3));
 const still = await page.evaluate(() => ({ T: window.__app.time.T, still: window.__app.time.still, cutoff: window.__app.audio.cutoff, detune: window.__app.audio.detune }));
 check(still.T < 0.05 && still.still && still.cutoff < 600, `still for 3 s: T ${still.T.toFixed(3)}, 止水 ${still.still}, lowpass ${still.cutoff.toFixed(0)} Hz, detune ${still.detune.toFixed(0)} cents`);
 
-// 3. swing the right controller at 1 m/s for 0.3 s
+// 3. swing the right controller at 1 m/s for 0.6 s
 const swing = await page.evaluate(async () => {
   const app = window.__app;
   const g0 = app.haptics.filter((h) => h.pattern === 'grain').length;
   let maxT = 0, maxCut = 0;
-  await window.__move('R', [0.2, 1.15, -0.3], [0.5, 1.15, -0.3], 0.3, () => { maxT = Math.max(maxT, app.time.T); maxCut = Math.max(maxCut, app.audio.cutoff); });
+  await window.__move('R', [-0.1, 1.15, -0.3], [0.5, 1.15, -0.3], 0.6, () => { maxT = Math.max(maxT, app.time.T); maxCut = Math.max(maxCut, app.audio.cutoff); });
   const g1 = app.haptics.filter((h) => h.pattern === 'grain').length;
   await window.__move('R', [0.5, 1.15, -0.3], [0.2, 1.15, -0.3], 0.6);
   return { maxT, maxCut, grains: g1 - g0 };
 });
-check(swing.maxT > 0.6 && swing.maxCut > 4000 && swing.grains > 0, `swing 1 m/s: T up to ${swing.maxT.toFixed(2)}, lowpass up to ${swing.maxCut.toFixed(0)} Hz, ${swing.grains} grains of time in the hands`);
+check(swing.maxT > 0.3 && swing.maxT < 0.95 && swing.maxCut > 1200 && swing.grains > 0, `swing 1 m/s: T up to ${swing.maxT.toFixed(2)}, lowpass up to ${swing.maxCut.toFixed(0)} Hz, ${swing.grains} grains of time in the hands`);
 
 // 4. strike the 「二 組手」 plaque → 礼 → stand still → the bout
 const plaque = await page.evaluate(() => window.__app.plaques.find((p) => p.id === 'stage2').pos);

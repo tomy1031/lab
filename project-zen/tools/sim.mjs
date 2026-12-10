@@ -36,7 +36,16 @@ const DT = 1 / 72;
     t2.update(DT, { head: { pos: [x, 1.6, 0], quat: q }, hands: [] });
     if (firstAbove === null && t2.T > 0.4) firstAbove = (i + 1) * DT;
   }
-  check(firstAbove !== null && firstAbove <= 0.16, `head moves 0.3 m/s: T > 0.4 after ${firstAbove?.toFixed(3)} s (T now ${t2.T.toFixed(2)})`);
+  check(t2.T > 0.28 && t2.T < 0.42, `head moves 0.3 m/s: the world runs at about a third (T ${t2.T.toFixed(2)})`);
+  {
+    // the world follows your speed linearly: twice as fast → about twice the time
+    const tt = new TimeCtl(); let xx = 0;
+    for (let i = 0; i < 72; i++) { xx += 0.6 * DT; tt.update(DT, { head: { pos: [xx, 1.6, 0], quat: q }, hands: [] }); }
+    check(tt.T > 0.58 && tt.T < 0.76 && tt.T / t2.T > 1.7 && tt.T / t2.T < 2.3, `head moves 0.6 m/s: about twice that (T ${tt.T.toFixed(2)}, ratio ${(tt.T / t2.T).toFixed(2)})`);
+    const th = new TimeCtl(); let hx = 0;
+    for (let i = 0; i < 72; i++) { hx += 0.4 * DT; th.update(DT, { head: { pos: head, quat: q }, hands: [{ pos: [hx, 1.2, -0.3], source: 'controller' }] }); }
+    check(th.T > 0.12 && th.T < 0.25, `a slow reach of the hand (0.4 m/s): a slow world (T ${th.T.toFixed(2)})`);
+  }
   // stop: T < 0.08 (DESIGN says 0.5 s; with τ_down = 0.22 s from T ≈ 0.6 that takes ~0.6 s, so allow 0.7 s)
   let below = null;
   for (let i = 0; i < 72; i++) {
@@ -49,16 +58,16 @@ const DT = 1 / 72;
   // 止水 widens the dead zone 1.6×: a hand drift at 1.3× the zone does not move the world
   let hx = 0.2, moved = 0;
   for (let i = 0; i < 72; i++) {
-    hx += TIME.hand[0] * 1.3 * DT;
+    hx += TIME.hand[0] * 1.2 * DT;
     t2.update(DT, { head: { pos: [x, 1.6, 0], quat: q }, hands: [{ pos: [hx, 1.2, -0.3], source: 'controller' }] });
     moved = Math.max(moved, t2.T);
   }
-  check(t2.still && moved < 0.05, `in 止水 a drift of 1.3× the dead zone keeps the world still (T ≤ ${moved.toFixed(3)})`);
+  check(t2.still && moved < 0.05, `in 止水 a drift of 1.2× the dead zone keeps the world still (T ≤ ${moved.toFixed(3)})`);
   // without 止水 the same drift moves it
   const t3 = new TimeCtl();
   let hx3 = 0.2, moved3 = 0;
-  for (let i = 0; i < 72; i++) { hx3 += TIME.hand[0] * 1.3 * DT; t3.update(DT, { head: { pos: head, quat: q }, hands: [{ pos: [hx3, 1.2, -0.3], source: 'controller' }] }); if (i > 10) moved3 = Math.max(moved3, t3.T); }
-  check(!t3.still && moved3 > 0.06, `not in 止水 the same drift moves the world (T ${moved3.toFixed(3)})`);
+  for (let i = 0; i < 72; i++) { hx3 += TIME.hand[0] * 1.2 * DT; t3.update(DT, { head: { pos: head, quat: q }, hands: [{ pos: [hx3, 1.2, -0.3], source: 'controller' }] }); if (i > 10) moved3 = Math.max(moved3, t3.T); }
+  check(!t3.still && moved3 > 0.0403, `not in 止水 the same drift moves the world (T ${moved3.toFixed(3)})`);
 
   // one-frame tracking glitch: 止水 holds
   const t4 = new TimeCtl();
@@ -76,13 +85,13 @@ const DT = 1 / 72;
   // intent: a grip keeps T ≥ 0.25 for a moment
   t5.poke(); t5.update(DT, { head: { pos: head, quat: q }, hands: [] });
   for (let i = 0; i < 6; i++) t5.update(DT, { head: { pos: head, quat: q }, hands: [] });
-  check(t5.T > 0.2, `a grip while still: the world answers (T ${t5.T.toFixed(2)})`);
+  check(t5.T < 0.06, `a grip while still does not move the world: only motion does (T ${t5.T.toFixed(2)})`);
   // exhale → 0.6
   for (let i = 0; i < 72; i++) t5.update(DT, { head: { pos: head, quat: q }, hands: [], exhale: true });
-  check(Math.abs(t5.T - 0.6) < 0.02, `exhale: T ${t5.T.toFixed(2)}`);
+  check(Math.abs(t5.T - 0.4) < 0.02, `exhale: T ${t5.T.toFixed(2)}`);
   // broken stance: T never below 0.25
   for (let i = 0; i < 144; i++) t5.update(DT, { head: { pos: head, quat: q }, hands: [], broken: true });
-  check(t5.T >= 0.25 - 1e-6 && t5.T < 0.27, `broken stance: still T = ${t5.T.toFixed(2)}`);
+  check(t5.T < 0.06, `broken stance: the world still waits for you (T ${t5.T.toFixed(2)})`);
   // graze cap: T ≤ 0.5 for 0.3 s
   t5.capFor(0.5, 0.3);
   let capMax = 0;

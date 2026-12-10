@@ -45,6 +45,7 @@ export class Flow {
   menu() {
     const g = this.game;
     this.clearFight();
+    g.dojo.setPlace('dojo');
     this.anchor();
     this.state = 'menu';
     const best = this.store.best || {};
@@ -99,6 +100,7 @@ export class Flow {
     g.pg = playerGauge();
     g.log.length = 0;
     g.time.gameTime = 0;
+    const where = g.dojo.setPlace(stage.place);
     g.fight.setup(stage, g.rng);
     g.plaques.clear();
     this.tut = 0; this.tutStill = 0; this.endT = 0; this.result = null;
@@ -107,7 +109,7 @@ export class Flow {
     this.state = 'bow'; this.bowT = 0; this.bowAll = 0; this.anchor();
     g.time.beginCalibration();
     g.scroll.place('home');
-    g.scroll.show({ title: `${KANJI[n - 1]} ${base.name}`, sub: base.sub.replace(/^.+? — /, ''), big: '礼', lines: ['構えて、止まる。', `${TIME.calib} 秒、静かに。`, '', rescue ? '（構えを長めにしています）' : ''], foot: '止まっている間に、あなたの揺れを測る' });
+    g.scroll.show({ title: `${KANJI[n - 1]} ${base.name}`, sub: base.sub.replace(/^.+? — /, ''), big: '礼', lines: [`場所：${where.name}`, '構えて、止まる。', `${TIME.calib} 秒、静かに。`, '', rescue ? '（構えを長めにしています）' : ''], foot: '止まっている間に、あなたの揺れを測る' });
   }
 
   beginFight() {
