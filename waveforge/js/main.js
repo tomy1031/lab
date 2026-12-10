@@ -71,7 +71,9 @@ let envBusy = Promise.resolve();
 // state
 // ------------------------------------------------------------------------------------------------------------
 let state = 'boot';
-const setState = (s) => { state = s; WF.state = s; };
+// no song analysis starts while a run is loaded or played (a running one finishes; the rest wait)
+const RUN_STATES = new Set(['loading', 'playing', 'paused', 'resuming', 'ending']);
+const setState = (s) => { state = s; WF.state = s; library.setHold(RUN_STATES.has(s)); };
 let autoplay = query.has('autoplay');
 /** The song being played: { song, opts, analysis, buffer, chart, envId } */
 let run = null;

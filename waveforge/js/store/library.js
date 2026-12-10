@@ -13,7 +13,15 @@
 // Import pipeline: validate → read tags → save meta + Blob (the song is listed at once as 'analyzing') → queue:
 // decode (audio.decode) → analyse (analyzeAudioBuffer by default) → save the analysis → 'ready'.
 // Only one decode + analysis runs at a time (memory on Quest); a song interrupted by a reload, or whose stored
-// analysis is missing / older than ANALYSIS_VERSION, is re-analysed in the background after init().
+// analysis is missing, is analysed in the background after init(). No analysis job STARTS while the game holds the
+// library (setHold(true) during a run: analysis costs frames in VR); a running one finishes.
+//
+// Analysis versions: an upload whose stored analysis is older than ANALYSIS_VERSION (see analysisLevel) is never
+// re-analysed on its own — it is only marked (SongMeta.analysisVersion, .outdated). reanalyze(id) / reanalyzeAll()
+// redo it on request: the new analysis is made while the song stays 'ready' and playable with its current one, then
+// swapped in with ONE db transaction; the analysis it replaces is kept as the song's previous analysis (one
+// generation, in 'analysis' under `${id}#prev`, described by SongMeta.prevAnalysis). restoreAnalysis(id) swaps the
+// two (reversible); a failed or cancelled re-analysis leaves the current analysis untouched.
 //
 // list() and get() return the LIVE SongMeta objects held by the library (cheap, always current). Treat them as
 // read-only: change songs only through the methods. Every change emits 'change' {}.
@@ -54,6 +62,9 @@ const MSG = {
   analysisFileBig: '解析ファイルが大きすぎます（5 MB まで）',
   analysisFileRead: '解析ファイルを読みこめませんでした',
   duplicate: 'この曲はすでに入っています',
+  cancelled: '解析し直しを中止しました',
+  noBackup: 'この曲には前の解析がありません',
+  reanalyzing: 'この曲は解析し直しの途中です',
   mismatch: (audio, file) => `解析ファイルと音源の長さが合いません（音源 ${fmtDuration(audio)}／解析 ${fmtDuration(file)}）`,
 };
 
@@ -191,10 +202,39 @@ function obviouslyNotAudio(file) {
   return true; // image/*, text/*, other application/* …
 }
 
-/** A SongMeta as stored in the db (without the scores, which live in 'scores'). */
+/** A SongMeta as stored in the db (without the scores, which live in 'scores', and the derived flags). */
 function storable(song) {
-  const { best, ...rest } = song; // eslint-disable-line no-unused-vars
+  const { best, outdated, usingPrevious, reanalyzing, ...rest } = song; // eslint-disable-line no-unused-vars
   return rest;
+}
+
+/** Key of a song's previous analysis (the one backup generation) in the 'analysis' store. */
+const prevKey = (id) => `${id}#prev`;
+
+/** The ANALYSIS_VERSION a stored version-1 analysis that already has `confidence` and `beatRise` is equivalent to. */
+const V1_COMPLETE = 2;
+
+/**
+ * The effective version of a stored analysis (null when there is none). The analyser did not change after
+ * `confidence` (onsets / melody notes) and `beatRise` were added while still writing version 1, so a version-1
+ * analysis that has both counts as version 2; one without them stays 1.
+ * @param {object | null | undefined} a
+ */
+export function analysisLevel(a) {
+  if (!a || typeof a !== 'object') return null;
+  const v = Number(a.version) || 0;
+  if (v !== 1) return v;
+  const conf = (list) => !Array.isArray(list) || list.length === 0 || (list[0] && typeof list[0].confidence === 'number');
+  return Array.isArray(a.beatRise) && conf(a.onsets) && conf(a.melody) ? V1_COMPLETE : 1;
+}
+
+/** Wait for an AbortSignal (never resolves; rejects with code 'cancelled'). */
+function aborted(signal) {
+  return new Promise((_, reject) => {
+    if (!signal) return;
+    const fire = () => reject(makeError(MSG.cancelled, 'cancelled'));
+    if (signal.aborted) fire(); else signal.addEventListener('abort', fire, { once: true });
+  });
 }
 
 /** Display numbers of an analysis. */
@@ -210,7 +250,14 @@ function infoOf(a) {
 
 /**
  * The song library (built-in + uploaded songs, their audio, analyses and best scores).
- * Events: 'change' {} — the list or any song changed · 'progress' { id, stage: 'saving'|'decoding'|'analyzing'|'done'|'error', p, message? }.
+ * Events: 'change' {} — the list or any song changed · 'progress' { id, stage: 'saving'|'decoding'|'analyzing'|'done'|'error', p, message?,
+ * keep? } (keep: a re-analysis of a ready song, which stays playable) · 'reanalysis' (see reanalysisState()).
+ *
+ * SongMeta fields kept by the library for uploads: analysisVersion (effective version of the current analysis, null if
+ * none), analyzedAt (ms, when the current analysis was made; absent for analyses older than this field),
+ * prevAnalysis? { version, analyzedAt, source, analyzerName?, bpm, info } (the kept previous analysis). Derived (not
+ * stored): outdated (an older version than ANALYSIS_VERSION, unless the owner went back to it after trying the current
+ * version), usingPrevious (the kept one is the newer of the two), reanalyzing (a re-analysis of it is running).
  */
 export class Library extends Emitter {
   /**
@@ -248,6 +295,31 @@ export class Library extends Emitter {
     this._initPromise = null;
     this._queue = Promise.resolve();
     this._queuedIds = new Set();
+    /** analysis jobs wait while held (a game run) */
+    this._held = false;
+    /** @type {(() => void)[]} */
+    this._holdWaiters = [];
+    /** the running reanalyzeAll(), or null */
+    this._bulk = null;
+    /** summary of the last finished reanalyzeAll(), or null */
+    this._lastBulk = null;
+  }
+
+  // ------------------------------------------------------------------------------------------------------------
+  // hold (no analysis starts during a game run)
+  // ------------------------------------------------------------------------------------------------------------
+
+  /** Hold (true) or release (false) analysis jobs: a held library starts no decode / analysis; a running one finishes. */
+  setHold(on) {
+    this._held = !!on;
+    if (!this._held) { const w = this._holdWaiters; this._holdWaiters = []; for (const f of w) f(); }
+  }
+
+  get held() { return this._held; }
+
+  _whenFree() {
+    if (!this._held) return Promise.resolve();
+    return new Promise((resolve) => this._holdWaiters.push(resolve));
   }
 
   // ------------------------------------------------------------------------------------------------------------
@@ -265,15 +337,18 @@ export class Library extends Emitter {
     this.analysisVersion = version;
     await this._loadScores();
     this.emit('change', {});
-    // re-analyse interrupted / outdated uploads, one at a time, after init resolves
+    // analyse interrupted uploads and uploads without an analysis, one at a time, after init resolves. An upload
+    // whose analysis is merely older than ANALYSIS_VERSION is only marked (outdated): re-analysing it is the owner's call.
     const pending = [];
     for (const song of this._songs.values()) {
       if (song.source !== 'user') continue;
       const v = song._analysisVersion; delete song._analysisVersion;
+      song.analysisVersion = v;
+      this._derive(song);
       if (song.status === 'error') continue;
       // an analysis from a file is kept as it is (only an interrupted switch to the device's analysis resumes)
       if (song.analysisSource === 'file' && song.status !== 'analyzing') continue;
-      if (song.status === 'analyzing' || v == null || v < version) pending.push(song.id);
+      if (song.status === 'analyzing' || v == null) pending.push(song.id);
     }
     // content hashes of uploads stored before they existed: in the background, one at a time (on the import queue)
     const unhashed = [...this._songs.values()].filter((s) => s.source === 'user' && !s.contentHash).map((s) => s.id);
@@ -356,7 +431,7 @@ export class Library extends Emitter {
       if (!['ready', 'analyzing', 'error'].includes(song.status)) song.status = 'analyzing';
       try {
         const a = await this._db.get('analysis', m.id);
-        song._analysisVersion = a && typeof a === 'object' ? (Number(a.version) || 0) : null;
+        song._analysisVersion = analysisLevel(a);
       } catch (e) { song._analysisVersion = null; }
       this._songs.set(song.id, song);
     }));
@@ -597,13 +672,11 @@ export class Library extends Emitter {
       if (existing) {
         const ex = existing;
         if (this._songs.get(ex.id) !== ex) throw makeError(MSG.removed, 'removed');
-        await this._db.put('analysis', analysis, ex.id);
-        ex.duration = duration;
-        ex.bpm = Math.round((Number(analysis.bpm) || 0) * 10) / 10;
-        ex.analysisSource = 'file'; ex.analyzerName = v.analyzerName || '';
-        ex.info = { ...infoOf(analysis), ...(alignedMs ? { alignedMs } : {}) };
-        ex.status = 'ready'; delete ex.error;
-        await this._putSong(ex);
+        if (ex.reanalyzing || this._queuedIds.has(ex.id)) throw makeError(MSG.reanalyzing, 'busy');
+        await this._commit(ex, analysis, {
+          version: analysisLevel(analysis), analyzedAt: Date.now(), source: 'file', analyzerName: v.analyzerName || '',
+          bpm: Math.round((Number(analysis.bpm) || 0) * 10) / 10, info: { ...infoOf(analysis), ...(alignedMs ? { alignedMs } : {}) },
+        }, { duration });
         progress('done', 1);
         this.emit('change', {});
         return { ...ex, best: { ...ex.best }, replaced: true };
@@ -614,7 +687,9 @@ export class Library extends Emitter {
         bpm: Math.round((Number(analysis.bpm) || 0) * 10) / 10, hue: hueOf(title), status: 'ready', addedAt: Date.now(), best: {},
         analysisSource: 'file', analyzerName: v.analyzerName || '', fileName: String(file.name || ''), bytes: file.size,
         info: { ...infoOf(analysis), ...(alignedMs ? { alignedMs } : {}) }, contentHash,
+        analysisVersion: analysisLevel(analysis), analyzedAt: Date.now(),
       };
+      this._derive(song);
       this._songs.set(id, song);
       await this._putSong(song);
       progress('done', 1);
@@ -651,13 +726,19 @@ export class Library extends Emitter {
   /** See pairFiles() (module function). */
   pairFiles(files) { return pairFiles(files); }
 
-  /** Decode and analyse an uploaded song again from its stored file. */
-  async reanalyze(id) {
+  /**
+   * Decode and analyse an uploaded song again from its stored file. A 'ready' song stays ready and playable with its
+   * current analysis until the new one is complete; the replaced analysis is kept as its previous one. A song without
+   * a usable analysis (error, interrupted) goes through the import pipeline ('analyzing').
+   * @param {string} id @param {{ signal?: AbortSignal }} [opts]  aborting leaves the current analysis untouched
+   */
+  async reanalyze(id, opts = {}) {
     await this.init();
     const song = this._need(id);
     if (song.source !== 'user') throw makeError(MSG.builtinEdit, 'builtin');
     if (this._dbError) throw this._dbError;
     if (this._queuedIds.has(id)) throw makeError(MSG.stillAnalyzing, 'busy');
+    if (song.status === 'ready' && song.analysisVersion != null) return this._enqueueSafe(id, opts.signal);
     song.status = 'analyzing'; delete song.error;
     this.emit('change', {});
     try { await this._putSong(song); } catch (e) { /* the pipeline saves again */ }
@@ -697,6 +778,8 @@ export class Library extends Emitter {
     try {
       let song = alive();
       if (song.status !== 'analyzing') { song.status = 'analyzing'; delete song.error; this.emit('change', {}); }
+      await this._whenFree();
+      song = alive();
       progress('decoding', 0);
       let data = source ? await source.arrayBuffer() : await (await this._getBlob(id)).arrayBuffer();
       source = null;
@@ -728,16 +811,10 @@ export class Library extends Emitter {
       }
       if (!analysis || typeof analysis !== 'object' || !Array.isArray(analysis.beats)) throw makeError(MSG.analyzeFail, 'analyze');
       song = alive();
-      await this._db.put('analysis', analysis, id);
-      if (!this._songs.has(id)) { await this._db.delete('analysis', id).catch(() => {}); alive(); }
-      song.bpm = Math.round((Number(analysis.bpm) || 0) * 10) / 10;
-      if (Number(analysis.duration) > 0 && !(song.duration > 0)) song.duration = Number(analysis.duration);
-      song.info = infoOf(analysis);
-      song.analysisSource = 'device';
-      delete song.analyzerName;
-      song.status = 'ready';
-      delete song.error;
-      await this._putSong(song);
+      // an analysis already stored (e.g. a re-analysis interrupted by a reload) is kept as the previous one
+      await this._commit(song, analysis, this._deviceDesc(analysis), {
+        duration: Number(analysis.duration) > 0 && !(song.duration > 0) ? Number(analysis.duration) : undefined,
+      });
       alive();
       progress('done', 1);
       this.emit('change', {});
@@ -762,12 +839,299 @@ export class Library extends Emitter {
     }
   }
 
+  /** Descriptor of an analysis just made on this device. */
+  _deviceDesc(analysis) {
+    return { version: analysisLevel(analysis), analyzedAt: Date.now(), source: 'device', bpm: Math.round((Number(analysis.bpm) || 0) * 10) / 10, info: infoOf(analysis) };
+  }
+
+  /** Descriptor of a song's current analysis (from its meta). */
+  _currentDesc(song) {
+    const d = { version: song.analysisVersion == null ? null : song.analysisVersion, analyzedAt: Number(song.analyzedAt) || 0,
+      source: song.analysisSource === 'file' ? 'file' : 'device', bpm: Number(song.bpm) || 0 };
+    if (song.analyzerName) d.analyzerName = song.analyzerName;
+    if (song.info) d.info = song.info;
+    return d;
+  }
+
+  /** Set the analysis fields of a song from a descriptor (in place). */
+  static _applyDesc(song, d) {
+    song.analysisVersion = d.version == null ? null : d.version;
+    if (d.analyzedAt) song.analyzedAt = d.analyzedAt; else delete song.analyzedAt;
+    song.analysisSource = d.source === 'file' ? 'file' : 'device';
+    if (d.source === 'file') song.analyzerName = d.analyzerName || ''; else delete song.analyzerName;
+    song.bpm = Number(d.bpm) || 0;
+    if (d.info) song.info = d.info; else delete song.info;
+  }
+
+  /** Recompute the derived flags of a song (outdated, usingPrevious). */
+  _derive(song) {
+    if (song.source !== 'user') return song;
+    const prev = song.prevAnalysis && typeof song.prevAnalysis === 'object' ? song.prevAnalysis : null;
+    song.usingPrevious = !!prev && (Number(prev.analyzedAt) || 0) > (Number(song.analyzedAt) || 0);
+    // went back to the older analysis after trying the current version: their choice, not "outdated"
+    const chose = song.usingPrevious && Number(prev.version) >= this.analysisVersion;
+    song.outdated = song.status === 'ready' && song.analysisSource !== 'file' && song.analysisVersion != null
+      && song.analysisVersion < this.analysisVersion && !chose;
+    return song;
+  }
+
+  /**
+   * Make `analysis` the song's current analysis; the one it replaces (if any is stored) becomes the previous one.
+   * One db transaction for both analyses and the meta; the in-memory song changes only after it succeeded.
+   * @param {object} song  live SongMeta @param {object} analysis @param {object} desc  (_deviceDesc / file)
+   * @param {{ duration?: number }} [extra]
+   */
+  async _commit(song, analysis, desc, extra = {}) {
+    const id = song.id;
+    let old;
+    try { old = await this._db.get('analysis', id); } catch (e) { old = undefined; }
+    const next = { ...song };
+    if (old && typeof old === 'object') {
+      const pd = this._currentDesc(song);
+      pd.version = analysisLevel(old);
+      next.prevAnalysis = pd;
+    }
+    Library._applyDesc(next, desc);
+    if (extra.duration > 0) next.duration = extra.duration;
+    next.status = 'ready'; delete next.error;
+    const ops = [];
+    if (old && typeof old === 'object') ops.push({ store: 'analysis', value: old, key: prevKey(id) });
+    ops.push({ store: 'analysis', value: analysis, key: id }, { store: 'songs', value: storable(next) });
+    await this._write(ops);
+    if (this._songs.get(id) !== song) {
+      // removed meanwhile: no resurrection
+      for (const [st, k] of [['songs', id], ['analysis', id], ['analysis', prevKey(id)]]) await this._db.delete(st, k).catch(() => {});
+      throw makeError(MSG.removed, 'removed');
+    }
+    for (const k of Object.keys(song)) if (!(k in next)) delete song[k];
+    Object.assign(song, next);
+    this._derive(song);
+  }
+
+  /** Several writes in one transaction (db.batch); in order, backup first, with a db that has no batch(). */
+  async _write(ops) {
+    if (typeof this._db.batch === 'function') { await this._db.batch(ops); return; }
+    for (const o of ops) {
+      if ('delete' in o) await this._db.delete(o.store, o.delete);
+      else if (o.key === undefined) await this._db.put(o.store, o.value);
+      else await this._db.put(o.store, o.value, o.key);
+    }
+  }
+
+  /** Queue a safe re-analysis of a ready song (see reanalyze). */
+  _enqueueSafe(id, signal) {
+    this._queuedIds.add(id);
+    const job = this._queue.then(() => this._reanalyzeReady(id, signal));
+    this._queue = job.catch(() => {});
+    return job.finally(() => this._queuedIds.delete(id));
+  }
+
+  /** Re-analyse a ready song while it stays playable; swap atomically at the end; failure / cancel changes nothing. */
+  async _reanalyzeReady(id, signal) {
+    const progress = (stage, p, message) => {
+      const ev = { id, stage, p, keep: true };
+      if (message !== undefined) ev.message = message;
+      this.emit('progress', ev);
+    };
+    const stop = aborted(signal);
+    stop.catch(() => {});
+    const step = (p) => Promise.race([p, stop]);
+    const alive = () => {
+      const s = this._songs.get(id);
+      if (!s) throw makeError(MSG.removed, 'removed');
+      if (signal && signal.aborted) throw makeError(MSG.cancelled, 'cancelled');
+      return s;
+    };
+    let song = this._songs.get(id);
+    try {
+      song = alive();
+      await step(this._whenFree());
+      song = alive();
+      song.reanalyzing = true;
+      this.emit('change', {});
+      progress('decoding', 0);
+      let data = await step(this._getBlob(id).then((b) => b.arrayBuffer()));
+      alive();
+      let buffer;
+      try { buffer = await step(this.audio.decode(data)); } catch (e) {
+        if (e && e.code === 'cancelled') throw e;
+        throw makeError((e && e.message) || MSG.decode, 'decode', e);
+      }
+      data = null;
+      if (!buffer || !(buffer.duration > 0)) throw makeError(MSG.decode, 'decode');
+      const duration = buffer.duration;
+      progress('decoding', 1);
+      const analyze = await this._getAnalyze();
+      alive();
+      progress('analyzing', 0);
+      let analysis;
+      try {
+        let last = -1;
+        analysis = await step(analyze(buffer, (p) => {
+          if (signal && signal.aborted) return;
+          const q = Math.max(0, Math.min(1, Number(p) || 0));
+          if (q - last >= 0.005 || q === 1) { last = q; progress('analyzing', q); }
+        }, { signal }));
+      } catch (e) {
+        if ((e && e.code === 'cancelled') || (signal && signal.aborted)) throw makeError(MSG.cancelled, 'cancelled');
+        throw makeError((e && e.message) ? `${MSG.analyzeFail}（${e.message}）` : MSG.analyzeFail, 'analyze', e);
+      } finally {
+        buffer = null;
+      }
+      if (!analysis || typeof analysis !== 'object' || !Array.isArray(analysis.beats)) throw makeError(MSG.analyzeFail, 'analyze');
+      song = alive();
+      await this._commit(song, analysis, this._deviceDesc(analysis), { duration });
+      song.reanalyzing = false;
+      progress('done', 1);
+      this.emit('change', {});
+      return song;
+    } catch (e) {
+      const err = e instanceof Error ? e : makeError(MSG.analyzeFail, 'analyze', e);
+      const s = this._songs.get(id);
+      if (s) s.reanalyzing = false;
+      progress('error', 0, err.message);
+      this.emit('change', {});
+      throw err;
+    }
+  }
+
+  /**
+   * Re-analyse many uploads, one at a time: only: 'outdated' (default) — those marked outdated; 'all' — every upload
+   * analysed on this device. Built-in songs and songs analysed from a file are skipped. Each song stays playable
+   * until its new analysis is swapped in; the replaced one is kept (restoreAnalysis / restoreAll). Emits
+   * 'reanalysis' (reanalysisState()) as it goes; cancelReanalysis() stops it between or during songs (the song being
+   * analysed keeps its current analysis). Calling it while a run is going returns that run.
+   * @returns {Promise<{ total: number, done: number, ok: number, failed: number, cancelled: boolean, ids: string[] }>}
+   */
+  reanalyzeAll({ only = 'outdated' } = {}) {
+    if (this._bulk) return this._bulk.promise;
+    const run = { only, total: 0, done: 0, ok: 0, failed: 0, cancelled: false, current: null, ids: [], ctrl: new AbortController(), promise: null };
+    this._bulk = run;
+    run.promise = (async () => {
+      try {
+        await this.init();
+        const ids = this.list().filter((s) => this._canReanalyze(s) && (only === 'all' || s.outdated)).map((s) => s.id);
+        run.total = ids.length;
+        this._emitBulk();
+        for (const id of ids) {
+          if (run.cancelled) break;
+          const s = this._songs.get(id);
+          if (!s || !this._canReanalyze(s) || this._queuedIds.has(id)) { run.done++; this._emitBulk(); continue; }
+          run.current = { id, title: s.title };
+          this._emitBulk();
+          try {
+            await this._enqueueSafe(id, run.ctrl.signal);
+            run.ok++; run.ids.push(id);
+          } catch (e) {
+            if (run.cancelled || (e && e.code === 'cancelled')) break;
+            run.failed++;
+          }
+          run.done++;
+          run.current = null;
+          this._emitBulk();
+        }
+      } finally {
+        run.current = null;
+        this._lastBulk = { only, total: run.total, done: run.done, ok: run.ok, failed: run.failed, cancelled: run.cancelled, ids: run.ids.slice() };
+        this._bulk = null;
+        this._emitBulk();
+        this.emit('change', {});
+      }
+      return { ...this._lastBulk, ids: this._lastBulk.ids.slice() };
+    })();
+    return run.promise;
+  }
+
+  /** Stop a running reanalyzeAll() (between songs, or during one: that song keeps its current analysis). */
+  cancelReanalysis() {
+    const run = this._bulk;
+    if (!run || run.cancelled) return false;
+    run.cancelled = true;
+    run.ctrl.abort();
+    this._emitBulk();
+    return true;
+  }
+
+  /**
+   * The bulk re-analysis: { running, only, total, done, ok, failed, cancelled, current: {id, title} | null } while
+   * one runs; else { running: false, last: summary of the last finished run | null }.
+   */
+  reanalysisState() {
+    const r = this._bulk;
+    if (!r) return { running: false, last: this._lastBulk ? { ...this._lastBulk, ids: this._lastBulk.ids.slice() } : null };
+    return { running: true, only: r.only, total: r.total, done: r.done, ok: r.ok, failed: r.failed, cancelled: r.cancelled, current: r.current ? { ...r.current } : null };
+  }
+
+  /** Forget the summary of the last finished run (the page's note was dismissed). */
+  clearReanalysisSummary() { this._lastBulk = null; this._emitBulk(); }
+
+  _emitBulk() { this.emit('reanalysis', this.reanalysisState()); }
+
+  /** Can this song be re-analysed in bulk? (uploads analysed on this device, ready, with an analysis) */
+  _canReanalyze(s) {
+    return !!s && s.source === 'user' && s.analysisSource !== 'file' && s.status === 'ready' && s.analysisVersion != null;
+  }
+
+  /** Number of uploads marked outdated. */
+  outdatedCount() {
+    let n = 0;
+    for (const s of this._songs.values()) if (s.outdated) n++;
+    return n;
+  }
+
+  /**
+   * Swap a song's current and previous analysis (reversible: call again to go back). One db transaction.
+   * @returns {Promise<import('../core/types.js').SongMeta>}
+   */
+  async restoreAnalysis(id) {
+    await this.init();
+    const song = this._need(id);
+    if (song.source !== 'user') throw makeError(MSG.builtinEdit, 'builtin');
+    if (this._dbError) throw this._dbError;
+    if (!song.prevAnalysis) throw makeError(MSG.noBackup, 'nobackup');
+    if (song.reanalyzing || this._queuedIds.has(id)) throw makeError(MSG.reanalyzing, 'busy');
+    const [prev, cur] = await Promise.all([this._db.get('analysis', prevKey(id)), this._db.get('analysis', id)]);
+    if (!prev || typeof prev !== 'object') {
+      delete song.prevAnalysis; this._derive(song);
+      await this._putSong(song).catch(() => {});
+      this.emit('change', {});
+      throw makeError(MSG.noBackup, 'nobackup');
+    }
+    if (this._songs.get(id) !== song) throw makeError(MSG.removed, 'removed');
+    const next = { ...song };
+    const back = { ...song.prevAnalysis, version: analysisLevel(prev) };
+    if (cur && typeof cur === 'object') { const cd = this._currentDesc(song); cd.version = analysisLevel(cur); next.prevAnalysis = cd; } else delete next.prevAnalysis;
+    Library._applyDesc(next, back);
+    next.status = 'ready'; delete next.error;
+    const ops = [{ store: 'analysis', value: prev, key: id }];
+    ops.push(cur && typeof cur === 'object' ? { store: 'analysis', value: cur, key: prevKey(id) } : { store: 'analysis', delete: prevKey(id) });
+    ops.push({ store: 'songs', value: storable(next) });
+    await this._write(ops);
+    if (this._songs.get(id) !== song) { await this._db.delete('songs', id).catch(() => {}); throw makeError(MSG.removed, 'removed'); }
+    for (const k of Object.keys(song)) if (!(k in next)) delete song[k];
+    Object.assign(song, next);
+    this._derive(song);
+    this.emit('change', {});
+    return song;
+  }
+
+  /** Put every upload that has a previous analysis and uses the newer one back on its previous one. Resolves with the count. */
+  async restoreAll() {
+    await this.init();
+    let n = 0;
+    for (const s of this.list()) {
+      if (s.source !== 'user' || !s.prevAnalysis || s.usingPrevious || s.reanalyzing || this._queuedIds.has(s.id)) continue;
+      try { await this.restoreAnalysis(s.id); n++; } catch (e) { /* leave that one */ }
+    }
+    return n;
+  }
+
   /** Forget an upload everywhere (after a quota error). */
   async _discard(id) {
     this._songs.delete(id);
     this._revoke(id);
-    for (const s of ['songs', 'audio', 'analysis']) {
-      try { await this._db.delete(s, id); } catch (e) { /* ignore */ }
+    for (const [s, k] of [['songs', id], ['audio', id], ['analysis', id], ['analysis', prevKey(id)]]) {
+      try { await this._db.delete(s, k); } catch (e) { /* ignore */ }
     }
     this.emit('change', {});
   }
@@ -794,7 +1158,7 @@ export class Library extends Emitter {
     let scoreKeys = [];
     try { scoreKeys = (await this._db.keys('scores')).filter((k) => String(k).startsWith(id + '|')); } catch (e) { /* ignore */ }
     await Promise.all([
-      this._db.delete('songs', id), this._db.delete('audio', id), this._db.delete('analysis', id),
+      this._db.delete('songs', id), this._db.delete('audio', id), this._db.delete('analysis', id), this._db.delete('analysis', prevKey(id)),
       ...scoreKeys.map((k) => this._db.delete('scores', k)),
     ]);
   }

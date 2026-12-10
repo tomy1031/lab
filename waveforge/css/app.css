@@ -286,6 +286,29 @@ body.dragging .drop.drop-target { border-color: var(--amber-hi); }
 .chip-src { background: rgba(255, 255, 255, 0.07); color: var(--ink-2); font-weight: 500; }
 .chip-src.file { background: rgba(51, 204, 255, 0.13); color: var(--cyan-hi); }
 .chip-src.aligned { background: rgba(255, 255, 255, 0.05); color: var(--muted); }
+.chip-src.old { background: rgba(255, 180, 60, 0.13); color: var(--amber-hi); }
+.chip-src.prev { background: rgba(111, 227, 176, 0.12); color: var(--ok); }
+
+/* re-analysing many songs: banner above the library, a quiet tool below the uploads */
+.reanalysis { display: flex; flex-direction: column; gap: 10px; margin: 0 0 8px; }
+.reanalysis:empty { display: none; }
+.lib-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 16px; border-radius: 14px;
+  background: rgba(255, 180, 60, 0.08); border: 1px solid rgba(255, 180, 60, 0.32);
+}
+.lib-note.running { background: rgba(51, 204, 255, 0.07); border-color: rgba(51, 204, 255, 0.32); }
+.lib-note.done { background: rgba(111, 227, 176, 0.07); border-color: rgba(111, 227, 176, 0.32); }
+.lib-note-text { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.lib-note-text p { margin: 0; }
+.lib-note-h { font-weight: 800; color: var(--ink); }
+.lib-note.outdated .lib-note-h { color: var(--amber-hi); }
+.lib-note-line { font-size: 15px; color: var(--ink-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lib-note.running .lib-note-line { color: var(--cyan-hi); font-weight: 700; }
+.lib-note-sub { font-size: 13px; color: var(--muted); }
+.lib-note-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.lib-tools { display: flex; justify-content: flex-end; margin: 14px 0 0; }
+.lib-tools .lib-confirm { margin: 0; max-width: 560px; }
+.song-progress.keep .prog-label { color: var(--ok); font-weight: 600; font-size: 13px; }
 .q-problems { margin: 0; padding: 0 12px 0 28px; font-size: 13px; color: #ffc2ce; line-height: 1.6; }
 .q-note { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(255, 180, 60, 0.10); color: var(--ink-2); font-size: 14px; }
 .q-unpaired { border-color: rgba(255, 180, 60, 0.4); }

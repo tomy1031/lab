@@ -8,9 +8,13 @@ let nextId = 1;
  * the copies transferred, and falls back to analyze() on the main thread if the worker cannot start.
  * @param {AudioBuffer} audioBuffer
  * @param {(fraction:number, stage:string)=>void} [onProgress]
+ * @param {{ signal?: AbortSignal }} [opts]  aborting terminates the worker and rejects with an AbortError
  * @returns {Promise<import('../core/types.js').Analysis>}
  */
-export function analyzeAudioBuffer(audioBuffer, onProgress) {
+export function analyzeAudioBuffer(audioBuffer, onProgress, opts = {}) {
+  const signal = opts && opts.signal;
+  const abortError = () => { const e = new Error('aborted'); e.name = 'AbortError'; return e; };
+  if (signal && signal.aborted) return Promise.reject(abortError());
   const sampleRate = audioBuffer.sampleRate;
   const nCh = Math.min(2, audioBuffer.numberOfChannels);
   const copy = () => {
@@ -19,9 +23,12 @@ export function analyzeAudioBuffer(audioBuffer, onProgress) {
     return chs;
   };
   const progress = (p, stage) => { if (onProgress) { try { onProgress(p, stage); } catch { /* ignore */ } } };
-  const mainThread = () => new Promise((resolve) => {
+  const mainThread = () => new Promise((resolve, reject) => {
     // yield once so the caller can paint before the long synchronous run
-    setTimeout(() => resolve(analyze({ sampleRate, channels: copy() }, progress)), 0);
+    setTimeout(() => {
+      if (signal && signal.aborted) { reject(abortError()); return; }
+      try { resolve(analyze({ sampleRate, channels: copy() }, progress)); } catch (e) { reject(e); }
+    }, 0);
   });
   let worker;
   try {
@@ -32,7 +39,12 @@ export function analyzeAudioBuffer(audioBuffer, onProgress) {
   return new Promise((resolve, reject) => {
     const id = nextId++;
     let started = false, done = false;
-    const finish = () => { done = true; clearTimeout(watchdog); try { worker.terminate(); } catch { /* ignore */ } };
+    const onAbort = () => { if (done) return; finish(); reject(abortError()); };
+    const finish = () => {
+      done = true; clearTimeout(watchdog); try { worker.terminate(); } catch { /* ignore */ }
+      if (signal) signal.removeEventListener('abort', onAbort);
+    };
+    if (signal) signal.addEventListener('abort', onAbort);
     const fallback = () => { if (done) return; finish(); mainThread().then(resolve, reject); };
     // a module worker that fails to load reports nothing: fall back if no progress arrives in time
     const watchdog = setTimeout(() => { if (!started) fallback(); }, 15000);
