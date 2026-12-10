@@ -402,6 +402,54 @@ try {
   });
   check('quota: song removed again, rejects with the db message', qu.msg === '保存する場所がいっぱいです。使わない曲を削除してください' && qu.listed === 0 && qu.stored === 0, qu);
 
+  // quota error while re-analysing a STORED song through the import pipeline (an 'error' song retried, with its old
+  // analysis and a best score): the song is kept (status error), nothing of it is deleted
+  await fresh(page);
+  const qs = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode, makeWav, db } = window.WFL;
+    await db.put('songs', { id: 'u-q-0001', title: 'kept', artist: 'A', source: 'user', duration: 1, bpm: 100, hue: 1, status: 'error', error: 'x', addedAt: 1, analysisSource: 'device' });
+    await db.put('analysis', { version: 1, duration: 1, bpm: 100, beats: [0, 0.5], onsets: [] }, 'u-q-0001');
+    await db.put('audio', makeWav({ seconds: 1 }), 'u-q-0001');
+    await db.put('scores', { score: 4242, percent: 0.9, rank: 'A', fullCombo: false, maxCombo: 9, loadout: '', date: 1 }, 'u-q-0001|normal');
+    const quota = () => { const e = new Error('保存する場所がいっぱいです。使わない曲を削除してください'); e.code = 'quota'; return Promise.reject(e); };
+    const quotaDb = { ...db, batch: quota, put: (store, v, k) => (store === 'analysis' ? quota() : db.put(store, v, k)) };
+    const lib = new Library({ audio: { decode }, analyze: fakeAnalyze({ version: 2 }), db: quotaDb });
+    await lib.init();
+    let code = null; try { await lib.reanalyze('u-q-0001'); } catch (e) { code = e.code; }
+    const s = lib.get('u-q-0001');
+    return { code, listed: !!s, status: s && s.status, best: s && s.best.normal && s.best.normal.score, meta: !!(await db.get('songs', 'u-q-0001')),
+      audio: !!(await db.get('audio', 'u-q-0001')), analysis: ((await db.get('analysis', 'u-q-0001')) || {}).bpm, score: ((await db.get('scores', 'u-q-0001|normal')) || {}).score };
+  });
+  // a ready song: quota during the swap (backup + new analysis + meta in one transaction), and a failed read of the
+  // current analysis just before the swap → the re-analysis fails, the current analysis stays, no backup is invented
+  await fresh(page);
+  const qr = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode, makeWav, db } = window.WFL;
+    await db.put('songs', { id: 'u-r-0001', title: 'ready', artist: 'A', source: 'user', duration: 1, bpm: 100, hue: 1, status: 'ready', addedAt: 1, analysisSource: 'device' });
+    await db.put('analysis', { version: 1, duration: 1, bpm: 100, beats: [0, 0.5], onsets: [] }, 'u-r-0001');
+    await db.put('audio', makeWav({ seconds: 1 }), 'u-r-0001');
+    const fail = (code) => { const e = new Error(code); e.code = code; return Promise.reject(e); };
+    const state = async (lib) => ({ status: lib.get('u-r-0001').status, cur: ((await db.get('analysis', 'u-r-0001')) || {}).bpm, bak: ((await db.get('analysis', 'u-r-0001#prev')) || {}).bpm || null, prev: !!lib.get('u-r-0001').prevAnalysis });
+    const out = {};
+    let lib = new Library({ audio: { decode }, analyze: fakeAnalyze({ version: 2, bpm: 150 }), db: { ...db, batch: () => fail('quota') } });
+    await lib.init();
+    try { await lib.reanalyze('u-r-0001'); } catch (e) { out.quota = e.code; }
+    out.quotaState = await state(lib);
+    let armed = false;
+    lib = new Library({ audio: { decode }, analyze: (b, p) => { armed = true; return fakeAnalyze({ version: 2, bpm: 150 })(b, p); },
+      db: { ...db, get: (s, k) => (armed && s === 'analysis' ? fail('read') : db.get(s, k)) } });
+    await lib.init();
+    try { await lib.reanalyze('u-r-0001'); } catch (e) { out.read = e.code; }
+    out.readState = await state(lib);
+    return out;
+  });
+  check('quota during the swap of a ready song: rejected, current analysis kept, no backup', qr.quota === 'quota' && qr.quotaState.status === 'ready' && qr.quotaState.cur === 100
+    && qr.quotaState.bak === null && !qr.quotaState.prev, qr);
+  check('read error just before the swap: rejected, current analysis NOT overwritten without a backup', qr.read === 'read' && qr.readState.status === 'ready' && qr.readState.cur === 100
+    && qr.readState.bak === null, qr);
+  check('quota while re-analysing a stored song: the song, its audio, analysis and score are kept (status error)', qs.code === 'quota' && qs.listed && qs.status === 'error'
+    && qs.best === 4242 && qs.meta && qs.audio && qs.analysis === 100 && qs.score === 4242, qs);
+
   // ---------------------------------------------------------------------------------------------------------------
   // 11. the real analyser (js/analysis/client.js) on a short synthesised drum loop, when it exists
   // ---------------------------------------------------------------------------------------------------------------
@@ -642,7 +690,14 @@ try {
     const bak = async (id) => { const b = await db.get('analysis', id + '#prev'); return b ? b.bpm : null; };
     const out = {};
     let fake = fakeAnalyze({ bpm: 140, version: 2, ms: 30 });
-    let lib = new Library({ audio: { decode }, analyze: fake }); await lib.init();
+    let lib = new Library({ audio: { decode }, analyze: fake });
+    // what a listener (the page) sees at the FIRST change of init: the marks must already be there (no later change
+    // follows when nothing needs analysing, so the banner would otherwise stay empty until something else changes)
+    let firstChange = null;
+    const offFirst = lib.on('change', () => { if (!firstChange) firstChange = { outdated: lib.outdatedCount(), v: lib.list().filter((s) => s.source === 'user').map((s) => s.analysisVersion) }; });
+    await lib.init();
+    offFirst();
+    out.firstChange = firstChange;
     await sleep(50);
     out.init = { outdated: lib.outdatedCount(), analysed: fake.log.length, marks: lib.list().map((s) => s.id + ':' + s.analysisVersion + ':' + !!s.outdated) };
     let builtinErr = null; try { await lib.reanalyze('wf-zeta'); } catch (e) { builtinErr = e.code; }
@@ -725,6 +780,8 @@ try {
   await page.unroute('**/songs/index.json'); await page.unroute('**/songs/zeta.analysis.json');
   check('versions: old records load, version-1 uploads marked outdated, nothing analysed at init, file song not outdated', ra.init.outdated === 3 && ra.init.analysed === 0
     && ra.init.marks.join() === 'wf-zeta:undefined:false,u-f-0004:1:false,u-c-0003:1:true,u-b-0002:1:true,u-a-0001:1:true', ra.init);
+  check('versions: the first change of init already carries analysisVersion / outdated (the page renders the banner from it)', ra.firstChange
+    && ra.firstChange.outdated === 3 && ra.firstChange.v.every((v) => v === 1), ra.firstChange);
   check('built-in: cannot be re-analysed, its version-1 analysis loads, never outdated', ra.builtin.err === 'builtin' && ra.builtin.analysis === 1 && !ra.builtin.outdated, ra.builtin);
   check('re-analysis: the song stays ready and plays its current analysis meanwhile', ra.during.status === 'ready' && ra.during.reanalyzing === true && ra.during.cur === 100, ra.during);
   check('re-analysis: new analysis swapped in, previous kept (with its version), scores / title kept', ra.after.bpm === 140 && ra.after.v === 2 && !ra.after.outdated && ra.after.prevV === 1

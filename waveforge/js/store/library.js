@@ -333,7 +333,6 @@ export class Library extends Emitter {
     this.analysisVersion = version;
     await this._loadScores();
     await this._loadTiming();
-    this.emit('change', {});
     // analyse interrupted uploads and uploads without an analysis, one at a time, after init resolves. An upload
     // whose analysis is merely older than ANALYSIS_VERSION is only marked (outdated): re-analysing it is the owner's call.
     const pending = [];
@@ -347,6 +346,8 @@ export class Library extends Emitter {
       if (song.analysisSource === 'file' && song.status !== 'analyzing') continue;
       if (song.status === 'analyzing' || v == null) pending.push(song.id);
     }
+    // only now: listeners (the page's banner and 「旧い解析」 marks) must see analysisVersion / outdated on this first change
+    this.emit('change', {});
     // content hashes of uploads stored before they existed: in the background, one at a time (on the import queue)
     const unhashed = [...this._songs.values()].filter((s) => s.source === 'user' && !s.contentHash).map((s) => s.id);
     if (unhashed.length) setTimeout(() => { this._queue = this._queue.then(() => this._hashMissing(unhashed)).catch(() => {}); }, 0);
@@ -775,6 +776,9 @@ export class Library extends Emitter {
       if (!this._songs.has(id)) throw makeError(MSG.removed, 'removed');
       return this._songs.get(id);
     };
+    // a fresh import (source: the File) is forgotten again on a quota error; a stored song (retry of an error, an
+    // interrupted analysis) is the owner's data — audio, analyses, scores — and is never deleted for lack of space
+    const fresh = !!source;
     try {
       let song = alive();
       if (song.status !== 'analyzing') { song.status = 'analyzing'; delete song.error; this.emit('change', {}); }
@@ -822,7 +826,7 @@ export class Library extends Emitter {
     } catch (e) {
       const err = e instanceof Error ? e : makeError(MSG.analyzeFail, 'analyze', e);
       if (err.code === 'removed') { progress('error', 0, err.message); throw err; }
-      if (err.code === 'quota') {
+      if (err.code === 'quota' && fresh) {
         await this._discard(id);
         progress('error', 0, err.message);
         throw err;
@@ -885,8 +889,8 @@ export class Library extends Emitter {
    */
   async _commit(song, analysis, desc, extra = {}) {
     const id = song.id;
-    let old;
-    try { old = await this._db.get('analysis', id); } catch (e) { old = undefined; }
+    // a failed read must not pass for "no analysis stored": the current one would be overwritten without a backup
+    const old = await this._db.get('analysis', id);
     const next = { ...song };
     if (old && typeof old === 'object') {
       const pd = this._currentDesc(song);
