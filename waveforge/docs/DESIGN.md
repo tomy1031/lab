@@ -196,8 +196,9 @@ export function analyze(input: { sampleRate: number, channels: Float32Array[] },
 //   out: { type: 'progress', id, p, stage } | { type: 'done', id, analysis } | { type: 'error', id, message }
 
 // js/analysis/client.js   — browser helper
-/** Copies the channel data, runs the worker (falls back to the main thread if workers fail). */
-export function analyzeAudioBuffer(audioBuffer: AudioBuffer, onProgress?): Promise<Analysis>
+/** Copies the channel data, runs the worker (falls back to the main thread if workers fail). Aborting opts.signal
+ *  terminates the worker at once and rejects with an AbortError. */
+export function analyzeAudioBuffer(audioBuffer: AudioBuffer, onProgress?, opts?: { signal?: AbortSignal }): Promise<Analysis>
 ```
 
 `Analysis` is defined in `js/core/types.js`. What matters, in this order:
