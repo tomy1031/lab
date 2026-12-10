@@ -413,7 +413,8 @@ export function selectNotes(tl, cfg, reserved, chains) {
         if (hn > 1) hn = -1;
         // a stream that would turn a repeated phrase round (its hands swapped from here on): leave out a weak note
         // rather — this one when its own hand is still busy, or the one before, when it would take the hand needed
-        const weak = !c.force && c.m < 0.75;
+        // … but never where leaving it out would open a gap the gap rule forbids (GAP_BEATS, from the last note kept)
+        const weak = !c.force && c.m < 0.75 && (q + 1 < ci.length ? cands[ci[q + 1]].t : duration) - lastT <= GAP_BEATS * beatLen;
         if (weak && ((hp === 0 && !f0 && f1) || (hp === 1 && !f1 && f0))) continue;
         if (weak && hp < 0 && hn >= 0 && cands[ci[q + 1]].m >= c.m && (hn === 0 ? f0 && !f1 : f1 && !f0)) continue;
       }
@@ -452,6 +453,67 @@ export function selectNotes(tl, cfg, reserved, chains) {
     return notes;
   };
 
+  /**
+   * Hard / expert: the picks above keep every gap of a loud section within GAP_BEATS, but the hand assignment may still
+   * have to leave a pick out (no hand free beside a double or a bead chain). Close what that opened again, now with the
+   * hands known: the best candidate near the gap's middle that one hand can play against the notes around it.
+   */
+  const repairGaps = (notes) => {
+    if (!gapSecs.length || !notes.length) return notes;
+    const busyIv = [...reserved, ...chains.map((ch) => [ch.t0, ch.t1])];
+    const used = new Set(notes.map((n) => n.c));
+    const chainBlocks = (h, t) => chains.some((ch) => t > ch.t0 - ch.clear - E && t < ch.t1 + ch.clear + E && (cfg.staff || ch.hand === h));
+    /** can hand h play a single note at t, between the notes already there? */
+    const fits = (h, t) => {
+      if (chainBlocks(h, t)) return false;
+      const p = upperBound(notes.map((n) => n.t), t);
+      const prev = p > 0 ? notes[p - 1] : null, next = p < notes.length ? notes[p] : null;
+      if (prev && t - prev.t < gAny - 1e-9) return false;
+      if (next && next.t - t < gAny - 1e-9) return false;
+      if (prev && (prev.hand === h || prev.dbl) && t - prev.t < solo[h] - 1e-9) return false;
+      if (next && (next.hand === h || next.dbl) && next.t - t < solo[h] - 1e-9) return false;
+      for (let i = p - 1; i >= 0 && t - notes[i].t < solo[h] + 1e-9; i--) if (notes[i].hand === h && t - notes[i].t < minGap[h] - 1e-9) return false;
+      for (let i = p; i < notes.length && notes[i].t - t < solo[h] + 1e-9; i++) if (notes[i].hand === h && notes[i].t - t < minGap[h] - 1e-9) return false;
+      return true;
+    };
+    for (let pass = 0; pass < 8; pass++) {
+      let added = 0;
+      for (const si of gapSecs) {
+        const s = sections[si];
+        const a0 = Math.max(s.t0, FIRST_NOTE), a1 = Math.min(s.t1, duration - END_CLEAR);
+        if (a1 - a0 < GAP_BEATS * beatLen) continue;
+        const occ = [[a0, a0], [a1, a1]];
+        for (const n of notes) if (n.t >= a0 && n.t <= a1) occ.push([n.t, n.t]);
+        for (const r of busyIv) if (r[1] > a0 && r[0] < a1) occ.push([Math.max(a0, r[0]), Math.min(a1, r[1])]);
+        occ.sort((x, y) => x[0] - y[0]);
+        let prev = occ[0][1];
+        for (let q = 1; q < occ.length; q++) {
+          const nx = occ[q][0];
+          if (nx - prev > GAP_BEATS * beatLen * 1.05) {
+            const mid = (prev + nx) / 2, opts = [];
+            for (let k = 0; k < cands.length; k++) {
+              const c = cands[k];
+              if (c.t <= prev + 0.05 || c.t >= nx - 0.05 || !usable[k] || used.has(c)) continue;
+              opts.push([-2 * c.tier + c.w - Math.abs(c.t - mid) / beatLen, k]);
+            }
+            opts.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
+            for (const [, k] of opts) {
+              const c = cands[k], hs = [0, 1].filter((h) => fits(h, c.t));
+              if (!hs.length) continue;
+              const hand = hs.length === 2 ? (k0 !== k1 ? (AFFINITY[k0][c.src] >= AFFINITY[k1][c.src] ? 0 : 1) : (c.kick && !c.snare) === !!kickHand[c.sec] ? 1 : 0) : hs[0];
+              notes.splice(upperBound(notes.map((n) => n.t), c.t), 0, { t: c.t, hand, c, dbl: false });
+              used.add(c); added++;
+              break;
+            }
+          }
+          prev = Math.max(prev, occ[q][1]);
+        }
+      }
+      if (!added) break;
+    }
+    return notes;
+  };
+
   /** Hard ceiling on the busiest PEAK_WINDOW seconds: drop the weakest notes of a window that is too full. */
   const capPeak = (notes) => {
     const kept = [];
@@ -473,7 +535,7 @@ export function selectNotes(tl, cfg, reserved, chains) {
   // rescale the quotas a few times and keep the pass that fits best
   let best = [], bestErr = Infinity;
   for (let iter = 0; iter < 6; iter++) {
-    const notes = capPeak(assign(pickPass()));
+    const notes = capPeak(repairGaps(assign(pickPass())));
     const got = sections.map(() => 0);
     for (const n of notes) got[n.c.sec]++;
     let err = 0, changed = false;

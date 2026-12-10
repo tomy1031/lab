@@ -248,7 +248,9 @@ export function generateChart(analysis: Analysis, opts: {
 ```
 
 `repeats` and `dynamics` default to on (settings `chartRepeats`, `chartDynamics`); with both off the chart is exactly
-the one of the generator before them (fingerprint in `tests/chart-repeat.mjs`).
+the one of the generator before them, plus one fix (fingerprint in `tests/chart-repeat.mjs`): on hard / expert, a gap
+longer than 2 beats in a loud section that the hand assignment opened by leaving a pick out is closed again with a
+candidate one hand can play (`select.js repairGaps`). A repeat leaves out a weak note only where that opens no such gap.
 
 - **repeats** (`js/chart/repeat.js`): the same music gets the same moves. Each bar's detected sounds (16th slot × type,
   lead notes by pitch class) are compared with every earlier bar by weighted overlap (≥ 0.75; the neighbouring bars

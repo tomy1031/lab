@@ -31,9 +31,11 @@ export function fingerprint(gen) {
   for (const [a, o] of identityCases()) h = String(hashString(h + JSON.stringify(gen(a, { ...o, ...OFF }))));
   return h;
 }
-/** Recorded from the generator before `repeats` and `dynamics` existed (node tests/chart-repeat.mjs --fingerprint <its generate.js>).
+/** Recorded from the generator before `repeats` and `dynamics` existed (node tests/chart-repeat.mjs --fingerprint <its generate.js>),
+ *  then re-recorded on purpose once: select.js repairGaps (hard / expert: close again the gaps > GAP_BEATS that the
+ *  hand assignment opened by leaving a pick out) changed 46 of 800 options-off reference charts, all hard / expert.
  *  It changes only when the generator itself is changed on purpose, never because of the bundled analyses. */
-const BEFORE = '2309157050';
+const BEFORE = '134824380';
 
 /** A copy of an analysis with the small differences two hearings of one phrase have in a real detection. */
 export function perturb(a, seed) {
@@ -85,6 +87,20 @@ function repeatSimilarity(chart, tl, pairs) {
   return cnt ? sum / cnt : null;
 }
 
+/** Longest stretch (beats) with nothing to hit inside the sections with energy ≥ 0.5 (walls excluded), as tests/chart-align.mjs. */
+function longestGap(chart, a) {
+  const bl = 60 / (a.bpm || 120), walls = chart.walls.map((w) => [w.t - 0.65, w.t + w.dur + 0.65]);
+  const things = [...chart.notes.map((x) => x.t), ...chart.beads.map((x) => x.t)].sort((x, y) => x - y);
+  let gap = 0;
+  for (const s of a.sections.filter((q) => q.energy >= 0.5)) {
+    const t0 = Math.max(2, s.t0), t1 = Math.min(chart.duration - 0.5, s.t1);
+    if (t1 <= t0) continue;
+    const pts = [t0, ...things.filter((t) => t >= t0 && t < t1), t1];
+    for (let i = 1; i < pts.length; i++) if (!walls.some(([w0, w1]) => pts[i - 1] < w1 && pts[i] > w0)) gap = Math.max(gap, (pts[i] - pts[i - 1]) / bl);
+  }
+  return gap;
+}
+
 /**
  * Run the checks through check(name, cond, detail) and return report lines.
  * @param {(name: string, cond: boolean, detail: () => string) => void} check
@@ -109,7 +125,12 @@ export function repeatAndDynamicsChecks(check) {
       let before = 0, after = 0, n = 0;
       for (const d of ['normal', 'hard', 'expert']) for (const lo of LOADOUTS) {
         const o = { difficulty: d, loadout: lo, seed: 1 };
-        const sb = repeatSimilarity(generateChart(an, { ...o, ...OFF }), tl, pairs), sa = repeatSimilarity(generateChart(an, o), tl, pairs);
+        const cOff = generateChart(an, { ...o, ...OFF }), cOn = generateChart(an, o);
+        const sb = repeatSimilarity(cOff, tl, pairs), sa = repeatSimilarity(cOn, tl, pairs);
+        if (d !== 'normal') {
+          const gOn = longestGap(cOn, an), gOff = longestGap(cOff, an);
+          check('repeats-open-no-gap', gOn <= Math.max(gOff, 2.55) + 1e-6, () => `${SONGS[si]} ${kind} ${d} ${lo.left}+${lo.right}: gap ${gOff.toFixed(2)} → ${gOn.toFixed(2)} beats`);
+        }
         if (sb === null || sa === null) continue;
         before += sb; after += sa; n++;
       }
