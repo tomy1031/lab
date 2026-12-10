@@ -447,6 +447,72 @@ try {
     && qr.quotaState.bak === null && !qr.quotaState.prev, qr);
   check('read error just before the swap: rejected, current analysis NOT overwritten without a backup', qr.read === 'read' && qr.readState.status === 'ready' && qr.readState.cur === 100
     && qr.readState.bak === null, qr);
+  // two tabs: two Library instances over the same database. A re-analyses (and saves a better score); B, whose copy
+  // is out of date, renames, saves a lower and then a higher score and sets a timing offset. Nothing A wrote is lost.
+  await fresh(page);
+  const tt = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode, makeWav, db } = window.WFL;
+    const id = 'u-t-0001';
+    await db.put('songs', { id, title: 'Old Name', artist: 'A', source: 'user', duration: 1, bpm: 100, hue: 1, status: 'ready', addedAt: 1, analysisSource: 'device' });
+    await db.put('analysis', { version: 1, duration: 1, bpm: 100, beats: [0, 0.5], onsets: [] }, id);
+    await db.put('audio', makeWav({ seconds: 1 }), id);
+    await db.put('scores', { score: 500, percent: 0.5, rank: 'B', fullCombo: false, maxCombo: 5, loadout: '', date: 1 }, id + '|normal');
+    const A = new Library({ audio: { decode }, analyze: fakeAnalyze({ version: 2, bpm: 150 }) });
+    const B = new Library({ audio: { decode }, analyze: fakeAnalyze({ version: 2, bpm: 150 }) });
+    await A.init(); await B.init();
+    await A.reanalyze(id);
+    await A.saveResult(id, { difficulty: 'normal', score: 900, percent: 0.9, rank: 'A' });
+    const out = {};
+    await B.rename(id, { title: 'New Name' });
+    out.lower = await B.saveResult(id, { difficulty: 'normal', score: 700, percent: 0.7, rank: 'B' });
+    out.afterLower = (await db.get('scores', id + '|normal')).score;
+    out.bMemAfterLower = B.get(id).best.normal.score;
+    out.higher = (await B.saveResult(id, { difficulty: 'normal', score: 1000, percent: 1, rank: 'S' })).newBest;
+    await B.setTimingOffset(id, 12);
+    const m = await db.get('songs', id);
+    out.stored = { title: m.title, v: m.analysisVersion, at: m.analyzedAt > 0, prev: m.prevAnalysis && m.prevAnalysis.version, bpm: m.bpm, timing: m.timingOffsetMs, score: (await db.get('scores', id + '|normal')).score };
+    out.bMem = { prev: !!B.get(id).prevAnalysis, v: B.get(id).analysisVersion, bpm: B.get(id).bpm };
+    const C = new Library({ audio: { decode }, analyze: fakeAnalyze() });
+    await C.init();
+    let err = null; try { await C.restoreAnalysis(id); } catch (e) { err = e.code || e.message; }
+    const c = C.get(id);
+    out.restored = { err, cur: (await db.get('analysis', id)).bpm, bak: (await db.get('analysis', id + '#prev')).bpm, title: c.title, using: c.usingPrevious, prevTiming: c.prevAnalysis && c.prevAnalysis.timingOffsetMs, best: c.best.normal.score };
+    return out;
+  });
+  check('two tabs: a stale rename keeps prevAnalysis / analysisVersion / analyzedAt / bpm written by the other tab, with the new name', tt.stored.title === 'New Name'
+    && tt.stored.v === 2 && tt.stored.at && tt.stored.prev === 1 && tt.stored.bpm === 150, tt.stored);
+  check('two tabs: a stale tab cannot lower a stored best (700 < 900 stays 900, reported as no new best)', tt.lower.newBest === false && tt.afterLower === 900
+    && tt.bMemAfterLower === 900, tt);
+  check('two tabs: a higher score from the stale tab is stored; its timing offset is stored on the record', tt.higher === true && tt.stored.score === 1000 && tt.stored.timing === 12, tt.stored);
+  check('two tabs: the stale tab\'s copy is refreshed from what was written', tt.bMem.prev && tt.bMem.v === 2 && tt.bMem.bpm === 150, tt.bMem);
+  check('two tabs: restore still works from a fresh instance (offset follows, name and best kept)', tt.restored.err === null && tt.restored.cur === 100 && tt.restored.bak === 150
+    && tt.restored.title === 'New Name' && tt.restored.using && tt.restored.prevTiming === 12 && tt.restored.best === 1000, tt.restored);
+
+  // remove(): one transaction — when it cannot complete, nothing of the song is deleted (and it is listed again)
+  await fresh(page);
+  const rmTx = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode, makeWav, db } = window.WFL;
+    const id = 'u-d-0001';
+    await db.put('songs', { id, title: 'keep me', artist: '', source: 'user', duration: 1, bpm: 100, hue: 1, status: 'ready', addedAt: 1, analysisSource: 'device' });
+    await db.put('analysis', { version: 1, bpm: 100, beats: [0] }, id);
+    await db.put('analysis', { version: 2, bpm: 150, beats: [0] }, id + '#prev');
+    await db.put('audio', makeWav({ seconds: 1 }), id);
+    await db.put('scores', { score: 1, percent: 0, rank: 'C', fullCombo: false, maxCombo: 0, loadout: '', date: 1 }, id + '|easy');
+    const fail = () => { const e = new Error('analysis store broken'); e.code = 'error'; return Promise.reject(e); };
+    // the analysis store fails: alone, and as part of a transaction
+    const brokenDb = { ...db, delete: (s, k) => (s === 'analysis' ? fail() : db.delete(s, k)), batch: (ops) => (ops.some((o) => o.store === 'analysis') ? fail() : db.batch(ops)) };
+    const lib = new Library({ audio: { decode }, analyze: fakeAnalyze(), db: brokenDb });
+    await lib.init();
+    let err = null; try { await lib.remove(id); } catch (e) { err = e.message; }
+    const left = { songs: !!(await db.get('songs', id)), audio: !!(await db.get('audio', id)), analysis: !!(await db.get('analysis', id)), prev: !!(await db.get('analysis', id + '#prev')), score: !!(await db.get('scores', id + '|easy')) };
+    const ok = new Library({ audio: { decode }, analyze: fakeAnalyze() });
+    await ok.init(); try { await ok.remove(id); } catch (e) { /* a half-deleted song may not even be listed */ }
+    const gone = { songs: await db.get('songs', id), audio: await db.get('audio', id), analysis: await db.get('analysis', id), prev: await db.get('analysis', id + '#prev'), score: await db.get('scores', id + '|easy') };
+    return { err, listed: !!lib.get(id), left, gone: Object.values(gone).every((v) => v === undefined) };
+  });
+  check('remove: a failing transaction deletes nothing (no half-deleted song) and the song is listed again', rmTx.err && rmTx.listed
+    && Object.values(rmTx.left).every(Boolean), rmTx);
+  check('remove: meta, audio, analysis, #prev and scores deleted together', rmTx.gone, rmTx);
   check('quota while re-analysing a stored song: the song, its audio, analysis and score are kept (status error)', qs.code === 'quota' && qs.listed && qs.status === 'error'
     && qs.best === 4242 && qs.meta && qs.audio && qs.analysis === 100 && qs.score === 4242, qs);
 

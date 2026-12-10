@@ -108,22 +108,46 @@ export const db = {
   /** Remove everything from a store. */
   async clear(store) { await run(store, 'readwrite', (s) => s.clear()); },
   /**
-   * Several writes in ONE transaction (all or nothing): [{ store, value, key? } | { store, delete: key }].
-   * Used to swap a song's analysis and its backup together with the song's meta.
+   * Several writes in ONE transaction (all or nothing): [{ store, value, key? } | { store, delete: key } |
+   * { store, key, update: (stored) => newValue | undefined }]. An update op reads the record and writes what its
+   * function returns (undefined: no write) in the same transaction, so nothing written meanwhile by another tab is
+   * lost; a function that throws aborts the whole batch (the batch rejects with that error).
+   * Used to swap a song's analysis and its backup together with the song's meta, and to change a few fields of a record.
    */
   async batch(ops) {
     const list = Array.from(ops || []);
     if (!list.length) return;
     const stores = [...new Set(list.map((o) => o.store))];
-    await run(stores, 'readwrite', (_, tx) => {
-      for (const o of list) {
-        const s = tx.objectStore(o.store);
-        if ('delete' in o) s.delete(o.delete);
-        else if (o.key === undefined) s.put(o.value);
-        else s.put(o.value, o.key);
-      }
-      return null;
-    });
+    let thrown = null;
+    try {
+      await run(stores, 'readwrite', (_, tx) => {
+        for (const o of list) {
+          const s = tx.objectStore(o.store);
+          if (typeof o.update === 'function') {
+            const r = s.get(o.key);
+            r.onsuccess = () => {
+              try {
+                const v = o.update(r.result);
+                if (v !== undefined) { if (s.keyPath != null) s.put(v); else s.put(v, o.key); }
+              } catch (e) { thrown = e; try { tx.abort(); } catch (e2) { /* ignore */ } }
+            };
+          } else if ('delete' in o) s.delete(o.delete);
+          else if (o.key === undefined) s.put(o.value);
+          else s.put(o.value, o.key);
+        }
+        return null;
+      });
+    } catch (e) { throw thrown || e; }
+    if (thrown) throw thrown;
+  },
+  /**
+   * Read-modify-write of one record in one transaction: fn(stored) returns the new value (undefined: leave it).
+   * Resolves with what fn returned.
+   */
+  async update(store, key, fn) {
+    let out;
+    await this.batch([{ store, key, update: (v) => (out = fn(v)) }]);
+    return out;
   },
   /** Storage usage and quota in bytes (zeros when unavailable). */
   async estimate() {

@@ -58,7 +58,22 @@ try {
     return { ok, err, after };
   });
   check('batch: writes across stores together', bt.ok.cur === 2 && bt.ok.prev === 1 && bt.ok.title === 'new', bt);
-  check('batch: a failing write rolls the whole batch back', !!bt.err && bt.after.cur === 2 && bt.after.prev === 1 && bt.after.title === 'new', bt);
+  // update ops: read-modify-write in the batch's transaction; undefined = no write; a throwing function rolls back
+  const up = await page.evaluate(async () => {
+    const db = window.__db; const out = {};
+    await db.put('songs', { id: 'u1', title: 'T', bpm: 1 });
+    out.ret = await db.update('songs', 'u1', (s) => ({ ...s, title: 'T2' }));
+    out.song = await db.get('songs', 'u1');
+    out.none = await db.update('scores', 'x|n', (s) => (s ? undefined : { score: 5 }));
+    out.keep = await db.update('scores', 'x|n', (s) => (s && s.score >= 3 ? undefined : { score: 3 }));
+    out.score = (await db.get('scores', 'x|n')).score;
+    try { await db.batch([{ store: 'analysis', value: { v: 9 }, key: 'z' }, { store: 'songs', key: 'u1', update: () => { throw new Error('boom'); } }]); } catch (e) { out.err = e.message; }
+    out.z = await db.get('analysis', 'z');
+    return out;
+  });
+  check('update: read-modify-write (keyPath store), undefined leaves the record, a throw rolls the batch back', up.ret.title === 'T2' && up.song.title === 'T2' && up.song.bpm === 1
+    && up.none.score === 5 && up.keep === undefined && up.score === 5 && up.err === 'boom' && up.z === undefined, up);
+  check('batch: a failing write rolls the whole batch back',!!bt.err && bt.after.cur === 2 && bt.after.prev === 1 && bt.after.title === 'new', bt);
 
   // a 10 MB blob round-trip, bytes and type identical; also a pattern check
   const blobRes = await page.evaluate(async () => {

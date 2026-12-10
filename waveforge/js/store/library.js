@@ -372,8 +372,8 @@ export class Library extends Emitter {
         const blob = await this._getBlob(id);
         const h = await contentHashOf(await blob.arrayBuffer(), song.fileName || song.title);
         if (this._songs.get(id) !== song) continue;
+        await this._patchSong(song, (r) => { r.contentHash = h; });
         song.contentHash = h;
-        await this._putSong(song);
         this.emit('change', {});
       } catch (e) { /* no audio: leave it */ }
     }
@@ -742,7 +742,7 @@ export class Library extends Emitter {
     if (song.status === 'ready' && song.analysisVersion != null) return this._enqueueSafe(id, opts.signal);
     song.status = 'analyzing'; delete song.error;
     this.emit('change', {});
-    try { await this._putSong(song); } catch (e) { /* the pipeline saves again */ }
+    try { await this._patchSong(song, (r) => { r.status = 'analyzing'; delete r.error; }); } catch (e) { /* the pipeline saves again */ }
     await this._enqueue(id, null);
   }
 
@@ -835,7 +835,7 @@ export class Library extends Emitter {
       if (song) {
         song.status = 'error';
         song.error = err.message;
-        try { await this._putSong(song); } catch (e2) { /* keep it in memory */ }
+        try { await this._patchSong(song, (r) => { r.status = 'error'; r.error = err.message; }); } catch (e2) { /* keep it in memory */ }
       }
       progress('error', 0, err.message);
       this.emit('change', {});
@@ -891,33 +891,90 @@ export class Library extends Emitter {
     const id = song.id;
     // a failed read must not pass for "no analysis stored": the current one would be overwritten without a backup
     const old = await this._db.get('analysis', id);
-    const next = { ...song };
-    if (old && typeof old === 'object') {
-      const pd = this._currentDesc(song);
-      pd.version = analysisLevel(old);
-      next.prevAnalysis = pd;
-    }
-    Library._applyDesc(next, desc);
-    if (extra.duration > 0) next.duration = extra.duration;
-    next.status = 'ready'; delete next.error;
+    const hasOld = !!old && typeof old === 'object';
+    const duration = extra.duration > 0 ? extra.duration : song.duration;
+    // the meta is merged into the STORED record (in the same transaction): this owns the analysis description,
+    // duration and status, never the name or anything another tab may have written meanwhile
+    let written;
     const ops = [];
-    if (old && typeof old === 'object') ops.push({ store: 'analysis', value: old, key: prevKey(id) });
-    ops.push({ store: 'analysis', value: analysis, key: id }, { store: 'songs', value: storable(next) });
+    if (hasOld) ops.push({ store: 'analysis', value: old, key: prevKey(id) });
+    ops.push({ store: 'analysis', value: analysis, key: id }, { store: 'songs', key: id, update: (stored) => {
+      const next = Library._baseOf(stored, song);
+      if (hasOld) {
+        const pd = this._currentDesc(next);   // describes the analysis stored now (from the stored meta)
+        pd.version = analysisLevel(old);
+        next.prevAnalysis = pd;
+      }
+      Library._applyDesc(next, desc);
+      if (duration > 0) next.duration = duration;
+      next.status = 'ready'; delete next.error;
+      return (written = storable(next));
+    } });
     await this._write(ops);
     if (this._songs.get(id) !== song) {
       // removed meanwhile: no resurrection
       for (const [st, k] of [['songs', id], ['analysis', id], ['analysis', prevKey(id)]]) await this._db.delete(st, k).catch(() => {});
       throw makeError(MSG.removed, 'removed');
     }
-    for (const k of Object.keys(song)) if (!(k in next)) delete song[k];
-    Object.assign(song, next);
+    this._adopt(song, written, true);
+  }
+
+  /** The record an update starts from: the stored one (a copy), or the in-memory song when none is stored yet. */
+  static _baseOf(stored, song) {
+    return stored && typeof stored === 'object' ? { ...stored } : storable(song);
+  }
+
+  /**
+   * Refresh the in-memory song from the record just written (it may carry what another tab wrote). Kept from memory:
+   * best (lives in 'scores'), reanalyzing; unless full (the write owned the analysis state): status / error (an
+   * analysis may be running in this tab) and analysisVersion when the record has none (older records: it was read
+   * from the analysis itself at init).
+   */
+  _adopt(song, rec, full = false) {
+    if (!rec || typeof rec !== 'object') return;
+    const keep = full ? ['best', 'reanalyzing'] : ['best', 'reanalyzing', 'status', 'error'];
+    if (!full && typeof rec.analysisVersion !== 'number') keep.push('analysisVersion');
+    const saved = {};
+    for (const k of keep) if (k in song) saved[k] = song[k];
+    for (const k of Object.keys(song)) if (!(k in rec)) delete song[k];
+    Object.assign(song, rec);
+    for (const k of keep) { if (k in saved) song[k] = saved[k]; else delete song[k]; }
+    song.source = 'user';
     this._derive(song);
+  }
+
+  /**
+   * Change only the fields an action owns: mutate(record) runs on the STORED record inside one transaction (read,
+   * change, write), then the in-memory song is refreshed from what was written. A song removed meanwhile in this tab
+   * is deleted again (no resurrection).
+   * @param {object} song  live SongMeta @param {(rec: object) => void} mutate
+   */
+  async _patchSong(song, mutate) {
+    const id = song.id;
+    let written;
+    await this._write([{ store: 'songs', key: id, update: (stored) => {
+      const rec = Library._baseOf(stored, song);
+      mutate(rec);
+      return (written = storable(rec));
+    } }]);
+    if (this._songs.get(id) !== song) { await this._db.delete('songs', id).catch(() => {}); return; }
+    this._adopt(song, written);
   }
 
   /** Several writes in one transaction (db.batch); in order, backup first, with a db that has no batch(). */
   async _write(ops) {
-    if (typeof this._db.batch === 'function') { await this._db.batch(ops); return; }
-    for (const o of ops) {
+    let list = ops;
+    if (typeof this._db.update !== 'function' && ops.some((o) => typeof o.update === 'function')) {
+      // a db without read-modify-write ops (a test double): read first, then write (not atomic across the read)
+      list = [];
+      for (const o of ops) {
+        if (typeof o.update !== 'function') { list.push(o); continue; }
+        const v = o.update(await this._db.get(o.store, o.key));
+        if (v !== undefined) list.push(o.store === 'songs' ? { store: o.store, value: v } : { store: o.store, value: v, key: o.key });
+      }
+    }
+    if (typeof this._db.batch === 'function') { await this._db.batch(list); return; }
+    for (const o of list) {
       if ('delete' in o) await this._db.delete(o.store, o.delete);
       else if (o.key === undefined) await this._db.put(o.store, o.value);
       else await this._db.put(o.store, o.value, o.key);
@@ -1103,24 +1160,28 @@ export class Library extends Emitter {
     const [prev, cur] = await Promise.all([this._db.get('analysis', prevKey(id)), this._db.get('analysis', id)]);
     if (!prev || typeof prev !== 'object') {
       delete song.prevAnalysis; this._derive(song);
-      await this._putSong(song).catch(() => {});
+      await this._patchSong(song, (r) => { delete r.prevAnalysis; }).catch(() => {});
       this.emit('change', {});
       throw makeError(MSG.noBackup, 'nobackup');
     }
     if (this._songs.get(id) !== song) throw makeError(MSG.removed, 'removed');
-    const next = { ...song };
-    const back = { ...song.prevAnalysis, version: analysisLevel(prev) };
-    if (cur && typeof cur === 'object') { const cd = this._currentDesc(song); cd.version = analysisLevel(cur); next.prevAnalysis = cd; } else delete next.prevAnalysis;
-    Library._applyDesc(next, back);
-    next.status = 'ready'; delete next.error;
+    const hasCur = !!cur && typeof cur === 'object';
+    const memPrev = song.prevAnalysis;
+    let written;
     const ops = [{ store: 'analysis', value: prev, key: id }];
-    ops.push(cur && typeof cur === 'object' ? { store: 'analysis', value: cur, key: prevKey(id) } : { store: 'analysis', delete: prevKey(id) });
-    ops.push({ store: 'songs', value: storable(next) });
+    ops.push(hasCur ? { store: 'analysis', value: cur, key: prevKey(id) } : { store: 'analysis', delete: prevKey(id) });
+    // the meta is merged into the STORED record (same transaction): the swap owns the analysis description only
+    ops.push({ store: 'songs', key: id, update: (stored) => {
+      const next = Library._baseOf(stored, song);
+      const back = { ...(next.prevAnalysis && typeof next.prevAnalysis === 'object' ? next.prevAnalysis : memPrev), version: analysisLevel(prev) };
+      if (hasCur) { const cd = this._currentDesc(next); cd.version = analysisLevel(cur); next.prevAnalysis = cd; } else delete next.prevAnalysis;
+      Library._applyDesc(next, back);
+      next.status = 'ready'; delete next.error;
+      return (written = storable(next));
+    } });
     await this._write(ops);
     if (this._songs.get(id) !== song) { await this._db.delete('songs', id).catch(() => {}); throw makeError(MSG.removed, 'removed'); }
-    for (const k of Object.keys(song)) if (!(k in next)) delete song[k];
-    Object.assign(song, next);
-    this._derive(song);
+    this._adopt(song, written, true);
     this.emit('change', {});
     return song;
   }
@@ -1167,10 +1228,13 @@ export class Library extends Emitter {
     if (this._dbError) return;
     let scoreKeys = [];
     try { scoreKeys = (await this._db.keys('scores')).filter((k) => String(k).startsWith(id + '|')); } catch (e) { /* ignore */ }
-    await Promise.all([
-      this._db.delete('songs', id), this._db.delete('audio', id), this._db.delete('analysis', id), this._db.delete('analysis', prevKey(id)),
-      ...scoreKeys.map((k) => this._db.delete('scores', k)),
-    ]);
+    // every record of the song in ONE transaction: a failure (or a closed tab) leaves the song whole, never half-deleted
+    const ops = [['songs', id], ['audio', id], ['analysis', id], ['analysis', prevKey(id)], ...scoreKeys.map((k) => ['scores', k])]
+      .map(([store, key]) => ({ store, delete: key }));
+    try { await this._write(ops); } catch (e) {
+      if (!this._songs.has(id)) { this._songs.set(id, song); this.emit('change', {}); }   // still stored: list it again
+      throw e;
+    }
   }
 
   /** Change the title / artist of an uploaded song (empty or missing values are left unchanged; artist may be ''). */
@@ -1181,10 +1245,13 @@ export class Library extends Emitter {
     if (typeof title === 'string' && title.trim()) song.title = title.trim().slice(0, 200);
     if (typeof artist === 'string') song.artist = artist.trim().slice(0, 200);
     this.emit('change', {});
-    if (!this._dbError) await this._putSong(song);
+    if (this._dbError) return;
+    const t = song.title, a = song.artist;
+    await this._patchSong(song, (r) => { r.title = t; r.artist = a; });   // only the name: nothing else of a stale copy
   }
 
-  /** Store a song's meta; if the song was removed meanwhile, delete the record again (no resurrection). */
+  /** Store a NEW song's whole meta (import); if it was removed meanwhile, delete the record again (no resurrection).
+   * Every later change goes through _patchSong (only the fields that change owns). */
   async _putSong(song) {
     await this._db.put('songs', storable(song));
     if (this._songs.get(song.id) !== song) await this._db.delete('songs', song.id).catch(() => {});
@@ -1217,7 +1284,7 @@ export class Library extends Emitter {
       if (!this._dbError) await this._db.put('kv', { offsetMs: v, fp }, `timing|${id}`).catch(() => {});
     } else {
       if (v) song.timingOffsetMs = v; else delete song.timingOffsetMs;
-      if (!this._dbError) await this._putSong(song).catch(() => {});
+      if (!this._dbError) await this._patchSong(song, (r) => { if (v) r.timingOffsetMs = v; else delete r.timingOffsetMs; }).catch(() => {});
     }
     this.emit('change', {});
     return v;
@@ -1238,12 +1305,18 @@ export class Library extends Emitter {
       if (nc === cur && np === prev) continue;
       n++;
       if (song.source === 'builtin') { await this.setTimingOffset(song.id, nc); continue; }
-      if (nc) song.timingOffsetMs = nc; else delete song.timingOffsetMs;
-      if (np !== prev) {
-        song.prevAnalysis = { ...song.prevAnalysis };
-        if (np) song.prevAnalysis.timingOffsetMs = np; else delete song.prevAnalysis.timingOffsetMs;
-      }
-      if (!this._dbError) await this._putSong(song).catch(() => {});
+      // fn maps the offsets as stored (another tab may have changed them); in memory only when the db cannot
+      const map = (r) => {
+        const c = Number(r.timingOffsetMs) || 0, m = Math.round(fn(c));
+        if (m) r.timingOffsetMs = m; else delete r.timingOffsetMs;
+        if (r.prevAnalysis && typeof r.prevAnalysis === 'object') {
+          const p = Number(r.prevAnalysis.timingOffsetMs) || 0, q = Math.round(fn(p));
+          if (q !== p) { r.prevAnalysis = { ...r.prevAnalysis }; if (q) r.prevAnalysis.timingOffsetMs = q; else delete r.prevAnalysis.timingOffsetMs; }
+        }
+      };
+      let stored = false;
+      if (!this._dbError) { try { await this._patchSong(song, map); stored = true; } catch (e) { /* in memory below */ } }
+      if (!stored) map(song);
     }
     if (n) this.emit('change', {});
     return n;
@@ -1298,16 +1371,24 @@ export class Library extends Emitter {
       score, percent: Number(results.percent) || 0, rank: String(results.rank || ''), fullCombo: !!results.fullCombo,
       maxCombo: Number(results.maxCombo) || 0, loadout: lk, date: Date.now(),
     };
-    song.best[diff] = best;
     const key = `${id}|${diff}`;
-    if (this._dbError) this._memScores.set(key, best);
-    else {
-      try { await this._db.put('scores', best, key); } catch (e) {
-        this._memScores.set(key, best);
-        console.warn('[library] could not save the score:', e && e.message);
-      }
+    if (this._dbError) { song.best[diff] = best; this._memScores.set(key, best); this.emit('change', {}); return { newBest: true, best }; }
+    // read and write in one transaction, keeping the better of the stored best and this one: a second tab whose
+    // copy is out of date can never lower a score another tab saved
+    let kept = best;
+    const better = (stored) => {
+      if (stored && typeof stored === 'object' && Number(stored.score) >= score) { kept = stored; return undefined; }
+      kept = best; return best;
+    };
+    try {
+      await this._write([{ store: 'scores', key, update: better }]);
+    } catch (e) {
+      kept = best;
+      this._memScores.set(key, best);
+      console.warn('[library] could not save the score:', e && e.message);
     }
+    if (this._songs.get(id) === song) song.best[diff] = kept;
     this.emit('change', {});
-    return { newBest: true, best };
+    return kept === best ? { newBest: true, best } : { newBest: false, best: kept };
   }
 }
