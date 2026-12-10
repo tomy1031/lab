@@ -12,7 +12,8 @@ export const COLORS = {
   floor: 0xe9e4d9,
   wood: 0xe4e1da,      // pale wood of the room
   washi: 0xe8dccb,
-  koku: 0x0a0a0c,      // 黒楽 the vessels
+  glass: 0x009b72,     // 翡翠 the vessels: faceted jade-green glass
+  koku: 0x0a0a0c,
   gold: 0xffb627,      // 金 glow
   goldMetal: 0xe6a73a, // 金 metal
   shu: 0xff2a12,       // 朱 danger only

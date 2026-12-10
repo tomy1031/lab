@@ -2,7 +2,7 @@
 // grazes, hands and held things strike back, broken enemies are thrown, things are grabbed, thrown and caught.
 // Every outcome goes to the log (tests read it), the haptics, the sounds, the sparks and the hitstop.
 import * as THREE from 'three';
-import { ENEMY, ITEMS, PLAYER, STRIKE, THROWN } from '../config.js';
+import { COLORS, ENEMY, ITEMS, PLAYER, STRIKE, THROWN } from '../config.js';
 import { Enemy } from '../enemy/ai.js';
 import { BrushLine } from '../gfx/fx.js';
 import { blowKind, damage, segSeg, sat } from './strike.js';
@@ -456,7 +456,7 @@ export class Fight {
     if (last) { g.sfx.finish(at); g.hitstop.trigger('heavy'); }
     else { g.pg.posture = PLAYER.posture; }
     g.fx.sparks.burst(at, 40, 1.6);
-    g.fx.sparks.burst(at, 70, 2.2, new THREE.Color(0x121214), dir ? dir.clone().multiplyScalar(0.8) : null, 1.3, 0.05);
+    g.fx.sparks.burst(at, 70, 2.2, new THREE.Color(COLORS.glass), dir ? dir.clone().multiplyScalar(0.8) : null, 1.3, 0.05);
   }
 
   // ---------- grips: escape a つかみ; grip a broken enemy and throw it ----------
