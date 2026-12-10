@@ -27,6 +27,7 @@ await page.addInitScript(() => {
   const d = new window.IWER.XRDevice(window.IWER.metaQuest3);
   d.installRuntime({ forceInstall: true });
   d.position.set(0, 1.6, 0);
+  if (location.search.includes('turned')) { d.position.set(0.8, 1.45, 0.6); d.quaternion.set(0, Math.sin(1.2 / 2), 0, Math.cos(1.2 / 2)); }
   d.controllers.left.position.set(-0.2, 1.15, -0.3);
   d.controllers.right.position.set(0.2, 1.15, -0.3);
   window.__xrd = d;
@@ -35,6 +36,18 @@ let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok ' : 'BAD'} ${msg}`); ok = ok && !!cond; };
 const shot = async (name) => { if (out) await page.screenshot({ path: path.join(out, name) }); };
 const until = (fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
+
+// 0. start turned away and off-centre (1.45 m tall): the room turns to you and the scroll hangs at your eye height
+await page.goto(base + '?test=1&seed=5&turned', { waitUntil: 'load' });
+await until(() => window.__app && !document.getElementById('btn-vr').disabled);
+await page.click('#btn-vr');
+await until(() => window.__app.xrActive && window.__app.state === 'menu');
+await until(() => window.__app.log.some((l) => l.type === 'recenter'), null, 8000).catch(() => {});
+await page.evaluate(() => new Promise((r) => setTimeout(r, 1200)));
+const rc = await page.evaluate(() => { const g = window.__app.game; return { head: window.__app.player.head, fz: g.head.fwd.z, scroll: [g.scroll.group.position.x, g.scroll.group.position.y, g.scroll.group.position.z], rec: window.__app.log.find((l) => l.type === 'recenter') }; });
+check(rc.rec && Math.hypot(rc.head[0], rc.head[2]) < 0.05 && rc.fz < -0.95 && Math.abs(rc.scroll[1] - 1.4) < 0.08, `entered VR turned 69° and 1 m off: recentred (head at ${rc.head[0]}, ${rc.head[2]}, facing −Z ${rc.fz.toFixed(2)}), scroll at ${rc.scroll[1].toFixed(2)} m for a 1.45 m player`);
+await page.evaluate(() => window.__app.game.renderer.xr.getSession().end());
+await until(() => !window.__app.xrActive);
 
 await page.goto(base + '?test=1&seed=5', { waitUntil: 'load' });
 await until(() => window.__app && !document.getElementById('btn-vr').disabled);

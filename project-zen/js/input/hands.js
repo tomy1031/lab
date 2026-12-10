@@ -152,31 +152,31 @@ export class HandView {
   constructor(scene, side) {
     this.side = side;
     this.group = new THREE.Group(); scene.add(this.group);
-    this.mat = lit(COLORS.washi, { roughness: 0.78, emissive: 0x000000 });
+    this.mat = lit(COLORS.ai, { roughness: 0.6, emissive: 0x000000, facet: true, env: 0.8 });
     this.glow = 0;
     const add = (geo, parent) => { const m = new THREE.Mesh(geo, this.mat); parent.add(m); return m; };
     // the modelled hand (controller / PC): palm down (−Y), fingers toward −Z
     this.model = new THREE.Group(); this.group.add(this.model);
-    this.palm = add(new THREE.SphereGeometry(1, 20, 14), this.model); this.palm.scale.set(0.04, 0.015, 0.047);
+    this.palm = add(new THREE.IcosahedronGeometry(1, 1), this.model); this.palm.scale.set(0.04, 0.015, 0.047);
     this.palm.position.set(0, 0, 0.01);
     this.fingers = [];
     const s = side === 'left' ? 1 : -1;   // thumb side
     [-0.027, -0.009, 0.009, 0.026].forEach((x, i) => {
       const root = new THREE.Group(); root.position.set(x * -s, 0, -0.035); this.model.add(root);
       const l1 = [0.042, 0.047, 0.044, 0.036][i];
-      const seg1 = add(new THREE.CapsuleGeometry(0.0088, l1 - 0.017, 4, 10), root); seg1.rotation.x = Math.PI / 2; seg1.position.z = -l1 / 2;
+      const seg1 = add(new THREE.CapsuleGeometry(0.0088, l1 - 0.017, 1, 5), root); seg1.rotation.x = Math.PI / 2; seg1.position.z = -l1 / 2;
       const j2 = new THREE.Group(); j2.position.z = -l1; root.add(j2);
       const l2 = l1 * 0.8;
-      const seg2 = add(new THREE.CapsuleGeometry(0.0078, l2 - 0.016, 4, 10), j2); seg2.rotation.x = Math.PI / 2; seg2.position.z = -l2 / 2;
+      const seg2 = add(new THREE.CapsuleGeometry(0.0078, l2 - 0.016, 1, 5), j2); seg2.rotation.x = Math.PI / 2; seg2.position.z = -l2 / 2;
       this.fingers.push({ root, j2 });
     });
     this.thumb = new THREE.Group(); this.thumb.position.set(0.04 * s, -0.005, 0.0); this.model.add(this.thumb);
-    const th = add(new THREE.CapsuleGeometry(0.0105, 0.035, 4, 10), this.thumb); th.rotation.x = Math.PI / 2; th.position.z = -0.025;
+    const th = add(new THREE.CapsuleGeometry(0.0105, 0.035, 1, 5), this.thumb); th.rotation.x = Math.PI / 2; th.position.z = -0.025;
     this.thumb.rotation.y = 0.5 * s;
     // the wrist (the beads hang here)
     this.wrist = new THREE.Group(); this.wrist.position.set(0, 0, 0.065); this.model.add(this.wrist);
     // joints (hand tracking)
-    this.joints = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 10), this.mat, 25);
+    this.joints = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.25, 0), this.mat, 25);
     this.joints.frustumCulled = false; this.joints.visible = false;
     this.group.add(this.joints);
     this.curl = 0; this.pinch = 0;

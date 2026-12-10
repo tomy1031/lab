@@ -39,6 +39,7 @@ export class Fight {
     this.lines.clear();
     for (const it of this.items) it.remove();
     for (const h of this.game.hands) h.holding = null;
+    if (this.marks) for (const m of this.marks) m.visible = false;
     this.enemies = []; this.items = []; this.queue = [];
   }
   get alive() { return this.enemies.filter((e) => e.alive); }
@@ -96,6 +97,7 @@ export class Fight {
     this.drawThreats();
     this.defend(dt, ctx);
     this.items.forEach((it) => this.itemFrame(it, dt, gdt));
+    this.grabMarks();
     this.playerStrikes(dt);
     this.grips(dt);
     this.spawnUpTo();
@@ -309,7 +311,7 @@ export class Fight {
     g.fx.sparks.burst(vec(arr(b.cur)), 6, 0.6);
     g.feelAlt(h.idx);
     if (clash && !h.strong) this.drop(h, 'disarmed', new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, 1));
-    if (item?.type === 'zabuton' && b.armed && ++item.blocks >= 2) { this.drop(h, 'torn'); item.remove(); g.fx.sparks.burst(item.pos, 30, 0.8, new THREE.Color(0xf3e6c8)); }
+    if (item?.type === 'zabuton' && b.armed && ++item.blocks >= 2) { this.drop(h, 'torn'); item.remove(); g.fx.sparks.burst(item.pos, 30, 0.8, new THREE.Color(0x34406b)); }
     if (broke) this.playerBroken();
     g.tutorialEvent('block', e, { shape: h.shape, holding: item?.type });
   }
@@ -454,6 +456,7 @@ export class Fight {
     if (last) { g.sfx.finish(at); g.hitstop.trigger('heavy'); }
     else { g.pg.posture = PLAYER.posture; }
     g.fx.sparks.burst(at, 40, 1.6);
+    g.fx.sparks.burst(at, 70, 2.2, new THREE.Color(0x121214), dir ? dir.clone().multiplyScalar(0.8) : null, 1.3, 0.05);
   }
 
   // ---------- grips: escape a つかみ; grip a broken enemy and throw it ----------
@@ -532,7 +535,7 @@ export class Fight {
       if (far || it.state === 'flying') it.outside += dt; else it.outside = 0;
       if (it.outside > ITEMS.restore) {
         if (it.type === 'pebble') { it.remove(); }
-        else { g.fx.sparks.burst(it.pos, 12, 0.4, new THREE.Color(0x222222)); it.goHome(); g.fx.sparks.burst(it.pos, 12, 0.4, new THREE.Color(0x333333)); }
+        else { g.fx.sparks.burst(it.pos, 12, 0.4, new THREE.Color(0x55668e)); it.goHome(); g.fx.sparks.burst(it.pos, 12, 0.4, new THREE.Color(0x55668e)); }
       }
     }
     it.sync();
@@ -630,6 +633,31 @@ export class Fight {
     this.log('cup-break');
     for (const h of it.hands) h.holding = null;
     it.remove();
+  }
+
+  // a gold ring shows what an empty hand would pick up (bright when close enough to grab)
+  grabMarks() {
+    const g = this.game;
+    this.marks ||= g.hands.map(() => {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.004, 4, 20), new THREE.MeshBasicMaterial({ color: 0xffb627, transparent: true, opacity: 0, depthTest: false, fog: false, toneMapped: false }));
+      m.visible = false; m.renderOrder = 997; g.scene.add(m); return m;
+    });
+    g.hands.forEach((h, i) => {
+      const m = this.marks[i];
+      let best = null;
+      if (h.tracked && !h.holding && h.source !== 'desktop') {
+        for (const it of this.items) {
+          if (!it.alive || it.owner === 'enemy' || (it.state === 'held' && it.type !== 'bokken')) continue;
+          for (const gp of it.gripPoints()) { const d = gp.distanceTo(h.pos); if (d < 0.35 && (!best || d < best.d)) best = { d, gp }; }
+        }
+      }
+      m.visible = !!best;
+      if (best) {
+        m.position.copy(best.gp); m.lookAt(g.head.pos);
+        const near = best.d <= ITEMS.grabDist + 0.02;
+        m.material.opacity = near ? 1 : 0.35; m.scale.setScalar(near ? 1 : 1.25);
+      }
+    });
   }
 
   // ---------- grabbing and throwing (called from the input stage) ----------

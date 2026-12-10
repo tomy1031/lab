@@ -14,7 +14,7 @@ export const shared = {
 };
 
 const TINT_GLSL = `
-  gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.60, 0.72, 1.0), uStill * 0.8);
+  gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.88, 0.93, 1.0), uStill);
 `;
 
 // add the time tint to a built-in material (after its lighting, before tone mapping)
@@ -31,8 +31,9 @@ export function tinted(mat, extra) {
 }
 
 // a lit surface: wood, cloth, iron, glaze, skin
-export function lit(color, { roughness = 0.7, metalness = 0, env = 1, ...opts } = {}) {
-  return tinted(new THREE.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: env, ...opts }));
+// facet: true = flat-shaded, low-poly faces show (the things you fight and hold)
+export function lit(color, { roughness = 0.7, metalness = 0, env = 1, facet = false, ...opts } = {}) {
+  return tinted(new THREE.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: env, flatShading: facet, ...opts }));
 }
 
 // an unlit, time-tinted surface (paper glow, the scroll)
@@ -110,7 +111,7 @@ const K_EMISSIVE = `
 `;
 
 export function kintsugiMaterial(seed = 0) {
-  const m = new THREE.MeshStandardMaterial({ color: COLORS.koku, roughness: 0.38, metalness: 0.0, envMapIntensity: 1.4 });
+  const m = new THREE.MeshStandardMaterial({ color: COLORS.koku, roughness: 0.5, metalness: 0.0, envMapIntensity: 0.4, flatShading: true });
   m.userData.uniforms = {
     uCrack: { value: 0 }, uFlash: { value: 0 }, uSeed: { value: seed }, uDim: { value: 0 },
     uGold: { value: new THREE.Color(COLORS.goldMetal) }, uGoldGlow: { value: hdr(COLORS.gold, 1.2) },

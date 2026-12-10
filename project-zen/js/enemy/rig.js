@@ -57,7 +57,7 @@ class Part {
 }
 
 // a turned (lathe) segment along Y, length L, centred: prof = [[t 0..1 along the length, radius], ...]
-function turned(L, prof, segs = 24) {
+function turned(L, prof, segs = 7) {
   const pts = [new THREE.Vector2(0.0005, -L / 2)];
   for (const [t, r] of prof) pts.push(new THREE.Vector2(Math.max(0.0005, r), -L / 2 + t * L));
   pts.push(new THREE.Vector2(0.0005, L / 2));
@@ -65,7 +65,8 @@ function turned(L, prof, segs = 24) {
   g.computeVertexNormals();
   return g;
 }
-const ellipsoid = (rx, ry, rz, w = 24, h = 18) => new THREE.SphereGeometry(1, w, h).scale(rx, ry, rz);
+const ellipsoid = (rx, ry, rz) => new THREE.IcosahedronGeometry(1, 1).scale(rx, ry, rz);
+const ball = (r) => new THREE.IcosahedronGeometry(r, 0);
 
 export class Vessel {
   constructor(scene, { seed = 0, armed = false, kind = 'montei' } = {}) {
@@ -78,9 +79,9 @@ export class Vessel {
     this.parts = {};
     const torsoLen = D.chestY - D.pelvisY - 0.12;
     // an artist's mannequin turned in black clay: tapered segments, ball joints (the hit volumes stay simple capsules)
-    this.parts.head = mk('head', ellipsoid(0.088, 0.112, 0.098, 32, 24), 'head', D.headR, 0);
-    this.parts.torso = mk('torso', turned(torsoLen * 1.25, [[0.02, 0.07], [0.12, 0.105], [0.3, 0.112], [0.62, 0.148], [0.82, 0.15], [0.93, 0.13], [0.99, 0.07]], 32).scale(1.08, 1, 0.7), 'torso', D.torsoR, torsoLen);
-    this.parts.pelvis = mk('pelvis', turned(0.2, [[0.04, 0.08], [0.2, 0.12], [0.5, 0.135], [0.8, 0.125], [0.96, 0.07]], 28).scale(1.05, 1, 0.72), 'torso', D.pelvisR, 0.06);
+    this.parts.head = mk('head', ellipsoid(0.088, 0.112, 0.098), 'head', D.headR, 0);
+    this.parts.torso = mk('torso', turned(torsoLen * 1.25, [[0.02, 0.07], [0.12, 0.105], [0.3, 0.112], [0.62, 0.148], [0.82, 0.15], [0.93, 0.13], [0.99, 0.07]], 8).scale(1.08, 1, 0.7), 'torso', D.torsoR, torsoLen);
+    this.parts.pelvis = mk('pelvis', turned(0.2, [[0.04, 0.08], [0.2, 0.12], [0.5, 0.135], [0.8, 0.125], [0.96, 0.07]], 8).scale(1.05, 1, 0.72), 'torso', D.pelvisR, 0.06);
     for (const s of ['L', 'R']) {
       this.parts['upper' + s] = mk('upper' + s, turned(D.upper * 0.92, [[0.04, 0.034], [0.2, 0.047], [0.45, 0.046], [0.85, 0.036], [0.97, 0.026]]), 'limb', D.armR, D.upper);
       this.parts['fore' + s] = mk('fore' + s, turned(D.fore * 0.92, [[0.04, 0.03], [0.2, 0.041], [0.45, 0.039], [0.88, 0.027], [0.98, 0.02]]), 'limb', D.armR * 0.9, D.fore);
@@ -93,16 +94,16 @@ export class Vessel {
     this.extras = [];
     const extra = (geo, part, joint) => { const m = new THREE.Mesh(geo, this.parts[part].mat); this.body.add(m); this.extras.push({ mesh: m, joint, part }); return m; };
     for (const s of ['L', 'R']) {
-      extra(new THREE.SphereGeometry(0.05, 20, 14), 'upper' + s, 'sh' + s);
-      extra(new THREE.SphereGeometry(0.038, 18, 12), 'fore' + s, 'el' + s);
-      extra(new THREE.SphereGeometry(0.026, 16, 10), 'hand' + s, 'ha' + s);
-      extra(new THREE.SphereGeometry(0.062, 20, 14), 'thigh' + s, 'hip' + s);
-      extra(new THREE.SphereGeometry(0.048, 18, 12), 'shin' + s, 'kn' + s);
-      extra(new THREE.SphereGeometry(0.032, 16, 10), 'shin' + s, 'ft' + s);
-      const foot = extra(ellipsoid(0.045, 0.028, 0.105, 20, 12), 'shin' + s, null);
+      extra(ball(0.05), 'upper' + s, 'sh' + s);
+      extra(ball(0.038), 'fore' + s, 'el' + s);
+      extra(ball(0.026), 'hand' + s, 'ha' + s);
+      extra(ball(0.062), 'thigh' + s, 'hip' + s);
+      extra(ball(0.048), 'shin' + s, 'kn' + s);
+      extra(ball(0.032), 'shin' + s, 'ft' + s);
+      const foot = extra(ellipsoid(0.045, 0.028, 0.105), 'shin' + s, null);
       foot.userData.foot = s;
     }
-    this.neck = extra(turned(0.11, [[0.1, 0.042], [0.5, 0.036], [0.9, 0.04]], 20), 'head', null);
+    this.neck = extra(turned(0.11, [[0.1, 0.042], [0.5, 0.036], [0.9, 0.04]], 8), 'head', null);
     // the gold line across the face: where it looks
     this.eye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.006, 0.012), glow(COLORS.gold));
     this.eye.position.set(0, 0.012, 0.094);
@@ -110,13 +111,13 @@ export class Vessel {
     // a bokken in the right hand
     this.armed = armed;
     this.sword = new THREE.Group();
-    const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.8, 10), lit(0x5a4128, { roughness: 0.5 }));
+    const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.8, 5), lit(0xa07b52, { roughness: 0.5, facet: true }));
     blade.position.y = 0.4; this.sword.add(blade);
-    const tsuka = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.22, 8), lit(0x120d0a, { roughness: 0.8 })); tsuka.position.y = -0.08; this.sword.add(tsuka);
+    const tsuka = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.22, 8), lit(0x2a3042, { roughness: 0.9, facet: true })); tsuka.position.y = -0.08; this.sword.add(tsuka);
     this.sword.visible = armed;
     this.body.add(this.sword);
     // footing shadow and the 円相 (posture ring)
-    shadowTex ||= radialTexture('rgba(0,0,0,0.85)', 'rgba(0,0,0,0)');
+    shadowTex ||= radialTexture('rgba(70,90,150,0.7)', 'rgba(70,90,150,0)');
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = 0.004;
     this.group.add(this.shadow);
