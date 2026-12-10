@@ -100,10 +100,9 @@ const K_SURFACE = `
     // cracks spread through the body as it is struck: a slow noise decides where they have reached
     float reach = kNoise(vObj * 3.2 + uSeed * 1.7);
     float grown = smoothstep(reach - 0.08, reach + 0.02, uCrack * 1.15 - 0.05);
-    kCrack = line * grown * step(0.001, uCrack);
+    kCrack = 0.0;   // no crack lines, no clouding: the glass stays clear (a blow shows as a flash and flying shards)
     diffuseColor.rgb = mix(diffuseColor.rgb, uGold, kCrack);
-    metalnessFactor = mix(metalnessFactor, 1.0, kCrack);
-    roughnessFactor = mix(roughnessFactor * (0.75 + 0.5 * kNoise(vObj * 14.0 + uSeed)), 0.22, kCrack);
+    roughnessFactor = mix(roughnessFactor * (0.75 + 0.5 * kNoise(vObj * 14.0 + uSeed)), 0.6, kCrack);
   }
 `;
 // after lighting: turn the lit surface into tinted glass — each facet a slightly different depth of colour,
@@ -128,7 +127,7 @@ export function kintsugiMaterial(seed = 0) {
   const m = new THREE.MeshStandardMaterial({ color: COLORS.glass, roughness: 0.12, metalness: 0.0, envMapIntensity: 1.0, flatShading: true, transparent: true });
   m.userData.uniforms = {
     uCrack: { value: 0 }, uFlash: { value: 0 }, uSeed: { value: seed }, uDim: { value: 0 },
-    uGold: { value: new THREE.Color(COLORS.goldMetal) }, uGoldGlow: { value: hdr(COLORS.gold, 1.2) }, uGlass: { value: new THREE.Color(COLORS.glass) },
+    uGold: { value: new THREE.Color(0xffffff) }, uGoldGlow: { value: new THREE.Color(0xeafff7).multiplyScalar(0.55) }, uGlass: { value: new THREE.Color(COLORS.glass) },   // cracks in glass are white, like frost
   };
   const extra = (sh) => {
     Object.assign(sh.uniforms, m.userData.uniforms);

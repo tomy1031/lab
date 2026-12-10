@@ -105,9 +105,10 @@ export class Vessel {
     }
     this.neck = extra(turned(0.11, [[0.1, 0.042], [0.5, 0.036], [0.9, 0.04]], 8), 'head', null);
     // the gold line across the face: where it looks
-    this.eye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.006, 0.012), glow(COLORS.gold));
+    this.eye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.006, 0.012), glow(0xffffff));
     this.eye.position.set(0, 0.012, 0.094);
     this.parts.head.mesh.add(this.eye);
+    this.eye.visible = false;   // no line across the face: the head's turn alone shows where it looks
     // a bokken in the right hand
     this.armed = armed;
     this.sword = new THREE.Group();
@@ -137,7 +138,7 @@ export class Vessel {
   crackAll(c) { for (const p of this.partList) this.setCrack(p.name, Math.max(p.crack, c)); }
   flash(v = 1) { for (const p of this.partList) p.flash = Math.max(p.flash, v); }
   dentPart(name, dirLocal) { const p = this.parts[name]; if (p) p.dentV.addScaledVector(dirLocal, 0.8); }
-  setDim(d) { for (const p of this.partList) p.mat.userData.uniforms.uDim.value = d; this.eye.material.color.copy(hdr(COLORS.gold, d > 0.5 ? 0.3 : 1)); }
+  setDim(d) { for (const p of this.partList) p.mat.userData.uniforms.uDim.value = d; this.eye.material.color.copy(hdr(0xffffff, d > 0.5 ? 0.55 : 1)); }
 
   // compute the joints from the hand targets and body params (local space), place the parts
   pose(dt) {
