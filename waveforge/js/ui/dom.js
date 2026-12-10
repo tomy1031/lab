@@ -40,6 +40,7 @@ const SETTING_GROUPS = [
       { key: 'musicVolume', type: 'range', label: '音楽の音量', min: 0, max: 1, step: 0.05, fmt: pct, hint: '曲の大きさ。' },
       { key: 'sfxVolume', type: 'range', label: '効果音の音量', min: 0, max: 1, step: 0.05, fmt: pct, hint: '斬ったとき・当てたときの音の大きさ。' },
       { key: 'audioOffsetMs', type: 'range', label: 'タイミング補正', min: -300, max: 300, step: 5, fmt: (v) => signed(v, ' ms'), calib: true, hint: '音が遅れて聞こえるときは ＋ へ。いちばん確かなのは下の『タイミングを合わせる』（音の機器を変えたら一度ずつ）。Bluetooth イヤホンは ＋150〜200 ms が目安です。' },
+      { key: 'autoTiming', type: 'toggle', label: 'タイミングを自動で合わせる', hint: '遊んだ結果から、曲ごとのずれを少しずつ補正します（オート演奏は使いません）。曲ごとの補正は曲のメニューで確認・リセットできます。何曲も同じ向きにずれるときは、結果画面で上のタイミング補正を動かすか聞きます。' },
       { key: 'missMuffle', type: 'toggle', label: 'ミスで音楽がこもる', hint: 'ノーツを逃すと、曲が一瞬こもって小さくなります。' },
       { key: 'tunedHits', type: 'toggle', label: 'ヒット音を曲に合わせる', hint: '曲のキーがわかるとき、ヒット音に曲の音階でひびく音を重ねます。' },
     ],
@@ -392,6 +393,14 @@ export class DomUI extends Emitter {
     const exportBtn = !busy && s.status === 'ready' && typeof this.library.exportAnalysis === 'function'
       ? el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'export' }, text: '解析ファイルを書き出す', title: 'この曲の解析を .wfa.json ファイルに保存します（②で音源といっしょに取りこめます）', on: { click: () => this._exportAnalysis(s) } })
       : null;
+    // the song's own learned timing offset (js/game/autotiming.js; it belongs to the current analysis)
+    const tOff = typeof this.library.timingOffset === 'function' ? this.library.timingOffset(s.id) : 0;
+    const timingBtn = mode === 'menu' && typeof this.library.setTimingOffset === 'function'
+      ? el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'timing-reset' }, disabled: !tOff,
+        title: '遊んだ結果から自動で合わせた、この曲だけのタイミング補正（いまの解析のもの）を 0 に戻します',
+        text: tOff ? `この曲のタイミング補正をリセット（${signed(tOff, ' ms')}）` : 'この曲のタイミング補正：なし',
+        on: { click: () => this._resetTiming(s) } })
+      : null;
     if (mode === 'menu' && user) {
       card.append(el('div', { class: 'song-menu', role: 'group', 'aria-label': 'この曲の操作' },
         el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'rename' }, text: '名前を変える', on: { click: () => this._setMode(s.id, 'rename') } }),
@@ -406,10 +415,11 @@ export class DomUI extends Emitter {
           })
           : null,
         exportBtn,
+        timingBtn,
         el('button', { type: 'button', class: 'btn btn-small btn-danger-ghost', dataset: { action: 'delete' }, text: '削除', on: { click: () => this._setMode(s.id, 'confirm') } })));
     }
     if (mode === 'menu' && !user) {
-      card.append(el('div', { class: 'song-menu', role: 'group', 'aria-label': 'この曲の操作' }, exportBtn));
+      card.append(el('div', { class: 'song-menu', role: 'group', 'aria-label': 'この曲の操作' }, exportBtn, timingBtn));
     }
     if (mode === 'replace') {
       card.append(el('div', { class: 'song-confirm', role: 'alertdialog', 'aria-label': '解析の置きかえの確認' },
@@ -497,6 +507,16 @@ export class DomUI extends Emitter {
     try {
       await this.library.restoreAnalysis(s.id);
       this.toast(back ? `「${s.title}」を前の解析に戻しました` : `「${s.title}」を新しい解析に戻しました`, 'ok');
+    } catch (e) { this.toast(`「${s.title}」：${friendlyError(e)}`, 'error'); }
+    this._renderSongs();
+  }
+
+  /** The song's own learned timing offset back to 0. */
+  async _resetTiming(s) {
+    this._mode.delete(s.id);
+    try {
+      await this.library.setTimingOffset(s.id, 0);
+      this.toast(`「${s.title}」のタイミング補正をリセットしました`, 'ok');
     } catch (e) { this.toast(`「${s.title}」：${friendlyError(e)}`, 'error'); }
     this._renderSongs();
   }

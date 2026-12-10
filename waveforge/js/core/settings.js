@@ -7,6 +7,8 @@ const KEY = 'waveforge.settings.v1';
 /** Every setting with its default. Ranges are enforced by the UIs that edit them. */
 export const DEFAULT_SETTINGS = Object.freeze({
   audioOffsetMs: 0,        // −300..300. Positive = the sound reaches the ears later than the game thinks (e.g. Bluetooth); set by the calibration (js/audio/calibration.js)
+  autoTiming: true,        // learn each song's own timing offset from play (js/game/autotiming.js); the effective offset is audioOffsetMs + the song's
+  timingRuns: [],          // recent qualifying runs { songId, at, need } for the global suggestion (js/game/autotiming.js); never edited by a UI
   musicVolume: 0.8,        // 0..1
   sfxVolume: 0.9,          // 0..1
   missMuffle: true,        // a miss muffles the music for a moment (js/audio/engine.js muffle())

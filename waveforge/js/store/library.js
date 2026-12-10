@@ -332,6 +332,7 @@ export class Library extends Emitter {
     const [, , version] = await Promise.all([this._loadBuiltins(), this._loadUploads(), this._loadVersion()]);
     this.analysisVersion = version;
     await this._loadScores();
+    await this._loadTiming();
     this.emit('change', {});
     // analyse interrupted uploads and uploads without an analysis, one at a time, after init resolves. An upload
     // whose analysis is merely older than ANALYSIS_VERSION is only marked (outdated): re-analysing it is the owner's call.
@@ -513,7 +514,10 @@ export class Library extends Emitter {
           let res;
           try { res = await fetch(this._builtinUrl(id, 'analysis')); } catch (e) { throw makeError(MSG.analysisFetch, 'fetch', e); }
           if (!res.ok) throw makeError(MSG.analysisFetch, 'fetch');
-          try { return await res.json(); } catch (e) { throw makeError(MSG.analysisFetch, 'parse', e); }
+          let a;
+          try { a = await res.json(); } catch (e) { throw makeError(MSG.analysisFetch, 'parse', e); }
+          this._checkBuiltinTiming(id, a);
+          return a;
         })();
         this._analysisCache.set(id, p);
         p.catch(() => { if (this._analysisCache.get(id) === p) this._analysisCache.delete(id); });
@@ -846,6 +850,7 @@ export class Library extends Emitter {
       source: song.analysisSource === 'file' ? 'file' : 'device', bpm: Number(song.bpm) || 0 };
     if (song.analyzerName) d.analyzerName = song.analyzerName;
     if (song.info) d.info = song.info;
+    if (song.timingOffsetMs) d.timingOffsetMs = song.timingOffsetMs;   // the learned timing offset follows its analysis
     return d;
   }
 
@@ -857,6 +862,7 @@ export class Library extends Emitter {
     if (d.source === 'file') song.analyzerName = d.analyzerName || ''; else delete song.analyzerName;
     song.bpm = Number(d.bpm) || 0;
     if (d.info) song.info = d.info; else delete song.info;
+    if (Number(d.timingOffsetMs)) song.timingOffsetMs = Number(d.timingOffsetMs); else delete song.timingOffsetMs;   // a fresh analysis starts at 0
   }
 
   /** Recompute the derived flags of a song (outdated, usingPrevious). */
@@ -1178,6 +1184,90 @@ export class Library extends Emitter {
   async _putSong(song) {
     await this._db.put('songs', storable(song));
     if (this._songs.get(song.id) !== song) await this._db.delete('songs', song.id).catch(() => {});
+  }
+
+  // ------------------------------------------------------------------------------------------------------------
+  // timing offset (js/game/autotiming.js): a song's own correction (ms), learned from play. It belongs to the
+  // analysis it was learned with. Uploads: SongMeta.timingOffsetMs (current analysis) and prevAnalysis.timingOffsetMs
+  // (the kept one) — _currentDesc / _applyDesc carry it through every commit and swap, a new analysis starts at 0.
+  // Built-in songs: 'kv' `timing|<id>` = { offsetMs, fp } where fp fingerprints the built-in analysis file; when the
+  // file changes (a regenerated analysis) the offset reads as 0 again.
+  // ------------------------------------------------------------------------------------------------------------
+
+  /** The song's own timing offset (ms; 0 when none). */
+  timingOffset(id) {
+    const s = this._songs.get(id);
+    return (s && Number(s.timingOffsetMs)) || 0;
+  }
+
+  /** Set the song's own timing offset (ms, rounded; 0 removes it). Resolves when stored (in memory if the db cannot). */
+  async setTimingOffset(id, ms) {
+    await this.init();
+    const song = this._need(id);
+    const v = Math.round(Number(ms) || 0);
+    if (song.source === 'builtin') {
+      let fp = song._timingFp || '';
+      try { fp = Library._analysisFp(await this.getAnalysis(id)); } catch (e) { /* keep the known one */ }
+      if (v) song.timingOffsetMs = v; else delete song.timingOffsetMs;
+      song._timingFp = fp;
+      if (!this._dbError) await this._db.put('kv', { offsetMs: v, fp }, `timing|${id}`).catch(() => {});
+    } else {
+      if (v) song.timingOffsetMs = v; else delete song.timingOffsetMs;
+      if (!this._dbError) await this._putSong(song).catch(() => {});
+    }
+    this.emit('change', {});
+    return v;
+  }
+
+  /**
+   * Map every stored timing offset through fn (the global offset moved: js/game/autotiming.js shiftForGlobal), the
+   * kept previous analyses' too. Resolves with the number of songs changed.
+   * @param {(ms: number) => number} fn
+   */
+  async mapTimingOffsets(fn) {
+    await this.init();
+    let n = 0;
+    for (const song of [...this._songs.values()]) {
+      const cur = Number(song.timingOffsetMs) || 0;
+      const prev = song.prevAnalysis && Number(song.prevAnalysis.timingOffsetMs) || 0;
+      const nc = Math.round(fn(cur)), np = Math.round(fn(prev));
+      if (nc === cur && np === prev) continue;
+      n++;
+      if (song.source === 'builtin') { await this.setTimingOffset(song.id, nc); continue; }
+      if (nc) song.timingOffsetMs = nc; else delete song.timingOffsetMs;
+      if (np !== prev) {
+        song.prevAnalysis = { ...song.prevAnalysis };
+        if (np) song.prevAnalysis.timingOffsetMs = np; else delete song.prevAnalysis.timingOffsetMs;
+      }
+      if (!this._dbError) await this._putSong(song).catch(() => {});
+    }
+    if (n) this.emit('change', {});
+    return n;
+  }
+
+  /** A short fingerprint of an analysis (a regenerated built-in analysis gets a new one). */
+  static _analysisFp(a) {
+    if (!a || typeof a !== 'object') return '';
+    const b = Array.isArray(a.beats) ? a.beats : [], o = Array.isArray(a.onsets) ? a.onsets : [];
+    const mid = o.length ? o[o.length >> 1] : null;
+    return fnv64hex(JSON.stringify([a.version, a.duration, a.bpm, b.length, b[0], b[b.length - 1], o.length, mid && mid.t, mid && mid.type]));
+  }
+
+  /** Built-in song analysis fetched: an offset learned with another analysis no longer applies. */
+  _checkBuiltinTiming(id, analysis) {
+    const song = this._songs.get(id);
+    if (!song || !song.timingOffsetMs || !song._timingFp) return;
+    if (song._timingFp !== Library._analysisFp(analysis)) { delete song.timingOffsetMs; this.emit('change', {}); }
+  }
+
+  async _loadTiming() {
+    if (this._dbError) return;
+    await Promise.all([...this._songs.values()].filter((s) => s.source === 'builtin').map(async (song) => {
+      try {
+        const t = await this._db.get('kv', `timing|${song.id}`);
+        if (t && typeof t === 'object' && Number(t.offsetMs)) { song.timingOffsetMs = Math.round(Number(t.offsetMs)); song._timingFp = String(t.fp || ''); }
+      } catch (e) { /* none */ }
+    }));
   }
 
   // ------------------------------------------------------------------------------------------------------------

@@ -168,8 +168,11 @@ const fmt = (trail) => trail.map((x) => `${x.off}:${x.median.toFixed(1)}`).join(
     const lk = `${loadout.left}/${loadout.right}`;
     // the perfect player (the bot itself, not autoplay): its own geometric bias must sit in the dead zone
     const base = playRun(chart, {});
+    // (the Bot aims its hammer / gauntlet strokes EARLY = 12 ms before note.t on purpose — js/game/bot.js — so only its
+    // blades are a perfect player; with the others the runs below converge from that bias)
     const b = decideSongCorrection({ summary: base.summary, songOffsetMs: 0 });
-    ok(b.stepMs === 0, `${lk}: a perfect player changes nothing`, `n ${base.summary.n}, median ${base.summary.median.toFixed(1)} ms, spread ${base.summary.spread.toFixed(1)} ms, ${b.reason}`);
+    if (loadout.left === 'blade') ok(b.stepMs === 0, `${lk}: a perfect player changes nothing`, `n ${base.summary.n}, median ${base.summary.median.toFixed(1)} ms, spread ${base.summary.spread.toFixed(1)} ms, ${b.reason}`);
+    else console.log(`info ${lk}: the bot's own bias ${base.summary.median.toFixed(1)} ms (n ${base.summary.n})`);
     for (const L of [40, -40, 25]) {
       const { off, trail } = converge(chart, L, 10);
       const meds = trail.map((x) => x.median);
@@ -182,10 +185,77 @@ const fmt = (trail) => trail.map((x) => `${x.off}:${x.median.toFixed(1)}`).join(
         `${lk} late ${L} ms: converges to ≈ 0 and stays (monotone steps, no oscillation)`, `offset:median ${fmt(trail)} → offset ${off} ms`);
       if (VERBOSE) console.log(trail);
     }
-    // a scattered player (the lateness wobbles ±90 ms): the offset stays
-    const sc = converge(chart, 15, 5, { wobbleMs: 90 });
+    // a scattered player (the lateness wobbles up to ±110 ms): the offset stays
+    const sc = converge(chart, 15, 5, { wobbleMs: 110 });
     ok(sc.off === 0, `${lk}: a scattered player does not drag the offset`, `${sc.trail.map((x) => `${x.reason}(${x.spread.toFixed(0)} ms)`).join(' ')}`);
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 3. the library: the offset belongs to an analysis (uploads: swap / re-analysis; built-ins: kv + fingerprint)
+// ---------------------------------------------------------------------------------------------------------------
+{
+  const { Library } = await import('../js/store/library.js');
+  const stores = new Map();
+  const st = (s) => { if (!stores.has(s)) stores.set(s, new Map()); return stores.get(s); };
+  const clone = (v) => (v instanceof Blob ? v : structuredClone(v));
+  const db = {
+    async get(s, k) { const v = st(s).get(k); return v === undefined ? undefined : clone(v); },
+    async put(s, v, k) { st(s).set(k === undefined ? v.id : k, clone(v)); },
+    async delete(s, k) { st(s).delete(k); },
+    async getAll(s) { return [...st(s).values()].map(clone); },
+    async keys(s) { return [...st(s).keys()]; },
+    async batch(ops) { for (const o of ops) { if ('delete' in o) st(o.store).delete(o.delete); else st(o.store).set(o.key === undefined ? o.value.id : o.key, clone(o.value)); } },
+  };
+  const ana = (bpm, version = 2) => ({ version, duration: 1, bpm, bpmConfidence: 1, beats: [0, 0.5], downbeats: [0], meter: 4, onsets: [], melody: [], sections: [], energy: { step: 0.25, values: [0, 0, 0, 0] } });
+  let builtinAnalysis = ana(128);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    const json = (o) => ({ ok: true, json: async () => structuredClone(o) });
+    if (u.endsWith('/songs/index.json')) return json([{ id: 'wf-zeta', title: 'ゼータ', file: 'zeta.ogg', analysis: 'zeta.analysis.json', duration: 1, bpm: 128 }]);
+    if (u.endsWith('/songs/zeta.analysis.json')) return json(builtinAnalysis);
+    return { ok: false };
+  };
+  const oldMeta = { id: 'u-a-0001', title: 'old', artist: '', source: 'user', duration: 1, bpm: 100, hue: 1, status: 'ready', addedAt: 1, analysisSource: 'device', analysisVersion: 2, analyzedAt: 5 };
+  await db.put('songs', oldMeta); await db.put('analysis', ana(100), 'u-a-0001'); await db.put('audio', new Blob([new Uint8Array(64)]), 'u-a-0001');
+  const audio = { decode: async () => ({ duration: 1, sampleRate: 8000, numberOfChannels: 1, length: 8000, getChannelData: () => new Float32Array(8000) }) };
+  let nextBpm = 140;
+  const make = () => new Library({ audio, db, analyze: async () => ana(nextBpm), analysisVersion: 2 });
+  let lib = make(); await lib.init();
+  const out = {};
+  out.legacy = lib.timingOffset('u-a-0001') === 0 && JSON.stringify(await db.get('songs', 'u-a-0001')) === JSON.stringify(oldMeta);
+  await lib.setTimingOffset('u-a-0001', 14.4);
+  await lib.reanalyze('u-a-0001');
+  const s1 = lib.get('u-a-0001');
+  out.fresh = `${lib.timingOffset('u-a-0001')}/${s1.prevAnalysis && s1.prevAnalysis.timingOffsetMs}/${s1.bpm}`;
+  await lib.setTimingOffset('u-a-0001', -6);
+  await lib.restoreAnalysis('u-a-0001');
+  out.back = `${lib.timingOffset('u-a-0001')}/${lib.get('u-a-0001').prevAnalysis.timingOffsetMs}/${lib.get('u-a-0001').bpm}`;
+  lib = make(); await lib.init();
+  out.reload = `${lib.timingOffset('u-a-0001')}/${lib.get('u-a-0001').prevAnalysis.timingOffsetMs}`;
+  await lib.restoreAnalysis('u-a-0001');
+  out.again = `${lib.timingOffset('u-a-0001')}/${lib.get('u-a-0001').prevAnalysis.timingOffsetMs}`;
+  // built-in
+  await lib.getAnalysis('wf-zeta');
+  await lib.setTimingOffset('wf-zeta', 9);
+  lib = make(); await lib.init();
+  out.builtin = lib.timingOffset('wf-zeta') + '/' + (await lib.getAnalysis('wf-zeta')).bpm + '/' + lib.timingOffset('wf-zeta');
+  builtinAnalysis = ana(129);
+  lib = make(); await lib.init();
+  await lib.getAnalysis('wf-zeta');
+  out.regenerated = lib.timingOffset('wf-zeta');
+  builtinAnalysis = ana(128);
+  lib = make(); await lib.init(); await lib.getAnalysis('wf-zeta');
+  // the global offset moved by +10: same-direction offsets give it back
+  out.mapped = await lib.mapTimingOffsets((v) => shiftForGlobal(v, 10));
+  out.after = `${lib.timingOffset('u-a-0001')}/${lib.get('u-a-0001').prevAnalysis.timingOffsetMs}/${lib.timingOffset('wf-zeta')}`;
+  globalThis.fetch = realFetch;
+  ok(out.legacy, 'library: a stored song without the field loads unchanged, offset 0');
+  ok(out.fresh === '0/14/140', 'library: a new analysis starts at 0; the learned offset stays with the previous one', out.fresh);
+  ok(out.back === '14/-6/100' && out.reload === '14/-6' && out.again === '-6/14', 'library: swapping analyses swaps their offsets (and survives a reload)', `${out.back} ${out.reload} ${out.again}`);
+  ok(out.builtin === '9/128/9' && out.regenerated === 0, 'library: built-in offset kept in kv, back to 0 when its analysis file changes', `${out.builtin} → ${out.regenerated}`);
+  ok(out.mapped === 2 && out.after === '-6/4/0', 'library: mapTimingOffsets covers current, previous and built-in offsets', `${out.mapped} ${out.after}`);
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nall ok');

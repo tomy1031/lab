@@ -174,6 +174,18 @@ playing ⇄ paused → results → lobby`.
 - **paused**: hold B or Y for 0.5 s, or the headset menu / taking the headset off. Menu: つづける / やりなおす /
   やめる. Resuming rewinds nothing; a 3-beat count-in, then audio and notes continue.
 - **results**: score, rank, counts, timing; saved as the best of that song + difficulty if better.
+- **automatic timing** (`js/game/autotiming.js`, pure; `tests/autotiming.mjs`): during a run `TimingCollector` writes the
+  signed error (ms, + = late) of every slash / smash / punch hit into a preallocated array (guards and shots are not the
+  player's timing). After the run `decideSongCorrection` (constants `AUTO_TIMING`) moves the song's own offset by
+  0.5 × median (≤ 15 ms per run, total ±80 ms) when the run qualifies: not the bot / autoplay, ≥ 24 hits, robust
+  spread ≤ 40 ms, median ≥ 3 standard errors and ≥ 8 ms. Setting `autoTiming` (default on) applies it at once,
+  else the results screen offers 「この曲を補正」. The engine sees `audioOffsetMs` = global + the song's offset
+  (`offsetSettings`, main.js). Qualifying runs are kept in `settings.timingRuns`; when the latest runs of ≥ 3 songs
+  agree (same direction, ≥ 10 ms, within 20 ms) the results screen offers to move the global offset by the common
+  amount (one tap; same-direction song offsets give it back: `library.mapTimingOffsets(shiftForGlobal)`).
+  The song's offset belongs to its analysis: `library.timingOffset / setTimingOffset`; uploads keep it in SongMeta
+  `timingOffsetMs` and `prevAnalysis.timingOffsetMs` (it swaps with `restoreAnalysis`, a new analysis starts at 0);
+  built-ins in 'kv' `timing|<id>` `{ offsetMs, fp }`, 0 again when the analysis file's fingerprint changes.
 
 Main loop order and who is called is fixed by `js/main.js`; modules never call each other except as §5 allows.
 `dt` is clamped to 0.05 s.
