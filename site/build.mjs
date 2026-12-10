@@ -25,6 +25,7 @@
 //   STARWANDERER_REF ほしわたり (star-wanderer/)               default: HEAD if it has star-wanderer/, else origin/claude/little-prince-vr-game-6d3c61-97wxou
 //   PROJECTZEN_REF Project ZEN (project-zen/)                   default: HEAD if it has project-zen/, else origin/claude/super-hot-vr-immersion-f5b98c-mplqvh
 //   WAVEFORGE_REF  WAVEFORGE (waveforge/)  default: HEAD if it has waveforge/, else origin/claude/intelligent-maxwell-lwvwnn
+//   TENOHIRA_REF   てのひら王国 (tenohira-kingdom/)  default: HEAD
 // The site pages themselves (site/*.html, site/img) are taken from the working tree.
 // SKIP_AIC=1 skips the AI COMPANY build (it needs `npm ci`), leaving a page that links to GitHub.
 import { execSync } from 'node:child_process';
@@ -62,6 +63,7 @@ const refs = {
   projectzen: process.env.PROJECTZEN_REF || 'HEAD',
   waveforge: process.env.WAVEFORGE_REF || 'HEAD',
   mofumofucraft: process.env.MOFUMOFU_REF || 'HEAD',
+  tenohira: process.env.TENOHIRA_REF || 'HEAD',
 };
 // once the reel's branch is merged and deleted, take it from the films branch it was merged into
 const hasRef = (ref) => { try { sh(`git -C "${root}" rev-parse --verify --quiet "${ref}^{commit}"`); return true; } catch { return false; } };
@@ -653,6 +655,33 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
+// 25 てのひら王国 — TENOHIRA KINGDOM: a lap-sized kingdom you grow by pinching, played seated (three.js + WebXR).
+// Plain static files: no build step, no service worker, no tools/bundle.mjs. What ships is copied as it is — the
+// page, the ES modules (with the vendored three.js in js/vendor/three/) and the models (Polyfork GLB files and
+// their CREDITS.md). README.md and docs/ stay in the repository; docs/preview.jpg becomes the lab page card's picture.
+{
+  const dest = path.join(out, 'tenohira-kingdom');
+  try {
+    const src = exportDir(refs.tenohira, 'tenohira-kingdom');
+    fs.mkdirSync(dest, { recursive: true });
+    for (const f of ['index.html', 'js', 'models']) copy(path.join(src, f), path.join(dest, f));
+    const preview = path.join(src, 'docs', 'preview.jpg');
+    if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'tenohira-kingdom.jpg'));
+    else console.warn('tenohira-kingdom: docs/preview.jpg not found; the lab page card has no picture');
+    const build = sh(`git -C "${root}" rev-parse "${refs.tenohira}:tenohira-kingdom"`).slice(0, 12);
+    const count = (d) => fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0);
+    const files = count(dest);
+    console.log(`tenohira-kingdom build ${build}: ${files} files`);
+  } catch (e) {
+    console.warn(`tenohira-kingdom not found at ${refs.tenohira}; publishing a link page instead:`, e.message);
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'index.html'),
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>てのひら王国</title>' +
+      '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>');
+  }
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 const size = sh(`du -sh "${out}" | cut -f1`, { shell: '/bin/bash' });
-console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} kotei=${refs.kotei} selfintro=${refs.selfintro} khmergt=${refs.khmergt} matrixcosmos=${refs.matrixcosmos} spintable=${refs.spintable} starwanderer=${refs.starwanderer} projectzen=${refs.projectzen} waveforge=${refs.waveforge} mofumofucraft=${refs.mofumofucraft}`);
+console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} kotei=${refs.kotei} selfintro=${refs.selfintro} khmergt=${refs.khmergt} matrixcosmos=${refs.matrixcosmos} spintable=${refs.spintable} starwanderer=${refs.starwanderer} projectzen=${refs.projectzen} waveforge=${refs.waveforge} mofumofucraft=${refs.mofumofucraft} tenohira=${refs.tenohira}`);
