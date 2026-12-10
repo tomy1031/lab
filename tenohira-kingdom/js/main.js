@@ -1,9 +1,12 @@
 // てのひら王国 — TENOHIRA KINGDOM
-// A lap-sized kingdom diorama: pinch buildings onto the island, villagers show what they do in speech bubbles.
-// Everything in the kingdom lives in "kingdom units" (island radius 16) inside `kingdom`, which is scaled to metres.
+// A lap-sized kingdom diorama you mostly WATCH: the king and villagers plan and build by themselves,
+// a story with a rival kingdom unfolds, and you — a god — lend a hand only when they pray for it.
+// Everything in the kingdom lives in "kingdom units" inside `kingdom`, which is scaled to metres.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import { createAudio } from './audio.js';
+import { initOffline } from './offline.js';
 
 const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -11,66 +14,60 @@ const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const V3 = THREE.Vector3;
 const FONT = '"Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans JP","Hiragino Sans","IPAPGothic",system-ui,sans-serif,"Noto Color Emoji"';
-const ISLAND_R = 16, BUILD_R = 13.2, SHELF_R = 19.2, SAVE_KEY = 'tenohira-kingdom-v1';
+const HX = 18, HZ = 14;                   // our field: x ∈ [-18,18], z ∈ [-14,14]  (+z is the player's side)
+const RIVAL_Z = -24, RHX = 11, RHZ = 5.5; // the rival island sits across the water at the back
+const SAVE_KEY = 'tenohira-kingdom-v2';
+
+const audio = createAudio();
+const sfx = audio.sfx;
 
 // ───────────────────────── renderer / scene
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.xr.enabled = true;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('stage').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const skyColor = new THREE.Color(0x9fd4ff);
 scene.background = skyColor;
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.02, 60);
-const hemi = new THREE.HemisphereLight(0xffffff, 0x9a8f7a, 1.7);
-const sun = new THREE.DirectionalLight(0xfff2dd, 2.0);
-sun.position.set(0.6, 1.2, 0.8);
-scene.add(hemi, sun);
 
-const root = new THREE.Group();      // where the island sits in the room
+const root = new THREE.Group();      // where the diorama sits in the room
 const shakeG = new THREE.Group();    // quake jitter
 const kingdom = new THREE.Group();   // scaled world
 let S = 0.0165;
 kingdom.scale.setScalar(S);
 root.add(shakeG); shakeG.add(kingdom); scene.add(root);
 
-const orbit = { az: 0, el: 0.72, dist: 0.9 };
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9a8f7a, 1.6);
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.1);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.002;
+root.add(sun, sun.target); scene.add(hemi);
+function fitShadow() {
+  const e = 31 * S, c = sun.shadow.camera;
+  c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 0.05; c.far = 4; c.updateProjectionMatrix();
+  sun.target.position.set(0, 0, -8 * S);
+}
+fitShadow();
+
+const orbit = { az: 0, el: 0.74, dist: 1.2 };
 function placeCamera() {
-  const t = new V3(0, 0.03, -0.02);
+  const t = new V3(0, 0.02, -0.1);
   camera.position.set(t.x + orbit.dist * Math.sin(orbit.az) * Math.cos(orbit.el), t.y + orbit.dist * Math.sin(orbit.el), t.z + orbit.dist * Math.cos(orbit.az) * Math.cos(orbit.el));
   camera.lookAt(t);
 }
 function fitCamera() {
   const a = window.innerWidth / window.innerHeight;
   camera.aspect = a; camera.updateProjectionMatrix();
-  orbit.dist = 0.9 * Math.max(1, 1.0 / Math.max(a, 0.4));
+  orbit.dist = 0.98 * Math.max(1, 1.15 / Math.max(a, 0.4));
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
 window.addEventListener('resize', () => { if (!renderer.xr.isPresenting) fitCamera(); });
 fitCamera(); placeCamera();
-
-// ───────────────────────── sound (tiny synth, no files)
-let actx = null;
-function tone(freq, dur = 0.12, type = 'sine', vol = 0.12, slide = 0, delay = 0) {
-  if (!actx) return;
-  const t0 = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, t0);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
-  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t0 + dur);
-  o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur + 0.02);
-}
-const sfx = {
-  grab: () => tone(520, 0.09, 'triangle', 0.1, 260),
-  place: () => { tone(330, 0.1, 'triangle', 0.14); tone(495, 0.14, 'triangle', 0.12, 0, 0.08); },
-  bad: () => tone(160, 0.18, 'square', 0.06, -60),
-  pop: () => tone(880, 0.06, 'sine', 0.07, 300),
-  yelp: () => tone(700, 0.16, 'sawtooth', 0.05, 500),
-  quake: () => { tone(55, 1.6, 'sawtooth', 0.12, -20); tone(41, 1.8, 'square', 0.07, 10, 0.1); },
-  fanfare: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.12, 0, i * 0.11)),
-  fox: () => { tone(900, 0.08, 'square', 0.05, -300); tone(700, 0.1, 'square', 0.05, -300, 0.1); },
-  fix: () => tone(240, 0.07, 'square', 0.08, -80),
-};
 
 // ───────────────────────── text → textures (bubbles, labels, floating text)
 const texCache = new Map();
@@ -83,18 +80,19 @@ function textTex(text, style = 'w') {
   const w = Math.ceil(ctx.measureText(text).width) + 48, h = 88;
   c.width = w; c.height = h;
   ctx.font = font; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  if (style !== 'n') {
-    ctx.fillStyle = { w: '#fffdf5', k: '#ffe28a', a: '#ffd9d4', g: '#dff5d8', l: '#fff3d6' }[style] || '#fff';
-    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 5;
+  if (style === 'n') {
+    ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.strokeText(text, w / 2, 38); ctx.fillStyle = '#3a2a1a';
+  } else {
+    // w: plain, k: our king, r: rival king, a: alarm, g: good news, l: label, p: prayer, c: chapter card
+    ctx.fillStyle = { w: '#fffdf5', k: '#ffe28a', r: '#f3c6ff', a: '#ffd9d4', g: '#dff5d8', l: '#fff3d6', p: '#fff0a8', c: '#3a2a1a' }[style] || '#fff';
+    ctx.strokeStyle = style === 'p' ? '#c98a00' : '#3a2a1a'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.roundRect(4, 4, w - 8, 64, 24); ctx.fill(); ctx.stroke();
-    if (style !== 'l') {
+    if (style !== 'l' && style !== 'c') {
       ctx.beginPath(); ctx.moveTo(w / 2 - 12, 66); ctx.lineTo(w / 2, 84); ctx.lineTo(w / 2 + 12, 66); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(w / 2 - 12, 67); ctx.lineTo(w / 2, 84); ctx.lineTo(w / 2 + 12, 67); ctx.stroke();
       ctx.fillRect(w / 2 - 10, 60, 20, 8);
     }
-    ctx.fillStyle = '#3a2a1a';
-  } else {
-    ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.strokeText(text, w / 2, 38); ctx.fillStyle = '#3a2a1a';
+    ctx.fillStyle = style === 'c' ? '#fff8e7' : '#3a2a1a';
   }
   ctx.fillText(text, w / 2, 38);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
@@ -102,28 +100,28 @@ function textTex(text, style = 'w') {
   texCache.set(key, o);
   return o;
 }
-function makeSprite(h = 1.7) {
+function makeSprite(h = 1.5) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
   s.center.set(0.5, 0); s.renderOrder = 5; s.userData.h = h; s.visible = false;
   return s;
 }
-function setSprite(s, text, style = 'w') {
+function setSprite(s, text, style = 'w', h) {
   if (!text) { s.visible = false; s.userData.text = ''; return; }
-  if (s.userData.text === style + text) return;
+  const hh = h || s.userData.h;
+  if (s.userData.text === style + text + hh) return;
   const o = textTex(text, style);
   s.material.map = o.tex; s.material.needsUpdate = true;
-  s.scale.set(s.userData.h * o.aspect, s.userData.h, 1);
-  s.userData.text = style + text; s.visible = true;
+  s.scale.set(hh * o.aspect, hh, 1);
+  s.userData.text = style + text + hh; s.visible = true;
 }
-
 // floating emoji / text particles
 const parts = [];
-for (let i = 0; i < 28; i++) { const s = makeSprite(1.5); s.userData.life = 0; kingdom.add(s); parts.push(s); }
-function puff(text, pos, h = 1.4, rise = 2.6, life = 1.2, style = 'n') {
+for (let i = 0; i < 40; i++) { const s = makeSprite(1.4); s.userData.life = 0; kingdom.add(s); parts.push(s); }
+function puff(text, pos, h = 1.3, rise = 2.6, life = 1.2, style = 'n') {
   const s = parts.find((p) => p.userData.life <= 0) || parts[0];
-  s.userData.h = h; s.userData.text = '';
-  setSprite(s, text, style);
-  s.position.set(pos.x + rand(-0.4, 0.4), (pos.y || 0) + 2.2, pos.z + rand(-0.4, 0.4));
+  s.userData.text = '';
+  setSprite(s, text, style, h);
+  s.position.set(pos.x + rand(-0.4, 0.4), (pos.y || 0) + 2.0, pos.z + rand(-0.4, 0.4));
   s.userData.life = s.userData.max = life; s.userData.rise = rise; s.material.opacity = 1;
 }
 function updateParts(dt) {
@@ -133,6 +131,16 @@ function updateParts(dt) {
     s.material.opacity = clamp(s.userData.life / s.userData.max * 2, 0, 1);
     if (s.userData.life <= 0) s.visible = false;
   }
+}
+const glowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+})();
+const glows = [];
+function makeGlow(size, color = 0xffb347) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.scale.setScalar(size); glows.push(s); return s;
 }
 
 // ───────────────────────── models
@@ -158,6 +166,7 @@ async function loadModels(onStep) {
     g.scene.traverse((o) => {
       if (!o.isMesh) return;
       o.material = Array.isArray(o.material) ? o.material.map(lambert) : lambert(o.material);
+      o.castShadow = true;
       if (o.isSkinnedMesh) o.frustumCulled = false;
     });
     g.scene.updateMatrixWorld(true);
@@ -176,226 +185,221 @@ function makeStatic(key, fitW, fitH) {
   wrap.userData.h = size.y * s;
   return wrap;
 }
+const tintCache = new Map();
+function tint(obj, hex) { // the rival kingdom wears a different colour
+  const col = new THREE.Color(hex);
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    const one = (m) => { const k = m.uuid + hex; if (!tintCache.has(k)) { const n = m.clone(); n.color.multiply(col); tintCache.set(k, n); } return tintCache.get(k); };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+  });
+  return obj;
+}
 
-// ───────────────────────── static world: island, shelf, board
+// ───────────────────────── static world: tray, sea, our field, rival island, bridge, board
 const flat = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true });
-const islandTop = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R - 1.2, 1.6, 30), flat(0x8fd16a));
-islandTop.position.y = -0.8;
-const islandUnder = new THREE.Mesh(new THREE.ConeGeometry(ISLAND_R - 1.2, 7, 11), flat(0x9a6b43));
-islandUnder.rotation.x = Math.PI; islandUnder.position.y = -5.1;
-const plaza = new THREE.Mesh(new THREE.CircleGeometry(3.2, 20), flat(0xe9d7a0));
-plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.03;
-const shelf = new THREE.Mesh(new THREE.RingGeometry(SHELF_R - 2.2, SHELF_R + 2.2, 28, 1, Math.PI * 1.5 - 1.15, 2.3), new THREE.MeshLambertMaterial({ color: 0xc89a5e, side: THREE.DoubleSide }));
-shelf.rotation.x = -Math.PI / 2; shelf.position.y = -0.3;
-const table = new THREE.Mesh(new THREE.CylinderGeometry(27, 27, 0.8, 40), flat(0xb98b5a));
-table.position.y = -9.2;
-kingdom.add(islandTop, islandUnder, plaza, shelf, table);
+function slab(w, h, d, color, y) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), flat(color)); m.position.y = y; m.receiveShadow = true; return m; }
+const tray = slab(46, 1.2, 56, 0x9a6b43, -3.2); tray.position.z = -8;
+const sea = slab(44, 0.4, 54, 0x62b8e8, -2.5); sea.position.z = -8; sea.material.transparent = true; sea.material.opacity = 0.92;
+const field = slab(HX * 2, 2.2, HZ * 2, 0x8fd16a, -1.1);
+const fieldDirt = slab(HX * 2 - 0.8, 1.4, HZ * 2 - 0.8, 0xa9794a, -2.2);
+const plaza = new THREE.Mesh(new THREE.CircleGeometry(3.4, 20), flat(0xe9d7a0));
+plaza.rotation.x = -Math.PI / 2; plaza.position.set(0, 0.03, 1.5); plaza.receiveShadow = true;
+kingdom.add(tray, sea, field, fieldDirt, plaza);
+// campfire in the plaza (the kingdom starts as a camp)
+const campfire = new THREE.Group();
+{ const logs = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.3, 6), flat(0x6b4423)); logs.position.y = 0.15;
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.0, 5), new THREE.MeshBasicMaterial({ color: 0xff9a2e })); flame.position.y = 0.8; campfire.userData.flame = flame;
+  const g = makeGlow(5, 0xff9a2e); g.position.y = 1; g.userData.always = 0.35;
+  campfire.add(logs, flame, g); campfire.position.set(0, 0, 1.5); kingdom.add(campfire); }
+// wheat field beside the windmill
+const wheat = new THREE.Mesh(new THREE.CircleGeometry(2.6, 10), flat(0xe2c15a));
+wheat.rotation.x = -Math.PI / 2; wheat.position.set(14, 0.04, 10.5); wheat.receiveShadow = true; wheat.visible = false; kingdom.add(wheat);
+
+const rivalG = new THREE.Group(); rivalG.position.set(0, -9, RIVAL_Z); rivalG.visible = false; kingdom.add(rivalG);
+rivalG.add(slab(RHX * 2, 2.2, RHZ * 2, 0xb5cf6b, -1.1), slab(RHX * 2 - 0.8, 1.4, RHZ * 2 - 0.8, 0x8f6a4f, -2.2));
+const bridge = new THREE.Group(); kingdom.add(bridge);
+for (let i = 0; i < 6; i++) { const p = slab(2.2, 0.25, 0.8, 0xc89a5e, -0.05); p.position.z = -HZ - 0.5 - i * 0.84; p.visible = false; p.castShadow = true; bridge.add(p); }
 
 const boardCanvas = document.createElement('canvas'); boardCanvas.width = 1100; boardCanvas.height = 380;
 const boardTex = new THREE.CanvasTexture(boardCanvas); boardTex.colorSpace = THREE.SRGBColorSpace;
-const board = new THREE.Mesh(new THREE.PlaneGeometry(24, 8.3), new THREE.MeshBasicMaterial({ map: boardTex, transparent: true }));
-board.position.set(0, 8.2, -19); board.rotation.x = -0.22;
-const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 8, 6), flat(0x8a5a2b)); postL.position.set(-10, 1.5, -19.6);
-const postR = postL.clone(); postR.position.x = 10;
+const board = new THREE.Mesh(new THREE.PlaneGeometry(33, 11.4), new THREE.MeshBasicMaterial({ map: boardTex, transparent: true }));
+board.position.set(0, 12.5, -33); board.rotation.x = -0.3;
+const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 12, 6), flat(0x8a5a2b)); postL.position.set(-13, 3, -34.4);
+const postR = postL.clone(); postR.position.x = 13;
 kingdom.add(board, postL, postR);
+const banner = makeSprite(2.8); banner.position.set(0, 8.5, 2); banner.renderOrder = 7; kingdom.add(banner);
+let bannerT = 0;
 
-// ───────────────────────── game state
+// ───────────────────────── definitions
 const BUILD = {
-  cottage: { name: 'いえ', model: 'cottage', w: 4.6, h: 4.6, cost: { wood: 5 }, r: 2.5 },
-  windmill: { name: '風車', model: 'windmill', w: 4.2, h: 7.6, cost: { wood: 8 }, r: 2.3, job: 'farm' },
-  market: { name: 'いちば', model: 'market_stall', w: 3.3, h: 3.0, cost: { wood: 6 }, r: 1.9, job: 'trade' },
-  smithy: { name: 'かじや', model: 'smithy', w: 4.6, h: 3.8, cost: { wood: 10, gold: 4 }, r: 2.5, job: 'smith' },
-  tavern: { name: 'さかば', model: 'tavern', w: 5.6, h: 5.6, cost: { wood: 12, gold: 8 }, r: 2.9, job: 'drink' },
-  tower: { name: 'みはり台', model: 'watchtower', w: 2.4, h: 7.0, cost: { wood: 10, gold: 8 }, r: 1.6, job: 'guard' },
-  well: { name: 'いど', model: 'well', w: 1.7, h: 2.5, cost: { wood: 3 }, r: 1.2, job: 'water' },
-  chapel: { name: 'おどう', model: 'chapel', w: 5.2, h: 5.0, cost: { wood: 14, gold: 12 }, r: 2.6, job: 'pray' },
+  cottage: { name: 'いえ', model: 'cottage', w: 3.7, h: 3.7, cost: { wood: 6 }, r: 2.0, work: 16, lots: [[-12.5, -9.5], [-7, -9.5], [-13, -2.5], [-7.5, -2.5], [-12.5, 7], [9.5, -9.5], [13.5, -2.5]] },
+  windmill: { name: '風車', model: 'windmill', w: 3.4, h: 6.4, cost: { wood: 8 }, r: 1.9, job: 'farm', work: 22, lots: [[10, 7]] },
+  well: { name: 'いど', model: 'well', w: 1.5, h: 2.2, cost: { wood: 4 }, r: 1.0, job: 'water', work: 8, lots: [[4.6, 6.6]] },
+  market: { name: 'いちば', model: 'market_stall', w: 2.9, h: 2.6, cost: { wood: 7 }, r: 1.6, job: 'trade', work: 12, lots: [[-1, 8.8]] },
+  smithy: { name: 'かじや', model: 'smithy', w: 3.9, h: 3.2, cost: { wood: 10, gold: 4 }, r: 2.1, job: 'smith', work: 20, lots: [[8, -3]] },
+  tavern: { name: 'さかば', model: 'tavern', w: 4.7, h: 4.7, cost: { wood: 12, gold: 8 }, r: 2.5, job: 'drink', work: 24, lots: [[-1.2, -9.3]] },
+  tower: { name: 'みはり台', model: 'watchtower', w: 2.1, h: 6.2, cost: { wood: 10, gold: 6 }, r: 1.4, job: 'guard', work: 20, lots: [[4.6, -10.6]] },
+  chapel: { name: 'おどう', model: 'chapel', w: 4.3, h: 4.2, cost: { wood: 14, gold: 10 }, r: 2.3, job: 'pray', work: 26, lots: [[-6.5, 8]] },
 };
+// what the king wants next; the number is the chapter that unlocks it
+const ORDER = [['cottage', 1], ['windmill', 2], ['cottage', 2], ['well', 2], ['market', 3], ['cottage', 3], ['smithy', 4], ['tower', 5], ['tavern', 5], ['cottage', 5], ['chapel', 7], ['cottage', 6], ['cottage', 7]];
 const TASKS = {
   chop: { say: '🪓 木こり中', dur: 6, gain: { wood: 2 }, p: '🪵', done: ['🪵 +2', '🪵 うでが パンパン', '🪵 いい 木だ！'] },
   farm: { say: '🌾 はたけ仕事', dur: 7, gain: { food: 3 }, p: '🌾', done: ['🍞 +3', '🍞 ちょっと こげた', '🍞 やきたて！'] },
-  trade: { say: '💰 あきない中', dur: 6, gain: { gold: 3, food: -1 }, p: '💰', done: ['💰 +3', '💰 ぼろもうけ', '💰 おつり まちがえた'] },
-  smith: { say: '⚒️ トンテンカン', dur: 7, gain: { gold: 2 }, p: '✨', done: ['💰 +2', '⚒️ 指 うった！', '⚒️ めいとう できた'] },
-  guard: { say: '👀 みはり中', dur: 14, gain: {}, p: '', done: ['👀 いじょう なし', '👀 ちょっと ねてた'] },
-  drink: { say: '🍺 いっぱいだけ…', dur: 7, gain: { happy: 4, gold: -1 }, p: '🍺', done: ['😊 ぷはー！', '🍺 もう いっぱい…', '🥴 うぃ〜'] },
-  pray: { say: '🙏 おいのり中', dur: 5, gain: { happy: 3 }, p: '✨', done: ['😌 すっきり', '🙏 パンが ふえますように'] },
+  trade: { say: '💰 あきない中', dur: 7, gain: { gold: 2, food: -2 }, p: '💰', done: ['💰 +2', '💰 ぼろもうけ', '💰 おつり まちがえた'] },
+  smith: { say: '⚒️ トンテンカン', dur: 8, gain: { gold: 1 }, p: '✨', done: ['💰 +1', '⚒️ 指 うった！', '⚒️ めいとう できた'] },
+  guard: { say: '👀 みはり中', dur: 16, gain: {}, p: '', done: ['👀 いじょう なし', '👀 ちょっと ねてた'] },
+  drink: { say: '🍺 いっぱいだけ…', dur: 7, gain: { happy: 3, gold: -2 }, p: '🍺', done: ['😊 ぷはー！', '🍺 もう いっぱい…', '🥴 うぃ〜'] },
+  pray: { say: '🙏 おいのり中', dur: 5, gain: { happy: 2, faith: 1 }, p: '✨', done: ['😌 すっきり', '🙏 パンが ふえますように'] },
   water: { say: '💧 水くみ中', dur: 4, gain: { happy: 1 }, p: '💧', done: ['💧 つめたい！', '💧 こぼした…'] },
+  build: { say: '🔨 けんちく中', dur: 8, gain: {}, p: '🔨', done: ['🔨 ふぅ', '🔨 くぎ たりない', '🔨 まがった…ま、いっか'] },
+  repair: { say: '🔧 しゅうり中', dur: 10, gain: {}, p: '🔧', done: ['🔧 なおった！', '🔧 たぶん だいじょうぶ'] },
+  douse: { say: '💦 バケツリレー', dur: 4.5, gain: {}, p: '💦', done: ['💦 もう いっぱい！', '💦 あちち'] },
+  trip: { say: '🧳 おとなりへ', dur: 16, gain: { happy: 2, gold: 1 }, p: '', done: ['🎁 おみやげ', '😊 いい 国だった', '🧳 むこうの パン うまい'] },
   wander: { say: '🚶 おさんぽ', dur: 2, gain: {}, p: '', done: ['🎵 ふんふ〜ん', '🌼 いい 天気'] },
-  slack: { say: '😴 さぼり中…', dur: 26, gain: {}, p: '💤', done: ['🥱 よく ねた', '😪 あと 5 分…'] },
+  slack: { say: '😴 さぼり中…', dur: 22, gain: {}, p: '💤', done: ['🥱 よく ねた', '😪 あと 5 分…'] },
+  dance: { say: '💃 おどり中', dur: 9, gain: { happy: 2 }, p: '🎵', done: ['😊 たのしい！', '🥳 もう いっきょく'] },
 };
-const NAMES = ['トム', 'ハナ', 'ゴン', 'ミミ', 'タロ', 'ベン', 'ルル', 'ポポ', 'ノエ', 'クマ'];
+const NAMES = ['トム', 'ハナ', 'ゴン', 'ミミ', 'タロ', 'ベン', 'ルル', 'ポポ', 'ノエ', 'クマ', 'サラ', 'ジロ'];
 const CHARS = ['char_townswoman', 'char_boy', 'char_smith', 'char_merchant', 'char_herbalist', 'char_guard'];
+const freshStats = () => ({ miracles: 0, fox: 0, stolen: 0, woke: 0, quakes: 0, fixed: 0, fires: 0, rescued: 0 });
 const state = {
-  wood: 12, food: 10, gold: 5, happy: 70, elapsed: 0, len: 900, quakeMode: 'auto', started: false, finished: false, questIdx: 0,
-  stats: { fox: 0, stolen: 0, woke: 0, quests: 0, quakes: 0, fixed: 0 },
-  news: ['王国、ひっそりと はじまる'], quakeT: 0, quakeCool: 10, time: 0,
+  wood: 14, food: 12, gold: 6, happy: 70, faith: 0, elapsed: 0, len: 900, quakeMode: 'auto', started: false, finished: false,
+  day: 1, chapter: 0, chapterTitle: '', storyIdx: 0, orderIdx: 0, pace: 1, speed: 1,
+  stats: freshStats(), log: [], quakeT: 0, quakeCool: 10, time: 0, rival: 0, bridge: false, friends: false, drought: 0, festival: 0,
 };
-const ents = [], buildings = [], villagers = [], trees = [], animals = [];
-let king = null, fox = null, boardDirty = true;
-const count = (type) => buildings.filter((b) => b.type === type).length;
-const findB = (job) => { const l = buildings.filter((b) => BUILD[b.type].job === job); return l.length ? pick(l) : null; };
-function news(text) { state.news.unshift(text); state.news.length = Math.min(state.news.length, 4); boardDirty = true; }
+const ents = [], buildings = [], villagers = [], trees = [], animals = [], intruders = [], rivalStuff = [];
+const prayers = new Map(); // key → { text, who }
+let king = null, rivalKing = null, cloud = null, site = null, boardDirty = true;
+const count = (type) => buildings.filter((b) => b.type === type && b.done).length;
+const findB = (job) => { const l = buildings.filter((b) => b.done && !b.fire && BUILD[b.type].job === job); return l.length ? pick(l) : null; };
+function log(text) { state.log.unshift(text); state.log.length = Math.min(state.log.length, 5); boardDirty = true; }
 function gain(g) {
   for (const k in g) state[k] = Math.max(0, state[k] + g[k]);
-  state.happy = clamp(state.happy, 0, 100); boardDirty = true;
+  state.happy = clamp(state.happy, 0, 100); state.faith = Math.min(state.faith, 999); boardDirty = true;
 }
 const canAfford = (cost) => Object.keys(cost).every((k) => state[k] >= cost[k]);
-const costText = (cost) => Object.keys(cost).map((k) => ({ wood: '🪵', gold: '💰' }[k]) + cost[k]).join(' ');
-function validSpot(x, z, r, self) {
-  if (Math.hypot(x, z) > BUILD_R - r * 0.5) return false;
-  if (Math.hypot(x, z) < 2.2 + r * 0.5) return false; // keep the plaza free
-  return buildings.every((b) => b === self || Math.hypot(b.pos.x - x, b.pos.z - z) > (b.r + r) * 0.82);
-}
-function freeRimSpot() {
-  for (let i = 0; i < 40; i++) {
-    const a = rand(0, Math.PI * 2), r = rand(8.5, 14.6), x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (buildings.every((b) => Math.hypot(b.pos.x - x, b.pos.z - z) > b.r + 1.4) && trees.every((t) => Math.hypot(t.pos.x - x, t.pos.z - z) > 2)) return new V3(x, 0, z);
-  }
-  return new V3(0, 0, 14);
+const inField = (x, z, m = 0) => Math.abs(x) <= HX - m && Math.abs(z) <= HZ - m;
+function spotFree(x, z, r) { return buildings.every((b) => Math.hypot(b.pos.x - x, b.pos.z - z) > b.r + r) && Math.hypot(x, z - 1.5) > 3.6 + r; }
+function freeSpot(r = 1.2) {
+  for (let i = 0; i < 40; i++) { const x = rand(-HX + 1.5, HX - 1.5), z = rand(-HZ + 1.5, HZ - 1.5); if (spotFree(x, z, r)) return new V3(x, 0, z); }
+  return new V3(rand(-3, 3), 0, rand(11, 13));
 }
 
-// ───────────────────────── quests (the king's wishes)
-const QUESTS = [
-  { t: 'いえを 建てて おくれ', ok: () => count('cottage') >= 1 },
-  { t: '風車で パンを 作るのじゃ', ok: () => count('windmill') >= 1 },
-  { t: 'さぼりを つまんで 起こせ', ok: () => state.stats.woke >= 1 },
-  { t: 'いちばが ほしいのう', ok: () => count('market') >= 1 },
-  { t: 'パンを 20 ためよ', ok: () => state.food >= 20 },
-  { t: 'かじやを 建てよ', ok: () => count('smithy') >= 1 },
-  { t: 'わしも 飲みたい。さかばを！', ok: () => count('tavern') >= 1 },
-  { t: 'キツネが こわい。みはり台を', ok: () => count('tower') >= 1 },
-  { t: 'いどを ほって おくれ', ok: () => count('well') >= 1 },
-  { t: 'おどうで いのりたい', ok: () => count('chapel') >= 1 },
-  { t: '住民を 8 人に ふやせ', ok: () => villagers.length >= 8 },
-  { t: 'ゴールドを 40 ためよ', ok: () => state.gold >= 40 },
-];
-let quest = null;
-function setQuest() {
-  if (state.questIdx < QUESTS.length) quest = QUESTS[state.questIdx];
-  else { const n = state.gold + 25; quest = { t: `ゴールドを ${n} ためよ`, ok: () => state.gold >= n }; }
-  if (quest.ok() && state.questIdx < QUESTS.length) { state.questIdx++; return setQuest(); }
-  boardDirty = true;
+// ───────────────────────── prayers: villagers ask, you may answer (or not)
+function pray(key, text, who) {
+  if (prayers.has(key)) return;
+  const v = who || pick(villagers.filter((x) => x.st !== 'held' && x.st !== 'hang' && !x.prayKey));
+  prayers.set(key, { text, who: v });
+  if (v) { v.prayKey = key; v.say(`🙏 ${text}`, 'p', true); }
+  log(`🙏 いのり：${text}`); sfx.ui(); boardDirty = true;
 }
-function checkQuest() {
-  if (!quest || !quest.ok()) return;
-  state.questIdx++; state.stats.quests++;
-  gain({ gold: 5, happy: 6 });
-  news('👑 王さま ごまんえつ！ ごほうび 💰5');
-  if (king) { king.flash('👑 でかした！ 💰5', 2.5); puff('🎉', king.pos, 2, 3, 1.5); }
-  sfx.fanfare();
-  setQuest();
+function answer(key, byGod, thanks) {
+  const p = prayers.get(key);
+  if (!p) return;
+  prayers.delete(key); boardDirty = true;
+  if (p.who && p.who.prayKey === key) { p.who.prayKey = null; p.who.say(TASKS[p.who.task] ? TASKS[p.who.task].say : ''); }
+  if (byGod) {
+    state.stats.miracles++; gain({ faith: 8, happy: 3 }); sfx.coin();
+    const v = p.who && villagers.includes(p.who) ? p.who : pick(villagers);
+    if (v && v.st !== 'held') { v.flash(thanks || pick(['✨ 神さま ありがとう！', '✨ きせきだ〜！', '🙌 神さまは 見ていた！']), 3, 'g'); puff('✨', v.pos, 1.6, 3); }
+    log('✨ 神さまの おかげ！ 信仰 +8');
+  } else log('😮‍💨 村人たちが じぶんで なんとか した');
 }
 
 // ───────────────────────── entities
 class Ent {
   constructor() { this.pos = new V3(); this.grabR = 1; this.grabY = 1; ents.push(this); }
   canGrab() { return true; }
-  remove() { const i = ents.indexOf(this); if (i >= 0) ents.splice(i, 1); if (this.g) kingdom.remove(this.g); }
+  remove() { const i = ents.indexOf(this); if (i >= 0) ents.splice(i, 1); if (this.g && this.g.parent) this.g.parent.remove(this.g); }
 }
 
+let bid = 0;
 class Building extends Ent {
-  constructor(type, x, z, fresh) {
+  constructor(type, x, z, done = true) {
     super();
     const def = BUILD[type];
-    this.type = type; this.def = def; this.r = def.r; this.grabR = def.r; this.grabY = Math.min(2, def.h * 0.4);
-    const key = type === 'cottage' && Math.random() < 0.5 ? 'thatched_cottage' : def.model;
-    this.g = makeStatic(key, def.w, def.h);
-    this.pos = this.g.position; this.pos.set(x, 0, z);
-    this.g.rotation.y = rand(-0.3, 0.3);
-    this.damaged = 0; this.popT = fresh ? 0.45 : 0; this.age = 0;
-    this.tag = makeSprite(1.5); this.tag.position.y = def.h + 0.3; this.g.add(this.tag);
-    if (type === 'windmill') {
-      const f = new THREE.Mesh(new THREE.CircleGeometry(3.1, 9), flat(0xd9b76a)); f.rotation.x = -Math.PI / 2; f.position.y = 0.04; this.g.add(f);
-    }
-    kingdom.add(this.g); buildings.push(this);
+    this.id = ++bid; this.type = type; this.def = def; this.r = def.r; this.grabR = def.r; this.grabY = Math.min(2, def.h * 0.4);
+    this.g = makeStatic(type === 'cottage' && this.id % 2 ? 'thatched_cottage' : def.model, def.w, def.h);
+    this.pos = this.g.position; this.pos.set(x, 0, z); this.g.rotation.y = rand(-0.2, 0.2);
+    this.done = done; this.progress = done ? 1 : 0; this.damaged = 0; this.damagedAt = 0; this.fire = 0; this.fireT = 0; this.popT = 0;
+    this.tag = makeSprite(1.3); this.tag.position.y = def.h + 0.2; this.g.add(this.tag);
+    this.glow = makeGlow(def.w * 1.5); this.glow.position.set(0, def.h * 0.35, def.r * 0.6); this.g.add(this.glow);
+    this.flames = [0, 1].map((i) => { const f = makeSprite(1.9); f.position.set(i ? 0.8 : -0.6, def.h * (i ? 0.5 : 0.75), 0.4); f.userData.y0 = f.position.y; this.g.add(f); return f; });
+    kingdom.add(this.g); buildings.push(this); this.show();
   }
-  spot() { return new V3(this.pos.x + rand(-1.2, 1.2), 0, this.pos.z + this.r * 0.75 + rand(0.4, 1.0)); }
-  onGrab() {
-    if (this.damaged > 0) {
-      this.damaged--; sfx.fix(); puff('🔨', this.pos, 1.6); this.popT = 0.25;
-      if (this.damaged === 0) { this.g.rotation.z = 0; setSprite(this.tag, ''); state.stats.fixed++; gain({ happy: 2 }); puff('✨ なおった！', this.pos, 1.5, 2, 1.4, 'g'); }
-      return false;
-    }
-    this.from = this.pos.clone(); sfx.grab();
+  show() {
+    this.g.scale.set(1, this.done ? 1 : 0.1 + 0.9 * this.progress, 1);
+    if (!this.done) setSprite(this.tag, `🚧 ${this.def.name} ${Math.round(this.progress * 100)}%`, 'l');
+    else if (this.fire) setSprite(this.tag, '🔥 かじだ！', 'a');
+    else if (this.damaged) setSprite(this.tag, '🔨 かたむいた', 'a');
+    else setSprite(this.tag, '');
   }
-  onDrag(p, lp) { this.pos.set(lp.x, 0.8, lp.z); p.ringOk = validSpot(lp.x, lp.z, this.r, this); }
-  onDrop(p, lp) {
-    if (validSpot(lp.x, lp.z, this.r, this)) { this.pos.set(lp.x, 0, lp.z); sfx.place(); this.popT = 0.3; moveTreesAway(this); }
-    else { this.pos.copy(this.from); sfx.bad(); }
+  spot() { return new V3(clamp(this.pos.x + rand(-1.1, 1.1), -HX + 1, HX - 1), 0, clamp(this.pos.z + this.r * 0.8 + rand(0.5, 1.1), -HZ + 1, HZ - 1)); }
+  canGrab() { return this.done && this.damaged > 0 && !this.fire; }
+  onGrab() { // the god's finger straightens a tilted building: two pinches
+    this.damaged--; sfx.fix(); puff('🔨', this.pos, 1.5); this.popT = 0.25;
+    if (this.damaged === 0) this.fixed(true);
+    return false;
   }
-  damage() { this.damaged = 2; this.g.rotation.z = pick([-0.2, 0.2]); setSprite(this.tag, '🔨 なおして！', 'a'); }
+  fixed(byGod) { this.damaged = 0; this.g.rotation.z = 0; this.show(); state.stats.fixed++; puff('✨ なおった！', this.pos, 1.4, 2, 1.4, 'g'); answer('fix' + this.id, byGod); }
+  damage() { if (!this.done || this.damaged) return; this.damaged = 2; this.damagedAt = state.time; this.g.rotation.z = pick([-0.2, 0.2]); this.show(); pray('fix' + this.id, `かたむいた ${this.def.name}を なおして`); }
+  ignite() {
+    if (!this.done || this.fire) return;
+    this.fire = 3; this.fireT = 0; this.show(); state.stats.fires++; sfx.bad();
+    for (const f of this.flames) setSprite(f, '🔥', 'n');
+    pray('fire' + this.id, `${this.def.name}の 火を けして！ ☁️`);
+    for (const v of villagers) if (Math.random() < 0.5) v.panic(2.5, '🔥 かじだ〜！');
+  }
+  extinguish(byGod) { this.fire = 0; for (const f of this.flames) setSprite(f, ''); this.show(); puff('💨', this.pos, 2, 2.5, 1.5); answer('fire' + this.id, byGod); log(`💨 ${this.def.name}の 火が きえた`); }
+  finish() {
+    this.done = true; this.progress = 1; this.popT = 0.45; this.show(); sfx.place(); puff('🎉', this.pos, 1.8, 3);
+    log(`🏠 ${this.def.name}が かんせい！`);
+    if (this.type === 'windmill') wheat.visible = true;
+    if (this.type === 'cottage') { for (let i = 0; i < 2 && villagers.length < 12; i++) { const v = addVillager(new V3(rand(-4, 4), 0, HZ - 0.8)); v.flash('⛵ ひっこして きました', 3); } campfire.visible = count('cottage') < 2; }
+    if (king && king.st !== 'held') king.flash(pick([`👑 よい ${this.def.name}じゃ！`, '👑 うむ、でかした！', '👑 国が そだって おる']), 3, 'k');
+    if (site === this) site = null;
+  }
   update(dt) {
-    this.age += dt;
-    if (this.popT > 0) { this.popT -= dt; const k = 1 + Math.sin(clamp(this.popT, 0, 1) * 14) * 0.12; this.g.scale.set(1 / k, k, 1 / k); if (this.popT <= 0) this.g.scale.setScalar(1); }
-  }
-}
-function moveTreesAway(b) {
-  for (const t of trees) if (Math.hypot(t.pos.x - b.pos.x, t.pos.z - b.pos.z) < b.r + 1.2) t.pos.copy(freeRimSpot());
-}
-function addBuilding(type, x, z, fresh = true) {
-  const b = new Building(type, x, z, fresh);
-  if (fresh) {
-    moveTreesAway(b);
-    puff('🎉', b.pos, 1.8, 3);
-    news(`🏗️ ${b.def.name}が できた！`);
-    if (type === 'cottage') for (let i = 0; i < 2 && villagers.length < 10; i++) { const v = addVillager(b.spot()); v.flash('👋 ひっこして きました', 2.5); }
-  }
-  boardDirty = true;
-  return b;
-}
-
-class PaletteItem extends Ent {
-  constructor(type, pos) {
-    super();
-    const def = BUILD[type];
-    this.type = type; this.def = def; this.grabR = 1.5; this.grabY = 1.2;
-    this.g = makeStatic(def.model, def.w * 0.42, def.h * 0.42);
-    this.g.position.copy(pos); this.pos.copy(pos);
-    this.g.rotation.y = Math.atan2(pos.x, pos.z) * 0.6;
-    this.label = makeSprite(1.15); this.label.position.y = def.h * 0.42 + 0.15; this.g.add(this.label);
-    kingdom.add(this.g);
-  }
-  update() {
-    const ok = canAfford(this.def.cost);
-    setSprite(this.label, `${this.def.name} ${costText(this.def.cost)}`, ok ? 'l' : 'a');
-  }
-  onGrab() { this.ghost = makeStatic(this.def.model, this.def.w, this.def.h); kingdom.add(this.ghost); sfx.grab(); }
-  onDrag(p, lp) {
-    const ok = validSpot(lp.x, lp.z, this.def.r, null) && canAfford(this.def.cost);
-    this.ghost.position.set(lp.x, p.mode === 'ray' ? 0.6 : Math.max(0.2, lp.y - 1.2), lp.z);
-    this.ghost.scale.setScalar(ok ? 1 : 0.75); p.ringOk = ok;
-  }
-  onDrop(p, lp) {
-    kingdom.remove(this.ghost); this.ghost = null;
-    const at = new V3(clamp(lp.x, -15, 15), 0, clamp(lp.z, -15, 15));
-    if (!canAfford(this.def.cost)) { puff(`${costText(this.def.cost)} たりない！`, at, 1.5, 1.6, 1.6, 'a'); sfx.bad(); return; }
-    if (!validSpot(lp.x, lp.z, this.def.r, null)) { if (Math.hypot(lp.x, lp.z) < ISLAND_R) puff('❌ ここは せまい', at, 1.5, 1.6, 1.4, 'a'); sfx.bad(); return; }
-    const c = {}; for (const k in this.def.cost) c[k] = -this.def.cost[k];
-    gain(c); sfx.place(); addBuilding(this.type, lp.x, lp.z, true);
+    if (this.popT > 0) { this.popT -= dt; const k = 1 + Math.sin(clamp(this.popT, 0, 1) * 14) * 0.12; this.g.scale.set(1 / k, k, 1 / k); if (this.popT <= 0) this.show(); }
+    if (this.fire) {
+      this.fireT += dt;
+      this.flames.forEach((f, i) => { f.position.y = f.userData.y0 + Math.sin(state.time * 9 + i * 2) * 0.18; });
+      if (this.fireT > 55 / state.pace) { this.extinguish(false); this.damage(); log(`🔥 ${this.def.name}が こげて かたむいた`); }
+    }
   }
 }
 
 class Actor extends Ent {
-  constructor(key, scale) {
+  constructor(key, scale, parent = kingdom, tintHex = 0) {
     super();
     this.g = new THREE.Group(); this.pos = this.g.position;
-    this.model = skClone(lib[key].scene); this.model.scale.multiplyScalar(scale); this.g.add(this.model);
+    this.model = skClone(lib[key].scene); if (tintHex) tint(this.model, tintHex);
+    this.model.scale.multiplyScalar(scale); this.g.add(this.model);
     this.h = lib[key].box.getSize(new V3()).y * scale;
     this.mixer = new THREE.AnimationMixer(this.model); this.acts = {};
     for (const c of lib[key].animations) this.acts[c.name] = this.mixer.clipAction(c);
     this.cur = null; this.anim('Idle');
-    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.55 * scale, 10), new THREE.MeshBasicMaterial({ color: 0x1c2b12, transparent: true, opacity: 0.28, depthWrite: false }));
-    blob.rotation.x = -Math.PI / 2; blob.position.y = 0.05; this.g.add(blob); this.blob = blob;
-    this.bubble = makeSprite(1.7); this.bubble.position.y = this.h + 0.25; this.g.add(this.bubble);
-    this.flashT = 0; this.base = ''; this.baseStyle = 'w'; this.grabR = 1.1; this.grabY = this.h * 0.5;
-    this.mixer.timeScale = rand(0.9, 1.15);
-    kingdom.add(this.g);
+    this.bubble = makeSprite(1.45); this.bubble.position.y = this.h + 0.2; this.g.add(this.bubble);
+    this.flashT = 0; this.base = ''; this.baseStyle = 'w'; this.baseKeep = false; this.fullT = 0; this.peek = 0;
+    this.grabR = 1.0; this.grabY = this.h * 0.5; this.mixer.timeScale = rand(0.9, 1.15);
+    parent.add(this.g);
   }
   anim(name) {
     const a = this.acts[name]; if (!a || this.cur === a) return;
     a.reset().fadeIn(0.2).play(); if (this.cur) this.cur.fadeOut(0.2); this.cur = a;
   }
-  say(text, style = 'w') { this.base = text; this.baseStyle = style; if (this.flashT <= 0) setSprite(this.bubble, text, style); }
-  flash(text, t = 1.8, style = 'w') { this.flashT = t; setSprite(this.bubble, text, style); }
+  // The steady bubble: full text for a few seconds, then only its emoji (so a busy town stays readable).
+  say(text, style = 'w', keep = false) { this.base = text; this.baseStyle = style; this.baseKeep = keep; this.fullT = 3.2; this.drawBase(); }
+  drawBase() {
+    if (this.flashT > 0) return;
+    const full = this.baseKeep || this.fullT > 0 || this.peek > 0;
+    if (!this.base) setSprite(this.bubble, '');
+    else if (full) setSprite(this.bubble, this.base, this.baseStyle, 1.45);
+    else setSprite(this.bubble, this.base.split(' ')[0], this.baseStyle, 1.15);
+  }
+  flash(text, t = 2, style = 'w') { this.flashT = t; setSprite(this.bubble, text, style, 1.5); }
   moveTo(target, speed, dt) {
     const dx = target.x - this.pos.x, dz = target.z - this.pos.z, d = Math.hypot(dx, dz);
     if (d < 0.25) return true;
@@ -405,107 +409,142 @@ class Actor extends Ent {
     this.g.rotation.y += da * Math.min(1, dt * 10);
     return false;
   }
-  lift(p, lp) { this.pos.set(lp.x, p.mode === 'ray' ? 1.8 : Math.max(0.3, lp.y - this.h * 0.6), lp.z); this.blob.visible = false; }
-  land() {
-    this.pos.y = 0; this.blob.visible = true;
-    const r = Math.hypot(this.pos.x, this.pos.z);
-    if (r > ISLAND_R - 1.2) { this.pos.x *= (ISLAND_R - 1.5) / r; this.pos.z *= (ISLAND_R - 1.5) / r; return true; }
-    return false;
-  }
+  lift(p, lp) { this.pos.set(lp.x, p.mode === 'ray' ? 1.8 : Math.max(0.3, lp.y - this.h * 0.6), lp.z); }
+  land() { this.pos.y = 0; const out = !inField(this.pos.x, this.pos.z, 0.6); this.pos.x = clamp(this.pos.x, -HX + 1, HX - 1); this.pos.z = clamp(this.pos.z, -HZ + 1, HZ - 1); return out; }
   tick(dt) {
     this.mixer.update(dt);
-    if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) { this.bubble.userData.text = ''; setSprite(this.bubble, this.base, this.baseStyle); } }
+    const was = this.fullT > 0 || this.peek > 0;
+    if (this.fullT > 0) this.fullT -= dt;
+    if (this.peek > 0) this.peek -= dt;
+    if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.drawBase(); }
+    else if (was !== (this.fullT > 0 || this.peek > 0)) this.drawBase();
   }
 }
 
 class Villager extends Actor {
   constructor(i) {
-    super(CHARS[i % CHARS.length], 1.9);
-    this.name = NAMES[i % NAMES.length]; this.st = 'done'; this.t = rand(0.2, 1.5); this.task = 'wander'; this.target = new V3(); this.assigned = 0; this.pT = 0; this.site = null;
+    super(CHARS[i % CHARS.length], 1.6);
+    this.name = NAMES[i % NAMES.length]; this.st = 'done'; this.t = rand(0.2, 1.5); this.task = 'wander'; this.target = new V3(); this.assigned = 0; this.pT = 0; this.site = null; this.prayKey = null;
     villagers.push(this);
   }
   choose() {
+    const busy = (k) => villagers.filter((v) => v !== this && v.task === k && v.st !== 'done').length;
+    const burning = buildings.find((b) => b.fire);
+    if (burning && busy('douse') < 3) return 'douse';
+    if (state.festival > 0) return 'dance';
     if (this.assigned > 0 && this.task !== 'slack' && (this.task === 'chop' || findB(this.task))) { this.assigned--; return this.task; }
     const w = [], add = (k, v) => { if (v > 0) w.push([k, v]); };
-    const slackP = clamp(0.5 + (65 - state.happy) / 40, 0.25, 2.2) * (quest && quest.t.includes('さぼり') && !villagers.some((v) => v.task === 'slack') ? 6 : 1);
-    add('chop', state.wood < 10 ? 5 : state.wood > 40 ? 0.6 : 2.4);
-    if (findB('farm')) add('farm', state.food < 8 ? 5 : state.food > 40 ? 0.5 : 2.6);
+    const next = ORDER[state.orderIdx], needWood = next ? (BUILD[next[0]].cost.wood || 0) : 0;
+    if (site && busy('build') < 3) add('build', 7);
+    if (buildings.some((b) => b.damaged && !b.fire && state.time - b.damagedAt > 14) && busy('repair') < 1) add('repair', 6);
+    add('chop', state.wood < Math.max(10, needWood) ? 5 : state.wood > 40 ? 0.5 : 2);
+    if (findB('farm') && !state.drought) add('farm', state.food < 8 ? 5 : state.food > 40 ? 0.5 : 2.6);
     if (findB('trade') && state.food > 3) add('trade', 2);
     if (findB('smith')) add('smith', 1.8);
-    if (findB('guard') && !villagers.some((v) => v.task === 'guard')) add('guard', 1.5);
-    if (findB('drink') && state.gold > 0) add('drink', state.happy < 50 ? 2.5 : 1.1);
+    if (findB('guard') && !busy('guard')) add('guard', 1.6);
+    if (findB('drink') && state.gold > 0) add('drink', state.happy < 50 ? 2.5 : 1.0);
     if (findB('pray')) add('pray', 0.8);
-    if (findB('water')) add('water', 0.8);
-    add('wander', 0.7); add('slack', slackP);
+    if (findB('water')) add('water', 0.7);
+    if (state.bridge && busy('trip') < 2) add('trip', 0.9);
+    add('wander', 0.6);
+    add('slack', clamp(0.45 + (65 - state.happy) / 45 - state.faith / 160, 0.12, 1.8));
     let r = Math.random() * w.reduce((s, x) => s + x[1], 0);
     for (const [k, v] of w) { r -= v; if (r <= 0) return k; }
     return 'wander';
   }
   begin(task) {
     this.task = task; this.st = 'go'; this.site = null;
-    if (task === 'chop') { const t = pick(trees); this.site = t; this.target.set(t.pos.x + 1.1, 0, t.pos.z + 0.7); }
-    else if (task === 'wander' || task === 'slack') { const a = rand(0, 6.28), r = rand(2, 12); this.target.set(Math.sin(a) * r, 0, Math.cos(a) * r); }
+    if (task === 'chop') { const t = pick(trees); this.site = t; this.target.set(clamp(t.pos.x + (t.pos.x > 0 ? -1.1 : 1.1), -HX + 1, HX - 1), 0, t.pos.z + 0.5); }
+    else if (task === 'wander' || task === 'slack') this.target.copy(freeSpot(0.8));
+    else if (task === 'dance') this.target.set(rand(-3, 3), 0, 1.5 + rand(-3, 3));
+    else if (task === 'trip') this.target.set(rand(-0.6, 0.6), 0, -HZ + 0.7);
+    else if (task === 'build') { if (!site) return this.begin('wander'); this.site = site; this.target.copy(site.spot()); }
+    else if (task === 'repair') { const b = buildings.find((x) => x.damaged && !x.fire); if (!b) return this.begin('wander'); this.site = b; this.target.copy(b.spot()); }
+    else if (task === 'douse') { const b = buildings.find((x) => x.fire); if (!b) return this.begin('wander'); this.site = b; this.target.copy(b.spot()); }
     else { const b = findB(task); if (!b) return this.begin('wander'); this.site = b; this.target.copy(b.spot()); }
-    this.say(TASKS[task].say); this.anim('Walk');
+    if (!this.prayKey) this.say(TASKS[task].say);
+    this.anim(task === 'douse' ? 'Run' : 'Walk');
   }
-  wake() {
-    this.st = 'dizzy'; this.t = 1.6; this.model.rotation.x = 0; this.model.position.y = 0; this.anim('Idle');
-    state.stats.woke++; this.flash('😳 はっ！ねてません！', 1.8, 'a'); gain({ happy: 1 });
-    if (Math.random() < 0.5) news(`😴 ${this.name}、いねむりを 神さまに 見つかる`);
+  upright() { this.model.rotation.x = 0; this.model.position.y = 0; }
+  wake(byGod) {
+    this.upright(); this.st = 'dizzy'; this.t = 1.4; this.anim('Idle'); sfx.wake();
+    if (byGod) { state.stats.woke++; this.flash('😳 はっ！ねてません！', 1.8, 'a'); gain({ faith: 1 }); if (Math.random() < 0.5) log(`😴 ${this.name}、いねむりを 神さまに 見つかる`); }
+  }
+  hang() { // slipped off the edge: dangles until someone (or you) pulls them up
+    this.upright(); this.st = 'hang'; this.t = 34 / state.pace; this.anim('Run');
+    const side = pick([-1, 1]); this.pos.set(side * (HX + 0.45), -1.5, rand(-8, 9)); this.g.rotation.y = -side * Math.PI / 2;
+    this.flash('🆘 おちる〜！', 99, 'a'); sfx.yelp();
+    pray('hang', `${this.name}が がけから おちそう！`, pick(villagers.filter((v) => v !== this && v.st !== 'held' && !v.prayKey)));
   }
   onGrab() {
-    sfx.yelp();
-    if (this.st === 'work' && this.task === 'slack') { this.wasSlack = true; }
-    this.model.rotation.x = 0; this.model.position.y = 0;
-    this.st = 'held'; this.anim('Run');
-    this.flash(pick(['🙀 うわぁ〜！', '😱 神さま やめて〜', '🫨 たかい たかい！', '😵 おろして〜']), 99, 'a');
+    sfx.grab(); sfx.yelp();
+    this.wasSlack = this.st === 'work' && this.task === 'slack'; this.wasHang = this.st === 'hang';
+    this.upright(); this.st = 'held'; this.anim('Run');
+    this.flash(this.wasHang ? '😭 神さま〜！' : pick(['🙀 うわぁ〜！', '😲 そらを とんでる！', '🫨 たかい たかい！', '😵 おろして〜']), 99, 'a');
   }
   onDrag(p, lp) { this.lift(p, lp); }
   onDrop() {
-    const out = this.land(); this.flashT = 0.01;
-    if (this.wasSlack) { this.wasSlack = false; return this.wake(); }
+    const out = this.land(); this.flashT = 0.01; sfx.drop();
+    if (this.wasHang) { this.wasHang = false; state.stats.rescued++; this.st = 'dizzy'; this.t = 2; this.anim('Idle'); answer('hang', true, '🙌 神さまが たすけて くれた！'); this.flash('😭 たすかった… ありがとう', 2.5, 'g'); return; }
+    if (this.wasSlack) { this.wasSlack = false; return this.wake(true); }
     if (out) { this.st = 'dizzy'; this.t = 1.8; this.anim('Idle'); this.flash('😨 おちる かと 思った', 1.8, 'a'); return; }
-    const b = buildings.find((x) => Math.hypot(x.pos.x - this.pos.x, x.pos.z - this.pos.z) < x.r + 1.6 && x.def.job);
+    const b = buildings.find((x) => x.done && Math.hypot(x.pos.x - this.pos.x, x.pos.z - this.pos.z) < x.r + 1.6 && x.def.job);
     const tr = trees.find((x) => Math.hypot(x.pos.x - this.pos.x, x.pos.z - this.pos.z) < 2.2);
     if (b || tr) {
       this.assigned = 3; this.begin(b ? b.def.job : 'chop');
-      if (b) { this.site = b; this.target.copy(b.spot()); } else { this.site = tr; this.target.set(tr.pos.x + 1.1, 0, tr.pos.z + 0.7); }
-      this.flash(pick(['🫡 はい よろこんで！', '😅 やります やります', '💦 いま やろうと…']), 1.6);
+      if (b) { this.site = b; this.target.copy(b.spot()); }
+      this.flash(pick(['🫡 おつげだ！ やります', '😅 神さまが そう いうなら', '💦 いま やろうと…']), 1.8);
       return;
     }
     this.st = 'dizzy'; this.t = 1.8; this.anim('Idle'); this.flash('😵 目が まわる〜', 1.8);
   }
-  panic(t) { if (this.st === 'held') return; this.model.rotation.x = 0; this.model.position.y = 0; this.st = 'panic'; this.t = t; this.anim('Run'); this.target.set(rand(-9, 9), 0, rand(-9, 9)); this.say(pick(['😱 ゆれてる〜！', '🫨 じしんだ〜！', '😱 パンを まもれ〜！']), 'a'); }
+  panic(t, text) { if (this.st === 'held' || this.st === 'hang') return; this.upright(); this.st = 'panic'; this.t = t; this.anim('Run'); this.target.copy(freeSpot(0.8)); this.flash(text || pick(['😱 ゆれてる〜！', '🫨 じしんだ〜！', '😱 パンを まもれ〜！']), t, 'a'); }
   update(dt) {
     this.tick(dt);
-    const task = TASKS[this.task];
+    const task = TASKS[this.task], pace = state.pace * (1 + state.faith / 250);
     if (this.st === 'held') return;
+    if (this.st === 'hang') {
+      this.pos.y = -1.5 + Math.sin(state.time * 6) * 0.12; this.t -= dt;
+      if (this.t <= 0) { this.pos.set(clamp(this.pos.x, -HX + 1.2, HX - 1.2), 0, this.pos.z); this.st = 'dizzy'; this.t = 1.5; this.flash('😮‍💨 ひっぱり あげて もらった', 2.5); answer('hang', false); }
+      return;
+    }
     if (this.st === 'dizzy') { this.g.rotation.y += dt * 9; this.t -= dt; if (this.t <= 0) this.begin(this.choose()); return; }
     if (this.st === 'panic') {
-      if (this.moveTo(this.target, 6, dt)) this.target.set(rand(-9, 9), 0, rand(-9, 9));
-      this.t -= dt; if (this.t <= 0) { this.say(''); this.begin(this.choose()); }
+      if (this.moveTo(this.target, 6, dt)) this.target.copy(freeSpot(0.8));
+      this.t -= dt; if (this.t <= 0) this.begin(this.choose());
       return;
     }
     if (this.st === 'go') {
-      if (this.moveTo(this.target, 2.6, dt)) {
-        this.st = 'work'; this.t = task.dur * rand(0.85, 1.15); this.anim('Idle'); this.pT = 0.6;
-        if (this.site) this.g.rotation.y = Math.atan2(this.site.pos.x - this.pos.x, this.site.pos.z - this.pos.z);
-        if (this.task === 'slack') { this.model.rotation.x = -Math.PI / 2; this.model.position.y = 0.35; }
+      if (this.moveTo(this.target, (this.task === 'douse' ? 5.5 : 2.6) * Math.min(pace, 1.6), dt)) {
+        this.st = 'work'; this.t = task.dur * rand(0.85, 1.15) / pace; this.dur = this.t; this.anim(this.task === 'trip' ? 'Walk' : 'Idle'); this.pT = 0.6;
+        if (this.site && this.site.pos) this.g.rotation.y = Math.atan2(this.site.pos.x - this.pos.x, this.site.pos.z - this.pos.z);
+        if (this.task === 'slack') { this.model.rotation.x = -Math.PI / 2; this.model.position.y = 0.3; }
       }
       return;
     }
     if (this.st === 'work') {
       this.t -= dt; this.pT -= dt;
-      if (this.task !== 'slack' && this.task !== 'guard' && this.task !== 'wander') this.model.position.y = Math.abs(Math.sin(state.time * 7 + this.pos.x)) * 0.35;
-      if (this.pT <= 0 && task.p) { this.pT = this.task === 'slack' ? 1.6 : 1.3; puff(task.p, this.pos, 1.1, 2.2, 1.0); if (this.task === 'chop' && this.site) this.site.wob = 0.4; }
+      if (this.task === 'trip') { // over the bridge to Tonaria and back
+        const k = 1 - this.t / this.dur, s = Math.sin(Math.PI * clamp(k, 0, 1));
+        this.pos.z = -HZ + 0.7 - 9 * s; this.g.rotation.y = k < 0.5 ? Math.PI : 0; this.pos.x += (0 - this.pos.x) * Math.min(1, dt);
+      } else if (this.task === 'dance') { this.g.rotation.y += dt * 4; this.model.position.y = Math.abs(Math.sin(state.time * 8 + this.pos.x)) * 0.5; }
+      else if (!['slack', 'guard', 'wander'].includes(this.task)) this.model.position.y = Math.abs(Math.sin(state.time * 7 + this.pos.x)) * 0.3;
+      if (this.task === 'build' && this.site === site && site) { site.progress = Math.min(1, site.progress + dt * pace / site.def.work); site.show(); if (site.progress >= 1) { site.finish(); this.t = 0; } }
+      if (this.pT <= 0 && task.p) {
+        this.pT = this.task === 'slack' ? 1.7 : 1.3; puff(task.p, this.pos, 1.0, 2.2, 1.0);
+        if (this.task === 'chop' && this.site) { this.site.wob = 0.4; sfx.chop(); }
+        if (this.task === 'build' || this.task === 'repair') sfx.fix();
+      }
       if (this.t <= 0) {
-        this.model.position.y = 0; this.model.rotation.x = 0;
-        gain(task.gain);
+        this.upright(); gain(task.gain);
+        if (this.task === 'repair' && this.site && this.site.damaged) this.site.fixed(false);
+        if (this.task === 'douse' && this.site && this.site.fire) { this.site.fire--; if (this.site.fire <= 0) this.site.extinguish(false); }
+        if (this.task === 'trip') this.pos.z = -HZ + 0.7;
         const line = Math.random() < 0.55 ? task.done[0] : pick(task.done);
         this.flash(line, 1.5, 'g'); this.st = 'done'; this.t = 1.5;
-        if (line.includes('もう いっぱい')) { this.assigned = 1; if (Math.random() < 0.5) news(`🍺 ${this.name}、さかばに 入りびたり`); }
-        if (line.includes('こげた') && Math.random() < 0.5) news(`🍞 ${this.name}、パンを こがす（${rand(2, 9) | 0} 回目）`);
-        if (line.includes('指 うった')) news(`⚒️ ${this.name}、じぶんの 指を うつ`);
+        if (line.includes('もう いっぱい') && this.task === 'drink') { this.assigned = 1; if (Math.random() < 0.5) log(`🍺 ${this.name}、さかばに 入りびたり`); }
+        if (line.includes('こげた') && Math.random() < 0.5) log(`🍞 ${this.name}、パンを こがす（${rand(2, 9) | 0} 回目）`);
+        if (line.includes('指 うった')) log(`⚒️ ${this.name}、じぶんの 指を うつ`);
       }
       return;
     }
@@ -514,182 +553,398 @@ class Villager extends Actor {
 }
 function addVillager(pos) {
   const v = new Villager(villagers.length);
-  v.pos.copy(pos || new V3(rand(-2, 2), 0, rand(-2, 2)));
+  v.pos.copy(pos || new V3(rand(-2.5, 2.5), 0, 1.5 + rand(-2.5, 2.5)));
   boardDirty = true;
   return v;
 }
 
 class King extends Actor {
-  constructor() {
-    super('char_knight', 2.4);
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.42, 6, 1, true), new THREE.MeshLambertMaterial({ color: 0xffc928, side: THREE.DoubleSide, emissive: 0x6b4a00 }));
-    crown.position.y = this.h + 0.12; this.g.add(crown);
-    this.bubble.position.y = this.h + 0.6; this.bubble.userData.h = 1.9;
-    this.target = new V3(0, 0, 1); this.t = 2; this.st = 'idle'; this.grabR = 1.3;
+  constructor(rival) {
+    super('char_knight', 2.0, rival ? rivalG : kingdom, rival ? 0xd08cff : 0);
+    const col = rival ? 0xd04a4a : 0xffc928;
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.28, 0.4, 6, 1, true), new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide, emissive: new THREE.Color(col).multiplyScalar(0.3) }));
+    c.position.y = this.h + 0.1; this.g.add(c); this.bubble.position.y = this.h + 0.55;
+    this.rival = rival; this.home = new V3(0, 0, 1.5); this.range = 3.5;
+    this.target = this.home.clone(); this.t = 2; this.st = 'idle'; this.grabR = 1.2; this.style = rival ? 'r' : 'k';
   }
-  onGrab() { sfx.yelp(); this.st = 'held'; this.anim('Run'); this.flash('👑 ぶれいもの〜！', 99, 'a'); }
+  canGrab() { return !this.rival; }
+  onGrab() { sfx.yelp(); this.st = 'held'; this.anim('Run'); this.flash('👑 おお、神よ…！ たかい！', 99, 'k'); }
   onDrag(p, lp) { this.lift(p, lp); }
-  onDrop() { this.land(); this.st = 'dizzy'; this.t = 1.8; this.anim('Idle'); this.flash('👑 …いまのは ゆるす', 1.8, 'k'); news('👑 王さま、神さまに つままれる'); }
+  onDrop() { this.land(); sfx.drop(); this.st = 'dizzy'; this.t = 1.8; this.anim('Idle'); this.flash('👑 …ありがたき しあわせ', 2, 'k'); log('👑 王さま、神さまに つままれて ごきげん'); }
   update(dt) {
     this.tick(dt);
-    this.say(quest ? `👑 ${quest.t}` : '', 'k');
     if (this.st === 'held') return;
     if (this.st === 'dizzy') { this.g.rotation.y += dt * 9; this.t -= dt; if (this.t <= 0) this.st = 'idle'; return; }
-    if (this.st === 'walk') { if (this.moveTo(this.target, state.quakeT > 0 ? 5 : 1.6, dt)) { this.st = 'idle'; this.t = rand(3, 7); this.anim('Idle'); } return; }
+    if (state.festival > 0) { this.g.rotation.y += dt * 3; this.model.position.y = Math.abs(Math.sin(state.time * 7)) * 0.4; return; }
+    this.model.position.y = 0;
+    if (this.st === 'walk') { if (this.moveTo(this.target, state.quakeT > 0 ? 5 : 1.5, dt)) { this.st = 'idle'; this.t = rand(3, 7); this.anim('Idle'); } return; }
     this.t -= dt;
-    if (this.t <= 0) { const a = rand(0, 6.28), r = rand(0, 4.5); this.target.set(Math.sin(a) * r, 0, Math.cos(a) * r); this.st = 'walk'; this.anim('Walk'); }
+    if (this.t <= 0) { const a = rand(0, 6.28), r = rand(0, this.range); this.target.set(this.home.x + Math.sin(a) * r, 0, this.home.z + Math.cos(a) * r); this.st = 'walk'; this.anim('Walk'); }
   }
 }
 
 class Animal extends Actor {
   constructor(key, cry) {
-    super(key, 1.5);
-    this.cry = cry; this.target = freeRimSpot(); this.t = rand(1, 4); this.st = 'idle'; this.bubble.userData.h = 1.4;
+    super(key, 1.4);
+    this.cry = cry; this.target = freeSpot(0.8); this.t = rand(1, 4); this.st = 'idle';
     animals.push(this);
   }
-  onGrab() { sfx.pop(); this.st = 'held'; this.anim('Run'); this.flash(this.cry + '！？', 99, 'a'); }
+  onGrab() { sfx.sheep(); this.st = 'held'; this.anim('Run'); this.flash(this.cry + '！？', 99, 'a'); }
   onDrag(p, lp) { this.lift(p, lp); }
-  onDrop() { this.land(); this.st = 'idle'; this.t = 1.5; this.anim('Idle'); this.flash(this.cry, 1.5); }
+  onDrop() { this.land(); sfx.drop(); this.st = 'idle'; this.t = 1.5; this.anim('Idle'); this.flash(this.cry, 1.5); }
   update(dt) {
     this.tick(dt);
     if (this.st === 'held') return;
-    if (this.st === 'walk') { if (this.moveTo(this.target, state.quakeT > 0 ? 5 : 1.1, dt)) { this.st = 'idle'; this.t = rand(3, 9); this.anim('Idle'); if (Math.random() < 0.4) this.flash(this.cry, 1.6); } return; }
+    if (this.st === 'walk') { if (this.moveTo(this.target, state.quakeT > 0 ? 5 : 1.0, dt)) { this.st = 'idle'; this.t = rand(3, 9); this.anim('Idle'); if (Math.random() < 0.3) this.flash(this.cry, 1.6); } return; }
     this.t -= dt;
-    if (this.t <= 0) { this.target.copy(freeRimSpot()); this.st = 'walk'; this.anim('Walk'); }
+    if (this.t <= 0) { this.target.copy(freeSpot(0.8)); this.st = 'walk'; this.anim('Walk'); }
   }
 }
 
-class Fox extends Actor {
-  constructor() {
-    super('fox', 1.7);
-    const a = rand(0, 6.28); this.pos.set(Math.sin(a) * 15, 0, Math.cos(a) * 15);
-    const b = findB('trade') || findB('farm');
-    this.target = b ? b.spot() : new V3(rand(-2, 2), 0, rand(-2, 2));
-    this.st = 'sneak'; this.grabR = 1.4; this.anim('Walk'); this.say('🦊 パン… パン…', 'a'); this.bubble.userData.h = 1.5; this.t = 0;
-    news('🦊 キツネが パンを ねらっている！'); sfx.fox();
+// Visitors from Tonaria with bad intentions: the fox (bread) and the spy (gold). Pinch them and toss them home.
+const INTRUDER = {
+  fox: { model: 'fox', scale: 1.6, tint: 0, sneak: '🦊 パン… パン…', got: '🦊 いただき！', toss: '🦊 キャン！', away: '🦊 おぼえてろ〜！', pray: 'キツネが パンを ねらってる！', loot: 'food', n: 3, icon: '🍞', name: 'キツネの コンタ' },
+  spy: { model: 'char_merchant', scale: 1.6, tint: 0x8a6ad0, sneak: '🥷 ぬきあし さしあし…', got: '🥷 金貨 いただき！', toss: '🥷 ば、ばれた！', away: '🥷 おぼえておれ〜！', pray: 'あやしい スパイが しのびこんだ！', loot: 'gold', n: 6, icon: '💰', name: 'スパイ' },
+};
+class Intruder extends Actor {
+  constructor(kind) {
+    const c = INTRUDER[kind];
+    super(c.model, c.scale, kingdom, c.tint);
+    this.kind = kind; this.c = c;
+    this.pos.set(rand(-5, 5), 0, -HZ + 0.6);
+    const b = kind === 'fox' ? (findB('trade') || findB('farm')) : findB('trade');
+    this.target = b ? b.spot() : new V3(rand(-2, 2), 0, 1.5 + rand(-2, 2));
+    this.st = 'sneak'; this.grabR = 1.4; this.anim('Walk'); this.say(c.sneak, 'a', true);
+    intruders.push(this); sfx.fox(); puff('⛵', this.pos, 1.6);
+    pray(kind, c.pray);
   }
-  flee(msg) { this.st = 'flee'; this.anim('Run'); const r = Math.hypot(this.pos.x, this.pos.z) || 1; this.target.set(this.pos.x / r * 17, 0, this.pos.z / r * 17); this.say(msg, 'a'); }
-  onGrab() { sfx.yelp(); this.st = 'held'; this.anim('Run'); this.flash('🦊 キャン！', 99, 'a'); }
+  flee(msg) { this.st = 'flee'; this.anim('Run'); this.target.set(clamp(this.pos.x, -6, 6), 0, -HZ - 1.5); this.say(msg, 'a', true); }
+  shooed(byGod, msg) { state.stats.fox++; answer(this.kind, byGod); this.flee(msg || this.c.away); if (story.onIntruder) story.onIntruder(this.kind, true); }
+  onGrab() { sfx.yelp(); this.st = 'held'; this.anim('Run'); this.flash(this.c.toss, 99, 'a'); }
   onDrag(p, lp) { this.lift(p, lp); }
-  onDrop() { this.land(); this.flashT = 0.01; state.stats.fox++; gain({ happy: 2 }); news('🦊 キツネ、神さまに つまみ出される'); this.flee('🦊 おぼえてろ〜！'); }
+  onDrop() { this.land(); sfx.drop(); this.flashT = 0.01; log(`👆 ${this.c.name}、神さまに つまみ出される`); this.shooed(true); }
   update(dt) {
     this.tick(dt);
     if (this.st === 'held') return;
     if (this.st === 'sneak') {
       const g = villagers.find((v) => v.task === 'guard' && v.st === 'work');
-      if (g && Math.hypot(this.pos.x, this.pos.z) < 10 && !this.seen) { this.seen = true; if (Math.random() < 0.6) { g.flash('🚨 こらー！', 2, 'a'); state.stats.fox++; news('💂 みはりが キツネを 追い払った！'); return this.flee('🦊 ひえっ！'); } }
-      if (this.moveTo(this.target, 2.3, dt)) {
-        const n = Math.min(3, state.food); gain({ food: -n, happy: -2 }); state.stats.stolen += n;
-        puff(`🍞 -${n}`, this.pos, 1.5, 2, 1.5, 'a'); news(`🦊 キツネ、パン ${n} 個を ぬすむ`); sfx.bad(); this.flee('🦊 いただき！');
+      if (g && !this.seen && Math.hypot(this.pos.x - g.pos.x, this.pos.z - g.pos.z) < 9) { this.seen = true; if (Math.random() < 0.55) { g.flash('🚨 こらー！', 2, 'a'); log(`💂 みはりが ${this.c.name}を 追い払った！`); return this.shooed(false, '😱 ひえっ！'); } }
+      if (this.moveTo(this.target, 2.2 * Math.min(state.pace, 1.5), dt)) {
+        const n = Math.min(this.c.n, state[this.c.loot]); gain({ [this.c.loot]: -n, happy: -2 }); state.stats.stolen += n;
+        puff(`${this.c.icon} -${n}`, this.pos, 1.5, 2, 1.5, 'a'); log(`😱 ${this.c.name}に ${this.c.icon} ${n} を ぬすまれた`); sfx.bad();
+        answer(this.kind, false); this.flee(this.c.got); if (story.onIntruder) story.onIntruder(this.kind, false);
       }
       return;
     }
-    if (this.moveTo(this.target, 7, dt)) { this.remove(); fox = null; }
+    if (this.moveTo(this.target, 7, dt)) { this.remove(); intruders.splice(intruders.indexOf(this), 1); }
   }
 }
 
-// ───────────────────────── world setup / save
-function clearWorld() {
-  for (const e of [...buildings, ...villagers, ...animals]) e.remove();
-  for (const t of trees) kingdom.remove(t.g);
-  if (king) king.remove(); if (fox) fox.remove();
-  buildings.length = villagers.length = animals.length = trees.length = 0; king = fox = null;
-}
-function buildWorld(save) {
-  clearWorld();
-  if (save) { for (const k of ['wood', 'food', 'gold', 'happy', 'questIdx']) state[k] = save[k]; Object.assign(state.stats, save.stats); }
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * Math.PI * 2 + rand(-0.15, 0.15), r = rand(10.5, 14.4), sc = rand(3.0, 4.4);
-    const g = makeStatic('pine', 9, sc); g.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); g.rotation.y = rand(0, 6);
-    kingdom.add(g); trees.push({ g, pos: g.position, wob: 0 });
+// The rain cloud: your one "miracle" tool. Pinch it and hold it over a fire or the dry field.
+class Cloud extends Ent {
+  constructor() {
+    super();
+    this.g = new THREE.Group();
+    const m = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+    for (const [x, y, z, r] of [[0, 0, 0, 1.3], [1.2, -0.2, 0.2, 0.95], [-1.2, -0.25, -0.1, 1.0], [0.3, 0.5, -0.3, 0.9]]) { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), m); s.position.set(x, y, z); s.castShadow = true; this.g.add(s); }
+    this.pos = this.g.position; this.home = new V3(13, 6.5, 2); this.pos.copy(this.home); this.grabR = 1.9; this.grabY = 0; this.held = false; this.rainT = 0; this.wetT = 0; this.dry = 0;
+    this.tag = makeSprite(1.15); this.tag.position.y = 1.6; this.g.add(this.tag); setSprite(this.tag, '☁️ つまむと 雨', 'l');
+    kingdom.add(this.g);
   }
-  if (!rocksMade) { rocksMade = true; for (const [x, z, w] of [[-6, -13, 1.6], [12.5, -6, 1.2], [5, 14, 1.0]]) { const g = makeStatic('rock_a', w, 9); g.position.set(x, 0, z); kingdom.add(g); } }
-  if (save) for (const b of save.buildings) addBuilding(b.type, b.x, b.z, false);
-  for (const b of buildings) moveTreesAway(b);
-  const n = save ? clamp(save.pop, 3, 10) : 3;
-  for (let i = 0; i < n; i++) addVillager();
-  king = new King(); king.pos.set(0, 0, 1.5);
-  new Animal('sheep', '🐑 メェ〜').pos.set(-9, 0, 9); new Animal('sheep', '🐑 メェ〜').pos.set(10, 0, 8);
-  setQuest();
+  onGrab() { this.held = true; sfx.grab(); setSprite(this.tag, ''); }
+  onDrag(p, lp) { if (p.mode === 'ray') this.pos.set(lp.x, 5.5, lp.z); else this.pos.set(lp.x, Math.max(3.5, lp.y), lp.z); }
+  onDrop() { this.held = false; this.dry = 0; sfx.drop(); }
+  update(dt) {
+    if (!this.held) { // drift in a lazy loop over the right side
+      this.home.set(12 + Math.sin(state.time * 0.11) * 4, 6.5 + Math.sin(state.time * 0.5) * 0.25, 1 + Math.cos(state.time * 0.08) * 7);
+      this.pos.lerp(this.home, Math.min(1, dt * 0.8)); this.g.scale.setScalar(1);
+      return;
+    }
+    this.g.scale.setScalar(1 + Math.sin(state.time * 10) * 0.04);
+    this.rainT -= dt; if (this.rainT <= 0) { this.rainT = 0.09; puff('💧', new V3(this.pos.x + rand(-1.4, 1.4), this.pos.y - 3.2, this.pos.z + rand(-1, 1)), 0.7, -7, 0.55); }
+    const near = (o, r) => Math.hypot(o.x - this.pos.x, o.z - this.pos.z) < r;
+    for (const b of buildings) if (b.fire && near(b.pos, b.r + 1.6)) { b.fire -= dt * 2.2; if (b.fire <= 0) { b.extinguish(true); log('🌧️ きせきの 雨で 火が きえた！'); } }
+    if (state.drought > 0 && near(wheat.position, 4.5)) { this.dry += dt; if (this.dry > 1.6) endDrought(true); }
+    for (const it of intruders) if (it.st === 'sneak' && near(it.pos, 2.6)) { log(`🌧️ ${it.c.name}、びしょぬれで にげる`); it.shooed(true, '🥶 つめたっ！'); }
+    this.wetT -= dt;
+    if (this.wetT <= 0) for (const v of villagers) if (near(v.pos, 2.4) && v.st !== 'held' && v.st !== 'hang') { this.wetT = 1.6; if (v.st === 'work' && v.task === 'slack') v.wake(true); else v.flash(pick(['☔ ぬれた〜', '🌧️ めぐみの 雨じゃ', '☔ せんたくもの！']), 1.6); break; }
+  }
+}
+
+// ───────────────────────── the king plans, the villagers build
+let planT = 4, grumbleT = 30;
+function plan(dt) {
+  if (site) return;
+  planT -= dt; if (planT > 0) return; planT = 2.5;
+  const next = ORDER[state.orderIdx]; if (!next) return;
+  const [type, ch] = next, def = BUILD[type];
+  if (ch > state.chapter && state.storyIdx < STORY.length) return;
+  const lot = def.lots.find(([x, z]) => buildings.every((b) => Math.hypot(b.pos.x - x, b.pos.z - z) > 1));
+  if (!lot) { state.orderIdx++; return; }
+  if (!canAfford(def.cost)) {
+    grumbleT -= 2.5;
+    if (grumbleT <= 0 && king && king.st !== 'held') { grumbleT = 40; king.flash(`👑 ${def.name}を 建てたいが、${state.wood < (def.cost.wood || 0) ? '木' : 'ゴールド'}が たりんのう`, 3.5, 'k'); }
+    return;
+  }
+  const c = {}; for (const k in def.cost) c[k] = -def.cost[k];
+  gain(c); state.orderIdx++;
+  site = new Building(type, lot[0], lot[1], false);
+  for (const t of trees) if (Math.hypot(t.pos.x - lot[0], t.pos.z - lot[1]) < def.r + 1.2) t.pos.copy(treeSpot());
+  if (king && king.st !== 'held') king.flash(`👑 つぎは ${def.name}を 建てるぞ！`, 3.5, 'k');
+  log(`🚧 ${def.name}の けんちくが はじまった`); sfx.pop();
+}
+
+// ───────────────────────── events
+function quake(strong = 1) {
+  if (!state.started || state.quakeT > 0) return;
+  state.quakeT = 3.2; state.quakeCool = 45; state.stats.quakes++;
+  sfx.quake(); audio.setMood('quake'); gain({ happy: -2 });
+  for (const v of villagers) v.panic(3.6);
+  const p = (count('chapel') ? 0.2 : 0.42) * strong, hit = [];
+  for (const b of buildings) if (b.done && !b.damaged && !b.fire && hit.length < 2 && Math.random() < p) { b.damage(); hit.push(b.def.name); }
+  log(hit.length ? `🫨 ゆれた！ ${hit.join('と ')}が かたむく` : '🫨 ゆれた！ でも みんな 無事');
+  if (strong >= 2 && state.rival) for (const r of rivalStuff) if (r.userData.kind === 'windmill') r.rotation.z = 0.3;
+}
+function startDrought() {
+  if (state.drought > 0 || !count('windmill')) return false;
+  state.drought = 60 / state.pace; wheat.material.color.set(0xa8895a);
+  pray('rain', '日でりで 畑が カラカラ。雨を ください ☁️'); log('☀️ 日でり。畑が かわいて パンが つくれない');
+  return true;
+}
+function endDrought(byGod) {
+  state.drought = 0; wheat.material.color.set(0xe2c15a);
+  if (byGod) { gain({ food: 6 }); puff('🌾 +6', wheat.position, 1.6, 2, 1.8, 'g'); log('🌧️ きせきの 雨！ 畑が よみがえった 🍞+6'); }
+  else log('🌦️ やっと 雨が ふった');
+  answer('rain', byGod, '🌧️ めぐみの 雨だ〜！ ありがとう');
+}
+function startFire() { const l = buildings.filter((b) => b.done && !b.fire && b.type !== 'well'); if (!l.length) return false; pick(l).ignite(); return true; }
+function startHang() { if (prayers.has('hang')) return false; const l = villagers.filter((v) => (v.st === 'go' || v.st === 'done') && !v.prayKey); if (l.length < 2) return false; pick(l).hang(); return true; }
+function festival(t = 28) { state.festival = t / Math.min(state.pace, 1.5); audio.setMood('festival', state.festival); log('🎆 おまつりだ〜！'); sfx.fanfare(); for (const v of villagers) if (v.st !== 'held' && v.st !== 'hang') v.begin('dance'); }
+function fireworks(n = 8) { for (let i = 0; i < n; i++) setTimeout(() => { puff(pick(['🎆', '🎇', '✨', '🎉']), new V3(rand(-12, 12), rand(3, 8), rand(-18, 8)), 2.8, 2, 1.8); sfx.firework(); }, i * 420); }
+
+// the rival kingdom of Tonaria
+const RIVAL_B = [['cottage', -7, 1.5, 3.4, 3.4], ['thatched_cottage', 7, 2, 3.6, 3.2], ['windmill', -3.5, -2.2, 3.2, 6], ['watchtower', 4, -2.5, 2.3, 7.4], ['tavern', 8.2, -2.6, 3.6, 3.8]];
+function revealRival(instant) {
+  if (state.rival) return;
+  state.rival = 1; rivalG.visible = true; rivalG.userData.rise = instant ? 0 : 1; if (instant) rivalG.position.y = 0;
+  if (!rivalKing) { rivalKing = new King(true); rivalKing.pos.set(0, 0, 1.5); }
+  rivalShow(3, true);
+  if (!instant) sfx.quake();
+  boardDirty = true;
+}
+function rivalShow(n, quiet) {
+  for (let i = rivalStuff.length; i < Math.min(n, RIVAL_B.length); i++) {
+    const [k, x, z, w, h] = RIVAL_B[i], g = tint(makeStatic(k, w, h), 0xe9b6ff);
+    g.position.set(x, 0, z); g.userData.kind = k; g.userData.pop = quiet ? 0 : 0.5; rivalG.add(g); rivalStuff.push(g);
+    if (!quiet) sfx.place();
+  }
+  boardDirty = true;
+}
+function buildBridge(instant) {
+  state.bridge = true;
+  bridge.children.forEach((p, i) => { if (instant) p.visible = true; else setTimeout(() => { p.visible = true; sfx.place(); puff('🔨', new V3(0, 0, p.position.z), 1.2); }, 700 * i); });
+}
+const ourScore = () => Math.round(buildings.filter((b) => b.done).length * 10 + villagers.length * 3 + state.happy * 0.2 + state.faith * 0.3);
+const rivalScore = () => Math.round(rivalStuff.length * 14 + 18 + state.chapter * 3);
+
+// ───────────────────────── story
+// A beat starts when the day has progressed far enough and the previous beat has finished its lines.
+const story = { beat: null, t: 0, i: 0, base: 0, cast: {}, want: {}, after: null, afterT: 0, onIntruder: null, dailyT: 40, fest: false };
+const say = (who, text, t = 3.4) => () => {
+  let a = who === 'king' ? king : who === 'rival' ? rivalKing : story.cast[who];
+  if (who !== 'king' && who !== 'rival' && (!a || !villagers.includes(a) || a.st === 'held' || a.st === 'hang')) a = story.cast[who] = pick(villagers.filter((v) => v.st !== 'held' && v.st !== 'hang' && !Object.values(story.cast).includes(v)));
+  if (!a) return;
+  if (a.st !== 'held') a.flash((a.style ? '👑 ' : '') + text, t, a.style || 'w');
+  log(`${who === 'king' ? '👑 王さま' : who === 'rival' ? '👑 トナリ王' : '💬 ' + a.name}「${text}」`); sfx.pop();
+};
+function chapter(n, title) {
+  return () => {
+    state.chapter = n; state.chapterTitle = `第${n}章　${title}`; boardDirty = true;
+    setSprite(banner, `📖 第${n}章　${title}`, 'c'); banner.material.opacity = 1; bannerT = 4.5; sfx.fanfare(); log(`📖 第${n}章　${title}`);
+  };
+}
+function spawnIntruder(kind) { if (!intruders.some((x) => x.kind === kind)) new Intruder(kind); }
+function follow(steps) { story.after = steps; story.afterT = 0; }
+const STORY = [
+  { at: 0, steps: [[0.5, chapter(1, 'はじまりの 野宿')], [3, say('king', 'ここに わしの 国を つくるぞ！')], [7, say('a', 'えっ、ここ なにも ないですけど…')],
+    [11, say('king', 'まずは いえじゃ。こんやも 野宿は いやじゃ')], [15, say('b', '（神さま、どうか 見まもって ください…）')],
+    [19, () => log('☝️ あなたは 神さま。見まもって、いのりが 聞こえたら そっと 手を かす')]] },
+  { at: 0.10, steps: [[0, chapter(2, 'パンが たりない')], [3, say('a', 'おなかが すいた…')], [7, say('king', 'よし、風車で パンを やくぞ！')],
+    [11, say('b', 'こむぎ、はえるかなぁ')], [14, () => { story.want.drought = true; }]] },
+  { at: 0.22, steps: [[0, chapter(3, 'むこう岸の 国')], [2, () => { revealRival(); log('🌫️ きりが 晴れて、むこう岸に 国が あらわれた'); }], [6, say('a', 'あっ！ きりの むこうに 国が！')],
+    [10, say('rival', 'ふん。ちっぽけな 村じゃのう')], [14, say('king', 'なにを〜！ いまに 見ておれ！')], [18, say('rival', 'わが トナリア王国に かてるかな？ ほっほっほ')],
+    [22, say('b', 'うちの 王さま、まけずぎらい だからなぁ')]] },
+  { at: 0.33, steps: [[0, chapter(4, 'パンどろぼう')], [3, say('rival', 'ゆけ、コンタ！ パンを いただいて まいれ')],
+    [6, () => { story.onIntruder = (k, caught) => { if (k !== 'fox') return; story.onIntruder = null; follow([[2, say('rival', caught ? 'ぐぬぬ… コンタを かえせ〜！' : 'うむ、うまい パンじゃ')], [6, say('king', caught ? 'わっはっは！ 神さまが ついて おるのじゃ' : 'パ、パンが〜！ ゆるさん！')]]); }; spawnIntruder('fox'); }],
+    [9, say('a', 'キツネだ〜！ パンを かくせ！')]] },
+  { at: 0.44, steps: [[0, chapter(5, 'じまん合戦')], [2, () => rivalShow(4)], [4, say('rival', 'どうじゃ、この 高い 塔！ 見あげて 首を いためるが よい')],
+    [8, say('king', 'く、くやしい！ うちも みはり台じゃ！ いそげ〜！')], [12, say('a', 'また はじまった…')], [14, () => { story.want.boast = true; }]] },
+  { at: 0.55, steps: [[0, chapter(6, 'スパイ さわぎ')], [3, say('rival', 'あの 国の ひみつを さぐって まいれ')],
+    [6, () => { story.onIntruder = (k, caught) => { if (k !== 'spy') return; story.onIntruder = null; follow([[2, say('rival', caught ? 'なに、つまみ出された だと！？' : 'ほっほっほ、金貨が ふえたわい')], [6, () => { if (startFire()) log('🏮 スパイの おとした ランタンから 火が！'); }], [8, say('a', 'たいへん！ 火が ついてる！')]]); }; spawnIntruder('spy'); }],
+    [9, say('b', 'あやしい ひとが いる…')]] },
+  { at: 0.66, steps: [[0, chapter(7, '大じしん')], [3, () => { state.quakeT = 0; quake(2); }], [8, say('rival', 'うわぁ〜！ わが国の 風車が！ パンが〜！')], [12, say('a', 'トナリアの 人たち、はらぺこ みたい…')],
+    [16, say('king', 'ふむ…。パンを わけて やれ。こまった ときは おたがいさまじゃ')],
+    [18, () => { const n = Math.min(5, state.food); gain({ food: -n, happy: 5 }); puff(`🍞 ${n} を おすそわけ`, new V3(0, 0, -HZ + 1), 1.6, 2, 2.2, 'g'); state.friends = true; }],
+    [21, say('rival', '…か、かたじけない。おぬし、いい やつ じゃな')], [25, say('b', 'あ、なかよく なった')]] },
+  { at: 0.78, steps: [[0, chapter(8, '橋が かかる')], [3, say('king', 'トナリ王よ、橋を かけぬか')], [7, say('rival', 'ふ、ふん。べつに いいけど？')], [9, () => { buildBridge(); for (const r of rivalStuff) r.rotation.z = 0; rivalShow(5); }],
+    [15, say('a', 'わーい、おとなりに 行ける！')], [19, () => log('🤝 トナリアと 行き来が はじまった')]] },
+  { at: 0.90, steps: [[0, chapter(9, 'ふたつの 国の おまつり')], [3, say('king', 'こよいは まつりじゃ〜！')], [5, () => { festival(40); fireworks(10); }], [8, say('rival', 'おどるぞ〜！ トナリアの おどりを 見よ')],
+    [12, say('a', 'かんぱーい！')], [16, say('b', '神さまも いっしょに どうぞ〜')]] },
+];
+const DAILY = [ // after the story: little episodes of everyday life
+  () => spawnIntruder('fox'), () => spawnIntruder('spy'), () => startDrought(), () => startFire(), () => startHang(),
+  () => { say('rival', pick(['きょうの パンは うちの かち じゃ', 'おぬしの 国、また 大きく なったのう', 'こんど しょうぎ でも どうじゃ']))(); follow([[3.5, say('king', pick(['まけぬぞ！', 'おぬしもな。わっはっは', 'のぞむ ところじゃ']))]]); },
+];
+function prog() { return state.len > 0 ? state.elapsed / state.len : state.elapsed / 1500; }
+function storyTick(dt) {
+  const s = story;
+  if (s.after) { s.afterT += dt * Math.max(1, state.pace); while (s.after && s.after.length && s.afterT >= s.after[0][0]) s.after.shift()[1](); if (s.after && !s.after.length) s.after = null; }
+  if (s.want.drought && count('windmill') && !s.beat) { s.want.drought = false; startDrought(); }
+  if (s.want.boast && count('tower') && !s.beat && !s.after) { s.want.boast = false; follow([[2, say('king', 'わっはっは！ うちの ほうが 1 センチ 高い！')], [6, say('rival', 'は、はかりなおせ〜！')]]); }
+  if (s.beat) {
+    s.t += dt * Math.max(1, state.pace);
+    while (s.i < s.beat.steps.length && s.t >= s.beat.steps[s.i][0]) s.beat.steps[s.i++][1]();
+    if (s.i >= s.beat.steps.length) { s.beat = null; state.storyIdx++; saveGame(); }
+    return;
+  }
+  if (state.storyIdx < STORY.length) { // a day resumed mid-story spreads the remaining beats over the whole day
+    const at = (STORY[state.storyIdx].at - s.base) / (1 - s.base) * 0.92;
+    if (prog() >= at) { s.beat = STORY[state.storyIdx]; s.t = 0; s.i = 0; s.cast = {}; }
+    return;
+  }
+  s.dailyT -= dt * state.pace;
+  if (s.dailyT <= 0) { if (prayers.size) s.dailyT = 10; else { s.dailyT = rand(55, 85); pick(DAILY)(); } }
+  if (!s.fest && state.len > 0 && prog() > 0.9) { s.fest = true; say('king', 'きょうも よい 一日じゃった。まつりじゃ〜！')(); festival(30); fireworks(8); }
+}
+
+// ───────────────────────── world setup / save
+function treeSpot() {
+  for (let i = 0; i < 60; i++) {
+    const side = Math.random() < 0.5, x = side ? pick([-1, 1]) * rand(15.3, 17.2) : rand(-17, 17), z = side ? rand(-13, 13) : pick([rand(-13.3, -12.6), rand(11.6, 13.2)]);
+    if (spotFree(x, z, 1.0) && trees.every((t) => Math.hypot(t.pos.x - x, t.pos.z - z) > 1.7) && Math.hypot(x, z + HZ) > 3.5 && Math.hypot(x - 14, z - 10.5) > 3.4) return new V3(x, 0, z);
+  }
+  return new V3(pick([-17, 17]), 0, rand(-12, 12));
+}
+function clearWorld() {
+  for (const e of [...buildings, ...villagers, ...animals, ...intruders]) e.remove();
+  for (const t of trees) kingdom.remove(t.g);
+  for (const r of rivalStuff) rivalG.remove(r);
+  if (king) king.remove();
+  if (rivalKing) rivalKing.remove();
+  if (cloud) cloud.remove();
+  buildings.length = villagers.length = animals.length = trees.length = intruders.length = rivalStuff.length = 0; king = rivalKing = cloud = site = null;
+  prayers.clear(); rivalG.visible = false; rivalG.position.y = -9; rivalG.userData.rise = 0; bridge.children.forEach((p) => { p.visible = false; });
+  wheat.visible = false; wheat.material.color.set(0xe2c15a); campfire.visible = true;
+  Object.assign(story, { beat: null, t: 0, i: 0, base: 0, cast: {}, want: {}, after: null, afterT: 0, onIntruder: null, dailyT: 40, fest: false });
 }
 let rocksMade = false;
+function buildWorld(save) {
+  clearWorld();
+  Object.assign(state, { wood: 14, food: 12, gold: 6, happy: 70, faith: 0, day: 1, chapter: 0, chapterTitle: '', storyIdx: 0, orderIdx: 0, rival: 0, bridge: false, friends: false, drought: 0, festival: 0, stats: freshStats() });
+  if (save) { for (const k of ['wood', 'food', 'gold', 'happy', 'faith', 'day', 'chapter', 'chapterTitle', 'storyIdx', 'orderIdx', 'friends']) if (save[k] !== undefined) state[k] = save[k]; Object.assign(state.stats, save.stats); }
+  if (save) for (const b of save.buildings) { if (!BUILD[b.type]) continue; const x = new Building(b.type, b.x, b.z, b.p >= 1); if (b.p < 1) { x.progress = b.p; x.show(); site = x; } }
+  if (count('windmill')) wheat.visible = true;
+  campfire.visible = count('cottage') < 2;
+  for (let i = 0; i < 20; i++) {
+    const g = makeStatic('pine', 9, rand(2.6, 3.8)); g.position.copy(treeSpot()); g.rotation.y = rand(0, 6);
+    kingdom.add(g); trees.push({ g, pos: g.position, wob: 0 });
+  }
+  if (!rocksMade) { rocksMade = true; for (const [x, z, w] of [[-16.5, 12.5, 1.5], [16.6, -12, 1.2], [2.5, 12.6, 0.9]]) { const g = makeStatic('rock_a', w, 9); g.position.set(x, 0, z); kingdom.add(g); } }
+  const n = save ? clamp(save.pop, 3, 12) : 3;
+  for (let i = 0; i < n; i++) addVillager();
+  king = new King(false); king.pos.set(0.8, 0, 2.5);
+  new Animal('sheep', '🐑 メェ〜').pos.set(-10, 0, 3); new Animal('sheep', '🐑 メェ〜').pos.set(12, 0, 2);
+  cloud = new Cloud();
+  if (state.storyIdx >= 3) { revealRival(true); rivalShow(state.storyIdx >= 8 ? 5 : state.storyIdx >= 5 ? 4 : 3, true); }
+  if (state.storyIdx >= 8) buildBridge(true);
+  story.base = state.storyIdx < STORY.length ? STORY[state.storyIdx].at : 0;
+}
 function saveGame() {
+  if (!state.started) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ wood: state.wood, food: state.food, gold: state.gold, happy: state.happy, questIdx: state.questIdx, stats: state.stats, pop: villagers.length,
-      buildings: buildings.map((b) => ({ type: b.type, x: +b.pos.x.toFixed(2), z: +b.pos.z.toFixed(2) })) }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ wood: state.wood, food: state.food, gold: state.gold, happy: state.happy, faith: state.faith, day: state.day + (state.finished ? 1 : 0), chapter: state.chapter, chapterTitle: state.chapterTitle,
+      storyIdx: state.storyIdx, orderIdx: state.orderIdx, friends: state.friends, stats: state.stats, pop: villagers.length,
+      buildings: buildings.map((b) => ({ type: b.type, x: b.pos.x, z: b.pos.z, p: b.done ? 1 : +b.progress.toFixed(2) })) }));
   } catch { /* private mode: play without saving */ }
 }
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && Array.isArray(s.buildings) ? s : null; } catch { return null; } }
 
-// ───────────────────────── events: quake, fox, hunger, flavour news
-function quake(strong = 1) {
-  if (!state.started || state.quakeT > 0) return;
-  state.quakeT = 3.2; state.quakeCool = 45; state.stats.quakes++;
-  sfx.quake(); gain({ happy: -2 });
-  for (const v of villagers) v.panic(3.6);
-  const p = (count('chapel') ? 0.2 : 0.4) * strong, hit = [];
-  for (const b of buildings) if (b.age > 6 && !b.damaged && hit.length < 2 && Math.random() < p) { b.damage(); hit.push(b.def.name); }
-  news(hit.length ? `🫨 ゆれた！ ${hit.join('と ')}が かたむく` : '🫨 ゆれた！ でも みんな 無事');
-}
-let foxT = rand(40, 60), hungerT = 28, flavorT = 30, autoQuakeT = rand(70, 120), saveT = 10, damageT = 20;
+// ───────────────────────── simulation
+let foxT = 90, hungerT = 28, flavorT = 30, autoQuakeT = 100, saveT = 10, hangT = 120, tradeT = 30;
 function flavor() {
   const v = villagers.length ? pick(villagers) : null, s = state, l = [];
-  if (v) l.push(`📣 ${v.name}の うわさ：じつは パンより 米が すき`, `📣 ${v.name}、くつしたを 片方 なくす`);
+  if (v) l.push(`📣 ${v.name}の うわさ：じつは パンより 米が すき`, `📣 ${v.name}、くつしたを 片方 なくす`, `📣 ${v.name}、ヒツジに なまえを つける`);
   if (!count('cottage')) l.push('⛺ 王さま、こんやも 野宿の もよう');
   if (s.food > 30) l.push('🍞 パンが あまりすぎて まくらに される');
   if (s.food < 4) l.push('🍞 パン不足。王さまの おやつも カット');
   if (s.wood > 35) l.push('🪵 木が あまって つみ木大会 ひらかれる');
   if (s.happy > 85) l.push('😊 みんな ごきげん。なぜか おどりだす');
-  if (s.happy < 35) l.push('😠 「神さま ちゃんと 見て」との 声');
+  if (s.faith > 30) l.push('✨ 「神さまは ほんとに いる」と ひょうばん');
+  if (s.faith > 70) l.push('✨ 神さまの 木ぼり人形が 大人気');
   if (villagers.filter((x) => x.task === 'slack').length >= 2) l.push('😴 さぼりが はやっている もよう');
   if (count('tavern')) l.push('🍺 さかば、こんやも まんいん');
-  if (count('tower')) l.push('💂 みはり台、ながめが よいと ひょうばん');
-  if (l.length) news(pick(l));
+  if (s.rival && !s.friends) l.push('👀 トナリ王、こっちを チラチラ 見ている');
+  if (s.bridge) l.push('🤝 橋の 上で 両国の 子どもが あそぶ');
+  if (l.length) log(pick(l));
 }
 function simulate(dt) {
-  state.time += dt; state.elapsed += dt;
-  state.quakeCool -= dt;
-  if (state.quakeT > 0) { state.quakeT -= dt; const k = Math.max(0, state.quakeT / 3.2) * 0.006; shakeG.position.set(rand(-k, k), rand(-k, k) * 0.6, rand(-k, k)); if (state.quakeT <= 0) shakeG.position.set(0, 0, 0); }
+  state.time += dt; state.elapsed += dt; state.quakeCool -= dt;
+  if (state.quakeT > 0) { state.quakeT -= dt; const k = Math.max(0, state.quakeT / 3.2) * 0.006; shakeG.position.set(rand(-k, k), rand(-k, k) * 0.6, rand(-k, k)); if (state.quakeT <= 0) { shakeG.position.set(0, 0, 0); audio.setMood(state.festival > 0 ? 'festival' : 'calm'); } }
+  if (state.festival > 0) { state.festival -= dt; if (state.festival <= 0) { audio.setMood('calm'); gain({ happy: 8 }); } }
+  if (state.drought > 0) { state.drought -= dt; if (state.drought <= 0) endDrought(false); }
   for (const b of buildings) b.update(dt);
   for (const v of villagers) v.update(dt);
   for (const a of animals) a.update(dt);
+  for (const it of [...intruders]) it.update(dt);
   if (king) king.update(dt);
-  if (fox) fox.update(dt);
+  if (rivalKing) rivalKing.update(dt);
+  if (cloud) cloud.update(dt);
   for (const t of trees) if (t.wob > 0) { t.wob -= dt; t.g.rotation.z = Math.sin(t.wob * 30) * 0.12 * Math.max(0, t.wob); }
-  foxT -= dt; if (foxT <= 0) { foxT = rand(50, 85); if (!fox && state.food >= 3) fox = new Fox(); }
-  hungerT -= dt;
+  if (rivalG.userData.rise > 0) { rivalG.userData.rise = Math.max(0, rivalG.userData.rise - dt / 3); rivalG.position.y = -9 * rivalG.userData.rise * rivalG.userData.rise; }
+  for (const r of rivalStuff) if (r.userData.pop > 0) { r.userData.pop -= dt; const k = 1 + Math.sin(clamp(r.userData.pop, 0, 1) * 14) * 0.12; r.scale.set(1 / k, k, 1 / k); if (r.userData.pop <= 0) r.scale.setScalar(1); }
+  campfire.userData.flame.scale.y = 1 + Math.sin(state.time * 11) * 0.2;
+  plan(dt); storyTick(dt);
+  const p = state.pace, free = !story.beat, calm = free && prayers.size === 0; // one trouble at a time
+  if (state.chapter >= 4) { foxT -= dt * p; if (foxT <= 0) { foxT = rand(80, 130); if (state.food >= 3 && calm) spawnIntruder('fox'); else foxT = 15; } }
+  if (state.chapter >= 2) { hangT -= dt * p; if (hangT <= 0) { hangT = rand(170, 260); if (calm) startHang(); else hangT = 20; } }
+  if (state.bridge) { tradeT -= dt * p; if (tradeT <= 0) { tradeT = 40; gain({ gold: 2 }); if (Math.random() < 0.4) log('🤝 トナリアと 商い 💰+2'); } }
+  hungerT -= dt * p;
   if (hungerT <= 0) {
     hungerT = 28; const need = Math.ceil(villagers.length / 2);
-    if (state.food >= need) gain({ food: -need, happy: 1 });
-    else { gain({ food: -state.food, happy: -5 }); const v = pick(villagers); if (v && v.st !== 'held') v.flash('😫 はらぺこ…', 2.5, 'a'); news('😫 パンが ない！ みんな はらぺこ'); }
+    if (state.food >= need) gain({ food: -need, happy: state.happy > 80 ? -2 : 1 });
+    else { gain({ food: -state.food, happy: -4 }); const v = pick(villagers); if (v && v.st !== 'held') v.flash('😫 はらぺこ…', 2.5, 'a'); log('😫 パンが ない！ みんな はらぺこ'); }
   }
-  damageT -= dt; if (damageT <= 0) { damageT = 20; const n = buildings.filter((b) => b.damaged).length; if (n) gain({ happy: -n }); }
-  flavorT -= dt; if (flavorT <= 0) { flavorT = rand(26, 40); flavor(); }
-  if (state.quakeMode === 'auto') { autoQuakeT -= dt; if (autoQuakeT <= 0) { autoQuakeT = rand(80, 140); quake(0.8); } }
+  flavorT -= dt; if (flavorT <= 0) { flavorT = rand(24, 38); if (free) flavor(); }
+  if (state.quakeMode === 'auto' && state.chapter >= 2) { autoQuakeT -= dt * p; if (autoQuakeT <= 0) { autoQuakeT = rand(170, 260); if (calm) quake(0.8); else autoQuakeT = 25; } }
   saveT -= dt; if (saveT <= 0) { saveT = 10; saveGame(); boardDirty = true; }
-  checkQuest();
-  if (state.len > 0 && !state.finished && state.elapsed >= state.len) finishDay();
+  if (state.len > 0 && !state.finished && state.elapsed >= state.len && free) finishDay();
 }
 
 // ───────────────────────── day → night, board, HUD, end of day
-const SKY = [[0, 0xc9e6ff], [0.07, 0x9fd4ff], [0.62, 0x8ecbff], [0.84, 0xff9e6b], [1, 0x27306a]].map(([t, c]) => [t, new THREE.Color(c)]);
-function dayT() { return state.len > 0 ? clamp(state.elapsed / state.len, 0, 1) : (state.elapsed % 1200) / 1200 * 0.8; }
+const SKY = [[0, 0xc9e6ff], [0.07, 0x9fd4ff], [0.62, 0x8ecbff], [0.84, 0xffa873], [0.93, 0x8a6bb0], [1, 0x2a3470]].map(([t, c]) => [t, new THREE.Color(c)]);
+function dayT() {
+  if (!state.started) return 0.3;
+  const p = prog();
+  return state.len > 0 || p < 1 ? clamp(p, 0, 1) : 0.1 + (p % 1) * 0.75;
+}
 function updateSky() {
   const t = dayT(); let i = 0; while (i < SKY.length - 2 && t > SKY[i + 1][0]) i++;
   const [t0, c0] = SKY[i], [t1, c1] = SKY[i + 1];
   skyColor.copy(c0).lerp(c1, clamp((t - t0) / (t1 - t0), 0, 1));
-  const night = clamp((t - 0.84) / 0.16, 0, 1);
-  hemi.intensity = 1.7 - night * 0.75; sun.intensity = 2.0 - night * 1.5;
-  sun.position.set(Math.cos(t * Math.PI) * 1.2, 0.5 + Math.sin(t * Math.PI) * 1.0, 0.8);
+  const night = clamp((t - 0.8) / 0.2, 0, 1);
+  hemi.intensity = 1.6 - night * 0.8; sun.intensity = 2.1 - night * 1.6;
+  sun.position.set((0.2 + Math.cos(t * Math.PI) * 0.9) * 0.9, 0.55 + Math.sin(t * Math.PI) * 0.75, 0.7);
+  for (const g of glows) g.material.opacity = Math.max(g.userData.always || 0, night * 0.85);
+  audio.setDay(t);
 }
 function title() {
-  const sc = buildings.length * 10 + villagers.length * 5 + state.stats.quests * 15 + state.gold + state.food * 0.5 + state.happy * 0.3;
-  return sc < 70 ? 'ちいさな 村' : sc < 150 ? 'にぎやかな 町' : sc < 250 ? 'りっぱな 王国' : 'でんせつの 王国';
+  const sc = ourScore() + state.stats.miracles * 4;
+  return sc < 60 ? 'ちいさな 村' : sc < 120 ? 'にぎやかな 町' : sc < 190 ? 'りっぱな 王国' : 'でんせつの 王国';
 }
 function fmtTime() {
   if (state.len <= 0) return '⏳ のんびり';
   const r = Math.max(0, state.len - state.elapsed);
-  return state.finished ? '🌙 一日の おわり' : `⏳ のこり ${Math.floor(r / 60)}:${String(Math.floor(r % 60)).padStart(2, '0')}`;
+  return state.finished ? '🌙 一日の おわり' : `⏳ ${Math.floor(r / 60)}:${String(Math.floor(r % 60)).padStart(2, '0')}`;
 }
 function drawBoard() {
   boardDirty = false;
@@ -698,38 +953,42 @@ function drawBoard() {
   c.fillStyle = '#fff8e7'; c.strokeStyle = '#3a2a1a'; c.lineWidth = 8;
   c.beginPath(); c.roundRect(6, 6, W - 12, H - 12, 34); c.fill(); c.stroke();
   c.fillStyle = '#3a2a1a'; c.textBaseline = 'middle'; c.textAlign = 'left';
-  const res = `🪵 ${s.wood}   🍞 ${s.food}   💰 ${s.gold}   ${s.happy >= 70 ? '😊' : s.happy >= 40 ? '😐' : '😠'} ${s.happy}%   👥 ${villagers.length}`;
+  const res = `🪵 ${s.wood}  🍞 ${s.food}  💰 ${s.gold}  ${s.happy >= 70 ? '😊' : s.happy >= 40 ? '😐' : '😠'} ${s.happy}%  👥 ${villagers.length}  ✨ ${s.faith}`;
+  const chap = s.epilogue ? `📖 第 ${s.day} 日　いつもの 一日` : s.chapterTitle ? `📖 ${s.chapterTitle}` : '📖 …';
+  const score = s.rival ? `🏰 わが国 ${ourScore()} ： ${rivalScore()} トナリア` : '';
+  const pr = prayers.size ? `🙏 いのり：${[...prayers.values()][0].text}` : '';
   if (s.finished && s.showSummary) {
     c.textAlign = 'center';
-    c.font = '700 62px ' + FONT; c.fillText(`🌙 きょうの 称号：${title()}`, W / 2, 76);
-    c.font = '700 44px ' + FONT; c.fillText(res, W / 2, 160);
-    c.fillText(`🏠 建物 ${buildings.length}   👑 おふれ ${s.stats.quests}   🦊 追い払い ${s.stats.fox}`, W / 2, 232);
-    c.fillText(`😴 起こした ${s.stats.woke}   🫨 ゆれ ${s.stats.quakes}   🔨 修理 ${s.stats.fixed}`, W / 2, 304);
+    c.font = '700 60px ' + FONT; c.fillText(`🌙 きょうの 称号：${title()}`, W / 2, 74, W - 80);
+    c.font = '700 42px ' + FONT; c.fillText(res, W / 2, 156, W - 80);
+    c.fillText(`✨ きせき ${s.stats.miracles} 回   🏠 建物 ${buildings.filter((b) => b.done).length}   ${score}`, W / 2, 230, W - 80);
+    c.fillText(s.storyIdx >= STORY.length ? '🤝 ふたつの 国は なかよし。また あした' : '📖 物語は あしたへ つづく…', W / 2, 304, W - 80);
   } else {
-    c.font = '700 44px ' + FONT; c.fillText(res, 40, 70, 740);
-    c.textAlign = 'right'; c.font = '700 34px ' + FONT; c.fillText(fmtTime(), W - 40, 70); c.textAlign = 'left';
-    c.fillStyle = '#ffe28a'; c.beginPath(); c.roundRect(28, 118, W - 56, 86, 22); c.fill();
-    c.fillStyle = '#3a2a1a'; c.font = '700 48px ' + FONT; c.fillText(`👑 おふれ：${quest ? quest.t : ''}`, 46, 163, W - 92);
-    c.font = '700 26px ' + FONT; c.fillStyle = '#a0703a'; c.fillText('王国かわら版', 44, 236);
-    c.fillStyle = '#3a2a1a'; c.font = '700 44px ' + FONT; c.fillText(s.news[0] || '', 44, 288, W - 88);
-    c.fillStyle = '#9a8468'; c.font = '700 30px ' + FONT; c.fillText(s.news[1] || '', 44, 342, W - 88);
+    c.font = '700 42px ' + FONT; c.fillText(res, 40, 62, 830);
+    c.textAlign = 'right'; c.font = '700 34px ' + FONT; c.fillText(fmtTime(), W - 40, 62); c.textAlign = 'left';
+    c.fillStyle = '#ffe9a8'; c.beginPath(); c.roundRect(28, 104, W - 56, 76, 20); c.fill();
+    c.fillStyle = '#3a2a1a'; c.font = '700 42px ' + FONT; c.fillText(chap, 46, 143, score ? 560 : W - 92);
+    if (score) { c.textAlign = 'right'; c.font = '700 32px ' + FONT; c.fillText(score, W - 46, 143, 440); c.textAlign = 'left'; }
+    if (pr) { c.fillStyle = '#fff0a8'; c.strokeStyle = '#c98a00'; c.lineWidth = 4; c.beginPath(); c.roundRect(28, 196, W - 56, 72, 20); c.fill(); c.stroke(); c.fillStyle = '#3a2a1a'; c.font = '700 40px ' + FONT; c.fillText(pr, 46, 233, W - 92); }
+    else { c.font = '700 40px ' + FONT; c.fillText(s.log[0] || '', 44, 233, W - 88); }
+    c.fillStyle = '#8a7458'; c.font = '700 32px ' + FONT; c.fillText((pr ? s.log.find((x) => !x.startsWith('🙏')) : s.log[1]) || '', 44, 316, W - 88);
   }
   boardTex.needsUpdate = true;
   $('hudRes').textContent = res; $('hudTime').textContent = fmtTime();
-  $('hudKing').textContent = `👑 おふれ：${quest ? quest.t : ''}`; $('hudNews').textContent = `📰 ${s.news[0] || ''}`;
+  $('hudChap').textContent = chap + (score ? `　${score}` : '');
+  $('hudLog').textContent = s.log.find((x) => !x.startsWith('🙏')) || ''; $('hudPray').textContent = pr; $('hudPray').style.display = pr ? '' : 'none';
 }
 function finishDay() {
   state.finished = true; state.showSummary = true; boardDirty = true; saveGame();
-  sfx.fanfare(); news(`🌙 一日の おわり。称号は「${title()}」`);
-  for (let i = 0; i < 10; i++) setTimeout(() => puff(pick(['🎆', '🎇', '✨', '🎉']), new V3(rand(-10, 10), rand(2, 7), rand(-10, 6)), 2.6, 2, 1.8), i * 260);
-  for (const v of villagers) if (v.st !== 'held') v.flash(pick(['🎆 たまや〜！', '😊 いい 一日だった', '🥱 ねむい…']), 4);
+  sfx.fanfare(); log(`🌙 一日の おわり。称号は「${title()}」`); fireworks(8);
+  for (const v of villagers) if (v.st !== 'held' && v.st !== 'hang') v.flash(pick(['🎆 たまや〜！', '😊 いい 一日だった', '🥱 ねむい…', '🙏 神さま また あした']), 4);
   setTimeout(() => { state.showSummary = false; boardDirty = true; }, 30000);
+  const st = state.stats;
   if (!renderer.xr.isPresenting) {
-    const s = state.stats;
     $('endTitle').textContent = `🌙 ${title()}`;
-    $('endLead').textContent = '王国の 一日が おわりました。きょうの 王国史：';
-    $('endTable').innerHTML = [['👥 住民', villagers.length], ['🏠 建物', buildings.length], ['🪵 木 / 🍞 パン / 💰 ゴールド', `${state.wood} / ${state.food} / ${state.gold}`], ['😊 ごきげん', state.happy + '%'],
-      ['👑 かなえた おふれ', s.quests], ['🦊 追い払った キツネ', s.fox], ['🍞 ぬすまれた パン', s.stolen], ['😴 起こした さぼり', s.woke], ['🫨 ゆれ / 🔨 修理', `${s.quakes} / ${s.fixed}`]]
+    $('endLead').textContent = state.storyIdx >= STORY.length ? 'ふたつの 国は なかよく なりました。王国は あしたも つづきます。' : `物語は「${state.chapterTitle || 'はじまった ばかり'}」まで。つづきは「あしたへ」で。`;
+    $('endTable').innerHTML = [['👥 住民 / 🏠 建物', `${villagers.length} / ${buildings.filter((b) => b.done).length}`], ['🪵 木 / 🍞 パン / 💰 ゴールド', `${state.wood} / ${state.food} / ${state.gold}`], ['😊 ごきげん / ✨ 信仰', `${state.happy}% / ${state.faith}`],
+      ['✨ おこした きせき', st.miracles], ['👆 追い払った どろぼう', st.fox], ['🆘 たすけた 村人', st.rescued], ['🫨 ゆれ / 🔥 かじ', `${st.quakes} / ${st.fires}`], ['🏰 わが国 ： トナリア', state.rival ? `${ourScore()} ： ${rivalScore()}` : '—']]
       .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
     $('end').style.display = 'flex';
   }
@@ -737,12 +996,12 @@ function finishDay() {
 
 // ───────────────────────── pointers: mouse/touch ray, VR pinch points
 const raycaster = new THREE.Raycaster(), invK = new THREE.Matrix4();
-function makePointer(mode) {
+function makePointer(mode, idx) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.09, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false }));
   ring.rotation.x = Math.PI / 2; ring.visible = false; ring.renderOrder = 4; kingdom.add(ring);
-  return { mode, active: false, down: false, was: false, held: null, hover: null, ndc: new THREE.Vector2(), lo: new V3(), ld: new V3(), lpos: new V3(), wpos: new V3(), last: new V3(), ring, ringOk: true, orbit: false };
+  return { mode, idx, active: false, down: false, was: false, held: null, hover: null, ndc: new THREE.Vector2(), lo: new V3(), ld: new V3(), lpos: new V3(), wpos: new V3(), last: new V3(), ring, orbit: false };
 }
-const mouse = makePointer('ray'), hands = [makePointer('point'), makePointer('point')];
+const mouse = makePointer('ray', -1), hands = [makePointer('point', 0), makePointer('point', 1)];
 function pickEnt(p) {
   let best = null, score = 1e9;
   for (const e of ents) {
@@ -754,7 +1013,7 @@ function pickEnt(p) {
     } else {
       const ox = cx - p.lo.x, oy = cy - p.lo.y, oz = cz - p.lo.z, t = ox * p.ld.x + oy * p.ld.y + oz * p.ld.z;
       if (t < 0) continue;
-      const d2 = ox * ox + oy * oy + oz * oz - t * t, R = e.grabR + 0.25;
+      const d2 = ox * ox + oy * oy + oz * oz - t * t, R = e.grabR + 0.3;
       if (d2 < R * R && t - e.grabR * 0.5 < score) { score = t - e.grabR * 0.5; best = e; }
     }
   }
@@ -765,33 +1024,33 @@ function dragPos(p) {
   if (p.ld.y < -1e-3) { const t = (0.6 - p.lo.y) / p.ld.y; p.last.copy(p.lo).addScaledVector(p.ld, t); }
   return p.last;
 }
+function buzz(p, v = 0.5, ms = 30) {
+  if (p.idx < 0) return;
+  try { const gp = xr.src[p.idx] && xr.src[p.idx].gamepad; if (gp && gp.hapticActuators && gp.hapticActuators[0]) gp.hapticActuators[0].pulse(v, ms); } catch { /* no haptics */ }
+}
 function pointerFrame(p) {
   if (!p.active) { if (p.held) { p.held.onDrop?.(p, p.last); p.held = null; } p.ring.visible = false; p.was = false; return; }
   if (p.mode === 'ray') { raycaster.setFromCamera(p.ndc, camera); p.lo.copy(raycaster.ray.origin).applyMatrix4(invK); p.ld.copy(raycaster.ray.direction).transformDirection(invK); }
   else p.lpos.copy(p.wpos).applyMatrix4(invK);
   const justDown = p.down && !p.was; p.was = p.down;
   if (!p.held) {
-    p.hover = state.started ? pickEnt(p) : null;
+    const h = state.started ? pickEnt(p) : null;
+    if (h !== p.hover && h) buzz(p, 0.2, 15);
+    p.hover = h; if (h && h.peek !== undefined) h.peek = 0.4;
     if (justDown) {
-      if (p.hover) { p.ringOk = true; dragPos(p); if (p.hover.onGrab(p) !== false) p.held = p.hover; }
+      if (h) { dragPos(p); buzz(p, 0.7, 40); if (h.onGrab(p) !== false) p.held = h; }
       else if (p.mode === 'ray') p.orbit = true;
     }
   }
   if (p.held) {
     const lp = dragPos(p);
     p.held.onDrag?.(p, lp);
-    if (!p.down) { p.held.onDrop?.(p, lp); p.held = null; }
+    if (!p.down) { p.held.onDrop?.(p, lp); p.held = null; buzz(p, 0.5, 30); }
   }
   if (!p.down) p.orbit = false;
   const tgt = p.held || p.hover;
   p.ring.visible = !!tgt && !(p.mode === 'ray' && !p.held && p.touch);
-  if (tgt) {
-    const dragging = p.held && (p.held instanceof Building || p.held instanceof PaletteItem);
-    p.ring.position.set(dragging ? p.last.x : tgt.pos.x, 0.12, dragging ? p.last.z : tgt.pos.z);
-    p.ring.scale.setScalar(tgt.def ? tgt.def.r : tgt.grabR);
-    p.ring.material.color.set(p.held ? (p.ringOk ? 0x4caf6a : 0xe2574c) : 0xffffff);
-    if (tgt instanceof PaletteItem && !p.held) p.ring.position.y = -0.2;
-  }
+  if (tgt) { p.ring.position.set(tgt.pos.x, tgt instanceof Cloud ? tgt.pos.y - 1.2 : 0.12, tgt.pos.z); p.ring.scale.setScalar(tgt.grabR); p.ring.material.color.set(p.held ? 0xffc928 : 0xffffff); }
 }
 const cv = renderer.domElement;
 function setNdc(e) { mouse.ndc.set(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1); }
@@ -804,18 +1063,20 @@ cv.addEventListener('pointermove', (e) => {
 });
 const up = () => { mouse.down = false; };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-cv.addEventListener('wheel', (e) => { e.preventDefault(); orbit.dist = clamp(orbit.dist * (1 + Math.sign(e.deltaY) * 0.08), 0.3, 2.8); }, { passive: false });
-window.addEventListener('keydown', (e) => { if (e.key === 'q' && state.started) quake(1); });
-$('quakeBtn').addEventListener('click', () => quake(1));
+cv.addEventListener('wheel', (e) => { e.preventDefault(); orbit.dist = clamp(orbit.dist * (1 + Math.sign(e.deltaY) * 0.08), 0.3, 3.2); }, { passive: false });
+window.addEventListener('keydown', (e) => { if (e.key === 'q' && state.started) quake(1); if (e.key === 'm') toggleMute(); });
+function toggleMute() { audio.setMuted(!audio.muted); $('muteBtn').textContent = audio.muted ? '🔇' : '🔊'; try { localStorage.setItem('tenohira-mute', audio.muted ? '1' : ''); } catch { /* ignore */ } }
+$('muteBtn').addEventListener('click', toggleMute);
 
 // ───────────────────────── XR: hands (pinch) and controllers (trigger / grip)
-const xr = { mode: null, placeIn: 0, sel: [false, false], hand: [], ctrl: [], cur: [], headPrev: new V3(), headVel: new V3(), shake: 0, hasPrev: false };
+const xr = { mode: null, placeIn: 0, sel: [false, false], hand: [], ctrl: [], cur: [], src: [null, null], headPrev: new V3(), headVel: new V3(), shake: 0, hasPrev: false };
 const dotGeo = new THREE.SphereGeometry(0.0055, 8, 6), dotMat = new THREE.MeshBasicMaterial({ color: 0xfff1d0 });
 for (let i = 0; i < 2; i++) {
   const hand = renderer.xr.getHand(i), ctrl = renderer.xr.getController(i);
   scene.add(hand, ctrl); xr.hand.push(hand); xr.ctrl.push(ctrl);
   for (const [a, b] of [['selectstart', true], ['selectend', false], ['squeezestart', true], ['squeezeend', false]]) ctrl.addEventListener(a, () => { xr.sel[i] = b; });
-  ctrl.addEventListener('disconnected', () => { xr.sel[i] = false; });
+  ctrl.addEventListener('connected', (e) => { xr.src[i] = e.data; });
+  ctrl.addEventListener('disconnected', () => { xr.sel[i] = false; xr.src[i] = null; });
   const cur = new THREE.Mesh(new THREE.SphereGeometry(0.008, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false }));
   cur.visible = false; cur.renderOrder = 6; scene.add(cur); xr.cur.push(cur);
 }
@@ -835,7 +1096,6 @@ function xrFrame(dt) {
       p.wpos.copy(tmpB.set(0, 0, -0.05).applyQuaternion(tmpQ)).add(tmpA); p.down = xr.sel[i]; p.active = true;
     } else { p.active = false; p.down = false; }
     cur.visible = p.active; cur.position.copy(p.wpos); cur.material.color.set(p.down ? 0xffc928 : 0xffffff); cur.scale.setScalar(p.down ? 1.5 : 1);
-    // the flag moves the whole island
   }
   // real shaking (turbulence, a bumpy road, or shaking your own head) becomes a quake
   camera.getWorldPosition(tmpA);
@@ -851,8 +1111,9 @@ function xrFrame(dt) {
 }
 function placeIsland() {
   camera.getWorldPosition(tmpA); camera.getWorldDirection(tmpB); tmpB.y = 0;
-  if (tmpB.lengthSq() < 1e-4) tmpB.set(0, 0, -1); tmpB.normalize();
-  root.position.copy(tmpA).addScaledVector(tmpB, SHELF_R * S + 0.19); root.position.y = tmpA.y - 0.40;
+  if (tmpB.lengthSq() < 1e-4) tmpB.set(0, 0, -1);
+  tmpB.normalize();
+  root.position.copy(tmpA).addScaledVector(tmpB, HZ * S + 0.2); root.position.y = tmpA.y - 0.42;
   root.rotation.y = Math.atan2(-tmpB.x, -tmpB.z);
 }
 class Flag extends Ent {
@@ -861,8 +1122,8 @@ class Flag extends Ent {
     this.g = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3, 6), flat(0x8a5a2b)); pole.position.y = 1.5;
     const cloth = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.5, 3), flat(0xe2574c)); cloth.rotation.z = -Math.PI / 2; cloth.position.set(0.75, 2.5, 0);
-    this.g.add(pole, cloth); this.g.position.set(15.5, 0, 14.5); this.pos = this.g.position; this.grabR = 1.3; this.grabY = 2.2;
-    const tag = makeSprite(1.0); setSprite(tag, '🚩 島を うごかす', 'l'); tag.position.y = 3.3; this.g.add(tag);
+    this.g.add(pole, cloth); this.g.position.set(HX + 1.6, -1, HZ + 1.2); this.pos = this.g.position; this.grabR = 1.3; this.grabY = 2.2;
+    const tag = makeSprite(1.0); setSprite(tag, '🚩 国ごと うごかす', 'l'); tag.position.y = 3.3; this.g.add(tag);
     kingdom.add(this.g); this.g.visible = false;
   }
   canGrab() { return this.g.visible; }
@@ -877,28 +1138,32 @@ async function startXR(mode) {
   xr.mode = mode; xr.placeIn = 25; xr.hasPrev = false; xr.shake = 0;
   document.body.classList.add('xr');
   scene.background = mode === 'immersive-ar' ? null : skyColor;
-  table.visible = mode !== 'immersive-ar'; flag.g.visible = true;
+  flag.g.visible = true;
   root.position.set(0, 0.8, -0.5);
   session.addEventListener('end', () => {
-    document.body.classList.remove('xr'); xr.mode = null; scene.background = skyColor; table.visible = true; flag.g.visible = false;
-    root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); kingdom.scale.setScalar(S = 0.0165);
-    for (const p of hands) { p.active = false; p.down = false; } for (const c of xr.cur) c.visible = false;
-    fitCamera(); $('start').style.display = 'flex'; state.started = false; saveGame();
+    document.body.classList.remove('xr', 'playing'); xr.mode = null; scene.background = skyColor; flag.g.visible = false;
+    saveGame(); state.started = false;
+    root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); kingdom.scale.setScalar(S = 0.0165); fitShadow();
+    for (const p of hands) { p.active = false; p.down = false; }
+    for (const c of xr.cur) c.visible = false;
+    fitCamera(); $('start').style.display = 'flex'; audio.suspend(); refreshStart();
   });
 }
 
 // ───────────────────────── start / loop
 function radio(name) { return document.querySelector(`input[name="${name}"]:checked`).value; }
 function begin(inXR) {
-  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* silent */ } } else actx.resume();
+  audio.resume();
   state.len = +radio('len') * 60; state.quakeMode = radio('quake');
-  S = inXR ? +radio('size') : 0.0165; kingdom.scale.setScalar(S);
+  state.pace = state.len > 0 ? clamp(900 / state.len, 0.8, 2.4) : 1;
+  S = inXR ? +radio('size') : 0.0165; kingdom.scale.setScalar(S); fitShadow();
   const save = $('chkNew').checked ? null : loadSave();
-  if (!save) Object.assign(state, { wood: 12, food: 10, gold: 5, happy: 70, questIdx: 0, stats: { fox: 0, stolen: 0, woke: 0, quests: 0, quakes: 0, fixed: 0 } });
-  Object.assign(state, { elapsed: 0, finished: false, showSummary: false, started: true, quakeT: 0, quakeCool: 12, news: [save ? '☀️ あたらしい 朝。王国は きょうも へいわ' : '☀️ 王国、ひっそりと はじまる'] });
-  foxT = rand(40, 60); hungerT = 28; flavorT = 22; autoQuakeT = rand(70, 120);
   buildWorld(save);
-  $('chkNew').checked = false; $('saveRow').style.display = '';
+  Object.assign(state, { elapsed: 0, finished: false, showSummary: false, started: true, quakeT: 0, quakeCool: 12, time: 0, log: [] });
+  state.epilogue = !!save && state.storyIdx >= STORY.length; orbit.az = 0; foxT = rand(70, 100); hungerT = 28; flavorT = 26; autoQuakeT = rand(100, 150); hangT = rand(80, 130); tradeT = 30;
+  if (state.epilogue) { setSprite(banner, `📖 第 ${state.day} 日　いつもの 一日`, 'c'); banner.material.opacity = 1; bannerT = 4.5; log(`☀️ 第 ${state.day} 日の 朝。王国は きょうも へいわ`); }
+  else if (save) log(`☀️ 第 ${state.day} 日の 朝。物語の つづき`);
+  $('chkNew').checked = false;
   $('start').style.display = 'none'; $('end').style.display = 'none'; document.body.classList.add('playing');
   if (!inXR && state.quakeMode !== 'off' && window.DeviceMotionEvent) {
     const listen = () => window.addEventListener('devicemotion', onMotion);
@@ -911,47 +1176,51 @@ function onMotion(e) {
   const a = e.acceleration; if (!a || a.x == null) return;
   if (Math.hypot(a.x, a.y, a.z) > 9 && state.started && state.quakeMode !== 'off' && state.quakeCool <= 0 && !renderer.xr.isPresenting) quake(1);
 }
+function refreshStart() {
+  const s = loadSave(); $('saveRow').style.display = s ? '' : 'none';
+  if (s) $('saveInfo').textContent = `つづきから：第 ${s.day || 1} 日・${s.storyIdx >= STORY.length ? '物語の あと' : (s.chapterTitle || '第1章')}（住民 ${s.pop} 人）`;
+}
 $('btnScreen').addEventListener('click', () => begin(false));
-$('btnVR').addEventListener('click', async () => { try { begin(true); await startXR('immersive-vr'); } catch (e) { console.warn(e); alert('VR を はじめられませんでした：' + e.message); S = 0.0165; kingdom.scale.setScalar(S); } });
-$('btnAR').addEventListener('click', async () => { try { begin(true); await startXR('immersive-ar'); } catch (e) { console.warn(e); alert('MR を はじめられませんでした：' + e.message); S = 0.0165; kingdom.scale.setScalar(S); } });
+for (const [id, mode, name] of [['btnVR', 'immersive-vr', 'VR'], ['btnAR', 'immersive-ar', 'MR']]) {
+  $(id).addEventListener('click', async () => { try { begin(true); await startXR(mode); } catch (e) { console.warn(e); alert(`${name} を はじめられませんでした：${e.message}`); S = 0.0165; kingdom.scale.setScalar(S); fitShadow(); } });
+}
 $('btnContinue').addEventListener('click', () => { $('end').style.display = 'none'; });
-$('btnAgain').addEventListener('click', () => { $('end').style.display = 'none'; state.started = false; document.body.classList.remove('playing'); $('start').style.display = 'flex'; });
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+$('btnAgain').addEventListener('click', () => { $('end').style.display = 'none'; saveGame(); state.started = false; document.body.classList.remove('playing'); $('start').style.display = 'flex'; refreshStart(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); audio.suspend(); } else if (state.started) audio.resume(); });
 
-let lastT = performance.now();
-let boardT = 0;
+let lastT = performance.now(), boardT = 0;
 renderer.setAnimationLoop(() => {
   const now = performance.now(), dt = Math.min((now - lastT) / 1000, 0.1); lastT = now;
   const inXR = renderer.xr.isPresenting;
-  if (!inXR) { if (!state.started) orbit.az += dt * 0.08; placeCamera(); }
+  if (!inXR) { if (!state.started) orbit.az = Math.sin(now / 9000) * 0.35; placeCamera(); }
   root.updateMatrixWorld(true); invK.copy(kingdom.matrixWorld).invert();
   if (inXR) { xrFrame(dt); mouse.active = false; }
   pointerFrame(mouse); pointerFrame(hands[0]); pointerFrame(hands[1]);
-  if (state.started && !document.hidden) simulate(dt);
+  if (state.started && !document.hidden) { const n = Math.max(1, Math.round(state.speed)); for (let i = 0; i < n; i++) simulate(dt); }
   else { for (const v of villagers) v.tick(dt); if (king) king.tick(dt); for (const a of animals) a.tick(dt); }
-  for (const p of palette) p.update();
+  if (bannerT > 0) { bannerT -= dt; banner.material.opacity = clamp(bannerT, 0, 1); if (bannerT <= 0) banner.visible = false; }
   updateParts(dt); updateSky();
   boardT -= dt; if (boardT <= 0 && (boardDirty || state.len > 0)) { boardT = 0.5; drawBoard(); }
   renderer.render(scene, camera);
 });
 
 // ───────────────────────── boot
-const palette = [];
 (async function boot() {
   const bar = document.querySelector('#loadbar i');
+  try { if (localStorage.getItem('tenohira-mute')) toggleMute(); } catch { /* ignore */ }
+  initOffline(({ state: st, done, total }) => {
+    $('offline').textContent = st === 'ready' ? '✈️ オフラインで あそべます（保存ずみ）' : st === 'caching' ? `⬇️ オフライン用に 保存中… ${done}/${total}` : st === 'error' ? '⚠️ オフライン用の 保存が まだ 終わって いません。通信の ある 所で もう一度 ひらいて ください' : '';
+  });
   try { await loadModels((f) => { bar.style.width = (f * 100).toFixed(0) + '%'; }); }
   catch (e) { console.error(e); document.querySelector('#loadbar').outerHTML = '<p style="color:#b00020;font-weight:700">モデルを 読みこめませんでした。通信を たしかめて、もう一度 ひらいて ください。</p>'; return; }
-  const types = Object.keys(BUILD);
-  types.forEach((t, i) => { const a = (i / (types.length - 1) - 0.5) * 2.0; palette.push(new PaletteItem(t, new V3(Math.sin(a) * SHELF_R, -0.25, Math.cos(a) * SHELF_R))); });
   flag = new Flag();
-  buildWorld(null); // a quiet preview behind the title card
-  for (const v of villagers) v.say('');
+  buildWorld(loadSave()); // a quiet preview behind the title card
   $('loadbar').style.display = 'none';
-  $('btnScreen').disabled = false;
-  if (loadSave()) $('saveRow').style.display = '';
+  $('btnScreen').disabled = false; refreshStart();
   if (navigator.xr) {
     navigator.xr.isSessionSupported('immersive-vr').then((ok) => { $('btnVR').disabled = !ok; }).catch(() => {});
     navigator.xr.isSessionSupported('immersive-ar').then((ok) => { $('btnAR').disabled = !ok; }).catch(() => {});
   }
-  window.TK = { cam: camera, state, quake, spawnFox: () => { if (!fox) fox = new Fox(); }, finishDay, buildings, villagers, addBuilding, gain, ents, hands, mouse, orbit };
+  window.TK = { cam: camera, state, story, STORY, quake, spawnIntruder, startFire, startDrought, startHang, festival, finishDay, buildings, villagers, intruders, prayers, gain, ents, hands, mouse, orbit, kingdom, wheat,
+    get cloud() { return cloud; }, get king() { return king; }, get site() { return site; } };
 })();

@@ -4,8 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>てのひら王国 — TENOHIRA KINGDOM</title>
-<meta name="description" content="ひざの上に 浮かぶ 小さな 王国を、指で つまんで 育てる 箱庭 VR（Meta Quest・PC・スマホ）。座ったまま、飛行機でも 電車でも ソファでも。">
+<meta name="description" content="ひざの上の 小さな 王国を 神さまに なって 見まもる 箱庭 VR（Meta Quest・PC・スマホ）。村人が 自分たちで 国を そだて、となりの 国との 物語が 進む。座ったまま、飛行機でも 電車でも ソファでも。">
 <meta name="theme-color" content="#8ecbff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="てのひら王国">
 <script type="importmap">
 { "imports": { "three": "./js/vendor/three/build/three.module.js", "three/addons/": "./js/vendor/three/examples/jsm/" } }
 </script>
@@ -19,15 +25,17 @@
   #hud { position:fixed; left:0; right:0; top:0; padding:8px 10px; pointer-events:none; display:none; z-index:3; }
   body.playing #hud { display:block; }
   body.xr #hud, body.xr #hint { display:none !important; }
-  @media (max-width: 640px) { #hint { display:none !important; } #hud .row { font-size:13px; padding:3px 9px; } #quakeBtn { bottom:10px; } }
+  @media (max-width: 640px) { #hint { display:none !important; } #hud .row { font-size:13px; padding:3px 9px; }  }
   #hud .row { display:inline-block; background:rgba(255,248,231,.92); border:2px solid var(--ink); border-radius:14px;
     padding:4px 12px; margin:0 6px 6px 0; font-weight:700; font-size:15px; box-shadow:0 2px 0 rgba(58,42,26,.35); }
   #hud .king { background:#fff1c2; }
   #hint { position:fixed; left:0; right:0; bottom:8px; text-align:center; font-size:13px; font-weight:700; pointer-events:none;
     color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.6); z-index:3; display:none; }
   body.playing #hint { display:block; }
-  #quakeBtn { position:fixed; right:10px; bottom:34px; z-index:4; display:none; }
-  body.playing #quakeBtn { display:block; } body.xr #quakeBtn { display:none; }
+  #muteBtn { position:fixed; right:10px; top:8px; z-index:12; padding:6px 10px; font-size:18px; }
+  body.xr #muteBtn { display:none; }
+  #hud .pray { background:#fff0a8; border-color:#c98a00; }
+  #hud { padding-right:64px; }
   .overlay { position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; padding:14px;
     background:linear-gradient(180deg, rgba(142,203,255,.55), rgba(255,217,176,.75)); overflow-y:auto; }
   .card { background:var(--paper); border:3px solid var(--ink); border-radius:22px; padding:20px 22px; max-width:560px; width:100%;
@@ -65,17 +73,18 @@
 
 <div id="hud">
   <div><span class="row" id="hudRes">…</span><span class="row" id="hudTime"></span></div>
-  <div><span class="row king" id="hudKing"></span></div>
-  <div><span class="row" id="hudNews"></span></div>
+  <div><span class="row king" id="hudChap"></span></div>
+  <div><span class="row pray" id="hudPray" style="display:none"></span></div>
+  <div><span class="row" id="hudLog"></span></div>
 </div>
-<div id="hint">つまんで うごかす：下の 建物を 島へ／住民・キツネ・ヒツジも つまめる　｜　なにも ない ところを ドラッグで 回す・ホイールで 拡大</div>
-<button id="quakeBtn" title="ゆらす">🫨 ゆらす</button>
+<div id="hint">見まもる のが 基本。🙏 いのりが 出たら 手を かす：キツネ・スパイ・おちそうな 人は つまむ／かたむいた 建物は 2 回 つまむ／☁️ 雲を 火や 畑の 上へ　｜　ドラッグで 回す・ホイールで 拡大</div>
+<button id="muteBtn" title="音の オン・オフ（M）">🔊</button>
 
 <div class="overlay" id="start">
   <div class="card">
     <h1>てのひら王国<small>TENOHIRA KINGDOM</small></h1>
-    <p>ひざの 上に 浮かぶ 小さな 王国を、指で つまんで 育てる 箱庭。<br>座ったまま、腕を 広げずに あそべます（飛行機・電車・ソファ）。</p>
-    <fieldset><legend>あそぶ 長さ（この 時間で 王国の 一日が 朝から 夜へ）</legend>
+    <p>あなたは <b>神さま</b>。ひざの 上の 小さな 王国を 見まもります。<br>王さまと 村人が 自分たちで 国を そだて、となりの 国との 物語が 進みます。<br>座ったまま、腕を 広げずに あそべます（飛行機・電車・ソファ）。</p>
+    <fieldset><legend>あそぶ 長さ（この 時間で 一日が 朝から 夜へ。物語は 全 9 章）</legend>
       <div class="opts" id="optLen">
         <label><input type="radio" name="len" value="5"><span>5 分</span></label>
         <label><input type="radio" name="len" value="15" checked><span>15 分</span></label>
@@ -96,8 +105,9 @@
         <label><input type="radio" name="size" value="0.022"><span>大（広い 机）</span></label>
       </div></fieldset>
     <div class="how">
-      <b>つまむ</b>だけ：手前の 棚の 建物を 島に 置く → 住民が はたらく。<b>さぼり</b>は つまんで 起こす。<b>キツネ</b>は つまんで 追い払う。
-      かたむいた 建物は つまんで <b>なおす</b>。<b>王さまの おふれ</b>を かなえると ごほうび。VR では 🚩 を つまむと 島ごと 動かせます。
+      <b>見まもる</b>のが 基本です。村人は 木を 切り、家を 建て、パンを やき、ときどき さぼります。<br>
+      こまった とき だけ <b>🙏 いのり</b>が 出ます。手を かすと <b>✨ 信仰</b>が 上がり、ほうって おいても 村人が 自分たちで なんとか します。<br>
+      <b>つまむ</b>：どろぼうの キツネと スパイ・がけから おちそうな 人・かたむいた 建物（2 回）・さぼり。<b>☁️ 雲</b>を つまんで、火事や かわいた 畑の 上へ。VR では 🚩 で 国ごと 動かせます。
     </div>
     <div id="loadbar"><i></i></div>
     <div class="btns">
@@ -106,8 +116,9 @@
       <button id="btnScreen" disabled>この 画面で</button>
     </div>
     <div class="btns" id="saveRow" style="display:none;margin-top:8px">
-      <label style="font-size:13px;font-weight:700"><input type="checkbox" id="chkNew"> 前の 王国を 消して、あたらしく はじめる</label>
+      <div style="font-size:13px;font-weight:700"><div id="saveInfo"></div><label><input type="checkbox" id="chkNew"> 前の 王国を 消して、さいしょから はじめる</label></div>
     </div>
+    <p class="credit" id="offline" style="font-weight:700;color:#3a7a4a;min-height:1.2em"></p>
     <p class="credit">3D モデル：<a href="https://polyfork.dev/assets" target="_blank" rel="noopener">Polyfork</a>（CC BY 4.0）・<a href="models/CREDITS.md">一覧</a>　／　three.js</p>
   </div>
 </div>
@@ -117,7 +128,7 @@
     <h1 id="endTitle">一日の おわり</h1>
     <p id="endLead"></p>
     <table id="endTable"></table>
-    <div class="btns"><button class="primary" id="btnContinue">このまま つづける</button><button id="btnAgain">もう 一日</button></div>
+    <div class="btns"><button class="primary" id="btnContinue">このまま つづける</button><button id="btnAgain">あしたへ</button></div>
   </div>
 </div>
 

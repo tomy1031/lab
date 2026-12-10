@@ -656,15 +656,23 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
 }
 
 // 25 てのひら王国 — TENOHIRA KINGDOM: a lap-sized kingdom you grow by pinching, played seated (three.js + WebXR).
-// Plain static files: no build step, no service worker, no tools/bundle.mjs. What ships is copied as it is — the
-// page, the ES modules (with the vendored three.js in js/vendor/three/) and the models (Polyfork GLB files and
-// their CREDITS.md). README.md and docs/ stay in the repository; docs/preview.jpg becomes the lab page card's picture.
+// Plain static files: no build step, no tools/bundle.mjs. What ships is copied as it is — the page, the ES
+// modules (with the vendored three.js in js/vendor/three/) and the models (Polyfork GLB files and their
+// CREDITS.md), plus the offline kit: sw.js (precaches every runtime file so the game plays with no network; its
+// file list and VERSION are maintained by hand in that file), manifest.webmanifest and the icons in img/.
+// The page, js/ and models/ are required (without them a link page is published); the offline kit is copied
+// when present, so an older ref without it still publishes the game, online-only.
+// README.md and docs/ stay in the repository; docs/preview.jpg becomes the lab page card's picture.
 {
   const dest = path.join(out, 'tenohira-kingdom');
   try {
     const src = exportDir(refs.tenohira, 'tenohira-kingdom');
     fs.mkdirSync(dest, { recursive: true });
     for (const f of ['index.html', 'js', 'models']) copy(path.join(src, f), path.join(dest, f));
+    const offlineKit = ['sw.js', 'manifest.webmanifest', 'img'];
+    const absent = offlineKit.filter((f) => !fs.existsSync(path.join(src, f)));
+    for (const f of offlineKit) if (!absent.includes(f)) copy(path.join(src, f), path.join(dest, f));
+    if (absent.length) console.warn(`tenohira-kingdom: ${absent.join(', ')} not found; the game is published without (complete) offline support`);
     const preview = path.join(src, 'docs', 'preview.jpg');
     if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'tenohira-kingdom.jpg'));
     else console.warn('tenohira-kingdom: docs/preview.jpg not found; the lab page card has no picture');
