@@ -12,7 +12,7 @@ import { extractMelody } from './melody.js';
 import { energyCurve, findSections } from './sections.js';
 import { gridDistance, onsetConfidence, melodyConfidence, beatRiseOf } from './confidence.js';
 
-export const ANALYSIS_VERSION = 1;
+export const ANALYSIS_VERSION = 2;
 
 /** Internal sample rate of the spectral paths. */
 const SR = 22050;

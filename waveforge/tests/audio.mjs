@@ -303,6 +303,59 @@ try {
   check(bd.same, 'bands(): returns the same object every call');
   check(bd.quiet > 0.25, 'bands(): a quiet (−26 dB) tone still moves the bass', `bass ${f2(bd.quiet)}`);
 
+  // --- 6b. miss muffle: the music low-pass sweeps down and back, a run holds and recovers once, the clock is untouched
+  const mf = await page.evaluate(async () => {
+    const { engine, makeTone } = window.__dev;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = { errs: [] };
+    try {
+      const nyq = engine.ctx.sampleRate / 2;
+      out.rest = [engine.muffleFilter.frequency.value, engine.muffleGain.gain.value, nyq];
+      // the resting filter is an exact pass-through: an impulse comes out on the same sample, unchanged
+      const oc = new OfflineAudioContext(1, 512, engine.ctx.sampleRate);
+      const b = oc.createBuffer(1, 512, oc.sampleRate); b.getChannelData(0)[100] = 0.5;
+      const s = oc.createBufferSource(); s.buffer = b;
+      const f = oc.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = -3; f.frequency.value = oc.sampleRate / 2;
+      s.connect(f); f.connect(oc.destination); s.start();
+      const y = (await oc.startRendering()).getChannelData(0);
+      let err = 0; for (let i = 0; i < y.length; i++) err = Math.max(err, Math.abs(y[i] - (i === 100 ? 0.5 : 0)));
+      out.passErr = err;
+      engine.setSong(makeTone(engine.ctx, 440, 6, 0.3)); engine.play();
+      await sleep(300);
+      const sample = async (ms, misses = []) => {
+        const tr = []; const t0 = performance.now(); let mi = 0;
+        while (performance.now() - t0 < ms) {
+          const t = performance.now() - t0;
+          while (mi < misses.length && misses[mi] <= t) { engine.muffle(); mi++; }
+          tr.push([t, engine.muffleFilter.frequency.value, engine.muffleGain.gain.value, engine.songTime, performance.now()]);
+          await sleep(8);
+        }
+        return tr;
+      };
+      out.one = await sample(900, [0]);
+      out.run = await sample(2200, [0, 220, 440, 660, 880, 1100]);   // a run of misses, ≈ 4.5 per second
+      engine.stop();
+    } catch (e) { out.errs.push(e.message); }
+    return out;
+  });
+  check(mf.errs.length === 0, 'muffle: no exceptions', mf.errs.join('; '));
+  if (!mf.errs.length) {
+    check(mf.rest[0] === mf.rest[2] && mf.rest[1] === 1, 'muffle: at rest the music filter sits at Nyquist with unity gain', `${f2(mf.rest[0], 0)} Hz`);
+    check(mf.passErr < 1e-6, 'muffle: the resting low-pass is an exact pass-through (no delay, no colour)', `max error ${mf.passErr.toExponential(1)}`);
+    const minF = Math.min(...mf.one.map((r) => r[1])), minG = Math.min(...mf.one.map((r) => r[2]));
+    const low = mf.one.filter((r) => r[1] < 1000).map((r) => r[0]);
+    const last = mf.one[mf.one.length - 1];
+    check(minF < 1000 && low.length && low[low.length - 1] < 600, 'muffle: one miss sweeps the music below 1 kHz and back within ≈ 0.6 s', `min ${f2(minF, 0)} Hz, below 1 kHz until ${f2(low[low.length - 1], 0)} ms`);
+    check(minG < 0.9 && minG > 0.75 && last[2] === 1 && last[1] === mf.rest[2], 'muffle: small level dip, fully recovered (Nyquist, gain 1)', `dip ${f2(20 * Math.log10(minG), 1)} dB`);
+    // a run: once down it stays down until the last miss, then recovers once
+    let rises = 0, down = false;
+    const runLow = mf.run.filter((r) => r[0] > 60 && r[0] < 1100);
+    for (const r of mf.run) { if (r[1] < 1000) down = true; else if (down && r[1] > 10000) { rises++; down = false; } }
+    check(runLow.every((r) => r[1] < 1000) && rises === 1 && mf.run[mf.run.length - 1][1] === mf.rest[2], 'muffle: a run of misses holds it down and it recovers once (no pumping)', `${rises} recovery`);
+    const slope = (mf.run[mf.run.length - 1][3] - mf.run[0][3]) / ((mf.run[mf.run.length - 1][4] - mf.run[0][4]) / 1000);
+    check(Math.abs(slope - 1) < 0.01, 'muffle: songTime runs at real-time speed through it', `slope ${f2(slope, 4)}`);
+  }
+
   // --- 7. decode
   const dc = await page.evaluate(async () => {
     const { engine, makeWav } = window.__dev;

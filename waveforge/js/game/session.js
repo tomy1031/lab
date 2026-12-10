@@ -406,7 +406,7 @@ export class GameSession extends Emitter {
     else vel.copy(w.velocity);
     if (!c.own) { this._bad(e, c.hand, 'hand', c.px, c.py, c.pz, vel); return; }
     const tq = timingQuality(Math.abs(err));
-    let reason = null, q = 0, normal = null;
+    let reason = null, q = 0, normal = null, power = -1;   // power: 0..1 how hard the swing was (HitInfo.power; feel only)
     switch (w.kind) {
       case 'slash': {
         const planar = Math.sqrt(vel.x * vel.x + vel.y * vel.y);
@@ -437,7 +437,7 @@ export class GameSession extends Emitter {
         }
         if (c.s <= 0.001 || c.s >= 0.999) { const al = _ax.dot(_o); off = Math.sqrt(off * off + al * al); } // only the end of the blade reached it
         const centring = 1 - clamp01(off / (this.noteShape === 'cube' ? CUBE.half : e.radius));
-        const power = clamp01((used - SLASH.minSpeed) / (SLASH.fullSpeed - SLASH.minSpeed));
+        power = clamp01((used - SLASH.minSpeed) / (SLASH.fullSpeed - SLASH.minSpeed));
         q = 0.55 * tq + 0.25 * centring + 0.2 * power;
         normal = _n;
         break;
@@ -445,12 +445,14 @@ export class GameSession extends Emitter {
       case 'smash': {
         const sp = vel.length();
         if (sp < SMASH.minSpeed) reason = 'speed';
-        q = 0.55 * tq + 0.45 * clamp01((sp - SMASH.minSpeed) / (SMASH.fullSpeed - SMASH.minSpeed));
+        power = clamp01((sp - SMASH.minSpeed) / (SMASH.fullSpeed - SMASH.minSpeed));
+        q = 0.55 * tq + 0.45 * power;
         break;
       }
       case 'punch': {
         const v = punchVerdict(vel.x, vel.y, vel.z, e.dir);
         if (v.reason) reason = v.reason;
+        power = v.power;
         q = 0.55 * tq + 0.45 * v.power;
         break;
       }
@@ -458,11 +460,12 @@ export class GameSession extends Emitter {
         if (-c.nz < GUARD.minFacing || c.h < 0) reason = 'facing';
         const centring = 1 - clamp01(c.radial / w.radius);
         const bash = clamp01(-vel.z / GUARD.bashSpeed);
+        power = bash;
         q = 0.6 + 0.25 * centring + 0.15 * bash;
       }
     }
     if (reason) this._bad(e, c.hand, reason, c.px, c.py, c.pz, vel);
-    else this._hit(e, c.hand, err, q, c.px, c.py, c.pz, vel, normal);
+    else this._hit(e, c.hand, err, q, c.px, c.py, c.pz, vel, normal, power);
   }
 
   _resolveMine(c, w) {
@@ -502,7 +505,7 @@ export class GameSession extends Emitter {
   // outcomes
   // ---------------------------------------------------------------------------------------------------------------
 
-  _hit(e, hand, err, quality, px, py, pz, vel, normal) {
+  _hit(e, hand, err, quality, px, py, pz, vel, normal, power = -1) {
     const s = this.score;
     const judgement = judgementFor(Math.abs(err));
     const stepped = this._grow();
@@ -520,6 +523,7 @@ export class GameSession extends Emitter {
       point: new THREE.Vector3(px, py, pz), velocity: vel.clone(), speed: vel.length(),
       normal: normal ? normal.clone() : undefined,
       combo: s.combo, multiplier: s.multiplier,
+      power: power >= 0 ? power : undefined,
     });
     this._grown(stepped);
   }

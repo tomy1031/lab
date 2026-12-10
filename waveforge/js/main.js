@@ -19,6 +19,7 @@ import { GameSession } from './game/session.js';
 import { Bot } from './game/bot.js';
 import { Feedback } from './game/feedback.js';
 import { Calibration, CAL_TAPS, fmtMs, appliedOffset } from './audio/calibration.js';
+import { TimingCollector, decideSongCorrection, recordRun, suggestGlobal, shiftForGlobal, offsetSettings } from './game/autotiming.js';
 import { NoteViews } from './game/view/notes.js';
 import { WeaponViews } from './game/view/weapons.js';
 import { Hud } from './game/view/hud.js';
@@ -43,11 +44,14 @@ addEventListener('unhandledrejection', (e) => report('unhandled', e.reason));
 const settings = new Settings();
 const quality = resolveQuality(settings.get('quality'));
 const rig = new XRRig({ container: document.getElementById('stage'), settings, quality });
-const audio = new AudioEngine({ settings });
+// the engine sees audioOffsetMs = the global setting + the playing song's own learned offset (js/game/autotiming.js)
+const audioSettings = offsetSettings(settings);
+const audio = new AudioEngine({ settings: audioSettings });
+const timingStats = new TimingCollector();
 const library = new Library({ audio });
 const dom = new DomUI({ root: document.getElementById('page'), library, settings, audio });
 const kinematics = new WeaponKinematics();
-const feedback = new Feedback({ audio, rig });
+const feedback = new Feedback({ audio, rig, settings });
 
 let palette = PALETTES.ember;
 const stage = new THREE.Group();
@@ -71,7 +75,9 @@ let envBusy = Promise.resolve();
 // state
 // ------------------------------------------------------------------------------------------------------------
 let state = 'boot';
-const setState = (s) => { state = s; WF.state = s; };
+// no song analysis starts while a run is loaded or played (a running one finishes; the rest wait)
+const RUN_STATES = new Set(['loading', 'playing', 'paused', 'resuming', 'ending']);
+const setState = (s) => { state = s; WF.state = s; library.setHold(RUN_STATES.has(s)); };
 let autoplay = query.has('autoplay');
 /** The song being played: { song, opts, analysis, buffer, chart, envId } */
 let run = null;
@@ -256,6 +262,8 @@ function makeChart() {
     seed: `${song.contentHash || song.id}|${opts.difficulty}|${loadoutKey(opts.loadout)}`,
     walls: settings.get('walls'),
     mines: settings.get('mines'),
+    repeats: settings.get('chartRepeats'),
+    dynamics: settings.get('chartDynamics'),
   });
 }
 
@@ -317,6 +325,8 @@ function beginRun() {
   weaponsView.bind(session);
   hud.bind(session);
   feedback.setAutoplay(autoplay);
+  feedback.setAnalysis(run.analysis);   // the song's key for the tuned hit layer
+  feedback.onMilestone = () => { if (env) env.onEvent({ type: 'combo', value: 8 }); };   // combo milestone: the world swells
   feedback.bind(session);
   sessionOffs = [
     session.on('cue', (c) => { if (env) env.onEvent(c); }),
@@ -325,7 +335,10 @@ function beginRun() {
     session.on('multiplier', (m) => { if (m.up && env) env.onEvent({ type: 'combo', value: m.value }); }),
     session.on('fail', onFail),
     session.on('finish', onFinish),
+    timingStats.bind(session),
   ];
+  run.songOffsetMs = library.timingOffset(song.id);
+  audioSettings.setExtraMs(run.songOffsetMs);
   bot = autoplay ? new Bot({ chart, eyeHeight, speedScale, bladeTiltDeg: settings.get('bladeTiltDeg'), noteShape: settings.get('noteShape') }) : null;
   hud.setVisible(true);
   hud.showBanner(song.title, song.artist || '', 2.6);
@@ -348,6 +361,7 @@ function endRun() {
     notesView.unbind(); weaponsView.unbind(); hud.unbind(); feedback.unbind();
   }
   notesView.clear();
+  audioSettings.setExtraMs(0);
   session = null;
   WF.session = null;
   bot = null;
@@ -381,11 +395,56 @@ async function showResults(results) {
   if (state !== 'ending' || !run) return;
   let saved = { newBest: false };
   try { saved = await library.saveResult(run.song.id, results); } catch (e) { report('saveResult', e); }
+  let timing = null;
+  try { timing = await learnTiming(); } catch (e) { report('timing', e); }
   audio.stop();
   endRun();
   setState('results');
   // the results screen plays its own reveal sounds
-  menus.show('results', { results, song: library.get(run.song.id) || run.song, newBest: !!saved.newBest });
+  menus.show('results', { results, song: library.get(run.song.id) || run.song, newBest: !!saved.newBest, timing });
+}
+
+/**
+ * After a run: summarise the measured timing errors and apply the per-song policy (js/game/autotiming.js). With
+ * settings.autoTiming the song's offset moves now; otherwise the step is offered on the results screen. A qualifying
+ * run is remembered for the global suggestion. Returns what the results screen shows (WF.lastTiming for tests).
+ */
+async function learnTiming() {
+  const songId = run.song.id;
+  const summary = timingStats.summary();
+  const used = run.songOffsetMs || 0;
+  const decision = decideSongCorrection({ summary, songOffsetMs: used, autoplay: !!autoplay || !!bot });
+  const auto = !!settings.get('autoTiming');
+  let applied = 0;
+  if (decision.qualifies) {
+    settings.set('timingRuns', recordRun(settings.get('timingRuns'), { songId, at: Date.now(), need: (Number(settings.get('audioOffsetMs')) || 0) + used + summary.median }));
+    if (auto && decision.stepMs) { await library.setTimingOffset(songId, decision.newOffsetMs); applied = decision.stepMs; }
+  }
+  const timing = {
+    songId, summary, decision, auto, applied, offsetMs: library.timingOffset(songId),
+    suggestion: decision.reason === 'bot' ? null : suggestGlobal(settings.get('timingRuns'), Date.now(), settings.get('audioOffsetMs')),
+  };
+  WF.lastTiming = timing;
+  return timing;
+}
+
+/** Results screen buttons: 「この曲を補正」 (auto off) and the global suggestion (one tap). */
+async function onTimingAction({ action }) {
+  const t = WF.lastTiming;
+  if (!t || state !== 'results') return;
+  if (action === 'song' && !t.applied && t.decision.stepMs) {
+    await library.setTimingOffset(t.songId, t.decision.newOffsetMs);
+    t.applied = t.decision.stepMs;
+  } else if (action === 'global' && t.suggestion) {
+    const g0 = Number(settings.get('audioOffsetMs')) || 0;
+    settings.set('audioOffsetMs', clamp(g0 + t.suggestion.amountMs, -300, 300));
+    const a = settings.get('audioOffsetMs') - g0;
+    await library.mapTimingOffsets((v) => shiftForGlobal(v, a));   // the same lateness is not corrected twice
+    t.globalApplied = a;
+    t.suggestion = null;
+  } else return;
+  t.offsetMs = library.timingOffset(t.songId);
+  menus.updateTiming(t);
 }
 
 function pause() {
@@ -589,6 +648,7 @@ menus.on('resume', () => resume());
 menus.on('restart', () => restart());
 menus.on('quit', () => quit());
 menus.on('back', () => toLobby());
+menus.on('timing', (o) => { onTimingAction(o).catch((e) => report('timing', e)); });
 menus.on('loadout', ({ loadout }) => { if (state === 'lobby') setLoadout(loadout); });
 menus.on('preview', async ({ songId }) => {
   if (!songId) { audio.stopPreview(); return; }

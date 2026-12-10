@@ -10,6 +10,7 @@ import { WEAPONS } from '../../core/weapons.js';
 import { BUILDERS, shieldFrame } from './weapons-models.js';
 import { makeForgeMaterial, makeGlowMaterial, makeFaceMaterial } from './weapons-shaders.js';
 import { Trail, FxCards, Sparks } from './weapons-fx.js';
+import { hitStrength } from '../feedback.js';
 
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
@@ -202,10 +203,11 @@ export class WeaponViews {
       return;
     }
     if (id === 'blaster') return;
-    const n = this.quality === 'low' ? 4 : 8;
+    const s = hitStrength(e.entity ? e.entity.kind : 'slash', e.quality, e.power);   // a hard, clean hit throws more, faster sparks
+    const n = Math.round((this.quality === 'low' ? 4 : 8) * (0.7 + 0.6 * s));
     const v = e.velocity || _v2.set(0, 0, 0);
-    this.sparks.burst(p, v, this._color(h), id === 'hammer' ? n + 2 : n);
-    this.fx.sprite(p, id === 'hammer' ? 0.16 : 0.1, 0.7, h, 0.7, 0.1, id === 'hammer' ? 0.26 : 0.16);
+    this.sparks.burst(p, v, this._color(h), id === 'hammer' ? n + 2 : n, 0.7 + 0.6 * s);
+    this.fx.sprite(p, (id === 'hammer' ? 0.16 : 0.1) * (0.85 + 0.3 * s), 0.7, h, 0.7, 0.1, id === 'hammer' ? 0.26 : 0.16);
   }
 
   _onBad(e) {

@@ -40,6 +40,9 @@ const SETTING_GROUPS = [
       { key: 'musicVolume', type: 'range', label: '音楽の音量', min: 0, max: 1, step: 0.05, fmt: pct, hint: '曲の大きさ。' },
       { key: 'sfxVolume', type: 'range', label: '効果音の音量', min: 0, max: 1, step: 0.05, fmt: pct, hint: '斬ったとき・当てたときの音の大きさ。' },
       { key: 'audioOffsetMs', type: 'range', label: 'タイミング補正', min: -300, max: 300, step: 5, fmt: (v) => signed(v, ' ms'), calib: true, hint: '音が遅れて聞こえるときは ＋ へ。いちばん確かなのは下の『タイミングを合わせる』（音の機器を変えたら一度ずつ）。Bluetooth イヤホンは ＋150〜200 ms が目安です。' },
+      { key: 'autoTiming', type: 'toggle', label: 'タイミングを自動で合わせる', hint: '遊んだ結果から、曲ごとのずれを少しずつ補正します（オート演奏は使いません）。曲ごとの補正は曲のメニューで確認・リセットできます。何曲も同じ向きにずれるときは、結果画面で上のタイミング補正を動かすか聞きます。' },
+      { key: 'missMuffle', type: 'toggle', label: 'ミスで音楽がこもる', hint: 'ノーツを逃すと、曲が一瞬こもって小さくなります。' },
+      { key: 'tunedHits', type: 'toggle', label: 'ヒット音を曲に合わせる', hint: '曲のキーがわかるとき、ヒット音に曲の音階でひびく音を重ねます。' },
     ],
   },
   {
@@ -48,6 +51,12 @@ const SETTING_GROUPS = [
       { key: 'noFail', type: 'toggle', label: '失敗なし', hint: 'エネルギーが尽きても止まらず、最後まで遊べます。' },
       { key: 'walls', type: 'toggle', label: '障壁', hint: 'むずかしい・達人で、体をずらしてよける壁が出ます。' },
       { key: 'mines', type: 'toggle', label: '不協和（地雷）', hint: 'むずかしい・達人で、さわってはいけない音晶が出ます。' },
+    ],
+  },
+  {
+    title: '譜面', rows: [
+      { key: 'chartRepeats', type: 'toggle', label: 'くり返しは同じ動きに', hint: 'サビやフレーズが戻ってくると、同じ位置・向き・手のノーツが戻ってきます。体で覚えられます。' },
+      { key: 'chartDynamics', type: 'toggle', label: '曲の抑揚に合わせる', hint: '静かなところはノーツを減らし、サビやドロップをいちばん濃くします。全体の数はほぼ同じです。' },
     ],
   },
   {
@@ -126,6 +135,18 @@ function stageText(stage, p) {
   return (STAGES[stage] || STAGES.analyzing).label;
 }
 
+/** Label of a re-analysis of a ready song (it stays playable meanwhile). */
+function keepText(stage, p) {
+  if (stage === 'analyzing') return `解析し直し中 ${Math.round(Math.max(0, Math.min(1, p || 0)) * 100)} %（今の解析で遊べます）`;
+  return '解析し直しの準備中…（今の解析で遊べます）';
+}
+
+/** 0..1 of a re-analysis of a ready song (decoding 0–10 %, analysing 10–100 %). */
+function keepValue(stage, p) {
+  const q = Math.max(0, Math.min(1, p || 0));
+  return stage === 'analyzing' ? 0.1 + 0.9 * q : stage === 'decoding' ? 0.1 * q : 0;
+}
+
 function hex(n) { return `#${n.toString(16).padStart(6, '0')}`; }
 
 /**
@@ -155,6 +176,7 @@ export class DomUI extends Emitter {
     this._queueKey = 0;
     this._offs = [];
     this._settingCtl = new Map(); // key → { update(value) }
+    this._toolsConfirm = false;   // the 「すべての曲を解析し直す」 confirmation is open
 
     const $ = (id) => root.querySelector(`#${id}`) || document.getElementById(id);
     this._$ = $;
@@ -169,6 +191,7 @@ export class DomUI extends Emitter {
     if (library && library.on) {
       this._offs.push(library.on('change', () => this._renderSongs()));
       this._offs.push(library.on('progress', (e) => this._onProgress(e)));
+      this._offs.push(library.on('reanalysis', () => this._renderReanalysis()));
     }
     if (settings && settings.on) this._offs.push(settings.on('change', (e) => this._onSetting(e)));
     this._renderSongs();
@@ -247,6 +270,7 @@ export class DomUI extends Emitter {
     if (empty) empty.hidden = user.length > 0;
     const count = this._$('songs-user-count');
     if (count) count.textContent = user.length ? `${user.length} 曲` : '';
+    this._renderReanalysis();
     // forget modes / progress of songs that are gone
     const ids = new Set(songs.map((s) => s.id));
     for (const id of [...this._mode.keys()]) if (!ids.has(id)) this._mode.delete(id);
@@ -289,7 +313,9 @@ export class DomUI extends Emitter {
     const mode = this._mode.get(s.id) || '';
     const user = s.source !== 'builtin';
     const live = this._progress.get(s.id);
-    const busy = s.status === 'analyzing' || (!!live && live.stage !== 'error' && s.status !== 'error');
+    // a re-analysis of a ready song (live.keep / s.reanalyzing) shows its progress but leaves the song playable
+    const busy = s.status === 'analyzing' || (!!live && !live.keep && live.stage !== 'error' && s.status !== 'error');
+    const redoing = !busy && s.status !== 'error' && (!!s.reanalyzing || (!!live && !!live.keep && live.stage !== 'error'));
     const err = s.status === 'error';
     const card = el('article', {
       class: `song${busy ? ' busy' : ''}${err ? ' error' : ''}${this._previewId === s.id ? ' playing' : ''}`,
@@ -311,6 +337,8 @@ export class DomUI extends Emitter {
         text: fromFile ? `解析ファイル${s.analyzerName ? `（${s.analyzerName}）` : ''}` : '端末で解析',
       }) : null,
       showSrc && aligned ? el('span', { class: 'chip chip-src aligned', dataset: { src: 'aligned' }, title: '音源に合わせて、解析ファイルの時刻を自動でずらしました', text: `時刻を ${signed(aligned, ' ms')} 補正` }) : null,
+      showSrc && s.outdated ? el('span', { class: 'chip chip-src old', dataset: { src: 'outdated' }, title: '解析のしかたが新しくなる前の解析です。メニューの「もう一度解析」か、上の「まとめて解析し直す」で解析し直せます', text: '旧い解析' }) : null,
+      showSrc && s.usingPrevious ? el('span', { class: 'chip chip-src prev', dataset: { src: 'previous' }, title: '解析し直す前の解析にあえて戻しています。メニューの「新しい解析に戻す」でいつでも切りかえられます', text: '前の解析を使用中' }) : null,
       s.bpm > 0 ? el('span', { class: 'meta', text: `${Math.round(s.bpm)} BPM` }) : null,
       s.duration > 0 ? el('span', { class: 'meta', text: formatTime(s.duration) }) : null);
 
@@ -331,6 +359,7 @@ export class DomUI extends Emitter {
     if (ranks.length) card.append(el('div', { class: 'ranks', 'aria-label': 'ベスト' }, ranks));
 
     if (busy) card.append(this._progressBlock(s.id));
+    else if (redoing) card.append(this._progressBlock(s.id, true));
     if (err) {
       card.append(el('div', { class: 'song-error', role: 'alert' },
         el('p', { text: friendlyError({ message: s.error || '' }) })));
@@ -364,17 +393,33 @@ export class DomUI extends Emitter {
     const exportBtn = !busy && s.status === 'ready' && typeof this.library.exportAnalysis === 'function'
       ? el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'export' }, text: '解析ファイルを書き出す', title: 'この曲の解析を .wfa.json ファイルに保存します（②で音源といっしょに取りこめます）', on: { click: () => this._exportAnalysis(s) } })
       : null;
+    // the song's own learned timing offset (js/game/autotiming.js; it belongs to the current analysis)
+    const tOff = typeof this.library.timingOffset === 'function' ? this.library.timingOffset(s.id) : 0;
+    const timingBtn = mode === 'menu' && typeof this.library.setTimingOffset === 'function'
+      ? el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'timing-reset' }, disabled: !tOff,
+        title: '遊んだ結果から自動で合わせた、この曲だけのタイミング補正（いまの解析のもの）を 0 に戻します',
+        text: tOff ? `この曲のタイミング補正をリセット（${signed(tOff, ' ms')}）` : 'この曲のタイミング補正：なし',
+        on: { click: () => this._resetTiming(s) } })
+      : null;
     if (mode === 'menu' && user) {
       card.append(el('div', { class: 'song-menu', role: 'group', 'aria-label': 'この曲の操作' },
         el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'rename' }, text: '名前を変える', on: { click: () => this._setMode(s.id, 'rename') } }),
         busy ? null : fromFile
           ? el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'replace' }, text: 'この端末の解析で置きかえる', on: { click: () => this._setMode(s.id, 'replace') } })
-          : el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'reanalyze' }, text: 'もう一度解析', on: { click: () => this._reanalyze(s) } }),
+          : el('button', { type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'reanalyze' }, text: 'もう一度解析', disabled: redoing, on: { click: () => this._reanalyze(s) } }),
+        !busy && !redoing && s.prevAnalysis && typeof this.library.restoreAnalysis === 'function'
+          ? el('button', {
+            type: 'button', class: 'btn btn-small btn-ghost', dataset: { action: 'restore' },
+            title: s.usingPrevious ? '解析し直したあとの（新しいほうの）解析に戻します' : '解析し直す前の解析に戻します（あとで「新しい解析に戻す」で戻せます）',
+            text: s.usingPrevious ? '新しい解析に戻す' : '前の解析に戻す', on: { click: () => this._restore(s) },
+          })
+          : null,
         exportBtn,
+        timingBtn,
         el('button', { type: 'button', class: 'btn btn-small btn-danger-ghost', dataset: { action: 'delete' }, text: '削除', on: { click: () => this._setMode(s.id, 'confirm') } })));
     }
     if (mode === 'menu' && !user) {
-      card.append(el('div', { class: 'song-menu', role: 'group', 'aria-label': 'この曲の操作' }, exportBtn));
+      card.append(el('div', { class: 'song-menu', role: 'group', 'aria-label': 'この曲の操作' }, exportBtn, timingBtn));
     }
     if (mode === 'replace') {
       card.append(el('div', { class: 'song-confirm', role: 'alertdialog', 'aria-label': '解析の置きかえの確認' },
@@ -393,12 +438,12 @@ export class DomUI extends Emitter {
     return card;
   }
 
-  _progressBlock(id) {
+  _progressBlock(id, keep = false) {
     const pr = this._progress.get(id);
-    const stage = pr ? pr.stage : null;
-    const label = stage ? stageText(stage, pr.p) : '解析を待っています…';
-    const value = stage ? overall(stage, pr.p) : 0;
-    return el('div', { class: 'song-progress' },
+    const stage = pr && pr.stage !== 'error' ? pr.stage : null;
+    const label = keep ? keepText(stage, stage ? pr.p : 0) : stage ? stageText(stage, pr.p) : '解析を待っています…';
+    const value = keep ? keepValue(stage, stage ? pr.p : 0) : stage ? overall(stage, pr.p) : 0;
+    return el('div', { class: `song-progress${keep ? ' keep' : ''}` },
       el('p', { class: 'prog-label', text: label }),
       el('div', { class: `bar${stage ? '' : ' indeterminate'}`, role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(value * 100)), 'aria-label': '取りこみの進み具合' },
         el('span', { style: { width: `${(value * 100).toFixed(1)}%` } })));
@@ -443,13 +488,135 @@ export class DomUI extends Emitter {
 
   async _reanalyze(s) {
     this._mode.delete(s.id);
-    this._progress.set(s.id, { stage: 'decoding', p: 0 });
+    const keep = s.status === 'ready' && s.analysisVersion != null;
+    this._progress.set(s.id, { stage: 'decoding', p: 0, keep });
     this._renderSongs();
     try {
       await this.library.reanalyze(s.id);
+      if (keep) this.toast(`「${s.title}」を解析し直しました。合わなければ、曲のメニューの「前の解析に戻す」で戻せます`, 'ok');
     } catch (e) {
+      if (e && e.code === 'cancelled') return;
       this.toast(`「${s.title}」：${friendlyError(e)}`, 'error');
     }
+  }
+
+  /** Swap the song's current and previous analysis. */
+  async _restore(s) {
+    this._mode.delete(s.id);
+    const back = !s.usingPrevious;
+    try {
+      await this.library.restoreAnalysis(s.id);
+      this.toast(back ? `「${s.title}」を前の解析に戻しました` : `「${s.title}」を新しい解析に戻しました`, 'ok');
+    } catch (e) { this.toast(`「${s.title}」：${friendlyError(e)}`, 'error'); }
+    this._renderSongs();
+  }
+
+  /** The song's own learned timing offset back to 0. */
+  async _resetTiming(s) {
+    this._mode.delete(s.id);
+    try {
+      await this.library.setTimingOffset(s.id, 0);
+      this.toast(`「${s.title}」のタイミング補正をリセットしました`, 'ok');
+    } catch (e) { this.toast(`「${s.title}」：${friendlyError(e)}`, 'error'); }
+    this._renderSongs();
+  }
+
+  // -------------------------------------------------------------------------------------------------------------
+  // Re-analysing many songs (banner above the library, a tool below the uploads)
+  // -------------------------------------------------------------------------------------------------------------
+
+  _bulkState() {
+    try { return typeof this.library.reanalysisState === 'function' ? this.library.reanalysisState() : null; } catch { return null; }
+  }
+
+  /** The banner (outdated songs / progress / summary) and the 「すべての曲を解析し直す」 tool. */
+  _renderReanalysis() {
+    const box = this._$('reanalysis'), tools = this._$('lib-tools');
+    const can = this.library && typeof this.library.reanalyzeAll === 'function';
+    if (!can) { if (box) box.replaceChildren(); if (tools) tools.hidden = true; return; }
+    const st = this._bulkState() || { running: false, last: null };
+    const songs = this._songs();
+    const outdated = songs.filter((s) => s.source !== 'builtin' && s.outdated).length;
+    const eligible = songs.filter((s) => s.source !== 'builtin' && s.analysisSource !== 'file' && s.status === 'ready').length;
+    const btn = (action, text, cls, onClick, extra = {}) => el('button', { type: 'button', class: `btn btn-small ${cls}`, dataset: { action }, text, on: { click: onClick }, ...extra });
+    const notes = [];
+    if (st.running) {
+      const total = st.total || 0, done = Math.min(st.done || 0, total);
+      const at = st.current ? Math.min(done + 1, total) : done;
+      const line = st.cancelled ? '中止しています…（この曲は今の解析のまま残ります）'
+        : `${at} / ${total} 曲${st.current ? ` — ${st.current.title}` : ''}`;
+      const v = total ? done / total : 0;
+      notes.push(el('div', { class: 'lib-note running', dataset: { state: 'running' } },
+        el('div', { class: 'lib-note-text' },
+          el('p', { class: 'lib-note-h', text: '曲を解析し直しています' }),
+          el('p', { class: 'lib-note-line', dataset: { role: 'progress' }, text: line }),
+          el('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(v * 100)), 'aria-label': '解析し直しの進み具合' },
+            el('span', { style: { width: `${(v * 100).toFixed(1)}%` } })),
+          el('p', { class: 'lib-note-sub', text: '解析し直しているあいだも、どの曲も今の解析で遊べます。' })),
+        el('div', { class: 'lib-note-btns' }, btn('reanalyze-cancel', '中止', 'btn-ghost', () => this.library.cancelReanalysis(), { disabled: !!st.cancelled }))));
+    } else if (st.last) {
+      const L = st.last;
+      const restorable = songs.some((s) => s.source !== 'builtin' && s.prevAnalysis && !s.usingPrevious);
+      let text = L.ok ? `${L.ok} 曲を解析し直しました。合わなかった曲は、曲のメニューの「前の解析に戻す」で戻せます。` : '解析し直した曲はありません。';
+      if (L.cancelled) text = `中止しました。${text}`;
+      if (L.failed) text += `（${L.failed} 曲は解析できず、今の解析のままです）`;
+      notes.push(el('div', { class: 'lib-note done', dataset: { state: 'done' } },
+        el('div', { class: 'lib-note-text' }, el('p', { class: 'lib-note-line', text })),
+        el('div', { class: 'lib-note-btns' },
+          L.ok && restorable && typeof this.library.restoreAll === 'function' ? btn('restore-all', 'すべて前の解析に戻す', 'btn-ghost', () => this._restoreAll()) : null,
+          btn('reanalyze-dismiss', '閉じる', 'btn-ghost', () => this._dismissSummary()))));
+    }
+    if (!st.running && outdated > 0) {
+      notes.push(el('div', { class: 'lib-note outdated', dataset: { state: 'outdated' } },
+        el('div', { class: 'lib-note-text' },
+          el('p', { class: 'lib-note-h', text: `解析が新しくなりました — ${outdated} 曲が前の解析のままです` }),
+          el('p', { class: 'lib-note-sub', text: '解析し直しても今の解析は残るので、合わなければ曲ごとに戻せます。' })),
+        el('div', { class: 'lib-note-btns' }, btn('reanalyze-outdated', 'まとめて解析し直す', 'btn-primary', () => this._reanalyzeAll('outdated')))));
+    }
+    if (box) {
+      const focused = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.action : null;
+      box.replaceChildren(...notes);
+      if (focused) box.querySelector(`[data-action="${focused}"]`)?.focus();
+    }
+    if (tools) {
+      tools.hidden = st.running || eligible === 0;
+      if (tools.hidden) this._toolsConfirm = false;
+      const kids = [];
+      if (this._toolsConfirm) {
+        kids.push(el('div', { class: 'song-confirm lib-confirm', role: 'alertdialog', 'aria-label': 'すべての曲を解析し直す確認' },
+          el('p', { text: `取りこんだ ${eligible} 曲をすべて、この端末で解析し直しますか？ 1 曲ずつ順に解析し、そのあいだも遊べます。今の解析は「前の解析」として残るので、曲ごとに戻せます（解析ファイルから取りこんだ曲は対象外です）。` }),
+          el('div', { class: 'row' },
+            btn('confirm-reanalyze-all', `${eligible} 曲を解析し直す`, 'btn-primary', () => { this._toolsConfirm = false; this._reanalyzeAll('all'); }),
+            btn('cancel-reanalyze-all', 'やめる', 'btn-ghost', () => { this._toolsConfirm = false; this._renderReanalysis(); this._$('lib-tools')?.querySelector('[data-action="reanalyze-all"]')?.focus(); }))));
+      } else {
+        kids.push(btn('reanalyze-all', 'すべての曲を解析し直す', 'btn-ghost', () => {
+          this._toolsConfirm = true; this._renderReanalysis(); this._$('lib-tools')?.querySelector('[data-action="cancel-reanalyze-all"]')?.focus();
+        }, { title: '取りこんだ曲をこの端末ですべて解析し直します（今の解析は残ります）' }));
+      }
+      tools.replaceChildren(...kids);
+    }
+  }
+
+  async _reanalyzeAll(only) {
+    this._renderReanalysis();
+    try {
+      const r = await this.library.reanalyzeAll({ only });
+      if (r && r.failed && !r.ok) this.toast('解析し直せませんでした。今の解析のままです', 'error');
+    } catch (e) { this.toast(friendlyError(e), 'error'); }
+    this._renderReanalysis();
+  }
+
+  async _restoreAll() {
+    try {
+      const n = await this.library.restoreAll();
+      this.toast(n ? `${n} 曲を前の解析に戻しました` : '戻せる曲はありませんでした', n ? 'ok' : '');
+    } catch (e) { this.toast(friendlyError(e), 'error'); }
+    this._dismissSummary();
+  }
+
+  _dismissSummary() {
+    if (typeof this.library.clearReanalysisSummary === 'function') this.library.clearReanalysisSummary();
+    this._renderReanalysis();
   }
 
   /** Download the song's analysis file (.wfa.json). */
@@ -516,7 +683,21 @@ export class DomUI extends Emitter {
     const { id, stage } = e;
     const p = Number.isFinite(e.p) ? e.p : 0;
     if (stage === 'done') this._progress.delete(id);
-    else this._progress.set(id, { stage, p, message: e.message });
+    else this._progress.set(id, { stage, p, message: e.message, keep: !!e.keep });
+    if (e.keep) {
+      // a re-analysis of a ready song: only its card (never the import queue)
+      const card = this.root.querySelector(`.song[data-id="${CSS.escape(id)}"]`);
+      if (!card || stage === 'done' || stage === 'error') return;
+      const block = card.querySelector('.song-progress');
+      if (!block) { if (card.dataset.mode !== 'rename') this._renderSongs(); return; }
+      block.querySelector('.prog-label').textContent = keepText(stage, p);
+      const bar = block.querySelector('.bar');
+      bar.classList.remove('indeterminate');
+      const v = keepValue(stage, p);
+      bar.setAttribute('aria-valuenow', String(Math.round(v * 100)));
+      bar.firstElementChild.style.width = `${(v * 100).toFixed(1)}%`;
+      return;
+    }
 
     // the import queue: bind a progress id to the running item
     const item = this._queue.find((q) => q.id === id) || (this._queue[0] && this._queue[0].stage !== 'waiting' && !this._queue[0].id && !this._known.has(id) ? this._queue[0] : null);
