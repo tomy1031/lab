@@ -186,7 +186,7 @@ Main loop order and who is called is fixed by `js/main.js`; modules never call e
 
 ```js
 // js/analysis/analyze.js
-export const ANALYSIS_VERSION = 1;
+export const ANALYSIS_VERSION = 2;   // 2: the analyser of this release; every stored version-1 analysis is outdated
 /** Analyse decoded audio. Synchronous and CPU-heavy: call it in a worker.
  *  input.channels: 1 or 2 Float32Array of equal length (PCM −1..1). onProgress(fraction 0..1, stage: string). */
 export function analyze(input: { sampleRate: number, channels: Float32Array[] }, onProgress?): Analysis
@@ -230,8 +230,24 @@ decodes any file with ffmpeg, runs `analyze` and prints a summary.
 /** Deterministic for the same inputs. loadout is already normalised. seed: number | string. */
 export function generateChart(analysis: Analysis, opts: {
   difficulty: 'easy'|'normal'|'hard'|'expert', loadout: Loadout, seed?, walls?: boolean, mines?: boolean,
+  repeats?: boolean, dynamics?: boolean,
 }): Chart
 ```
+
+`repeats` and `dynamics` default to on (settings `chartRepeats`, `chartDynamics`); with both off the chart is exactly
+the one of the generator before them (fingerprint in `tests/chart-repeat.mjs`).
+
+- **repeats** (`js/chart/repeat.js`): the same music gets the same moves. Each bar's detected sounds (16th slot × type,
+  lead notes by pitch class) are compared with every earlier bar by weighted overlap (≥ 0.75; the neighbouring bars
+  decide between several matches), so two hearings with slightly different onsets still match. Each sound of a repeat
+  bar is paired with the sound in the same slot of its source bar (its twin): the selection takes the twins of chosen
+  notes first, the hands follow the twin (a weak note is left out rather than turning a repeated phrase round), the
+  writer prefers the twin's lane and direction (fully when the hand comes from where it came from the first time),
+  bead chains copy hand and sweep. Every playability rule still wins over repetition.
+- **dynamics** (`select.js sectionFactors`): each section gets an intensity 0..1 relative to the song (section energy,
+  the energy curve over it, its label). Sections below 0.35 are thinned (up to 40 %), and exactly what they give up goes
+  to the sections above 0.6 (by intensity², at most ×1.1 of the full-energy target), so the average density is kept;
+  inside a section the energy curve shifts the windows by up to ±20 %.
 
 `Chart` is defined in `js/core/types.js`; numbers in `js/core/constants.js` (`DIFFICULTIES`, `GRID`, `DIR`).
 The chart is made **for the loadout**: `note.kind = kindForHand(loadout, note.hand)`, and each hand's part is
@@ -429,6 +445,13 @@ export class Track {
 ### 5.5 Feedback — `js/game/feedback.js` (orchestrator)
 
 Maps session events to `audio.sfx(…)` and `hand.pulse(…)`. Nothing for you to do; the sound names are in §5.7.
+Feel: `hitStrength(kind, quality, power)` (0 = graze, 1 = hard clean hit; `HitInfo.power` 0..1 is the swing power the
+session already computes, absent for shots) scales the hit level over 4 dB, adds `spark` (bright) and, for the hammer,
+`thump`, and scales haptic strength / length; the views scale debris with `debrisScale()`. A miss calls
+`audio.muffle()` (`settings.missMuffle`). Combo 25 / 50 / 100 / every 100 plays `milestone` and calls
+`onMilestone` (main.js sends the world a `combo` event). `setAnalysis(analysis)` estimates the key
+(`js/audio/key.js`, pure); when confident and `settings.tunedHits`, every hit adds `chime` at the pentatonic degree
+nearest to the melody at the note's time. All layers share the hit sound's delay; nothing allocates per hit.
 
 ### 5.6 Worlds — `js/env/<id>.js` (browser)
 
@@ -499,6 +522,8 @@ export class AudioEngine extends Emitter {
   startPreview(url: string, opts?: { at?: number /* 0..1 of the song */, seconds?: number }): void  // menu preview, fades in / out, loops the excerpt
   stopPreview(): void
   bands(): { bass: number, mid: number, treble: number, level: number }   // 0..1, smoothed, of whatever is playing (song or preview)
+  muffle(): void        // a miss: the music low-passes below 1 kHz and back in ≈ 0.5 s (−1.5 dB); a run holds, recovers once.
+                        // The filter rests at Nyquist = exact pass-through, so it adds no latency (js/audio/muffle.js)
   dispose(): void
 }
 
@@ -510,7 +535,9 @@ export function renderSfx(sampleRate: number): { [name: string]: Float32Array }
 Sound names: `slash`, `slash_perfect`, `smash`, `smash_perfect`, `punch`, `punch_perfect`, `guard`,
 `guard_perfect`, `shot_fire`, `shot_hit`, `shot_perfect`, `bead`, `bad`, `miss`, `mine`, `wall`, `swing`
 (whoosh), `combo_up` (multiplier step), `combo_break`, `ui_hover`, `ui_click`, `ui_back`, `ui_toggle`,
-`count` (count-in tick), `go`, `fail`, `clear`, `rank` (results reveal), `new_best`.
+`count` (count-in tick), `go`, `fail`, `clear`, `rank` (results reveal), `new_best`; feel layers: `spark` (a strong
+hit's brightness), `thump` (strong smash), `chime` (tuned tonal layer at MIDI 85, played with a playbackRate),
+`milestone` (combo milestone shimmer, root C6).
 Character: forged — metal, glass, crystal, weight. Hits are short (60–250 ms), bright, satisfying on top of
 loud music without masking it (leave 80–300 Hz to the song's kick and bass; hammers may thump). `*_perfect`
 adds a sparkle / octave. No sample files: pure DSP (oscillators, noise, filters, envelopes, short reverbs).
@@ -603,7 +630,10 @@ export class DomUI extends Emitter {
 Events: `enter` `{ mode: 'vr' | 'ar' | 'desktop' }`.
 Page (Japanese, phone-to-desktop responsive, comfortable in the Quest browser's 2D window, big touch targets):
 title and one-line pitch; the three start buttons; **曲ライブラリ** — built-in and uploaded songs (title, artist,
-BPM, length, best ranks; rename, delete, re-analyse for uploads); **曲を追加** — two separate cards: ① 「音源だけを追加」 (file picker `accept="audio/*"`,
+BPM, length, best ranks; rename, delete, re-analyse, 「前の解析に戻す」/「新しい解析に戻す」 for uploads, chips 「旧い解析」 /
+「前の解析を使用中」; above the lists a banner 「解析が新しくなりました — N 曲が前の解析のままです」 + 「まとめて解析し直す」, while
+running 「3 / 24 曲 — 曲名」 + 「中止」, then a note with 「すべて前の解析に戻す」; below the uploads 「すべての曲を解析し直す」 with an
+inline confirmation); **曲を追加** — two separate cards: ① 「音源だけを追加」 (file picker `accept="audio/*"`,
 multiple → `importFile`) and ② 「音源＋解析ファイルを追加」 (audio + `.json`, multiple → `pairFiles` →
 `importWithAnalysis`; audio without a file offers 「この端末で解析して追加」, a file without audio says 「音源が見つかりません」);
 a drop anywhere goes to ② when a .json is among the files or it lands on card ②, else to ①; cards show a chip
@@ -647,14 +677,28 @@ export class Library extends Emitter {
   pairFiles(files: File[]): Promise<{ pairs: {audio, analysis}[], audioOnly: File[], analysisOnly: File[] }>
                                               // by audio.fileName in the file, else equal base name (case, extensions, '.wfa'
                                               // ignored), else exactly one of each (also exported as a module function)
-  reanalyze(id): Promise<void>; remove(id): Promise<void>; rename(id, { title?, artist? }): Promise<void>
+  reanalyze(id, { signal? }?): Promise<SongMeta|void>; remove(id): Promise<void>; rename(id, { title?, artist? }): Promise<void>
+  reanalyzeAll({ only: 'outdated'|'all' }): Promise<{ total, done, ok, failed, cancelled, ids }>  // one at a time; skips built-in
+                                              // and file songs; a second call returns the running one
+  cancelReanalysis(): boolean; reanalysisState(): { running, total, done, ok, failed, cancelled, current } | { running: false, last }
+  restoreAnalysis(id): Promise<SongMeta>      // swap current ⇄ previous analysis (reversible)
+  restoreAll(): Promise<number>               // every song on its newer analysis that has a previous one goes back
+  outdatedCount(): number; setHold(on: boolean): void  // held (main.js, during a run): no analysis job starts
   saveResult(id, results: Results): Promise<{ newBest: boolean, best: SongBest }>
-  // events: 'change' {} (the list or any song changed) · 'progress' { id, stage: 'saving'|'decoding'|'analyzing'|'done'|'error', p: 0..1, message? }
+  // events: 'change' {} (the list or any song changed) · 'progress' { id, stage: 'saving'|'decoding'|'analyzing'|'done'|'error', p: 0..1, message?, keep? }
+  //         · 'reanalysis' (reanalysisState())
 }
 ```
 - `songs/index.json`: `[{ id, title, artist, genre, file, analysis, duration, bpm, env, hue }]` (paths relative
-  to `songs/`). Built-in analyses are fetched; uploaded ones are in the db. If the stored analysis has an older
-  `version` than `ANALYSIS_VERSION`, the song is re-analysed in the background on `init()`.
+  to `songs/`). Built-in analyses are fetched (any version 1 … current is accepted); uploaded ones are in the db.
+  On `init()` only interrupted imports and uploads without an analysis are analysed in the background. An upload
+  whose stored analysis has an older `version` than `ANALYSIS_VERSION` is only marked: SongMeta `analysisVersion`,
+  `outdated` (derived). Re-analysis (`reanalyze` of a ready song, `reanalyzeAll`) runs while the song stays 'ready'
+  and playable, then swaps in ONE IndexedDB transaction (`db.batch`): the replaced analysis becomes the previous one,
+  stored without a schema change in 'analysis' under `${id}#prev` and described by SongMeta `prevAnalysis
+  { version, analyzedAt, source, analyzerName?, bpm, info }`; the current one has `analyzedAt`. A failure or cancel
+  changes nothing. `usingPrevious` (derived) = the kept one is the newer; a song put back on its older analysis after
+  its previous one reached the current version is not `outdated`.
 - Import: reject files over 80 MB or longer than 12 minutes with a readable Japanese message; the title from
   tags, else the file name; id `u-` + time + random; the song appears at once with status `analyzing`, and
   survives a reload in that state (then the analysis restarts). Free the decoded buffer after the analysis.

@@ -52,7 +52,7 @@ try {
     check('pending: MR hidden', st.arHidden);
     check('renders built-in and uploaded cards', st.builtin === 4 && st.user === 4, JSON.stringify(st));
     check('how-to lists six weapons', st.weapons === 6);
-    check('settings has all controls', st.settingsRows === 14, String(st.settingsRows));
+    check('settings has all controls', st.settingsRows === 18, String(st.settingsRows));
 
     await page.evaluate(() => window.__ui.setSupport({ vr: false, ar: false }));
     const none = await page.evaluate(() => ({ dis: document.getElementById('btn-vr').disabled, note: document.getElementById('support-note').textContent, ar: document.getElementById('btn-ar').hidden }));
@@ -163,7 +163,7 @@ try {
     // chips
     const chips = await page.evaluate(() => Object.fromEntries(['u-1', 'u-2', 'wf-ember'].map((id) => [id, [...document.querySelectorAll(`.song[data-id="${id}"] .chip-src`)].map((c) => c.textContent)])));
     check('chip: 解析ファイル（name） + 時刻を +12 ms 補正', chips['u-1'].join('|') === '解析ファイル（pc-precise）|時刻を +12 ms 補正', JSON.stringify(chips));
-    check('chip: 端末で解析; none on built-in songs', chips['u-2'].join('|') === '端末で解析' && chips['wf-ember'].length === 0, JSON.stringify(chips));
+    check('chip: 端末で解析 (+ 旧い解析 for an outdated song); none on built-in songs', chips['u-2'].join('|') === '端末で解析|旧い解析' && chips['wf-ember'].length === 0, JSON.stringify(chips));
 
     // pairing through card ②: one pair, an audio without analysis, an analysis file without audio
     await page.setInputFiles('#pair-input', [
@@ -245,6 +245,16 @@ try {
     const s1 = await page.evaluate(() => ['musicVolume', 'noFail', 'palette', 'quality', 'bladeTiltDeg', 'noteShape'].map((k) => window.__settings.get(k)));
     check('controls write to Settings', JSON.stringify(s1) === JSON.stringify([0.85, true, 'gold', 'low', 35, 'flat']), JSON.stringify(s1));
     check('note shape: 立方体 by default, 平面 writes noteShape', shape0 === 'cube', shape0);
+    const feel0 = await page.evaluate(() => [window.__settings.get('missMuffle'), window.__settings.get('tunedHits')]);
+    await page.click('#set-missMuffle');
+    await page.click('#set-tunedHits');
+    const feel1 = await page.evaluate(() => [window.__settings.get('missMuffle'), window.__settings.get('tunedHits')]);
+    check('sound: ミスで音楽がこもる / ヒット音を曲に合わせる default on, toggles write them', JSON.stringify(feel0) === '[true,true]' && JSON.stringify(feel1) === '[false,false]', JSON.stringify([feel0, feel1]));
+    const chart0 = await page.evaluate(() => [window.__settings.get('chartRepeats'), window.__settings.get('chartDynamics')]);
+    await page.click('#set-chartRepeats');
+    await page.click('#set-chartDynamics');
+    const chart1 = await page.evaluate(() => [window.__settings.get('chartRepeats'), window.__settings.get('chartDynamics')]);
+    check('譜面: くり返しは同じ動きに / 曲の抑揚に合わせる default on, toggles write them', JSON.stringify(chart0) === '[true,true]' && JSON.stringify(chart1) === '[false,false]', JSON.stringify([chart0, chart1]));
 
     check('manual eye height disabled while auto', await page.evaluate(() => document.getElementById('set-eyeHeightCm').disabled));
     await page.click('#set-heightMode [data-value="manual"]');
@@ -300,6 +310,69 @@ try {
     check('persist button hides once persisted', true);
     check('offline status line', (await page.textContent('#status-offline')).includes('オフライン'));
     check('no page errors (settings / library)', errors.length === 0, errors.join(' | '));
+    await page.close();
+  }
+
+  // ----- re-analysing many songs: banner, progress, cancel, summary, per-song restore, 「すべて」 with a confirmation -----
+  {
+    const { page, errors } = await openPage(browser, `${base}?fast=1`);
+    await page.waitForFunction(() => window.__ready);
+    const ban = await page.evaluate(() => {
+      const n = document.querySelector('#reanalysis [data-state="outdated"]');
+      return { text: n && n.textContent, btn: !!(n && n.querySelector('[data-action="reanalyze-outdated"]')), tool: document.querySelector('#lib-tools [data-action="reanalyze-all"]')?.textContent,
+        toolHidden: document.getElementById('lib-tools').hidden, chip: document.querySelector('.song[data-id="u-2"] [data-src="outdated"]')?.textContent };
+    });
+    check('banner: 解析が新しくなりました — 1 曲が前の解析のままです + まとめて解析し直す', ban.text && ban.text.includes('解析が新しくなりました — 1 曲が前の解析のままです') && ban.btn, JSON.stringify(ban));
+    check('outdated card: 旧い解析 chip; library tools: すべての曲を解析し直す', ban.chip === '旧い解析' && ban.tool === 'すべての曲を解析し直す' && !ban.toolHidden, JSON.stringify(ban));
+
+    await page.click('[data-action="reanalyze-outdated"]');
+    await page.waitForSelector('#reanalysis [data-state="running"]');
+    const run = await page.evaluate(() => ({
+      line: document.querySelector('#reanalysis [data-role="progress"]').textContent,
+      cancel: !!document.querySelector('#reanalysis [data-action="reanalyze-cancel"]'),
+      banner: !!document.querySelector('#reanalysis [data-state="outdated"]'),
+      toolHidden: document.getElementById('lib-tools').hidden,
+      preview: document.querySelector('.song[data-id="u-2"] [data-action="preview"]').disabled,
+    }));
+    check('running: 「1 / 1 曲 — 曲名」 and 中止, banner and tool hidden', /^1 \/ 1 曲 — Long Title Of A Song/.test(run.line) && run.cancel && !run.banner && run.toolHidden, JSON.stringify(run));
+    await page.waitForSelector('.song[data-id="u-2"] .song-progress.keep');
+    check('running: the song shows its progress but stays playable (preview enabled)', await page.evaluate(() => !document.querySelector('.song[data-id="u-2"] [data-action="preview"]').disabled
+      && /解析し直し/.test(document.querySelector('.song[data-id="u-2"] .prog-label').textContent)));
+    await page.waitForSelector('#reanalysis [data-state="done"]');
+    const done = await page.evaluate(() => ({ text: document.querySelector('#reanalysis [data-state="done"]').textContent, all: !!document.querySelector('[data-action="restore-all"]'),
+      banner: !!document.querySelector('#reanalysis [data-state="outdated"]'), chip: !!document.querySelector('.song[data-id="u-2"] [data-src="outdated"]') }));
+    check('finished: count + how to go back + すべて前の解析に戻す; banner and chip gone', done.text.includes('1 曲を解析し直しました') && done.text.includes('前の解析に戻す') && done.all && !done.banner && !done.chip, JSON.stringify(done));
+
+    // per-song menu: 前の解析に戻す ↔ 新しい解析に戻す, chip 前の解析を使用中
+    await page.click('.song[data-id="u-2"] [data-action="menu"]');
+    const m1 = await page.evaluate(() => { const b = document.querySelector('.song[data-id="u-2"] [data-action="restore"]'); const r = document.querySelector('.song[data-id="u-2"] [data-action="reanalyze"]'); return { text: b && b.textContent, next: r && r.nextElementSibling === b }; });
+    check('menu: 「前の解析に戻す」 next to もう一度解析', m1.text === '前の解析に戻す' && m1.next, JSON.stringify(m1));
+    await page.click('.song[data-id="u-2"] [data-action="restore"]');
+    await page.waitForSelector('.song[data-id="u-2"] [data-src="previous"]');
+    check('restore: calls restoreAnalysis, chip 前の解析を使用中', await page.evaluate(() => window.__lib.calls.some((c) => c[0] === 'restoreAnalysis' && c[1] === 'u-2')
+      && document.querySelector('.song[data-id="u-2"] [data-src="previous"]').textContent === '前の解析を使用中'));
+    await page.click('.song[data-id="u-2"] [data-action="menu"]');
+    check('menu: then 「新しい解析に戻す」', await page.evaluate(() => document.querySelector('.song[data-id="u-2"] [data-action="restore"]')?.textContent === '新しい解析に戻す'));
+    await page.click('.song[data-id="u-2"] [data-action="restore"]');
+    await page.waitForFunction(() => !document.querySelector('.song[data-id="u-2"] [data-src="previous"]'));
+    await page.click('[data-action="restore-all"]');
+    await page.waitForFunction(() => !document.querySelector('#reanalysis [data-state="done"]'));
+    check('すべて前の解析に戻す: calls restoreAll, note closes', await page.evaluate(() => window.__lib.calls.some((c) => c[0] === 'restoreAll') && !!document.querySelector('.song[data-id="u-2"] [data-src="previous"]')));
+
+    // すべての曲を解析し直す: asks first (count, previous kept), then runs; 中止 cancels
+    await page.click('[data-action="reanalyze-all"]');
+    const cf = await page.evaluate(() => ({ text: document.querySelector('#lib-tools .song-confirm')?.textContent || '', calls: window.__lib.calls.filter((c) => c[0] === 'reanalyzeAll').length }));
+    check('すべて: confirmation says how many and that the previous analysis is kept', cf.text.includes('取りこんだ 1 曲') && cf.text.includes('前の解析') && cf.calls === 1, JSON.stringify(cf));
+    await page.click('[data-action="cancel-reanalyze-all"]');
+    check('すべて: やめる closes it without starting', await page.evaluate(() => !document.querySelector('#lib-tools .song-confirm') && window.__lib.calls.filter((c) => c[0] === 'reanalyzeAll').length === 1));
+    await page.click('[data-action="reanalyze-all"]');
+    await page.click('[data-action="confirm-reanalyze-all"]');
+    await page.waitForSelector('#reanalysis [data-state="running"]');
+    await page.click('[data-action="reanalyze-cancel"]');
+    await page.waitForSelector('#reanalysis [data-state="done"]');
+    check('中止: cancelReanalysis called, summary says 中止しました', await page.evaluate(() => JSON.stringify(window.__lib.calls.filter((c) => c[0] === 'reanalyzeAll').map((c) => c[1])) === '["outdated","all"]'
+      && window.__lib.calls.some((c) => c[0] === 'cancelReanalysis') && document.querySelector('#reanalysis [data-state="done"]').textContent.includes('中止しました')));
+    check('no page errors (re-analysis)', errors.length === 0, errors.join(' | '));
     await page.close();
   }
 

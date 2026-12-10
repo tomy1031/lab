@@ -47,7 +47,7 @@ const audio = new AudioEngine({ settings });
 const library = new Library({ audio });
 const dom = new DomUI({ root: document.getElementById('page'), library, settings, audio });
 const kinematics = new WeaponKinematics();
-const feedback = new Feedback({ audio, rig });
+const feedback = new Feedback({ audio, rig, settings });
 
 let palette = PALETTES.ember;
 const stage = new THREE.Group();
@@ -258,6 +258,8 @@ function makeChart() {
     seed: `${song.contentHash || song.id}|${opts.difficulty}|${loadoutKey(opts.loadout)}`,
     walls: settings.get('walls'),
     mines: settings.get('mines'),
+    repeats: settings.get('chartRepeats'),
+    dynamics: settings.get('chartDynamics'),
   });
 }
 
@@ -319,6 +321,8 @@ function beginRun() {
   weaponsView.bind(session);
   hud.bind(session);
   feedback.setAutoplay(autoplay);
+  feedback.setAnalysis(run.analysis);   // the song's key for the tuned hit layer
+  feedback.onMilestone = () => { if (env) env.onEvent({ type: 'combo', value: 8 }); };   // combo milestone: the world swells
   feedback.bind(session);
   sessionOffs = [
     session.on('cue', (c) => { if (env) env.onEvent(c); }),

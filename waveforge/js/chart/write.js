@@ -46,6 +46,7 @@ export function writeChart(tl, cfg, assigned, chains) {
   const XLO = [0, di < 2 ? 2 : 1], XHI = [di < 2 ? 1 : 2, 3];   // easy / normal: each hand stays on its own half
   const crossWin = di === 3 ? 0.25 : 0.45;       // expert may cross the arms after a quarter of a second, the others not at speed
   let hRow = 1, hRowW = 0, hCol = 1, hColW = 0, seedA = 0, key = 0;
+  const twin = cfg.rep ? cfg.rep.twin : null, written = twin ? new Map() : null;   // candidate → [left, right] note written
 
   /** The swing of a note at a must not pass through p (lane coordinates). */
   const swingClear = (ax, ay, dir, kind, px, py) => {
@@ -208,7 +209,7 @@ export function writeChart(tl, cfg, assigned, chains) {
 
   const commit = (h, n, kind, o) => {
     const x = o[0], y = o[1], dir = o[2];
-    const rec = { t: n.t, hand: h, kind, x, y, dir, sense: 0 };
+    const rec = { t: n.t, hand: h, kind, x, y, dir, sense: 0, from: st.has[h] && n.t - st.t[h] < RESET_GAP ? `${st.x[h]},${st.y[h]},${st.dir[h]}` : '' };
     if (staff) {
       const flow = st.sense !== 0 && n.t - st.senseT < RESET_GAP;
       rec.sense = dir < 8 ? (h === 1 ? -1 : 1) * Math.sign(DIR_VECTORS[dir][1]) : flow ? -st.sense : 0;
@@ -221,12 +222,24 @@ export function writeChart(tl, cfg, assigned, chains) {
     if (kind === 'punch') st.combo++;
     st.x[h] = x; st.y[h] = y; st.t[h] = n.t; st.dir[h] = dir < 8 ? dir : -1; st.has[h] = true; st.lastAny = n.t; st.lastHand = h;
     recent.push(rec);
+    if (written) { let r = written.get(n.c); if (!r) written.set(n.c, r = [null, null]); r[h] = rec; }
     notes.push({ t: n.t, hand: h, kind, x, y, dir, strength: Math.round(n.c.strength * 100) / 100, src: n.c.src });
     if (cfg.tiers) cfg.tiers.push(n.c.tier || 0);
     return rec;
   };
 
-  const genOpts = (n, pair, lead) => { const h = n.hand; setHint(n, h); opts = []; (staff ? staffOpts : GEN[kinds[h]])(h, n, pair, lead); return opts; };
+  const genOpts = (n, pair, lead) => {
+    const h = n.hand;
+    setHint(n, h); opts = []; (staff ? staffOpts : GEN[kinds[h]])(h, n, pair, lead);
+    if (written) {            // a repeat: the twin's lane and direction, wherever the flow rules leave them open
+      const j = twin[n.c.ci], r = j >= 0 ? written.get(tl.cands[j]) : null, q = r ? r[h] : null;
+      if (q) {                // full weight when the hand comes from where it came from the first time; else the flow leads
+        const from = st.has[h] && n.t - st.t[h] < RESET_GAP ? `${st.x[h]},${st.y[h]},${st.dir[h]}` : '', k = from === q.from ? 2 : 0.6;
+        for (const o of opts) o[3] += k * ((o[0] === q.x && o[1] === q.y ? 1 : 0) + (o[2] === q.dir ? 1 : 0));
+      }
+    }
+    return opts;
+  };
   const bestOf = (n, list, relax, extra) => {
     const h = n.hand, kind = kinds[h];
     let best = null;

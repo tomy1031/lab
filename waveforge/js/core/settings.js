@@ -9,6 +9,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   audioOffsetMs: 0,        // −300..300. Positive = the sound reaches the ears later than the game thinks (e.g. Bluetooth); set by the calibration (js/audio/calibration.js)
   musicVolume: 0.8,        // 0..1
   sfxVolume: 0.9,          // 0..1
+  missMuffle: true,        // a miss muffles the music for a moment (js/audio/engine.js muffle())
+  tunedHits: true,         // hit sounds get a tonal layer in the song's key (js/audio/key.js)
   speedScale: 1.0,         // 0.7..1.4 note approach speed multiplier
   heightMode: 'auto',      // 'auto' = eye height measured from the headset when a song starts | 'manual'
   eyeHeightCm: 160,        // used when heightMode is 'manual' (100..200)
@@ -17,6 +19,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   noFail: false,           // true = energy never ends the run
   walls: true,             // barriers to dodge (hard / expert charts)
   mines: true,             // dissonance mines to avoid (hard / expert charts)
+  chartRepeats: true,      // a phrase that comes back gets the same moves (generateChart opts.repeats)
+  chartDynamics: true,     // chart density follows the song: quiet parts breathe, the chorus / drop is fullest (opts.dynamics)
   palette: 'env',          // 'env' = the environment's own colours, or a key of PALETTES
   quality: 'auto',         // 'auto' | 'high' | 'low'
   noteShape: 'cube',       // slash notes: 'cube' = solid cubes whose collider is the cube itself | 'flat' = the flat gem face (sphere collider)

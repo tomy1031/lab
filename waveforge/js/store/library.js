@@ -297,6 +297,8 @@ export class Library extends Emitter {
     this._bulk = null;
     /** summary of the last finished reanalyzeAll(), or null */
     this._lastBulk = null;
+    /** an abandoned (cancelled) analysis still running: the queue waits for it */
+    this._drain = null;
   }
 
   // ------------------------------------------------------------------------------------------------------------
@@ -916,7 +918,7 @@ export class Library extends Emitter {
   _enqueueSafe(id, signal) {
     this._queuedIds.add(id);
     const job = this._queue.then(() => this._reanalyzeReady(id, signal));
-    this._queue = job.catch(() => {});
+    this._queue = job.catch(() => {}).then(() => { const d = this._drain; this._drain = null; return d; });
     return job.finally(() => this._queuedIds.delete(id));
   }
 
@@ -961,11 +963,15 @@ export class Library extends Emitter {
       let analysis;
       try {
         let last = -1;
-        analysis = await step(analyze(buffer, (p) => {
+        // the analyser may ignore the signal: on cancel the caller is answered at once, but the queue (one analysis
+        // at a time) waits until the abandoned run has really ended, and its result is thrown away
+        const running = analyze(buffer, (p) => {
           if (signal && signal.aborted) return;
           const q = Math.max(0, Math.min(1, Number(p) || 0));
           if (q - last >= 0.005 || q === 1) { last = q; progress('analyzing', q); }
-        }, { signal }));
+        }, { signal });
+        stop.catch(() => { this._drain = Promise.resolve(running).then(() => {}, () => {}); });
+        analysis = await step(running);
       } catch (e) {
         if ((e && e.code === 'cancelled') || (signal && signal.aborted)) throw makeError(MSG.cancelled, 'cancelled');
         throw makeError((e && e.message) ? `${MSG.analyzeFail}（${e.message}）` : MSG.analyzeFail, 'analyze', e);

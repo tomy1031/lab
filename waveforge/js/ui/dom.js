@@ -40,6 +40,8 @@ const SETTING_GROUPS = [
       { key: 'musicVolume', type: 'range', label: '音楽の音量', min: 0, max: 1, step: 0.05, fmt: pct, hint: '曲の大きさ。' },
       { key: 'sfxVolume', type: 'range', label: '効果音の音量', min: 0, max: 1, step: 0.05, fmt: pct, hint: '斬ったとき・当てたときの音の大きさ。' },
       { key: 'audioOffsetMs', type: 'range', label: 'タイミング補正', min: -300, max: 300, step: 5, fmt: (v) => signed(v, ' ms'), calib: true, hint: '音が遅れて聞こえるときは ＋ へ。いちばん確かなのは下の『タイミングを合わせる』（音の機器を変えたら一度ずつ）。Bluetooth イヤホンは ＋150〜200 ms が目安です。' },
+      { key: 'missMuffle', type: 'toggle', label: 'ミスで音楽がこもる', hint: 'ノーツを逃すと、曲が一瞬こもって小さくなります。' },
+      { key: 'tunedHits', type: 'toggle', label: 'ヒット音を曲に合わせる', hint: '曲のキーがわかるとき、ヒット音に曲の音階でひびく音を重ねます。' },
     ],
   },
   {
@@ -48,6 +50,12 @@ const SETTING_GROUPS = [
       { key: 'noFail', type: 'toggle', label: '失敗なし', hint: 'エネルギーが尽きても止まらず、最後まで遊べます。' },
       { key: 'walls', type: 'toggle', label: '障壁', hint: 'むずかしい・達人で、体をずらしてよける壁が出ます。' },
       { key: 'mines', type: 'toggle', label: '不協和（地雷）', hint: 'むずかしい・達人で、さわってはいけない音晶が出ます。' },
+    ],
+  },
+  {
+    title: '譜面', rows: [
+      { key: 'chartRepeats', type: 'toggle', label: 'くり返しは同じ動きに', hint: 'サビやフレーズが戻ってくると、同じ位置・向き・手のノーツが戻ってきます。体で覚えられます。' },
+      { key: 'chartDynamics', type: 'toggle', label: '曲の抑揚に合わせる', hint: '静かなところはノーツを減らし、サビやドロップをいちばん濃くします。全体の数はほぼ同じです。' },
     ],
   },
   {

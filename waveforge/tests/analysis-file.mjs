@@ -124,6 +124,19 @@ for (const [name, input, re] of rejects) {
   check(`60 000 onsets (the limit) accepted in ${Date.now() - t} ms`, vb.ok && Date.now() - t < 2000, vb.problems);
 }
 
+// ----------------------------------------------------------------------------------------------------- analysis versions
+{
+  const { ANALYSIS_VERSION } = await import('../js/analysis/analyze.js');
+  const withV = (v) => { const f = sample(); f.analysis.version = v; return validateAnalysisFile(f); };
+  const ok = [];
+  for (let v = 1; v <= ANALYSIS_VERSION; v++) { const r = withV(v); ok.push(r.ok && r.analysis.version === v); }
+  check(`analysis versions 1 … ${ANALYSIS_VERSION} (current) accepted and kept`, ANALYSIS_VERSION >= 2 && ok.every(Boolean), ok);
+  const fut = withV(ANALYSIS_VERSION + 7);
+  check('a future analysis version is handled as before (accepted, version kept as written)', fut.ok && fut.analysis.version === ANALYSIS_VERSION + 7, fut.problems);
+  const none = (() => { const f = sample(); delete f.analysis.version; return validateAnalysisFile(f); })();
+  check('no analysis version → 1 (oldest, so it counts as outdated on a device)', none.ok && none.analysis.version === 1, none.problems);
+}
+
 // ----------------------------------------------------------------------------------------------------- build / names
 {
   const f = sample();

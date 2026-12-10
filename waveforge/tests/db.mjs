@@ -44,6 +44,22 @@ try {
   check('songs: keyPath put overwrites', r.songs.get.title === 'A2' && r.songs.keys.join() === 'a,b' && r.songs.all === 2);
   check('songs: delete / clear', r.songs.left.join() === 'b' && r.songs.afterClear === 0);
 
+  // batch: several stores in one transaction, all or nothing
+  const bt = await page.evaluate(async () => {
+    const db = window.__db;
+    await db.put('analysis', { v: 1 }, 's1'); await db.put('songs', { id: 's1', title: 'old' });
+    await db.batch([{ store: 'analysis', value: { v: 1 }, key: 's1#prev' }, { store: 'analysis', value: { v: 2 }, key: 's1' }, { store: 'songs', value: { id: 's1', title: 'new' } }]);
+    const ok = { cur: (await db.get('analysis', 's1')).v, prev: (await db.get('analysis', 's1#prev')).v, title: (await db.get('songs', 's1')).title };
+    let err = null;
+    // the last write is invalid (a 'songs' record without its keyPath): nothing of the batch may land
+    try { await db.batch([{ store: 'analysis', value: { v: 3 }, key: 's1' }, { store: 'analysis', delete: 's1#prev' }, { store: 'songs', value: { title: 'no id' } }]); } catch (e) { err = e.message; }
+    const after = { cur: (await db.get('analysis', 's1')).v, prev: (await db.get('analysis', 's1#prev')).v, title: (await db.get('songs', 's1')).title };
+    await db.clear('analysis'); await db.clear('songs');
+    return { ok, err, after };
+  });
+  check('batch: writes across stores together', bt.ok.cur === 2 && bt.ok.prev === 1 && bt.ok.title === 'new', bt);
+  check('batch: a failing write rolls the whole batch back', !!bt.err && bt.after.cur === 2 && bt.after.prev === 1 && bt.after.title === 'new', bt);
+
   // a 10 MB blob round-trip, bytes and type identical; also a pattern check
   const blobRes = await page.evaluate(async () => {
     const db = window.__db;

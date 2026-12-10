@@ -10,6 +10,9 @@ import { movingPercentile, percentile, biquadCoeffs, biquad, clamp } from './dsp
 /** Clustering window of band peaks (frames), ghost window (frames), hat attack floor (dB), snare noise floor (dB),
  *  sustain limit of a snare on a kick (fd 1.8–3.6 kHz + 3.6–7 kHz). */
 const CLW = 3, GHOST = 5, HJ = 1.5, NU = 1.5, SQ = 2.2;
+/** Hat attack floor (dB) on the percussive part of the air band: the soft HPSS mask makes a stationary noise fluctuate
+ *  about twice as much there as in the mix (white noise: ≈ 2 dB vs ≈ 1 dB), so twice HJ. */
+const HJA = 2 * HJ;
 const FL3 = 0.33;   // flux flatness (1.5–5 kHz) of a soft snare
 
 /** Adaptive threshold of one detection function: moving median + k·MAD + a floor. */
@@ -60,10 +63,11 @@ export function detectOnsets(sp, src) {
     if (cl && p.i - cl.i0 <= CLW) { cl.p.push(p); if (p.r > cl.rmax) { cl.rmax = p.r; cl.i = p.i; } }
     else clusters.push({ i0: p.i, i: p.i, rmax: p.r, p: [p] });
   }
-  // fine-band references: the song's median band level, the adaptive flux threshold of the air band (hats)
+  // fine-band references: the song's median band level
   const fmed = [];
   for (let b = 0; b < NFB; b++) fmed.push(percentile(sp.fE[b], 0.5) + 1e-12);
-  const fth7 = threshold(sp.fFlux[NFB - 1], fr, 3.0, 0.03);
+  // the percussive part of the air band (spectral.js HPSS): hat attacks, also under bright sustained sounds
+  const airTh = threshold(sp.airFlux, fr, 3.0, 0.03);
   // features per event
   const events = [];
   for (const cl of clusters) {
@@ -93,7 +97,8 @@ export function detectOnsets(sp, src) {
       ev.jump[b] = 10 * Math.log10((pk + 1e-12) / ((pn ? pm / pn : 0) + 1e-12));
       ev.decay[b] = rise > 0 ? clamp((after - pre) / rise, 0, 2) : 1;
     }
-    fineFeatures(ev, sp, f, fth7, fmed);
+    fineFeatures(ev, sp, f, fmed);
+    airFeatures(ev, sp, f, airTh);
     events.push(ev);
   }
   // an event seen just before a stronger one (≤ ~30 ms) is usually the same sound entering the analysis window early
@@ -138,9 +143,9 @@ export function detectOnsets(sp, src) {
       : noiseUp && nr(3) > 0.15 && r[1] < 8 && ((nr(4) > 0.6 && fl[2] > 5 && flat[3] > 0.16 && fj[2] > -1) ||
         // a softer snare: a noise-like 1.5–5 kHz rise (high flux flatness) with its body
         (nr(4) > 0.25 && flat[3] > FL3 && r[1] > 1 && fj[2] > 1));
-    // hat / cymbal / shaker: an attack above 7 kHz over its adaptive threshold that does not swell; on a kick it must
-    // clearly exceed the kick's own click
-    const isHat = !isSnare && ev.fr7 > 0.9 && fj[7] > HJ && fd[7] < 1.5 && fj[2] > -5.5 && fl[1] > -9.5 && (!isKick || ev.q > 2.5 * q0);
+    // hat / cymbal / shaker: an attack of the percussive part above 7 kHz over its adaptive threshold that does not
+    // swell; on a kick it must clearly exceed the kick's own click
+    const isHat = !isSnare && ev.ar > 0.9 && ev.aj > HJA && ev.ad < 1.5 && fj[2] > -5.5 && fl[1] > -9.5 && (!isKick || ev.q > 2.5 * q0);
     if (isKick) types.push('kick');
     if (isSnare) types.push('snare');
     if (isHat) types.push('hat');
@@ -276,9 +281,8 @@ function refineAll(list, src) {
 }
 
 /** Fine-band attack features of the event at frame f: jump (dB over the level just before), decay (share of the rise
- *  left 60–75 ms later), level of the attack peak over the band's median level (dB), and for the air band the flux
- *  ratio to its adaptive threshold (`fr7`). */
-function fineFeatures(ev, sp, f, fth7, fmed) {
+ *  left 60–75 ms later), level of the attack peak over the band's median level (dB). */
+function fineFeatures(ev, sp, f, fmed) {
   const n = sp.nFrames;
   ev.fj = new Float32Array(NFB); ev.fd = new Float32Array(NFB); ev.fl = new Float32Array(NFB);
   for (let b = 0; b < NFB; b++) {
@@ -293,8 +297,20 @@ function fineFeatures(ev, sp, f, fth7, fmed) {
     ev.fd[b] = pk > pre ? clamp((after - pre) / (pk - pre), 0, 2) : 1;
     ev.fl[b] = 10 * Math.log10((pk + 1e-12) / fmed[b]);
   }
-  const F = sp.fFlux[NFB - 1];
-  let r = 0;
-  for (let i = Math.max(0, f - 3); i <= Math.min(n - 1, f + 3); i++) { const q = F[i] / fth7[i]; if (q > r) r = q; }
-  ev.fr7 = r;
+}
+
+/** Attack of the percussive part of the air band at frame f: jump (dB), decay and flux ratio to its adaptive
+ *  threshold, as fineFeatures computes them for the full spectrum (`aj`, `ad`, `ar`). */
+function airFeatures(ev, sp, f, th) {
+  const n = sp.nFrames, E = sp.airE, F = sp.airFlux;
+  let pm = 0, pn = 0, pre = Infinity, pk = 0, after = 0, na = 0, r = 0;
+  for (let i = Math.max(0, f - 9); i <= f - 3; i++) { pm += E[i]; pn++; if (E[i] < pre) pre = E[i]; }
+  if (!isFinite(pre)) pre = 0;
+  for (let i = Math.max(0, f - 1); i <= Math.min(n - 1, f + 3); i++) if (E[i] > pk) pk = E[i];
+  for (let i = f + 10; i <= Math.min(n - 1, f + 13); i++) { after += E[i]; na++; }
+  after = na ? after / na : 0;
+  ev.aj = 10 * Math.log10((pk + 1e-12) / ((pn ? pm / pn : 0) + 1e-12));
+  ev.ad = pk > pre ? clamp((after - pre) / (pk - pre), 0, 2) : 1;
+  for (let i = Math.max(0, f - 3); i <= Math.min(n - 1, f + 3); i++) { const q = F[i] / th[i]; if (q > r) r = q; }
+  ev.ar = r;
 }

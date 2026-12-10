@@ -258,12 +258,16 @@ try {
     const after = Object.fromEntries(lib.list().map((s) => [s.id, { status: s.status, bpm: s.bpm, error: s.error }]));
     return { atInit, after, analysed: fake.log.filter((l) => l.phase === 'start').map((l) => l.duration), newVersion: (await db.get('analysis', 'u-old-bbbb')).version,
       stored: (await db.get('songs', 'u-interrupted-aaaa')).status, unhandled: window.__unhandled.slice(),
+      marks: Object.fromEntries(lib.list().map((s) => [s.id, s.analysisVersion + ':' + s.outdated])), outdatedCount: lib.outdatedCount(),
       hash: lib.get('u-fine-dddd').contentHash, hashStored: (await db.get('songs', 'u-fine-dddd')).contentHash, hashOld: lib.get('u-old-bbbb').contentHash };
   });
   check('background: order newest first at init', bg.atInit.map((s) => s.split(':')[0]).join() === 'u-noaudio-cccc,u-old-bbbb,u-interrupted-aaaa,u-fine-dddd', bg.atInit);
   check('background: interrupted song re-analysed → ready', bg.after['u-interrupted-aaaa'].status === 'ready' && bg.after['u-interrupted-aaaa'].bpm === 123.5 && bg.stored === 'ready', bg.after);
-  check('background: version-0 analysis redone', bg.after['u-old-bbbb'].status === 'ready' && bg.after['u-old-bbbb'].bpm === 123.5 && bg.newVersion === 1, bg);
-  check('background: current song untouched', bg.after['u-fine-dddd'].status === 'ready' && bg.after['u-fine-dddd'].bpm === 128 && bg.analysed.length === 2, bg);
+  check('background: an old-version analysis is NOT redone silently, only marked outdated', bg.after['u-old-bbbb'].status === 'ready' && bg.after['u-old-bbbb'].bpm === 99
+    && bg.newVersion === 0 && bg.marks['u-old-bbbb'] === '0:true', bg);
+  check('background: ready song untouched; only the interrupted import was analysed', bg.after['u-fine-dddd'].status === 'ready' && bg.after['u-fine-dddd'].bpm === 128 && bg.analysed.length === 1, bg);
+  check('background: analysisVersion / outdated on the meta (version 1 < 2 is outdated, fresh analysis is not)', bg.marks['u-fine-dddd'] === '1:true'
+    && bg.marks['u-interrupted-aaaa'] === '1:true' && bg.outdatedCount === 3, bg.marks);
   check('background: content hash computed for stored songs without one (and saved)', /^[0-9a-f]{16}$/.test(bg.hash) && bg.hashStored === bg.hash
     && /^[0-9a-f]{16}$/.test(bg.hashOld) && bg.hashOld !== bg.hash, bg);
   check('background: missing audio → error status, no unhandled rejection', bg.after['u-noaudio-cccc'].status === 'error' && bg.unhandled.length === 0, bg);
@@ -562,14 +566,15 @@ try {
     await new Promise((r) => setTimeout(r, 50));
     for (let i = 0; i < 100 && lib.list().some((s) => s.status === 'analyzing'); i++) await new Promise((r) => setTimeout(r, 50));
     const fileSongs = lib.list().filter((s) => s.analysisSource === 'file');
-    const out = { fileStatuses: fileSongs.map((s) => s.status + ':' + s.bpm), analysed: fake.log.filter((l) => l.phase === 'start').length, dev: lib.get(devId).bpm };
+    const out = { fileStatuses: fileSongs.map((s) => s.status + ':' + s.bpm), analysed: fake.log.filter((l) => l.phase === 'start').length, dev: lib.get(devId).bpm,
+      devOutdated: lib.get(devId).outdated, fileOutdated: fileSongs.filter((s) => s.outdated).length };
     await lib.reanalyze(fileId);
     const s = lib.get(fileId);
     out.re = { source: s.analysisSource, analyzer: s.analyzerName, bpm: s.bpm, aligned: s.info.alignedMs };
     return out;
   }, rt);
-  check('init after a version bump: file songs are not re-analysed, device songs are', vb.fileStatuses.length === 3 && vb.fileStatuses.every((x) => x === 'ready:120')
-    && vb.analysed === 1 && vb.dev === 77, vb);
+  check('init after a version bump: nothing is re-analysed; device songs are marked outdated, file songs are not', vb.fileStatuses.length === 3 && vb.fileStatuses.every((x) => x === 'ready:120')
+    && vb.analysed === 0 && vb.dev === 123.5 && vb.devOutdated === true && vb.fileOutdated === 0, vb);
   check('reanalyze on a file song: works and switches it to the device', vb.re.source === 'device' && vb.re.analyzer === undefined && vb.re.bpm === 77 && vb.re.aligned === undefined, vb.re);
 
   // duplicates: path A resolves with the existing song; path B upgrades its analysis to the file's
@@ -615,6 +620,137 @@ try {
   check('pairFiles: exactly one audio + one analysis file', pf.one.pairs.join() === 'a.flac+totally different.json', pf.one);
   check('pairFiles: unmatched files listed apart', !pf.none.pairs.length && pf.none.audioOnly.length === 2 && pf.none.analysisOnly.join() === 'c.wfa.json'
     && pf.orphan.analysisOnly.join() === 'lonely.wfa.json' && !pf.empty.pairs.length, pf);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 12. re-analysis on request: song stays playable, atomic swap, one backup generation, restore both ways, failure /
+  //     cancel leave the current analysis, bulk with progress / skips / cancel, bulk restore, hold during a game run
+  // ---------------------------------------------------------------------------------------------------------------
+  await page.route('**/songs/index.json', (r) => r.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify([{ id: 'wf-zeta', title: 'ゼータ', artist: 'WAVEFORGE', file: 'zeta.ogg', analysis: 'zeta.analysis.json', duration: 1, bpm: 120 }]) }));
+  await page.route('**/songs/zeta.analysis.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 1, bpm: 120, beats: [0, 0.5] }) }));
+  await fresh(page);
+  const ra = await page.evaluate(async () => {
+    const { Library, fakeAnalyze, decode, makeWav, db, sleep } = window.WFL;
+    // records exactly as an older build stored them (no analysisVersion / analyzedAt / prevAnalysis on the meta)
+    const meta = (id, addedAt, extra = {}) => ({ id, title: 'T ' + id, artist: 'A', source: 'user', duration: 1, bpm: 100, hue: 10, status: 'ready', addedAt, analysisSource: 'device', ...extra });
+    const oldA = () => ({ version: 1, duration: 1, bpm: 100, bpmConfidence: 0.5, beats: [0, 0.5], downbeats: [0], meter: 4, onsets: [], melody: [], sections: [], energy: { step: 0.25, values: [0, 0, 0, 0] } });
+    for (const [id, at, extra] of [['u-a-0001', 1000], ['u-b-0002', 2000], ['u-c-0003', 3000], ['u-f-0004', 4000, { analysisSource: 'file', analyzerName: 'pc' }]]) {
+      await db.put('songs', meta(id, at, extra)); await db.put('analysis', oldA(), id); await db.put('audio', makeWav({ seconds: 1 }), id);
+    }
+    await db.put('scores', { score: 777, percent: 0.5, rank: 'B', fullCombo: false, maxCombo: 3, loadout: '', date: 1 }, 'u-a-0001|normal');
+    const cur = async (lib, id) => (await lib.getAnalysis(id)).bpm;
+    const bak = async (id) => { const b = await db.get('analysis', id + '#prev'); return b ? b.bpm : null; };
+    const out = {};
+    let fake = fakeAnalyze({ bpm: 140, version: 2, ms: 30 });
+    let lib = new Library({ audio: { decode }, analyze: fake }); await lib.init();
+    await sleep(50);
+    out.init = { outdated: lib.outdatedCount(), analysed: fake.log.length, marks: lib.list().map((s) => s.id + ':' + s.analysisVersion + ':' + !!s.outdated) };
+    let builtinErr = null; try { await lib.reanalyze('wf-zeta'); } catch (e) { builtinErr = e.code; }
+    out.builtin = { err: builtinErr, analysis: (await lib.getAnalysis('wf-zeta')).version, outdated: !!lib.get('wf-zeta').outdated };
+
+    // one song: ready and playable (old analysis) while the new one is made
+    const p = lib.reanalyze('u-a-0001');
+    await sleep(70);
+    const mid = lib.get('u-a-0001');
+    out.during = { status: mid.status, reanalyzing: mid.reanalyzing, cur: await cur(lib, 'u-a-0001') };
+    await p;
+    const a = lib.get('u-a-0001');
+    out.after = { bpm: a.bpm, v: a.analysisVersion, outdated: a.outdated, prevV: a.prevAnalysis && a.prevAnalysis.version, using: a.usingPrevious, cur: await cur(lib, a.id),
+      bak: await bak(a.id), best: a.best.normal && a.best.normal.score, title: a.title, newer: a.analyzedAt > ((a.prevAnalysis && a.prevAnalysis.analyzedAt) || 0), stored: (await db.get('songs', a.id)).prevAnalysis.version };
+    await lib.restoreAnalysis('u-a-0001');
+    const r1 = lib.get('u-a-0001');
+    out.restored = { bpm: r1.bpm, cur: await cur(lib, r1.id), bak: await bak(r1.id), using: r1.usingPrevious, outdated: r1.outdated, v: r1.analysisVersion };
+    const lib2 = new Library({ audio: { decode }, analyze: fakeAnalyze() }); await lib2.init();
+    const r2 = lib2.get('u-a-0001');
+    out.reloaded = { using: r2.usingPrevious, outdated: r2.outdated, v: r2.analysisVersion, bpm: r2.bpm, count: lib2.outdatedCount(), best: r2.best.normal && r2.best.normal.score };
+    await lib.restoreAnalysis('u-a-0001');
+    const r3 = lib.get('u-a-0001');
+    out.back = { bpm: r3.bpm, cur: await cur(lib, r3.id), bak: await bak(r3.id), using: r3.usingPrevious, v: r3.analysisVersion };
+    let nb = null; try { await lib.restoreAnalysis('u-c-0003'); } catch (e) { nb = e.message; }
+    out.noBackup = nb;
+
+    // failure and cancel: the current analysis stays
+    lib = new Library({ audio: { decode }, analyze: fakeAnalyze({ fail: true }) }); await lib.init();
+    try { await lib.reanalyze('u-b-0002'); out.fail = 'resolved'; } catch (e) { out.fail = e.code; }
+    let b = lib.get('u-b-0002');
+    out.failState = { status: b.status, bpm: b.bpm, v: b.analysisVersion, prev: !!b.prevAnalysis, cur: await cur(lib, b.id), bak: await bak(b.id), reanalyzing: b.reanalyzing };
+    lib = new Library({ audio: { decode }, analyze: fakeAnalyze({ bpm: 150, version: 2, ms: 60 }) }); await lib.init();
+    const ctrl = new AbortController();
+    const pc = lib.reanalyze('u-b-0002', { signal: ctrl.signal });
+    await sleep(90); ctrl.abort();
+    try { await pc; out.cancel = 'resolved'; } catch (e) { out.cancel = e.code; }
+    await sleep(450);
+    b = lib.get('u-b-0002');
+    out.cancelState = { status: b.status, bpm: b.bpm, v: b.analysisVersion, prev: !!b.prevAnalysis, cur: await cur(lib, b.id), bak: await bak(b.id), stored: (await db.get('songs', b.id)).bpm };
+
+    // bulk, outdated only: progress, file and built-in songs skipped
+    fake = fakeAnalyze({ bpm: 160, version: 2, ms: 25 });
+    lib = new Library({ audio: { decode }, analyze: fake }); await lib.init();
+    const evs = []; lib.on('reanalysis', (st) => evs.push(st));
+    const res = await lib.reanalyzeAll({ only: 'outdated' });
+    out.bulk = { res, analysed: fake.log.filter((l) => l.phase === 'start').length, outdated: lib.outdatedCount(), file: lib.get('u-f-0004').bpm + ':' + lib.get('u-f-0004').analysisVersion,
+      titles: [...new Set(evs.filter((e) => e.running && e.current).map((e) => e.current.title))], prog: [...new Set(evs.filter((e) => e.running).map((e) => e.done + '/' + e.total))],
+      last: evs[evs.length - 1], prevs: ['u-b-0002', 'u-c-0003'].map((id) => lib.get(id).prevAnalysis.version + ':' + lib.get(id).bpm) };
+    // bulk, all, cancelled during the first song
+    fake = fakeAnalyze({ bpm: 170, version: 2, ms: 50 });
+    lib = new Library({ audio: { decode }, analyze: fake }); await lib.init();
+    const before = lib.list().map((s) => s.id + ':' + s.bpm).join();
+    const pa = lib.reanalyzeAll({ only: 'all' });
+    const same = lib.reanalyzeAll({ only: 'all' }) === pa;
+    await sleep(110);
+    const st = lib.reanalysisState();
+    lib.cancelReanalysis();
+    const rc = await pa;
+    await sleep(450);
+    out.cancelBulk = { same, st, rc, after: lib.list().map((s) => s.id + ':' + s.bpm).join(), before, state: lib.reanalysisState(), started: fake.log.filter((l) => l.phase === 'start').length };
+    // bulk restore: every song with a backup that uses the newer analysis goes back
+    const n = await lib.restoreAll();
+    out.restoreAll = { n, list: lib.list().filter((s) => s.source === 'user').map((s) => s.id + ':' + s.bpm + ':' + s.usingPrevious + ':' + s.outdated) };
+    // hold (a game run): nothing starts until released
+    fake = fakeAnalyze({ bpm: 180, version: 2, ms: 10 });
+    lib = new Library({ audio: { decode }, analyze: fake }); await lib.init();
+    lib.setHold(true);
+    const ph = lib.reanalyze('u-c-0003');
+    await sleep(250);
+    out.hold = { startedWhileHeld: fake.log.length, stillOld: lib.get('u-c-0003').bpm };
+    lib.setHold(false);
+    await ph;
+    out.hold.after = lib.get('u-c-0003').bpm;
+    // remove deletes the backup too
+    await lib.remove('u-c-0003');
+    out.removedBackup = await db.get('analysis', 'u-c-0003#prev');
+    out.unhandled = window.__unhandled.slice();
+    return out;
+  });
+  await page.unroute('**/songs/index.json'); await page.unroute('**/songs/zeta.analysis.json');
+  check('versions: old records load, version-1 uploads marked outdated, nothing analysed at init, file song not outdated', ra.init.outdated === 3 && ra.init.analysed === 0
+    && ra.init.marks.join() === 'wf-zeta:undefined:false,u-f-0004:1:false,u-c-0003:1:true,u-b-0002:1:true,u-a-0001:1:true', ra.init);
+  check('built-in: cannot be re-analysed, its version-1 analysis loads, never outdated', ra.builtin.err === 'builtin' && ra.builtin.analysis === 1 && !ra.builtin.outdated, ra.builtin);
+  check('re-analysis: the song stays ready and plays its current analysis meanwhile', ra.during.status === 'ready' && ra.during.reanalyzing === true && ra.during.cur === 100, ra.during);
+  check('re-analysis: new analysis swapped in, previous kept (with its version), scores / title kept', ra.after.bpm === 140 && ra.after.v === 2 && !ra.after.outdated && ra.after.prevV === 1
+    && !ra.after.using && ra.after.cur === 140 && ra.after.bak === 100 && ra.after.best === 777 && ra.after.title === 'T u-a-0001' && ra.after.newer && ra.after.stored === 1, ra.after);
+  check('restore: swaps current and previous (older one in use, not counted as outdated)', ra.restored.bpm === 100 && ra.restored.cur === 100 && ra.restored.bak === 140
+    && ra.restored.using === true && ra.restored.outdated === false && ra.restored.v === 1, ra.restored);
+  check('restore: survives a reload (still on the previous one, not outdated, scores kept)', ra.reloaded.using && !ra.reloaded.outdated && ra.reloaded.v === 1 && ra.reloaded.bpm === 100
+    && ra.reloaded.count === 2 && ra.reloaded.best === 777, ra.reloaded);
+  check('restore again: back on the newer analysis', ra.back.bpm === 140 && ra.back.cur === 140 && ra.back.bak === 100 && !ra.back.using && ra.back.v === 2, ra.back);
+  check('restore without a backup: rejected in Japanese', ra.noBackup === 'この曲には前の解析がありません', ra.noBackup);
+  check('failed re-analysis: current analysis untouched, no backup made', ra.fail === 'analyze' && ra.failState.status === 'ready' && ra.failState.bpm === 100 && ra.failState.v === 1
+    && !ra.failState.prev && ra.failState.cur === 100 && ra.failState.bak === null && !ra.failState.reanalyzing, ra);
+  check('cancelled re-analysis: current analysis untouched, late result thrown away', ra.cancel === 'cancelled' && ra.cancelState.status === 'ready' && ra.cancelState.bpm === 100
+    && ra.cancelState.v === 1 && !ra.cancelState.prev && ra.cancelState.cur === 100 && ra.cancelState.bak === null && ra.cancelState.stored === 100, ra);
+  check('bulk (outdated): only the outdated device songs, newest first, progress done / total with titles', ra.bulk.res.ok === 2 && ra.bulk.res.total === 2 && !ra.bulk.res.cancelled
+    && ra.bulk.analysed === 2 && ra.bulk.outdated === 0 && ra.bulk.titles.join() === 'T u-c-0003,T u-b-0002' && ra.bulk.prog.join() === '0/2,1/2,2/2'
+    && ra.bulk.last.running === false && ra.bulk.last.last.ok === 2 && ra.bulk.prevs.join() === '1:160,1:160', ra.bulk);
+  check('bulk: file-sourced song skipped and left as it is', ra.bulk.file === '100:1', ra.bulk.file);
+  check('bulk (all) cancelled during a song: same run returned, nothing changed, summary says cancelled', ra.cancelBulk.same && ra.cancelBulk.st.running && ra.cancelBulk.st.total === 3
+    && ra.cancelBulk.st.current && ra.cancelBulk.rc.cancelled && ra.cancelBulk.rc.ok === 0 && ra.cancelBulk.after === ra.cancelBulk.before && ra.cancelBulk.started === 1
+    && ra.cancelBulk.state.running === false && ra.cancelBulk.state.last.cancelled, ra.cancelBulk);
+  check('bulk restore: every song on its newer analysis goes back to the previous one', ra.restoreAll.n === 3
+    && ra.restoreAll.list.join() === 'u-f-0004:100:false:false,u-c-0003:100:true:false,u-b-0002:100:true:false,u-a-0001:100:true:false', ra.restoreAll);
+  check('hold (game run): no analysis starts while held, runs after release', ra.hold.startedWhileHeld === 0 && ra.hold.stillOld === 100 && ra.hold.after === 180, ra.hold);
+  check('remove: the backup is deleted too', ra.removedBackup === undefined, ra.removedBackup);
+  check('re-analysis: no unhandled rejections', ra.unhandled.length === 0, ra.unhandled);
 
   const bad2 = unexpected(errors);
   check('no unexpected console errors', bad2.length === 0, bad2);
