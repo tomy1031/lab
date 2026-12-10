@@ -65,6 +65,27 @@ function makeContact() {
 }
 
 /** One run of one chart. Events: see docs/DESIGN.md §5.3. */
+/**
+ * The punch rule, pure: is a fist moving with velocity (vx, vy, vz) m/s a valid strike on a punch note of `dir`?
+ * Straight punch (dir ANY): at least PUNCH.minSpeed forward (−Z). Hook (E / W) and uppercut (N): fast enough overall and
+ * going the required way — lenient on the angle, because a hook is an arc that also travels forward.
+ * @returns {{reason: null|'speed'|'direction', power: number}} power 0..1 for the quality
+ */
+export function punchVerdict(vx, vy, vz, dir) {
+  const sp = Math.hypot(vx, vy, vz);
+  const span = PUNCH.fullSpeed - PUNCH.minSpeed;
+  if (dir >= 8) {
+    const along = -vz;
+    const reason = along >= PUNCH.minSpeed ? null : sp < PUNCH.minSpeed ? 'speed' : 'direction';
+    return { reason, power: clamp01((along - PUNCH.minSpeed) / span) };
+  }
+  const along = vx * DIR_VECTORS[dir][0] + vy * DIR_VECTORS[dir][1];
+  let reason = null;
+  if (sp < PUNCH.minSpeed) reason = 'speed';
+  else if (along < PUNCH.minAlong || along < PUNCH.minRatio * sp) reason = 'direction';
+  return { reason, power: clamp01((sp - PUNCH.minSpeed) / span) };
+}
+
 export class GameSession extends Emitter {
   /**
    * @param {{chart: object, eyeHeight?: number, speedScale?: number, noFail?: boolean, noteShape?: 'cube'|'flat'}} opts
@@ -428,11 +449,9 @@ export class GameSession extends Emitter {
         break;
       }
       case 'punch': {
-        let dx = 0, dy = 0, dz = -1; // straight punch: forward
-        if (e.dir < 8) { dx = DIR_VECTORS[e.dir][0]; dy = DIR_VECTORS[e.dir][1]; dz = 0; }
-        const along = vel.x * dx + vel.y * dy + vel.z * dz;
-        if (along < PUNCH.minSpeed) reason = vel.length() < PUNCH.minSpeed ? 'speed' : 'direction';
-        q = 0.55 * tq + 0.45 * clamp01((along - PUNCH.minSpeed) / (PUNCH.fullSpeed - PUNCH.minSpeed));
+        const v = punchVerdict(vel.x, vel.y, vel.z, e.dir);
+        if (v.reason) reason = v.reason;
+        q = 0.55 * tq + 0.45 * v.power;
         break;
       }
       default: { // guard: the bolt must land on the face of the disc while the face looks at it

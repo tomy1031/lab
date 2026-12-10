@@ -7,7 +7,7 @@ import { DIR, TIMING, ENERGY, laneX, laneY, HIT_Z, NOTE_SHAPES, CUBE, RADIUS } f
 import { kindForHand, LOADOUT_PRESETS } from '../js/core/weapons.js';
 import { makeRng } from '../js/core/rng.js';
 import { WeaponKinematics } from '../js/game/kinematics.js';
-import { GameSession } from '../js/game/session.js';
+import { GameSession, punchVerdict } from '../js/game/session.js';
 import { Bot, MAX_HAND_SPEED } from '../js/game/bot.js';
 import { multiplierForCombo, rankForPercent, maxScoreOf } from '../js/game/scoring.js';
 
@@ -227,6 +227,16 @@ function expectPerfect(name, chart, o) {
 // 1. score rules
 // ---------------------------------------------------------------------------------------------------------------
 ok([0, 7, 8, 23, 24, 47, 48, 500].map(multiplierForCombo).join() === '1,1,2,2,3,3,4,4', 'multiplierForCombo steps');
+{ // punch rule: hooks / uppercuts are lenient on the angle (an arc that also goes forward), still not a jab
+  const E = 2, W = 6, N = 0, ANYD = 8;
+  const pv = (vx, vy, vz, d) => punchVerdict(vx, vy, vz, d).reason;
+  ok(pv(0.6, 0, -2.0, E) === null, 'hook: mostly forward with 0.6 m/s sideways counts');
+  ok(pv(-0.6, 0, -2.0, W) === null && pv(0, 0.6, -2.0, N) === null, 'hook W and uppercut: the same leniency');
+  ok(pv(0.1, 0, -3.0, E) === 'direction', 'a jab on a hook note is still the wrong direction');
+  ok(pv(-1.5, 0, -1.0, E) === 'direction', 'a hook the wrong way is the wrong direction');
+  ok(pv(0.5, 0, -0.5, E) === 'speed', 'too slow is speed');
+  ok(pv(0, 0, -2.0, ANYD) === null && pv(1.5, 0, -0.3, ANYD) === 'direction', 'straight punch unchanged');
+}
 ok(rankForPercent(0.96) === 'SS' && rankForPercent(0.9) === 'S' && rankForPercent(0.7) === 'B' && rankForPercent(0.1) === 'D' && rankForPercent(1, true) === 'F', 'rankForPercent');
 {
   const c = { notes: [], beads: [] };
