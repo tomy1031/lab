@@ -211,21 +211,15 @@ function storable(song) {
 /** Key of a song's previous analysis (the one backup generation) in the 'analysis' store. */
 const prevKey = (id) => `${id}#prev`;
 
-/** The ANALYSIS_VERSION a stored version-1 analysis that already has `confidence` and `beatRise` is equivalent to. */
-const V1_COMPLETE = 2;
-
 /**
- * The effective version of a stored analysis (null when there is none). The analyser did not change after
- * `confidence` (onsets / melody notes) and `beatRise` were added while still writing version 1, so a version-1
- * analysis that has both counts as version 2; one without them stays 1.
+ * The version of a stored analysis (null when there is none; 0 when it has no valid version). Every version below
+ * ANALYSIS_VERSION counts as outdated (the analyser changes in the same release as version 2, so no version-1
+ * analysis is treated as current, whatever fields it has).
  * @param {object | null | undefined} a
  */
 export function analysisLevel(a) {
   if (!a || typeof a !== 'object') return null;
-  const v = Number(a.version) || 0;
-  if (v !== 1) return v;
-  const conf = (list) => !Array.isArray(list) || list.length === 0 || (list[0] && typeof list[0].confidence === 'number');
-  return Array.isArray(a.beatRise) && conf(a.onsets) && conf(a.melody) ? V1_COMPLETE : 1;
+  return Number(a.version) || 0;
 }
 
 /** Wait for an AbortSignal (never resolves; rejects with code 'cancelled'). */

@@ -12,9 +12,6 @@ import { extractMelody } from './melody.js';
 import { energyCurve, findSections } from './sections.js';
 import { gridDistance, onsetConfidence, melodyConfidence, beatRiseOf } from './confidence.js';
 
-// 2: onsets / melody notes carry `confidence` and the analysis has `beatRise`. The analyser has not changed since those
-// were added (still under version 1), so a stored version-1 analysis that has both counts as version 2
-// (js/store/library.js analysisLevel); one without them is older.
 export const ANALYSIS_VERSION = 2;
 
 /** Internal sample rate of the spectral paths. */

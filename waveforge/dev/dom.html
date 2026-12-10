@@ -14,6 +14,8 @@
     fast=1     stages take ~0.6 s instead of ~6 s                    db=none  no storage line   persisted=1
     build=<id> window.WAVEFORGE_BUILD                                 bg=0     no fake lobby backdrop
     queue=1    put three files in the queue on load (second one fails)
+    reanalyzed=1  as after a bulk re-analysis: u-2 has a previous analysis, the summary note is shown
+    current=1  no outdated songs (no banner)
   Handles for tests: window.__ui, __lib, __settings, __audio (calls in __audio.calls, __lib.calls), __events, __ready.
 -->
 <script type="importmap">
@@ -56,14 +58,16 @@ const SONGS = [
   { id: 'wf-abyss', title: 'Abyssal Bloom', artist: 'WAVEFORGE', source: 'builtin', duration: 131, bpm: 174, hue: 200, status: 'ready', addedAt: 3, env: 'abyss', genre: 'ドラムンベース', best: {} },
   { id: 'wf-lantern', title: '天灯 — Sky Lanterns', artist: 'WAVEFORGE', source: 'builtin', duration: 165, bpm: 110, hue: 340, status: 'ready', addedAt: 4, env: 'lantern', genre: 'シティポップ', best: {} },
   { id: 'u-1', title: '夜明けのドライブ', artist: 'Hikari Band', source: 'user', duration: 241, bpm: 132, hue: 48, status: 'ready', addedAt: now - 5e6, best: { hard: best('S', 0.91, true) }, analysisSource: 'file', analyzerName: 'pc-precise', info: { melodyNotes: 300, vocalRatio: 0.5, onsets: 900, alignedMs: 12 } },
-  { id: 'u-2', title: 'Long Title Of A Song That Somebody Uploaded (Extended Club Mix) feat. Someone', artist: '', source: 'user', duration: 402, bpm: 124, hue: 270, status: 'ready', addedAt: now - 6e6, best: {}, analysisSource: 'device' },
+  { id: 'u-2', title: 'Long Title Of A Song That Somebody Uploaded (Extended Club Mix) feat. Someone', artist: '', source: 'user', duration: 402, bpm: 124, hue: 270, status: 'ready', addedAt: now - 6e6, best: {}, analysisSource: 'device', analysisVersion: 1, outdated: true },
   { id: 'u-3', title: 'Rainy Afternoon', artist: 'Mio', source: 'user', duration: 198, bpm: 0, hue: 210, status: 'analyzing', addedAt: now - 1e6, best: {} },
   { id: 'u-4', title: 'broken-file', artist: '', source: 'user', duration: 0, bpm: 0, hue: 0, status: 'error', error: 'このファイルは読みこめませんでした。形式が対応していないか、ファイルがこわれています。', addedAt: now - 2e6, best: {} },
 ];
 if (q.get('empty') === '1') SONGS.splice(4);
+if (q.get('current') === '1' || q.get('reanalyzed') === '1') { const u2 = SONGS.find((x) => x.id === 'u-2'); if (u2) { u2.analysisVersion = 2; u2.outdated = false; u2.analyzedAt = now - 6e4; } }
+if (q.get('reanalyzed') === '1') { const u2 = SONGS.find((x) => x.id === 'u-2'); if (u2) u2.prevAnalysis = { version: 1, analyzedAt: 0, source: 'device', bpm: 123 }; }
 
 class FakeLibrary extends Emitter {
-  constructor(songs) { super(); this.songs = songs.map((s) => ({ ...s })); this.calls = []; }
+  constructor(songs) { super(); this.songs = songs.map((s) => ({ ...s })); this.calls = []; this._bulk = null; this._last = null; }
   list() {
     const b = this.songs.filter((s) => s.source === 'builtin').sort((a, c) => a.addedAt - c.addedAt);
     const u = this.songs.filter((s) => s.source !== 'builtin').sort((a, c) => c.addedAt - a.addedAt);
@@ -140,6 +144,55 @@ class FakeLibrary extends Emitter {
     s.analysisSource = 'device'; delete s.analyzerName;
     this.emit('change', {});
   }
+  // ----- re-analysing many songs / previous analysis (like the real library, in fast motion) -----
+  reanalysisState() {
+    const b = this._bulk;
+    return b ? { running: true, only: b.only, total: b.total, done: b.done, ok: b.ok, failed: b.failed, cancelled: b.cancelled, current: b.current && { ...b.current } } : { running: false, last: this._last && { ...this._last } };
+  }
+  async reanalyzeAll({ only = 'outdated' } = {}) {
+    this.calls.push(['reanalyzeAll', only]);
+    if (this._bulk) return this._bulk.promise;
+    const ids = this.list().filter((s) => s.source === 'user' && s.analysisSource !== 'file' && s.status === 'ready' && (only === 'all' || s.outdated)).map((s) => s.id);
+    const b = this._bulk = { only, total: ids.length, done: 0, ok: 0, failed: 0, cancelled: false, current: null };
+    const emit = () => this.emit('reanalysis', this.reanalysisState());
+    b.promise = (async () => {
+      emit();
+      for (const id of ids) {
+        if (b.cancelled) break;
+        const s = this.songs.find((x) => x.id === id);
+        b.current = { id, title: s.title }; emit();
+        for (let i = 0; i <= 12 && !b.cancelled; i++) { this.emit('progress', { id, stage: 'analyzing', p: i / 12, keep: true }); await new Promise((r) => setTimeout(r, tick)); }
+        if (b.cancelled) { this.emit('progress', { id, stage: 'error', p: 0, keep: true, message: '解析し直しを中止しました' }); break; }
+        s.prevAnalysis = { version: s.analysisVersion || 1, analyzedAt: s.analyzedAt || 0, source: 'device', bpm: s.bpm };
+        s.analysisVersion = 2; s.analyzedAt = Date.now(); s.outdated = false; s.usingPrevious = false;
+        this.emit('progress', { id, stage: 'done', p: 1, keep: true });
+        b.ok++; b.done++; b.current = null; emit(); this.emit('change', {});
+      }
+      this._last = { only, total: b.total, done: b.done, ok: b.ok, failed: b.failed, cancelled: b.cancelled };
+      this._bulk = null; emit(); this.emit('change', {});
+      return { ...this._last };
+    })();
+    return b.promise;
+  }
+  cancelReanalysis() { this.calls.push(['cancelReanalysis']); if (!this._bulk) return false; this._bulk.cancelled = true; this.emit('reanalysis', this.reanalysisState()); return true; }
+  clearReanalysisSummary() { this._last = null; this.emit('reanalysis', this.reanalysisState()); }
+  async restoreAnalysis(id) {
+    this.calls.push(['restoreAnalysis', id]);
+    const s = this.songs.find((x) => x.id === id);
+    if (!s || !s.prevAnalysis) throw new Error('この曲には前の解析がありません');
+    const cur = { version: s.analysisVersion, analyzedAt: s.analyzedAt || 0, source: 'device', bpm: s.bpm };
+    s.analysisVersion = s.prevAnalysis.version; s.analyzedAt = s.prevAnalysis.analyzedAt; s.bpm = s.prevAnalysis.bpm; s.prevAnalysis = cur;
+    s.usingPrevious = s.prevAnalysis.analyzedAt > (s.analyzedAt || 0);
+    s.outdated = s.analysisVersion < 2 && !(s.usingPrevious && s.prevAnalysis.version >= 2);
+    this.emit('change', {});
+    return { ...s };
+  }
+  async restoreAll() {
+    this.calls.push(['restoreAll']);
+    let n = 0;
+    for (const s of this.songs) if (s.source === 'user' && s.prevAnalysis && !s.usingPrevious) { await this.restoreAnalysis(s.id); n++; }
+    return n;
+  }
   async remove(id) { this.calls.push(['remove', id]); this.songs = this.songs.filter((s) => s.id !== id); this.emit('change', {}); }
   async rename(id, { title, artist } = {}) {
     this.calls.push(['rename', id, title, artist]);
@@ -151,6 +204,7 @@ class FakeLibrary extends Emitter {
 }
 
 const lib = new FakeLibrary(SONGS);
+if (q.get('reanalyzed') === '1') lib._last = { only: 'outdated', total: 1, done: 1, ok: 1, failed: 0, cancelled: false };
 const audio = { calls: [], unlock() { this.calls.push(['unlock']); return Promise.resolve(); }, startPreview(url, o) { this.calls.push(['startPreview', url, o]); }, stopPreview() { this.calls.push(['stopPreview']); } };
 let persisted = q.get('persisted') === '1';
 const db = q.get('db') === 'none' ? { estimate: () => Promise.reject(new Error('no')) } : {
