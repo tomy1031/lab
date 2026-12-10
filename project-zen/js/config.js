@@ -23,25 +23,25 @@ export const COLORS = {
 export const TIME = {
   Tmin: 0.04,
   Tmax: 1.0,
-  exponent: 0.7,
+  exponent: 1.0,         // linear: the world moves exactly as much as you do (0.7 made small motions jump it forward)
   tauVel: 0.05,          // velocity smoothing (s)
-  tauUp: 0.06,           // T rising (s)
-  tauDown: 0.22,         // T falling (s)
+  tauUp: 0.09,           // T rising (s)
+  tauDown: 0.12,         // T falling (s): the world stops when you stop
   jump: 0.5,             // a tracking jump larger than this per frame is ignored (m)
   lostHold: 0.2,         // a lost hand keeps its last speed this long (s)
-  head: [0.03, 0.60],    // m/s
+  head: [0.03, 0.90],    // m/s: full speed only when you really move
   rot: [15, 120],        // deg/s
-  rotWeight: 0.5,
-  hand: [0.06, 1.50],    // m/s (controllers)
+  rotWeight: 0.25,       // looking around barely moves time
+  hand: [0.06, 2.20],    // m/s (controllers): a slow reach = a slow world, a real punch = full speed
   handTracked: 0.09,     // dead zone for hand tracking
   stillAfter: 0.25,      // m == 0 this long (real time) → 止水
-  stillWiden: 1.6,
-  stillExit: 0.08,       // exceed the widened zone this long to leave 止水
-  intentHold: 0.12,      // a grip / shape change keeps T ≥ intentT this long
-  intentT: 0.25,
-  exhaleT: 0.6,
+  stillWiden: 1.3,
+  stillExit: 0.03,       // exceed the widened zone this long to leave 止水
+  intentHold: 0,         // (off) a grip no longer nudges time: only motion does
+  intentT: 0.04,
+  exhaleT: 0.4,
   exhaleHold: 0.6,       // hands down & open this long → exhale
-  brokenTmin: 0.25,
+  brokenTmin: 0.04,      // (off) a broken stance no longer makes the world run by itself
   calib: 1.5,            // 礼 (s)
   calibLo: 0.7, calibHi: 2.0,
   dtMax: 1 / 30,
@@ -108,9 +108,9 @@ export const ENEMY = {
   think: 0.2,
   seenAngle: 35, sightAngle: 60,
   tokenUnseen: 0.6,
-  lookAwayTrigger: 1.0,
-  idleTrigger: 3.0, idleCloser: 0.3,
-  handsDownFaster: 0.75,
+  lookAwayTrigger: 1e9,   // (off) enemies never act on a timer of yours
+  idleTrigger: 1e9, idleCloser: 0.3,
+  handsDownFaster: 1,
   parryRecoverPlus: 0.4,
   noGuardAfterParry: 0.6,
   feintAt: 0.6, feintSwitch: 0.25,
@@ -179,18 +179,18 @@ export const MENU = { hitV: 0.5 };
 
 // The 5 stages (DESIGN §8). enemies: kind, armed, z (start distance). maxAt: max enemies in the fight at once.
 export const STAGES = [
-  { id: 1, name: '礼', sub: '一 礼 — 手引き', tutorial: true, noDamage: true,
+  { id: 1, place: 'dojo', name: '礼', sub: '一 礼 — 手引き', tutorial: true, noDamage: true,
     enemies: [{ kind: 'montei' }], maxAt: 1, items: [],
     windup: 1.2, wait: [3.0, 3.0], tokens: 1, moves: ['jodan', 'chudan'], read: 1, feint: 0, guard: [0], parry: 0.45, par: 20 },
-  { id: 2, name: '組手', sub: '二 組手 — 師範代', enemies: [{ kind: 'shihandai' }], maxAt: 1, items: ['teacup', 'teacup', 'teacup'],
+  { id: 2, place: 'bamboo', name: '組手', sub: '二 組手 — 師範代', enemies: [{ kind: 'shihandai' }], maxAt: 1, items: ['teacup', 'teacup', 'teacup'],
     windup: 0.70, wait: [1.0, 1.6], tokens: 1, moves: ['jodan', 'chudan', 'yokonagi', 'oroshi', 'tsukami'], read: 3, feint: 0, guard: [0.45], parry: 0.38, par: 30 },
-  { id: 3, name: '乱取り', sub: '三 乱取り — 門弟三人と投げ手', enemies: [{ kind: 'montei' }, { kind: 'montei' }, { kind: 'montei' }, { kind: 'thrower', z: 4.0 }], maxAt: 2,
+  { id: 3, place: 'lake', name: '乱取り', sub: '三 乱取り — 門弟三人と投げ手', enemies: [{ kind: 'montei' }, { kind: 'montei' }, { kind: 'montei' }, { kind: 'thrower', z: 4.0 }], maxAt: 2,
     items: ['teacup', 'teacup', 'teacup', 'zabuton', 'zabuton', 'bokken'],
     windup: 0.90, wait: [1.6, 2.4], tokens: 1, moves: ['jodan', 'chudan', 'yokonagi'], read: 2, feint: 0, guard: [0.20], parry: 0.38, par: 60 },
-  { id: 4, name: '得物', sub: '四 得物 — 木刀の師範代', enemies: [{ kind: 'shihandai', armed: true }, { kind: 'montei' }, { kind: 'shihandai', armed: true }, { kind: 'montei' }], maxAt: 3,
+  { id: 4, place: 'cloister', name: '得物', sub: '四 得物 — 木刀の師範代', enemies: [{ kind: 'shihandai', armed: true }, { kind: 'montei' }, { kind: 'shihandai', armed: true }, { kind: 'montei' }], maxAt: 3,
     items: ['bokken', 'kettle', 'zabuton', 'zabuton'],
     windup: 0.70, wait: [1.0, 1.6], tokens: 2, moves: ['jodan', 'chudan', 'yokonagi', 'oroshi', 'tsukami'], read: 3, feint: 0.20, guard: [0.45, 0.20], parry: 0.38, par: 75 },
-  { id: 5, name: '師範', sub: '五 師範 — 総仕上げ', enemies: [{ kind: 'shihan' }], maxAt: 1, items: ['bokken', 'teacup', 'teacup', 'teacup', 'kettle'],
+  { id: 5, place: 'snow', name: '師範', sub: '五 師範 — 総仕上げ', enemies: [{ kind: 'shihan' }], maxAt: 1, items: ['bokken', 'teacup', 'teacup', 'teacup', 'kettle'],
     windup: 0.55, windupLast: 0.40, wait: [0.6, 1.2], tokens: 1, moves: ['jodan', 'chudan', 'yokonagi', 'oroshi', 'tsukami'], read: 4, feint: 0.35, guard: [0.70], parry: 0.30, par: 60 },
 ];
 
