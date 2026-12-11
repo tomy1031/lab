@@ -1,0 +1,288 @@
+// js/google3d.js — Google's Photorealistic 3D Tiles (the same 3D cities and mountains as Google Earth), shown
+// while you are online, in place of the open-data terrain. Uses 3d-tiles-renderer (NASA-AMMOS).
+//
+// Cost: Google bills (and the player's quota counts) only the ROOT tileset request. One root request opens a
+// session that serves every tile for about 3 hours. So this file makes at most ONE root request per page load:
+// the renderer is created the first time you start flying, then kept and only moved when you change place.
+// It never retries the root request by itself (no token refresh): an error or an expired session falls back
+// to the open-data map, and reloading the page is what opens a new session.
+//
+// Rules from Google (Map Tiles API policies): nothing is pre-fetched, stored or cached by the game (the service
+// worker only handles this site's own files), and the attribution (Google Maps + the data providers of the
+// tiles on screen, sorted by how often they appear) is shown at the bottom of the view.
+//
+// The API key is typed in by the player and kept only in this browser (localStorage). It is never in the code.
+import * as THREE from 'three';
+import { TilesRenderer, GoogleCloudAuthPlugin, GLTFExtensionsPlugin, DRACOLoader, Scheduler } from './vendor/tiles3d.module.min.js';
+
+const ROOT_URL = 'https://tile.googleapis.com/v1/3dtiles/root.json';
+const HOST = 'tile.googleapis.com';
+const KEY_STORE = 'sky-atlas:google-key';
+const COUNT_STORE = 'sky-atlas:google-roots';
+const D2R = Math.PI / 180;
+const DOWN = new THREE.Vector3(0, -1, 0);
+// how fine the tiles are drawn (screen-space error in pixels: bigger = coarser, lighter)
+const ERROR_TARGET = { low: 40, normal: 24, high: 14 };
+
+// ---- the key (this browser only) ----
+export const googleKey = {
+  get() { try { return localStorage.getItem(KEY_STORE) || ''; } catch { return ''; } },
+  set(k) { try { localStorage.setItem(KEY_STORE, k); } catch { /* private mode */ } },
+  clear() { try { localStorage.removeItem(KEY_STORE); } catch { /* ignore */ } },
+};
+export const looksLikeKey = (k) => /^[A-Za-z0-9_-]{30,60}$/.test(k);
+
+// ---- root requests made from this browser today (Google's daily quotas reset at midnight Pacific time) ----
+const quotaDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+export function rootsToday() {
+  try { const c = JSON.parse(localStorage.getItem(COUNT_STORE) || '{}'); return c.day === quotaDay() ? c.n || 0 : 0; } catch { return 0; }
+}
+function countRoot() {
+  try { localStorage.setItem(COUNT_STORE, JSON.stringify({ day: quotaDay(), n: rootsToday() + 1 })); } catch { /* ignore */ }
+}
+
+// the session token is in the content URIs of the root tileset
+function findSession(tile) {
+  if (!tile) return null;
+  const uri = tile.content && (tile.content.uri || tile.content.url);
+  if (uri && uri.includes('session=')) return new URLSearchParams(uri.split('?')[1]).get('session');
+  for (const c of tile.children || []) { const s = findSession(c); if (s) return s; }
+  return null;
+}
+
+function rootError(status, msg) {
+  if (status === 429) return '今日の Google 3D の上限に達しました（Google Cloud の割り当て）。Google の日付が変わると（カンボジア時間の午後 2〜3 時ごろ）また使えます';
+  if (status === 400) return 'Google のキーが正しくないようです。キーを確かめてください';
+  if (status === 401 || status === 403) {
+    if (/referer|referrer/i.test(msg)) return 'このキーはこのページからは使えません（キーのウェブサイトの制限を確かめてください）';
+    if (/billing/i.test(msg)) return 'Google Cloud の支払い設定が有効になっていないようです';
+    if (/not been used|disabled|not enabled/i.test(msg)) return 'Map Tiles API が有効になっていないようです';
+    return 'このキーでは Google 3D を使えません（API の有効化・キーの制限を確かめてください）';
+  }
+  return `Google 3D を読み込めませんでした（${status}）`;
+}
+
+export class Google3D {
+  constructor({ scene, camera, renderer, onChange = () => {} }) {
+    this.scene = scene;
+    this.camera = camera;
+    this.renderer = renderer;
+    this.onChange = onChange;
+    this.state = 'off'; // off | loading | ok | error | expired
+    this.error = '';
+    this.tiles = null;
+    this.plugin = null;
+    this.lat = 0; this.lon = 0;
+    this.shift = 0; // metres the tiles are lowered so they meet the elevation data (geoid / ellipsoid gap)
+    this.samples = [];
+    this.hit = null; // the surface right under you: { x, z, y }
+    this.tHit = 0; this.tSample = 0;
+    this.quality = 'normal';
+    this.rc = new THREE.Raycaster();
+    this.rc.firstHitOnly = true;
+    this.creditText = '';
+    this.tCredit = -Infinity;
+  }
+
+  // drawing (or about to): the open-data map stays until the first tile has arrived
+  get active() { return !!this.tiles && (this.state === 'loading' || this.state === 'ok'); }
+  get showing() { return !!this.tiles && this.state === 'ok'; }
+
+  setState(st, err = '') {
+    if (this.state === st && this.error === err) return;
+    this.state = st;
+    this.error = err;
+    if (this.tiles) this.tiles.group.visible = st === 'ok';
+    this.onChange(st, err);
+  }
+
+  // start once per page (this is what makes the one root request). Returns false if it can't start.
+  start(key) {
+    if (this.tiles) return this.active;
+    if (!key) return false;
+    const tiles = new TilesRenderer(ROOT_URL);
+    const plugin = new GoogleCloudAuthPlugin({ apiToken: key, autoRefreshToken: false });
+    this.wrapFetch(plugin.auth, key);
+    tiles.registerPlugin(plugin);
+    const draco = new DRACOLoader().setDecoderPath(new URL('./vendor/draco/', import.meta.url).href);
+    tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }));
+    tiles.errorTarget = ERROR_TARGET[this.quality] || ERROR_TARGET.normal;
+    // a headset has little memory: keep 150–250 MB of tiles
+    tiles.lruCache.minBytesSize = 150 * 2 ** 20;
+    tiles.lruCache.maxBytesSize = 250 * 2 ** 20;
+    tiles.downloadQueue.maxJobsPerOrigin = 10;
+    tiles.addEventListener('load-model', () => { if (this.state === 'loading') this.setState('ok'); });
+    tiles.setCamera(this.camera);
+    tiles.group.name = 'google-3d-tiles';
+    tiles.group.matrixAutoUpdate = false;
+    tiles.group.visible = false;
+    this.scene.add(tiles.group);
+    this.tiles = tiles;
+    this.plugin = plugin;
+    this.draco = draco;
+    this.place();
+    this.setState('loading');
+    return true;
+  }
+
+  // every request goes through here: adds the key and the session, notices errors, counts the root request.
+  // (Replaces the plugin's own fetch so a failed root request is never retried and its error can be shown.)
+  wrapFetch(auth, key) {
+    auth.fetch = async (url, options) => {
+      const u = new URL(url);
+      const google = u.host === HOST;
+      const isRoot = google && auth.sessionToken === null;
+      if (google) {
+        u.searchParams.set('key', key);
+        if (auth.sessionToken) u.searchParams.set('session', auth.sessionToken);
+      }
+      if (isRoot) countRoot();
+      let res;
+      try {
+        res = await fetch(u, options);
+      } catch (e) {
+        if (isRoot) this.setState('error', 'Google 3D につながりませんでした（ネットを確かめてください）');
+        throw e;
+      }
+      if (google && !res.ok) {
+        let msg = '';
+        try { const j = await res.clone().json(); msg = (j && j.error && j.error.message) || ''; } catch { /* not json */ }
+        if (isRoot) this.setState('error', rootError(res.status, msg));
+        else if (res.status === 400 || res.status === 401 || res.status === 403) {
+          this.setState('expired', 'Google 3D の時間（約 3 時間）が終わりました。ページを読み込み直すと、また使えます（1 回分）');
+        }
+        throw new Error(`Google 3D Tiles: ${res.status}`);
+      }
+      if (isRoot) {
+        const json = await res.json();
+        auth.sessionToken = findSession(json.root);
+        return json;
+      }
+      return res;
+    };
+  }
+
+  // in VR the page's requestAnimationFrame stops, so the tile queues must run on the XR session's frames
+  static setXRSession(session) { Scheduler.setXRSession(session || null); }
+
+  // centre the tiles on a place: the game's frame is x = east, y = up, z = south, in metres from (lat, lon)
+  setPlace(lat, lon) {
+    this.lat = lat; this.lon = lon;
+    this.shift = 0;
+    this.samples = [];
+    this.hit = null;
+    this.place();
+  }
+  place() {
+    if (!this.tiles) return;
+    const enu = this.tiles.ellipsoid.getEastNorthUpFrame(this.lat * D2R, this.lon * D2R, 0, new THREE.Matrix4());
+    const m = new THREE.Matrix4().makeTranslation(0, -this.shift, 0)
+      .multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2)) // (east, north, up) → (x, y = up, z = south)
+      .multiply(enu.invert());
+    const g = this.tiles.group;
+    g.matrix.copy(m);
+    g.matrix.decompose(g.position, g.quaternion, g.scale);
+    g.updateMatrixWorld(true);
+  }
+
+  setQuality(q) {
+    this.quality = q;
+    if (this.tiles) this.tiles.errorTarget = ERROR_TARGET[q] || ERROR_TARGET.normal;
+  }
+
+  // the height of the tiles' surface under a point (null where nothing is loaded yet)
+  surfaceAt(x, z, top) {
+    if (!this.showing) return null;
+    this.rc.set(new THREE.Vector3(x, top, z), DOWN);
+    this.rc.near = 0;
+    this.rc.far = top + 12000;
+    const hits = [];
+    this.tiles.group.raycast(this.rc, hits);
+    if (!hits.length) return null;
+    let y = -Infinity;
+    for (const h of hits) if (h.point.y > y && h.point.y < top) y = h.point.y;
+    return y === -Infinity ? null : y;
+  }
+
+  // call every frame. pos = where you are (world); demAt(x, z) → { h, z } from the elevation data
+  update(dt, pos, demAt) {
+    if (!this.tiles || this.state === 'error') return;
+    if (this.state === 'expired') return;
+    const cam = this.camera;
+    cam.updateMatrixWorld();
+    this.tiles.setResolutionFromRenderer(cam, this.renderer);
+    this.tiles.update();
+    if (!this.showing || !pos) return;
+
+    // the surface under you (roofs, bridges, trees): a few times a second
+    this.tHit -= dt;
+    if (this.tHit <= 0) {
+      this.tHit = 0.12;
+      const g = demAt(pos.x, pos.z).h;
+      const y = this.surfaceAt(pos.x, pos.z, Math.max(pos.y, g) + 600);
+      this.hit = y == null ? null : { x: pos.x, z: pos.z, y };
+    }
+
+    // line the tiles up with the elevation data: Google's heights are above the ellipsoid, the elevation tiles
+    // above sea level (the geoid), tens of metres apart. Sample the ground around you and lower the tiles by a
+    // low percentile of the difference (low, because roofs and trees only make the tiles higher).
+    this.tSample -= dt;
+    if (this.tSample <= 0) {
+      this.tSample = this.samples.length < 40 ? 0.3 : 3;
+      const a = Math.random() * Math.PI * 2, r = 150 + Math.random() * 1500;
+      const x = pos.x + Math.cos(a) * r, z = pos.z + Math.sin(a) * r;
+      const d = demAt(x, z);
+      if (d.z >= 9) {
+        const y = this.surfaceAt(x, z, Math.max(pos.y, d.h) + 1500);
+        if (y != null) {
+          const raw = y + this.shift - d.h;
+          if (Math.abs(raw) < 200) {
+            this.samples.push(raw);
+            if (this.samples.length > 80) this.samples.shift();
+            if (this.samples.length >= 8) {
+              const s = [...this.samples].sort((p, q) => p - q);
+              const want = s[Math.floor(s.length * 0.3)];
+              if (Math.abs(want - this.shift) > 0.5) {
+                if (this.hit) this.hit.y -= want - this.shift;
+                this.shift = want;
+                this.place();
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // the ground for the flight: never below the tiles' surface right under you
+  groundAt(x, z, h) {
+    const t = this.hit;
+    if (this.showing && t && Math.abs(x - t.x) < 30 && Math.abs(z - t.z) < 30) return Math.max(h, t.y);
+    return h;
+  }
+
+  // "Google Maps｜Data providers…" for the tiles now on screen (most frequent first)
+  credit() {
+    if (!this.showing) return '';
+    const now = performance.now();
+    if (now - this.tCredit > 1000) {
+      this.tCredit = now;
+      const parts = this.tiles.getAttributions().filter((a) => a.type === 'string' && a.value).map((a) => a.value);
+      const data = parts.join('; ');
+      this.creditText = data ? `Google Maps｜${data}` : 'Google Maps';
+    }
+    return this.creditText;
+  }
+
+  dispose() {
+    if (!this.tiles) return;
+    this.tiles.dispose();
+    this.tiles.group.removeFromParent();
+    this.draco?.dispose();
+    this.tiles = null;
+    this.plugin = null;
+    this.hit = null;
+    this.samples = [];
+    this.setState('off');
+  }
+}
