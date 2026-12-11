@@ -35,7 +35,21 @@
   #muteBtn { position:fixed; right:10px; top:8px; z-index:12; padding:6px 10px; font-size:18px; }
   body.xr #muteBtn { display:none; }
   #hud .pray { background:#fff0a8; border-color:#c98a00; }
+  #hud .fate { background:#e9e4ff; border-color:#5b4bb5; }
+  #hud .fate.hot { background:#5b4bb5; color:#fff; }
   #hud { padding-right:64px; }
+  #tools { position:fixed; right:10px; top:54px; z-index:12; display:none; flex-direction:column; gap:6px; }
+  body.playing #tools { display:flex; }
+  body.xr #tools { display:none; }
+  #tools button { padding:5px 8px; font-size:15px; min-width:46px; border-width:2px; border-radius:12px; }
+  #tools button.on { background:var(--gold); }
+  #book { display:none; z-index:14; }
+  #book .card { max-height:92vh; overflow-y:auto; }
+  #book table { width:100%; border-collapse:collapse; font-size:14px; margin-top:6px; }
+  #book td { padding:3px 4px; border-bottom:1px dashed #c9a46a; } #book td:nth-child(2) { text-align:right; white-space:nowrap; font-weight:700; } #book td:last-child { text-align:right; width:3.2em; }
+  #book tr.un { color:#a89a86; }
+  #book h2 { font-size:16px; margin:14px 0 2px; }
+  #book ul { margin:4px 0 0; padding-left:1.2em; font-size:13px; line-height:1.7; }
   .overlay { position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; padding:14px;
     background:linear-gradient(180deg, rgba(142,203,255,.55), rgba(255,217,176,.75)); overflow-y:auto; }
   .card { background:var(--paper); border:3px solid var(--ink); border-radius:22px; padding:20px 22px; max-width:560px; width:100%;
@@ -73,12 +87,20 @@
 
 <div id="hud">
   <div><span class="row" id="hudRes">…</span><span class="row" id="hudTime"></span></div>
-  <div><span class="row king" id="hudChap"></span></div>
+  <div><span class="row king" id="hudChap"></span><span class="row" id="hudEra"></span></div>
+  <div><span class="row fate" id="hudFate" style="display:none"></span></div>
   <div><span class="row pray" id="hudPray" style="display:none"></span></div>
   <div><span class="row" id="hudLog"></span></div>
 </div>
-<div id="hint">見まもる のが 基本。🙏 いのりが 出たら 手を かす：キツネ・スパイ・おちそうな 人は つまむ／かたむいた 建物は 2 回 つまむ／☁️ 雲を 火や 畑の 上へ　｜　ドラッグで 回す・ホイールで 拡大</div>
+<div id="hint">見まもる のが 基本。🙏 いのりが 出たら 手を かす：キツネ・スパイ・おちそうな 人は つまむ／かたむいた 建物は 2 回 つまむ／☁️ 雲を 火や 畑の 上へ　｜　ドラッグで 回す・ホイール／2本指で 拡大縮小・右ドラッグ／2本指で 移動</div>
 <button id="muteBtn" title="音の オン・オフ（M）">🔊</button>
+<div id="tools">
+  <button id="spdBtn" title="時間の はやさ（F）">⏩×1</button>
+  <button id="zinBtn" title="拡大（+）">＋</button>
+  <button id="zoutBtn" title="縮小（-）">−</button>
+  <button id="fitBtn" title="全体を 見る（0）">全体</button>
+  <button id="bookBtn" title="できごと図鑑と 年表（B）">📖</button>
+</div>
 
 <div class="overlay" id="start">
   <div class="card">
@@ -107,7 +129,9 @@
     <div class="how">
       <b>見まもる</b>のが 基本です。村人は 木を 切り、家を 建て、パンを やき、ときどき さぼります。<br>
       こまった とき だけ <b>🙏 いのり</b>が 出ます。手を かすと <b>✨ 信仰</b>が 上がり、ほうって おいても 村人が 自分たちで なんとか します。<br>
-      <b>つまむ</b>：どろぼうの キツネと スパイ・がけから おちそうな 人・かたむいた 建物（2 回）・さぼり。<b>☁️ 雲</b>を つまんで、火事や かわいた 畑の 上へ。VR では 🚩 で 国ごと 動かせます。
+      <b>つまむ</b>：どろぼうの キツネと スパイ・がけから おちそうな 人・かたむいた 建物（2 回）・さぼり。<b>☁️ 雲</b>を つまんで、火事や かわいた 畑の 上へ。VR では 🚩 で 国ごと 動かせます。<br>
+      <b>🎲 できごと</b>：王国は やく 10 秒ごとに サイコロを ふり、できごと ごとの 確率で 何かが 起きます（20回に 1回の 流れ星から、80億回に 1回の きせき まで）。人が ふえると 家が ふえ、土地が たりなく なると 海を うめて <b>国が 広がります</b>。<br>
+      <b>拡大・縮小</b>：画面は ホイール・2本指・＋−ボタン。VR は <b>両手で 空中を つまんで 広げる／ちぢめる</b>（コントローラーは スティック 上下）。
     </div>
     <div id="loadbar"><i></i></div>
     <div class="btns">
@@ -129,6 +153,17 @@
     <p id="endLead"></p>
     <table id="endTable"></table>
     <div class="btns"><button class="primary" id="btnContinue">このまま つづける</button><button id="btnAgain">あしたへ</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="book">
+  <div class="card">
+    <h1 style="font-size:22px">🎲 できごと図鑑</h1>
+    <p id="bookLead"></p>
+    <table><tbody id="bookList"></tbody></table>
+    <h2>📜 王国の 年表</h2>
+    <ul id="bookChron"></ul>
+    <div class="btns"><button class="primary" id="bookClose">とじる</button></div>
   </div>
 </div>
 
