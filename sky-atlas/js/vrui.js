@@ -195,19 +195,24 @@ export class WristHud extends Panel {
 // at the bottom of the view in VR, while Google's 3D tiles are drawn: "Google Maps｜data providers" (required)
 export class CreditBar extends Panel {
   constructor() {
-    super(1024, 60, 0.56);
+    super(1024, 100, 0.56);
     this.textNow = '';
+    this.labelNow = '';
   }
-  set(t) {
-    if (t === this.textNow) return;
+  // label = which map is showing (and why not Google's), t = the data credit
+  set(t, label = '') {
+    if (t === this.textNow && label === this.labelNow) return;
     this.textNow = t;
+    this.labelNow = label;
     this.redraw();
   }
   draw(x) {
     x.fillStyle = 'rgba(10,24,38,0.55)';
     roundRect(x, 2, 2, this.w - 4, this.h - 4, 22);
     x.fill();
-    this.text(x, this.textNow || 'Google Maps', this.w / 2, this.h / 2 + 1, 26, '#ffffff', 700, 'center', this.w - 40);
+    const google = this.labelNow.endsWith('Google 3D');
+    this.text(x, this.labelNow, this.w / 2, 30, 26, google ? '#9fe8a8' : '#ffd479', 800, 'center', this.w - 40);
+    this.text(x, this.textNow, this.w / 2, 70, 24, '#ffffff', 700, 'center', this.w - 40);
   }
 }
 
