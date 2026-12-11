@@ -174,8 +174,8 @@ class App {
     this.flight.groundAtFull = (x, z) => terrain.heightAt(x, z);
     this.flight.air = world.air = new Air(area);
     this.props.setAir(world.air, this.flight.groundAtFull);
-    // OpenStreetMap buildings: not needed while Google's 3D tiles (which have the buildings) are wanted
-    if (!this.googleWanted()) this.ensureBuildings(world);
+    // OpenStreetMap buildings: always loaded, hidden while Google's 3D tiles (which have the buildings) show
+    this.ensureBuildings(world);
     this.spawn();
     this.ui.render();
     return world;
@@ -214,6 +214,7 @@ class App {
   }
   onGoogle(st, err) {
     if (err) this.toast(err, 9000);
+    else if (st === 'ok') this.toast('Google 3D の地図を表示しました');
     if ((st === 'error' || st === 'expired') && this.world) this.ensureBuildings(this.world);
     this.ui?.render();
   }
@@ -227,7 +228,7 @@ class App {
     w.terrain.group.visible = !on;
     w.terrain.imagery = !on; // elevation only: still needed for the ground and the start height
     if (w.buildings) w.buildings.group.visible = !on;
-    if (!on && !this.googleWanted()) this.ensureBuildings(w);
+    if (!on) this.ensureBuildings(w);
     this.ui.render();
   }
 
@@ -365,6 +366,11 @@ class App {
       this.menu.mesh.lookAt(new THREE.Vector3(h.x, h.y - 0.12, h.z).applyMatrix4(this.rig.matrixWorld));
     }
     this.menu.show(this.menuOpen);
+  }
+
+  // which map is on screen, and why it isn't Google's
+  mapLabel() {
+    return '地図：' + this.g3d.label({ on: this.settings.g3d, online: this.online, key: !!googleKey.get() });
   }
 
   creditsShort() {
@@ -520,11 +526,11 @@ class App {
     if (this.state === 'vr') this.hud.set(d);
     else if (this.state === 'screen') this.ui.hud(d, this.world.terrain.stats);
     // the data credit (Google's changes with the tiles on screen)
-    const credit = this.creditsShort();
-    this.ui.credit(credit);
-    const bar = this.state === 'vr' && this.world.google;
+    const credit = this.creditsShort(), label = this.mapLabel();
+    this.ui.credit(credit, label);
+    const bar = this.state === 'vr';
     if (bar !== this.creditBar.visible) this.creditBar.show(bar);
-    if (bar) this.creditBar.set(credit);
+    if (bar) this.creditBar.set(credit, label);
   }
 }
 

@@ -22,7 +22,10 @@ const COUNT_STORE = 'sky-atlas:google-roots';
 const D2R = Math.PI / 180;
 const DOWN = new THREE.Vector3(0, -1, 0);
 // how fine the tiles are drawn (screen-space error in pixels: bigger = coarser, lighter)
-const ERROR_TARGET = { low: 40, normal: 24, high: 14 };
+const ERROR_TARGET = { low: 24, normal: 16, high: 10 };
+// no tile at all after this long, with only failures: give up and use the open-data map
+const GIVE_UP_S = 25;
+const SIZE = new THREE.Vector2();
 
 // ---- the key (this browser only) ----
 export const googleKey = {
@@ -82,6 +85,10 @@ export class Google3D {
     this.rc.firstHitOnly = true;
     this.creditText = '';
     this.tCredit = -Infinity;
+    this.loaded = 0; // tiles (3D models) that arrived
+    this.failed = 0; // tiles that failed to load or decode
+    this.lastFail = '';
+    this.t0 = 0;
   }
 
   // drawing (or about to): the open-data map stays until the first tile has arrived
@@ -111,7 +118,14 @@ export class Google3D {
     tiles.lruCache.minBytesSize = 150 * 2 ** 20;
     tiles.lruCache.maxBytesSize = 250 * 2 ** 20;
     tiles.downloadQueue.maxJobsPerOrigin = 10;
-    tiles.addEventListener('load-model', () => { if (this.state === 'loading') this.setState('ok'); });
+    tiles.addEventListener('load-model', () => { this.loaded++; if (this.state === 'loading') this.setState('ok'); });
+    tiles.addEventListener('load-error', (e) => {
+      this.failed++;
+      const m = (e.error && (e.error.message || String(e.error))) || '';
+      this.lastFail = m.slice(0, 80);
+      // the root itself failed for a reason wrapFetch didn't see (e.g. its JSON)
+      if (!e.tile && this.state === 'loading') this.setState('error', `Google 3D を始められませんでした（${this.lastFail || 'root'}）`);
+    });
     tiles.setCamera(this.camera);
     tiles.group.name = 'google-3d-tiles';
     tiles.group.matrixAutoUpdate = false;
@@ -121,6 +135,7 @@ export class Google3D {
     this.plugin = plugin;
     this.draco = draco;
     this.place();
+    this.t0 = performance.now();
     this.setState('loading');
     return true;
   }
@@ -210,8 +225,14 @@ export class Google3D {
     if (this.state === 'expired') return;
     const cam = this.camera;
     cam.updateMatrixWorld();
-    this.tiles.setResolutionFromRenderer(cam, this.renderer);
+    // the real pixels (drawing buffer; in VR the headset's), so the detail is right on Quest and hi-dpi screens
+    if (this.renderer.getDrawingBufferSize) this.renderer.getDrawingBufferSize(SIZE); else this.renderer.getSize(SIZE);
+    if (SIZE.x > 0 && SIZE.y > 0) this.tiles.setResolution(cam, SIZE.x, SIZE.y);
     this.tiles.update();
+    if (this.state === 'loading' && !this.loaded && this.failed && (performance.now() - this.t0) / 1000 > GIVE_UP_S) {
+      this.setState('error', `Google 3D の立体を表示できませんでした（${this.lastFail || '読み込みの失敗'}）`);
+      return;
+    }
     if (!this.showing || !pos) return;
 
     // the surface under you (roofs, bridges, trees): a few times a second
@@ -274,6 +295,20 @@ export class Google3D {
     return this.creditText;
   }
 
+  // one short line for the screen: which map is showing and, if not Google's, why
+  label({ on, online, key }) {
+    if (this.showing) return 'Google 3D';
+    if (!on) return 'いつもの地図（Google 3D はオフ）';
+    if (!key) return 'いつもの地図（Google のキーが入っていません）';
+    if (this.state === 'error' || this.state === 'expired') return `いつもの地図（${this.error}）`;
+    if (!online) return 'いつもの地図（ネットがありません）';
+    if (this.state === 'loading') {
+      const s = Math.round((performance.now() - this.t0) / 1000);
+      return `いつもの地図（Google 3D を読み込み中… ${s} 秒${this.failed ? `・失敗 ${this.failed}` : ''}）`;
+    }
+    return 'いつもの地図';
+  }
+
   dispose() {
     if (!this.tiles) return;
     this.tiles.dispose();
@@ -283,6 +318,7 @@ export class Google3D {
     this.plugin = null;
     this.hit = null;
     this.samples = [];
+    this.loaded = 0; this.failed = 0; this.lastFail = '';
     this.setState('off');
   }
 }

@@ -266,10 +266,11 @@ export class UI {
     this.map.setAreas(app.store.list, app.area);
   }
 
-  credit(t) {
-    if (t === this.creditNow) return;
-    this.creditNow = t;
-    $('hud-credit').textContent = t;
+  credit(t, label = '') {
+    const all = label ? `${label}\n${t}` : t;
+    if (all === this.creditNow) return;
+    this.creditNow = all;
+    $('hud-credit').textContent = all;
   }
 
   // the Google 3D section of the menu
@@ -282,7 +283,7 @@ export class UI {
     else if (!app.settings.g3d) st = 'オフ：今までの地図で飛びます。';
     else if (g.state === 'error' || g.state === 'expired') st = `⚠ ${g.error}（今までの地図で飛びます）`;
     else if (!app.online) st = 'ネットがないので、今までの地図で飛びます。';
-    else st = { off: '次に飛ぶときに読み込みます。', loading: '読み込み中…', ok: '表示中' }[g.state] || '';
+    else st = { off: '次に飛ぶときに読み込みます。', loading: `読み込み中…（届いた立体 ${g.loaded} 個${g.failed ? `・失敗 ${g.failed} 個：${g.lastFail}` : ''}）`, ok: `表示中（届いた立体 ${g.loaded} 個）` }[g.state] || '';
     $('g3d-state').textContent = key ? `キー：保存済み（…${key.slice(-4)}）・${st}` : st;
     $('g3d-count').textContent = key ? `このブラウザで今日 Google 3D を始めた回数：${rootsToday()} 回（1 回で約 3 時間飛べます。ページを読み込み直すと 1 回ふえます）` : '';
   }
