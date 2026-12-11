@@ -188,7 +188,7 @@ class App {
     (async () => {
       let data = await loadBuildings(area);
       if (!data && this.online) {
-        try { await fetchBuildings(world.plan, { store: true }); data = await loadBuildings(area); } catch (e) { this.toast('建物を読み込めませんでした（' + (e.message || e) + '）'); }
+        try { await fetchBuildings(world.plan, { store: true }); data = await loadBuildings(area); } catch (e) { if (!world.google) this.toast('OpenStreetMap の建物を読み込めませんでした。無料の公開サーバーが混んでいるようです（' + (e.message || e) + '）', 7000); }
       }
       if (data && this.world === world) {
         world.buildings = new Buildings({ scene: this.scene, data, heightAt: (x, z) => terrain.heightAt(x, z), drawDist: q.bDist });
