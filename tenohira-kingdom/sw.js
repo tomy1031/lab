@@ -19,7 +19,7 @@
 //
 // The page talks to this worker through js/offline.js (message 'tk-status' in, 'tk-offline' out).
 
-const VERSION = '2026-12-10.1';
+const VERSION = '2026-12-11.1';
 
 const PREFIX = 'tenohira-kingdom-';
 const CACHE = PREFIX + VERSION;
@@ -36,6 +36,7 @@ const FILES = [
   'img/icon-maskable-512.png',
   'img/apple-touch-icon.png',
   'js/main.js',
+  'js/fate.js',
   'js/audio.js',
   'js/offline.js',
   'js/vendor/three/build/three.module.js',
