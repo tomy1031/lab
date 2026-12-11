@@ -126,13 +126,21 @@
     <p class="sub">世界の空を飛ぶ VR</p>
     <span id="net" class="net on">オンライン</span>
   </header>
-  <p class="lead">本物の地形と衛星写真で、富士山からグランドキャニオンまで世界中の空を飛べます。行きたいエリアを<b>ネットのある所でダウンロード</b>しておけば、ネットのない所でも飛べます。データはすべて自由に保存できるオープンデータです。</p>
+  <p class="lead">本物の地形と衛星写真で、富士山からグランドキャニオンまで世界中の空を飛べます。行きたいエリアを<b>ネットのある所でダウンロード</b>しておけば、ネットのない所でも飛べます。ダウンロードするのは、自由に保存できるオープンデータです。ネットがあるときは、Google の立体の地図でも飛べます。</p>
   <div class="play">
     <button id="btn-vr" class="vr" data-act="vr" disabled>VR で飛ぶ</button>
     <button id="btn-screen" class="sec" data-act="screen">画面で飛ぶ</button>
     <p id="vr-note"></p>
     <p id="now"></p>
   </div>
+
+  <h2>Google の立体の地図（オンライン）</h2>
+  <label class="opt"><input id="g3d" type="checkbox">ネットがあるときは Google の 3D 地図で飛ぶ（Google Earth と同じ立体の街や山）</label>
+  <p id="g3d-state" class="note"></p>
+  <form id="gkey-form" class="row"><input id="gkey" type="password" placeholder="Google Cloud の API キー（AIza…）" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Google Cloud の API キー"><button>保存</button></form>
+  <p class="note">キーはこの端末のブラウザの中だけに保存し、Google のサーバーにだけ送ります。<button id="gkey-clear" data-act="gkey-clear" class="chip" style="flex:none;padding:3px 10px;font-size:12.5px">キーを消す</button></p>
+  <p id="g3d-count" class="note"></p>
+  <p class="note">Google の地図は保存できない決まりなので、ネットがない所では今までの地図（ダウンロードしたエリア）で飛びます。</p>
 
   <h2>ダウンロード済み（オフラインで飛べる）</h2>
   <div id="saved" class="places"></div>
@@ -192,7 +200,7 @@
       <li>航空写真：国土地理院（地理院タイル）、USGS The National Map（パブリックドメイン）、© swisstopo、© IGN（Licence Ouverte）</li>
       <li>地形：Terrain Tiles（Mapzen / AWS Open Data）— ArcticDEM、Geoscience Australia、DGM Österreich、Open Government Licence – Canada、EU-DEM（Copernicus）、ETOPO1（NOAA）、INEGI、LINZ、Kartverket、Environment Agency、USGS 3DEP・GMTED2010・SRTM、国土地理院 標高タイル</li>
       <li>建物と地名検索：© OpenStreetMap contributors（ODbL）、Nominatim</li>
-      <li>Google Earth / Google マップのデータは使っていません（規約で保存が禁止されているため）</li>
+      <li>Google の 3D 地図（オンラインで、キーを入れたときだけ）：Google Maps と、画面の下に出るデータ提供元。Google の地図はダウンロード・保存しません（規約で禁止されているため）</li>
     </ul>
   </details>
   <p id="offline" class="offline"></p>

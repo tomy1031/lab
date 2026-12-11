@@ -14,10 +14,11 @@ import { Air } from './air.js';
 import { Props } from './props.js';
 import { Sound } from './audio.js';
 import { XRInput, ScreenInput } from './input.js';
-import { MenuPanel, WristHud, Vignette, Pointers, makeHand } from './vrui.js';
+import { MenuPanel, WristHud, CreditBar, Vignette, Pointers, makeHand } from './vrui.js';
 import { AreaStore, PRESETS } from './areas.js';
 import { UI } from './ui.js';
 import { OSM_CREDIT } from './sources.js';
+import { Google3D, googleKey } from './google3d.js';
 
 const QUALITY = {
   low: { name: '軽い', splitK: 1.1, bDist: 2200, scale: 0.85 },
@@ -25,7 +26,7 @@ const QUALITY = {
   high: { name: 'きれい', splitK: 2.2, bDist: 4500, scale: 1.0 },
 };
 const SETTINGS_KEY = 'sky-atlas:settings';
-const DEFAULTS = { mode: 'point', speed: 'normal', vignette: true, snap: true, radius: 25, year: 2024, hires: true, buildings: true, quality: 'normal', clouds: true, sound: true };
+const DEFAULTS = { mode: 'point', speed: 'normal', vignette: true, snap: true, radius: 25, year: 2024, hires: true, buildings: true, quality: 'normal', clouds: true, sound: true, g3d: true };
 const params = new URLSearchParams(location.search);
 
 class App {
@@ -82,6 +83,13 @@ class App {
     this.pointers = new Pointers(this.rig);
     this.snapReady = true;
     this.props = new Props(this);
+    // Google's 3D tiles (online): the attribution line at the bottom of the view in VR
+    this.creditBar = new CreditBar();
+    this.camera.add(this.creditBar.mesh);
+    this.creditBar.mesh.position.set(0, -0.36, -1.0);
+    this.creditBar.mesh.rotation.x = -0.35;
+    this.g3d = new Google3D({ scene: this.scene, camera: this.camera, renderer: r, onChange: (st, err) => this.onGoogle(st, err) });
+    this.g3d.setQuality(this.settings.quality);
 
     this.sin = new ScreenInput(r.domElement);
     this.setMode(this.settings.mode);
@@ -105,6 +113,8 @@ class App {
     else if (k === 'speed') { this.flight.speedSetting = v; this.settings.speed = v; }
     else this.settings[k] = v;
     if (k === 'sound') this.sound.on = v;
+    if (k === 'quality') this.g3d.setQuality(v);
+    if (k === 'g3d' && v && this.state !== 'menu') this.startGoogle();
     if (k === 'quality' && this.world) {
       this.world.terrain.splitK = QUALITY[v].splitK;
       if (this.world.buildings) this.world.buildings.drawDist = QUALITY[v].bDist;
@@ -155,27 +165,70 @@ class App {
     const q = QUALITY[this.settings.quality] || QUALITY.normal;
     this.loader.clear();
     const terrain = new Terrain({ scene: this.scene, frame, plan, loader: this.loader, renderer: this.renderer, splitK: q.splitK });
-    const world = (this.world = { area, plan, frame, terrain, buildings: null, t0: performance.now(), spawned: false });
+    const world = (this.world = { area, plan, frame, terrain, buildings: null, t0: performance.now(), spawned: false, google: false });
+    this.g3d.setPlace(area.lat, area.lon);
     this.area = area;
     this.flight.limit = plan.limit;
-    this.flight.groundAt = (x, z) => terrain.heightAt(x, z).h;
+    // the ground: the elevation data, and with Google's 3D tiles never below their surface (roofs, bridges)
+    this.flight.groundAt = (x, z) => { const h = terrain.heightAt(x, z).h; return world.google ? this.g3d.groundAt(x, z, h) : h; };
     this.flight.groundAtFull = (x, z) => terrain.heightAt(x, z);
     this.flight.air = world.air = new Air(area);
     this.props.setAir(world.air, this.flight.groundAtFull);
-    if (plan.buildings) {
-      (async () => {
-        let data = await loadBuildings(area);
-        if (!data && this.online) {
-          try { await fetchBuildings(plan, { store: true }); data = await loadBuildings(area); } catch (e) { this.toast('建物を読み込めませんでした（' + (e.message || e) + '）'); }
-        }
-        if (data && this.world === world) {
-          world.buildings = new Buildings({ scene: this.scene, data, heightAt: (x, z) => terrain.heightAt(x, z), drawDist: q.bDist });
-        }
-      })();
-    }
+    // OpenStreetMap buildings: not needed while Google's 3D tiles (which have the buildings) are wanted
+    if (!this.googleWanted()) this.ensureBuildings(world);
     this.spawn();
     this.ui.render();
     return world;
+  }
+
+  ensureBuildings(world) {
+    if (!world.plan.buildings || world.bStarted) return;
+    world.bStarted = true;
+    const area = world.area, terrain = world.terrain, q = QUALITY[this.settings.quality] || QUALITY.normal;
+    (async () => {
+      let data = await loadBuildings(area);
+      if (!data && this.online) {
+        try { await fetchBuildings(world.plan, { store: true }); data = await loadBuildings(area); } catch (e) { this.toast('建物を読み込めませんでした（' + (e.message || e) + '）'); }
+      }
+      if (data && this.world === world) {
+        world.buildings = new Buildings({ scene: this.scene, data, heightAt: (x, z) => terrain.heightAt(x, z), drawDist: q.bDist });
+        world.buildings.group.visible = !world.google;
+      }
+    })();
+  }
+
+  // ---- Google's 3D tiles (online only; one root request per page load, see google3d.js) ----
+  googleWanted() {
+    return this.settings.g3d && this.online && !!googleKey.get() && this.g3d.state !== 'error' && this.g3d.state !== 'expired';
+  }
+  // called when flying starts: the first time, this opens the Google session
+  startGoogle() {
+    if (!this.googleWanted() || this.g3d.tiles) return;
+    if (this.area) this.g3d.setPlace(this.area.lat, this.area.lon);
+    this.g3d.start(googleKey.get());
+  }
+  // a new key: forget the old session (the next flight opens a new one)
+  resetGoogle() {
+    this.g3d.dispose();
+    if (this.world) this.applyView(true);
+  }
+  onGoogle(st, err) {
+    if (err) this.toast(err, 9000);
+    if ((st === 'error' || st === 'expired') && this.world) this.ensureBuildings(this.world);
+    this.ui?.render();
+  }
+  // Google's tiles or the open-data map (they are never drawn together)
+  applyView(force = false) {
+    const w = this.world;
+    const on = !!(this.settings.g3d && this.g3d.showing);
+    if (this.g3d.tiles) this.g3d.tiles.group.visible = on;
+    if (!w || (w.google === on && !force)) return;
+    w.google = on;
+    w.terrain.group.visible = !on;
+    w.terrain.imagery = !on; // elevation only: still needed for the ground and the start height
+    if (w.buildings) w.buildings.group.visible = !on;
+    if (!on && !this.googleWanted()) this.ensureBuildings(w);
+    this.ui.render();
   }
 
   unloadWorld() {
@@ -212,6 +265,7 @@ class App {
     if (!this.world) return;
     this.state = 'screen';
     this.sin.enabled = true;
+    this.startGoogle();
     this.spawn();
     this.ui.showSheet(false);
   }
@@ -238,18 +292,22 @@ class App {
     this.renderer.xr.setFramebufferScaleFactor(q.scale);
     this.renderer.xr.setFoveation(0.5);
     await this.renderer.xr.setSession(session);
+    Google3D.setXRSession(session);
     this.state = 'vr';
     this.sin.enabled = false;
     if (area) this.loadArea(area);
     else if (!this.world) this.loadArea(this.defaultArea());
+    this.startGoogle();
     this.camera.position.set(0, 0, 0);
     this.camera.rotation.set(0, 0, 0);
     this.spawn();
     this.toggleMenu(false);
     for (const s of ['L', 'R']) this.hands[s].visible = true;
     session.addEventListener('end', () => {
+      Google3D.setXRSession(null);
       this.state = 'menu';
       for (const s of ['L', 'R']) this.hands[s].visible = false;
+      this.creditBar.show(false);
       this.toggleMenu(false);
       this.pointers.set('L', false); this.pointers.set('R', false);
       this.vignette.update(1, 0, false);
@@ -311,6 +369,7 @@ class App {
 
   creditsShort() {
     if (!this.world) return '';
+    if (this.world.google) return this.g3d.credit();
     const p = this.world.plan;
     const parts = ['Sentinel-2 cloudless by EOX', 'Terrain Tiles (AWS)'];
     if (p.aerial) parts.splice(1, 0, p.aerial.id === 'gsi' ? '国土地理院' : p.aerial.name);
@@ -319,6 +378,7 @@ class App {
   }
   credits() {
     if (!this.world) return [];
+    if (this.world.google) return [this.g3d.credit() || 'Google Maps', '高さの判定：Terrain Tiles（AWS Open Data）'];
     const c = credits(this.world.plan);
     if (this.world.plan.buildings) c.push(OSM_CREDIT);
     return c;
@@ -386,6 +446,8 @@ class App {
       w.terrain.update(camWorld, xr ? 3 : 6);
       w.buildings?.update(camWorld);
     }
+    if (this.settings.g3d) this.g3d.update(dt, w ? camWorld : null, (x, z) => (w ? w.terrain.heightAt(x, z) : { h: 0, z: -1 }));
+    this.applyView();
     this.sky.update(camWorld, dt, this.settings.clouds);
     // the mode's props (broom, basket, cockpit…) and sound
     const f = this.flight;
@@ -457,6 +519,12 @@ class App {
     };
     if (this.state === 'vr') this.hud.set(d);
     else if (this.state === 'screen') this.ui.hud(d, this.world.terrain.stats);
+    // the data credit (Google's changes with the tiles on screen)
+    const credit = this.creditsShort();
+    this.ui.credit(credit);
+    const bar = this.state === 'vr' && this.world.google;
+    if (bar !== this.creditBar.visible) this.creditBar.show(bar);
+    if (bar) this.creditBar.set(credit);
   }
 }
 

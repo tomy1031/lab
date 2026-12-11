@@ -5,6 +5,7 @@ import { Plan, RADII } from './plan.js';
 import { S2_YEARS, NOMINATIM, aerialFor } from './sources.js';
 import { MapPicker } from './map.js';
 import { MODES, MODE_ORDER } from './modes.js';
+import { googleKey, looksLikeKey, rootsToday } from './google3d.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -54,6 +55,18 @@ export class UI {
       if (Math.abs(lat) > 84 || Math.abs(lon) > 180) { this.toast('緯度は ±84°、経度は ±180° までです'); return; }
       this.picked = { name: '座標でえらんだ場所', sub: `${lat.toFixed(4)}, ${lon.toFixed(4)}`, lat, lon, buildings: true };
       this.map.center(lat, lon, 9);
+      this.render();
+    });
+    // Google's 3D tiles: the switch and the key (kept in this browser only)
+    $('g3d').addEventListener('change', (e) => this.app.setSetting('g3d', e.target.checked));
+    $('gkey-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const k = $('gkey').value.replace(/\s+/g, '');
+      if (!looksLikeKey(k)) { this.toast('キーの形が違うようです（AIza… で始まる 39 文字くらいの文字列）'); return; }
+      $('gkey').value = '';
+      googleKey.set(k);
+      this.app.resetGoogle();
+      this.toast('キーを保存しました（この端末のブラウザだけ）。次に飛ぶときに Google 3D を読み込みます');
       this.render();
     });
     $('year').addEventListener('change', (e) => this.app.setSetting('year', +e.target.value));
@@ -108,6 +121,9 @@ export class UI {
       case 'zoom-in': this.map.zoomBy(1); break;
       case 'zoom-out': this.map.zoomBy(-1); break;
       case 'update': this.wantReload = true; this.updateFn?.(); break;
+      case 'gkey-clear':
+        if (!confirm('この端末に保存した Google のキーを消しますか？')) break;
+        googleKey.clear(); app.resetGoogle(); this.render(); break;
       default: break;
     }
   }
@@ -244,9 +260,31 @@ export class UI {
     $('speeds').innerHTML = [['slow', 'ゆっくり'], ['normal', 'ふつう'], ['fast', 'ジェット']].map(([k, n]) => `<button class="chip" data-act="speed" data-arg="${k}" aria-pressed="${s.speed === k}">${n}</button>`).join('');
     const credits = app.credits();
     $('credits-now').innerHTML = credits.length ? credits.map((c) => `<li>${esc(c)}</li>`).join('') : '<li>（場所を表示すると、ここに出典が出ます）</li>';
-    $('hud-credit').textContent = app.creditsShort();
+    this.credit(app.creditsShort());
+    this.renderGoogle();
     this.progress();
     this.map.setAreas(app.store.list, app.area);
+  }
+
+  credit(t) {
+    if (t === this.creditNow) return;
+    this.creditNow = t;
+    $('hud-credit').textContent = t;
+  }
+
+  // the Google 3D section of the menu
+  renderGoogle() {
+    const app = this.app, g = app.g3d, key = googleKey.get();
+    $('g3d').checked = app.settings.g3d;
+    $('gkey-clear').classList.toggle('hidden', !key);
+    let st;
+    if (!key) st = 'キーがまだ入っていません。Google Cloud の API キーを入れると使えます。';
+    else if (!app.settings.g3d) st = 'オフ：今までの地図で飛びます。';
+    else if (g.state === 'error' || g.state === 'expired') st = `⚠ ${g.error}（今までの地図で飛びます）`;
+    else if (!app.online) st = 'ネットがないので、今までの地図で飛びます。';
+    else st = { off: '次に飛ぶときに読み込みます。', loading: '読み込み中…', ok: '表示中' }[g.state] || '';
+    $('g3d-state').textContent = key ? `キー：保存済み（…${key.slice(-4)}）・${st}` : st;
+    $('g3d-count').textContent = key ? `このブラウザで今日 Google 3D を始めた回数：${rootsToday()} 回（1 回で約 3 時間飛べます。ページを読み込み直すと 1 回ふえます）` : '';
   }
 
   showSheet(on) {

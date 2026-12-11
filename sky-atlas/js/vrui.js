@@ -192,6 +192,25 @@ export class WristHud extends Panel {
 }
 
 // a ring that darkens the edge of your view while you turn or speed up (reduces VR sickness)
+// at the bottom of the view in VR, while Google's 3D tiles are drawn: "Google Maps｜data providers" (required)
+export class CreditBar extends Panel {
+  constructor() {
+    super(1024, 60, 0.56);
+    this.textNow = '';
+  }
+  set(t) {
+    if (t === this.textNow) return;
+    this.textNow = t;
+    this.redraw();
+  }
+  draw(x) {
+    x.fillStyle = 'rgba(10,24,38,0.55)';
+    roundRect(x, 2, 2, this.w - 4, this.h - 4, 22);
+    x.fill();
+    this.text(x, this.textNow || 'Google Maps', this.w / 2, this.h / 2 + 1, 26, '#ffffff', 700, 'center', this.w - 40);
+  }
+}
+
 export class Vignette {
   constructor() {
     this.mat = new THREE.ShaderMaterial({
