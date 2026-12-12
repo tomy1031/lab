@@ -27,6 +27,12 @@ const ERROR_TARGET = { low: 24, normal: 16, high: 10 };
 const GIVE_UP_S = 25;
 const SIZE = new THREE.Vector2();
 
+// ---- console log (for checking on a PC or the Quest's remote console); the key is never printed whole ----
+const TAG = '[Google3D]';
+export const glog = (...a) => console.log(TAG, ...a);
+export const gwarn = (...a) => console.warn(TAG, ...a);
+const mask = (u) => String(u).replace(/([?&]key=)[^&]*/g, (m, p) => p + '…' + m.slice(-4)).replace(/([?&]session=)[^&]{6}[^&]*/g, '$1…');
+
 // ---- the key (this browser only) ----
 export const googleKey = {
   get() { try { return localStorage.getItem(KEY_STORE) || ''; } catch { return ''; } },
@@ -97,6 +103,7 @@ export class Google3D {
 
   setState(st, err = '') {
     if (this.state === st && this.error === err) return;
+    glog(`state: ${this.state} → ${st}`, err || '', `(tiles loaded ${this.loaded}, failed ${this.failed})`);
     this.state = st;
     this.error = err;
     if (this.tiles) this.tiles.group.visible = st === 'ok';
@@ -106,7 +113,9 @@ export class Google3D {
   // start once per page (this is what makes the one root request). Returns false if it can't start.
   start(key) {
     if (this.tiles) return this.active;
-    if (!key) return false;
+    if (!key) { glog('start: no key'); return false; }
+    glog(`start: key …${key.slice(-4)} (${key.length} chars), quality ${this.quality}, errorTarget ${ERROR_TARGET[this.quality] || ERROR_TARGET.normal}, place ${this.lat.toFixed(5)}, ${this.lon.toFixed(5)}`);
+    this.nReq = 0;
     const tiles = new TilesRenderer(ROOT_URL);
     const plugin = new GoogleCloudAuthPlugin({ apiToken: key, autoRefreshToken: false });
     this.wrapFetch(plugin.auth, key);
@@ -118,11 +127,16 @@ export class Google3D {
     tiles.lruCache.minBytesSize = 150 * 2 ** 20;
     tiles.lruCache.maxBytesSize = 250 * 2 ** 20;
     tiles.downloadQueue.maxJobsPerOrigin = 10;
-    tiles.addEventListener('load-model', () => { this.loaded++; if (this.state === 'loading') this.setState('ok'); });
+    tiles.addEventListener('load-model', (e) => {
+      this.loaded++;
+      if (this.loaded <= 3 || this.loaded % 100 === 0) glog(`tile model loaded #${this.loaded}`, mask(e.url || (e.tile && e.tile.content && e.tile.content.uri) || ''));
+      if (this.state === 'loading') this.setState('ok');
+    });
     tiles.addEventListener('load-error', (e) => {
       this.failed++;
       const m = (e.error && (e.error.message || String(e.error))) || '';
       this.lastFail = m.slice(0, 80);
+      gwarn(`load error #${this.failed}`, mask(e.url || ''), e.error);
       // the root itself failed for a reason wrapFetch didn't see (e.g. its JSON)
       if (!e.tile && this.state === 'loading') this.setState('error', `Google 3D を始められませんでした（${this.lastFail || 'root'}）`);
     });
@@ -151,17 +165,22 @@ export class Google3D {
         u.searchParams.set('key', key);
         if (auth.sessionToken) u.searchParams.set('session', auth.sessionToken);
       }
-      if (isRoot) countRoot();
+      if (isRoot) { countRoot(); glog(`ROOT request (counts toward the daily quota; today ${rootsToday()})`, mask(u)); }
+      const n = ++this.nReq;
+      const t0 = performance.now();
       let res;
       try {
         res = await fetch(u, options);
+        if (isRoot || n <= 5 || !res.ok) glog(`request #${n} ${res.status} ${res.headers.get('content-type') || ''} ${Math.round(performance.now() - t0)} ms`, mask(u));
       } catch (e) {
+        gwarn(`request #${n} network error`, mask(u), e);
         if (isRoot) this.setState('error', 'Google 3D につながりませんでした（ネットを確かめてください）');
         throw e;
       }
       if (google && !res.ok) {
         let msg = '';
         try { const j = await res.clone().json(); msg = (j && j.error && j.error.message) || ''; } catch { /* not json */ }
+        gwarn(`request #${n} refused ${res.status}:`, msg);
         if (isRoot) this.setState('error', rootError(res.status, msg));
         else if (res.status === 400 || res.status === 401 || res.status === 403) {
           this.setState('expired', 'Google 3D の時間（約 3 時間）が終わりました。ページを読み込み直すと、また使えます（1 回分）');
@@ -171,6 +190,7 @@ export class Google3D {
       if (isRoot) {
         const json = await res.json();
         auth.sessionToken = findSession(json.root);
+        glog(`root ok: session ${auth.sessionToken ? 'found' : 'NOT FOUND'}, root children ${(json.root && json.root.children || []).length}`);
         return json;
       }
       return res;
@@ -183,6 +203,7 @@ export class Google3D {
   // centre the tiles on a place: the game's frame is x = east, y = up, z = south, in metres from (lat, lon)
   setPlace(lat, lon) {
     this.lat = lat; this.lon = lon;
+    if (this.tiles) glog(`place: ${lat.toFixed(5)}, ${lon.toFixed(5)}`);
     this.shift = 0;
     this.samples = [];
     this.hit = null;
@@ -229,6 +250,14 @@ export class Google3D {
     if (this.renderer.getDrawingBufferSize) this.renderer.getDrawingBufferSize(SIZE); else this.renderer.getSize(SIZE);
     if (SIZE.x > 0 && SIZE.y > 0) this.tiles.setResolution(cam, SIZE.x, SIZE.y);
     this.tiles.update();
+    // a line of numbers every 5 s while not yet showing, every 30 s after
+    const now = performance.now();
+    if (now - (this.tLog || 0) > (this.showing ? 30000 : 5000)) {
+      this.tLog = now;
+      const st = this.tiles.stats, p = cam.getWorldPosition(new THREE.Vector3());
+      glog(`status ${this.state}: models ${this.loaded}, failed ${this.failed}, queued ${st.queued}, downloading ${st.downloading}, parsing ${st.parsing}, inFrustum ${st.inFrustum}, visible ${st.visible}`
+        + ` | camera x ${p.x.toFixed(0)} y ${p.y.toFixed(0)} z ${p.z.toFixed(0)}, resolution ${SIZE.x}×${SIZE.y}, errorTarget ${this.tiles.errorTarget}, shift ${this.shift.toFixed(1)} m, drawn ${this.tiles.group.visible}`);
+    }
     if (this.state === 'loading' && !this.loaded && this.failed && (performance.now() - this.t0) / 1000 > GIVE_UP_S) {
       this.setState('error', `Google 3D の立体を表示できませんでした（${this.lastFail || '読み込みの失敗'}）`);
       return;
@@ -265,6 +294,7 @@ export class Google3D {
               const want = s[Math.floor(s.length * 0.3)];
               if (Math.abs(want - this.shift) > 0.5) {
                 if (this.hit) this.hit.y -= want - this.shift;
+                if (Math.abs(want - this.shift) > 3) glog(`height match: tiles lowered ${want.toFixed(1)} m (${this.samples.length} samples)`);
                 this.shift = want;
                 this.place();
               }
