@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>もふもふクラフトVR — 雲の島をつくる、やさしいサンドボックス</title>
+<meta name="description" content="ふわふわした素材で建築し、空に浮かぶ16の島を探索し、16人の住民と5章・全30話の物語を紡ぐ Three.js / WebXR サンドボックスゲーム（日本語・英語対応、Meta Quest 3/3S・PC・スマホ、オフライン対応）。">
+<meta name="theme-color" content="#73B8EC">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="もふもふクラフトVR">
+<script type="importmap">
+{ "imports": { "three": "./js/vendor/three.module.min.js" } }
+</script>
+<link rel="preload" as="image" href="img/guide/howto.jpg">
+<link rel="preload" as="image" href="img/guide/world.jpg">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="stage"></div>
+
+<!-- Live 3D World Title Screen Overlay (JA / EN artwork auto-swaps!) -->
+<section id="title" aria-label="もふもふクラフトVR タイトル">
+  <div class="title-top-bar">
+    <a id="t-back-lab-pill" class="title-chip-link" href="../">← lab</a>
+    <div class="title-top-actions">
+      <button type="button" id="btn-vr" class="title-vr-pill" disabled>
+        <span id="t-btn-vr">🥽 VR で始める</span>
+        <small id="btn-vr-sub" class="sr-only">VRヘッドセットを確認中…</small>
+      </button>
+      <button type="button" id="btn-lang-title" class="lang-pill" aria-label="Switch Language">🌐 English</button>
+    </div>
+  </div>
+
+  <div class="title-center">
+    <h1 class="title-logo-wrap">
+      <img id="img-title-logo" src="img/title/logo.png" alt="もふもふクラフト VR" class="title-logo-img" draggable="false">
+    </h1>
+
+    <div class="title-banner-wrap">
+      <img id="img-title-banner" src="img/title/banner.png" alt="雲の島をつくる、やさしいサンドボックス。" class="title-banner-img" draggable="false">
+    </div>
+
+    <div class="title-primary-row">
+      <button type="button" id="btn-vr-hero" class="vr-hero-btn hidden" aria-label="VR で始める">
+        <span id="t-btn-vr-hero">🥽 VR で始める</span>
+      </button>
+      <button type="button" id="btn-pc" class="img-btn start-img-btn" aria-label="はじめる">
+        <img id="img-btn-start" src="img/title/btn-start.png" alt="はじめる" draggable="false">
+      </button>
+    </div>
+
+    <div class="title-sub-row">
+      <button type="button" id="btn-title-howto" class="img-btn sub-img-btn howto-img-btn" aria-label="あそびかた">
+        <img id="img-btn-howto" src="img/title/btn-howto.png" alt="あそびかた" draggable="false">
+      </button>
+      <button type="button" id="btn-title-settings" class="img-btn sub-img-btn sq-img-btn" aria-label="せってい">
+        <img id="img-btn-settings" src="img/title/btn-settings.png" alt="せってい" draggable="false">
+      </button>
+      <button type="button" id="btn-title-info" class="img-btn sub-img-btn sq-img-btn" aria-label="くわしい情報">
+        <img id="img-btn-info" src="img/title/btn-info.png" alt="くわしい情報" draggable="false">
+      </button>
+    </div>
+  </div>
+
+  <div class="title-corner-foot">
+    <span id="offline-status">Three.js / WebXR・オフライン対応</span>
+    <span>・</span>
+    <a id="t-bgm-credit" href="https://fai-music.com/contents" target="_blank" rel="noopener noreferrer">🎵 BGM: ふぁいの音楽置き場</a>
+  </div>
+</section>
+
+<!-- Title Info / How-to / Settings Modal -->
+<div id="title-modal" class="hidden" role="dialog" aria-modal="true" aria-label="メニュー">
+  <div class="wrist-sheet title-modal-sheet">
+    <div class="wrist-head">
+      <h2 id="title-modal-heading" class="title-modal-heading">あそびかた</h2>
+      <button type="button" id="btn-close-title-modal">✕ とじる</button>
+    </div>
+    <div id="title-modal-body" class="title-modal-body"></div>
+  </div>
+</div>
+
+<!-- Playing HUD -->
+<div id="hud" class="hidden" aria-label="ゲーム画面HUD">
+  <div class="hud-top-left">
+    <div id="island-badge">☁️ はじまりの村</div>
+    <button type="button" id="quest-card" class="quest-card" title="クリックでヒントを見る">
+      <div class="quest-card-top">
+        <span id="quest-step-pill" class="quest-step-pill">第1話 / 30</span>
+        <div id="star-shards-badge" class="shards-badge" aria-label="星のかけら">☆☆☆☆☆</div>
+      </div>
+      <div id="quest-title">1-1. くまの大工モックにあいさつしよう</div>
+      <div id="quest-desc">目の前の光る★にいる「モック」に近づいてクリックしよう</div>
+      <div class="quest-bar"><div id="quest-bar-fill"></div></div>
+      <div id="quest-next-bridge" class="quest-next-bridge">🌈 次の架け橋：花の草原（第3話クリア）</div>
+    </button>
+    <div id="blueprint-panel" class="blueprint-panel hidden" aria-label="おうちの設計図チェックリスト"></div>
+  </div>
+
+  <!-- Unified Top-Center Step-by-Step Mission & Compass Pill -->
+  <div id="guide-banner" class="guide-banner">
+    <span id="guide-step" class="guide-step">第1話</span>
+    <span id="guide-arrow" class="guide-arrow">↑</span>
+    <span id="guide-dist" class="guide-dist">6m</span>
+    <span id="guide-text" class="guide-text">目の前の光る★にいるモックに近づいてクリック！</span>
+    <span id="guide-progress" class="guide-progress">0/1</span>
+    <button type="button" id="btn-guide-bridge" class="guide-bridge-btn hidden">🌈 橋の入口へ</button>
+  </div>
+
+  <div class="hud-top-right">
+    <div class="hud-btn-row">
+      <button type="button" id="btn-lang-hud" class="lang-pill" aria-label="Switch Language">🌐 EN</button>
+      <button type="button" id="btn-open-wrist">☁️ メニュー・ストーリー (E)</button>
+    </div>
+    <div id="mode-chips"></div>
+  </div>
+
+  <div id="episode-clear-banner" class="episode-clear-banner hidden" role="status" aria-live="polite"></div>
+
+  <div id="crosshair" aria-hidden="true"></div>
+  <svg id="hold-ring" class="hidden" viewBox="0 0 48 48" aria-hidden="true">
+    <circle id="hold-ring-circle" cx="24" cy="24" r="20"></circle>
+  </svg>
+  <div id="context-hint" class="hidden"></div>
+
+  <!-- Story Episode Dialogue Overlay (Enter/Space/Click to continue; never overlaps hotbar!) -->
+  <div id="story-dialog" class="hidden" role="dialog" aria-live="polite">
+    <div class="story-dialog-head">
+      <span id="story-dialog-speaker" class="story-speaker-pill">🐻 モック</span>
+      <span id="story-dialog-ep" class="story-ep-tag">第1章</span>
+    </div>
+    <div id="story-bridge-banner" class="story-bridge-banner hidden"></div>
+    <p id="story-dialog-text" class="story-dialog-text"></p>
+    <div class="story-dialog-foot">
+      <button type="button" id="btn-story-visit-bridge" class="story-bridge-go-btn hidden">🌈 新しい橋を見る</button>
+      <button type="button" id="btn-story-next" class="story-next-btn">つぎへ ▸ [Enter]</button>
+    </div>
+  </div>
+
+  <!-- Gentle First-Time Movement Micro-Hint (fades automatically after walking 2m!) -->
+  <div id="move-hint" class="move-hint hidden" role="status">
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 · <b>マウス</b> 視点 · <b>クリック</b> はなす
+  </div>
+
+  <div class="hud-bottom-dock">
+    <div id="hearts-bar" class="hearts-bar" aria-label="なかよしハート"></div>
+    <div id="hotbar" role="toolbar" aria-label="クイックスロット"></div>
+  </div>
+
+  <div id="controls-strip" class="controls-strip" aria-hidden="true">
+    <kbd>WASD</kbd> 移動 · <kbd>クリック</kbd> 話す/置く · <kbd>右長押し</kbd> 撤去 · <kbd>E</kbd> メニュー · <kbd>T</kbd> 空 · <kbd>M</kbd> BGM
+  </div>
+</div>
+
+<!-- First-Time Cozy World-Intro Prologue Modal -->
+<div id="prologue-modal" class="hidden" role="dialog" aria-modal="true" aria-label="物語のはじまり">
+  <div class="wrist-sheet prologue-sheet">
+    <div class="wrist-head">
+      <h2 id="prologue-heading" class="title-modal-heading">☁️ もふもふの空島へようこそ！</h2>
+    </div>
+    <div id="prologue-body" class="title-modal-body"></div>
+  </div>
+</div>
+
+<!-- Touch Controls -->
+<div id="touch-controls" class="hidden">
+  <div id="touch-stick"><i></i></div>
+  <div class="touch-btns">
+    <button type="button" id="t-place">置く / 話す</button>
+    <button type="button" id="t-remove" class="pink">長押し撤去</button>
+    <button type="button" id="t-jump">ジャンプ</button>
+  </div>
+</div>
+
+<!-- 5-Tab Pastel Wrist Menu Modal (Build / Craft / Tools / Story / 16 Islands & Settings) -->
+<div id="wrist-modal" class="hidden" role="dialog" aria-modal="true" aria-label="手首メニュー">
+  <div class="wrist-sheet">
+    <div class="wrist-head">
+      <div id="wrist-tabs">
+        <button type="button" data-tab="build" class="active">🧱 建築・家具</button>
+        <button type="button" data-tab="craft">🔨 クラフト</button>
+        <button type="button" data-tab="tools">🎨 道具・色かえ</button>
+        <button type="button" data-tab="story">📖 ストーリー</button>
+        <button type="button" data-tab="village">☁️ 16の島・設定</button>
+      </div>
+      <button type="button" id="btn-close-wrist">✕ とじる</button>
+    </div>
+    <div id="wrist-body"></div>
+  </div>
+</div>
+
+<input type="file" id="island-import-input" class="hidden" accept=".json,application/json">
+<div id="craft-celebration" class="craft-celebration hidden" role="status" aria-live="polite">
+  <div class="craft-celeb-burst" aria-hidden="true"></div>
+  <div class="craft-celeb-card">
+    <span class="craft-celeb-spark s1" aria-hidden="true">✨</span>
+    <span class="craft-celeb-spark s2" aria-hidden="true">🌟</span>
+    <span class="craft-celeb-spark s3" aria-hidden="true">💖</span>
+    <span class="craft-celeb-spark s4" aria-hidden="true">✨</span>
+    <div id="craft-celeb-tag" class="craft-celeb-tag">✨ できたよ！</div>
+    <div id="craft-celeb-icon" class="craft-celeb-icon"></div>
+    <div id="craft-celeb-name" class="craft-celeb-name">クリーム綿 ×4</div>
+  </div>
+</div>
+<div id="toast" class="hidden" role="status" aria-live="polite"></div>
+
+<script>window.MOFUMOFU_BUILD = '6b11fa854606';</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

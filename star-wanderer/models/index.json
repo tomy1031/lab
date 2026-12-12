@@ -1,0 +1,2390 @@
+{
+ "hut": {
+  "id": "mushroom-cottage-1135d1",
+  "star": "home",
+  "class": "building",
+  "tris": 609,
+  "size": {
+   "x": 1.4,
+   "y": 1.35,
+   "z": 1.4
+  },
+  "clips": [],
+  "rigged_parts": {
+   "door": {
+    "axis": "y",
+    "range": [
+     0,
+     -95
+    ]
+   }
+  },
+  "night": {
+   "pane": {
+    "color": "#ffc27a",
+    "intensity": 0.65,
+    "describe": "hearth light through the round cap window",
+    "albedo": "#8c9299",
+    "findable": true
+   }
+  }
+ },
+ "chair": {
+  "id": "porch-rocking-chair-89b2d7",
+  "star": "home",
+  "class": "prop",
+  "tris": 582,
+  "size": {
+   "x": 0.6,
+   "y": 1,
+   "z": 0.8
+  },
+  "clips": [],
+  "rigged_parts": {
+   "rock": {
+    "axis": "x",
+    "range": [
+     0,
+     -7
+    ]
+   }
+  },
+  "night": null
+ },
+ "watering_can": {
+  "id": "watering-can-b22758",
+  "star": "home",
+  "class": "prop",
+  "tris": 492,
+  "size": {
+   "x": 0.18,
+   "y": 0.35,
+   "z": 0.46
+  },
+  "clips": [],
+  "rigged_parts": {
+   "handle": {
+    "axis": "x",
+    "range": [
+     0,
+     62
+    ]
+   }
+  },
+  "night": null
+ },
+ "well": {
+  "id": "stone-well-b2dfcd",
+  "star": "home",
+  "class": "prop",
+  "tris": 600,
+  "size": {
+   "x": 0.97,
+   "y": 1.75,
+   "z": 0.88
+  },
+  "clips": [],
+  "rigged_parts": {
+   "winch": {
+    "axis": "x",
+    "range": [
+     0,
+     180
+    ]
+   }
+  },
+  "night": null
+ },
+ "lantern_post": {
+  "id": "lantern-post-f47665",
+  "star": "home",
+  "class": "prop",
+  "tris": 482,
+  "size": {
+   "x": 0.47,
+   "y": 2.4,
+   "z": 0.93
+  },
+  "clips": [],
+  "rigged_parts": {
+   "lantern": {
+    "axis": "z",
+    "range": [
+     0,
+     26
+    ]
+   }
+  },
+  "night": {
+   "pane": {
+    "color": "#ffd9a0",
+    "intensity": 0.85,
+    "describe": "warm oil flame behind the four glass panes",
+    "albedo": "#f8f3ec",
+    "findable": true
+   }
+  }
+ },
+ "picket_fence": {
+  "id": "picket-fence-run-9310c1",
+  "star": "home",
+  "class": "prop",
+  "tris": 514,
+  "size": {
+   "x": 4,
+   "y": 1.1,
+   "z": 0.16
+  },
+  "clips": [],
+  "rigged_parts": {
+   "gate": {
+    "axis": "y",
+    "range": [
+     0,
+     95
+    ]
+   },
+   "gate-r": {
+    "axis": "y",
+    "range": [
+     0,
+     -95
+    ]
+   }
+  },
+  "night": null
+ },
+ "pine": {
+  "id": "young-pine-0d7695",
+  "star": "home",
+  "class": "prop",
+  "tris": 270,
+  "size": {
+   "x": 1.84,
+   "y": 3,
+   "z": 1.87
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "rock_a": {
+  "id": "field-rock-5e37c6",
+  "star": "home",
+  "class": "prop",
+  "tris": 144,
+  "size": {
+   "x": 1.05,
+   "y": 0.77,
+   "z": 1.03
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "rock_b": {
+  "id": "medium-rock-e08405",
+  "star": "home",
+  "class": "prop",
+  "tris": 374,
+  "size": {
+   "x": 1,
+   "y": 0.5,
+   "z": 0.95
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "boulder": {
+  "id": "large-boulder-a29b99",
+  "star": "home",
+  "class": "prop",
+  "tris": 566,
+  "size": {
+   "x": 2.2,
+   "y": 0.66,
+   "z": 1.39
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "daisy": {
+  "id": "common-daisy-6b2004",
+  "star": "home",
+  "class": "prop",
+  "tris": 784,
+  "size": {
+   "x": 4.85,
+   "y": 8,
+   "z": 4.48
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "wildflower": {
+  "id": "wildflower-68d3a1",
+  "star": "home",
+  "class": "prop",
+  "tris": 405,
+  "size": {
+   "x": 0.15,
+   "y": 0.4,
+   "z": 0.15
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "asteroid_s": {
+  "id": "small-asteroid-7fc86a",
+  "star": "space",
+  "class": "prop",
+  "tris": 530,
+  "size": {
+   "x": 2.2,
+   "y": 2.02,
+   "z": 1.95
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "asteroid_m": {
+  "id": "medium-asteroid-ba674f",
+  "star": "space",
+  "class": "prop",
+  "tris": 536,
+  "size": {
+   "x": 4.83,
+   "y": 4.55,
+   "z": 5
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "asteroid_l": {
+  "id": "large-asteroid-391721",
+  "star": "space",
+  "class": "prop",
+  "tris": 754,
+  "size": {
+   "x": 10,
+   "y": 9.7,
+   "z": 9.3
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "crystal_cluster": {
+  "id": "crystal-cluster-78f2d7",
+  "star": "space",
+  "class": "prop",
+  "tris": 390,
+  "size": {
+   "x": 0.35,
+   "y": 0.42,
+   "z": 0.31
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "bell_tower": {
+  "id": "tiered-bell-tower-e1b706",
+  "star": "wind",
+  "class": "building",
+  "tris": 1512,
+  "size": {
+   "x": 4,
+   "y": 9.88,
+   "z": 4
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "windmill": {
+  "id": "windmill-3aad49",
+  "star": "wind",
+  "class": "building",
+  "tris": 1842,
+  "size": {
+   "x": 5.65,
+   "y": 9.6,
+   "z": 4.18
+  },
+  "clips": [],
+  "rigged_parts": {
+   "sails": {
+    "axis": "z",
+    "range": [
+     0,
+     45
+    ]
+   },
+   "door": {
+    "axis": "y",
+    "range": [
+     0,
+     -100
+    ]
+   }
+  },
+  "night": {
+   "interior": {
+    "color": "#ffb14a",
+    "intensity": 0.6,
+    "describe": "tallow lamplight on the milling floors, leaking out through the window reveals and the open doorway",
+    "albedo": "#363f4a",
+    "findable": true
+   }
+  }
+ },
+ "thatched_cottage": {
+  "id": "thatched-cottage-0e63f5",
+  "star": "wind",
+  "class": "building",
+  "tris": 1764,
+  "size": {
+   "x": 6,
+   "y": 5.06,
+   "z": 3.97
+  },
+  "clips": [],
+  "rigged_parts": {
+   "door": {
+    "axis": "y",
+    "range": [
+     0,
+     -100
+    ]
+   }
+  },
+  "night": {
+   "glass": {
+    "color": "#ffb15a",
+    "intensity": 0.6,
+    "describe": "hearth and rushlight seen through the window panes and the open doorway",
+    "albedo": "#3c4550",
+    "findable": true
+   }
+  }
+ },
+ "stone_house": {
+  "id": "stone-farmhouse-billet-2dbbf2",
+  "star": "wind",
+  "class": "building",
+  "tris": 1844,
+  "size": {
+   "x": 8,
+   "y": 11.69,
+   "z": 8
+  },
+  "clips": [],
+  "rigged_parts": {
+   "door": {
+    "axis": "y",
+    "range": [
+     0,
+     -95
+    ]
+   }
+  },
+  "night": {
+   "pane": {
+    "color": "#FFCF8A",
+    "intensity": 0.6,
+    "describe": "lamplight behind the glazing of an occupied billet",
+    "albedo": "#1c1e20",
+    "findable": true
+   },
+   "inside": {
+    "color": "#C98A4A",
+    "intensity": 0.3,
+    "describe": "dim interior spilling out of the open doorway, a blown window head or a collapsed roof corner",
+    "albedo": "#5c4a46",
+    "findable": true
+   }
+  }
+ },
+ "cottage": {
+  "id": "porch-front-cottage-620c29",
+  "star": "wind",
+  "class": "building",
+  "tris": 1560,
+  "size": {
+   "x": 8,
+   "y": 7.72,
+   "z": 8
+  },
+  "clips": [],
+  "rigged_parts": {
+   "door": {
+    "axis": "y",
+    "range": [
+     0,
+     -95
+    ]
+   }
+  },
+  "night": {
+   "pane": {
+    "color": "#F2D89A",
+    "intensity": 0.6,
+    "describe": "warm lamplight through the cottage windows",
+    "albedo": "#2e3338",
+    "findable": true
+   }
+  }
+ },
+ "stone_wall": {
+  "id": "low-stone-wall-8a8ea3",
+  "star": "wind",
+  "class": "prop",
+  "tris": 801,
+  "size": {
+   "x": 2,
+   "y": 0.68,
+   "z": 0.38
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "rail_fence": {
+  "id": "split-rail-fence-run-87da39",
+  "star": "wind",
+  "class": "prop",
+  "tris": 424,
+  "size": {
+   "x": 2,
+   "y": 1.2,
+   "z": 0.16
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "hay_bale": {
+  "id": "hay-bale-079e8c",
+  "star": "wind",
+  "class": "prop",
+  "tris": 582,
+  "size": {
+   "x": 0.94,
+   "y": 0.52,
+   "z": 0.46
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "weathervane": {
+  "id": "weathervane-4b2013",
+  "star": "wind",
+  "class": "prop",
+  "tris": 744,
+  "size": {
+   "x": 0.85,
+   "y": 1.8,
+   "z": 0.85
+  },
+  "clips": [],
+  "rigged_parts": {
+   "vane": {
+    "axis": "y",
+    "range": [
+     0,
+     155
+    ]
+   }
+  },
+  "night": null
+ },
+ "flag_pole": {
+  "id": "flag-pole-015e53",
+  "star": "wind",
+  "class": "prop",
+  "tris": 588,
+  "size": {
+   "x": 3.61,
+   "y": 9,
+   "z": 1
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {
+   "flag": {
+    "axis": "y",
+    "range": [
+     0,
+     -1.25
+    ],
+    "type": "slide"
+   }
+  },
+  "night": null
+ },
+ "kite": {
+  "id": "volantin-398e88",
+  "star": "wind",
+  "class": "prop",
+  "tris": 442,
+  "size": {
+   "x": 0.47,
+   "y": 1.8,
+   "z": 1.42
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {
+   "kite": {
+    "axis": "x",
+    "range": [
+     0,
+     8
+    ]
+   },
+   "line": {
+    "axis": "z",
+    "range": [
+     0,
+     3
+    ]
+   }
+  },
+  "night": null
+ },
+ "cloud": {
+  "id": "towering-cloud-2e00f1",
+  "star": "wind",
+  "class": "prop",
+  "tris": 500,
+  "size": {
+   "x": 12.89,
+   "y": 12.27,
+   "z": 11.93
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "dandelion": {
+  "id": "dandelion-ff19ee",
+  "star": "wind",
+  "class": "prop",
+  "tris": 788,
+  "size": {
+   "x": 16.56,
+   "y": 24.07,
+   "z": 11.46
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "grass_tuft": {
+  "id": "grass-tuft-a40a08",
+  "star": "wind",
+  "class": "prop",
+  "tris": 368,
+  "size": {
+   "x": 0.34,
+   "y": 0.35,
+   "z": 0.31
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "olive_tree": {
+  "id": "olive-tree-3cb4a4",
+  "star": "wind",
+  "class": "prop",
+  "tris": 884,
+  "size": {
+   "x": 5.49,
+   "y": 3.93,
+   "z": 3.43
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {
+   "crown-1": {
+    "axis": "x",
+    "range": [
+     0,
+     8
+    ]
+   },
+   "crown-2": {
+    "axis": "x",
+    "range": [
+     0,
+     8
+    ]
+   },
+   "crown-3": {
+    "axis": "x",
+    "range": [
+     0,
+     8
+    ]
+   },
+   "crown-4": {
+    "axis": "x",
+    "range": [
+     0,
+     8
+    ]
+   },
+   "crown-5": {
+    "axis": "x",
+    "range": [
+     0,
+     8
+    ]
+   },
+   "crown-6": {
+    "axis": "x",
+    "range": [
+     0,
+     8
+    ]
+   }
+  },
+  "night": null
+ },
+ "laurel_tree": {
+  "id": "laurel-tree-b7d103",
+  "star": "wind",
+  "class": "prop",
+  "tris": 2732,
+  "size": {
+   "x": 3.28,
+   "y": 5.45,
+   "z": 3.27
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {
+   "crown-leader": {
+    "axis": "x",
+    "range": [
+     0,
+     6
+    ]
+   },
+   "crown-limb-0": {
+    "axis": "x",
+    "range": [
+     0,
+     6
+    ]
+   },
+   "crown-limb-1": {
+    "axis": "x",
+    "range": [
+     0,
+     6
+    ]
+   },
+   "crown-limb-2": {
+    "axis": "x",
+    "range": [
+     0,
+     6
+    ]
+   },
+   "crown-limb-3": {
+    "axis": "x",
+    "range": [
+     0,
+     6
+    ]
+   },
+   "crown-limb-4": {
+    "axis": "x",
+    "range": [
+     0,
+     6
+    ]
+   }
+  },
+  "night": null
+ },
+ "char_windkeeper": {
+  "id": "tai-chi-elder-base",
+  "star": "wind",
+  "class": "animal",
+  "tris": 2892,
+  "size": {
+   "x": 0.79,
+   "y": 1.65,
+   "z": 0.35
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "char_kite_kid_a": {
+  "id": "kite-kid-0a7d70",
+  "star": "wind",
+  "class": "character",
+  "tris": 3273,
+  "size": {
+   "x": 1.34,
+   "y": 1.42,
+   "z": 0.45
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "char_kite_kid_b": {
+  "id": "kite-kid-base",
+  "star": "wind",
+  "class": "animal",
+  "tris": 3024,
+  "size": {
+   "x": 1.33,
+   "y": 1.32,
+   "z": 0.58
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "sheep": {
+  "id": "sheep-base",
+  "star": "wind",
+  "class": "animal",
+  "tris": 2460,
+  "size": {
+   "x": 0.64,
+   "y": 1,
+   "z": 1.49
+  },
+  "clips": [
+   "Walk",
+   "Idle",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "dock": {
+  "id": "lake-dock-run-f5380e",
+  "star": "lake",
+  "class": "prop",
+  "tris": 480,
+  "size": {
+   "x": 2,
+   "y": 1.95,
+   "z": 2.39
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "skiff": {
+  "id": "lake-rowing-skiff-4916e7",
+  "star": "lake",
+  "class": "vehicle",
+  "tris": 2444,
+  "size": {
+   "x": 1.53,
+   "y": 0.88,
+   "z": 3.8
+  },
+  "clips": [],
+  "rigged_parts": {
+   "oarlock-port": {
+    "axis": "y",
+    "range": [
+     0,
+     -100
+    ]
+   },
+   "oarlock-starboard": {
+    "axis": "y",
+    "range": [
+     0,
+     100
+    ]
+   }
+  },
+  "night": null
+ },
+ "lighthouse": {
+  "id": "striped-river-lighthouse-90d74d",
+  "star": "lake",
+  "class": "building",
+  "tris": 1871,
+  "size": {
+   "x": 4.83,
+   "y": 11.95,
+   "z": 4.78
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {
+   "lamp": {
+    "axis": "y",
+    "range": [
+     0,
+     180
+    ]
+   }
+  },
+  "night": {
+   "lens": {
+    "color": "#ffd98a",
+    "intensity": 1,
+    "describe": "The lighthouse lights: only the four bull's-eye lenses on the turning lamp. The lamp housing and pedestal holding them stay dark.",
+    "albedo": "#dcc7a9",
+    "findable": true
+   },
+   "windowGlass": {
+    "color": "#ffcf8a",
+    "intensity": 0.45,
+    "describe": "Keeper's stair lamps behind the portholes and small windows.",
+    "albedo": "#417b90",
+    "findable": true
+   }
+  }
+ },
+ "stone_lantern": {
+  "id": "stone-lantern-d56d0a",
+  "star": "lake",
+  "class": "prop",
+  "tris": 528,
+  "size": {
+   "x": 0.56,
+   "y": 1.4,
+   "z": 0.56
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": {
+   "pane": {
+    "color": "#F0C24B",
+    "intensity": 0.8,
+    "describe": "candle flame behind the recessed pane, seen through the four window openings",
+    "albedo": "#3c4145",
+    "findable": true
+   }
+  }
+ },
+ "andon": {
+  "id": "andon-floor-lantern-b1b7ea",
+  "star": "lake",
+  "class": "prop",
+  "tris": 404,
+  "size": {
+   "x": 0.5,
+   "y": 0.87,
+   "z": 0.5
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": {
+   "paper": {
+    "color": "#F2C070",
+    "intensity": 0.8,
+    "describe": "oil flame seen through the four washi panes",
+    "albedo": "#d9c89a",
+    "findable": true
+   },
+   "flame": {
+    "color": "#FFD08A",
+    "intensity": 1,
+    "describe": "the naked oil flame on its saucer, in the front niche",
+    "albedo": "#d9a441",
+    "findable": true
+   }
+  }
+ },
+ "paper_lantern": {
+  "id": "paper-lantern-3387e9",
+  "star": "lake",
+  "class": "prop",
+  "tris": 608,
+  "size": {
+   "x": 0.35,
+   "y": 0.5,
+   "z": 0.35
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": {
+   "paper": {
+    "color": "#FFD9A0",
+    "intensity": 0.9,
+    "describe": "candle burning through the cream paper panels",
+    "albedo": "#f0efec",
+    "findable": true
+   },
+   "stripe": {
+    "color": "#E8853A",
+    "intensity": 0.8,
+    "describe": "the same flame through the red-dyed stripes, hotter and redder",
+    "albedo": "#d6452f",
+    "findable": true
+   },
+   "interior": {
+    "color": "#F0C24B",
+    "intensity": 1,
+    "describe": "the plate right above the flame, seen down the open mouth",
+    "albedo": "#b9a88c",
+    "findable": true
+   }
+  }
+ },
+ "lotus": {
+  "id": "lotus-flower-cluster-bc129a",
+  "star": "lake",
+  "class": "prop",
+  "tris": 774,
+  "size": {
+   "x": 1.5,
+   "y": 1.39,
+   "z": 1.5
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "lily_pads": {
+  "id": "lily-pad-cluster-457382",
+  "star": "lake",
+  "class": "prop",
+  "tris": 670,
+  "size": {
+   "x": 2,
+   "y": 0.47,
+   "z": 2
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "cattail": {
+  "id": "cattail-reed-6abbb3",
+  "star": "lake",
+  "class": "prop",
+  "tris": 388,
+  "size": {
+   "x": 0.39,
+   "y": 1.2,
+   "z": 0.29
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "reeds": {
+  "id": "reed-bed-bbbefb",
+  "star": "lake",
+  "class": "prop",
+  "tris": 708,
+  "size": {
+   "x": 2.85,
+   "y": 0.63,
+   "z": 1.39
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "willow": {
+  "id": "weeping-willow-55e38c",
+  "star": "lake",
+  "class": "prop",
+  "tris": 1927,
+  "size": {
+   "x": 7.18,
+   "y": 8.23,
+   "z": 5.67
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {
+   "curtain-1": {
+    "axis": "x",
+    "range": [
+     0,
+     7
+    ]
+   },
+   "curtain-2": {
+    "axis": "x",
+    "range": [
+     0,
+     7
+    ]
+   },
+   "curtain-3": {
+    "axis": "x",
+    "range": [
+     0,
+     7
+    ]
+   },
+   "curtain-4": {
+    "axis": "x",
+    "range": [
+     0,
+     7
+    ]
+   },
+   "curtain-5": {
+    "axis": "x",
+    "range": [
+     0,
+     7
+    ]
+   },
+   "curtain-6": {
+    "axis": "x",
+    "range": [
+     0,
+     7
+    ]
+   },
+   "curtain-7": {
+    "axis": "x",
+    "range": [
+     0,
+     7
+    ]
+   },
+   "curtain-8": {
+    "axis": "x",
+    "range": [
+     0,
+     7
+    ]
+   }
+  },
+  "night": null
+ },
+ "stepping_stone": {
+  "id": "round-path-stone-4130f3",
+  "star": "lake",
+  "class": "prop",
+  "tris": 52,
+  "size": {
+   "x": 0.7,
+   "y": 0.06,
+   "z": 0.57
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "pavilion": {
+  "id": "open-front-teahouse-c7dd18",
+  "star": "lake",
+  "class": "building",
+  "tris": 1094,
+  "size": {
+   "x": 4,
+   "y": 3.83,
+   "z": 4
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": {
+   "coals": {
+    "color": "#F0803C",
+    "intensity": 0.85,
+    "describe": "the live coal bed in the sunken irori, seen over the timber curb",
+    "albedo": "#8c2f2a",
+    "findable": true
+   },
+   "flame": {
+    "color": "#FFD08A",
+    "intensity": 1,
+    "describe": "the open flame standing above the coals",
+    "albedo": "#d9a441",
+    "findable": true
+   }
+  }
+ },
+ "char_boatkeeper": {
+  "id": "older-woman-with-a-basket-base",
+  "star": "lake",
+  "class": "animal",
+  "tris": 4975,
+  "size": {
+   "x": 1.81,
+   "y": 1.59,
+   "z": 0.43
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "deer": {
+  "id": "forest-deer-fe648d",
+  "star": "lake",
+  "class": "animal",
+  "tris": 2230,
+  "size": {
+   "x": 0.84,
+   "y": 2.12,
+   "z": 1.44
+  },
+  "clips": [
+   "Walk",
+   "Idle",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "duck": {
+  "id": "duck-base",
+  "star": "lake",
+  "class": "animal",
+  "tris": 2958,
+  "size": {
+   "x": 0.37,
+   "y": 0.61,
+   "z": 0.56
+  },
+  "clips": [
+   "Walk",
+   "Idle",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "clock_tower": {
+  "id": "clock-tower-752081",
+  "star": "clock",
+  "class": "building",
+  "tris": 1178,
+  "size": {
+   "x": 3,
+   "y": 12.8,
+   "z": 3
+  },
+  "clips": [],
+  "rigged_parts": {
+   "minute-hand-front": {
+    "axis": "z",
+    "range": [
+     0,
+     -180
+    ]
+   },
+   "hour-hand-front": {
+    "axis": "z",
+    "range": [
+     0,
+     -15
+    ]
+   },
+   "minute-hand-right": {
+    "axis": "x",
+    "range": [
+     0,
+     -180
+    ]
+   },
+   "hour-hand-right": {
+    "axis": "x",
+    "range": [
+     0,
+     -15
+    ]
+   },
+   "minute-hand-back": {
+    "axis": "z",
+    "range": [
+     0,
+     180
+    ]
+   },
+   "hour-hand-back": {
+    "axis": "z",
+    "range": [
+     0,
+     15
+    ]
+   },
+   "minute-hand-left": {
+    "axis": "x",
+    "range": [
+     0,
+     180
+    ]
+   },
+   "hour-hand-left": {
+    "axis": "x",
+    "range": [
+     0,
+     15
+    ]
+   }
+  },
+  "night": {
+   "dial": {
+    "color": "#ffe9c2",
+    "intensity": 0.8,
+    "describe": "the four clock dials, lit from behind after dark in the kit's warm white",
+    "albedo": "#efeae3",
+    "findable": true
+   }
+  }
+ },
+ "townhouse_a": {
+  "id": "french-quarter-townhouse-fd109f",
+  "star": "clock",
+  "class": "building",
+  "tris": 4204,
+  "size": {
+   "x": 9.78,
+   "y": 10.69,
+   "z": 7.34
+  },
+  "clips": [],
+  "rigged_parts": {
+   "door-left": {
+    "axis": "y",
+    "range": [
+     0,
+     95
+    ],
+    "describe": "Left entrance leaf, hinged at the left jamb, swings into the passage."
+   },
+   "door-right": {
+    "axis": "y",
+    "range": [
+     0,
+     -95
+    ],
+    "describe": "Right entrance leaf, hinged at the right jamb, swings into the passage."
+   }
+  },
+  "night": {
+   "glass": {
+    "color": "#ffd9a0",
+    "intensity": 0.7,
+    "describe": "Lamplight behind every window, French door, shop window, transom and fanlight.",
+    "albedo": "#8fa3ab",
+    "findable": true
+   },
+   "lamp": {
+    "color": "#ffc870",
+    "intensity": 1,
+    "describe": "The two wall lanterns beside the entrance.",
+    "albedo": "#c9bf94",
+    "findable": true
+   }
+  }
+ },
+ "townhouse_b": {
+  "id": "townhouse-row-unit-b9544b",
+  "star": "clock",
+  "class": "building",
+  "tris": 822,
+  "size": {
+   "x": 4,
+   "y": 7.46,
+   "z": 8
+  },
+  "clips": [],
+  "rigged_parts": {
+   "front-door": {
+    "axis": "y",
+    "range": [
+     0,
+     -95
+    ]
+   }
+  },
+  "night": {
+   "pane": {
+    "color": "#FFC98A",
+    "intensity": 0.6,
+    "describe": "warm tungsten light from inside the house, leaking through the upper paired window, the back windows, a finished gable end's window and the small light in the front door; soft, because it is seen through glazing at the back of a 0.13 m reveal",
+    "albedo": "#2e3338",
+    "findable": true
+   }
+  }
+ },
+ "townhouse_c": {
+  "id": "shelled-townhouse-2483d1",
+  "star": "clock",
+  "class": "building",
+  "tris": 1398,
+  "size": {
+   "x": 8,
+   "y": 12.52,
+   "z": 8
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": {
+   "pane": {
+    "color": "#FFCF8A",
+    "intensity": 0.65,
+    "describe": "lamplight behind the glazing of an inhabited storey",
+    "albedo": "#1c1e20",
+    "findable": true
+   },
+   "inside": {
+    "color": "#C98A4A",
+    "intensity": 0.35,
+    "describe": "dim interior spilling out of a blown window head or a shell breach",
+    "albedo": "#5c4a46",
+    "findable": true
+   }
+  }
+ },
+ "townhouse_d": {
+  "id": "colonial-house-d6f8fd",
+  "star": "clock",
+  "class": "building",
+  "tris": 1193,
+  "size": {
+   "x": 6,
+   "y": 8.49,
+   "z": 8
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {
+   "door-left": {
+    "axis": "y",
+    "range": [
+     0,
+     80
+    ]
+   },
+   "door-right": {
+    "axis": "y",
+    "range": [
+     0,
+     -80
+    ]
+   }
+  },
+  "night": {
+   "flame": {
+    "color": "#ffc23d",
+    "intensity": 1,
+    "describe": "the flame volumes in the doorstep veladoras, the only true emitters on the part",
+    "albedo": "#ffd9a0",
+    "findable": true
+   },
+   "glass": {
+    "color": "#f59a1e",
+    "intensity": 0.6,
+    "describe": "the votive glasses on the doorstep, each lit from inside by its own wick",
+    "albedo": "#cdc2a6",
+    "findable": true
+   },
+   "pane": {
+    "color": "#ffc23d",
+    "intensity": 0.5,
+    "describe": "the window glass, lit warm from the candles in the rooms behind it",
+    "albedo": "#1e2a4d",
+    "findable": true
+   }
+  }
+ },
+ "shopfront": {
+  "id": "village-shopfront-d3088e",
+  "star": "clock",
+  "class": "building",
+  "tris": 2208,
+  "size": {
+   "x": 4,
+   "y": 3,
+   "z": 4.39
+  },
+  "clips": [],
+  "rigged_parts": {
+   "door": {
+    "axis": "y",
+    "range": [
+     0,
+     80
+    ],
+    "describe": "shop door, hinged on its left edge, swings into the shop"
+   }
+  },
+  "night": {
+   "pane": {
+    "color": "#ffc46b",
+    "intensity": 0.8,
+    "describe": "every pane of the shop (display window, door glass, transom, side window), the wall lantern beside the door and the sign letters, glowing warm lantern amber when the shop is open",
+    "albedo": "#34322d",
+    "findable": true
+   }
+  }
+ },
+ "fountain": {
+  "id": "plaza-fountain-5a5f6e",
+  "star": "clock",
+  "class": "prop",
+  "tris": 760,
+  "size": {
+   "x": 2.5,
+   "y": 1.58,
+   "z": 2.5
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {},
+  "night": {
+   "flame": {
+    "color": "#ffc23d",
+    "intensity": 1,
+    "describe": "the flame volumes on the eight veladoras, the only emitters on the part",
+    "albedo": "#ffc23d",
+    "findable": true
+   },
+   "glass": {
+    "color": "#f59a1e",
+    "intensity": 0.6,
+    "describe": "the votive glasses on the coping corners, each lit from inside by its flame",
+    "albedo": "#f8f5ed",
+    "findable": true
+   }
+  }
+ },
+ "gas_lamp": {
+  "id": "street-oil-lamp-d246ea",
+  "star": "clock",
+  "class": "prop",
+  "tris": 460,
+  "size": {
+   "x": 1,
+   "y": 3.2,
+   "z": 1
+  },
+  "clips": [],
+  "rigged_parts": {
+   "door": {
+    "axis": "y",
+    "range": [
+     0,
+     -112
+    ]
+   }
+  },
+  "night": {
+   "glaze": {
+    "color": "#ffc061",
+    "intensity": 0.9,
+    "describe": "the oil flame on its wick, the four smoked panes it burns behind, and the vent band under the peaked cap, all glowing one warm oil amber",
+    "albedo": "#f2c266",
+    "findable": true
+   }
+  }
+ },
+ "bench": {
+  "id": "cast-iron-plaza-bench-b4096d",
+  "star": "clock",
+  "class": "prop",
+  "tris": 773,
+  "size": {
+   "x": 1.8,
+   "y": 0.96,
+   "z": 0.8
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {},
+  "night": {
+   "flame": {
+    "color": "#ffd9a0",
+    "intensity": 1,
+    "describe": "the teardrop flame in the veladora on the seat, the kit's one warm candle amber",
+    "albedo": "#ffc23d",
+    "findable": true
+   }
+  }
+ },
+ "cafe_table": {
+  "id": "cafe-table-set-1868d1",
+  "star": "clock",
+  "class": "prop",
+  "tris": 540,
+  "size": {
+   "x": 1.65,
+   "y": 0.85,
+   "z": 1.19
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "parasol": {
+  "id": "cafe-parasol-61a313",
+  "star": "clock",
+  "class": "prop",
+  "tris": 660,
+  "size": {
+   "x": 2.72,
+   "y": 2.69,
+   "z": 2.72
+  },
+  "clips": [
+   "tick"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "barrel": {
+  "id": "barrel-8d63c4",
+  "star": "clock",
+  "class": "prop",
+  "tris": 552,
+  "size": {
+   "x": 0.67,
+   "y": 0.9,
+   "z": 0.67
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "crate": {
+  "id": "timber-crate-ba0739",
+  "star": "clock",
+  "class": "prop",
+  "tris": 588,
+  "size": {
+   "x": 0.79,
+   "y": 0.66,
+   "z": 0.79
+  },
+  "clips": [],
+  "rigged_parts": {
+   "lid": {
+    "axis": "y",
+    "range": [
+     0,
+     0.3
+    ],
+    "type": "slide"
+   }
+  },
+  "night": null
+ },
+ "hand_cart": {
+  "id": "wooden-hand-cart-3ae5b5",
+  "star": "clock",
+  "class": "vehicle",
+  "tris": 1416,
+  "size": {
+   "x": 1.46,
+   "y": 0.96,
+   "z": 2.41
+  },
+  "clips": [],
+  "rigged_parts": {
+   "wheel-right": {
+    "axis": "x",
+    "range": [
+     0,
+     100
+    ]
+   },
+   "wheel-left": {
+    "axis": "x",
+    "range": [
+     0,
+     100
+    ]
+   }
+  },
+  "night": null
+ },
+ "flower_planter": {
+  "id": "flower-planter-550bfb",
+  "star": "clock",
+  "class": "prop",
+  "tris": 564,
+  "size": {
+   "x": 1,
+   "y": 0.48,
+   "z": 0.4
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "stone_bridge": {
+  "id": "arched-stone-bridge-9474cf",
+  "star": "clock",
+  "class": "prop",
+  "tris": 860,
+  "size": {
+   "x": 12,
+   "y": 4.98,
+   "z": 4
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "char_baker": {
+  "id": "townswoman-5aa87f",
+  "star": "clock",
+  "class": "character",
+  "tris": 4013,
+  "size": {
+   "x": 1.63,
+   "y": 1.74,
+   "z": 0.46
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "char_flower_girl": {
+  "id": "pupil-seated-597f54",
+  "star": "clock",
+  "class": "character",
+  "tris": 3909,
+  "size": {
+   "x": 1.03,
+   "y": 1.23,
+   "z": 0.4
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "char_clockmaker": {
+  "id": "professor-14dc4d",
+  "star": "clock",
+  "class": "character",
+  "tris": 4385,
+  "size": {
+   "x": 1.55,
+   "y": 1.68,
+   "z": 0.36
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "char_gentleman": {
+  "id": "organillero-67b687",
+  "star": "clock",
+  "class": "character",
+  "tris": 3605,
+  "size": {
+   "x": 1.6,
+   "y": 1.69,
+   "z": 0.34
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "cat": {
+  "id": "cat-base",
+  "star": "clock",
+  "class": "animal",
+  "tris": 1966,
+  "size": {
+   "x": 0.14,
+   "y": 0.36,
+   "z": 0.51
+  },
+  "clips": [
+   "Walk",
+   "Idle",
+   "Run",
+   "Lounge",
+   "Lie down"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "chimney_stack": {
+  "id": "cowled-chimney-stack-de5055",
+  "star": "smoke",
+  "class": "prop",
+  "tris": 774,
+  "size": {
+   "x": 1.6,
+   "y": 3.98,
+   "z": 1.6
+  },
+  "clips": [],
+  "rigged_parts": {
+   "cowl": {
+    "axis": "y",
+    "range": [
+     0,
+     34
+    ]
+   }
+  },
+  "night": null
+ },
+ "steam_stack": {
+  "id": "steam-stack-59baaf",
+  "star": "smoke",
+  "class": "prop",
+  "tris": 256,
+  "size": {
+   "x": 0.74,
+   "y": 3,
+   "z": 0.74
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "boiler_hall": {
+  "id": "riveted-boiler-hall-da0c09",
+  "star": "smoke",
+  "class": "building",
+  "tris": 1940,
+  "size": {
+   "x": 4,
+   "y": 5.01,
+   "z": 8
+  },
+  "clips": [],
+  "rigged_parts": {
+   "door-l": {
+    "axis": "y",
+    "range": [
+     0,
+     -100
+    ]
+   },
+   "door-r": {
+    "axis": "y",
+    "range": [
+     0,
+     100
+    ]
+   },
+   "valve-wheel": {
+    "axis": "z",
+    "range": [
+     0,
+     150
+    ]
+   }
+  },
+  "night": {
+   "glass": {
+    "color": "#ffc27a",
+    "intensity": 0.65,
+    "describe": "workshop lamplight leaking through the arched lancets",
+    "albedo": "#24467f",
+    "findable": true
+   },
+   "lamp": {
+    "color": "#ffb45a",
+    "intensity": 1,
+    "describe": "the little brass lamp burning in its niche over the cargo door",
+    "albedo": "#57c7d8",
+    "findable": true
+   }
+  }
+ },
+ "plate_cottage": {
+  "id": "plate-cottage-9b52be",
+  "star": "smoke",
+  "class": "building",
+  "tris": 1115,
+  "size": {
+   "x": 4,
+   "y": 4.93,
+   "z": 4
+  },
+  "clips": [],
+  "rigged_parts": {
+   "door": {
+    "axis": "y",
+    "range": [
+     0,
+     95
+    ]
+   }
+  },
+  "night": {
+   "lamp": {
+    "color": "#FFC46A",
+    "intensity": 0.75,
+    "describe": "oil light inside the cottage leaking through the porthole glass after dark",
+    "albedo": "#13284d",
+    "findable": true
+   }
+  }
+ },
+ "dome_dwelling": {
+  "id": "copper-dome-dwelling-dc8848",
+  "star": "smoke",
+  "class": "building",
+  "tris": 1860,
+  "size": {
+   "x": 4.02,
+   "y": 9.19,
+   "z": 4.03
+  },
+  "clips": [],
+  "rigged_parts": {
+   "valve-wheel": {
+    "axis": "x",
+    "range": [
+     0,
+     180
+    ]
+   }
+  },
+  "night": {
+   "glass": {
+    "color": "#ffc27a",
+    "intensity": 0.65,
+    "describe": "oil lamplight leaking through the porthole panes, the lantern cupola and the glazed door light",
+    "albedo": "#24467f",
+    "findable": true
+   },
+   "lamp": {
+    "color": "#ffb45a",
+    "intensity": 1,
+    "describe": "the little brass lamp burning over the entrance",
+    "albedo": "#dde1e2",
+    "findable": true
+   }
+  }
+ },
+ "gantry_loft": {
+  "id": "gantry-loft-8da389",
+  "star": "smoke",
+  "class": "building",
+  "tris": 1706,
+  "size": {
+   "x": 4,
+   "y": 6,
+   "z": 4
+  },
+  "clips": [],
+  "rigged_parts": {
+   "vent-r": {
+    "axis": "x",
+    "range": [
+     0,
+     -52
+    ]
+   },
+   "vent-l": {
+    "axis": "x",
+    "range": [
+     0,
+     -52
+    ]
+   },
+   "door": {
+    "axis": "y",
+    "range": [
+     0,
+     100
+    ]
+   }
+  },
+  "night": {
+   "glass": {
+    "color": "#ffcf8a",
+    "intensity": 0.8,
+    "describe": "oil light spilling through the bay window glazing",
+    "albedo": "#24467f",
+    "findable": true
+   },
+   "glassAlt": {
+    "color": "#ffc074",
+    "intensity": 0.75,
+    "describe": "the same light through the darker salvaged panes",
+    "albedo": "#13284d",
+    "findable": true
+   },
+   "lamp": {
+    "color": "#ffb45a",
+    "intensity": 0.95,
+    "describe": "brass lamps flanking the loft door",
+    "albedo": "#3a2c21",
+    "findable": true
+   }
+  }
+ },
+ "water_tower": {
+  "id": "brass-water-tower-b0c6d9",
+  "star": "smoke",
+  "class": "building",
+  "tris": 1568,
+  "size": {
+   "x": 4,
+   "y": 11.32,
+   "z": 4
+  },
+  "clips": [],
+  "rigged_parts": {
+   "valve-wheel-front": {
+    "axis": "z",
+    "range": [
+     0,
+     180
+    ]
+   },
+   "valve-wheel-right": {
+    "axis": "x",
+    "range": [
+     0,
+     180
+    ]
+   }
+  },
+  "night": null
+ },
+ "silo": {
+  "id": "rolled-plate-silo-42304a",
+  "star": "smoke",
+  "class": "building",
+  "tris": 1479,
+  "size": {
+   "x": 4,
+   "y": 9,
+   "z": 4
+  },
+  "clips": [],
+  "rigged_parts": {
+   "hatch": {
+    "axis": "y",
+    "range": [
+     0,
+     -95
+    ]
+   }
+  },
+  "night": null
+ },
+ "pipe_run": {
+  "id": "pipe-run-280a0d",
+  "star": "smoke",
+  "class": "prop",
+  "tris": 734,
+  "size": {
+   "x": 4,
+   "y": 0.98,
+   "z": 0.75
+  },
+  "clips": [],
+  "rigged_parts": {
+   "valve-wheel": {
+    "axis": "z",
+    "range": [
+     0,
+     -140
+    ]
+   },
+   "bonnet-wheel": {
+    "axis": "y",
+    "range": [
+     0,
+     150
+    ]
+   }
+  },
+  "night": {
+   "lens": {
+    "color": "#ffcf7a",
+    "intensity": 0.75,
+    "describe": "pressure gauge dial lit from behind after dark",
+    "albedo": "#13284d",
+    "findable": true
+   }
+  }
+ },
+ "spiral_stair": {
+  "id": "external-spiral-stair-e98a0a",
+  "star": "smoke",
+  "class": "prop",
+  "tris": 725,
+  "size": {
+   "x": 1.21,
+   "y": 3.26,
+   "z": 1.21
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "ladder": {
+  "id": "rustic-wooden-ladder-a40b5f",
+  "star": "smoke",
+  "class": "prop",
+  "tris": 508,
+  "size": {
+   "x": 0.6,
+   "y": 3,
+   "z": 0.08
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "salvage_crate": {
+  "id": "salvage-crate-3a7e1d",
+  "star": "smoke",
+  "class": "prop",
+  "tris": 694,
+  "size": {
+   "x": 0.8,
+   "y": 0.8,
+   "z": 0.8
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "oil_drum": {
+  "id": "oil-drum-386c30",
+  "star": "smoke",
+  "class": "prop",
+  "tris": 532,
+  "size": {
+   "x": 0.62,
+   "y": 0.9,
+   "z": 0.6
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "tire": {
+  "id": "tire-ccf0eb",
+  "star": "smoke",
+  "class": "prop",
+  "tris": 520,
+  "size": {
+   "x": 0.7,
+   "y": 0.68,
+   "z": 0.28
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "tyre_stack": {
+  "id": "tyre-stack-ad4692",
+  "star": "smoke",
+  "class": "prop",
+  "tris": 2368,
+  "size": {
+   "x": 0.75,
+   "y": 0.8,
+   "z": 0.74
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": null
+ },
+ "mine_cart": {
+  "id": "mine-cart-94bd76",
+  "star": "smoke",
+  "class": "prop",
+  "tris": 816,
+  "size": {
+   "x": 0.8,
+   "y": 0.9,
+   "z": 1.23
+  },
+  "clips": [],
+  "rigged_parts": {
+   "tub": {
+    "axis": "z",
+    "range": [
+     0,
+     -40
+    ]
+   },
+   "wheel-fl": {
+    "axis": "x",
+    "range": [
+     0,
+     180
+    ]
+   },
+   "wheel-fr": {
+    "axis": "x",
+    "range": [
+     0,
+     180
+    ]
+   },
+   "wheel-rl": {
+    "axis": "x",
+    "range": [
+     0,
+     180
+    ]
+   },
+   "wheel-rr": {
+    "axis": "x",
+    "range": [
+     0,
+     180
+    ]
+   }
+  },
+  "night": null
+ },
+ "brass_lamp": {
+  "id": "brass-post-lamp-984201",
+  "star": "smoke",
+  "class": "prop",
+  "tris": 726,
+  "size": {
+   "x": 0.61,
+   "y": 2.6,
+   "z": 0.8
+  },
+  "clips": [],
+  "rigged_parts": {},
+  "night": {
+   "lamp": {
+    "color": "#ffd9a0",
+    "intensity": 0.95,
+    "describe": "warm amber gas mantle burning inside the glass globe",
+    "albedo": "#e88c3c",
+    "findable": true
+   }
+  }
+ },
+ "airship": {
+  "id": "lighter-than-air-tender-0c7361",
+  "star": "smoke",
+  "class": "vehicle",
+  "tris": 2330,
+  "size": {
+   "x": 1.66,
+   "y": 3.54,
+   "z": 3.82
+  },
+  "clips": [],
+  "rigged_parts": {
+   "prop-swivel": {
+    "axis": "y",
+    "range": [
+     0,
+     46
+    ]
+   },
+   "propeller": {
+    "axis": "z",
+    "range": [
+     0,
+     145
+    ]
+   },
+   "hose-r": {
+    "axis": "x",
+    "range": [
+     0,
+     42
+    ]
+   },
+   "hose-l": {
+    "axis": "x",
+    "range": [
+     0,
+     -42
+    ]
+   }
+  },
+  "night": {
+   "lamp": {
+    "color": "#ffb45a",
+    "intensity": 1,
+    "describe": "the oil lantern swinging under the gondola bow, behind salvaged glass — the tender's one hard light and how you spot it drifting over the glasshouses after dark",
+    "albedo": "#e88c3c",
+    "findable": true
+   },
+   "dial": {
+    "color": "#7fe0c8",
+    "intensity": 0.5,
+    "describe": "the lit face of the gas-pressure gauge on the bow, a soft instrument glow the pilot reads by",
+    "albedo": "#5a6468",
+    "findable": true
+   }
+  }
+ },
+ "char_lampkeeper": {
+  "id": "crossing-keeper-e13207",
+  "star": "smoke",
+  "class": "character",
+  "tris": 4477,
+  "size": {
+   "x": 1.61,
+   "y": 1.72,
+   "z": 0.42
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "char_kid_a": {
+  "id": "kid-with-a-flashlight-1a9e4c",
+  "star": "smoke",
+  "class": "character",
+  "tris": 3649,
+  "size": {
+   "x": 1.11,
+   "y": 1.18,
+   "z": 0.38
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": {
+   "lens": {
+    "color": "#ffc870",
+    "intensity": 1,
+    "describe": "the flashlight's lens, the kit's warm lantern amber",
+    "albedo": "#f5d493",
+    "findable": true
+   },
+   "bulb": {
+    "color": "#ffe0a0",
+    "intensity": 1,
+    "describe": "the bulb in the middle of the lens, the hot centre of the same amber",
+    "albedo": "#fff1cf",
+    "findable": true
+   }
+  }
+ },
+ "char_kid_b": {
+  "id": "neighborhood-child-8cc5ac",
+  "star": "smoke",
+  "class": "character",
+  "tris": 2509,
+  "size": {
+   "x": 1.04,
+   "y": 1.17,
+   "z": 0.26
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "char_kid_c": {
+  "id": "waving-child-dfada0",
+  "star": "smoke",
+  "class": "character",
+  "tris": 4821,
+  "size": {
+   "x": 1.06,
+   "y": 1.27,
+   "z": 0.32
+  },
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ },
+ "dog": {
+  "id": "dog-base",
+  "star": "smoke",
+  "class": "animal",
+  "tris": 2204,
+  "size": {
+   "x": 0.33,
+   "y": 0.79,
+   "z": 1.2
+  },
+  "clips": [
+   "Walk",
+   "Idle",
+   "Run"
+  ],
+  "rigged_parts": {},
+  "night": null
+ }
+}
