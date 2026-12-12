@@ -18,7 +18,7 @@ import { MenuPanel, WristHud, CreditBar, Vignette, Pointers, makeHand } from './
 import { AreaStore, PRESETS } from './areas.js';
 import { UI } from './ui.js';
 import { OSM_CREDIT } from './sources.js';
-import { Google3D, googleKey } from './google3d.js';
+import { Google3D, googleKey, glog } from './google3d.js';
 
 const QUALITY = {
   low: { name: '軽い', splitK: 1.1, bDist: 2200, scale: 0.85 },
@@ -203,7 +203,11 @@ class App {
   }
   // called when flying starts: the first time, this opens the Google session
   startGoogle() {
-    if (!this.googleWanted() || this.g3d.tiles) return;
+    if (this.g3d.tiles) return;
+    if (!this.googleWanted()) {
+      glog('not starting:', !this.settings.g3d ? 'switched off in the menu' : !this.online ? 'offline' : !googleKey.get() ? 'no key saved in this browser' : `state ${this.g3d.state} (${this.g3d.error})`);
+      return;
+    }
     if (this.area) this.g3d.setPlace(this.area.lat, this.area.lon);
     this.g3d.start(googleKey.get());
   }
@@ -225,6 +229,7 @@ class App {
     if (this.g3d.tiles) this.g3d.tiles.group.visible = on;
     if (!w || (w.google === on && !force)) return;
     w.google = on;
+    glog(on ? 'map: Google 3D on screen' : 'map: open-data map on screen', `(${this.mapLabel()})`);
     w.terrain.group.visible = !on;
     w.terrain.imagery = !on; // elevation only: still needed for the ground and the start height
     if (w.buildings) w.buildings.group.visible = !on;
