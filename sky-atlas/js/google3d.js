@@ -22,7 +22,9 @@ const COUNT_STORE = 'sky-atlas:google-roots';
 const D2R = Math.PI / 180;
 const DOWN = new THREE.Vector3(0, -1, 0);
 // how fine the tiles are drawn (screen-space error in pixels: bigger = coarser, lighter)
-const ERROR_TARGET = { low: 24, normal: 16, high: 10 };
+const ERROR_TARGET = { low: 20, normal: 12, high: 8 };
+// memory for tiles, MB [keep, at most]: finer detail needs more tiles at once (a full cache stops refining)
+const CACHE_MB = { low: [150, 250], normal: [200, 350], high: [300, 450] };
 // no tile at all after this long, with only failures: give up and use the open-data map
 const GIVE_UP_S = 25;
 const SIZE = new THREE.Vector2();
@@ -123,9 +125,8 @@ export class Google3D {
     const draco = new DRACOLoader().setDecoderPath(new URL('./vendor/draco/', import.meta.url).href);
     tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }));
     tiles.errorTarget = ERROR_TARGET[this.quality] || ERROR_TARGET.normal;
-    // a headset has little memory: keep 150–250 MB of tiles
-    tiles.lruCache.minBytesSize = 150 * 2 ** 20;
-    tiles.lruCache.maxBytesSize = 250 * 2 ** 20;
+    this.tiles = tiles;
+    this.applyQuality();
     tiles.downloadQueue.maxJobsPerOrigin = 10;
     tiles.addEventListener('load-model', (e) => {
       this.loaded++;
@@ -223,7 +224,15 @@ export class Google3D {
 
   setQuality(q) {
     this.quality = q;
-    if (this.tiles) this.tiles.errorTarget = ERROR_TARGET[q] || ERROR_TARGET.normal;
+    this.applyQuality();
+  }
+  applyQuality() {
+    if (!this.tiles) return;
+    const q = ERROR_TARGET[this.quality] ? this.quality : 'normal';
+    this.tiles.errorTarget = ERROR_TARGET[q];
+    // a headset has little memory: the cache grows with the detail, within limits
+    this.tiles.lruCache.minBytesSize = CACHE_MB[q][0] * 2 ** 20;
+    this.tiles.lruCache.maxBytesSize = CACHE_MB[q][1] * 2 ** 20;
   }
 
   // the height of the tiles' surface under a point (null where nothing is loaded yet)
@@ -255,7 +264,7 @@ export class Google3D {
     if (now - (this.tLog || 0) > (this.showing ? 30000 : 5000)) {
       this.tLog = now;
       const st = this.tiles.stats, p = cam.getWorldPosition(new THREE.Vector3());
-      glog(`status ${this.state}: models ${this.loaded}, failed ${this.failed}, queued ${st.queued}, downloading ${st.downloading}, parsing ${st.parsing}, inFrustum ${st.inFrustum}, visible ${st.visible}`
+      glog(`status ${this.state}: models ${this.loaded}, failed ${this.failed}, queued ${st.queued}, downloading ${st.downloading}, parsing ${st.parsing}, inFrustum ${st.inFrustum}, visible ${st.visible}, refused ${st.refused || 0}, cache ${Math.round((this.tiles.lruCache.cachedBytes || 0) / 2 ** 20)} MB`
         + ` | camera x ${p.x.toFixed(0)} y ${p.y.toFixed(0)} z ${p.z.toFixed(0)}, resolution ${SIZE.x}×${SIZE.y}, errorTarget ${this.tiles.errorTarget}, shift ${this.shift.toFixed(1)} m, drawn ${this.tiles.group.visible}`);
     }
     if (this.state === 'loading' && !this.loaded && this.failed && (performance.now() - this.t0) / 1000 > GIVE_UP_S) {
