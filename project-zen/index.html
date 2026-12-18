@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Project ZEN — 暁の間</title>
+<meta name="description" content="止まれば世界が息をひそめ、動けば世界が動く。夜明け前の道場で、翡翠色の硝子の稽古人形と打つ・受ける・いなす・返すを交わす、時間を肌で聴く VR 組手（Meta Quest・WebXR、PC でも遊べます）。">
+<meta name="theme-color" content="#0e1420">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<script type="importmap">
+{ "imports": { "three": "./js/vendor/three.module.min.js" } }
+</script>
+<style>
+  :root {
+    --ai: #0e1420; --sheet: rgba(10, 14, 24, 0.88); --washi: #f3e6c8; --muted: #a9a08c; --line: rgba(243, 230, 200, 0.16);
+    --gold: #e8b84a; --shu: #d8442a; --geppaku: #9fb4c8;
+    --mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+    --sans: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--ai); color: var(--washi); font-family: var(--sans); }
+  body { overflow: hidden; }
+  #stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--ai); z-index: 50; font-family: var(--mincho); font-size: 28px; letter-spacing: .3em; }
+  #start { position: fixed; top: 0; bottom: 0; left: 0; width: min(520px, 100%); overflow-y: auto; z-index: 10; background: var(--sheet);
+    border-right: 1px solid var(--line); padding: max(28px, env(safe-area-inset-top)) 22px 32px; backdrop-filter: blur(4px); }
+  .brand { display: flex; align-items: flex-end; gap: 14px; }
+  .brand .zen { font-family: var(--mincho); font-weight: 900; font-size: 84px; line-height: .9; color: var(--washi); text-shadow: 0 0 24px rgba(232,184,74,.25); }
+  .brand h1 { margin: 0 0 6px; font-family: var(--mincho); font-weight: 700; font-size: 30px; letter-spacing: .06em; }
+  .brand h1 small { display: block; font-size: 15px; color: var(--gold); letter-spacing: .3em; margin-top: 4px; }
+  .lead { font-family: var(--mincho); font-size: 16px; line-height: 2; margin: 18px 0 0; }
+  .lead em { font-style: normal; color: var(--gold); }
+  .play { display: grid; gap: 8px; margin-top: 20px; }
+  .play .vr { font-size: 19px; padding: 15px; background: var(--washi); color: var(--ai); border: 0; border-radius: 4px; font-weight: 800; letter-spacing: .1em; }
+  .play .vr:disabled { background: rgba(243,230,200,.08); color: var(--muted); cursor: default; }
+  .play .sec { padding: 12px; border-radius: 4px; border: 1px solid var(--line); background: rgba(243,230,200,.05); font-weight: 700; letter-spacing: .1em; }
+  .play .sec:hover { background: rgba(243,230,200,.12); }
+  #vr-note { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
+  h2 { font-family: var(--mincho); font-size: 15px; letter-spacing: .3em; color: var(--muted); margin: 26px 0 8px; font-weight: 700; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  dl { display: grid; grid-template-columns: 7.5em 1fr; gap: 6px 10px; margin: 0; font-size: 14px; line-height: 1.6; }
+  dt { color: var(--gold); font-family: var(--mincho); font-weight: 700; }
+  dd { margin: 0; }
+  .keys { font-size: 13px; line-height: 1.9; color: #d8cfba; }
+  kbd { font-family: inherit; font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; background: rgba(243,230,200,.06); }
+  .stages { list-style: none; padding: 0; margin: 0; font-size: 14px; line-height: 1.8; }
+  .stages b { font-family: var(--mincho); color: var(--washi); margin-right: .5em; }
+  .stages span { color: var(--muted); }
+  .shu { color: var(--shu); } .kin { color: var(--gold); }
+  #help { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 6px 12px; font-size: 12.5px; color: #1c2a4c; background: linear-gradient(transparent, rgba(255,255,255,.85)); text-align: center; pointer-events: none; }
+  #reticle { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(28,42,76,.75); z-index: 4; pointer-events: none; }
+  #help kbd { border-color: rgba(28,42,76,.35); background: rgba(28,42,76,.06); }
+  #hud { position: fixed; left: 14px; top: 12px; z-index: 6; color: #1c2a4c; font-family: var(--mincho); font-size: 15px; background: rgba(255,255,255,.72); border: 1px solid rgba(28,42,76,.18); border-radius: 4px; padding: 8px 12px; pointer-events: none; min-width: 190px; }
+  #hud .row { display: flex; align-items: center; gap: 8px; line-height: 1.7; }
+  #hud .lab { width: 2.4em; font-weight: 700; font-size: 13px; color: #55668e; }
+  #hud-ki { letter-spacing: .18em; color: #1c2a4c; }
+  #hud .bar { flex: 1; height: 6px; background: rgba(28,42,76,.15); border-radius: 3px; overflow: hidden; }
+  #hud .bar i { display: block; height: 100%; width: 100%; background: #1c2a4c; transition: width .15s; }
+  #hud .bar i.low { background: var(--shu); }
+  #hud small { font-family: var(--sans); font-size: 11px; color: #55668e; margin-left: auto; }
+  #hud-tip { position: fixed; left: 50%; top: 76%; transform: translateX(-50%); z-index: 6; font-family: var(--mincho); font-size: 17px; color: #1c2a4c; background: rgba(255,255,255,.7); padding: 3px 14px; border-radius: 3px; pointer-events: none; white-space: nowrap; }
+  #hud-tip:empty { display: none; }
+  #hud-tip.now { color: #fff; background: var(--shu); font-weight: 700; }
+  footer { margin-top: 28px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+  footer a { color: var(--gold); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="loading">暁の間</div>
+<div id="help" class="hidden"><div id="reticle"></div>
+  マウス 視線 ・ <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上体 ・ <kbd>C</kbd> しゃがむ ・ 左クリック 突き ・ <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 拳／掌底／手刀 ・ 右ボタン（<kbd>Q</kbd>） 受け／打ちの直前に押すと いなし ・ <kbd>E</kbd> つかむ／投げる ・ <kbd>F</kbd> 受け止め ・ <kbd>Space</kbd> 息を吐く ・ <kbd>Esc</kbd> 一時停止
+</div>
+<div id="hud" class="hidden">
+  <div class="row"><span class="lab">気</span><span id="hud-ki">●●●●●</span></div>
+  <div class="row"><span class="lab">体勢</span><span class="bar"><i id="hud-posture"></i></span></div>
+  <div class="row"><span class="lab">手</span><span id="hud-shape">拳</span><small>1 拳・2 掌底・3 手刀</small></div>
+</div>
+<div id="hud-tip"></div>
+<main id="start">
+  <div class="brand"><div class="zen" aria-hidden="true">禅</div><h1>Project ZEN<small>暁の間</small></h1></div>
+  <p class="lead">止まれば世界が息をひそめ、動けば世界が動く。<br>夜明け前の道場で、翡翠色の硝子の稽古人形「器」と<br><em>打つ・受ける・いなす・返す</em> を交わす、体で読む組手。</p>
+  <div class="play">
+    <button id="btn-vr" class="vr" disabled>VR で はじめる</button>
+    <p id="vr-note">VR の対応を確かめています…</p>
+    <button id="btn-pc" class="sec">PC で はじめる（マウス＋キーボード）</button>
+  </div>
+
+  <h2>時を肌で聴く</h2>
+  <dl>
+    <dt>止まる</dt><dd>世界がほぼ止まる。宙の塵が止まり、音がこもって低くなり、手の脈（振動）がゆっくりに。</dd>
+    <dt>動く</dt><dd>動いたぶんだけ時が進む。止めた直後は「すうっ」と余韻が残る。</dd>
+    <dt>止水</dt><dd>きちんと止まると、呼吸や手の震えでは時が動かなくなる。</dd>
+  </dl>
+
+  <h2>組手</h2>
+  <dl>
+    <dt class="shu">朱の線</dt><dd>相手の打ちの予兆。線の先があなたの狙われている所。</dd>
+    <dt>避ける</dt><dd>頭や体をずらす。頭の近くを抜けさせれば「見切り」。</dd>
+    <dt>受ける</dt><dd>手を線の上に置いて止める。安全だが体勢が削られる。</dd>
+    <dt class="kin">いなす</dt><dd>打ちの直前に、開いた手で相手の前腕を横へ払う。相手の体勢を大きく崩す。</dd>
+    <dt>返す</dt><dd>打ち終わりの隙（残心）に打ち込む。拳は体を、掌底は体勢を、手刀は首・手首を。</dd>
+    <dt>崩し・投げ</dt><dd>足元の円相が途切れたら「崩れ」。手首か襟をつかんで引けば投げ。</dd>
+  </dl>
+
+  <h2>物</h2>
+  <p class="keys">木刀（両手で握ると強い）・湯呑み（頭に当てると目くらまし）・鉄瓶（重いが一撃が大きい）・座布団（盾）・礫（受け止めて投げ返す）。</p>
+
+  <h2>稽古</h2>
+  <ul class="stages">
+    <li><b>一 礼</b><span>手引き。止まる・避ける・受ける・いなす・返す</span></li>
+    <li><b>二 組手</b><span>師範代。構えを読んでくる</span></li>
+    <li><b>三 乱取り</b><span>門弟三人と、奥から礫を投げる投げ手</span></li>
+    <li><b>四 得物</b><span>木刀の師範代。フェイント</span></li>
+    <li><b>五 師範</b><span>総仕上げ。いなし・見切り・視線外し</span></li>
+  </ul>
+  <p class="keys">評価は <b>守</b>（突破）・<b>破</b>（被弾 1 以下）・<b class="kin">離</b>（被弾 0、流れた時が短い）。</p>
+
+  <h2>VR の操作</h2>
+  <p class="keys">メニューは掛け軸の横の木札を <b>叩いて</b> 選ぶ。グリップで握る（拳）、トリガーでつまむ。何も押さない手は開手。両トリガーで「息を吐く」（時を少し進める）。B / Y で一時停止。手だけのときは左の掌を顔に 1 秒向けると一時停止。</p>
+
+  <footer>three.js + WebXR。画像・音声ファイルは使わず、形も音もその場で作っています。設計書: <a href="docs/DESIGN.md">docs/DESIGN.md</a></footer>
+</main>
+<script>window.PROJECT_ZEN_BUILD = '9eadfc74da35';</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
