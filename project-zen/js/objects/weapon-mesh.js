@@ -9,7 +9,7 @@ const M = {}, mat = (k) => (M[k] ||= ({
   shu: () => new THREE.MeshBasicMaterial({ color: COLORS.shu, toneMapped: false }), gold: () => new THREE.MeshBasicMaterial({ color: COLORS.gold, toneMapped: false }), ice: () => lit(0x8fc8f2, { roughness: 0.08, env: 1.5, facet: true, transparent: true, opacity: 0.8 }),
 })[k]());
 const B = (g, m, w, h, d, x, y, z, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(m)); o.position.set(x, y, z); o.rotation.x = rx; g.add(o); return o; };
-const pips = (g, n, at) => { g.userData.pips = Array.from({ length: n }, (_, i) => { const p = new THREE.Mesh(new THREE.OctahedronGeometry(0.0062, 0), mat('gold')); p.position.set(...at(i)); g.add(p); return p; }); };
+const pipGeo = new THREE.OctahedronGeometry(0.0062, 0), pips = (g, n, at) => { const im = g.userData.pips = new THREE.InstancedMesh(pipGeo, mat('gold'), n), m = new THREE.Matrix4(); for (let i = 0; i < n; i++) im.setMatrixAt(i, m.makeTranslation(...at(i))); im.frustumCulled = false; g.add(im); };
 export const WEAPONS = {
   // a piece of the one you just shattered
   shard: (g) => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0).scale(0.032, 0.014, 0.15), mat('jade')); o.position.z = -0.03; g.add(o); },

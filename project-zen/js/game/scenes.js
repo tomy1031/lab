@@ -40,7 +40,7 @@ export const CHAPTERS = [
   ] },
   { world: 'snow', koan: ['好き雪片々', '別処に落ちず'], src: '碧巌録 第四十二則', name: '雪', scenes: [
     { say: '静かに', foes: [f('smg', -24, 6.4, { first: 1 }), f('star', 24, 6.8, { first: 1.6 }), f('guard', 0, 3.6), f('blade', -50, 4, { after: 1 }), f('dash', 50, 5, { after: 2, ...run }), f('shotgun', 0, 6.6, { after: 3, ...drop }), f('leap', -15, 5, { after: 4 })], items: [R('fan'), L('hush')] },
-    { say: '全部、使え', foes: [f('dash', -10, 6, run), f('dash', 12, 6, { at: 1, ...run }), f('smg', -30, 6.6, { first: 1 }), f('smg', 30, 6.6, { first: 2 }), f('blade', 0, 3, { after: 2, ...drop }), f('fan', 0, 8, { after: 3 }), f('guard', -20, 4, { after: 4 }), f('guard', 20, 4, { after: 4 }), f('shotgun', 0, 6, { after: 6, ...drop })], items: [R('shotgun'), L('bomb'), R('katana', 1)] },
+    { say: '全部、使え', foes: [f('dash', -10, 6, run), f('smg', -30, 6.6, { first: 1.6 }), f('dash', 12, 6, { after: 1, ...run }), f('blade', 0, 3, { after: 2, ...drop }), f('smg', 30, 6.6, { after: 3, first: 1.2 }), f('fan', 0, 8, { after: 4 }), f('guard', -20, 4, { after: 5 }), f('guard', 20, 4, { after: 6 }), f('shotgun', 0, 6, { after: 7, ...drop })], items: [R('shotgun'), L('bomb'), R('katana', 1)] },
     { say: '同じ掌を持つ者', tip: 'master', foes: [f('master', 0, 4.6, { first: 0.8, rest: [0.9, 1.4] }), f('blade', -50, 4, { at: 7 }), f('gun', 50, 6, { at: 14 })], items: [R('pistol'), L('pebble'), R('pebble', 1), L('katana', 1)] },
   ] },
 ];

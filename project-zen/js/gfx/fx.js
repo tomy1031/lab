@@ -2,7 +2,6 @@
 // brush-stroke hand trails, and the vignette shell that cools / inks the edge of view.
 import * as THREE from 'three';
 import { COLORS } from '../config.js';
-import { ensoTexture } from './textures.js';
 import { shared } from './materials.js';
 
 const GOLD = new THREE.Color(COLORS.gold);   // drawn without tone mapping: the purest gold on screen
@@ -102,23 +101,6 @@ export class BrushLine {
   }
   hide() { this.mesh.count = 0; this.mesh.visible = false; }
   dispose(scene) { scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mat.dispose(); this.halo.geometry.dispose(); this.haloMat.dispose(); }
-}
-
-// ---------- 円相: the enemy's posture as a brush ring on the floor; the gap grows as posture drops ----------
-const ensoTex = () => (ensoTex.t ||= ensoTexture());
-export function makeEnso() {
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: ensoTex() }, uFrac: { value: 1 }, uColor: { value: new THREE.Color(COLORS.ai) }, uGlow: { value: 0 }, uGold: { value: GOLD } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform sampler2D map; uniform float uFrac; uniform vec3 uColor; uniform float uGlow; uniform vec3 uGold; varying vec2 vUv;
-      void main(){ vec2 p = vUv - 0.5; float a = atan(p.x, p.y) / 6.28318 + 0.5; vec4 t = texture2D(map, vUv);
-        float on = step(a, uFrac); float alpha = t.a * mix(on, 1.0, uGlow) * mix(0.7, 0.95, uGlow);
-        if (alpha < 0.01) discard; gl_FragColor = vec4(mix(uColor, uGold, uGlow), alpha); }`,
-    transparent: true, depthWrite: false,
-  });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), mat);
-  m.rotation.x = -Math.PI / 2; m.position.y = 0.006;
-  return m;
 }
 
 // ---------- brush trails behind fast hands ----------

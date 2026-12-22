@@ -57,6 +57,7 @@
   #help { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 7px 12px; font-size: 11.5px; white-space: nowrap; overflow: hidden; background: rgba(255,255,255,.72); text-align: center; pointer-events: none; }
   #reticle { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(28,42,76,.75); }
   @media (max-aspect-ratio: 11/10) { #start { background: linear-gradient(0deg, rgba(222,230,239,.9) 0, rgba(222,230,239,.6) 40%, rgba(222,230,239,0) 62%); } .mid { margin-top: auto; margin-bottom: 34px; } .play { gap: 14px 22px; } }
+  @media (max-height: 520px) { #start { padding-top: 16px; padding-bottom: 12px; overflow-y: auto; gap: 8px; } .koan { font-size: 20px; line-height: 1.5; margin-bottom: 12px; } .play .vr { padding: 11px 30px; font-size: 16px; } #vr-note { margin-top: 8px; } .mid { margin-bottom: 0; } }
   @media (prefers-reduced-motion: reduce) { #start { animation: none; } }
 </style>
 </head>
