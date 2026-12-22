@@ -139,6 +139,9 @@ export class Sfx {
   }
   // a small temple bell: inharmonic partials, a long tail (which the world's muffling cuts off when time stops)
   bell(pos, vol = 0.6, len = 3.2, f = 523) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, vol); this.e.openUp(0.25); [[1, 1], [2.02, 0.55], [2.78, 0.4], [4.1, 0.2], [5.43, 0.16]].forEach(([k, v], i) => this.tone(o, 'sine', f * k, f * k * 0.998, t, len / (1 + i * 0.6), v * 0.5)); this.noise(o, t, 0.02, 0.2, 4200, 1); }
+  thunder(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.9); this.noise(o, t, 0.25, 0.5, 900, 0.5, 'lowpass'); this.noise(o, t + 0.08, 2.4, 0.9, 130, 0.5, 'lowpass'); this.tone(o, 'sine', 64, 30, t, 1.6, 0.5); }
+  topple(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.9); this.e.openUp(0.15); this.tone(o, 'triangle', 190, 70, t, 0.16, 0.9); this.tone(o, 'sine', 90, 40, t, 0.25, 0.8); this.noise(o, t, 0.3, 0.35, 2600, 0.7); }
+  slice(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.9); this.e.openUp(0.12); this.noise(o, t, 0.05, 0.7, 5200, 1.2); this.tone(o, 'triangle', 980, 620, t + 0.01, 0.12, 0.7); this.tone(o, 'triangle', 1460, 900, t + 0.01, 0.08, 0.35); }
   drip(pos, rain) { if (!this.ok) return; const t = this.e.now(); if (t - (this.dripT || 0) < 0.03) return; this.dripT = t; const o = this.out(pos, rain ? 0.22 : 0.09), f = (rain ? 1500 : 2300) * (0.8 + Math.random() * 0.6); this.tone(o, 'sine', f, f * 0.55, t, 0.05, 0.7); }
   shot(pos, big = 0) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.75 + big * 0.2); this.e.openUp(0.12); this.tone(o, 'sine', 210 - big * 60, 42, t, 0.16 + big * 0.1, 1); this.noise(o, t, 0.07 + big * 0.06, 0.9, 1700 - big * 500, 0.7); this.noise(o, t + 0.02, 0.2 + big * 0.12, 0.25, 500, 0.5, 'lowpass'); }
   click(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.4); this.noise(o, t, 0.02, 0.6, 3200, 2); }

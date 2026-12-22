@@ -50,7 +50,7 @@ export const TIME = {
 export const AUDIO = {
   cutLo: 420, cutHi: 16000, cutTau: 0.03,
   detuneMax: -1400,
-  droneHi: 0.30, droneLo: 0.06,
+  droneHi: 0.14, droneLo: 0.03, droneRest: 0.022,   // the drone swells as the world stops, then sinks until only your heart is left
   heartBpm: 54, heartVol: 0.25,
   hitOpen: 0.08,
 };
