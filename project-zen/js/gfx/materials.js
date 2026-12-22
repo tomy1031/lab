@@ -1,4 +1,4 @@
-// js/gfx/materials.js — the materials (docs/LOOK.md §3.4): physically based surfaces lit by the dawn light and
+// js/gfx/materials.js — the materials: physically based surfaces lit by the dawn light and
 // reflecting a baked environment, a shared "time tint", and the 金継ぎ shader: thin gold seams that grow
 // where the body was struck, metallic and glowing, on black raku glaze.
 //
@@ -139,4 +139,11 @@ export function kintsugiMaterial(seed = 0) {
   };
   extra.key = 'kintsugi';
   return tinted(m, extra);
+}
+
+// a clear pane carried as a shield
+export function glassPane(w, h) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), new THREE.MeshStandardMaterial({ color: 0xbfe9f5, roughness: 0.08, transparent: true, opacity: 0.42, envMapIntensity: 1.4, flatShading: true, depthWrite: false }));
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x3f7fa0 })); m.add(e);
+  return m;
 }

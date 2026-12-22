@@ -1,261 +1,45 @@
-// tools/xr.mjs — the real WebXR code path in Meta's emulator (IWER, Meta Quest 3 profile):
-//  1 enter VR → the menu (scroll + plaques)   2 stand still 3 s → the world stops (T, 止水, muffled audio)
-//  3 swing a controller → time runs, audio opens, grains of time in the hands   4 strike a plaque → 礼 → the bout
-//  5 a 上段突き: move the head aside → dodge (ki kept); stand there → hurt (ki −1)
-//  6 an open hand slaps the forearm sideways → parry (enemy posture −30)   7 a fist into the body in 残心 → hit
-//  8 hand tracking: a fist is a fist; pick up a teacup and throw it at the enemy → throw + hit   9 pause / leave VR
-//   npm i && node tools/xr.mjs [outDir]
-import fs from 'node:fs';
-import path from 'node:path';
+// tools/xr.mjs — the real WebXR path in Meta's emulator (IWER, Quest 3): start turned away and off-centre → the orb hangs
+// at your hands → a slow touch starts → stillness stops the world → trigger = palm: a needle stops → thrust: it flies back →
+// a fist shatters → hit: rewind → hand tracking: an open palm stops a needle → B pauses → leave.
 import { createRequire } from 'node:module';
 import { browser, serveApp } from './pw.mjs';
-
-const require = createRequire(import.meta.url);
-const IWER = process.env.IWER_PATH || require.resolve('iwer/build/iwer.min.js');
-const out = process.argv[2];
-if (out) fs.mkdirSync(out, { recursive: true });
-
-const { srv, base } = await serveApp();
-const b = await browser();
-const page = await b.newPage({ viewport: { width: 640, height: 400 } });
-const errors = [];
-page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+const IWER = createRequire(import.meta.url).resolve('iwer/build/iwer.min.js'), { srv, base } = await serveApp(), b = await browser(), page = await b.newPage({ viewport: { width: 560, height: 340 } }), errors = [];
+page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.addInitScript({ path: IWER });
-await page.addInitScript(() => {
-  try { localStorage.clear(); } catch { /* */ }
-  const d = new window.IWER.XRDevice(window.IWER.metaQuest3);
-  d.installRuntime({ forceInstall: true });
-  d.position.set(0, 1.6, 0);
-  if (location.search.includes('turned')) { d.position.set(0.8, 1.45, 0.6); d.quaternion.set(0, Math.sin(1.2 / 2), 0, Math.cos(1.2 / 2)); }
-  d.controllers.left.position.set(-0.2, 1.15, -0.3);
-  d.controllers.right.position.set(0.2, 1.15, -0.3);
-  window.__xrd = d;
-});
-let ok = true;
-const check = (cond, msg) => { console.log(`${cond ? 'ok ' : 'BAD'} ${msg}`); ok = ok && !!cond; };
-const shot = async (name) => { if (out) await page.screenshot({ path: path.join(out, name) }); };
-const until = (fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
-
-// 0. start turned away and off-centre (1.45 m tall): the room turns to you and the scroll hangs at your eye height
-await page.goto(base + '?test=1&seed=5&turned', { waitUntil: 'load' });
-await until(() => window.__app && !document.getElementById('btn-vr').disabled);
-await page.click('#btn-vr');
-await until(() => window.__app.xrActive && window.__app.state === 'menu');
-await until(() => window.__app.log.some((l) => l.type === 'recenter'), null, 8000).catch(() => {});
-await page.evaluate(() => new Promise((r) => setTimeout(r, 1200)));
-const rc = await page.evaluate(() => { const g = window.__app.game; return { head: window.__app.player.head, fz: g.head.fwd.z, scroll: [g.scroll.group.position.x, g.scroll.group.position.y, g.scroll.group.position.z], rec: window.__app.log.find((l) => l.type === 'recenter') }; });
-check(rc.rec && Math.hypot(rc.head[0], rc.head[2]) < 0.05 && rc.fz < -0.95 && Math.abs(rc.scroll[1] - 1.4) < 0.08, `entered VR turned 69° and 1 m off: recentred (head at ${rc.head[0]}, ${rc.head[2]}, facing −Z ${rc.fz.toFixed(2)}), scroll at ${rc.scroll[1].toFixed(2)} m for a 1.45 m player`);
-await page.evaluate(() => window.__app.game.renderer.xr.getSession().end());
-await until(() => !window.__app.xrActive);
-
-await page.goto(base + '?test=1&seed=5', { waitUntil: 'load' });
-await until(() => window.__app && !document.getElementById('btn-vr').disabled);
-await page.click('#btn-vr');
-await until(() => window.__app.xrActive && window.__app.state === 'menu');
-
-// helpers inside the page: frames, timed moves (positions set from the real elapsed time)
-await page.evaluate(() => {
-  const d = window.__xrd;
-  const frame = () => new Promise((r) => requestAnimationFrame(() => r(performance.now())));
-  window.__frame = frame;
-  window.__wait = async (sec) => { const t0 = performance.now(); while ((performance.now() - t0) / 1000 < sec) await frame(); };
-  window.__frames = async (n) => { for (let i = 0; i < n; i++) await frame(); };
-  const obj = (who) => (who === 'head' ? d : who === 'L' ? d.controllers.left : who === 'R' ? d.controllers.right : who === 'hL' ? d.hands.left : d.hands.right);
-  window.__set = (who, p) => obj(who).position.set(p[0], p[1], p[2]);
-  // move `who` from a to b in `sec` seconds; onFrame(k) is called each frame
-  window.__move = async (who, a, b2, sec, onFrame) => {
-    const o = obj(who);
-    const t0 = performance.now();
-    for (;;) {
-      const k = Math.min(1, (performance.now() - t0) / 1000 / sec);
-      o.position.set(a[0] + (b2[0] - a[0]) * k, a[1] + (b2[1] - a[1]) * k, a[2] + (b2[2] - a[2]) * k);
-      await frame();
-      if (onFrame) onFrame(k);
-      if (k >= 1) break;
-    }
-  };
-  window.__btn = (side, id, v) => d.controllers[side].updateButtonValue(id, v);
-});
-await page.evaluate(() => window.__frames(5));
-
-// 1. the menu
-const menu = await page.evaluate(() => ({ state: window.__app.state, plaques: window.__app.plaques.map((p) => p.id), scroll: window.__app.scroll?.title }));
-check(menu.state === 'menu' && menu.plaques.includes('stage2') && menu.plaques.length >= 6 && menu.scroll === 'Project ZEN', `entered VR: the scroll 「${menu.scroll}」 and ${menu.plaques.length} plaques`);
-await shot('xr-menu.png');
-
-// 2. stand still for 3 s
-await page.evaluate(() => window.__wait(3));
-const still = await page.evaluate(() => ({ T: window.__app.time.T, still: window.__app.time.still, cutoff: window.__app.audio.cutoff, detune: window.__app.audio.detune }));
-check(still.T < 0.05 && still.still && still.cutoff < 600, `still for 3 s: T ${still.T.toFixed(3)}, 止水 ${still.still}, lowpass ${still.cutoff.toFixed(0)} Hz, detune ${still.detune.toFixed(0)} cents`);
-
-// 3. swing the right controller at 1 m/s for 0.3 s
-const swing = await page.evaluate(async () => {
-  const app = window.__app;
-  const g0 = app.haptics.filter((h) => h.pattern === 'grain').length;
-  let maxT = 0, maxCut = 0;
-  await window.__move('R', [0.2, 1.15, -0.3], [0.5, 1.15, -0.3], 0.3, () => { maxT = Math.max(maxT, app.time.T); maxCut = Math.max(maxCut, app.audio.cutoff); });
-  const g1 = app.haptics.filter((h) => h.pattern === 'grain').length;
-  await window.__move('R', [0.5, 1.15, -0.3], [0.2, 1.15, -0.3], 0.6);
-  return { maxT, maxCut, grains: g1 - g0 };
-});
-check(swing.maxT > 0.6 && swing.maxCut > 4000 && swing.grains > 0, `swing 1 m/s: T up to ${swing.maxT.toFixed(2)}, lowpass up to ${swing.maxCut.toFixed(0)} Hz, ${swing.grains} grains of time in the hands`);
-
-// 4. strike the 「二 組手」 plaque → 礼 → stand still → the bout
-const plaque = await page.evaluate(() => window.__app.plaques.find((p) => p.id === 'stage2').pos);
-await page.evaluate(async (p) => {
-  await window.__wait(0.6);
-  await window.__move('R', [p[0], p[1], p[2] + 0.3], [p[0], p[1], p[2] - 0.05], 0.2);
-  window.__set('R', [0.2, 1.15, -0.3]);
-}, plaque);
-await until(() => window.__app.state === 'bow', null, 5000).catch(() => {});
-check(await page.evaluate(() => window.__app.state === 'bow' && window.__app.scroll.big === '礼'), 'struck 「二 組手」: 礼 — stand still');
-await until(() => window.__app.state === 'fight', null, 15000).catch(() => {});
-check(await page.evaluate(() => window.__app.state === 'fight' && window.__app.enemies.length === 1), 'stood still for 1.5 s: the bout begins (one 師範代)');
-await page.evaluate(() => { const app = window.__app; const id = app.enemies[0].id; app.test.setEnemy(id, { wait: 99, pos: [0, 0, -1.3] }); });
-await page.evaluate(() => window.__frames(10));
-
-// 5. a 上段突き: dodge by moving the head 0.3 m aside; then stand in its way
-const dodge = await page.evaluate(async () => {
-  const app = window.__app, id = app.enemies[0].id;
-  window.__set('head', [0, 1.6, 0]);
-  await window.__frames(3);
-  const n0 = app.log.length, ki0 = app.player.ki;
-  app.test.setEnemy(id, { state: 'windup', move: 'jodan', windup: 0.25 });
-  await window.__move('head', [0, 1.6, 0], [0.3, 1.6, 0], 0.4);
-  for (let i = 0; i < 200 && !app.log.slice(n0).some((l) => l.type === 'dodge' || l.type === 'graze' || l.type === 'hurt'); i++) {
-    // keep time running by breathing out (both triggers)
-    window.__btn('left', 'trigger', 1); window.__btn('right', 'trigger', 1);
-    await window.__frame();
-  }
-  window.__btn('left', 'trigger', 0); window.__btn('right', 'trigger', 0);
-  const ev = app.log.slice(n0).map((l) => l.type);
-  await window.__move('head', [0.3, 1.6, 0], [0, 1.6, 0], 0.5);
-  app.test.setEnemy(id, { wait: 99 });
-  return { ev, ki: app.player.ki, ki0 };
-});
-check((dodge.ev.includes('dodge') || dodge.ev.includes('graze')) && !dodge.ev.includes('hurt') && dodge.ki === dodge.ki0, `上段突き, head 0.3 m aside: ${dodge.ev.filter((e) => e !== 'windup' && e !== 'strike').join(', ')} (ki ${dodge.ki})`);
-await page.evaluate(() => window.__frames(60));
-const hurt = await page.evaluate(async () => {
-  const app = window.__app, id = app.enemies[0].id;
-  await window.__frames(5);
-  const n0 = app.log.length, ki0 = app.player.ki;
-  app.test.setEnemy(id, { state: 'windup', move: 'jodan', windup: 0.25 });
-  for (let i = 0; i < 300 && !app.log.slice(n0).some((l) => l.type === 'hurt' || l.type === 'dodge'); i++) {
-    window.__btn('left', 'trigger', 1); window.__btn('right', 'trigger', 1);
-    await window.__frame();
-  }
-  window.__btn('left', 'trigger', 0); window.__btn('right', 'trigger', 0);
-  app.test.setEnemy(id, { wait: 99 });
-  return { ev: app.log.slice(n0).map((l) => l.type), ki: app.player.ki, ki0, hurtHaptic: app.haptics.filter((h) => h.pattern === 'hurt').length };
-});
-check(hurt.ev.includes('hurt') && hurt.ki === hurt.ki0 - 1 && hurt.hurtHaptic >= 2, `standing in its way: hurt, a bead cracks (ki ${hurt.ki0} → ${hurt.ki}), both hands shake`);
-await shot('xr-fight.png');
-await page.evaluate(() => window.__frames(90));
-
-// 6. parry: the open right hand slaps across the attacking forearm at 1.5 m/s, in the window
-const parry = await page.evaluate(async () => {
-  const app = window.__app, id = app.enemies[0].id;
-  app.test.setEnemy(id, { wait: 99, posture: 100 });
-  app.test.setEnemy(id, { state: 'windup', move: 'chudan', windup: 0.6, t: 0.45, side: 1 });
-  await window.__frames(2);
-  const arm = app.test.enemyPart(id, 'foreR');
-  const c = [(arm.a[0] + arm.b[0]) / 2, (arm.a[1] + arm.b[1]) / 2, (arm.a[2] + arm.b[2]) / 2];
-  const n0 = app.log.length, p0 = app.enemies[0].posture;
-  window.__set('R', [c[0] - 0.18, c[1], c[2] + 0.02]);
-  await window.__frames(2);
-  await window.__move('R', [c[0] - 0.18, c[1], c[2] + 0.02], [c[0] + 0.12, c[1], c[2] + 0.02], 0.2);
-  await window.__frames(3);
-  const ev = app.log.slice(n0);
-  const p = ev.find((l) => l.type === 'parry');
-  window.__set('R', [0.2, 1.15, -0.3]);
-  return { ev: ev.map((l) => l.type), posture: p ? p.enemyPosture : null, p0, haptic: app.haptics.some((h) => h.pattern === 'parry') };
-});
-check(parry.ev.includes('parry') && parry.posture !== null && parry.p0 - parry.posture >= 29.9 && parry.haptic, `open hand across the forearm: parry, enemy posture ${parry.p0} → ${parry.posture}, the "flowing" vibration`);
-await page.evaluate(() => window.__frames(60));
-
-// 7. 残心: a fist (grip) into the body at 3 m/s
-const hit = await page.evaluate(async () => {
-  const app = window.__app, id = app.enemies[0].id;
-  app.test.setEnemy(id, { state: 'recover', hold: true, pos: [0, 0, -1.0] });
-  await window.__frames(4);
-  const torso = app.test.enemyPart(id, 'torso');
-  const tz = (torso.a[2] + torso.b[2]) / 2, ty = (torso.a[1] + torso.b[1]) / 2;
-  window.__btn('right', 'squeeze', 1);
-  await window.__frames(3);
-  const n0 = app.log.length, hp0 = app.enemies[0].hp;
-  const h0 = app.haptics.length;
-  window.__set('R', [0.05, ty, 0.05]);
-  await window.__frames(3);
-  await window.__move('R', [0.05, ty, 0.05], [0.05, ty, tz + 0.05], 0.36);
-  await window.__frames(3);
-  window.__btn('right', 'squeeze', 0);
-  window.__set('R', [0.2, 1.15, -0.3]);
-  const ev = app.log.slice(n0);
-  const h = ev.find((l) => l.type === 'hit');
-  return { ev: ev.map((l) => l.type), hit: h, hp0, hp: app.enemies[0].hp, fist: app.haptics.slice(h0).some((x) => x.pattern === 'fist' && x.hand === 'right') };
-});
-check(hit.hit && hit.hit.kind === 'fist' && hit.hp < hit.hp0 && hit.fist, `残心, a fist into the ${hit.hit?.part}: ${hit.hit?.kind} at ${hit.hit?.v} m/s, body ${hit.hp0} → ${hit.hp}, the "fist" vibration`);
-await page.evaluate(() => window.__frames(30));
-await shot('xr-hit.png');
-
-// 8. hand tracking: a fist is a fist; a teacup picked up and thrown at the enemy
-await page.evaluate(async () => {
-  const d = window.__xrd;
-  d.primaryInputMode = 'hand';
-  d.hands.right.poseId = 'open'; d.hands.left.poseId = 'open';
-  d.hands.right.position.set(0.25, 1.2, -0.3); d.hands.left.position.set(-0.25, 1.2, -0.3);
-  await window.__frames(20);
-  d.hands.right.poseId = 'fist';
-  await window.__frames(20);
-});
-const hp = await page.evaluate(() => window.__app.player.hands.right);
-check(hp.source === 'hand' && hp.shape === 'fist' && hp.tracked, `hand tracking: right hand source 「${hp.source}」, shape 「${hp.shape}」 (grab ${hp.grab})`);
-await page.evaluate(async () => { window.__xrd.hands.right.poseId = 'open'; await window.__frames(20); });
-const openShape = await page.evaluate(() => window.__app.player.hands.right.shape);
-check(openShape === 'open', `open the hand: 「${openShape}」`);
-const cupThrow = await page.evaluate(async () => {
-  const app = window.__app, d = window.__xrd, id = app.enemies[0].id;
-  app.test.setEnemy(id, { state: 'recover', hold: true, pos: [0, 0, -1.3], blind: 30 });
-  const cup = app.items.find((i) => i.type === 'teacup');
-  // put the hand so that its middle knuckle sits on the cup
-  const hr = d.hands.right;
-  hr.position.set(cup.pos[0], cup.pos[1] + 0.05, cup.pos[2] + 0.1);
-  await window.__frames(8);
-  for (let k = 0; k < 3; k++) {
-    const p = app.player.hands.right.pos;
-    hr.position.set(hr.position.x + (cup.pos[0] - p[0]), hr.position.y + (cup.pos[1] - p[1]), hr.position.z + (cup.pos[2] - p[2]));
-    await window.__frames(6);
-  }
-  const n0 = app.log.length;
-  hr.poseId = 'fist';
-  await window.__frames(25);
-  const held = app.player.hands.right.holding;
-  // swing toward the enemy's chest (a little high for the drop) and open the hand near the end
-  const torso = app.test.enemyPart(id, 'torso');
-  const c = [(torso.a[0] + torso.b[0]) / 2, (torso.a[1] + torso.b[1]) / 2 + 0.1, (torso.a[2] + torso.b[2]) / 2];
-  const a = [hr.position.x, hr.position.y, hr.position.z];
-  const cp = app.player.hands.right.pos;
-  const dv = [c[0] - cp[0], c[1] - cp[1] + 0.3, c[2] - cp[2]], dl = Math.hypot(...dv);
-  const bb = [a[0] + dv[0] / dl * 0.6, a[1] + dv[1] / dl * 0.6, a[2] + dv[2] / dl * 0.6];
-  let opened = false;
-  await window.__move('hR', a, bb, 0.22, (k) => { if (k > 0.85 && !opened) { hr.poseId = 'open'; opened = true; } });
-  for (let i = 0; i < 400 && !app.log.slice(n0).some((l) => l.type === 'hit' || l.type === 'cup-break'); i++) {
-    await window.__move('head', [0, 1.6, 0], [0.02 * Math.sin(i), 1.6, 0], 0.016);   // a little head motion keeps time running
-  }
-  window.__set('head', [0, 1.6, 0]);
-  return { held, ev: app.log.slice(n0).map((l) => l.type + (l.item ? ':' + l.item : '') + (l.kind ? ':' + l.kind : '')) };
-});
-check(cupThrow.held === 'teacup' && cupThrow.ev.some((e) => e === 'throw:teacup' || e === 'release:teacup') && cupThrow.ev.some((e) => e === 'hit:throw:teacup'), `hand tracking: grabbed a ${cupThrow.held}, threw it: ${cupThrow.ev.join(', ')}`);
-await shot('xr-hands.png');
-
-// 9. pause with the controller's B, then leave VR
-await page.evaluate(async () => { const d = window.__xrd; d.primaryInputMode = 'controller'; await window.__frames(10); d.controllers.right.updateButtonValue('b-button', 1); await window.__frames(3); d.controllers.right.updateButtonValue('b-button', 0); await window.__frames(3); });
-check(await page.evaluate(() => window.__app.state === 'paused' && window.__app.time.T === 0), 'B: paused, time is 0');
-await page.evaluate(() => window.__app.game.renderer.xr.getSession().end());
-await until(() => !window.__app.xrActive && window.__app.state === 'title', null, 10000).catch(() => {});
-check(await page.isVisible('#start'), 'left VR: back to the start page');
-check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
-await b.close();
-srv.close();
-process.exit(ok ? 0 : 1);
+await page.addInitScript(() => { const d = new window.IWER.XRDevice(window.IWER.metaQuest3); d.installRuntime({ forceInstall: true }); d.position.set(0.8, 1.45, 0.6); d.quaternion.set(0, Math.sin(0.6), 0, Math.cos(0.6)); window.__d = d; });
+let ok = true; const check = (c, m) => { console.log(`${c ? 'ok ' : 'BAD'} ${m}`); ok = ok && !!c; }, until = (f, a, t = 15000) => page.waitForFunction(f, a, { timeout: t, polling: 40 }).catch(() => {});
+await page.goto(base + '?test=1&seed=5'); await until(() => window.__app && !document.getElementById('btn-vr').disabled);
+await page.evaluate(() => { const T = window; T.F = () => new Promise((r) => requestAnimationFrame(() => r())); T.W = async (s) => { const t = performance.now(); while (performance.now() - t < s * 1000) await F(); };
+  // room → the emulator's space (the game turned its rig to you)
+  T.put = (side, p, hand) => { const g = __app.game, V = g.head.pos.constructor, q = g.rig.quaternion.clone().invert(), v = new V(...p).sub(g.rig.position).applyQuaternion(q), o = hand ? __d.hands[side] : __d.controllers[side]; o.position.set(v.x, v.y, v.z); o.quaternion.set(q.x, q.y, q.z, q.w); };
+  T.go = async (side, a, c, s, hand) => { const t = performance.now(); for (;;) { const k = Math.min(1, (performance.now() - t) / 1000 / s); put(side, a.map((x, i) => x + (c[i] - x) * k), hand); await F(); if (k >= 1) break; } };
+  T.headTo = (p) => { const g = __app.game, V = g.head.pos.constructor, q = g.rig.quaternion.clone().invert(), v = new V(...p).sub(g.rig.position).applyQuaternion(q); __d.position.set(v.x, v.y, v.z); }; });
+await page.click('#btn-vr'); await until(() => window.__app.state === 'intro');
+const bell = await page.evaluate(async () => { put('left', [-0.35, 0.8, 0.1]); put('right', [0.35, 0.8, 0.1]); await W(0.7); const g = __app.game, T0 = __app.T, d = g.bell.pos.distanceTo(g.head.pos), rain = g.world.isRain(), x0 = g.bell.pos.x; await W(0.4); const swing = Math.abs(g.bell.pos.x - x0); for (let i = 0; i < 300 && __app.state === 'intro'; i++) { const b = g.bell.pos; put('right', [b.x, b.y, b.z]); await F(); } const st = __app.state; await W(1.2); return { T0, d, rain, swing, st, T1: __app.T, hap: g.haptics.log.some((x) => x.pattern === 'stop') }; });
+check(bell.T0 === 1 && bell.rain && bell.swing > 0.01 && bell.d < 0.6, `VR opens on a world that does not wait: rain at full speed, a bell swinging ${bell.d.toFixed(2)} m from your eyes`);
+check(bell.st === 'hub' && bell.T1 < 0.03 && bell.hap, `take hold of the bell: the rain, the city and the sound stop (T ${bell.T1.toFixed(3)})`);
+const hub = await page.evaluate(async () => { put('left', [-0.25, 0.9, -0.2]); put('right', [0.25, 0.9, -0.2]); await W(1.3); const g = __app.game, o = g.orbs.list[0].m.position; return { h: g.head.pos.toArray(), f: g.head.fwd.z, o: o.toArray(), d: o.distanceTo(g.head.pos) }; });
+check(Math.hypot(hub.h[0], hub.h[2]) < 0.05 && hub.f < -0.95 && hub.d < 0.6 && hub.o[1] < hub.h[1], `VR, turned 69° and 1 m off: the room turns to you; the start orb is ${hub.d.toFixed(2)} m from your eyes, at your hands`);
+await page.evaluate(async () => { const o = __app.game.orbs.list[0].m.position; await go('right', [0.25, 0.9, -0.2], [o.x, o.y, o.z + 0.05], 0.9); }); await until(() => window.__app.state === 'play', null, 3000);
+check(await page.evaluate(() => __app.state === 'play' && __app.game.no === 0), 'a slow touch (0.4 m/s) starts the game');
+const still = await page.evaluate(async () => { put('right', [0.25, 0.95, -0.2]); await W(0.8); const g = __app.game, t = g.sceneT; await W(2); return { T: __app.T, d: g.sceneT - t }; }); check(still.T < 0.025 && still.d < 0.06, `still for 2 s: ${still.d.toFixed(3)} s pass in the world`);
+// a needle straight at the palm
+const need = `(x) => { const g = __app.game, N = __app.Needle; for (const n of g.needles) n.remove(); g.needles = []; g.queue = []; const V = g.head.pos.constructor, p = new V(x, g.head.pos.y - 0.1, -1.7); const n = new N(g.scene, p, g.head.pos.clone().sub(p), 3); g.needles.push(n); return n; }`;
+const wiggle = `async (s, f = () => false) => { const t = performance.now(), h = __app.game.head.pos.y; while (performance.now() - t < s * 1000 && !f()) { headTo([0.05 * Math.sin((performance.now() - t) / 60), h, 0]); await F(); } headTo([0, h, 0]); }`;
+const palm = await page.evaluate(async ([need, wiggle]) => { const g = __app.game, mk = eval(need), wg = eval(wiggle), y = g.head.pos.y; g.def = __app.LIST[3]; g.play(3); await W(0.3); put('left', [0, y - 0.05, -0.45]); __d.controllers.left.updateButtonValue('trigger', 1); await W(0.25); const n = mk(0); await wg(3, () => __app.log.some((l) => l.type === 'stop')); const on = g.palms[0].held.length; await go('left', [0, y - 0.05, -0.42], [0, y - 0.05, -0.75], 0.14); await W(0.1); __d.controllers.left.updateButtonValue('trigger', 0); return { on, ev: __app.log.map((l) => l.type), made: !!n, owner: g.needles[0]?.owner }; }, [need, wiggle]);
+check(palm.on >= 1 && palm.ev.includes('push'), `trigger = palm: the needle stops in the air (${palm.on}); a thrust sends it back (${palm.ev.filter((e) => ['stop', 'push', 'kill'].includes(e)).join(', ')})`);
+const punch = await page.evaluate(async () => { const g = __app.game; g.play(1); await W(0.2); g.queue = []; const f = g.foes[0]; for (const o of g.foes.slice(1)) o.remove(); g.foes = [f]; f.pos.set(0, 0, -0.85); f.t = 1; f.state = 'move'; f.wait = 99; put('left', [-0.3, 0.9, -0.1]); put('right', [0.1, 1.2, -0.05]); __d.controllers.right.updateButtonValue('squeeze', 1); await W(0.2); const n = __app.log.length, h0 = g.haptics.log.length; await go('right', [0.05, 1.25, -0.1], [0, 1.25, -0.95], 0.3); await F(); __d.controllers.right.updateButtonValue('squeeze', 0); return { ev: __app.log.slice(n).map((l) => l.type), hap: g.haptics.log.slice(h0).some((x) => x.pattern === 'fist') }; });
+check(punch.ev.includes('kill') && punch.hap, `one punch shatters a figure (${punch.ev.join(', ')}) and the hand feels it`);
+const gun = await page.evaluate(async () => { const g = __app.game, y = g.head.pos.y; g.play(3); await W(0.2); g.god = true; g.queue = []; const f = g.foes[0]; for (const o of g.foes.slice(1)) o.remove(); g.foes = [f]; f.pos.set(0.1, 0, -4); f.home.copy(f.pos); f.state = 'move'; f.wait = 99; f.pace = () => 0; const it = g.items[0], p = it.pos.toArray(), c = __d.controllers.right; put('left', [-0.35, 0.7, 0.1]); put('right', p); await W(0.15); c.updateButtonValue('squeeze', 1); await W(0.15); const type = g.hands[1].holding?.type; await go('right', p, [0.1, y - 0.1, -0.4], 0.3); await W(0.2); const n0 = __app.log.length; for (let i = 0; i < 4 && f.alive; i++) { c.updateButtonValue('trigger', 1); await W(0.12); c.updateButtonValue('trigger', 0); await W(0.25); } c.updateButtonValue('squeeze', 0); await W(0.1); g.god = false; return { type, ev: __app.log.slice(n0).map((l) => l.type), dead: !f.alive }; });
+check(gun.type === 'pistol' && gun.dead && gun.ev.includes('fire'), `a gun: take it out of the air, trigger, and it hits what you point at (${gun.ev.slice(0, 5).join(', ')})`);
+const bow = await page.evaluate(async () => { const g = __app.game, y = g.head.pos.y, i0 = __app.LIST.findIndex((s) => s.tip === 'bow'); g.play(i0); await W(0.2); g.god = true; g.queue = []; const f = g.foes[0]; for (const o of g.foes.slice(1)) o.remove(); g.foes = [f]; f.pos.set(0, 0, -4); f.home.copy(f.pos); f.state = 'move'; f.wait = 99; f.pace = () => 0; const it = g.items.find((i) => i.type === 'bow'), p = it.pos.toArray(), L = __d.controllers.left, R = __d.controllers.right; put('right', [0.35, 0.7, 0.1]); put('left', p); await W(0.15); L.updateButtonValue('squeeze', 1); await W(0.15); const b = [0, y - 0.15, -0.55]; await go('left', p, b, 0.3); put('right', [0, y - 0.15, -0.4]); await W(0.15); R.updateButtonValue('squeeze', 1); await W(0.15); await go('right', [0, y - 0.15, -0.4], [0, y - 0.15, -0.08], 0.4); await W(0.1); const nock = !!g.hands[1].nock, n0 = __app.log.length; R.updateButtonValue('squeeze', 0); for (let i = 0; i < 40 && f.alive; i++) { headTo([0.04 * Math.sin(i), y, 0]); await F(); } headTo([0, y, 0]); L.updateButtonValue('squeeze', 0); await W(0.1); g.god = false; return { type: it.type, nock, ev: __app.log.slice(n0).map((l) => l.type), dead: !f.alive }; });
+check(bow.nock && bow.ev.includes('arrow') && bow.dead, `a bow: hold it, draw the string with the other hand, let go (${bow.ev.slice(0, 4).join(', ')})`);
+const back = await page.evaluate(async ([need, wiggle]) => { const g = __app.game; g.play(3); await W(0.3); put('left', [-0.35, 0.7, 0.1]); put('right', [0.35, 0.7, 0.1]); eval(need)(0); await eval(wiggle)(3, () => g.state === 'dead'); const s = g.state; const t = performance.now(); while (g.state !== 'play' && performance.now() - t < 5000) await F(); return { s, now: g.state, ms: performance.now() - t }; }, [need, wiggle]);
+check(back.s === 'dead' && back.now === 'play' && back.ms < 3000, `hit: the world rewinds, playing again after ${(back.ms / 1000).toFixed(1)} s without touching anything`);
+const hand = await page.evaluate(async ([need, wiggle]) => { const g = __app.game, y = g.head.pos.y; g.play(3); __d.primaryInputMode = 'hand'; __d.hands.left.poseId = 'open'; __d.hands.right.poseId = 'open'; put('left', [0, y, -0.45], true); put('right', [0.3, 0.75, -0.1], true); await W(0.5);
+  // turn the palm toward the threat: find the wrist turn that does it
+  const T = g.head.pos.constructor, Q = g.head.quat.constructor, L = g.hands[0], base = __d.hands.left.quaternion; let q = new Q(base.x, base.y, base.z, base.w); const want = new T(0, 0, -1).applyQuaternion(g.rig.quaternion.clone().invert()), cur = L.palmNormal.clone().applyQuaternion(g.rig.quaternion.clone().invert()); q.premultiply(new Q().setFromUnitVectors(cur, want)); base.set(q.x, q.y, q.z, q.w); await W(0.3); const n0 = __app.log.length, on = g.palms[0].on; eval(need)(g.palms[0].pos.x * 0.6); await eval(wiggle)(3, () => __app.log.slice(n0).some((l) => l.type === 'stop')); return { src: L.source, shape: L.shape, on, ev: __app.log.slice(n0).map((l) => l.type) }; }, [need, wiggle]);
+check(hand.src === 'hand' && hand.on && hand.ev.includes('stop'), `hands only: an open palm (${hand.shape}) stops the needle`);
+const pause = await page.evaluate(async () => { const g = __app.game; __d.primaryInputMode = 'controller'; await W(0.3); if (g.state !== 'play') g.play(3); put('left', [-0.35, 0.7, 0.1]); put('right', [0.35, 0.7, 0.1]); await W(0.2); __d.controllers.right.updateButtonValue('b-button', 1); await W(0.15); __d.controllers.right.updateButtonValue('b-button', 0); await W(0.1); return { s: g.state, T: __app.T }; }); check(pause.s === 'paused' && pause.T === 0, 'B: paused');
+await page.evaluate(() => __app.game.renderer.xr.getSession().end()); await until(() => window.__app.state === 'title', null, 5000); check(await page.isVisible('#start'), 'left VR: the start page');
+check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 4).join(' | ') : ''}`); await b.close(); srv.close(); process.exit(ok ? 0 : 1);

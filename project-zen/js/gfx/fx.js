@@ -178,7 +178,7 @@ export function makeVignette() {
       void main(){
         float c = clamp(-vDir.z, 0.0, 1.0);           // 1 straight ahead, 0 at 90°
         float edge = smoothstep(0.92, 0.45, c);
-        float a = edge * mix(0.0, 0.42, uStill);
+        float a = edge * mix(0.0, 0.2, uStill);
         vec3 col = uAi;
         float ang = atan(vDir.y, vDir.x);
         float ink = smoothstep(0.95 - 0.55 * uInk, 0.5 - 0.3 * uInk, c + 0.12 * (n2(vec2(ang * 3.0, uClock * 0.2)) - 0.5)) * uInk;
@@ -200,7 +200,7 @@ export class Rings {
   constructor(scene, max = 8) {
     this.items = [];
     for (let i = 0; i < max; i++) {
-      const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: 0x4a6cc0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
       m.visible = false; scene.add(m); this.items.push({ m, t: 0, life: 0 });
     }
     this.next = 0;

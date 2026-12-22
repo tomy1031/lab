@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { COLORS, ITEMS } from '../config.js';
 import { lit } from '../gfx/materials.js';
 import { makeRng } from '../rng.js';
+import { WEAPONS, SPEC } from './weapon-mesh.js';
 
 const V = () => new THREE.Vector3();
 const rng = makeRng(3);
@@ -12,7 +13,7 @@ const rng = makeRng(3);
 // a lathe from a profile [[radius, y], ...] (y up), smooth normals
 const turn = (pts, segs = 9) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs); g.computeVertexNormals(); return g; };
 
-// shared materials (docs/LOOK.md §3.4): low saturation everywhere; colour is for 朱 and 金
+// shared materials: low saturation everywhere; colour is for 朱 and 金
 const M = {};
 const mat = (k) => (M[k] ||= ({
   oak: () => lit(0xa07b52, { facet: true, roughness: 0.45, env: 1.1 }),
@@ -30,8 +31,9 @@ const mat = (k) => (M[k] ||= ({
   stone: () => lit(0x7d786f, { facet: true, roughness: 0.9 }),
 })[k]());
 
-function makeMesh(type) {
+export function makeMesh(type) {
   const g = new THREE.Group();
+  if (WEAPONS[type]) { WEAPONS[type](g); return g; }
   const add = (geo, m, parent = g) => { const o = new THREE.Mesh(geo, m); parent.add(o); return o; };
   switch (type) {
     case 'bokken': {
@@ -118,12 +120,12 @@ let nextId = 1;
 export class Item {
   constructor(scene, type, home, rot = 0) {
     this.id = nextId++; this.type = type;
-    this.spec = ITEMS[type];
+    this.spec = ITEMS[type] || SPEC[type]; this.ammo = this.spec.ammo ?? 0; this.maxAmmo = this.ammo; this.cool = 0;
     this.mass = this.spec.mass; this.r = this.spec.r;
     this.mesh = makeMesh(type); scene.add(this.mesh);
     this.home = home.clone(); this.homeRot = rot;
     this.pos = home.clone(); this.vel = V(); this.spin = V();
-    this.quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, type === 'bokken' ? 0 : 0));
+    this.quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0));
     this.state = 'rest';   // rest | held | flying | ground | gone
     this.hands = [];       // HandStates holding it
     this.owner = 'player'; // a pebble from an enemy: 'enemy'
@@ -135,9 +137,13 @@ export class Item {
   }
   get alive() { return this.state !== 'gone'; }
 
+  get isBlade() { return this.type === 'bokken' || this.type === 'katana'; }
+  useAmmo() { this.ammo--; const p = this.mesh.userData.pips; if (p) p.forEach((m, i) => { m.visible = i < Math.ceil(this.ammo / this.maxAmmo * p.length); }); }
+  forward(out = V()) { return out.set(0, 0, -1).applyQuaternion(this.quat); }
+
   // grip points (world): bokken has two along the hilt; the rest one at the centre
   gripPoints() {
-    if (this.type === 'bokken') return [V().set(0, 0, 0.12).applyQuaternion(this.quat).add(this.pos), V().set(0, 0, 0.0).applyQuaternion(this.quat).add(this.pos)];
+    if (this.isBlade) return [V().set(0, 0, 0.12).applyQuaternion(this.quat).add(this.pos), V().set(0, 0, 0.0).applyQuaternion(this.quat).add(this.pos)];
     if (this.type === 'kettle') return [V().set(0, 0.14, 0).add(this.pos), this.pos.clone()];
     return [this.pos.clone()];
   }
@@ -164,18 +170,19 @@ export class Item {
   }
   throwFrom(vel, now) {
     this.state = 'flying'; this.vel.copy(vel); this.thrownAt = now; this.hitSet.clear(); this.age = 0;
-    this.spin.set(rng() - 0.5, rng() - 0.5, rng() - 0.5).multiplyScalar(this.type === 'bokken' ? 10 : 6);
+    this.spin.set(rng() - 0.5, rng() - 0.5, rng() - 0.5).multiplyScalar(this.isBlade ? 10 : 6);
   }
 
   // held: follow the (main) hand on a spring (real time)
   follow(dt, main) {
-    const two = this.hands.length >= 2 && this.type === 'bokken';
+    const two = this.hands.length >= 2 && this.isBlade;
     let tau = Math.min(0.2, 0.012 + 0.028 * this.mass);
     if (two) tau *= 0.5;
-    const k = 1 - Math.exp(-dt / tau), kr = 1 - Math.exp(-dt / (tau * (this.type === 'bokken' ? 1.5 : 1)));
+    const k = 1 - Math.exp(-dt / tau), kr = 1 - Math.exp(-dt / (tau * (this.isBlade ? 1.5 : 1)));
     // target pose
-    const tq = main.quat.clone();
-    if (this.type === 'bokken') {
+    const tq = (this.spec.aim && main.aimQuat ? main.aimQuat : main.quat).clone();
+    if (this.spec.aim && main.source === 'hand') tq.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), main.fingerDir, V().copy(main.edgeDir).negate()));
+    if (this.isBlade) {
       // the sword points along the fingers… unless two hands: then from the back hand through the front hand
       if (two) {
         const a = this.hands[0].pos, b = this.hands[1].pos;
@@ -199,7 +206,7 @@ export class Item {
     this.quat.slerp(tq, kr);
     if (this.type === 'zabuton') this.quat.copy(main.quat).multiply(new THREE.Quaternion().setFromAxisAngle(V().set(1, 0, 0), Math.PI / 2));
     this.prevTip.copy(this.tip);
-    this.tip.copy(this.type === 'bokken' ? this.blade()[1] : this.pos);
+    this.tip.copy(this.isBlade ? this.blade()[1] : this.pos);
     return null;
   }
 
@@ -209,26 +216,26 @@ export class Item {
     this.age += gdt;
     this.prevPos.copy(this.pos); this.prevTip.copy(this.tip);
     if (this.state === 'flying') {
-      this.vel.y -= ITEMS.gravity * gdt;
+      this.vel.y -= (this.spec.g ?? ITEMS.gravity) * gdt;
       this.pos.addScaledVector(this.vel, gdt);
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.spin.x * gdt, this.spin.y * gdt, this.spin.z * gdt));
-      this.quat.premultiply(q);
-      const floorY = this.type === 'zabuton' ? 0.04 : this.type === 'bokken' ? 0.03 : this.r;
+      if (this.type === 'star' || this.type === 'fan') this.quat.premultiply(new THREE.Quaternion().setFromAxisAngle(V().set(0, 1, 0), 22 * gdt)); else this.quat.premultiply(q);
+      const floorY = this.type === 'zabuton' ? 0.04 : this.isBlade ? 0.03 : this.r;
       if (this.pos.y < floorY) {
         this.pos.y = floorY;
         if (this.type === 'teacup') return 'shatter';
         if (Math.abs(this.vel.y) > 1.2 && this.type !== 'zabuton') { this.vel.y *= -0.3; this.vel.x *= 0.6; this.vel.z *= 0.6; this.spin.multiplyScalar(0.5); this.bounced = true; }
         else { this.vel.set(0, 0, 0); this.state = 'ground'; this.landedAt = now; this.layFlat(); return 'land'; }
       }
-      for (const ax of ['x', 'z']) if (Math.abs(this.pos[ax]) > 3.9) { this.pos[ax] = Math.sign(this.pos[ax]) * 3.9; this.vel[ax] *= -0.4; if (this.type === 'teacup') return 'shatter'; }
-      if (this.pos.y > 3.5) { this.pos.y = 3.5; this.vel.y = -Math.abs(this.vel.y) * 0.3; }
+      for (const ax of ['x', 'z']) if (Math.abs(this.pos[ax]) > 14) { this.pos[ax] = Math.sign(this.pos[ax]) * 14; this.vel[ax] *= -0.4; if (this.type === 'teacup') return 'shatter'; }
+      if (this.pos.y > 9) { this.pos.y = 9; this.vel.y = -Math.abs(this.vel.y) * 0.3; }
     }
-    this.tip.copy(this.type === 'bokken' ? this.blade()[1] : this.pos);
+    this.tip.copy(this.isBlade ? this.blade()[1] : this.pos);
     return null;
   }
   layFlat() {
     const e = new THREE.Euler().setFromQuaternion(this.quat, 'YXZ');
-    if (this.type === 'bokken') this.quat.setFromEuler(new THREE.Euler(0, e.y, 0, 'YXZ'));
+    if (this.isBlade) this.quat.setFromEuler(new THREE.Euler(0, e.y, 0, 'YXZ'));
     else this.quat.setFromEuler(new THREE.Euler(0, e.y, 0, 'YXZ'));
   }
   goHome() {
@@ -240,16 +247,3 @@ export class Item {
   remove() { this.state = 'gone'; this.mesh.parent?.remove(this.mesh); }
 }
 
-// where each kind lies at the start
-export function layout(types, anchors, seatedDrop = 0) {
-  const out = [];
-  let cups = 0, cushions = 0;
-  for (const t of types) {
-    const d = new THREE.Vector3(0, -seatedDrop, 0);
-    if (t === 'bokken') out.push({ type: t, home: anchors.rack.clone().add(new THREE.Vector3(0, 0.03, 0)).add(d), rot: Math.PI / 2 });
-    else if (t === 'teacup') { out.push({ type: t, home: anchors.tray.clone().add(new THREE.Vector3(-0.12 + cups * 0.12, 0.05, 0)).add(d), rot: 0 }); cups++; }
-    else if (t === 'kettle') out.push({ type: t, home: anchors.stand.clone().add(new THREE.Vector3(0, 0.1, 0)).add(d), rot: 0 });
-    else if (t === 'zabuton') { out.push({ type: t, home: new THREE.Vector3(cushions ? 0.55 : -0.55, 0.04, 0.35), rot: 0 }); cushions++; }
-  }
-  return out;
-}

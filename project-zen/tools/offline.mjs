@@ -1,8 +1,7 @@
 // tools/offline.mjs — the published build must work with no network at all and never touch a third-party host:
 // bundle → serve → open once (online: the PC bout and the VR path in the emulator; every request is logged and must be
 // same-origin) → wait until the service worker has cached every precache entry → go offline AND stop the server →
-// reload → PC: 「一 礼」 from the scroll, stand still, the bout runs (the enemy attacks, game time passes); VR starts in
-// the emulator; docs/DESIGN.md opens — with zero failed requests and no page errors.
+// reload → PC: a scene runs (they shoot, game time passes, the city is drawn); VR starts in the emulator; docs/DESIGN.md opens — with zero failed requests and no page errors.
 //   node tools/offline.mjs
 import fs from 'node:fs';
 import os from 'node:os';
@@ -39,38 +38,13 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
 async function pcBout(page, label) {
   await until(page, () => window.__app && document.getElementById('loading').classList.contains('hidden'), null, 60000);
   await page.click('#btn-pc');
-  await until(page, () => window.__app.state === 'menu').catch(async (e) => {
-    console.log(`BAD ${label}: no menu after 「PC で遊ぶ」 (state ${await page.evaluate(() => window.__app.state)})`, errors);
-    throw e;
-  });
   const r = await page.evaluate(() => {
     const app = window.__app, g = app.game;
-    const choose = (id) => {
-      const p = app.plaques.find((x) => x.id === id), h = g.head.pos;
-      const dx = p.pos[0] - h.x, dy = p.pos[1] - h.y, dz = p.pos[2] - h.z;
-      app.test.look(Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)));
-      app.test.step(2);
-      g.renderer.domElement.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
-      app.test.step(3);
-    };
-    choose('stage1');
-    const bow = app.state;
-    app.test.look(0, -0.1); app.test.step(150);         // 礼: stand still
-    const fight = app.state;
-    const d = g.desktop, states = new Set();
-    d.keys.add('Space');                                // breathe out: time runs
-    for (let i = 0; i < 72 * 30 && app.state === 'fight'; i++) {
-      const e = g.fight.enemies.find((x) => x.alive);
-      if (e) states.add(e.state);
-      app.test.run(1);
-    }
-    d.keys.clear();
-    app.test.step(1);
-    return { bow, fight, states: [...states], gameTime: app.time.gameTime, log: app.log.length, calls: g.renderer.info.render.calls };
+    g.god = true; g.play(8); g.desktop.keys.add('Space'); app.run(72 * 6); g.desktop.keys.clear(); app.draw();
+    return { state: app.state, world: g.world.name, gameTime: g.sceneT, shots: app.log.filter((l) => l.type === 'shoot').length, ...app.info() };
   });
-  check(r.bow === 'bow' && r.fight === 'fight', `${label}: 「一 礼」 chosen on the scroll, stood still → the bout (${r.bow} → ${r.fight})`);
-  check(r.gameTime > 3 && (r.states.includes('windup') || r.states.includes('strike')),
-    `${label}: the bout runs — ${r.gameTime.toFixed(1)} s of game time, the enemy went ${r.states.join(' / ')}, ${r.log} log events, ${r.calls} draw calls`);
+  check(r.state === 'play' && r.gameTime > 2 && r.shots > 0, `${label}: the game runs — ${r.gameTime.toFixed(1)} s of game time, ${r.shots} shots at the player`);
+  check(r.tris > 100000, `${label}: the city is there (${r.world}: ${r.tris} triangles, ${r.calls} draw calls)`);
 }
 async function vr(label) {
   const page = await ctx.newPage();
@@ -87,15 +61,9 @@ async function vr(label) {
   await page.goto(base + '?test=1&seed=5', { waitUntil: 'load' });
   await until(page, () => window.__app && !document.getElementById('btn-vr').disabled, null, 60000);
   await page.click('#btn-vr');
-  await until(page, () => window.__app.xrActive && window.__app.state === 'menu').catch(() => {});
-  const st = await page.evaluate(() => {
-    const app = window.__app;
-    if (app.state !== 'menu') return { xr: app.xrActive, state: app.state };
-    app.test.startStage(1);
-    app.test.run(72 * 3);
-    return { xr: app.xrActive, state: app.state, gameTime: app.time.gameTime };
-  });
-  check(st.xr && st.state === 'fight', `${label}: VR in the emulator — the scroll menu, then stage 一 (${st.state}, xr ${st.xr})`);
+  await until(page, () => window.__app.state === 'intro').catch(() => {});
+  const st = await page.evaluate(() => { const app = window.__app, xr = app.game.renderer.xr.isPresenting, hub = app.state; app.game.stopBell(app.game.hands[1]); app.game.pick('go'); return { xr, hub, state: app.state }; });
+  check(st.xr && st.hub === 'intro' && st.state === 'play', `${label}: VR in the emulator — the bell, then the first scene (${st.hub} → ${st.state})`);
   await page.close();
 }
 

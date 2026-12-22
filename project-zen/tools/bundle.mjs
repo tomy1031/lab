@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 export function bundle(srcDir, outDir, buildId) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
-  for (const name of ['index.html', 'manifest.webmanifest', 'img', 'js', 'docs/DESIGN.md']) {
+  for (const name of ['index.html', 'manifest.webmanifest', 'img', 'js', 'models', 'docs/DESIGN.md']) {
     const p = path.join(srcDir, name);
     if (!fs.existsSync(p)) throw new Error(`project-zen: ${name} missing`);
     fs.mkdirSync(path.dirname(path.join(outDir, name)), { recursive: true });

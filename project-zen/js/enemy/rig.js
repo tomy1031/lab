@@ -123,12 +123,13 @@ export class Vessel {
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = 0.004;
     this.group.add(this.shadow);
     this.enso = makeEnso();
-    this.group.add(this.enso);
+    this.enso.visible = false; this.group.add(this.enso);
     // pose state (local space: +Z faces the player)
     this.j = {}; for (const k of ['pelvis', 'chest', 'neck', 'head', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR', 'hipL', 'hipR', 'knL', 'knR', 'ftL', 'ftR']) this.j[k] = V();
     this.handTarget = { L: new THREE.Vector3(-0.15, 1.3, 0.3), R: new THREE.Vector3(0.15, 1.3, 0.3) };
     this.swordDir = new THREE.Vector3(0, 0.5, 1).normalize();
-    this.lean = 0; this.crouch = 0; this.sway = 0; this.headLook = new THREE.Vector3(0, 0, 1);
+    this.foot = { L: new THREE.Vector3(-0.13, 0.06, -0.12), R: new THREE.Vector3(0.13, 0.06, 0.14) };
+    this.lean = 0; this.crouch = 0; this.bob = 0; this.sway = 0; this.headLook = new THREE.Vector3(0, 0, 1);
     this.slow = 1;
     this.debris = null;
     this.alive = true;
@@ -144,14 +145,14 @@ export class Vessel {
   pose(dt) {
     const D = DIM, j = this.j;
     const cr = this.crouch * 0.25;
-    j.pelvis.set(0, D.pelvisY - cr, -0.02 - this.lean * 0.1);
-    j.chest.set(Math.sin(this.sway) * 0.03, D.chestY - cr * 0.95, this.lean * 0.18);
+    j.pelvis.set(0, D.pelvisY - cr + this.bob, -0.02 - this.lean * 0.1);
+    j.chest.set(Math.sin(this.sway) * 0.03, D.chestY - cr * 0.95 + this.bob, this.lean * 0.18);
     j.neck.copy(j.chest).add(V().set(0, 0.1, 0.01));
-    j.head.set(j.chest.x, D.headY - cr * 0.95, this.lean * 0.22 + 0.02);
+    j.head.set(j.chest.x, D.headY - cr * 0.95 + this.bob, this.lean * 0.22 + 0.02);
     j.shL.set(j.chest.x - D.shoulderX, j.chest.y - 0.02, j.chest.z);
     j.shR.set(j.chest.x + D.shoulderX, j.chest.y - 0.02, j.chest.z);
     j.hipL.set(-D.hipX, j.pelvis.y - 0.04, j.pelvis.z); j.hipR.set(D.hipX, j.pelvis.y - 0.04, j.pelvis.z);
-    j.ftL.set(-0.17, 0.06, -0.12); j.ftR.set(0.17, 0.06, 0.14);
+    j.ftL.copy(this.foot.L); j.ftR.copy(this.foot.R);
     const fwd = new THREE.Vector3(0, 0, 1), down = new THREE.Vector3(0, -1, -0.3).normalize();
     ik2(j.hipL, j.ftL, D.thigh, D.shin, fwd, j.knL, V());
     ik2(j.hipR, j.ftR, D.thigh, D.shin, fwd, j.knR, V());
@@ -173,7 +174,7 @@ export class Vessel {
     }
     for (const x of this.extras) {
       if (x.joint) x.mesh.position.copy(j[x.joint]).add(P[x.part].dent);
-      else if (x.mesh.userData.foot) { const f = j['ft' + x.mesh.userData.foot]; x.mesh.position.set(f.x, 0.03, f.z + 0.05); }
+      else if (x.mesh.userData.foot) { const f = j['ft' + x.mesh.userData.foot]; x.mesh.position.set(f.x, f.y - 0.03, f.z + 0.05); }
     }
     // the neck: from the chest's top to the base of the head
     const nb = V().copy(j.chest).add(new THREE.Vector3(0, 0.07, 0)), nt = V().copy(j.head).add(new THREE.Vector3(0, -0.08, 0));
