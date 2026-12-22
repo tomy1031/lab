@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { RADIUS, CUBE, HAZARD_COLOR, DIR_VECTORS, dirAngle, cubeAngle } from '../../core/constants.js';
 import { cubeGeometry, CUBE_BEVEL, faceGeometry, FACE_TABLE_Z, gemGeometry, oreGeometry, sphereGeometry, spikeGeometry, ringGeometry, chunkGeometry, quadGeometry } from './notes-geom.js';
+import { hitStrength, debrisScale } from '../feedback.js';
 import { crystalMaterial, ringMaterial, glowMaterial, sparkMaterial, debrisMaterial, decalMaterial, wallMaterial } from './notes-shaders.js';
 
 const EYE = new THREE.Vector3(0, 1.6, 0);
@@ -36,6 +37,8 @@ const _s = new THREE.Vector3();
 const _c = new THREE.Color();
 const _c2 = new THREE.Color();
 const _plane = new THREE.Vector4();
+const _t = new THREE.Vector3();
+const _ds = [1, 1, 1];          // debrisScale(): [count ×, speed ×, spread ×] of the hit being drawn
 const _NOPLANE = new THREE.Vector4(0, 0, 0, 0);
 
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -519,11 +522,16 @@ export class NoteViews {
     const st = 0.88 + 0.24 * clamp01(e.strength == null ? 0.5 : e.strength);
     const vel = h.velocity || _v2.set(0, 0, 0);
     const speed = vel.length();
-    const more = perfect ? 1.6 : 1;
+    // the swing decides the ending: a hard, clean hit throws more, faster debris, tighter along the cut / swing
+    const str = hitStrength(kind, h.quality, h.power);
+    debrisScale(str, _ds);
+    const cnt = _ds[0], spd = _ds[1], spr = _ds[2];
+    const more = (perfect ? 1.6 : 1) * cnt;
     const seed = r ? r.seed : 0.3;
     _c2.copy(col).lerp(WHITE, 0.45);
-    if (perfect) { this._flash(h.point || pos, R * 1.0, R * 2.6, GOLD, 1.5, 0.15); this._flash(h.point || pos, R * 0.4, R * 1.3, WHITE, 1.4, 0.08); }
-    else this._flash(h.point || pos, R * 0.8, R * 2.0, col, 0.8, 0.13);
+    const fl = 0.8 + 0.4 * str;
+    if (perfect) { this._flash(h.point || pos, R * 1.0, R * 2.6 * fl, GOLD, 1.5 * fl, 0.15); this._flash(h.point || pos, R * 0.4, R * 1.3, WHITE, 1.4, 0.08); }
+    else this._flash(h.point || pos, R * 0.8, R * 2.0 * fl, col, 0.8 * fl, 0.13);
 
     if (kind === 'slash') {
       const fam = this._slashFam(e.dir);
@@ -539,58 +547,63 @@ export class NoteViews {
       const vb = vel.clone().multiplyScalar(speed > 0.01 ? Math.min(1, 5 / speed) * 0.35 : 0);
       for (const sgn of [1, -1]) {
         const plane = new THREE.Vector4(no.x * sgn, no.y * sgn, no.z * sgn, d * sgn);
-        const sepv = n.clone().multiplyScalar(sgn * 1.6).add(vb);
+        const sepv = n.clone().multiplyScalar(sgn * 1.6 * spd).add(vb);
         const axis = new THREE.Vector3().crossVectors(n, Z_AXIS).multiplyScalar(sgn);
         if (axis.lengthSq() < 1e-4) axis.set(0, sgn, 0);
         axis.normalize();
         this._fx.push({ type: 'half', t0: this._time, dur: 0.45, fam, pos: pos.clone(), q: qn, scale, plane, vel: sepv, axis, spin: 7 + Math.random() * 5, col: col.clone(), seed });
       }
-      // sparks along the cut direction (the blade's motion), fanning slightly in the cut plane
+      // sparks along the cut direction (the blade's motion), fanning in the cut plane (across the motion)
+      _t.copy(n);
       _v.copy(vel).normalize();
       if (_v.lengthSq() < 0.5) _v.set(0, -1, 0);
+      _t.cross(_v);
       const ns = this._n(26 * more);
       for (let i = 0; i < ns; i++) {
-        const sp = 2.5 + Math.random() * 6;
+        const sp = (2.5 + Math.random() * 6) * spd;
+        const fan = (Math.random() - 0.5) * 2.2 * spr;
         const rd = this._rndDir();
-        this._spark(point, _v.x * sp + rd.x * 1.3, _v.y * sp + rd.y * 1.3, _v.z * sp + rd.z * 1.3 + 0.6, 0.25 + Math.random() * 0.3, i % 3 ? col : _c2, 0.012 + Math.random() * 0.01);
+        const j = 0.8 * spr;
+        this._spark(point, _v.x * sp + _t.x * fan + rd.x * j, _v.y * sp + _t.y * fan + rd.y * j, _v.z * sp + _t.z * fan + rd.z * j + 0.6, 0.25 + Math.random() * 0.3, i % 3 ? col : _c2, 0.012 + Math.random() * 0.01);
       }
       // a thin white-hot line along the cut, briefly
       this._fx.push({ type: 'streak', t0: this._time, dur: 0.16, x: point.x, y: point.y, z: point.z, ax: _v.x * R * 1.6, ay: _v.y * R * 1.6, az: _v.z * R * 1.6, w: 0.025, r: 1.4, g: 1.3, b: 1.15 });
     } else if (kind === 'smash') {
-      const nc = Math.round((8 + Math.random() * 6) * (this._pmul < 1 ? 0.75 : 1));
+      const nc = Math.round((8 + Math.random() * 6) * (this._pmul < 1 ? 0.75 : 1) * cnt);
       _c.copy(col).multiplyScalar(0.55);
       for (let i = 0; i < nc; i++) {
         const rd = this._rndDir();
         const o = _v.copy(pos).addScaledVector(rd, R * 0.5);
-        const k = 0.45 + Math.random() * 0.25;
-        this._chunk(o, vel.x * k + rd.x * 2.6, vel.y * k + rd.y * 2.6 + 0.8, vel.z * k + rd.z * 1.2 + 0.5, 0.42 + Math.random() * 0.15, i % 4 ? _c : col, R * (0.22 + Math.random() * 0.2), 1.0);
+        const k = (0.45 + Math.random() * 0.25) * spd;      // thrown along the hammer's velocity …
+        const sc = 2.6 * spr;                                 // … with less scatter when the smash is clean
+        this._chunk(o, vel.x * k + rd.x * sc, vel.y * k + rd.y * sc + 0.8, vel.z * k + rd.z * 1.2 * spr + 0.5, 0.42 + Math.random() * 0.15, i % 4 ? _c : col, R * (0.22 + Math.random() * 0.2), 1.0);
       }
-      this._flash(pos, R * 1.2, 0.75, col, 1.1, 0.24, 1);
-      this._flash(pos, R * 0.8, 0.45, WHITE, 0.5, 0.16, 1, 0.03);
+      this._flash(pos, R * 1.2, 0.75 * fl, col, 1.1 * fl, 0.24, 1);
+      this._flash(pos, R * 0.8, 0.45 * fl, WHITE, 0.5, 0.16, 1, 0.03);
       const ns = this._n(28 * more);
-      for (let i = 0; i < ns; i++) { const rd = this._rndDir(); this._spark(pos, rd.x * 5 + vel.x * 0.3, rd.y * 5 + vel.y * 0.3, rd.z * 3 + 1, 0.3 + Math.random() * 0.25, i % 2 ? col : _c2, 0.014, -5); }
+      for (let i = 0; i < ns; i++) { const rd = this._rndDir(); this._spark(pos, rd.x * 5 * spd + vel.x * 0.3 * spd, rd.y * 5 * spd + vel.y * 0.3 * spd, rd.z * 3 + 1, 0.3 + Math.random() * 0.25, i % 2 ? col : _c2, 0.014, -5); }
     } else if (kind === 'punch') {
       this._fx.push({ type: 'cone', t0: this._time, dur: 0.3, x: pos.x, y: pos.y, z: pos.z, r: col.r, g: col.g, b: col.b, R });
       const ns = this._n(30 * more);
       for (let i = 0; i < ns; i++) {
         const rd = this._rndDir();
-        const sp = 3 + Math.random() * 5;
-        this._spark(pos, rd.x * 1.8 + vel.x * 0.2, rd.y * 1.8 + vel.y * 0.2, -sp, 0.3 + Math.random() * 0.25, i % 3 ? col : _c2, 0.016, -6, 1.8);
+        const sp = (3 + Math.random() * 5) * spd;
+        this._spark(pos, rd.x * 1.8 * spr + vel.x * 0.2 * spd, rd.y * 1.8 * spr + vel.y * 0.2 * spd, -sp, 0.3 + Math.random() * 0.25, i % 3 ? col : _c2, 0.016, -6, 1.8);
       }
       this._flash(pos, R, R * 2.2, col, 0.9, 0.18, 1);
     } else if (kind === 'guard') {
       const ns = this._n(30 * more);
       for (let i = 0; i < ns; i++) {
         const a = (i / ns) * 6.2832 + Math.random() * 0.2;
-        const sp = 3 + Math.random() * 2.5;
+        const sp = (3 + Math.random() * 2.5) * spd;
         this._spark(h.point || pos, Math.cos(a) * sp, Math.sin(a) * sp, 0.8 + Math.random(), 0.28 + Math.random() * 0.15, i % 2 ? col : _c2, 0.015, -2, 3.5);
       }
       this._flash(h.point || pos, R, R * 2.8, col, 1.0, 0.2, 1);
     } else if (kind === 'shot') {
-      const nc = this._n(12);
+      const nc = this._n(12 * cnt);
       for (let i = 0; i < nc; i++) {
         const a = (i / nc) * 6.2832 + Math.random() * 0.4;
-        const sp = 1.6 + Math.random() * 2.2;
+        const sp = (1.6 + Math.random() * 2.2) * spd;
         const o = _v.set(pos.x + Math.cos(a) * R * 0.6, pos.y + Math.sin(a) * R * 0.6, pos.z);
         this._chunk(o, Math.cos(a) * sp, Math.sin(a) * sp, 0.6 + Math.random(), 0.45 + Math.random() * 0.12, i % 3 ? col : _c2, R * (0.16 + Math.random() * 0.12), 1.4, 1, -3);
       }

@@ -211,15 +211,16 @@ export class Sparks {
 
   _rnd() { this._seed = (this._seed * 16807) % 2147483647; return this._seed / 2147483647; }
 
-  /** Throw `count` sparks from p along velocity v (world, m/s) in colour c (THREE.Color, linear). */
-  burst(p, v, c, count) {
+  /** Throw `count` sparks from p along velocity v (world, m/s) in colour c (THREE.Color, linear); `power` scales their speed. */
+  burst(p, v, c, count, power = 1) {
     for (let i = 0; i < count; i++) {
       const k = this._next; this._next = (this._next + 1) % this.n;
       const o = k * 3;
       this._pos[o] = p.x; this._pos[o + 1] = p.y; this._pos[o + 2] = p.z;
       const sp = 1.2 + this._rnd() * 2.2;
       const rx = this._rnd() * 2 - 1, ry = this._rnd() * 2 - 1, rz = this._rnd() * 2 - 1;
-      this._vel[o] = v.x * 0.35 + rx * sp; this._vel[o + 1] = v.y * 0.35 + ry * sp + 0.6; this._vel[o + 2] = v.z * 0.35 + rz * sp;
+      const f = 0.35 * power;   // a stronger swing carries the sparks further along its velocity
+      this._vel[o] = v.x * f + rx * sp; this._vel[o + 1] = v.y * f + ry * sp + 0.6; this._vel[o + 2] = v.z * f + rz * sp;
       const w = this._rnd() * 0.5;
       this._base[o] = c.r + (1 - c.r) * w; this._base[o + 1] = c.g + (1 - c.g) * w; this._base[o + 2] = c.b + (1 - c.b) * w;
       this._age[k] = 0; this._life[k] = 0.22 + this._rnd() * 0.2;

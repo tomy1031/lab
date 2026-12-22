@@ -87,6 +87,7 @@ export class Terrain {
     this.loader = loader;
     this.renderer = renderer;
     this.splitK = splitK;
+    this.imagery = true;
     this.store = store;
     this.group = new THREE.Group();
     this.group.name = 'terrain';
@@ -215,7 +216,8 @@ export class Terrain {
   // is the node drawable? (requests what it needs, queues its mesh build)
   ready(n, prio) {
     n.used = this.now;
-    const img = this.pick(n, 'img', prio), dem = this.pick(n, 'dem', prio);
+    // imagery = false: elevation only (when Google's 3D tiles are drawn instead, the ground is still needed)
+    const img = this.imagery === false ? null : this.pick(n, 'img', prio), dem = this.pick(n, 'dem', prio);
     if (img === 'wait' || dem === 'wait') return !!n.mesh;
     const want = { img: img && img.url, dem: dem && dem.url };
     if (n.mesh && n.src && n.src.img === want.img && n.src.dem === want.dem) return true;

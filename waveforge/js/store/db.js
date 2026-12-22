@@ -1,6 +1,8 @@
 // js/store/db.js — a thin promise wrapper over one IndexedDB database 'waveforge' (version 1).
 // Stores: 'songs' (keyPath 'id'), 'audio' / 'analysis' / 'scores' / 'kv' (out-of-line keys).
-// Every operation runs in its own transaction and resolves when the transaction has completed.
+// Every operation runs in its own transaction and resolves when the transaction has completed (batch(): several writes,
+// across stores, in one transaction). The schema is unchanged since version 1: a song's previous analysis (one backup
+// generation) is just another record of 'analysis', under the key `${songId}#prev` (js/store/library.js).
 
 const DB_NAME = 'waveforge';
 const DB_VERSION = 1;
@@ -63,8 +65,9 @@ function openDb() {
 }
 
 /**
- * Run fn(store) in a fresh transaction; resolve with fn's result (a request's result) once the transaction completed.
- * @param {string} storeName @param {'readonly'|'readwrite'} mode @param {(s: IDBObjectStore) => (IDBRequest|null)} fn
+ * Run fn(store, tx) in a fresh transaction; resolve with fn's result (a request's result) once the transaction completed.
+ * storeName may be a list of stores (fn then gets store null and uses tx.objectStore).
+ * @param {string | string[]} storeName @param {'readonly'|'readwrite'} mode @param {(s: IDBObjectStore|null, tx: IDBTransaction) => (IDBRequest|null)} fn
  */
 async function run(storeName, mode, fn) {
   let d = await openDb();
@@ -80,7 +83,7 @@ async function run(storeName, mode, fn) {
         tx.oncomplete = () => resolve(req ? req.result : undefined);
         tx.onerror = (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); reject(toError(tx.error || (req && req.error))); };
         tx.onabort = () => reject(toError(tx.error || (req && req.error) || { name: 'AbortError', message: 'transaction aborted' }));
-        try { req = fn(tx.objectStore(storeName)); } catch (e) { try { tx.abort(); } catch (e2) { /* ignore */ } reject(toError(e)); }
+        try { req = fn(Array.isArray(storeName) ? null : tx.objectStore(storeName), tx); } catch (e) { try { tx.abort(); } catch (e2) { /* ignore */ } reject(toError(e)); }
       });
     } catch (e) {
       if (e && e.retry) { opening = null; d = await openDb(); continue; } // connection was closed: reopen once
@@ -104,6 +107,48 @@ export const db = {
   keys(store) { return run(store, 'readonly', (s) => s.getAllKeys()); },
   /** Remove everything from a store. */
   async clear(store) { await run(store, 'readwrite', (s) => s.clear()); },
+  /**
+   * Several writes in ONE transaction (all or nothing): [{ store, value, key? } | { store, delete: key } |
+   * { store, key, update: (stored) => newValue | undefined }]. An update op reads the record and writes what its
+   * function returns (undefined: no write) in the same transaction, so nothing written meanwhile by another tab is
+   * lost; a function that throws aborts the whole batch (the batch rejects with that error).
+   * Used to swap a song's analysis and its backup together with the song's meta, and to change a few fields of a record.
+   */
+  async batch(ops) {
+    const list = Array.from(ops || []);
+    if (!list.length) return;
+    const stores = [...new Set(list.map((o) => o.store))];
+    let thrown = null;
+    try {
+      await run(stores, 'readwrite', (_, tx) => {
+        for (const o of list) {
+          const s = tx.objectStore(o.store);
+          if (typeof o.update === 'function') {
+            const r = s.get(o.key);
+            r.onsuccess = () => {
+              try {
+                const v = o.update(r.result);
+                if (v !== undefined) { if (s.keyPath != null) s.put(v); else s.put(v, o.key); }
+              } catch (e) { thrown = e; try { tx.abort(); } catch (e2) { /* ignore */ } }
+            };
+          } else if ('delete' in o) s.delete(o.delete);
+          else if (o.key === undefined) s.put(o.value);
+          else s.put(o.value, o.key);
+        }
+        return null;
+      });
+    } catch (e) { throw thrown || e; }
+    if (thrown) throw thrown;
+  },
+  /**
+   * Read-modify-write of one record in one transaction: fn(stored) returns the new value (undefined: leave it).
+   * Resolves with what fn returned.
+   */
+  async update(store, key, fn) {
+    let out;
+    await this.batch([{ store, key, update: (v) => (out = fn(v)) }]);
+    return out;
+  },
   /** Storage usage and quota in bytes (zeros when unavailable). */
   async estimate() {
     try {

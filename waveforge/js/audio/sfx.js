@@ -185,6 +185,42 @@ function comboBreak(d, o) {
   d.hp(o, 400, 0.7, 2);
 }
 
+// --- feel layers (js/game/feedback.js mixes them over the hits) --------------------------------------------------
+
+/** A strong hit's extra brightness: crystalline crackle and air, all above 5 kHz. Gain follows the hit strength. */
+function spark(d, o) {
+  d.burst(o, 0, 7600, 1.1, 0.3, 0.02);
+  d.grains(o, 0.001, 0.07, 26, 0.0018, 9500, 1.4, 0.22, 0.08, 1.8);
+  d.modes(o, 0.0005, [6270, 0.07, 0.05, 8130, 0.05, 0.04, 10550, 0.04, 0.03]);
+  d.hp(o, 4000, 0.7, 2);
+}
+
+/** The hammer's heavy low thump on a strong smash (80 → 42 Hz, felt more than heard). */
+function thump(d, o) {
+  d.chirp(o, 0, 0.2, 88, 42, 0.03, 0.7, 0.17, 0.0008);
+  d.chirp(o, 0, 0.05, 220, 110, 0.01, 0.12, 0.04);
+  d.burst(o, 0, 700, 0.9, 0.08, 0.025);
+  d.lp(o, 900, 0.7, 1);
+  d.hp(o, 30, 0.7, 1);
+}
+
+/** The tonal layer of a hit, at CHIME_MIDI (C#6 = 1108.7 Hz); js/audio/key.js picks its playbackRate. */
+function chime(d, o) {
+  tone(d, o, 0, 1108.73, GLASS, 0.3, 0.32, 0.0012);
+  d.modes(o, 0, [1108.73 * 4.02, 0.03, 0.08]);
+  d.hp(o, 500, 0.7, 1);
+}
+
+/** Combo milestone: a short rising shimmer on root – fifth – octave – fifth – octave (fits major and minor). */
+function milestone(d, o) {
+  const f0 = 1046.5;                                                               // C6 (MILESTONE_MIDI = 84)
+  const steps = [1, 1.4983, 2, 2.9966, 4];
+  for (let k = 0; k < steps.length; k++) tone(d, o, k * 0.045, f0 * steps[k], GLASS, 0.17 * (1 - k * 0.08), 0.3 + k * 0.05, 0.002);
+  d.sweep(o, 0, 0.32, [0, 3000, 0.25, 11000], 2, [0, 0, 0.06, 1, 0.22, 0.6, 0.32, 0], 0.05, 2);
+  d.grains(o, 0.1, 0.25, 22, 0.002, 9500, 1.4, 0.05, 0.3, 1);
+  d.hp(o, 600, 0.7, 1);
+}
+
 function uiHover(d, o) {
   d.modes(o, 0, [3200, 0.3, 0.014, 5100, 0.1, 0.01]);
   d.burst(o, 0, 6500, 1, 0.1, 0.004);
@@ -292,6 +328,10 @@ const BANK = {
   swing: [0.18, swing, HIT * 1.25, false, 0.02, 0.01],
   combo_up: [0.26, comboUp, HIT * 1.0, false, 0.0006, 0.03],
   combo_break: [0.28, comboBreak, HIT * 0.8, false, 0.0006, 0.03],
+  spark: [0.1, spark, HIT * 0.75, true, 0.0004, 0.012],
+  thump: [0.22, thump, HIT * 0.55, true, 0.0008, 0.03],
+  chime: [0.3, chime, HIT * 1.15, false, 0.001, 0.04],
+  milestone: [0.5, milestone, HIT * 1.2, false, 0.002, 0.08],
   ui_hover: [0.03, uiHover, UI * 1.1, false, 0.0005, 0.008],
   ui_click: [0.07, uiClick, UI, false, 0.0005, 0.012],
   ui_back: [0.09, uiBack, UI, false, 0.0005, 0.015],

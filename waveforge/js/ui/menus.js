@@ -654,7 +654,8 @@ export class Menus extends Emitter {
     const d = this.data || {};
     const r = d.results || {};
     const song = d.song || null;
-    const p = this._transientPanel('results', 1640, 1300);
+    const p = this._transientPanel('results', 1640, 1400);
+    this._resultsPanel = p;
     const counts = { perfect: 0, great: 0, good: 0, bad: 0, miss: 0, ...(r.counts || {}) };
     const rank = r.rank || (r.failed ? 'F' : '');
     p.setBuild((pp, ctx) => {
@@ -707,8 +708,9 @@ export class Menus extends Emitter {
         drawText(ctx, fmtInt(counts[k]), RX + RW, y, { size: 34, weight: 700, align: 'right' });
       });
       this._drawTiming(ctx, RX, 830, RW, r.timing);
-      pp.add(button({ id: 'retry', x: X, y: 1090, w: 740, h: 160, icon: 'retry', label: 'もう一度', en: 'RETRY', size: 50, onClick: () => this.emit('restart', {}) }));
-      pp.add(button({ id: 'songs', x: pp.w - X - 740, y: 1090, w: 740, h: 160, style: 'primary', icon: 'list', label: '曲をえらぶ', en: 'SONGS', size: 50, sound: 'ui_back', onClick: () => this.emit('back', {}) }));
+      this._drawTimingLine(pp, ctx, X, 1010, pp.w - 2 * X, d.timing);
+      pp.add(button({ id: 'retry', x: X, y: 1190, w: 740, h: 160, icon: 'retry', label: 'もう一度', en: 'RETRY', size: 50, onClick: () => this.emit('restart', {}) }));
+      pp.add(button({ id: 'songs', x: pp.w - X - 740, y: 1190, w: 740, h: 160, style: 'primary', icon: 'list', label: '曲をえらぶ', en: 'SONGS', size: 50, sound: 'ui_back', onClick: () => this.emit('back', {}) }));
     });
     // the big rank letter: its own small quad so that it can animate without redrawing the panel
     const rp = this.kit.addPanel({ width: 520, height: 440, glass: false, name: 'rank' });
@@ -738,6 +740,46 @@ export class Menus extends Emitter {
       if (d.newBest && !best && t > 1.3) { best = true; this.kit.sfx('new_best'); }
       if (k >= 1 && (!d.newBest || best)) this._anim = null;
     };
+  }
+
+  /** The results screen's timing line (and buttons) after main.js updated a correction. */
+  updateTiming(timing) {
+    if (this.screen !== 'results' || !this.data) return;
+    this.data.timing = timing;
+    if (this._resultsPanel) this._resultsPanel.invalidate();
+  }
+
+  /**
+   * One line about the automatic timing correction (js/game/autotiming.js; main.js learnTiming): what was measured and
+   * what was done. Automatic setting off: the tendency + 「この曲を補正」. A global suggestion: a second line + one button.
+   */
+  _drawTimingLine(pp, ctx, x, y, w, t) {
+    if (!t || !t.summary) return;
+    const s = t.summary, d = t.decision || {};
+    const med = Math.round(s.median), abs = Math.abs(med);
+    const dir = med < 0 ? '早め' : '遅め';
+    let text, button1 = null;
+    if (t.applied) text = `タイミング：平均 ${abs} ms ${dir} → この曲を ${Math.abs(t.applied)} ms 補正しました`;
+    else if (!s.n) text = 'タイミング：この武器では測っていません';
+    else if (d.reason === 'bot') text = `タイミング：オート演奏は補正に使いません（${signed(med, ' ms')}）`;
+    else if (d.reason === 'few') text = `タイミング：打った数が少ないので補正しません（${s.n} 回）`;
+    else if (d.reason === 'scattered') text = `タイミング：ばらつきが大きいので補正しません（±${Math.round(s.spread)} ms）`;
+    else if (d.tendency === 'ok' || d.reason === 'unsure') text = `タイミング：ほぼぴったり（${signed(med, ' ms')}）`;
+    else if (d.reason === 'cap') text = `タイミング：平均 ${abs} ms ${dir}（この曲の補正は上限 ${signed(t.offsetMs, ' ms')} です）`;
+    else if (!t.auto && d.stepMs) {
+      text = `タイミング：平均 ${abs} ms ${dir}`;
+      button1 = button({ id: 'timing-song', x: x + w - 380, y: y + 4, w: 380, h: 64, label: `この曲を補正（${signed(d.stepMs, ' ms')}）`, size: 26, onClick: () => this.emit('timing', { action: 'song' }) });
+    } else text = `タイミング：平均 ${abs} ms ${dir}`;
+    if (t.globalApplied) text += `　全体の補正を ${signed(t.globalApplied, ' ms')} 動かしました`;
+    drawText(ctx, text, x, y + 48, { size: 32, weight: 700, color: THEME.text, maxW: button1 ? w - 400 : w });
+    if (button1) pp.add(button1);
+    const g = t.suggestion;
+    if (g) {
+      drawText(ctx, `最近の ${g.songs} 曲がそろって ${Math.abs(g.amountMs)} ms ${g.amountMs > 0 ? '遅め' : '早め'}：全体のタイミング補正を動かせます`, x, y + 112,
+        { size: 28, color: THEME.dim, maxW: w - 400 });
+      pp.add(button({ id: 'timing-global', x: x + w - 380, y: y + 72, w: 380, h: 64, style: 'primary', label: `全体を ${signed(g.amountMs, ' ms')} 補正`, size: 26,
+        onClick: () => this.emit('timing', { action: 'global' }) }));
+    }
   }
 
   _drawTiming(ctx, x, y, w, timing) {

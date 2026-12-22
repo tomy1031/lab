@@ -5,10 +5,25 @@
 
 **あそぶ：https://tomy1031.github.io/lab/sky-atlas/**
 
-## なぜ Google Earth のデータではないのか
+## Google の立体の地図（オンライン）
 
-Google Earth と同じ立体の街は、Google Maps Platform の「Photorealistic 3D Tiles」として使えます。ただし規約で、前もって取得・保存・キャッシュすることが禁止されています（[Map Tiles API Policies](https://developers.google.com/maps/documentation/tile/policies)）。個人用でも、PWA のキャッシュでも同じです。
-そこで SKY ATLAS は、**保存してよいオープンデータ**だけで世界を組み立てています。
+ネットがあるときは、Google Earth と同じ立体の街（Google Maps Platform の「Photorealistic 3D Tiles」）で飛べます。自分の Google Cloud の API キーが必要です。
+
+1. ページを開き、メニューの「Google の立体の地図（オンライン）」にキーを入れて **保存** します。キーはその端末（ブラウザ）の中にだけ残り、ほかへは送りません。
+2. 「Google の立体の地図を使う」がオンなら、飛ぶときに Google の立体の地図を読み込みます。画面の下に「Google Maps」と出典が出ます。
+3. ネットがない・キーがない・回数の上限・読み込みの失敗のときは、自動でいつもの地図（下のオープンデータ）に戻ります。
+
+料金がかからないように、次のようにしています。
+
+- Google が数えるのは「根っこ」の読み込み（root tileset request）だけです。根っこは **ページを開くごとに 1 回だけ** 読み、そのあと約 3 時間は場所を変えても読み直しません。
+- その日に何回読んだかを、メニューに出します（Google と同じ太平洋時間の日付で数えます）。
+- Google Cloud の割り当てで「3D Tiles root requests per day」を小さくしておけば、それ以上は Google が断ります。断られたら、いつもの地図で飛び続けます。
+
+規約（[Map Tiles API Policies](https://developers.google.com/maps/documentation/tile/policies)）で、前もって取得・保存・キャッシュすることは禁止されています。なので Google の地図は **ダウンロードせず、オフラインでは使いません**。service worker も Google のデータは保存しません。
+
+## オフライン用のオープンデータ
+
+ダウンロードしてオフラインで飛ぶときは、**保存してよいオープンデータ**だけで世界を組み立てています。
 
 | データ | 中身 | 使う範囲 |
 |---|---|---|
@@ -70,6 +85,7 @@ VR 酔いを防ぐため、曲がるときや速さが変わるときは視野�
 - **`js/air.js`**：空気の動きです。高さで向きを変える風、上昇気流（積雲の下）、斜面に当たる風の上昇を、エリアごとに同じ配置で作ります。
 - **`js/props.js`**：自分のまわりに見えるものです。ほうき、グライダーの操縦席と計器、気球のかご・バーナー・球皮、じゅうたん、ムササビの膜、ジェットの炎、上昇気流の雲。
 - **`js/audio.js`**：その場で作る音です。風、バーナー・噴射、グライダーのバリオ（上昇すると速く高く鳴る）。
+- **`js/google3d.js`**：Google の立体の地図です。[3d-tiles-renderer](https://github.com/NASA-AMMOS/3DTilesRendererJS)（Apache-2.0、`js/vendor/tiles3d.module.min.js` にまとめたもの）で読み込み、根っこの読み込みは 1 回だけにします。地球の中心を基準にした座標を、エリアの中心から見た向き（東・上・南）に直し、ジオイドとの高さのずれは、まわりの地面と標高データを比べて合わせます。地面との当たりにも Google の地形と建物を使います。
 - **`sw.js`**：ゲーム本体（ページ・コード・three.js）をオフライン用に保存します。地図データはゲーム自身の保存場所にあるので、ゲームを更新してもダウンロードは消えません。
 
 ## 開発

@@ -3,6 +3,8 @@
 // js/chart/rules.js with geometry computed here from js/core/constants.js. Run: node tests/chart.mjs   (< 60 s)
 import { generateChart } from '../js/chart/generate.js';
 import { makeSong, degenerateAnalyses } from './chart-synth.mjs';
+import { repeatAndDynamicsChecks, perturb } from './chart-repeat.mjs';
+import { readFileSync, existsSync } from 'node:fs';
 import * as R from '../js/chart/rules.js';
 import { DIFFICULTIES, DIR, DIR_VECTORS, dirDelta, SCORE, laneX, laneY, shotX, shotY, HIT_Z, DEFAULT_EYE_HEIGHT } from '../js/core/constants.js';
 import { kindForHand, normalizeLoadout, loadoutKey } from '../js/core/weapons.js';
@@ -322,6 +324,20 @@ for (const junk of [null, undefined, 42, 'x', [], { beats: 'no', onsets: {}, mel
   try { const c = generateChart(junk, { difficulty: 'hard' }); check('never-throws', Array.isArray(c.notes) && c.stats.maxScore === 0, () => 'junk input gave notes'); } catch (e) { check('never-throws', false, () => `junk ${JSON.stringify(junk)}: ${e.message}`); }
 }
 
+// the bundled songs (exact repeats, the choreography reused across them) and a copy whose onsets differ slightly between
+// the repeats: every difficulty × loadout must still keep all the rules above
+for (const id of ['ignition', 'aurora', 'abyss', 'lantern', 'crystal']) {
+  const url = new URL(`../songs/wf-${id}.analysis.json`, import.meta.url);
+  if (!existsSync(url)) continue;
+  const a = JSON.parse(readFileSync(url, 'utf8')), b = perturb(a, 7);
+  for (let di = 0; di < 4; di++) for (const loadout of LOADOUTS) {
+    run(a, di, loadout, 1, { saneBeats: true, ctx: `${id} ${DIFFICULTIES[di].id} ${loadoutKey(loadout)}` });
+    run(b, di, loadout, 1, { saneBeats: true, ctx: `${id} jittered ${DIFFICULTIES[di].id} ${loadoutKey(loadout)}` });
+  }
+}
+// repeats and dynamics (tests/chart-repeat.mjs)
+const shapeLines = repeatAndDynamicsChecks(check);
+
 // ---- report -------------------------------------------------------------------------------------------------------------
 let failed = 0;
 for (const [name, c] of tally) {
@@ -334,5 +350,7 @@ for (const r of rows) {
   const n = r.charts || 1, ra = r.ratios.length ? r.ratios : [0];
   console.log(`${r.id.padEnd(10)} ${String(r.charts).padStart(6)} ${f(r.notes / n, 0)} ${f(r.nps / n)} ${f(ra.reduce((p, q) => p + q, 0) / ra.length)} (${Math.min(...ra).toFixed(2)}–${Math.max(...ra).toFixed(2)})     ${f(r.peak)} ${f(r.beads / n, 0)} ${f(r.walls / n, 1)} ${f(r.mines / n, 1)} ${f(200 * r.doubles / Math.max(1, r.notes), 1)}   ${f(100 * r.hidden / Math.max(1, r.notes), 2)} ${String(r.dropped).padStart(8)} ${String(r.relaxed).padStart(7)} ${f(r.ms / n, 1)}`);
 }
+console.log('');
+for (const l of shapeLines) console.log(l);
 console.log(`\n${failed ? 'FAIL' : 'ok'} — ${[...tally.values()].reduce((p, c) => p + c.n, 0)} checks on ${rows.reduce((p, r) => p + r.charts, 0)} charts in ${((performance.now() - started) / 1000).toFixed(1)} s`);
 process.exit(failed ? 1 : 0);

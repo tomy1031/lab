@@ -3,9 +3,13 @@
 //
 // Graph
 //   song source ─┐
-//                ├─ musicBus (gain 1) ─┬─ musicGain (settings.musicVolume²) ─┐
-//   <audio> → previewGain (fades) ─┘   └─ analyser (bands())                 ├─ limiter ─ output ─ destination
-//   sfx voice → gain → (StereoPanner) → sfxGain (settings.sfxVolume²) ──────┘
+//                ├─ musicBus (gain 1) ─┬─ musicGain (settings.musicVolume²) ─ muffleFilter ─ muffleGain ─┐
+//   <audio> → previewGain (fades) ─┘   └─ analyser (bands())                                             ├─ limiter ─ output ─ destination
+//   sfx voice → gain → (StereoPanner) → sfxGain (settings.sfxVolume²) ─────────────────────────────────┘
+//
+// muffleFilter is a low-pass biquad that rests at the Nyquist frequency, where it is an exact pass-through
+// (b0 = 1, no other terms: no delay, no colour); muffle() sweeps it down for a moment on a miss (js/audio/muffle.js).
+// An IIR biquad has no look-ahead, so the song clock below is unaffected.
 //
 // The clock (the important part)
 //   The source is started so that the song position `from` enters the graph at context time `startCtx`.
@@ -28,6 +32,7 @@
 //   ≤ 0.1 s are slewed away; larger backward gaps freeze the clock until caught up, larger forward gaps snap),
 //   so songTime never runs backwards and has no visible steps. play / resume / an offset change re-anchor at once.
 import { Emitter } from '../core/events.js';
+import { MuffleEnvelope } from './muffle.js';
 
 /** The message shown to the player when a file cannot be decoded. */
 export const DECODE_ERROR_MESSAGE = 'この形式の音声は読みこめませんでした';
@@ -123,7 +128,15 @@ export class AudioEngine extends Emitter {
     this.previewGain.connect(this.musicBus);
     this.musicBus.connect(this.musicGain);
     this.musicBus.connect(this.analyser);
-    this.musicGain.connect(this.limiter);
+    this.muffleFilter = ctx.createBiquadFilter();
+    this.muffleFilter.type = 'lowpass';
+    this.muffleFilter.Q.value = -3;                 // dB: ≈ Butterworth, no resonant bump while sweeping
+    this.muffleFilter.frequency.value = ctx.sampleRate / 2;
+    this.muffleGain = ctx.createGain();
+    this._muffle = new MuffleEnvelope();
+    this.musicGain.connect(this.muffleFilter);
+    this.muffleFilter.connect(this.muffleGain);
+    this.muffleGain.connect(this.limiter);
     this.sfxGain.connect(this.limiter);
     this.limiter.connect(this.output);
     this.output.connect(ctx.destination);
@@ -229,6 +242,7 @@ export class AudioEngine extends Emitter {
    */
   play({ from = 0, delay = 0 } = {}) {
     this.stopPreview();
+    this.resetMuffle();
     this._killSource();
     this._finished = false;
     this._mode = 'playing';
@@ -261,6 +275,7 @@ export class AudioEngine extends Emitter {
 
   /** Stop the song. songTime becomes 0. No 'ended' event. */
   stop() {
+    this.resetMuffle();
     this._killSource();
     this._mode = 'stopped';
     this._finished = false;
@@ -434,6 +449,50 @@ export class AudioEngine extends Emitter {
     if (now === 0) { this.musicGain.gain.value = mv * mv; this.sfxGain.gain.value = sv * sv; }
     if (off !== this._offset) { this._offset = off; this._lastOut = -Infinity; }
   }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // Miss muffle
+
+  /**
+   * Muffle the music for a moment (a miss): low-pass down to < 1 kHz and back in ≈ 0.5 s with a small level dip.
+   * Misses in a run hold it down and it recovers once (js/audio/muffle.js). No effect while not running.
+   */
+  muffle() {
+    if (this.ctx.state !== 'running' || this._disposed) return;
+    const env = this._muffle, now = this.ctx.currentTime;
+    env.trigger(now);
+    const f = this.muffleFilter.frequency, g = this.muffleGain.gain;
+    const d = env.depthAt(now), nyq = this.ctx.sampleRate / 2;
+    for (const prm of [f, g]) {
+      if (prm.cancelAndHoldAtTime) prm.cancelAndHoldAtTime(now); else prm.cancelScheduledValues(now);
+    }
+    const open = env.p.openHz;
+    f.setValueAtTime(Math.min(nyq, env.cutoff(d)), now);
+    g.setValueAtTime(env.level(d), now);
+    if (env.downEnd > now) {
+      f.exponentialRampToValueAtTime(env.cutoff(1), env.downEnd);
+      g.linearRampToValueAtTime(env.level(1), env.downEnd);
+    }
+    f.setValueAtTime(env.cutoff(1), env.holdEnd);
+    g.setValueAtTime(env.level(1), env.holdEnd);
+    f.exponentialRampToValueAtTime(Math.min(nyq, open), env.endTime);
+    g.linearRampToValueAtTime(1, env.endTime);
+    f.setValueAtTime(nyq, env.endTime + 0.002);   // back to the exact pass-through
+  }
+
+  /** Open the music at once (play / stop / setting turned off). */
+  resetMuffle() {
+    if (!this._muffle) return;
+    this._muffle.reset();
+    const now = this.ctx.currentTime;
+    const f = this.muffleFilter.frequency, g = this.muffleGain.gain;
+    f.cancelScheduledValues(0); g.cancelScheduledValues(0);
+    f.setValueAtTime(this.ctx.sampleRate / 2, now); g.setValueAtTime(1, now);
+    if (now === 0) { f.value = this.ctx.sampleRate / 2; g.value = 1; }
+  }
+
+  /** The muffle depth 0..1 the engine has scheduled for now (tests / debug). */
+  get muffleDepth() { return this._muffle.depthAt(this.ctx.currentTime); }
 
   // ---------------------------------------------------------------------------------------------------------
   // Sound effects

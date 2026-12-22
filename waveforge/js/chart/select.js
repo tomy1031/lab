@@ -27,6 +27,65 @@ export function sectionFactor(s) {
   if (s.energy >= 0.5 && s.label !== 'break') f = Math.max(f, 0.92);   // a part that plays out loud is never thin
   return clamp(f, 0.15, 1);
 }
+const QUIET = 0.35;        // dynamics: sections below this intensity (0 = the song's quietest) are thinned …
+const THIN = 0.4;          // … by up to this share (at intensity 0) …
+const LOUD = 0.6;          // … and the notes they give up go to the sections above this intensity
+const PEAK_F = 1.1;        // the most any section's factor may reach (the per-difficulty peak cap still applies on top)
+
+/** Mean of the analysis energy curve over [a, b) (null without a curve). */
+function meanEnergy(tl, a, b) {
+  if (tl.energyAt(a) === null) return null;
+  const n = Math.max(1, Math.ceil((b - a) / 0.25));
+  let s = 0;
+  for (let k = 0; k < n; k++) s += tl.energyAt(a + (k + 0.5) * (b - a) / n);
+  return s / n;
+}
+
+/**
+ * Density factor of every section. Without dynamics: sectionFactor. With dynamics (cfg.dyn): each section gets an
+ * intensity 0..1 relative to the rest of the song (section energy, the energy curve over it, its label); the quiet
+ * ones are thinned and what they give up goes to the loudest, so the whole song keeps its number of notes.
+ * @returns {{f: number[], intensity: number[]|null}}
+ */
+export function sectionFactors(tl, cfg) {
+  const { sections, duration } = tl;
+  const f = sections.map(sectionFactor);
+  if (!cfg.dyn || sections.length < 2) return { f, intensity: null };
+  const curve = sections.map((s) => meanEnergy(tl, s.t0, s.t1));
+  const cMax = Math.max(1e-6, ...curve.map((v) => v || 0));
+  const LBL = { chorus: 0.1, drop: 0.1, build: 0, verse: 0, bridge: 0, break: -0.1, intro: -0.05, outro: -0.05 };
+  const x = sections.map((s, i) => (curve[i] === null ? s.energy : 0.5 * s.energy + 0.5 * curve[i] / cMax) + (LBL[s.label] || 0));
+  const lo = Math.min(...x), hi = Math.max(...x);
+  if (hi - lo < 0.15) return { f, intensity: null };          // a flat song: nothing to shape
+  const I = x.map((v) => (v - lo) / (hi - lo));
+  const L = sections.map((s) => Math.max(0, Math.min(s.t1, duration - END_CLEAR) - Math.max(s.t0, FIRST_NOTE)));
+  // what the quiet parts give up, and how much the loud parts can take below PEAK_F
+  let give = 0, room = 0, wSum = 0;
+  for (let i = 0; i < f.length; i++) {
+    if (I[i] < QUIET) give += L[i] * f[i] * THIN * (QUIET - I[i]) / QUIET;
+    else if (I[i] >= LOUD) { const w = L[i] * f[i] * I[i] * I[i]; wSum += w; room += L[i] * Math.max(0, PEAK_F - f[i]); }
+  }
+  if (give <= 0 || wSum <= 0) return { f, intensity: I };
+  const take = Math.min(give, room), thin = take / give;      // never thin more than the peaks can carry
+  let k = take / wSum;
+  for (let i = 0; i < f.length; i++) if (I[i] >= LOUD && f[i] * (1 + k * I[i] * I[i]) > PEAK_F) k = Math.min(k, (PEAK_F / f[i] - 1) / (I[i] * I[i]));
+  // k was lowered for a section that hit the ceiling: share what is left among the others
+  let placed = 0;
+  for (let i = 0; i < f.length; i++) if (I[i] >= LOUD) placed += L[i] * f[i] * k * I[i] * I[i];
+  let rest = take - placed, extra = 0, openW = 0;
+  for (let i = 0; i < f.length; i++) if (I[i] >= LOUD && f[i] * (1 + k * I[i] * I[i]) < PEAK_F - 1e-6) openW += L[i] * f[i];
+  if (rest > 1e-6 && openW > 0) extra = rest / openW;
+  return {
+    f: f.map((v, i) => {
+      if (I[i] < QUIET) return clamp(v * (1 - thin * THIN * (QUIET - I[i]) / QUIET), 0.1, 1);
+      if (I[i] < LOUD) return v;
+      const u = v * (1 + k * I[i] * I[i]);
+      return Math.min(PEAK_F, u < PEAK_F - 1e-6 ? u + v * extra : u);
+    }),
+    intensity: I,
+  };
+}
+
 /** The first seconds teach rather than test: density ramps from 55 % to 100 %. */
 export function teachFactor(t) { return t < FIRST_NOTE + TEACH ? 0.55 + 0.45 * Math.max(0, t - FIRST_NOTE) / TEACH : 1; }
 
@@ -94,9 +153,12 @@ export function planChains(tl, cfg, reserved, rng) {
     if (c.tier > 2 || c.t < FIRST_NOTE || c.t > duration - END_CLEAR || overlaps(reserved, c.t, c.t) || (slots.length && c.t - slots[slots.length - 1] < sp)) continue;
     slots.push(c.t); room[c.sec]++;
   }
-  const quota = sections.map((s) => 1.05 * cfg.fullNps * sectionFactor(s) * Math.max(0, Math.min(s.t1, duration - END_CLEAR) - Math.max(s.t0, FIRST_NOTE)));
+  const quota = sections.map((s, i) => 1.05 * cfg.fullNps * cfg.secF[i] * Math.max(0, Math.min(s.t1, duration - END_CLEAR) - Math.max(s.t0, FIRST_NOTE)));
   const slotsIn = (a, b) => upperBound(slots, b) - upperBound(slots, a);
   let lastEnd = -99, hand = rng.chance(0.5) ? 1 : 0;
+  // repeats: lead note → the lead note of its twin sound, and the chain placed on each lead note
+  const twinMel = cfg.rep ? new Map() : null, chainOf = new Map();
+  if (twinMel) cands.forEach((c, i) => { const j = cfg.rep.twin[i]; if (c.mi >= 0 && j >= 0 && cands[j].mi >= 0) twinMel.set(c.mi, cands[j].mi); });
   for (let k = 0; k < mel.length; k++) {
     const m = mel[k];
     if (m.beats < minBeats || m.t < FIRST_NOTE + clear || m.conf < MEL_FLOOR) continue;   // the head must be a real onset
@@ -123,7 +185,12 @@ export function planChains(tl, cfg, reserved, rng) {
     room[sk] -= cost;
     const nx = mel[k + 1];
     const rowNext = nx && nx.t - (m.t + m.dur) < 1.5 * bl ? nx.row : clamp(m.row + (m.row > 1 ? -1 : 1), 0, 2);
-    chains.push({ hand, mi: k, t0: m.t, t1, step, n, clear, rowNext, sweep: rng.chance(0.5) ? 1 : -1 });
+    let sweep = rng.chance(0.5) ? 1 : -1;
+    const tw = twinMel ? twinMel.get(k) : undefined, sc = tw === undefined ? null : chainOf.get(tw);
+    if (sc) { hand = sc.hand; sweep = sc.sweep; }                          // a repeated phrase: the same sweep
+    const chain = { hand, mi: k, t0: m.t, t1, step, n, clear, rowNext, sweep };
+    chains.push(chain);
+    if (twinMel) chainOf.set(k, chain);
     lastEnd = t1 + clear;
     hand = 1 - hand;
   }
@@ -140,7 +207,7 @@ function buildWindows(tl, cfg, reserved, usable, shut) {
   for (let b = 0; b < starts.length; b += every) { const t = g[starts[b]]; if (t > lo + 0.2 && t < hi - 0.2) cuts.push(t); }
   for (const s of sections) if (s.t0 > lo + 0.2 && s.t0 < hi - 0.2) cuts.push(s.t0);
   cuts.sort((x, y) => x - y);
-  const wins = [];
+  const wins = [], secE = cfg.dyn ? sections.map((s) => meanEnergy(tl, s.t0, s.t1)) : null;
   let p = 0;
   for (let i = 0; i + 1 < cuts.length; i++) {
     const c0 = cuts[i], c1 = cuts[i + 1];
@@ -159,7 +226,8 @@ function buildWindows(tl, cfg, reserved, usable, shut) {
       idx.sort((x, y) => key(cands[y]) - key(cands[x]) || x - y);
       let mass = 0;
       for (const k of idx) if (!cands[k].tier) mass += cands[k].w;
-      const per = cfg.fullNps * sectionFactor(sections[sec]) * teachFactor(tc);
+      let per = cfg.fullNps * cfg.secF[sec] * teachFactor(tc);
+      if (cfg.dyn && secE[sec] !== null) per *= clamp(1 + 0.8 * (meanEnergy(tl, t0, t1) - secE[sec]), 0.8, 1.2);   // swells inside a part
       wins.push({ t0, t1, sec, idx, len: Math.max(0, free), mass, base: per * Math.max(0, len), target: per * Math.max(0, free) });
     }
   }
@@ -195,6 +263,7 @@ export function selectNotes(tl, cfg, reserved, chains) {
   const altWin = Math.max(0.55 * beatLen, 1.5 * gAny);
   const cap = Math.max(3, Math.floor(1.7 * cfg.fullNps * PEAK_WINDOW));
   const kickHand = sections.map((s, i) => (hash01(cfg.seedInt, i, 77) < 0.5 ? 0 : 1));
+  const twin = cfg.rep ? cfg.rep.twin : null, srcBar = cfg.rep ? cfg.rep.srcBar : null;
 
   // hard / expert: no gap longer than GAP_BEATS in a section with energy ≥ 0.5 (closed from the candidates, the grid
   // positions of tier 5 included)
@@ -243,15 +312,32 @@ export function selectNotes(tl, cfg, reserved, chains) {
     for (const w of wins) {
       let need = w.target * scale[w.sec] + carry;
       for (const i of w.idx) if (taken.has(i)) need -= taken.get(i); else if (!cands[i].force) break;
-      for (const i of w.idx) {
+      // repeats: a sound whose twin (the same slot of the bar it repeats) became a note comes first, one whose twin
+      // did not comes last; a twin in this same window lends its own rank
+      let order = w.idx;
+      if (twin) {
+        const inWin = new Set(w.idx), base = (i) => (cands[i].force ? 100 : 0) - 10 * cands[i].tier + cands[i].w;
+        const rank = (i) => {
+          const j = twin[i];
+          if (j < 0) return base(i) - (srcBar[cands[i].bar] >= 0 ? 0.5 : 0);
+          if (inWin.has(j)) return base(j) - 1e-3;
+          return base(i) + (taken.has(j) ? 12 : -3);
+        };
+        const r = new Map(w.idx.map((i) => [i, rank(i)]));
+        order = w.idx.slice().sort((x, y) => r.get(y) - r.get(x) || x - y);
+      }
+      for (const i of order) {
         if (need < 0.5) break;
         if (taken.has(i)) continue;
         const c = cands[i];
-        let dbl = c.dbl && need >= 1.5 && c.t >= teachEnd && (c.force || !dblNear(c.t));
+        const tw = twin ? twin[i] : -1;
+        let dbl = tw >= 0 && taken.has(tw) ? taken.get(tw) === 2 && c.t >= teachEnd
+          : c.dbl && need >= 1.5 && c.t >= teachEnd && (c.force || !dblNear(c.t));
         let p = tryInsert(c.t, dbl);
         if (p < 0 && dbl) { dbl = false; p = tryInsert(c.t, false); }
         if (p < 0) continue;
         ct.splice(p, 0, c.t); ci.splice(p, 0, i); cd.splice(p, 0, dbl);
+        if (twin) taken.set(i, dbl ? 2 : 1);
         need -= dbl ? 2 : 1;
       }
       carry = clamp(need, -1, 0.5);
@@ -303,7 +389,7 @@ export function selectNotes(tl, cfg, reserved, chains) {
 
   /** Hands in time order: alternate in streams, follow the sound otherwise, keep each weapon's share. */
   const assign = ({ ci, cd }) => {
-    const notes = [], last = [-99, -99], cnt = [0, 0];
+    const notes = [], last = [-99, -99], cnt = [0, 0], handOf = twin ? new Int8Array(cands.length).fill(-1) : null;
     let lastHand = -1, lastT = -99, cp = 0;
     const blocked = (h, t) => {
       while (cp < chains.length && chains[cp].t1 + chains[cp].clear + E <= t) cp++;
@@ -318,6 +404,20 @@ export function selectNotes(tl, cfg, reserved, chains) {
       const able = (h) => t - last[h] >= minGap[h] - 1e-9 && !blocked(h, t);
       const a0 = able(0), a1 = able(1);
       const f0 = a0 && !((lastHand === 0 || lastHand === 2) && t - last[0] < solo[0]), f1 = a1 && !((lastHand === 1 || lastHand === 2) && t - last[1] < solo[1]);
+      // repeats: the hand the twin had (hp), and the hand the next note's twin had (hn)
+      let hp = -1, hn = -1;
+      if (twin && !cd[q]) {
+        if (twin[ci[q]] >= 0) hp = handOf[twin[ci[q]]];
+        const nq = q + 1 < ci.length && !cd[q + 1] ? ci[q + 1] : -1;
+        if (nq >= 0 && twin[nq] >= 0 && hp !== handOf[twin[nq]] && cands[nq].t - t < minGap[handOf[twin[nq]]] - 1e-9) hn = handOf[twin[nq]];
+        if (hn > 1) hn = -1;
+        // a stream that would turn a repeated phrase round (its hands swapped from here on): leave out a weak note
+        // rather — this one when its own hand is still busy, or the one before, when it would take the hand needed
+        // … but never where leaving it out would open a gap the gap rule forbids (GAP_BEATS, from the last note kept)
+        const weak = !c.force && c.m < 0.75 && (q + 1 < ci.length ? cands[ci[q + 1]].t : duration) - lastT <= GAP_BEATS * beatLen;
+        if (weak && ((hp === 0 && !f0 && f1) || (hp === 1 && !f1 && f0))) continue;
+        if (weak && hp < 0 && hn >= 0 && cands[ci[q + 1]].m >= c.m && (hn === 0 ? f0 && !f1 : f1 && !f0)) continue;
+      }
       let hand;
       if (cd[q] && a0 && a1) hand = 2;
       else if (!f0 && !f1) continue;
@@ -335,6 +435,8 @@ export function selectNotes(tl, cfg, reserved, chains) {
         s0 += bal; s1 -= bal;
         const nt = q + 1 < ci.length ? cands[ci[q + 1]].t : Infinity, on = onlyHand(nt);   // keep the hand that must
         if (on >= 0 && onlyHand(t) < 0 && nt - t < solo[on]) { if (on) s0 += 3; else s1 += 3; }  // play beside a chain free
+        if (hp === 0) s0 += 8; else if (hp === 1) s1 += 8;                                     // a repeat: the twin's hand
+        if (hn === 0) s1 += 5; else if (hn === 1) s0 += 5;                                     // … and keep the next one's free
         hand = s1 > s0 ? 1 : 0;
       }
       cnt[0] *= 0.92; cnt[1] *= 0.92;
@@ -346,6 +448,68 @@ export function selectNotes(tl, cfg, reserved, chains) {
         last[hand] = t; cnt[hand]++;
       }
       lastHand = hand; lastT = t;
+      if (handOf) handOf[ci[q]] = hand;
+    }
+    return notes;
+  };
+
+  /**
+   * Hard / expert: the picks above keep every gap of a loud section within GAP_BEATS, but the hand assignment may still
+   * have to leave a pick out (no hand free beside a double or a bead chain). Close what that opened again, now with the
+   * hands known: the best candidate near the gap's middle that one hand can play against the notes around it.
+   */
+  const repairGaps = (notes) => {
+    if (!gapSecs.length || !notes.length) return notes;
+    const busyIv = [...reserved, ...chains.map((ch) => [ch.t0, ch.t1])];
+    const used = new Set(notes.map((n) => n.c));
+    const chainBlocks = (h, t) => chains.some((ch) => t > ch.t0 - ch.clear - E && t < ch.t1 + ch.clear + E && (cfg.staff || ch.hand === h));
+    /** can hand h play a single note at t, between the notes already there? */
+    const fits = (h, t) => {
+      if (chainBlocks(h, t)) return false;
+      const p = upperBound(notes.map((n) => n.t), t);
+      const prev = p > 0 ? notes[p - 1] : null, next = p < notes.length ? notes[p] : null;
+      if (prev && t - prev.t < gAny - 1e-9) return false;
+      if (next && next.t - t < gAny - 1e-9) return false;
+      if (prev && (prev.hand === h || prev.dbl) && t - prev.t < solo[h] - 1e-9) return false;
+      if (next && (next.hand === h || next.dbl) && next.t - t < solo[h] - 1e-9) return false;
+      for (let i = p - 1; i >= 0 && t - notes[i].t < solo[h] + 1e-9; i--) if (notes[i].hand === h && t - notes[i].t < minGap[h] - 1e-9) return false;
+      for (let i = p; i < notes.length && notes[i].t - t < solo[h] + 1e-9; i++) if (notes[i].hand === h && notes[i].t - t < minGap[h] - 1e-9) return false;
+      return true;
+    };
+    for (let pass = 0; pass < 8; pass++) {
+      let added = 0;
+      for (const si of gapSecs) {
+        const s = sections[si];
+        const a0 = Math.max(s.t0, FIRST_NOTE), a1 = Math.min(s.t1, duration - END_CLEAR);
+        if (a1 - a0 < GAP_BEATS * beatLen) continue;
+        const occ = [[a0, a0], [a1, a1]];
+        for (const n of notes) if (n.t >= a0 && n.t <= a1) occ.push([n.t, n.t]);
+        for (const r of busyIv) if (r[1] > a0 && r[0] < a1) occ.push([Math.max(a0, r[0]), Math.min(a1, r[1])]);
+        occ.sort((x, y) => x[0] - y[0]);
+        let prev = occ[0][1];
+        for (let q = 1; q < occ.length; q++) {
+          const nx = occ[q][0];
+          if (nx - prev > GAP_BEATS * beatLen * 1.05) {
+            const mid = (prev + nx) / 2, opts = [];
+            for (let k = 0; k < cands.length; k++) {
+              const c = cands[k];
+              if (c.t <= prev + 0.05 || c.t >= nx - 0.05 || !usable[k] || used.has(c)) continue;
+              opts.push([-2 * c.tier + c.w - Math.abs(c.t - mid) / beatLen, k]);
+            }
+            opts.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
+            for (const [, k] of opts) {
+              const c = cands[k], hs = [0, 1].filter((h) => fits(h, c.t));
+              if (!hs.length) continue;
+              const hand = hs.length === 2 ? (k0 !== k1 ? (AFFINITY[k0][c.src] >= AFFINITY[k1][c.src] ? 0 : 1) : (c.kick && !c.snare) === !!kickHand[c.sec] ? 1 : 0) : hs[0];
+              notes.splice(upperBound(notes.map((n) => n.t), c.t), 0, { t: c.t, hand, c, dbl: false });
+              used.add(c); added++;
+              break;
+            }
+          }
+          prev = Math.max(prev, occ[q][1]);
+        }
+      }
+      if (!added) break;
     }
     return notes;
   };
@@ -371,7 +535,7 @@ export function selectNotes(tl, cfg, reserved, chains) {
   // rescale the quotas a few times and keep the pass that fits best
   let best = [], bestErr = Infinity;
   for (let iter = 0; iter < 6; iter++) {
-    const notes = capPeak(assign(pickPass()));
+    const notes = capPeak(repairGaps(assign(pickPass())));
     const got = sections.map(() => 0);
     for (const n of notes) got[n.c.sec]++;
     let err = 0, changed = false;

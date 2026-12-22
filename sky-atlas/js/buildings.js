@@ -179,21 +179,29 @@ export async function fetchBuildings(plan, { signal, store = true } = {}) {
   const area = plan.area;
   const q = overpassQuery(area, plan.buildings.radius);
   let last = null;
-  for (const ep of OVERPASS) {
-    try {
-      const res = await fetch(ep, { method: 'POST', body: new URLSearchParams({ data: q }), signal });
-      if (!res.ok) throw new Error(`Overpass ${res.status}`);
-      const json = await res.json();
-      const buf = pack(json, new Frame(area.lat, area.lon));
-      if (store) {
-        const c = await tileCache();
-        if (c) await c.put(buildingsKey(area), new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }));
+  // the public Overpass servers are often busy: try every mirror, then once more after a short wait
+  for (let round = 0; round < 2; round++) {
+    if (round) await new Promise((r) => setTimeout(r, 8000));
+    for (const ep of OVERPASS) {
+      try {
+        const res = await fetch(ep, { method: 'POST', body: new URLSearchParams({ data: q }), signal });
+        if (!res.ok) throw new Error(`Overpass ${res.status}`);
+        const text = await res.text();
+        let json;
+        try { json = JSON.parse(text); } catch { throw new Error(`Overpass: not JSON (${text.slice(0, 60).replace(/\s+/g, ' ')})`); }
+        // a busy server answers 200 with a "remark" (time out, out of memory) and few or no elements
+        if (json.remark && /error|timed out|out of memory/i.test(json.remark)) throw new Error(`Overpass: ${json.remark.slice(0, 60)}`);
+        const buf = pack(json, new Frame(area.lat, area.lon));
+        if (store) {
+          const c = await tileCache();
+          if (c) await c.put(buildingsKey(area), new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }));
+        }
+        const dv = new DataView(buf);
+        return { count: dv.getUint32(4, true), walls: dv.getUint32(12, true) };
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+        last = e;
       }
-      const dv = new DataView(buf);
-      return { count: dv.getUint32(4, true), walls: dv.getUint32(12, true) };
-    } catch (e) {
-      if (e.name === 'AbortError') throw e;
-      last = e;
     }
   }
   throw last || new Error('Overpass unreachable');

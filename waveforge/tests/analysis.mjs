@@ -278,5 +278,43 @@ if (!noReal && filter.test('perf')) {
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// js/analysis/client.js: an AbortSignal terminates the worker at once and rejects with an AbortError; the next call works
+// ---------------------------------------------------------------------------------------------------------------
+if (filter.test('client abort')) {
+  const { analyzeAudioBuffer } = await import('../js/analysis/client.js');
+  const made = [];
+  class FakeWorker {          // answers with progress, and with a result only when `finish` is set
+    constructor() { this.terminated = false; made.push(this); }
+    postMessage(msg) {
+      setTimeout(() => {
+        if (this.terminated) return;
+        this.onmessage({ data: { type: 'progress', id: msg.id, p: 0.1, stage: 'spectrum' } });
+        if (FakeWorker.finish) setTimeout(() => { if (!this.terminated) this.onmessage({ data: { type: 'done', id: msg.id, analysis: { fake: true } } }); }, 5);
+      }, 5);
+    }
+    terminate() { this.terminated = true; }
+  }
+  const prevWorker = globalThis.Worker;
+  globalThis.Worker = FakeWorker;
+  const buf = { sampleRate: 22050, numberOfChannels: 1, getChannelData: () => new Float32Array(22050) };
+  try {
+    FakeWorker.finish = false;
+    const ac = new AbortController();
+    let progressed = false;
+    const p1 = analyzeAudioBuffer(buf, () => { progressed = true; ac.abort(); }, { signal: ac.signal });
+    const err = await p1.then(() => null, (e) => e);
+    ok(progressed && err && err.name === 'AbortError' && made[0].terminated, `client abort: rejects with ${err && err.name}, worker terminated ${made[0].terminated}`);
+    const pre = new AbortController(); pre.abort();
+    const err2 = await analyzeAudioBuffer(buf, null, { signal: pre.signal }).then(() => null, (e) => e);
+    ok(err2 && err2.name === 'AbortError' && made.length === 1, 'client abort: an already-aborted signal rejects without starting a worker');
+    FakeWorker.finish = true;
+    const res = await analyzeAudioBuffer(buf, null, { signal: new AbortController().signal });
+    ok(res && res.fake === true && made.length === 2 && made[1].terminated, 'client abort: the next call runs normally');
+  } finally {
+    if (prevWorker === undefined) delete globalThis.Worker; else globalThis.Worker = prevWorker;
+  }
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nall ok');
 process.exit(failures ? 1 : 0);
