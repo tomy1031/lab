@@ -556,12 +556,12 @@
       </div>
     </article>
     <article class="work" id="project-zen">
-      <a class="shot" href="project-zen/"><img src="img/project-zen.jpg" alt="Project ZEN の道場――障子の光る明るい間で、面取りした翡翠色の硝子の稽古人形が、朱の線で横薙ぎを予告している" width="1280" height="720" loading="lazy"><span class="no">22</span></a>
+      <a class="shot" href="project-zen/"><img src="img/project-zen.jpg" alt="Project ZEN のプレイヤーの視点――無機質な色の巨大な街で、翡翠色の硝子の敵が撃った朱い弾を、藍色の掌が空中で止めている" width="1280" height="720" loading="lazy"><span class="no">22</span></a>
       <div class="notes">
-        <div class="tags"><span>VR 組手</span><span>時間制御</span><span>Meta Quest・PC</span><span>ハンドトラッキング</span><span>three.js・WebXR</span><span>オフライン対応</span></div>
-        <h2>Project ZEN — 暁の間</h2>
-        <p class="lead">止まれば世界が息をひそめ、動けば世界が動く。動いたぶんだけ時が進む道場で、翡翠色の硝子の稽古人形「器」と、打つ・受ける・いなす・返すを交わす組手です。止まると宙の塵が止まり、音がこもって低くなり、手の振動（時の粒）がゆっくりになります。相手の打ちは朱の線で予告され、避ける・受ける・開いた手で前腕を払っていなす・頭の近くを抜けさせて見切る、の選び方で流れが変わります。打たれた器は破片を散らし、最後は砕けてほどけます。</p>
-        <p class="note">拳・掌底・手刀は、開いた手の当たった向きで決まります。崩れた相手は手首か襟をつかんで投げられます。木刀・湯呑み・鉄瓶・座布団・礫（受け止めて投げ返す）。敵は構えの空きと視線の外を突き、同じ受け方には手を変えてきます。手引き付きの 5 ステージで、評価は守・破・離。コントローラーでもハンドトラッキングでも、PC のマウスとキーボードでも遊べます。</p>
+        <div class="tags"><span>VR アクション</span><span>時間制御</span><span>Meta Quest・PC</span><span>ハンドトラッキング</span><span>three.js・WebXR</span><span>オフライン対応</span></div>
+        <h2>Project ZEN — 止める掌</h2>
+        <p class="lead">動いた分だけ、時が動く。止まれば弾も雨も列車も空中で止まり、動けば自分と同じ速さで世界が動きます。敵も自分も一撃で砕け、やられると世界が巻き戻ってすぐやり直し。掌をかざせば弾は目の前で止まり、突き出せば撃ち返せます。</p>
+        <p class="note">砕いた相手の武器は手元へ飛んできます。拳銃・短機関銃・散弾銃・刀・手裏剣・戻る鉄扇・弓・炸裂玉・時を止める玉。止まった雨粒は手で砕け、通った跡がそこに残ります。鳥居の竹林、ビルの谷の駅、巨大な時計、頭上へ折れ重なる街など 7 つの世界に 23 場面と、終わりのない「無尽」。コントローラーでも、手だけでも、PC でも遊べます。</p>
         <div class="actions">
           <a class="btn primary" href="project-zen/">あそぶ</a>
           <a class="btn" href="https://github.com/tomy1031/lab/tree/HEAD/project-zen">ソースコード</a>
@@ -569,9 +569,10 @@
         <details>
           <summary>中身</summary>
           <ul>
-            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/docs/DESIGN.md">設計書</a>：時間制御の式、組手・手の形・物・ステージのすべての数値</li>
-            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/js/time.js"><code>js/time.js</code></a>：頭と手の速さから時間係数を決め、止水（揺れでは時が動かない静止）を保つ</li>
-            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/js/combat/fight.js"><code>js/combat/fight.js</code></a>・<a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/js/enemy/ai.js"><code>js/enemy/ai.js</code></a>：受け・いなし・見切り・打撃・投げの判定と、構えと視線を読む敵</li>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/docs/DESIGN.md">設計書</a>：何を 100 点とするか、時間・敵・武器・世界の数値</li>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/js/time.js"><code>js/time.js</code></a>：頭と手の速さから、世界の速さを決める</li>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/js/game/figure.js"><code>js/game/figure.js</code></a>：人の速さを超えない敵の体と動き</li>
+            <li><a href="https://github.com/tomy1031/lab/blob/HEAD/project-zen/models/CREDITS.md">モデルのクレジット</a>：Polyfork の 23 個（CC BY 4.0、改変あり）</li>
           </ul>
         </details>
       </div>

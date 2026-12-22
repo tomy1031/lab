@@ -1,0 +1,287 @@
+// js/game/figure.js — one glass figure. Everything it does is a continuous, human-speed motion in GAME time:
+// it walks on its feet, its hands are carried by a speed- and acceleration-limited follower (config FOE.handMax /
+// handAcc), and every attack starts in the body long before it arrives. Nothing it does depends on a clock of yours:
+// stop, and it stops.
+//   walk  : comes to you and punches            throw : aims, then throws a needle (fan: three)
+//   guard : a walker behind a pane of glass     master: throws, and can stop what you send back
+//   gun / smg / shotgun : shoulder, aim, fire, then move to another spot (walking or rolling)      star : a throw that curves
+//   blade : cuts across (duck) or down (step aside)      dash : runs at you in a zigzag      leap : crouches and springs
+// They arrive by growing out of the ground, dropping from above, or running in from afar (enter: 'grow' | 'drop' | 'run').
+import * as THREE from 'three';
+import { FOE } from '../config.js';
+import { Vessel } from '../enemy/rig.js';
+import { glassPane } from '../gfx/materials.js';
+import { makeMesh } from '../objects/items.js';
+
+const V = () => new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+const smooth = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+const RANGED = { throw: {}, fan: {}, master: {}, star: { arm: 'star' }, gun: { arm: 'pistol', shots: 1, aim: 0.95 }, smg: { arm: 'smg', shots: 5, gap: 0.16, aim: 1.05 }, shotgun: { arm: 'shotgun', shots: 1, aim: 1.15 } };
+const DROP = { gun: 'pistol', smg: 'smg', shotgun: 'shotgun', blade: 'katana', star: 'star' };
+const JOINTS = ['head', 'chest', 'pelvis', 'elL', 'haL', 'elR', 'haR', 'knL', 'ftL', 'knR', 'ftR', 'shL', 'shR'];
+export { JOINTS };
+let nextId = 1;
+
+// a hand that can only move like a hand
+class Follower {
+  constructor(p) { this.p = p.clone(); this.v = V(); }
+  to(goal, dt) {
+    if (dt <= 0) return;
+    const d = V().subVectors(goal, this.p), L = d.length();
+    // the fastest speed from which it can still stop at the goal
+    const want = Math.min(FOE.handMax, Math.sqrt(2 * FOE.handAcc * 0.7 * L), L / dt);
+    const wv = L > 1e-6 ? d.multiplyScalar(want / L) : V();
+    const dv = wv.sub(this.v), a = dv.length(), max = FOE.handAcc * dt;
+    if (a > max) dv.multiplyScalar(max / a);
+    this.v.add(dv); this.p.addScaledVector(this.v, dt);
+  }
+}
+
+export class Figure {
+  constructor(scene, spec, rng) {
+    this.bladeDir = new THREE.Vector3(0, 1, 0); this.bladeGoal = new THREE.Vector3(0.1, 0.75, 0.6);
+    this.id = nextId++; this.kind = spec.k; this.rng = rng; this.spec = spec;
+    this.rig = new Vessel(scene, { seed: this.id });
+    const a = (spec.a || 0) * Math.PI / 180, d = spec.d || 4;
+    this.pos = new THREE.Vector3(Math.sin(a) * d, spec.y || 0, -Math.cos(a) * d);
+    this.yaw = Math.atan2(-this.pos.x, -this.pos.z);
+    this.state = 'grow'; this.t = 0; this.wait = spec.first ?? 0.3;
+    this.hp = this.kind === 'master' ? 3 : 1; if (this.kind === 'master') { this.tint = 0x2c4a9c; for (const q of this.rig.partList) q.mat.userData.uniforms.uGlass.value.set(this.tint); }   // the last one is made of the same stuff as your own hands
+    this.side = spec.side || (rng() < 0.5 ? -1 : 1);
+    this.hands = { L: new Follower(new THREE.Vector3(-0.17, 1.12, 0.22)), R: new Follower(new THREE.Vector3(0.17, 1.12, 0.22)) };
+    this.gait = rng() * 6; this.speed = 0; this.aim = V(); this.threat = null; this.palmCool = 1.5; this.caught = null;
+    this.push = V();
+    this.ranged = RANGED[this.kind] || null; this.isGun = !!this.ranged?.shots; this.home = this.pos.clone(); this.goal = null;
+    const arm = this.ranged?.arm || (this.kind === 'blade' ? 'katana' : null); if (arm) { this.weapon = makeMesh(arm); scene.add(this.weapon); }
+    this.enter = spec.enter || 'grow'; this.fall = 0;
+    if (this.enter === 'drop') { this.state = 'drop'; this.fall = 4.2; } else if (this.enter === 'run') { const o = this.pos.clone().setY(0).normalize().multiplyScalar(5.5); this.pos.add(o); this.state = 'runin'; }
+    if (this.kind === 'guard') { this.pane = glassPane(0.52, 0.86); scene.add(this.pane); }
+    this.dead = false; this.gone = false;
+    this.place(0);
+  }
+  get alive() { return !this.dead; }
+  get solid() { return this.alive && this.state !== 'grow' && !(this.state === 'drop' && this.fall > 2.6); }
+  get melee() { return !this.ranged; }
+  get loot() { return DROP[this.kind] || (this.kind === 'master' ? null : 'shard'); }
+  world(name, out = V()) { return this.rig.toWorld(this.rig.j[name], out); }
+
+  // what is swinging at you (world): a fist, or the length of a blade as [hand, tip]
+  fist() { return this.state === 'strike' && this.kind !== 'blade' ? this.world('ha' + this.arm) : null; }
+  edge() { if (this.kind !== 'blade' || (this.state !== 'cut')) return null; const a = this.world('haR'); return [a, a.clone().addScaledVector(this.bladeDir, 0.78)]; }
+
+  gassho() { if (this.dead) return; this.state = 'gassho'; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.pane?.parent?.remove(this.pane); this.weapon = this.pane = null; }
+  stagger(dir, dist = 0.5) {
+    if (this.dead) return;
+    this.state = 'stagger'; this.t = 0; this.threat = null; this.roll = 0;
+    this.push.copy(dir).setY(0); if (this.push.lengthSq() > 1e-6) this.push.normalize().multiplyScalar(dist * 2 / FOE.stagger);
+  }
+
+  // returns 'pane' | 'kill' | 'reform'
+  struck(dir) {
+    if (this.pane) { const p = this.pane; this.pane = null; p.parent?.remove(p); this.stagger(dir, 0.55); this.brokePane = p.position.clone(); return 'pane'; }
+    if (--this.hp > 0) return 'reform';
+    this.dead = true; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.rig.shatter(dir.clone().normalize());
+    return 'kill';
+  }
+  // the master falls apart and gathers himself somewhere else
+  reformAt(angle, dist) {
+    this.pos.set(Math.sin(angle) * dist, 0, -Math.cos(angle) * dist); this.state = 'grow'; this.t = 0; this.wait = 0.5; this.threat = null; this.caught = null; this.palmCool = 1;
+    this.yaw = Math.atan2(-this.pos.x, -this.pos.z);
+  }
+
+  update(gdt, ctx) {
+    if (this.dead) { if (this.rig.updateDebris(gdt, null)) this.gone = true; return; }
+    this.t += gdt; this.palmCool -= gdt;
+    const rig = this.rig, head = ctx.head;
+    const to = V().subVectors(head, this.pos).setY(0), dist = to.length(), dir = to.clone().divideScalar(dist || 1);
+    const side = new THREE.Vector3(dir.z, 0, -dir.x);
+    let L = new THREE.Vector3(-0.17, 1.14 + Math.sin(this.gait * 2) * 0.01, 0.24), R = new THREE.Vector3(0.17, 1.14 + Math.cos(this.gait * 2) * 0.01, 0.24);
+    let lean = 0.05, crouch = 0.1, vel = V(), twist = 0;
+    const melee = this.melee, fast = this.kind === 'dash';
+    rig.group.scale.setScalar(1);
+
+    switch (this.state) {
+      case 'grow': {
+        const k = smooth(this.t / FOE.grow); rig.group.scale.setScalar(Math.max(0.02, k));
+        if (this.t >= FOE.grow) { this.state = 'move'; this.t = 0; }
+        break;
+      }
+      case 'gassho': {   // you have sat down: it puts its palms together, bows, and is gone
+        const k = smooth(this.t / 0.9), e = smooth((this.t - 1.7) / 0.9); L.lerp(new THREE.Vector3(-0.022, 1.3, 0.27), k); R.lerp(new THREE.Vector3(0.022, 1.3, 0.27), k); lean = 0.55 * smooth((this.t - 0.8) / 0.7); this.threat = null; this.roll = 0; this.fall = Math.max(0, this.fall - 2 * gdt); rig.group.scale.setScalar(Math.max(0.01, 1 - e)); if (this.t > 2.6) this.gone = true; break;
+      }
+      case 'drop': {   // from above: the shadow is there first
+        this.fallV = Math.min(3.4, (this.fallV || 0) + 6.5 * gdt); this.fall = Math.max(0, this.fall - this.fallV * gdt); L.set(-0.45, 1.6, 0.05); R.set(0.45, 1.6, 0.05); crouch = 0.4;
+        if (this.fall <= 0) { this.state = 'land'; this.t = 0; ctx.event('land', this); }
+        break;
+      }
+      case 'land': { const k = smooth(this.t / 0.7); crouch = 1.7 * (1 - k); lean = 0.6 * (1 - k); L.set(-0.3, 0.75, 0.3).lerp(new THREE.Vector3(-0.17, 1.14, 0.24), k); if (this.t >= 0.7) { this.state = 'move'; this.t = 0; } break; }
+      case 'runin': {
+        const h = V().subVectors(this.home, this.pos).setY(0), l = h.length(); vel.copy(h).multiplyScalar(Math.min(2.4, l * 2.5) / (l || 1)); lean = 0.5; const sw = Math.sin(this.gait) * 0.28; L.set(-0.2, 1.2, 0.2 + sw); R.set(0.2, 1.2, 0.2 - sw);
+        if (l < 0.35) { this.state = 'move'; this.t = 0; } break;
+      }
+      case 'crouch': {   // leap: a long, clear crouch
+        const k = smooth(this.t / 0.7); crouch = 1.6 * k; lean = 0.35 * k; L.set(-0.3, 0.95, -0.25); R.set(0.3, 0.95, -0.25);
+        if (this.t >= 0.7) { this.state = 'leap'; this.t = 0; this.from = this.pos.clone(); this.to = head.clone().setY(this.pos.y).addScaledVector(dir, -1.0); ctx.event('leap', this); } break;
+      }
+      case 'leap': {
+        const k = Math.min(1, this.t / 1.0); this.pos.lerpVectors(this.from, this.to, k); this.fall = Math.sin(Math.PI * k) * 1.05; crouch = 0.5 + 0.9 * k * k; lean = 0.3; L.set(-0.4, 1.7, 0.15); R.set(0.4, 1.7, 0.15);
+        if (k >= 1) { this.fall = 0; this.state = 'land'; this.t = 0.15; this.wait = 0.15; this.leapt = true; ctx.event('land', this); } break;
+      }
+      case 'cutup': {   // blade: raised high (down-cut) or drawn out to the side (cross-cut)
+        const k = smooth(this.t / 0.85); this.track(head, gdt, 1.2); if (this.cross) { R.lerp(new THREE.Vector3(0.52, 1.42, -0.12), k); this.bladeGoal.set(0.95, 0.25, -0.35); twist = -0.7 * k; } else { R.lerp(new THREE.Vector3(0.12, 1.85, 0.02), k); this.bladeGoal.set(0.05, 0.8, -0.65); lean = -0.3 * k; } L.set(-0.12, 1.25, 0.3); crouch = 0.1 + 0.3 * k;
+        this.threat = { from: this.world('haR'), to: this.aim.clone(), k, kind: 'fist' }; if (this.t >= 0.85) { this.state = 'cut'; this.t = 0; ctx.event('strike', this); } break;
+      }
+      case 'cut': {
+        const k = smooth(this.t / 0.62), y = Math.min(1.75, Math.max(0.9, rig.toLocal(this.aim, V()).y)); crouch = 0.4; lean = 0.55 * k;
+        if (this.cross) { R.set(0.52, 1.42, -0.12).lerp(new THREE.Vector3(-0.34, y - 0.06, 0.42), k); const a = 1.35 - 2.5 * k; this.bladeGoal.set(Math.sin(a), 0.05, Math.cos(a)); twist = -0.7 + 1.5 * k; } else { R.set(0.12, 1.85, 0.02).lerp(new THREE.Vector3(0.04, 0.95, 0.5), k); const a = 1.9 - 2.5 * k; this.bladeGoal.set(0, Math.sin(a), Math.cos(a)); }
+        L.copy(R).add(new THREE.Vector3(-0.08, -0.08, -0.06)); if (dist > 0.95) vel.copy(dir).multiplyScalar(0.8 * Math.sin(Math.PI * Math.min(1, this.t / 0.62)));
+        this.threat = { from: this.world('haR'), to: this.aim.clone(), k: 1, kind: 'fist' }; if (this.t >= 0.62) { this.state = 'recover'; this.t = 0; this.threat = null; ctx.event('miss', this); } break;
+      }
+      case 'shoulder': {   // a gun comes up, follows you, and stops following just before it fires
+        const D = this.ranged.aim, k = smooth(this.t / (D * 0.6)); if (this.t < D - 0.22) this.track(head, gdt, 2.4); const g = rig.toLocal(this.aim, V()), y = 1.38 + Math.max(-0.3, Math.min(0.3, (g.y - 1.38) * 0.35));
+        R.lerp(new THREE.Vector3(0.08, y, 0.5), k); L.lerp(new THREE.Vector3(0.02, y - 0.05, 0.46), k); crouch = 0.1 + 0.25 * k; lean = 0.1;
+        this.threat = { from: this.muzzle(), to: this.aim.clone(), k: Math.min(1, this.t / D), kind: 'needle' };
+        if (this.t >= D) { this.state = 'fire'; this.t = 0; this.fired = 0; } break;
+      }
+      case 'fire': {
+        const n = this.ranged.shots, gap = this.ranged.gap || 0.2, kick = Math.max(0, 1 - (this.t - (this.fired - 1) * gap) / 0.18), g = rig.toLocal(this.aim, V()), y = 1.38 + Math.max(-0.3, Math.min(0.3, (g.y - 1.38) * 0.35)); R.set(0.08, y + 0.05 * kick, 0.5 - 0.07 * kick); L.set(0.02, y - 0.05, 0.46 - 0.05 * kick); crouch = 0.35; lean = -0.12 * kick;
+        this.threat = this.fired < n ? { from: this.muzzle(), to: this.aim.clone(), k: 1, kind: 'needle' } : null;
+        if (this.fired < n && this.t >= this.fired * gap) { const side2 = this.fired - (n - 1) / 2, a = this.aim.clone().addScaledVector(side, n > 1 ? side2 * 0.17 : 0); ctx.shoot(this, this.muzzle(), a); this.fired++; }
+        if (this.t >= n * gap + 0.25) { this.threat = null; this.state = 'move'; this.t = 0; const [a, b] = this.spec.rest || FOE.rest; this.wait = this.rng.range(a, b); this.newSpot(ctx); } break;
+      }
+      case 'roll': {   // aside, over the shoulder
+        const k = Math.min(1, this.t / 1.05); this.roll = smooth(k); crouch = 1.5 * Math.sin(Math.PI * k); lean = 0.9 * Math.sin(Math.PI * k); L.set(-0.1, 0.9, 0.3); R.set(0.1, 0.9, 0.3); vel.copy(side).multiplyScalar(this.rollDir * 1.7 * Math.sin(Math.PI * k)); if (k >= 1) { this.roll = 0; this.state = 'move'; this.t = 0; } break;
+      }
+      case 'move': {
+        this.wait -= gdt;
+        if (melee) {
+          const crowd = ctx.foes.some((f) => f !== this && f.alive && f.kind !== 'throw' && f.pos.distanceTo(head.clone().setY(f.pos.y)) < dist - 0.05 && f.pos.distanceTo(this.pos) < 0.85);
+          const stop = crowd ? 1.9 : this.kind === 'blade' ? 1.25 : FOE.reach, pace = fast ? 2.2 : FOE.walk;
+          if (this.kind === 'leap' && !this.leapt && dist < 3.6 && dist > 2 && ctx.mayAttack(this)) { this.state = 'crouch'; this.t = 0; ctx.event('windup', this); break; }
+          if (Math.abs(dist - stop) < 0.35 && this.wait > 0.12) vel.copy(side).multiplyScalar(this.pace(0.7));
+          if (dist > stop + 0.04) { vel.addScaledVector(dir, Math.min(pace, (dist - stop) * 3)); if (fast && dist > 1.5) vel.addScaledVector(side, Math.sin(this.t * 2.6 + this.id) * 1.5); if (fast) lean = 0.45; }
+          else if (dist < stop - 0.15) vel.addScaledVector(dir, -0.5);
+          else if (!crowd && this.wait <= 0 && ctx.mayAttack(this)) { this.state = this.kind === 'blade' ? 'cutup' : 'windup'; this.t = 0; this.cross = this.kind === 'blade' && (this.cuts = (this.cuts || 0) + 1) % 2 === 1; this.arm = this.kind === 'blade' ? 'R' : this.side > 0 ? 'R' : 'L'; this.side *= -1; this.aim.copy(head); ctx.event('windup', this); }
+          // walking arms
+          const sw = Math.sin(this.gait) * (fast ? 0.26 : 0.12) * Math.min(1, this.speed); L.z += sw; R.z -= sw;
+        } else {
+          if (this.goal) { const h = V().subVectors(this.goal, this.pos).setY(0), l = h.length(); if (l < 0.12) this.goal = null; else vel.copy(h).multiplyScalar(Math.min(FOE.walk * 1.15, l * 3) / l); }
+          else vel.copy(side).multiplyScalar(this.pace(this.pos.y > 0.1 ? 0.45 : 0.95));
+          if (this.wait <= 0 && ctx.mayAttack(this)) { this.state = this.isGun ? 'shoulder' : 'aim'; this.t = 0; this.arm = 'R'; this.aim.copy(head); ctx.event('aim', this); }
+          else if (this.isGun && this.wait > 0.6) { const n = ctx.dodge(this); if (n && (this.rolls = this.rolls || 0) < 1 + ctx.level / 3) { this.rolls++; this.state = 'roll'; this.t = 0; this.rollDir = n; this.goal = null; } }
+        }
+        // the master raises a palm at what you send back
+        if (this.kind === 'master' && this.palmCool <= 0) {
+          const n = ctx.incoming(this, 1.5);
+          if (n) { this.state = 'stop'; this.t = 0; this.caught = n; this.palmCool = 4; }
+        }
+        break;
+      }
+      case 'windup': {
+        const k = smooth(this.t / FOE.windup), s = this.arm === 'R' ? 1 : -1;
+        this.track(head, gdt, 1.2);
+        const h = new THREE.Vector3(0.3 * s, 1.36, -0.2); (s > 0 ? R : L).lerp(h, k);
+        lean = -0.35 * k; crouch = 0.1 + 0.25 * k; twist = -0.55 * s * k;
+        this.threat = { from: this.world('ha' + this.arm), to: this.aim.clone(), k, kind: 'fist' };
+        if (this.t >= FOE.windup) { this.state = 'strike'; this.t = 0; ctx.event('strike', this); }
+        break;
+      }
+      case 'strike': {
+        const k = smooth(this.t / FOE.strike), s = this.arm === 'R' ? 1 : -1;
+        const goal = rig.toLocal(this.aim, V()); goal.z += 0.12;
+        const start = new THREE.Vector3(0.3 * s, 1.36, -0.2);
+        (s > 0 ? R : L).copy(start.lerp(goal, k));
+        lean = -0.35 + 1.15 * k; crouch = 0.35; twist = s * (-0.55 + 1.1 * k);
+        if (dist > 0.52) vel.copy(dir).multiplyScalar(0.75 * Math.sin(Math.PI * Math.min(1, this.t / FOE.strike)));
+        this.threat = { from: this.world('ha' + this.arm), to: this.aim.clone(), k: 1, kind: 'fist' };
+        if (this.t >= FOE.strike) { this.state = 'recover'; this.t = 0; this.threat = null; ctx.event('miss', this); }
+        break;
+      }
+      case 'recover': {
+        const k = smooth(this.t / FOE.recover); lean = 0.6 * (1 - k); crouch = 0.35 - 0.2 * k;
+        if (this.t > 0.25 && dist < FOE.reach) vel.copy(dir).multiplyScalar(-0.35);
+        if (this.t >= FOE.recover) { this.state = 'move'; this.t = 0; this.wait = this.rng.range(0.3, 0.9); }
+        break;
+      }
+      case 'aim': {
+        const k = smooth(this.t / (FOE.aim * 0.75));
+        if (this.t < FOE.aim - 0.25) this.track(head, gdt, 2.2);
+        R.lerp(new THREE.Vector3(0.3, 1.72, -0.18), k); L.lerp(new THREE.Vector3(-0.12, 1.42, 0.42), k);
+        lean = -0.3 * k; twist = -0.5 * k;
+        this.threat = { from: this.world('haR'), to: this.aim.clone(), k: Math.min(1, this.t / FOE.aim), kind: 'needle' };
+        if (this.t >= FOE.aim) { this.state = 'swing'; this.t = 0; this.shot = false; }
+        break;
+      }
+      case 'swing': {
+        const k = smooth(this.t / FOE.swing);
+        R.set(0.3, 1.72, -0.18).lerp(new THREE.Vector3(0.1, 1.42, 0.52), k); L.set(-0.2, 1.1, 0.1);
+        lean = -0.3 + 0.8 * k; twist = -0.5 + 0.9 * k;
+        this.threat = { from: this.world('haR'), to: this.aim.clone(), k: 1, kind: 'needle' };
+        if (!this.shot && k >= 0.8) { this.shot = true; ctx.shoot(this, this.world('haR'), this.aim.clone()); }
+        if (this.t >= FOE.swing) { this.state = 'move'; this.t = 0; this.threat = null; const [a, b] = this.spec.rest || FOE.rest; this.wait = this.rng.range(a, b); if (this.kind !== 'master') this.newSpot(ctx); }
+        break;
+      }
+      case 'stop': {
+        const n = this.caught;
+        L.set(-0.08, 1.45, 0.56); lean = 0.15; crouch = 0.25;
+        if (!n || n.gone || n.state === 'gone') { this.state = 'move'; this.wait = 0.8; break; }
+        if (n.type) { if (this.t > 0.16) { ctx.smash(n); this.caught = null; this.state = 'move'; this.t = 0; this.wait = 0.8; ctx.event('mstop', this); } break; }   // a thrown thing breaks on his palm
+        if (this.t > 0.16 && n.owner === 'player') { n.hold(this); ctx.event('mstop', this); }
+        if (this.t > 1.1) { ctx.sendBack(this, n); this.caught = null; this.state = 'move'; this.t = 0; this.wait = 1.4; }
+        break;
+      }
+      case 'stagger': {
+        const k = smooth(this.t / FOE.stagger); lean = -0.75 * (1 - k); crouch = 0.35 * (1 - k); vel.copy(this.push).multiplyScalar(1 - k);
+        L.set(-0.4, 1.25, 0.05).lerp(new THREE.Vector3(-0.17, 1.14, 0.24), k); R.set(0.4, 1.25, 0.05).lerp(new THREE.Vector3(0.17, 1.14, 0.24), k);
+        if (this.t >= FOE.stagger) { this.state = 'move'; this.t = 0; this.wait = 0.5; }
+        break;
+      }
+    }
+    if (this.pane) L.set(-0.02, 1.16, 0.42);
+    // keep apart
+    for (const f of ctx.foes) if (f !== this && f.alive) { const d = V().subVectors(this.pos, f.pos).setY(0), l = d.length(); if (l < 0.7 && l > 1e-3) vel.addScaledVector(d.divideScalar(l), (0.7 - l) * 2); }
+    // the body cannot change speed at once either
+    this.vel ||= V(); const dv = V().subVectors(vel, this.vel), lim = (fast ? 9 : 5) * gdt; if (dv.length() > lim) dv.setLength(lim); this.vel.add(dv);
+    this.pos.addScaledVector(this.vel, gdt); this.speed = this.vel.length();
+    let dy = Math.atan2(dir.x, dir.z) - this.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+    this.yaw += Math.max(-FOE.turn * gdt, Math.min(FOE.turn * gdt, dy));
+    this.hands.L.to(L, gdt); this.hands.R.to(R, gdt);
+    const e = 1 - Math.exp(-7 * gdt);
+    rig.lean += (lean - rig.lean) * e; rig.crouch += (crouch - rig.crouch) * e; rig.twist = (rig.twist || 0) + (twist - (rig.twist || 0)) * e;
+    this.place(gdt);
+  }
+  // side to side around where it belongs; turns round at the end of its beat
+  pace(v) { this.beat ||= this.side; const a = Math.atan2(this.pos.x, -this.pos.z), h = Math.atan2(this.home.x, -this.home.z), w = (this.pos.y > 0.1 ? 0.3 : this.melee ? 0.5 : 0.95) / Math.max(1, Math.hypot(this.pos.x, this.pos.z)); const off = Math.atan2(Math.sin(a - h), Math.cos(a - h)); if (off > w) this.beat = 1; else if (off < -w) this.beat = -1; return this.beat * v; }
+  // after an attack: somewhere else, a step or two to the side, never closer than 3 m
+  newSpot() { if (this.pos.y > 0.1) return; const a = Math.atan2(this.home.x, -this.home.z) + this.rng.range(-0.26, 0.26), d = Math.max(3.2, this.home.length() * this.rng.range(0.82, 1.05)); this.goal = new THREE.Vector3(Math.sin(a) * d, 0, -Math.cos(a) * d); }
+  muzzle() { const h = this.world('haR'); return h.addScaledVector(V().subVectors(this.aim, h).normalize(), 0.24).add(new THREE.Vector3(0, 0.05, 0)); }
+  track(head, gdt, rate) { this.aim.lerp(head, 1 - Math.exp(-rate * gdt)); }
+
+  // feet: a gait driven by the distance walked, so the soles do not slide
+  place(gdt) {
+    const rig = this.rig, sp = this.speed;
+    const f = V().copy(this.vel || V()).applyAxisAngle(UP, -this.yaw);
+    this.gait += sp * gdt * (1 / 0.3);
+    const w = Math.min(1, sp / 0.5), fx = sp > 1e-3 ? f.x / sp : 0, fz = sp > 1e-3 ? f.z / sp : 1;
+    for (const [s, ph, sx, z0] of [['L', 0, -0.12, -0.12], ['R', Math.PI, 0.12, 0.13]]) {
+      const c = Math.cos(this.gait + ph) * 0.3 * w, lift = Math.max(0, -Math.sin(this.gait + ph)) * 0.13 * w;
+      // a foot moves like a foot too
+      const q = V().set(sx + c * fx, 0.06 + lift, z0 * (1 - w) + c * fz), was = (this.sole ||= {})[s] ||= q.clone(), d = q.sub(was), m = 2.7 * gdt; if (d.length() > m) d.setLength(m); was.add(d); rig.foot[s].copy(was);
+    }
+    rig.bob = -Math.abs(Math.cos(this.gait)) * 0.025 * w;
+    rig.handTarget.L.copy(this.hands.L.p); rig.handTarget.R.copy(this.hands.R.p);
+    const ro = (this.roll || 0) * Math.PI * 2 * (this.rollDir || 1) * -1, c = 0.5; rig.body.rotation.z = ro; rig.body.position.set(-Math.sin(ro) * -c, c - Math.cos(ro) * c, 0);
+    if (this.fall) { const k = Math.min(1, this.fall / 0.4); rig.foot.L.y += 0.12 * k; rig.foot.R.y += 0.05 * k; }
+    rig.group.position.copy(this.pos); rig.group.position.y += this.fall || 0; rig.shadow.position.y = 0.004 - (this.fall || 0); rig.group.rotation.y = this.yaw + (rig.twist || 0) * 0.35;
+    rig.pose(gdt); rig.updateWorld();
+    if (this.weapon) {
+      const h = this.world('haR'); this.weapon.position.copy(h); this.weapon.visible = this.state !== 'grow' && !(this.kind === 'star' && this.state === 'move' && this.wait > 0.5);
+      if (this.kind === 'blade') { this.bladeGoal ||= new THREE.Vector3(0.1, 0.75, 0.6); if (!['cutup', 'cut'].includes(this.state)) this.bladeGoal.set(0.1, 0.75, 0.6); this.bl ||= this.bladeGoal.clone(); this.bl.lerp(this.bladeGoal.clone().normalize(), 1 - Math.exp(-(this.state === 'cut' ? 16 : 6) * gdt)).normalize(); this.bladeDir = this.bl.clone().transformDirection(rig.body.matrixWorld); }
+      const d = this.kind === 'blade' ? this.bladeDir : ['shoulder', 'fire'].includes(this.state) ? V().subVectors(this.aim, h).normalize() : new THREE.Vector3(0, -0.35, 1).transformDirection(rig.body.matrixWorld);
+      this.weapon.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), d, Math.abs(d.y) > 0.97 ? new THREE.Vector3(1, 0, 0) : UP));
+    }
+    if (this.pane) { const h = this.world('haL'); this.pane.position.copy(h).addScaledVector(new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)), 0.06); this.pane.rotation.y = this.yaw; }
+  }
+  joints(out, o) { for (const n of JOINTS) { const p = this.world(n); out[o++] = p.x; out[o++] = p.y; out[o++] = p.z; } return o; }
+  remove() { this.rig.remove(); this.pane?.parent?.remove(this.pane); this.weapon?.parent?.remove(this.weapon); }
+}

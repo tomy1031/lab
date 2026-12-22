@@ -3,9 +3,6 @@
 //   node tools/sim.mjs
 import { TimeCtl } from '../js/time.js';
 import { ShapeTracker, handFeatures, JOINTS } from '../js/input/hand-pose.js';
-import { enemyGauge, enemyHit, enemyTick, playerGauge, playerHurt, playerPosture, playerTick } from '../js/combat/gauges.js';
-import { classifyOpen, damage, segSeg } from '../js/combat/strike.js';
-import { handDefense, playerBody, bodyContact, dodgeKind } from '../js/combat/defense.js';
 import { Hitstop } from '../js/feel/hitstop.js';
 import { makeRng } from '../js/rng.js';
 import { TIME } from '../js/config.js';
@@ -27,7 +24,7 @@ const DT = 1 / 72;
   }
   check(maxT <= 0.0401 && t.still, `0.02 m/s sway for 5 s: T stays ${maxT.toFixed(3)} and 止水 is on`);
 
-  // move the head 0.3 m/s: T > 0.4 soon (DESIGN says 0.1 s; leaving 止水 alone takes 0.08 s, so allow 0.16 s)
+  // move the head 0.3 m/s: T = about half soon (DESIGN says 0.1 s; leaving 止水 alone takes 0.08 s, so allow 0.16 s)
   const t2 = new TimeCtl();
   for (let i = 0; i < 36; i++) t2.update(DT, { head: { pos: head, quat: q }, hands: [] });
   let x = 0, firstAbove = null;
@@ -36,15 +33,15 @@ const DT = 1 / 72;
     t2.update(DT, { head: { pos: [x, 1.6, 0], quat: q }, hands: [] });
     if (firstAbove === null && t2.T > 0.4) firstAbove = (i + 1) * DT;
   }
-  check(t2.T > 0.28 && t2.T < 0.42, `head moves 0.3 m/s: the world runs at about a third (T ${t2.T.toFixed(2)})`);
+  check(t2.T > 0.40 && t2.T < 0.56, `head moves 0.3 m/s: the world runs at about half (T ${t2.T.toFixed(2)})`);
   {
     // the world follows your speed linearly: twice as fast → about twice the time
     const tt = new TimeCtl(); let xx = 0;
     for (let i = 0; i < 72; i++) { xx += 0.6 * DT; tt.update(DT, { head: { pos: [xx, 1.6, 0], quat: q }, hands: [] }); }
-    check(tt.T > 0.58 && tt.T < 0.76 && tt.T / t2.T > 1.7 && tt.T / t2.T < 2.3, `head moves 0.6 m/s: about twice that (T ${tt.T.toFixed(2)}, ratio ${(tt.T / t2.T).toFixed(2)})`);
+    check(tt.T > 0.85 && tt.T <= 1 && tt.T / t2.T > 1.7 && tt.T / t2.T < 2.3, `head moves 0.6 m/s: about twice that (T ${tt.T.toFixed(2)}, ratio ${(tt.T / t2.T).toFixed(2)})`);
     const th = new TimeCtl(); let hx = 0;
     for (let i = 0; i < 72; i++) { hx += 0.4 * DT; th.update(DT, { head: { pos: head, quat: q }, hands: [{ pos: [hx, 1.2, -0.3], source: 'controller' }] }); }
-    check(th.T > 0.12 && th.T < 0.25, `a slow reach of the hand (0.4 m/s): a slow world (T ${th.T.toFixed(2)})`);
+    check(th.T > 0.2 && th.T < 0.4, `a slow reach of the hand (0.4 m/s): a slow world (T ${th.T.toFixed(2)})`);
   }
   // stop: T < 0.08 (DESIGN says 0.5 s; with τ_down = 0.22 s from T ≈ 0.6 that takes ~0.6 s, so allow 0.7 s)
   let below = null;
@@ -67,7 +64,7 @@ const DT = 1 / 72;
   const t3 = new TimeCtl();
   let hx3 = 0.2, moved3 = 0;
   for (let i = 0; i < 72; i++) { hx3 += TIME.hand[0] * 1.2 * DT; t3.update(DT, { head: { pos: head, quat: q }, hands: [{ pos: [hx3, 1.2, -0.3], source: 'controller' }] }); if (i > 10) moved3 = Math.max(moved3, t3.T); }
-  check(!t3.still && moved3 > 0.0403, `not in 止水 the same drift moves the world (T ${moved3.toFixed(3)})`);
+  check(!t3.still && moved3 > 0.0203, `not in 止水 the same drift moves the world (T ${moved3.toFixed(3)})`);
 
   // one-frame tracking glitch: 止水 holds
   const t4 = new TimeCtl();
@@ -88,7 +85,7 @@ const DT = 1 / 72;
   check(t5.T < 0.06, `a grip while still does not move the world: only motion does (T ${t5.T.toFixed(2)})`);
   // exhale → 0.6
   for (let i = 0; i < 72; i++) t5.update(DT, { head: { pos: head, quat: q }, hands: [], exhale: true });
-  check(Math.abs(t5.T - 0.4) < 0.02, `exhale: T ${t5.T.toFixed(2)}`);
+  check(Math.abs(t5.T - 0.6) < 0.02, `exhale: T ${t5.T.toFixed(2)}`);
   // broken stance: T never below 0.25
   for (let i = 0; i < 144; i++) t5.update(DT, { head: { pos: head, quat: q }, hands: [], broken: true });
   check(t5.T < 0.06, `broken stance: the world still waits for you (T ${t5.T.toFixed(2)})`);
@@ -161,77 +158,6 @@ function hand(c, { pinch = false, side = 'right' } = {}) {
   for (let i = 0; i < 10; i++) s3.update(DT, hand(1));
   for (let i = 0; i < 6; i++) s3.update(DT, hand(0));
   check(s3.shape === 'open', 'held open for 0.08 s: open');
-}
-
-// ---------- gauges ----------
-{
-  const g = enemyGauge('montei');
-  check(g.hp === 3 && g.posture === 100, 'a 門弟: body 3, posture 100');
-  const r1 = enemyHit(g, { hp: 0, posture: 100 });
-  check(r1.broke && g.broken > 0, 'posture 0: 崩れ');
-  const r2 = enemyHit(g, { hp: 1, posture: 10 });
-  check(r2.hp === 2 && g.hp === 1, 'a blow during 崩れ does double body damage');
-  for (let i = 0; i < 200; i++) enemyTick(g, DT);
-  check(g.broken === 0 && Math.abs(g.posture - 60) < 1e-6 + 12 * 200 * DT, `after 1.6 s the 崩れ ends, posture back to ~60 (${g.posture.toFixed(1)})`);
-  const g2 = enemyGauge('shihandai'); enemyHit(g2, { posture: 50 });
-  for (let i = 0; i < 72; i++) enemyTick(g2, DT);
-  check(g2.posture === 50, 'no regeneration within 1.5 s of a blow');
-  for (let i = 0; i < 144; i++) enemyTick(g2, DT);
-  check(g2.posture > 50, `then it regenerates (${g2.posture.toFixed(0)})`);
-  const p = playerGauge();
-  check(!playerHurt(p, 1) && p.ki === 4, 'the player is hit: one bead cracks (ki 4)');
-  check(!playerHurt(p, 2) && p.ki === 2, 'a wooden sword cracks two beads');
-  check(playerHurt(p, 2) && p.ki === 0, 'ki 0: the bout is over');
-  const p2 = playerGauge();
-  for (let i = 0; i < 8; i++) playerPosture(p2, 12);
-  check(p2.broken === 0 && p2.posture === 4, 'blocks wear the stance down');
-  check(playerPosture(p2, 12) && p2.broken > 0, 'stance 0: the player is broken');
-  for (let i = 0; i < 150; i++) playerTick(p2, DT, DT * 0.04);
-  check(p2.broken === 0 && p2.posture === 50, 'the broken stance lasts 2 s of real time, then posture 50');
-  const p3 = playerGauge(); playerHurt(p3, 1, true);
-  check(p3.ki === 5, 'stage 一: the beads do not crack');
-}
-
-// ---------- blows ----------
-{
-  check(damage('fist', 1.1, 'torso') === null, 'below 1.2 m/s: a touch, no damage');
-  const f = damage('fist', 4, 'torso');
-  check(f.hp === 1 && f.posture === 15, `a full-speed fist to the body: body 1, posture 15`);
-  const h = damage('fist', 4, 'head');
-  check(h.hp === 1.5, 'to the head ×1.5');
-  const half = damage('fist', 2.6, 'torso');
-  check(half.hp === 0.5, `half strength rounds up to 0.5 (${half.hp})`);
-  check(damage('knife', 4, 'vital').hp === 1.5 && damage('fist', 4, 'vital').hp === 0.5, 'knife hand on the neck/wrist ×2; a fist there counts as a limb');
-  const pa = damage('palm', 4, 'torso');
-  check(pa.posture === 35 && pa.push > 0, 'palm strike: posture 35 and a push back');
-  check(damage('fist', 4, 'torso', 'guarded').hp === 0, 'guarded: no body damage');
-  const palmN = [0, 0, -1], edge = [1, 0, 0], fing = [0, -1, 0];
-  check(classifyOpen([0, 0, -3], palmN, edge, fing) === 'palm', 'moving along the palm normal: palm strike');
-  check(classifyOpen([3, 0, 0], palmN, edge, fing) === 'knife', 'moving along the edge: knife hand');
-  check(classifyOpen([-3, 0, 0], palmN, edge, fing) === 'knife', 'the thumb-side edge also cuts');
-  check(classifyOpen([0, 2, 0], palmN, edge, fing) === 'weak', 'the back of the hand: weak');
-  const ss = segSeg([0, 0, 0], [1, 0, 0], [0.5, 1, -1], [0.5, 1, 1]);
-  check(Math.abs(ss.d - 1) < 1e-9 && Math.abs(ss.s - 0.5) < 1e-9, 'segment distance');
-}
-
-// ---------- defense ----------
-{
-  const body = playerBody([0, 1.6, 0]);
-  // a punch along -z… toward the head (enemy in front at z = -1)
-  const blow = { prev: [0, 1.6, -0.3], cur: [0, 1.6, -0.15], lineA: [0, 1.55, -0.9], lineB: [0, 1.6, 0.1], forearm: [[0.1, 1.45, -0.7], [0, 1.6, -0.35]], r: 0.07, inParryWindow: true };
-  check(bodyContact(body, blow.prev, [0, 1.6, -0.05], 0.07) === 'head', 'a straight punch reaches the head');
-  check(bodyContact(playerBody([0.3, 1.6, 0]), blow.prev, [0, 1.6, 0.05], 0.07) === null, 'with the head 0.3 m aside it misses');
-  const still = { tracked: true, prev: [0, 1.6, -0.22], pos: [0, 1.6, -0.22], vel: [0, 0, 0], shape: 'open' };
-  check(handDefense(still, blow)?.type === 'block', 'a still hand on the line: block');
-  const swipe = { tracked: true, prev: [-0.06, 1.6, -0.25], pos: [0.04, 1.6, -0.25], vel: [1.6, 0, 0], shape: 'open' };
-  check(handDefense(swipe, blow)?.type === 'parry', 'an open hand slapping across in time: parry');
-  check(handDefense(swipe, { ...blow, inParryWindow: false })?.type !== 'parry', 'outside the window: no parry');
-  const fistSwipe = { ...swipe, shape: 'fist' };
-  check(handDefense(fistSwipe, blow)?.type !== 'parry', 'a fist cannot parry');
-  const along = { tracked: true, prev: [0, 1.6, -0.15], pos: [0, 1.6, -0.27], vel: [0, 0, -1.6], shape: 'open' };
-  check(handDefense(along, blow)?.type !== 'parry', 'moving along the line is not a parry');
-  check(handDefense(still, blow, { brokenPlayer: true }) === null, 'a broken stance cannot block');
-  check(dodgeKind(0.2) === 'graze' && dodgeKind(0.4) === 'dodge', 'a miss within 0.25 m of the head is a 見切り');
 }
 
 // ---------- hitstop ----------

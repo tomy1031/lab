@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+// tools/bake-models.mjs — turn Polyfork GLBs (CC BY 4.0) into one small file for the headset. Every model becomes one
+// mesh: positions as 16-bit fractions of its box, and its colours reduced to ONE number, how light it is (0–255).
+// The world decides what "dark" and "light" look like, so everything in a world is made of the same quiet material.
+//   node tools/bake-models.mjs <dir with <asset-id>.glb and .json>      → models/zen.bin, models/zen.json, models/CREDITS.md
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+export const USE = JSON.parse(fs.readFileSync(new URL('./models.json', import.meta.url)));
+const out = fileURLToPath(new URL('../models/', import.meta.url)), src = process.argv[2]; if (!src) { console.error('usage: node tools/bake-models.mjs <dir>'); process.exit(1); }
+const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const local = (n) => { if (n.matrix) return n.matrix; const [x, y, z, w] = n.rotation || [0, 0, 0, 1], [sx, sy, sz] = n.scale || [1, 1, 1], [tx, ty, tz] = n.translation || [0, 0, 0]; return [(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0, 2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0, 2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0, tx, ty, tz, 1]; };
+const T = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+function read(file) {
+  const b = fs.readFileSync(file); if (b.readUInt32LE(0) !== 0x46546c67) throw new Error(file + ': not a GLB'); const jl = b.readUInt32LE(12), g = JSON.parse(b.subarray(20, 20 + jl)), bin = b.subarray(28 + jl);
+  const acc = (i) => { const a = g.accessors[i], v = g.bufferViews[a.bufferView], A = T[a.componentType], n = N[a.type], s = A.BYTES_PER_ELEMENT, st = v.byteStride || s * n, o = (v.byteOffset || 0) + (a.byteOffset || 0), r = new Array(a.count * n), d = new DataView(bin.buffer, bin.byteOffset); const get = { 5120: 'getInt8', 5121: 'getUint8', 5122: 'getInt16', 5123: 'getUint16', 5125: 'getUint32', 5126: 'getFloat32' }[a.componentType], q = a.normalized ? { 5121: 255, 5123: 65535, 5120: 127, 5122: 32767 }[a.componentType] : 1; for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) r[k * n + c] = d[get](o + k * st + c * s, true) / q; return r; };
+  const P = [], L = [], I = [];
+  const walk = (i, m) => { const n = g.nodes[i], w = mul(m, local(n)); if (n.mesh != null) { const M = n.skin != null ? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] : w; for (const p of g.meshes[n.mesh].primitives) { if ((p.mode ?? 4) !== 4) continue; const pos = acc(p.attributes.POSITION), col = p.attributes.COLOR_0 != null ? acc(p.attributes.COLOR_0) : null, cn = col ? col.length / (pos.length / 3) : 0, f = g.materials?.[p.material]?.pbrMetallicRoughness?.baseColorFactor || [1, 1, 1, 1], base = P.length / 3; for (let k = 0; k < pos.length / 3; k++) { const [x, y, z] = [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]]; P.push(M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]); const c = [0, 1, 2].map((q) => (col ? col[k * cn + q] : 1) * f[q]); L.push(Math.cbrt(Math.max(0, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]))); } const idx = p.indices != null ? acc(p.indices) : pos.slice(0, pos.length / 3).map((_, k) => k); for (const q of idx) I.push(base + q); } } for (const c of n.children || []) walk(c, w); };
+  for (const r of g.scenes[g.scene || 0].nodes) walk(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); return { P, L, I };
+}
+const index = {}, chunks = [], cr = []; let off = 0; const put = (ta) => { const pad = (4 - (off % 4)) % 4; if (pad) { chunks.push(Buffer.alloc(pad)); off += pad; } const o = off, b = Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength); chunks.push(b); off += b.length; return o; };
+for (const [name, id] of Object.entries(USE)) {
+  const { P, L, I } = read(path.join(src, id + '.glb')), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; P.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); });
+  const s = [...L].sort((a, b) => a - b), a = s[Math.floor(s.length * 0.04)], b = s[Math.floor(s.length * 0.96)], seen = new Map(), pos = [], lum = [], idx = [];
+  for (let k = 0; k < I.length; k += 3) { const t = [0, 1, 2].map((c) => { const i = I[k + c], q = [0, 1, 2].map((d) => Math.round((P[i * 3 + d] - lo[d]) / (hi[d] - lo[d] || 1) * 65535)), l = Math.round(Math.min(1, Math.max(0, (L[i] - a) / (b - a || 1))) * 255), key = q.join() + ',' + l; let j = seen.get(key); if (j == null) { seen.set(key, j = lum.length); pos.push(...q); lum.push(l); } return j; }); if (t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) idx.push(...t); }
+  if (lum.length > 65535) throw new Error(name + ': too many vertices'); index[name] = { lo: lo.map((v) => +v.toFixed(4)), hi: hi.map((v) => +v.toFixed(4)), nv: lum.length, ni: idx.length, p: put(Uint16Array.from(pos)), l: put(Uint8Array.from(lum)), i: put(Uint16Array.from(idx)) };
+  const d = JSON.parse(fs.readFileSync(path.join(src, id + '.json'))); cr.push(`| ${name} | ${d.title} by Polyfork (https://polyfork.dev/asset/${id}), CC BY 4.0 | ${idx.length / 3} |`);
+}
+fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(out + 'zen.bin', Buffer.concat(chunks)); fs.writeFileSync(out + 'zen.json', JSON.stringify(index));
+fs.writeFileSync(out + 'CREDITS.md', `# 3D モデルのクレジット（Polyfork・CC BY 4.0）\n\n世界の建物や像は [Polyfork](https://polyfork.dev) の無料ローポリモデル（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）です。\n**改変しています**: \`tools/bake-models.mjs\` で 1 つのファイル（\`zen.bin\`）にまとめ、元の色を捨てて明暗だけを残し、世界ごとの無機質な 2 色に塗り直しています。\n\n| 名前 | クレジット | 三角形 |\n|---|---|---|\n${cr.join('\n')}\n`);
+console.log(`${Object.keys(index).length} models, ${(off / 1024).toFixed(0)} KB, ${Object.values(index).reduce((s, m) => s + m.ni / 3, 0)} triangles`);

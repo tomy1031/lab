@@ -108,7 +108,7 @@ export function readXRSource(h, src, frame, ref, dt, { otherHandPos } = {}) {
       const t = p.transform.position; j[name] = [t.x, t.y, t.z];
       if (name === 'wrist') { const o = p.transform.orientation; h.quat.set(o.x, o.y, o.z, o.w); }
     }
-    h.source = 'hand';
+    h.source = 'hand'; h.aimQuat = null;
     if (!ok) { lost(h, dt); return; }
     h.lost = 0; h.tracked = true; h.joints = j;
     const mid = j['middle-finger-phalanx-proximal'];
@@ -130,6 +130,7 @@ export function readXRSource(h, src, frame, ref, dt, { otherHandPos } = {}) {
   h.lost = 0; h.tracked = true;
   const t = pose.transform.position, o = pose.transform.orientation;
   h.quat.set(o.x, o.y, o.z, o.w);
+  const ray = src.targetRaySpace && frame.getPose(src.targetRaySpace, ref); h.aimQuat ||= new THREE.Quaternion(); if (ray) { const r = ray.transform.orientation; h.aimQuat.set(r.x, r.y, r.z, r.w); } else h.aimQuat.copy(h.quat);
   h.pos.set(t.x, t.y, t.z).add(tmpV.set(0, 0, -CONTROLLER.tipFwd).applyQuaternion(h.quat));
   const b = src.gamepad?.buttons || [];
   const trig = b[0]?.value ?? 0, grip = b[1]?.value ?? 0;
