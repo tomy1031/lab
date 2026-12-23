@@ -17,6 +17,9 @@ export class Needle {
   hold(by, off = null) { this.held = by; this.off = off; this.flown = 0; }
   fire(dir, speed, owner, from = null) { this.held = null; this.curve = null; this.dir.copy(dir).normalize(); this.speed = speed; this.owner = owner; this.from = from; this.flown = 0; this.age = 0; this.nearest = 9; this.prev.copy(this.pos); this.mesh.material = mats[owner]; this.trail.material = tm[owner]; }
   update(gdt) { this.prev.copy(this.pos); if (!this.held) { this.age += gdt; if (this.curve) { this.dir.addScaledVector(this.curve, gdt).normalize(); if (this.style === 'star') this.mesh.rotation.y += 14 * gdt; } this.pos.addScaledVector(this.dir, this.speed * gdt); this.flown += this.speed * gdt; if (this.age > 9 || this.pos.y < 0) this.gone = true; } this.sync(); }
+  // the way it came, to the very point it left; it is yours now, so it has your colour
+  unwind(gdt) { this.prev.copy(this.pos); const s = Math.min(this.flown, this.speed * gdt); this.age = Math.max(0, this.age - gdt); this.pos.addScaledVector(this.dir, -s); this.flown -= s; if (this.curve) { this.dir.addScaledVector(this.curve, -gdt).normalize(); if (this.style === 'star') this.mesh.rotation.y -= 14 * gdt; } this.nearest = 9; this.passed = false; this.tint('player'); this.sync(); return this.flown < 1e-4; }
+  tint(o = this.owner) { this.mesh.material = mats[o]; this.trail.material = tm[o]; }
   sync() { this.group.position.copy(this.pos); this.group.quaternion.setFromUnitVectors(Y, this.dir); this.trail.scale.set(1, Math.max(0.001, Math.min(LEN[this.style], this.flown)), 1); this.trail.visible = this.flown > 0.02; }
   remove() { this.gone = true; this.group.parent?.remove(this.group); }
 }

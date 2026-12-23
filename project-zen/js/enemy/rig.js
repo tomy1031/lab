@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { glassBody } from '../gfx/materials.js';
 import { fuse } from '../gfx/onedraw.js';
+import { Wreck, prepare } from './shards.js';
 import { radialTexture } from '../gfx/textures.js';
 
 export const DIM = {
@@ -101,7 +102,7 @@ export class Vessel {
       foot.userData.foot = s;
     }
     this.neck = extra(turned(0.11, [[0.1, 0.042], [0.5, 0.036], [0.9, 0.04]], 8), 'head', null);
-    this.skin = fuse(this.body, 'figure');
+    this.bits = this.body.children.slice(); prepare(this.bits); this.skin = fuse(this.body, 'figure');
     // footing shadow
     shadowTex ||= radialTexture('rgba(70,90,150,0.7)', 'rgba(70,90,150,0)');
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
@@ -113,7 +114,7 @@ export class Vessel {
     this.foot = { L: new THREE.Vector3(-0.13, 0.06, -0.12), R: new THREE.Vector3(0.13, 0.06, 0.14) };
     this.lean = 0; this.crouch = 0; this.bob = 0; this.sway = 0; this.headLook = new THREE.Vector3(0, 0, 1);
     this.slow = 1;
-    this.debris = null;
+    this.wreck = null;
     this.alive = true;
   }
 
@@ -175,48 +176,15 @@ export class Vessel {
   toLocal(w, out = V()) { return this.body.worldToLocal(out.copy(w)); }
   toWorld(l, out = V()) { return out.copy(l).applyMatrix4(this.body.matrixWorld); }
 
-  // break into pieces that fly in game time, shrinking to nothing
-  // up −1, end: he stood on a ceiling at that height, and that is where he falls
-  shatter(dirWorld, up = 1, end = 0) {
-    this.up = up; this.end = end;
-    this.alive = false;
-    this.updateWorld();
-    this.debris = this.partList.map((p) => {
-      const wp = new THREE.Vector3(); p.mesh.getWorldPosition(wp);
-      const wq = new THREE.Quaternion(); p.mesh.getWorldQuaternion(wq);
-      this.group.parent.attach(p.mesh);
-      const v = new THREE.Vector3((Math.random() - 0.5) * 1.6, (0.6 + Math.random() * 1.6) * up, (Math.random() - 0.5) * 1.6).addScaledVector(dirWorld, 1.2);
-      const w = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(8);
-      return { mesh: p.mesh, v, w, p };
-    });
-    for (const x of this.extras) {
-      this.group.parent.attach(x.mesh);
-      this.debris.push({ mesh: x.mesh, v: new THREE.Vector3((Math.random() - 0.5) * 1.4, 0.5 + Math.random() * 1.2, (Math.random() - 0.5) * 1.4).addScaledVector(dirWorld, 1), w: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(8) });
-    }
-    this.shadow.visible = false;
-    this.shatterT = 0;
-  }
-
+  // the body as splinters, where it stands now (enemy/shards.js)
+  scatter(dir, hit, up = 1, end = 0) { this.updateWorld(); return new Wreck(this.group.parent, this.mat, this.bits, dir, hit, up, end); }
+  // break, in game time. up −1, end: he stood on a ceiling at that height, and that is where he falls
+  shatter(dir, up = 1, end = 0, hit = {}) { this.alive = false; this.wreck = this.scatter(dir, hit, up, end); this.group.visible = false; }
+  get debris() { return this.wreck?.list || null; }
   // returns true when the debris is gone
-  updateDebris(gdt, sparks) {
-    if (!this.debris) return false;
-    this.shatterT += gdt;
-    const life = this.life || 1.2;
-    for (const d of this.debris) {
-      d.v.y -= 9.8 * gdt * 0.35 * this.up;
-      d.mesh.position.addScaledVector(d.v, gdt);
-      if ((d.mesh.position.y - this.end) * this.up < 0.05) { d.mesh.position.y = this.end + 0.05 * this.up; d.v.y *= -0.3; d.v.x *= 0.6; d.v.z *= 0.6; }
-      d.mesh.rotation.x += d.w.x * gdt; d.mesh.rotation.y += d.w.y * gdt; d.mesh.rotation.z += d.w.z * gdt;
-      const f = Math.max(0, 1 - this.shatterT / life);
-      d.mesh.scale.setScalar(0.2 + 0.8 * f);
-      if (sparks && Math.random() < gdt * 25) sparks.burst(d.mesh.position, 2, 0.4, undefined, null, 0.9);
-    }
-    if (this.shatterT < life) return false;
-    this.remove(); return true;
-  }
+  updateDebris(gdt) { if (!this.wreck) return false; if (!this.wreck.update(gdt)) return false; this.remove(); return true; }
 
   remove() {
-    if (this.debris) for (const d of this.debris) d.mesh.parent?.remove(d.mesh);
-    this.debris = null; this.group.parent?.remove(this.group); this.skin.skeleton.dispose(); this.mat.dispose();
+    this.wreck?.remove(); this.wreck = null; this.group.parent?.remove(this.group); this.skin.skeleton.dispose(); this.mat.dispose();
   }
 }

@@ -9,19 +9,20 @@ import { COLORS } from '../config.js';
 
 export const shared = {
   uStill: { value: 0 },        // 0 moving … 1 frozen
+  uBack: { value: 0 },         // 1 while time runs backwards
   uClock: { value: 0 },        // real seconds (shimmer)
 };
 
 const TINT_GLSL = `
-  gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.88, 0.93, 1.0), uStill);
+  gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.88, 0.93, 1.0), uStill) * mix(vec3(1.0), vec3(0.6, 0.68, 0.98), uBack);
 `;
 
 // add the time tint to a built-in material (after its lighting, before tone mapping)
 export function tinted(mat, extra) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
-    sh.uniforms.uStill = shared.uStill;
-    sh.fragmentShader = 'uniform float uStill;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + TINT_GLSL);
+    sh.uniforms.uStill = shared.uStill; sh.uniforms.uBack = shared.uBack;
+    sh.fragmentShader = 'uniform float uStill; uniform float uBack;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + TINT_GLSL);
     if (extra) extra(sh, r);
     if (prev) prev(sh, r);
   };

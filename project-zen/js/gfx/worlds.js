@@ -219,11 +219,11 @@ export function buildWorlds(scene, renderer) {
       floor.scale.setScalar(name === 'roof' ? 0.075 : name === 'upside' ? 0.062 : 1); O.fill(0); dome.material.uniforms.uB.value.set(def.zenith); const su = new THREE.Vector3(...def.sun); dome.material.uniforms.uSun.value.copy(su).normalize(); key.position.copy(su.normalize().multiplyScalar(80)); built[name].userData.tick?.(0, []); events.length = 0; renderer.shadowMap.needsUpdate = true;
       kind = DROP[def.drop]; drops.material.color.set(kind.c); t = 0; api.update(0, 0);
     },
-    // k: 0 running … 1 still
-    update(gdt, k) {
+    // k: 0 running … 1 still; w: 1 while time runs backwards (the sky sinks into indigo)
+    update(gdt, k, w = 0) {
       t += gdt; built[cur]?.userData.tick?.(t, events); moveDrops(gdt);
-      scene.fog.color.copy(sky).lerp(still, k); scene.background.copy(scene.fog.color); dome.material.uniforms.uA.value.copy(scene.fog.color);
-      key.color.set(COLORS.dawn).lerp(E._c ||= C(COLORS.aiLight), k); const fl = built[cur]?.userData.flash || 0; key.intensity = 2.1 - 0.4 * k + 0.5 * fl; dome.material.uniforms.uB.value.set(def.zenith).lerp(STORM, 0.8 * fl); if (fl) dome.material.uniforms.uA.value.lerp(STORM, 0.34 * fl); shared.uStill.value = k;
+      scene.fog.color.copy(sky).lerp(still, k); if (w > 0.01) scene.fog.color.lerp(STORM, 0.24 * w); scene.background.copy(scene.fog.color); dome.material.uniforms.uA.value.copy(scene.fog.color);
+      key.color.set(COLORS.dawn).lerp(E._c ||= C(COLORS.aiLight), k); const fl = built[cur]?.userData.flash || 0; key.intensity = 2.1 - 0.4 * k + 0.5 * fl; dome.material.uniforms.uB.value.set(def.zenith).lerp(STORM, Math.max(0.8 * fl, 0.62 * w)); if (fl) dome.material.uniforms.uA.value.lerp(STORM, 0.34 * fl); shared.uStill.value = k; shared.uBack.value = w;
     },
   };
   return api;

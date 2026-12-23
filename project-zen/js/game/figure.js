@@ -39,6 +39,11 @@ class Follower {
   }
 }
 
+// everything about him that changes from one moment to the next
+const STAYS = new Set(['id', 'kind', 'hp', 'dead', 'gone', 'spec', 'ranged', 'rig', 'hands', 'past', 'isGun', 'flip', 'tint', 'lastEdge', 'lastFist']), plain = (v) => v && Object.getPrototypeOf(v) === Object.prototype;
+const keep = (v) => v?.isVector3 ? v.clone() : plain(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, keep(x)])) : v, keeps = (v) => v === null || ['number', 'string', 'boolean'].includes(typeof v) || v.isVector3 || plain(v);
+const between = (a, b, k) => a?.isVector3 && b?.isVector3 ? a.clone().lerp(b, k) : typeof a === 'number' && typeof b === 'number' && Math.abs(b - a) < 1 ? a + (b - a) * k : plain(a) && plain(b) ? Object.fromEntries(Object.keys(a).map((n) => [n, between(a[n], b[n], k)])) : keep(a);
+
 export class Figure {
   constructor(scene, spec, rng) {
     this.bladeDir = new THREE.Vector3(0, 1, 0); this.bladeGoal = new THREE.Vector3(0.1, 0.75, 0.6);
@@ -63,7 +68,7 @@ export class Figure {
     this.place(0);
   }
   get alive() { return !this.dead; }
-  get solid() { return this.alive && this.state !== 'grow' && this.state !== 'mirror' && !(this.state === 'drop' && this.fall > 2.6); }
+  get solid() { return this.alive && this.state !== 'grow' && this.state !== 'gather' && this.state !== 'mirror' && !(this.state === 'drop' && this.fall > 2.6); }
   get melee() { return !this.ranged; }
   get loot() { return DROP[this.kind] || (this.kind === 'master' ? null : 'shard'); }
   world(name, out = V()) { return this.rig.toWorld(this.rig.j[name], out); }
@@ -72,19 +77,20 @@ export class Figure {
   fist() { return this.state === 'strike' && this.kind !== 'blade' ? this.world('ha' + this.arm) : null; }
   edge() { if (this.kind !== 'blade' || (this.state !== 'cut')) return null; const a = this.world('haR'); return [a, a.clone().addScaledVector(this.bladeDir, 0.78)]; }
 
-  gassho() { if (this.dead) return; if (this.ring) this.ring.g.visible = false; this.state = 'gassho'; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.pane?.parent?.remove(this.pane); this.weapon = this.pane = null; }
+  whole() { this.wreck?.remove(); this.wreck = null; this.rig.skin.visible = true; }
+  gassho() { if (this.dead) return; this.whole(); if (this.ring) this.ring.g.visible = false; this.state = 'gassho'; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.pane?.parent?.remove(this.pane); this.weapon = this.pane = null; }
   stagger(dir, dist = 0.5) {
     if (this.dead) return;
     this.state = 'stagger'; this.t = 0; this.threat = null; this.roll = 0;
     this.push.copy(dir).setY(0); if (this.push.lengthSq() > 1e-6) this.push.normalize().multiplyScalar(dist * 2 / FOE.stagger);
   }
 
-  // returns 'pane' | 'kill' | 'reform'
-  struck(dir) {
+  // returns 'pane' | 'kill' | 'reform'. hit: where and how (enemy/shards.js)
+  struck(dir, hit = {}) {
     if (this.pane) { const p = this.pane; this.pane = null; p.parent?.remove(p); this.stagger(dir, 0.55); this.brokePane = p.position.clone(); return 'pane'; }
     if (this.held) { for (const q of this.held) if (!q.gone) q.fire(new THREE.Vector3(0, -1, 0), 1.2, 'player'); this.held = []; this.ring.g.visible = false; }
-    if (--this.hp > 0) { this.rig.flash = 1; return 'reform'; }
-    this.dead = true; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.rig.shatter(dir.clone().normalize(), this.flip ? -1 : 1, this.flip ? this.pos.y : 0);
+    if (--this.hp > 0) { this.wreck?.remove(); this.wreck = this.rig.scatter(dir.clone().normalize(), hit); this.rig.skin.visible = false; return 'reform'; }
+    this.dead = true; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.rig.shatter(dir.clone().normalize(), this.flip ? -1 : 1, this.flip ? this.pos.y : 0, hit);
     return 'kill';
   }
   // the last of him: whatever you do, he does, on the other side of a plane between you. g: { p, n (toward you) }, k: how much of him is there
@@ -93,18 +99,19 @@ export class Figure {
     this.state = 'mirror'; this.threat = null; this.roll = this.fall = 0; const s = Math.min(1.2, Math.max(0.72, me.eye / 1.62)), was = this.pos.clone(); this.pos.set(h.x, 0, h.z).addScaledVector(g.n, -0.03 * s);
     const f = over(new THREE.Vector3(0, 0, -1).applyQuaternion(me.quat)), u = over(new THREE.Vector3(0, 1, 0).applyQuaternion(me.quat)), base = Math.atan2(g.n.x, g.n.z); let a = Math.atan2(f.x, f.z) - base; a = Math.atan2(Math.sin(a), Math.cos(a)); this.yaw = base + Math.max(-0.7, Math.min(0.7, a * 0.45));
     this.vel ||= V(); if (dt > 0) this.vel.lerp(V().subVectors(this.pos, was).divideScalar(dt).clampLength(0, 1.6), 1 - Math.exp(-dt * 10)); this.speed = this.vel.length() < 0.06 ? 0 : this.vel.length();
-    rig.twist = 0; rig.lean = 0.04; rig.crouch = Math.max(0, Math.min(2.7, (1.62 - h.y / s) / 0.2375)); rig.group.scale.setScalar(Math.max(0.02, s * k));
+    rig.twist = 0; rig.lean = 0.04; rig.crouch = Math.max(0, Math.min(2.7, (1.62 - h.y / s) / 0.2375)); rig.group.scale.setScalar(s);
     rig.group.position.copy(this.pos); rig.group.rotation.set(0, this.yaw, 0); rig.body.rotation.z = 0; rig.body.position.set(0, 0, 0); rig.group.updateMatrixWorld(true);
     me.hands.forEach((q, i) => { const o = this.hands[i ? 'R' : 'L'], to = q ? rig.toLocal(at(q)) : new THREE.Vector3(i ? 0.2 : -0.2, 0.85, 0.08); o.v.set(0, 0, 0); o.p.lerp(to, k < 1 ? 1 - Math.exp(-dt * 14) : 1 - Math.exp(-dt * 60)); });
     this.place(dt);
     // his head turns and tilts as yours does
     const Q = new THREE.Quaternion().setFromAxisAngle(UP, -this.yaw), z = f.applyQuaternion(Q).normalize(), x = V().crossVectors(u.applyQuaternion(Q), z).normalize(); rig.parts.head.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, V().crossVectors(z, x), z)); rig.updateWorld();
+    if (this.wreck) { if (k < 0.3) this.wreck.update(Math.max(0, k - (this.gk || 0)) * 1.6, true); else this.wreck.gather((k - 0.3) / 0.7, rig.bits); this.gk = k; if (k >= 1) this.whole(); }
   }
   // no pieces fall: he goes up as snow
-  rise() { this.hp = 1; this.struck(new THREE.Vector3(0, 1e-3, 0)); this.rig.up = -1; this.rig.end = 60; this.rig.life = 2.6; for (const d of this.rig.debris) { d.v.set((Math.random() - 0.5) * 0.7, 0.1 + Math.random() * 0.7, (Math.random() - 0.5) * 0.7); d.w.multiplyScalar(0.35); } }
+  rise(at) { this.hp = 1; this.struck(new THREE.Vector3(0, 1e-3, 0), { at }); Object.assign(this.rig.wreck, { up: -1, end: 60, life: 3 }); for (const d of this.rig.debris) { d.wait *= 1.6; d.v.set((Math.random() - 0.5) * 0.7, 0.1 + Math.random() * 0.7, (Math.random() - 0.5) * 0.7); d.w.multiplyScalar(0.35); } }
   // the master falls apart and gathers himself somewhere else
   reformAt(angle, dist) {
-    this.pos.set(Math.sin(angle) * dist, 0, -Math.cos(angle) * dist); this.state = 'grow'; this.t = 0; this.wait = 0.5; this.threat = null; this.palmCool = 0.6; this.power = 1; this.spec = { ...this.spec, rest: (this.spec.rest || FOE.rest).map((x) => x * 0.72) };   // and he is quicker to come at you
+    this.pos.set(Math.sin(angle) * dist, 0, -Math.cos(angle) * dist); this.state = 'gather'; this.t = 0; this.wait = 0.5; this.threat = null; this.palmCool = 0.6; this.power = 1; this.spec = { ...this.spec, rest: (this.spec.rest || FOE.rest).map((x) => x * 0.72) };   // and he is quicker to come at you
     this.yaw = Math.atan2(-this.pos.x, -this.pos.z);
   }
 
@@ -125,6 +132,9 @@ export class Figure {
         const k = smooth(this.t / FOE.grow); rig.group.scale.setScalar(Math.max(0.02, k));
         if (this.t >= FOE.grow) { this.state = 'move'; this.t = 0; }
         break;
+      }
+      case 'gather': {   // his splinters lie where he broke; then they come together where he is going to stand
+        if (this.t < 0.5) this.wreck?.update(gdt, true); else this.wreck?.gather((this.t - 0.5) / 0.95, rig.bits); if (this.t >= 1.5) { this.whole(); this.state = 'move'; this.t = 0; } break;
       }
       case 'gassho': {   // you have sat down: it puts its palms together, bows, and is gone
         const k = smooth(this.t / 0.9), e = smooth((this.t - 1.7) / 0.9); L.lerp(new THREE.Vector3(-0.022, 1.3, 0.27), k); R.lerp(new THREE.Vector3(0.022, 1.3, 0.27), k); lean = 0.55 * smooth((this.t - 0.8) / 0.7); this.threat = null; this.roll = 0; this.fall = Math.max(0, this.fall - 2 * gdt); rig.group.scale.setScalar(Math.max(0.01, 1 - e)); if (this.t > 2.6) this.gone = true; break;
@@ -302,8 +312,17 @@ export class Figure {
     }
     if (this.pane) { const h = this.world('haL'); this.pane.position.copy(h).addScaledVector(new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)), 0.06); this.pane.rotation.y = this.yaw; }
   }
+  // remember this moment (only while there is a watch that could ask for it), and go back to an earlier one, to the very step
+  remember(at) {
+    const past = (this.past ||= []), r = this.rig; if (past.length && at - past.at(-1).at < 1 / 60) return; const o = {}; for (const k of Object.keys(this)) if (!STAYS.has(k) && this[k] !== undefined && keeps(this[k])) o[k] = keep(this[k]);
+    past.push({ at, o, h: keep({ L: this.hands.L.p, R: this.hands.R.p, l: this.hands.L.v, r: this.hands.R.v }), r: keep({ lean: r.lean, crouch: r.crouch, twist: r.twist || 0, sway: r.sway, look: r.headLook, s: r.group.scale.x }) }); if (past.length > 260) past.shift();
+  }
+  unwind(at) {
+    const past = this.past; if (!past?.length || this.wreck) return; let b = null; while (past.length > 1 && past.at(-1).at > at) b = this.later = past.pop(); b ||= this.later; const a = past.at(-1), k = b && b.at > a.at ? Math.min(1, Math.max(0, (at - a.at) / (b.at - a.at))) : 0, mix = (n) => between(a[n], b ? b[n] : a[n], k);
+    Object.assign(this, mix('o')); const h = mix('h'), r = mix('r'), g = this.rig; this.hands.L.p.copy(h.L); this.hands.R.p.copy(h.R); this.hands.L.v.copy(h.l); this.hands.R.v.copy(h.r); g.lean = r.lean; g.crouch = r.crouch; g.twist = r.twist; g.sway = r.sway; g.headLook.copy(r.look); g.group.scale.setScalar(r.s); this.lastEdge = this.lastFist = null; this.place(0);
+  }
   // what he stands on has moved: he moves with it
   ride(y) { const d = y - this.pos.y; if (!d) return; this.pos.y = y; this.rig.group.position.y += d; if (this.weapon) this.weapon.position.y += d; if (this.pane) this.pane.position.y += d; this.rig.updateWorld(); }
   joints(out, o) { for (const n of JOINTS) { const p = this.world(n); out[o++] = p.x; out[o++] = p.y; out[o++] = p.z; } return o; }
-  remove() { this.rig.remove(); if (this.ring) this.ring.g.parent?.remove(this.ring.g); this.pane?.parent?.remove(this.pane); this.weapon?.parent?.remove(this.weapon); }
+  remove() { this.wreck?.remove(); this.wreck = null; this.rig.remove(); if (this.ring) this.ring.g.parent?.remove(this.ring.g); this.pane?.parent?.remove(this.pane); this.weapon?.parent?.remove(this.weapon); }
 }

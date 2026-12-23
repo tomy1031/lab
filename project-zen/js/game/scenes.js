@@ -29,10 +29,11 @@ export const CHAPTERS = [
     { say: '弦を引く', tip: 'bow', foes: [f('gun', -20, 7, { first: 1.8, strafe: 0.8 }), f('gun', 20, 7, { first: 2.8, strafe: 0.8 }), f('star', 0, 7.6, { after: 1 }), f('walk', 0, 4, { after: 1 }), f('smg', -10, 8, { after: 3 })], items: [L('bow')] },
     { say: '屋上へ、次々に', foes: [f('walk', -12, 3), f('blade', 22, 3, { at: 1, ...drop }), f('gun', -50, 6, { first: 1 }), f('gun', 50, 6, { at: 3 }), f('leap', 0, 5, { after: 2, ...drop }), f('guard', -25, 4, { after: 3 }), f('shotgun', 8, 6, { after: 4 })], items: [R('smg'), L('bokken')] },
   ] },
+  // the pendulum sweeps the plane 5.3 m ahead (± 1.3 m): only put someone there who is meant to be caught by it
   { world: 'clock', koan: ['時は飛び去ると', 'のみ思うな'], src: '正法眼蔵 有時', name: '時計', scenes: [
     { say: '炸裂', tip: 'bomb', foes: [f('guard', -9, 4.4), f('guard', 9, 4.4), f('walk', 0, 5), f('fan', 0, 7.4, { first: 1.4 }), f('smg', 30, 6.4, { after: 3 })], items: [R('bomb'), L('bomb')] },
-    { say: '流れを読む', tip: 'pendulum', foes: [f('smg', -36, 6), f('smg', 36, 6, { first: 1.6 }), f('dash', 0, 6, run), f('blade', -60, 4, { after: 1 }), f('leap', 50, 5, { after: 2 })], items: [R('katana'), L('fan')] },
-    { say: '針の雨', foes: [f('fan', -34, 6.5, { first: 0.8 }), f('fan', 34, 6.5, { first: 2 }), f('shotgun', 0, 6.5, { at: 3 }), f('dash', -12, 6, { after: 1, ...run }), f('dash', 14, 6, { after: 2, ...run }), f('guard', 0, 4, { after: 3 })], items: [R('smg'), L('kettle')] },
+    { say: '流れを読む', tip: 'pendulum', foes: [f('smg', -36, 6, { first: 1.4 }), f('smg', 30, 9, { first: 1.6 }), f('dash', 0, 6, run), f('blade', -60, 4, { after: 1 }), f('leap', 50, 5, { after: 2 })], items: [R('katana'), L('fan')] },
+    { say: '針の雨', tip: 'watch', foes: [f('fan', -29, 8.6, { first: 0.8 }), f('fan', 29, 8.6, { first: 1.7 }), f('shotgun', 0, 8.4, { at: 3 }), f('dash', -12, 6, { after: 1, ...run }), f('dash', 14, 6, { after: 2, ...run }), f('guard', 0, 4, { after: 3 })], items: [R('watch'), L('smg')] },
   ] },
   { world: 'upside', koan: ['橋は流れて', '水は流れず'], src: '傅大士', name: '折れる街', scenes: [
     { say: 'そこだけ、止まる', tip: 'hush', foes: [f('blade', -8, 4), f('blade', 10, 4.2), f('smg', -18, 6.4, { y: 1.4, first: 1 }), f('smg', 18, 6.4, { y: 1.4, first: 1.8 }), f('dash', 0, 6.4, { at: 2, ...run })], items: [R('hush'), L('pistol')] },
@@ -50,7 +51,7 @@ export const CHAPTERS = [
 export const LIST = CHAPTERS.flatMap((c, ci) => c.scenes.map((s, si) => ({ ...s, chapter: ci, index: si, last: si === c.scenes.length - 1, world: c.world })));
 
 // 無尽: endless waves; what comes, how it moves and what you are given all widen with the count
-const KINDS = ['walk', 'throw', 'gun', 'dash', 'star', 'blade', 'guard', 'smg', 'leap', 'shotgun', 'fan'], GIFTS = ['pebble', 'pistol', 'bokken', 'star', 'katana', 'fan', 'shotgun', 'bow', 'bomb', 'smg', 'hush'];
+const KINDS = ['walk', 'throw', 'gun', 'dash', 'star', 'blade', 'guard', 'smg', 'leap', 'shotgun', 'fan'], GIFTS = ['pebble', 'pistol', 'bokken', 'star', 'katana', 'fan', 'shotgun', 'bow', 'bomb', 'smg', 'hush', 'watch'];
 export function endlessWave(n, rng) {
   const count = Math.min(8, 2 + Math.floor(n * 0.6)), foes = [], spread = Math.min(70, 26 + n * 5);
   for (let i = 0; i < count; i++) {

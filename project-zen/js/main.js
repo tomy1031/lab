@@ -32,6 +32,7 @@ function seg(p1, q1, p2, q2) {
   return p1.clone().addScaledVector(d1, s).distanceTo(p2.clone().addScaledVector(d2, t));
 }
 const TIPS = {
+  watch: { xr: '時計を握り、トリガーを引いたまま動くと、時が戻る', pc: '時計を取り、左ボタンを押したまま動くと、時が戻る' },
   choose: { xr: 'ひとつ、つかむ', pc: 'ひとつ、見て左クリックで取る' },
   ceil: { xr: '上にも、立っている', pc: '上にも、立っている' }, gong: { xr: '鐘に当てると、響きが弾を消す', pc: '鐘に当てると、響きが弾を消す' },
   train: { xr: '列車は、弾を遮る。線路の上の敵は、砕ける', pc: '列車は、弾を遮る。線路の上の敵は、砕ける' },
@@ -110,7 +111,7 @@ class Game {
   words(text, tip) { this.say.set(text); this.tip.set(tip || ''); this.sayT = 0; const f = V().set(0, 0, -1), h = this.head.pos; this.say.at(h.clone().addScaledVector(f, 2.1).add(new THREE.Vector3(0, 0.5, 0)), h); this.tip.at(h.clone().addScaledVector(f, 1.5).add(new THREE.Vector3(0, -0.52, 0)), h); this.say.opacity = 1; this.tip.opacity = tip ? 1 : 0; }
 
   // ---------- scenes ----------
-  clearScene() { this.glass = null; this.quiet = false; this.circle.set(0); for (const f of this.foes) f.remove(); for (const n of this.needles) n.remove(); for (const i of this.items) i.remove(); for (const b of this.bubbles) b.remove(); this.bubbles = []; this.pulse = 0; this.foes = []; this.needles = []; this.items = []; for (const h of this.hands) { h.holding = null; h.stuck = null; h.nock = null; } for (const p of this.palms) { p.held = []; p.energy = 1; p.spent = false; } for (const l of this.lines) l.hide(); }
+  clearScene() { this.back = null; this.glass = null; this.quiet = false; this.circle.set(0); for (const f of this.foes) f.remove(); for (const n of this.needles) n.remove(); for (const i of this.items) i.remove(); for (const b of this.bubbles) b.remove(); this.bubbles = []; this.pulse = 0; this.foes = []; this.needles = []; this.items = []; for (const h of this.hands) { h.holding = null; h.stuck = null; h.nock = null; } for (const p of this.palms) { p.held = []; p.energy = 1; p.spent = false; } for (const l of this.lines) l.hide(); }
   play(no, keep = false) {
     this.endless = no < 0; this.no = no; if (this.endless && !keep) { this.wave = 1; this.store.endlessWas = this.store.endless || 0; }
     const def = this.def = this.endless ? { ...endlessWave(this.wave, this.rng), world: Object.keys(WORLDS)[(this.wave * 3) % 7], chapter: 6, index: 0 } : LIST[no]; if (this.endless && def.world === 'upside') { def.tower = 4; def.foes = def.foes.map((q, i) => i % 2 && ['throw', 'gun', 'smg', 'star', 'fan'].includes(q.k) ? { ...q, a: q.a * 0.35, d: 7.2, enter: 'grow', ceil: true } : q); }
@@ -151,7 +152,7 @@ class Game {
   }
   afterClear(dt) {
     const t0 = this.clearT; this.clearT += dt; if (this.quiet && t0 < 1.5 && this.clearT >= 1.5) this.wordsThere('自他不二', '', this.quiet);   // once he has gone up
-    if (this.clearT < (this.quiet ? 4.6 : 1.15)) return;
+    if (this.clearT < (this.quiet ? 4.6 : this.foes.some((f) => f.rig.wreck?.hit.by === 'cut' && f.rig.wreck.t < 0.3) ? 2.4 : 1.15)) return;
     if (this.endless) { this.wave++; this.store.endless = Math.max(this.store.endless || 0, this.wave - 1); save(this.store); this.play(-1, true); return; }
     if (!this.def.last) { this.play(this.no + 1, true); return; }
     // the end of a world: your bout, in miniature, at its true speed
@@ -192,9 +193,9 @@ class Game {
     if (this.time.events.includes('still') && this.state === 'play') this.haptics.play('both', 'still');
     const hs = this.hitstop.update(dt); if (!this.hitstop.active) for (const h of this.hands) h.stuck = null;
     let T = this.T * hs; if (this.state === 'dead') T = 0; else if (this.state === 'paused') T = 0; else if (this.state === 'clear') T = Math.max(T, 0.55 * hs); else if (this.state === 'show') T = Math.max(T, 0.35); else if (this.state === 'intro' || this.state === 'end') T = 1; else if (this.state === 'title') { this.titleT += dt; const v = this.titleT < 1.5 ? 1 : Math.min(1, this.ptr / dt / 1500); this.ptr = 0; this.idleT += (Math.max(0.012, v) - this.idleT) * (1 - Math.exp(-dt / (v > this.idleT ? 0.06 : 0.22))); T = this.idleT; }
-    this.Tw = T; const gdt = dt * T;
+    this.Tw = T; const gdt = dt * T, rw = this.state === 'play' && !this.glass ? this.winder(dt) : null, g0 = rw ? Math.min(gdt, this.sceneT, rw.left) : 0; if (!rw && this.back) this.forward();
     if (['play', 'dead', 'clear'].includes(this.state)) this.lived = (this.lived || 0) + dt;
-    if (this.state === 'play') this.fight(dt, gdt); else if (this.state === 'clear') { for (const f of this.foes) f.update(gdt, this.ctx()); this.moveNeedles(gdt); this.afterClear(dt); } else if (this.state === 'dead') this.afterHit(dt); else if (this.state === 'show') this.rec.diorama(dt); else if (this.state === 'sat') this.afterSat(dt); else if (this.state === 'end') this.afterEnd(dt);
+    if (this.state === 'play') rw ? this.rewind(dt, g0, rw) : this.fight(dt, gdt); else if (this.state === 'clear') { for (const f of this.foes) f.update(gdt, this.ctx()); this.moveNeedles(gdt); this.afterClear(dt); } else if (this.state === 'dead') this.afterHit(dt); else if (this.state === 'show') this.rec.diorama(dt); else if (this.state === 'sat') this.afterSat(dt); else if (this.state === 'end') this.afterEnd(dt);
     if (this.state !== 'play' && this.state !== 'paused') for (const q of this.palms) q.ring.update(dt, false);
     this.emblem.update(this.state === 'title' ? gdt * 0.36 + dt * 0.045 : gdt * 0.7 + dt * 0.45, dt);
     if (this.bell.update(this.state === 'intro' ? gdt : this.state === 'end' ? gdt * 0.5 : 0) && this.state === 'intro') this.sfx.bell(this.bell.pos, 0.55);
@@ -204,8 +205,8 @@ class Game {
     // words fade once you begin to move
     this.sayT = (this.sayT || 0) + dt; if (this.state === 'play') { this.say.opacity = Math.max(0, Math.min(this.say.opacity, 1 - (this.sayT - 1.6) / 0.8 * (this.sceneT > 0.25 ? 1 : 0.15))); if (this.tip.text && !this.glass && !(this.def.choice && !this.chosen) && (this.sceneT > 3 || this.shattered >= Math.max(1, this.total - 1))) this.tip.opacity = Math.max(0, this.tip.opacity - dt); }
     // 6 sound, vibration, light
-    const st = 1 - sat(T, TIME.Tmin, 0.55); this.world.update(gdt, st); const hg = this.world.hang; if (hg && hg.y < 900) for (const f of this.foes) if (f.flip && f.alive) f.ride(hg.y); for (const e of this.world.take()) if (this.mode !== 'none' && this.state !== 'paused') { if (e.type === 'thunder') this.sfx.thunder(e.p); else if (e.type === 'swing') this.sfx.whoosh(e.p, 4); else if (e.type === 'tick') this.sfx.click(e.p); else if (e.type === 'dock') { this.sfx.boom(e.p); this.haptics.play('both', 'push'); this.sparks.burst(e.p, 50, 2.2, new THREE.Color(this.world.def().light), new THREE.Vector3(0, -1, 1), 1.1, 0.03); } else if (e.type === 'horn') this.sfx.horn(e.p); else if (e.type === 'joint') { this.sfx.joint(e.p); if (this.state === 'play') this.haptics.play('both', 'rail'); } }
-    if (this.mode !== 'none' && this.state !== 'paused') { const w = this.world.touch(dt, this.hands); if (w.length) { const rain = this.world.isRain(); for (const e of w.slice(0, 4)) { if (rain) this.sparks.burst(e.p, 3, 0.5, new THREE.Color(0x7f98b8), null, 0.35, 0.008); this.sfx.drip(e.p, rain); } this.touches = (this.touches || 0) + w.length; for (const i of [0, 1]) if (w.some((e) => e.hand === i)) this.haptics.play(i, 'drop'); } } this.sparks.update(this.state === 'dead' ? dt * 0.3 : gdt); this.rings.update(dt);
+    const st = 1 - sat(T, TIME.Tmin, 0.55); this.dusk = (this.dusk || 0) + ((rw ? 1 : 0) - (this.dusk || 0)) * (1 - Math.exp(-dt * 7)); this.world.update(rw ? -g0 : gdt, st, this.dusk); const hg = this.world.hang; if (hg && hg.y < 900) for (const f of this.foes) if (f.flip && f.alive) f.ride(hg.y); for (const e of this.world.take()) if (this.mode !== 'none' && this.state !== 'paused') { if (e.type === 'thunder') this.sfx.thunder(e.p); else if (e.type === 'swing') this.sfx.whoosh(e.p, 4); else if (e.type === 'tick') this.sfx.click(e.p); else if (e.type === 'dock') { this.sfx.boom(e.p); this.haptics.play('both', 'push'); this.sparks.burst(e.p, 50, 2.2, new THREE.Color(this.world.def().light), new THREE.Vector3(0, -1, 1), 1.1, 0.03); } else if (e.type === 'horn') this.sfx.horn(e.p); else if (e.type === 'joint') { this.sfx.joint(e.p); if (this.state === 'play') this.haptics.play('both', 'rail'); } }
+    if (this.mode !== 'none' && this.state !== 'paused') { const w = this.world.touch(dt, this.hands); if (w.length) { const rain = this.world.isRain(); for (const e of w.slice(0, 4)) { if (rain) this.sparks.burst(e.p, 3, 0.5, new THREE.Color(0x7f98b8), null, 0.35, 0.008); this.sfx.drip(e.p, rain); } this.touches = (this.touches || 0) + w.length; for (const i of [0, 1]) if (w.some((e) => e.hand === i)) this.haptics.play(i, 'drop'); } } this.sparks.update(this.state === 'dead' ? dt * 0.3 : rw ? 0 : gdt); this.rings.update(dt);
     this.audio.setListener(p, this.head.fwd, V().copy(Y).applyQuaternion(q)); this.audio.sync(T, { dt, still: this.time.still && this.state === 'play', hands: this.hands.map((h) => ({ speed: h.tracked ? h.speed : 0, pos: h.pos })), paused: this.state === 'paused' || this.mode === 'none', air: this.world.name, loud: this.world.loud });
     this.music.update(gdt, { foes: this.foes.filter((f) => f.alive).length, active: this.mode !== 'none' && this.state !== 'paused' }); this.haptics.update(dt, gdt, { active: this.state === 'play' });
     this.hands.forEach((h, i) => { this.views[i].update(h, dt); if (this.state === 'title') this.views[i].group.visible = false; if (h.tracked) this.trails[i].push(h.disp, h.vel, dt, h.shape, p); });
@@ -239,7 +240,7 @@ class Game {
     if (this.state !== 'play') return; const p = this.palms[0], h = this.hands[1], hp = this.head.pos, f = this.head.fwd;
     if (p.on && p.held.length) { this.desktop.push(); return this.pushPalm(0, f); }
     let near = null; for (const e of this.foes) if (e.solid) { const c = e.world('chest'), d = c.distanceTo(hp), a = V().subVectors(c, hp).normalize().angleTo(f); if (d < 1.45 && a < 0.7 && (!near || d < near.d)) near = { d, c, e }; }
-    const w = h.holding; if (w?.spec.gun && w.ammo > 0) return; if (w?.spec.bow && w.ammo > 0) { this.shootBow(w, f, 0.45); return; } if (w?.isBlade) return this.desktop.punch(near?.c || null);
+    const w = h.holding; if (w?.spec.gun && w.ammo > 0) return; if (w?.spec.spring && w.ammo > 0) { if (near) this.desktop.punch(near.c); return; } if (w?.spec.bow && w.ammo > 0) { this.shootBow(w, f, 0.45); return; } if (w?.isBlade) return this.desktop.punch(near?.c || null);
     if (w) return this.release(h, f.clone().multiplyScalar(9).add(new THREE.Vector3(0, 0.3, 0)));
     if (near) return this.desktop.punch(near.c);
     let best = null; for (const it of this.items) if (it.alive && it.state !== 'held' && it.state !== 'flying') { const to = V().subVectors(it.pos, hp), d = to.length(), a = to.normalize().angleTo(f); if (d < 2.6 && a < 0.42 && (!best || a < best.a)) best = { it, a }; }
@@ -264,11 +265,24 @@ class Game {
     if (f.kind === 'star') { const sp = 3.9 + lv, s = f.rng() < 0.5 ? -1 : 1, side = new THREE.Vector3().crossVectors(d, Y).normalize().multiplyScalar(s), a = 0.55, T = dist / sp; for (const k of [1, 0.45]) this.needles.push(new Needle(this.scene, p, d.clone().multiplyScalar(Math.cos(a * k)).addScaledVector(side, Math.sin(a * k)), sp, 'foe', f, 'star', side.clone().multiplyScalar(-2 * Math.sin(a * k) / T))); this.sfx.whoosh(p, 3); this.note('shoot', { id: f.id, k: f.kind }); return; }
     const base = V().subVectors(aim, p).normalize(), sp = f.kind === 'fan' ? [-0.13, 0, 0.13] : f.kind === 'master' ? (f.hp > 2 || f.spec.hp ? [-0.05, 0.05] : [-0.1, 0, 0.1]) : [0]; for (const a of sp) this.needles.push(new Needle(this.scene, p, base.clone().applyAxisAngle(Y, a), FOE.needle + 0.13 * this.def.chapter, 'foe', f)); this.sfx.whoosh(p, 2.4); this.note('shoot', { id: f.id }); }
 
+  // 有時: "do not think that time only flies away". While you squeeze the watch, moving takes time back: every shot returns by the way it
+  // came to whoever fired it, they walk backwards, the splinters draw together. You, and what is yours, go on forwards.
+  winder(dt) { let w = null; for (const h of this.hands) { const it = h.holding; if (!it?.spec.spring) continue; it.left ??= it.spec.spring; it.squeeze = h.auto && it.left > 0 ? (it.squeeze || 0) + dt : 0; if (it.squeeze > 0.1) w = it; } return w; }
+  rewind(dt, g, w) {
+    if (!this.back) { this.back = { n: 0, acc: 0 }; this.sfx.whoosh(w.pos, 1.2); this.sfx.catchBell(w.pos); this.rings.spawn(w.pos, this.head.pos, 0.13, 0.5); this.note('back'); }
+    const k = this.back; this.sceneT -= g; w.left -= g; w.ammo = Math.ceil(8 * w.left / w.spec.spring - 1e-6); w.showAmmo(); w.mesh.userData.turn(-g * 3); k.acc += g; if (k.acc > 0.09) { k.acc = 0; this.sfx.click(w.pos); this.haptics.play(w.hands[0]?.idx ?? 1, 'still'); }
+    for (const f of this.foes) if (f.dead) f.rig.wreck?.unwind(g); else f.unwind(this.sceneT);
+    for (const n of this.needles.slice()) { if (n.held || n.gone) continue; if (n.owner !== 'foe') { n.update(g); continue; } const home = n.unwind(g), d = n.dir.clone().negate(), on = this.foes.find((f) => f.solid && f !== n.from && !f.pane && f.rig.partList.some((p) => seg(n.prev, n.pos, p.wa, p.wb) < p.r + 0.03)) || (home && n.from?.solid ? n.from : null); if (on) { on.pane = on.pane && (on.pane.parent?.remove(on.pane), null); this.shatterFoe(on, d, on === n.from ? on.world('chest') : n.pos.clone(), 'back'); k.n++; } if (on || home) n.remove(); }
+    this.needles = this.needles.filter((n) => !n.gone); for (const it of this.items) this.moveItem(it, dt, g); this.items = this.items.filter((i) => i.alive);
+    this.doPalms(dt, g); this.needleHits(); this.strikes(dt); this.threats(); this.rec.capture(g, this); if (w.left <= 1e-6) { this.sfx.wood(w.pos); this.haptics.play('both', 'clash'); }
+    if (!this.queue.length && !this.foes.some((f) => f.alive)) this.cleared();
+  }
+  forward() { this.back = null; for (const n of this.needles) n.tint(); for (const f of this.foes) f.rig.wreck?.rewound(); }
   // inside a 止玉 time all but stops, whatever you do
   hushed(p) { return this.bubbles.some((b) => b.hush && b.has(p)) ? 0.04 : 1; }
   fight(dt, gdt) {
     this.sceneT += gdt; if (this.def.choice && !this.chosen) this.choosing(); else this.spawn(); const ctx = this.ctx(); for (const b of this.bubbles) if (b.update(gdt)) { b.remove(); b.gone = true; } this.bubbles = this.bubbles.filter((b) => !b.gone);
-    for (const f of this.foes) f.update(gdt * (f.dead ? 1 : this.hushed(f.world('chest'))), ctx); this.foes = this.foes.filter((f) => !f.gone); if (this.glass) this.face(dt, gdt);
+    for (const f of this.foes) f.update(gdt * (f.dead ? 1 : this.hushed(f.world('chest'))), ctx); this.foes = this.foes.filter((f) => !f.gone); if (this.items.some((i) => i.spec.spring && i.ammo > 0)) for (const f of this.foes) if (!f.dead) f.remember(this.sceneT); if (this.glass) this.face(dt, gdt);
     this.moveNeedles(gdt); for (const it of this.items) this.moveItem(it, dt, gdt); this.items = this.items.filter((i) => i.alive);
     this.sitting(dt); if (this.state !== 'play') return; this.doPalms(dt, gdt); this.needleHits(); this.fists(); this.strikes(dt); this.worldHits(gdt); this.threats(); this.rec.capture(gdt, this);
     if (this.state === 'play' && !this.queue.length && !this.foes.some((f) => f.alive)) this.cleared();
@@ -283,7 +297,7 @@ class Game {
       if (h.tracked && !h.holding) { if (h.source === 'desktop') up = !!h.palmUp; else if (h.source === 'controller') up = h.buttons.trigger >= 0.4 && h.buttons.grip < 0.5; else up = h.shape === 'open' && reach > 0.32 && h.pos.y > this.head.pos.y - 0.5 && h.palmNormal.dot(to.clone().normalize()) > 0.5; }
       if (p.spent && !up) p.spent = false; const on = up && !p.spent && p.energy > 0.02, was = p.on; p.on = on; p.dir.copy(h.source === 'desktop' ? this.head.fwd : to.normalize()); p.pos.copy(h.pos).addScaledVector(p.dir, PALM.ahead);
       if (on) p.energy = Math.max(0, p.energy - gdt / PALM.drain); else p.energy = Math.min(1, p.energy + gdt / PALM.refill + dt * 0.12); if (p.energy <= 0.02 && up) p.spent = true;
-      if (on) for (const n of this.needles) if (n.owner === 'foe' && !n.held && p.held.length < PALM.cap && n.dir.dot(p.dir) < -0.2 && seg(n.prev, n.pos, p.pos, p.pos) < PALM.radius) { const k = p.held.length; n.hold(p, new THREE.Vector3([0, -0.1, 0.1, -0.05, 0.06, 0][k], [0.06, -0.03, -0.02, 0.13, 0.14, -0.12][k], -0.03 * (k % 3))); p.held.push(n); p.ring.pulse = 1; p.energy = Math.min(1, p.energy + 0.12); this.sfx.catchBell(n.pos); this.haptics.play(i, 'stop'); this.note('stop'); }
+      if (on && !this.back) for (const n of this.needles) if (n.owner === 'foe' && !n.held && p.held.length < PALM.cap && n.dir.dot(p.dir) < -0.2 && seg(n.prev, n.pos, p.pos, p.pos) < PALM.radius) { const k = p.held.length; n.hold(p, new THREE.Vector3([0, -0.1, 0.1, -0.05, 0.06, 0][k], [0.06, -0.03, -0.02, 0.13, 0.14, -0.12][k], -0.03 * (k % 3))); p.held.push(n); p.ring.pulse = 1; p.energy = Math.min(1, p.energy + 0.12); this.sfx.catchBell(n.pos); this.haptics.play(i, 'stop'); this.note('stop'); }
       p.held = p.held.filter((n) => !n.gone && n.held === p); const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), p.dir);
       for (const n of p.held) { const g = n.off.clone().applyQuaternion(q).add(p.pos); n.pos.lerp(g, 1 - Math.exp(-dt * 14)); n.prev.copy(n.pos); n.dir.lerp(p.dir, 1 - Math.exp(-dt * 5)).normalize(); n.sync(); }
       if (p.held.length && h.source !== 'desktop' && (h.vel.dot(p.dir) > PALM.push || (was && !on))) this.pushPalm(i, h.vel.length() > 0.7 ? h.vel.clone().normalize().lerp(p.dir, 0.5) : p.dir); else if (p.held.length && h.source === 'desktop' && was && !on) this.pushPalm(i, this.head.fwd);
@@ -298,7 +312,7 @@ class Game {
   needleHits() {
     const [h, ta, tb] = this.body();
     for (const n of this.needles) {
-      if (n.held || n.gone) continue;
+      if (n.held || n.gone || (this.back && n.owner === 'foe')) continue;
       for (const hd of this.hands) if (n.owner === 'foe' && hd.holding) { const it = hd.holding, [a, b] = it.isBlade ? it.blade() : [it.pos, it.pos]; if (seg(n.prev, n.pos, a, b) < it.r + 0.06) { this.breakNeedle(n); this.haptics.play(hd.idx, 'clash'); this.sfx.clash(n.pos); if (!it.isBlade && !it.spec.aim) this.dropItem(it, true); this.note('cut'); break; } }
       if (n.gone) continue;
       if (n.owner === 'foe') { const d = seg(n.prev, n.pos, h, h); n.nearest = Math.min(n.nearest, d); if (d < BODY.headR || seg(n.prev, n.pos, ta, tb) < BODY.torsoR) { this.breakNeedle(n); this.hit(n.pos.clone(), 'needle'); return; } if (n.nearest < BODY.near && d > n.nearest + 0.02 && !n.passed) { n.passed = true; this.sfx.graze(n.pos); this.haptics.play(n.pos.x < h.x ? 0 : 1, 'near'); this.note('near'); } }
@@ -316,10 +330,12 @@ class Game {
     for (const f of this.foes) { const p = f.fist(); if (!p) { f.lastFist = null; continue; } const a = f.lastFist || p; f.lastFist = p; let stopped = false; this.palms.forEach((m, i) => { if (!stopped && m.on && seg(a, p, m.pos, m.pos) < PALM.radius * 0.85) { stopped = true; m.ring.pulse = 1; m.energy = Math.max(0.05, m.energy - 0.3); f.stagger(m.dir, 0.55); this.sfx.catchBell(p); this.haptics.play(i, 'stop'); this.note('stopfist'); } }); if (!stopped && (seg(a, p, h, h) < BODY.headR + FOE.fistR || seg(a, p, ta, tb) < BODY.torsoR + FOE.fistR)) { this.hit(p, 'fist'); return; } }
   }
 
-  shatterFoe(f, dir, at, by = 'hand') {
-    const r = f.struck(dir), jade = new THREE.Color(f.tint || COLORS.glass);
+  shatterFoe(f, dir, at, by = 'hand', how = {}) {
+    const jade = new THREE.Color(f.tint || COLORS.glass), hit = { at, by: by === 'boom' ? 'boom' : how.n ? 'cut' : 'hit', ...how }, burst = (p, d) => { this.sfx.crack(p, 1, 9); this.sfx.kintsugi(p, 0.05); this.sparks.burst(p, 90, 2.6, jade, d, 1.5, 0.05); };
+    if (hit.by === 'cut') hit.done = (p) => { burst(p, dir.clone().multiplyScalar(0.6)); this.sfx.hit('fist', p, 0.6, false); }; const r = f.struck(dir, hit);
     if (r === 'pane') { this.sfx.shatterCup(at); this.sparks.burst(at, 60, 2, new THREE.Color(0x8fd0e8), dir.clone().multiplyScalar(0.8), 1.1, 0.04); this.hitstop.trigger('strong'); }
-    else { this.sfx.hit('fist', at, 1, true); this.sfx.crack(at, 1, 9); this.sfx.kintsugi(at, 0.05); this.sparks.burst(at, 90, 2.6, jade, dir.clone().multiplyScalar(1.6), 1.5, 0.05); this.sparks.burst(at, 24, 1.6, new THREE.Color(0xffffff), dir.clone(), 0.8, 0.022); this.hitstop.trigger(r === 'reform' ? 'heavy' : 'strong'); }
+    else if ((r === 'kill' ? f.rig.wreck : f.wreck)?.halves) { this.sfx.slice(at); this.sfx.clash(at); this.sparks.burst(at, 30, 1.8, new THREE.Color(0xffffff), dir.clone().multiplyScalar(1.4), 0.6, 0.016); this.hitstop.trigger(r === 'reform' ? 'heavy' : 'strong'); this.note('halved', { id: f.id }); }
+    else { this.sfx.hit('fist', at, 1, true); burst(at, dir.clone().multiplyScalar(1.6)); this.sparks.burst(at, 24, 1.6, new THREE.Color(0xffffff), dir.clone(), 0.8, 0.022); this.hitstop.trigger(r === 'reform' ? 'heavy' : 'strong'); }
     if (r === 'reform' && f.hp === 1) this.faceMirror(f); else if (r === 'reform') { const a = this.rng.range(-0.9, 0.9); f.reformAt(a, this.rng.range(3.6, 5.2)); } if (r === 'kill') { this.shattered++; if (f.loot) this.loot(f, at); } this.note(r, { id: f.id, by, kind: f.kind });
   }
   // The end of the last one. Everything else goes: the others, the shots, whatever you hold. He gathers right in front of you, and does
@@ -343,7 +359,7 @@ class Game {
     // a circle closes around the two hands; his blue turns to snow
     const c = Math.min(1, g.hold / 1.1); this.circle.set(c); if (g.on) { this.circle.m.position.copy(g.on); this.circle.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), g.n); this.circle.m.scale.setScalar(0.24); } f.rig.mat.userData.uniforms.uGlass.value.set(f.tint).lerp(new THREE.Color(0xbfd2f2), c * 0.8);
     if (!g.hint && (g.clash >= 2 || g.real > 3.5)) { g.hint = true; this.wordsThere(g.clash ? '打てば、打ち返される' : '同じ、掌', this.mode === 'xr' ? '掌を、合わせる' : '右ボタンを押して、掌を合わせる'); }
-    if (c < 1) return; const at = f.world('chest'); this.words('', ''); this.glass = null; this.quiet = g; this.circle.set(0); f.rise(); this.shattered++; this.haptics.play('both', 'stop'); this.sfx.catchBell(at); this.rings.spawn(at, h.pos, 0.45, 1.4);
+    if (c < 1) return; const at = f.world('chest'); this.words('', ''); this.glass = null; this.quiet = g; this.circle.set(0); f.rise(g.on); this.shattered++; this.haptics.play('both', 'stop'); this.sfx.catchBell(at); this.rings.spawn(at, h.pos, 0.45, 1.4);
     this.sparks.burst(at, 150, 0.9, new THREE.Color(0x6f8fd8), new THREE.Vector3(0, 1.1, 0), 3, 0.026); this.sparks.burst(at, 90, 0.7, new THREE.Color(0xc4d6f4), new THREE.Vector3(0, 0.8, 0), 3, 0.03); this.note('kill', { id: f.id, by: 'palm', kind: 'master' });
   }
   // the weapon of a shattered figure comes to you, turning slowly: take it out of the air
@@ -372,7 +388,7 @@ class Game {
       let a = h.dispPrev, b = h.disp, r = HIT.r, v = h.vel.clone(), blade = null; if (it) { if (it.hands[0] !== h) continue; if (it.isBlade) { blade = it.blade(); v = V().subVectors(it.tip, it.prevTip).divideScalar(dt); r = 0.05; a = it.prevTip; b = it.tip; } else { a = it.prevPos; b = it.pos; r = it.r + 0.02; } }
       if (v.length() < HIT.v) continue;
       if (blade && this.world.grove) { const c = this.world.grove.cut(blade[0], blade[1], it.prevTip, v, this.foes.filter((f) => f.solid).map((f) => f.pos)); if (c) { this.sfx.slice(c); this.haptics.play(h.idx, 'clash'); this.hitstop.trigger('strong'); this.sparks.burst(c, 16, 1.2, new THREE.Color(0xeef3d8), v.clone().setLength(0.8), 0.7, 0.014); h.cooldown = HIT.cool; this.note('bamboocut'); continue; } }
-      for (const f of this.foes) { if (!f.solid) continue; const on = f.pane ? seg(a, b, f.pane.position, f.pane.position) < 0.36 : f.rig.partList.some((p) => seg(a, b, p.wa, p.wb) < p.r + r || (blade && seg(blade[0], blade[1], p.wa, p.wb) < p.r + r)); if (!on) continue; const d = v.clone().normalize(); h.cooldown = HIT.cool; h.stuck = h.disp.clone(); this.haptics.play(h.idx, blade ? 'clash' : 'fist'); this.shatterFoe(f, d, b.clone(), it ? it.type : 'hand'); break; }
+      for (const f of this.foes) { if (!f.solid) continue; const on = f.pane ? seg(a, b, f.pane.position, f.pane.position) < 0.36 : f.rig.partList.some((p) => seg(a, b, p.wa, p.wb) < p.r + r || (blade && seg(blade[0], blade[1], p.wa, p.wb) < p.r + r)); if (!on) continue; const d = v.clone().normalize(); h.cooldown = HIT.cool; h.stuck = h.disp.clone(); this.haptics.play(h.idx, blade ? 'clash' : 'fist'); this.shatterFoe(f, d, b.clone(), it ? it.type : 'hand', it?.type === 'katana' ? { n: V().subVectors(blade[1], blade[0]).cross(v).normalize(), at: blade[0].clone().lerp(blade[1], 0.6) } : { power: Math.min(1.7, 0.6 + v.length() * 0.22) }); break; }
     }
   }
   // the place itself: a cut stalk coming down, a pendulum the height of a house. Both run on your time, and spare nobody
@@ -410,6 +426,7 @@ class Game {
   // blades hang upright and guns point ahead, so nothing turns through your face
   restPose(it) { const s = it.pos.x > this.head.pos.x ? 1 : -1; return new THREE.Quaternion().setFromEuler(it.isBlade ? new THREE.Euler(0.95, 0, -0.25 * s) : new THREE.Euler(0.12, 0.3 * s, 0)); }
   moveItem(it, dt, gdt) {
+    if (it.spec.spring && !this.back) it.mesh.userData.turn(gdt);
     if (it.state === 'held') { it.follow(dt, it.hands[0]); it.sync(); const nk = this.hands.find((q) => q.nock === it); if (nk) { const d = V().subVectors(it.pos, nk.pos); if (d.length() > 0.08) it.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), d, new THREE.Vector3(0, 1, 0).applyQuaternion(it.hands[0].quat))); it.sync(); it.mesh.userData.draw(Math.min(0.5, Math.max(0, d.length() - 0.1))); } return; }
     if (it.state === 'come') { it.t += gdt; const k = Math.min(1, it.t / 1.15), e = 1 - Math.pow(1 - k, 2.2), g = this.head.pos.clone().add(new THREE.Vector3(it.goalX, it.goalY, -0.44)); it.pos.lerpVectors(it.from, g, e); it.pos.y += Math.sin(Math.PI * e) * 0.45; it.quat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0.3, 1, 0.2).normalize(), gdt * 5 * (1 - k))); if ((it.isBlade || it.spec.aim) && k > 0.5) it.quat.slerp(this.restPose(it), 1 - Math.exp(-dt * 12)); it.sync(); if (k >= 1) { it.state = 'rest'; it.home.copy(it.pos); this.rings.spawn(it.pos, this.head.pos, 0.09, 0.4); } return; }
     if (it.state === 'rest') { it.mesh.position.copy(it.pos).add(new THREE.Vector3(0, Math.sin(this.sceneT * 1.4 + it.id) * 0.012, 0)); if (it.isBlade || it.spec.aim) { it.quat.slerp(this.restPose(it), 1 - Math.exp(-dt * 4)); it.mesh.quaternion.copy(it.quat); } else it.mesh.rotation.y += gdt * 0.5; return; }
@@ -418,7 +435,7 @@ class Game {
     }
     const e = it.physics(gdt, this.clock); it.sync(); if ((it.type === 'bomb' || it.type === 'hush') && (e || it.bounced || it.age > 2.4)) return this.burst(it, it.type === 'hush'); if (e === 'shatter') { this.dropItem(it, true); return; } if (e === 'land') this.sfx.thud(it.pos);
     if (it.state === 'flying' && !it.rang && this.world.stalk(it.pos)) this.bamboo(it);
-    if (it.state === 'flying' && it.vel.length() > 1.5) for (const f of this.foes) if (f.solid && !it.hitSet.has(f)) { const pane = f.pane && seg(it.prevPos, it.pos, f.pane.position, f.pane.position) < 0.42; if (pane || f.rig.partList.some((p) => seg(it.prevPos, it.pos, p.wa, p.wb) < p.r + it.r + 0.05)) { it.hitSet.add(f); if (it.type === 'bomb' || it.type === 'hush') return this.burst(it, it.type === 'hush'); this.shatterFoe(f, it.vel.clone().normalize(), it.pos.clone(), 'throw:' + it.type); if (it.type === 'teacup') this.dropItem(it, true); else if (it.spec.pierce && ++it.pierced < it.spec.pierce) { /* straight through */ } else { it.vel.multiplyScalar(it.type === 'kettle' ? 0.6 : -0.2); it.vel.y += 1.4; } break; } }
+    if (it.state === 'flying' && it.vel.length() > 1.5) for (const f of this.foes) if (f.solid && !it.hitSet.has(f)) { const pane = f.pane && seg(it.prevPos, it.pos, f.pane.position, f.pane.position) < 0.42; if (pane || f.rig.partList.some((p) => seg(it.prevPos, it.pos, p.wa, p.wb) < p.r + it.r + 0.05)) { it.hitSet.add(f); if (it.type === 'bomb' || it.type === 'hush') return this.burst(it, it.type === 'hush'); this.shatterFoe(f, it.vel.clone().normalize(), it.pos.clone(), 'throw:' + it.type, it.type === 'fan' ? { n: new THREE.Vector3(0.12, 1, 0.1).normalize() } : {}); if (it.type === 'teacup') this.dropItem(it, true); else if (it.spec.pierce && ++it.pierced < it.spec.pierce) { /* straight through */ } else { it.vel.multiplyScalar(it.type === 'kettle' ? 0.6 : -0.2); it.vel.y += 1.4; } break; } }
     // a thing lying out of reach comes back to hang at your hand
     if (it.state === 'ground') { it.outside += gdt; if (it.outside > 1.6 && (it.spec.ammo && !it.ammo)) { this.dropItem(it, true); return; } if (it.outside > 1.6) { it.home.copy(this.head.pos).add(new THREE.Vector3(it.id % 2 ? 0.27 : -0.27, -0.38, -0.42)); it.goHome(); this.sfx.kintsugi(it.pos, 0); this.rings.spawn(it.pos, this.head.pos, 0.08, 0.4); } }
   }

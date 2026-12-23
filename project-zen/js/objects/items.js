@@ -140,7 +140,8 @@ export class Item {
   get alive() { return this.state !== 'gone'; }
 
   get isBlade() { return this.type === 'bokken' || this.type === 'katana'; }
-  useAmmo() { this.ammo--; const p = this.mesh.userData.pips; if (p) p.count = Math.ceil(this.ammo / this.maxAmmo * p.instanceMatrix.count); }
+  useAmmo() { this.ammo--; this.showAmmo(); }
+  showAmmo() { const p = this.mesh.userData.pips; if (p) p.count = Math.ceil(this.ammo / this.maxAmmo * p.instanceMatrix.count); }
   forward(out = V()) { return out.set(0, 0, -1).applyQuaternion(this.quat); }
 
   // grip points (world): bokken has two along the hilt; the rest one at the centre
