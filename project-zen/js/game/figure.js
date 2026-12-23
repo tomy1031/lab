@@ -3,7 +3,8 @@
 // handAcc), and every attack starts in the body long before it arrives. Nothing it does depends on a clock of yours:
 // stop, and it stops.
 //   walk  : comes to you and punches            throw : aims, then throws a needle (fan: three)
-//   guard : a walker behind a pane of glass     master: throws, and can stop what you send back
+//   guard : a walker behind a pane of glass     master: has your palm (holds up to three shots and pushes them back; it tires as yours
+//           does), falls apart and gathers, and then stands before you as your mirror
 //   gun / smg / shotgun : shoulder, aim, fire, then move to another spot (walking or rolling)      star : a throw that curves
 //   blade : cuts across (duck) or down (step aside)      dash : runs at you in a zigzag      leap : crouches and springs
 // They arrive by growing out of the ground, dropping from above, or running in from afar (enter: 'grow' | 'drop' | 'run').
@@ -12,6 +13,7 @@ import { FOE } from '../config.js';
 import { Vessel } from '../enemy/rig.js';
 import { glassPane } from '../gfx/materials.js';
 import { makeMesh } from '../objects/items.js';
+import { PalmRing } from './parts.js';
 
 const V = () => new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
@@ -46,10 +48,10 @@ export class Figure {
     this.pos = new THREE.Vector3(Math.sin(a) * d, spec.y || 0, -Math.cos(a) * d);
     this.yaw = Math.atan2(-this.pos.x, -this.pos.z);
     this.state = 'grow'; this.t = 0; this.wait = spec.first ?? 0.3;
-    this.hp = this.kind === 'master' ? 3 : 1; if (this.kind === 'master') { this.tint = 0x2c4a9c; this.rig.mat.userData.uniforms.uGlass.value.set(this.tint); }   // the last one is made of the same stuff as your own hands
+    this.hp = spec.hp || (this.kind === 'master' ? 4 : 1); if (this.kind === 'master') { this.power = 1; this.held = []; this.ring = new PalmRing(scene, 0.24); this.tint = 0x2c4a9c; this.rig.mat.userData.uniforms.uGlass.value.set(this.tint); }   // the last one is made of the same stuff as your own hands
     this.side = spec.side || (rng() < 0.5 ? -1 : 1);
     this.hands = { L: new Follower(new THREE.Vector3(-0.17, 1.12, 0.22)), R: new Follower(new THREE.Vector3(0.17, 1.12, 0.22)) };
-    this.gait = rng() * 6; this.speed = 0; this.aim = V(); this.threat = null; this.palmCool = 1.5; this.caught = null;
+    this.gait = rng() * 6; this.speed = 0; this.aim = V(); this.threat = null; this.palmCool = 0.2;
     this.push = V();
     this.ranged = RANGED[this.kind] || null; this.isGun = !!this.ranged?.shots; this.home = this.pos.clone(); this.goal = null;
     const arm = this.ranged?.arm || (this.kind === 'blade' ? 'katana' : null); if (arm) { this.weapon = makeMesh(arm); scene.add(this.weapon); }
@@ -61,7 +63,7 @@ export class Figure {
     this.place(0);
   }
   get alive() { return !this.dead; }
-  get solid() { return this.alive && this.state !== 'grow' && !(this.state === 'drop' && this.fall > 2.6); }
+  get solid() { return this.alive && this.state !== 'grow' && this.state !== 'mirror' && !(this.state === 'drop' && this.fall > 2.6); }
   get melee() { return !this.ranged; }
   get loot() { return DROP[this.kind] || (this.kind === 'master' ? null : 'shard'); }
   world(name, out = V()) { return this.rig.toWorld(this.rig.j[name], out); }
@@ -70,7 +72,7 @@ export class Figure {
   fist() { return this.state === 'strike' && this.kind !== 'blade' ? this.world('ha' + this.arm) : null; }
   edge() { if (this.kind !== 'blade' || (this.state !== 'cut')) return null; const a = this.world('haR'); return [a, a.clone().addScaledVector(this.bladeDir, 0.78)]; }
 
-  gassho() { if (this.dead) return; this.state = 'gassho'; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.pane?.parent?.remove(this.pane); this.weapon = this.pane = null; }
+  gassho() { if (this.dead) return; if (this.ring) this.ring.g.visible = false; this.state = 'gassho'; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.pane?.parent?.remove(this.pane); this.weapon = this.pane = null; }
   stagger(dir, dist = 0.5) {
     if (this.dead) return;
     this.state = 'stagger'; this.t = 0; this.threat = null; this.roll = 0;
@@ -80,17 +82,34 @@ export class Figure {
   // returns 'pane' | 'kill' | 'reform'
   struck(dir) {
     if (this.pane) { const p = this.pane; this.pane = null; p.parent?.remove(p); this.stagger(dir, 0.55); this.brokePane = p.position.clone(); return 'pane'; }
+    if (this.held) { for (const q of this.held) if (!q.gone) q.fire(new THREE.Vector3(0, -1, 0), 1.2, 'player'); this.held = []; this.ring.g.visible = false; }
     if (--this.hp > 0) { this.rig.flash = 1; return 'reform'; }
     this.dead = true; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.rig.shatter(dir.clone().normalize(), this.flip ? -1 : 1, this.flip ? this.pos.y : 0);
     return 'kill';
   }
+  // the last of him: whatever you do, he does, on the other side of a plane between you. g: { p, n (toward you) }, k: how much of him is there
+  mirror(dt, me, g, k) {
+    const rig = this.rig, over = (v) => v.addScaledVector(g.n, -2 * v.dot(g.n)), at = (p) => over(p.clone().sub(g.p)).add(g.p), h = at(me.pos), far = -V().subVectors(h, g.p).dot(g.n); if (far < 0.32) h.addScaledVector(g.n, far - 0.32);
+    this.state = 'mirror'; this.threat = null; this.roll = this.fall = 0; const s = Math.min(1.2, Math.max(0.72, me.eye / 1.62)), was = this.pos.clone(); this.pos.set(h.x, 0, h.z).addScaledVector(g.n, -0.03 * s);
+    const f = over(new THREE.Vector3(0, 0, -1).applyQuaternion(me.quat)), u = over(new THREE.Vector3(0, 1, 0).applyQuaternion(me.quat)), base = Math.atan2(g.n.x, g.n.z); let a = Math.atan2(f.x, f.z) - base; a = Math.atan2(Math.sin(a), Math.cos(a)); this.yaw = base + Math.max(-0.7, Math.min(0.7, a * 0.45));
+    this.vel ||= V(); if (dt > 0) this.vel.lerp(V().subVectors(this.pos, was).divideScalar(dt).clampLength(0, 1.6), 1 - Math.exp(-dt * 10)); this.speed = this.vel.length() < 0.06 ? 0 : this.vel.length();
+    rig.twist = 0; rig.lean = 0.04; rig.crouch = Math.max(0, Math.min(2.7, (1.62 - h.y / s) / 0.2375)); rig.group.scale.setScalar(Math.max(0.02, s * k));
+    rig.group.position.copy(this.pos); rig.group.rotation.set(0, this.yaw, 0); rig.body.rotation.z = 0; rig.body.position.set(0, 0, 0); rig.group.updateMatrixWorld(true);
+    me.hands.forEach((q, i) => { const o = this.hands[i ? 'R' : 'L'], to = q ? rig.toLocal(at(q)) : new THREE.Vector3(i ? 0.2 : -0.2, 0.85, 0.08); o.v.set(0, 0, 0); o.p.lerp(to, k < 1 ? 1 - Math.exp(-dt * 14) : 1 - Math.exp(-dt * 60)); });
+    this.place(dt);
+    // his head turns and tilts as yours does
+    const Q = new THREE.Quaternion().setFromAxisAngle(UP, -this.yaw), z = f.applyQuaternion(Q).normalize(), x = V().crossVectors(u.applyQuaternion(Q), z).normalize(); rig.parts.head.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, V().crossVectors(z, x), z)); rig.updateWorld();
+  }
+  // no pieces fall: he goes up as snow
+  rise() { this.hp = 1; this.struck(new THREE.Vector3(0, 1e-3, 0)); this.rig.up = -1; this.rig.end = 60; this.rig.life = 2.6; for (const d of this.rig.debris) { d.v.set((Math.random() - 0.5) * 0.7, 0.1 + Math.random() * 0.7, (Math.random() - 0.5) * 0.7); d.w.multiplyScalar(0.35); } }
   // the master falls apart and gathers himself somewhere else
   reformAt(angle, dist) {
-    this.pos.set(Math.sin(angle) * dist, 0, -Math.cos(angle) * dist); this.state = 'grow'; this.t = 0; this.wait = 0.5; this.threat = null; this.caught = null; this.palmCool = 1;
+    this.pos.set(Math.sin(angle) * dist, 0, -Math.cos(angle) * dist); this.state = 'grow'; this.t = 0; this.wait = 0.5; this.threat = null; this.palmCool = 0.6; this.power = 1; this.spec = { ...this.spec, rest: (this.spec.rest || FOE.rest).map((x) => x * 0.72) };   // and he is quicker to come at you
     this.yaw = Math.atan2(-this.pos.x, -this.pos.z);
   }
 
   update(gdt, ctx) {
+    if (this.state === 'mirror' && !this.dead) return;   // Game.face moves him
     if (this.dead) { if (this.rig.updateDebris(gdt, null)) this.gone = true; return; }
     this.t += gdt; this.palmCool -= gdt; if (this.flip && ctx.hang) this.pos.y = ctx.hang.y;
     const rig = this.rig, head = ctx.head;
@@ -99,7 +118,7 @@ export class Figure {
     let L = new THREE.Vector3(-0.17, 1.14 + Math.sin(this.gait * 2) * 0.01, 0.24), R = new THREE.Vector3(0.17, 1.14 + Math.cos(this.gait * 2) * 0.01, 0.24);
     let lean = 0.05, crouch = 0.1, vel = V(), twist = 0;
     const melee = this.melee, fast = this.kind === 'dash';
-    rig.group.scale.setScalar(1);
+    rig.group.scale.setScalar(1); if (this.held && this.state !== 'stop') this.power = Math.min(1, this.power + gdt * 0.22);
 
     switch (this.state) {
       case 'grow': {
@@ -172,10 +191,7 @@ export class Figure {
           else if (this.isGun && !this.flip && this.wait > 0.6) { const n = ctx.dodge(this); if (n && (this.rolls = this.rolls || 0) < 1 + ctx.level / 3) { this.rolls++; this.state = 'roll'; this.t = 0; this.rollDir = n; this.goal = null; } }
         }
         // the master raises a palm at what you send back
-        if (this.kind === 'master' && this.palmCool <= 0) {
-          const n = ctx.incoming(this, 1.5);
-          if (n) { this.state = 'stop'; this.t = 0; this.caught = n; this.palmCool = 4; }
-        }
+        if (this.kind === 'master' && this.palmCool <= 0 && this.power > 0.3 && ctx.incoming(this, 1.5).length) { this.state = 'stop'; this.t = 0; this.still = 0; }
         break;
       }
       case 'windup': {
@@ -222,15 +238,15 @@ export class Figure {
         if (this.t >= FOE.swing) { this.state = 'move'; this.t = 0; this.threat = null; const [a, b] = this.spec.rest || FOE.rest; this.wait = this.rng.range(a, b); if (this.kind !== 'master') this.newSpot(ctx); }
         break;
       }
-      case 'stop': {
-        const n = this.caught;
-        L.set(-0.08, 1.45, 0.56); lean = 0.15; crouch = 0.25;
-        if (!n || n.gone || n.state === 'gone') { this.state = 'move'; this.wait = 0.8; break; }
-        if (n.type) { if (this.t > 0.16) { ctx.smash(n); this.caught = null; this.state = 'move'; this.t = 0; this.wait = 0.8; ctx.event('mstop', this); } break; }   // a thrown thing breaks on his palm
-        if (this.t > 0.16 && n.owner === 'player') { n.hold(this); ctx.event('mstop', this); }
-        if (this.t > 1.1) { ctx.sendBack(this, n); this.caught = null; this.state = 'move'; this.t = 0; this.wait = 1.4; }
+      case 'stop': {   // his palm: what flies into it hangs there, as before yours; then it all comes back
+        L.set(-0.04, 1.42, 0.54); lean = 0.12; crouch = 0.3; R.set(0.2, 1.05, 0.05); this.still += gdt; const p = this.world('haL'), n = V().subVectors(head, p).normalize(); p.addScaledVector(n, 0.16);
+        for (const q of ctx.incoming(this, 1.0)) { if (this.power <= 0.3 || this.held.length >= 3) break; this.power -= 0.3 + 0.12 * (q.rally || 0); this.still = 0; if (this.ring) this.ring.pulse = 1; if (q.type) ctx.smash(q); else { q.hold(this); this.held.push(q); } ctx.event('mstop', this); }
+        this.held = this.held.filter((q) => !q.gone); this.held.forEach((q, i) => { const g = p.clone().add(new THREE.Vector3([0, -0.1, 0.1][i], [0.05, -0.04, -0.06][i], 0)); q.pos.lerp(g, 1 - Math.exp(-gdt * 12)); q.prev.copy(q.pos); q.dir.lerp(n, 1 - Math.exp(-gdt * 5)).normalize(); q.sync(); });
+        this.threat = this.held.length ? { from: p, to: head.clone(), k: Math.min(1, this.still / 1.0), kind: 'needle' } : null;
+        if (this.still > (this.held.length ? 1.0 : 0.45)) { if (this.held.length) { ctx.sendBack(this, this.held); this.held = []; this.state = 'shove'; } else this.state = 'move'; this.t = 0; this.threat = null; this.palmCool = 0.35; this.wait = Math.max(this.wait, 1.3); }
         break;
       }
+      case 'shove': { const k = smooth(this.t / 0.3); L.set(-0.04, 1.42, 0.54 + 0.1 * k); R.set(0.2, 1.05, 0.05); lean = 0.12 + 0.3 * k; crouch = 0.3; if (this.t > 0.45) { this.state = 'move'; this.t = 0; } break; }
       case 'stagger': {
         const k = smooth(this.t / FOE.stagger); lean = -0.75 * (1 - k); crouch = 0.35 * (1 - k); vel.copy(this.push).multiplyScalar(1 - k);
         L.set(-0.4, 1.25, 0.05).lerp(new THREE.Vector3(-0.17, 1.14, 0.24), k); R.set(0.4, 1.25, 0.05).lerp(new THREE.Vector3(0.17, 1.14, 0.24), k);
@@ -239,6 +255,7 @@ export class Figure {
       }
     }
     if (this.pane) L.set(-0.02, 1.16, 0.42);
+    if (this.ring) { const p = this.world('haL'), n = V().subVectors(head, p).normalize(); this.ring.update(gdt, this.state === 'stop' || this.state === 'shove', p.addScaledVector(n, 0.1), n, this.power); }
     // keep apart
     for (const f of ctx.foes) if (f !== this && f.alive && f.flip === this.flip) { const d = V().subVectors(this.pos, f.pos).setY(0), l = d.length(); if (l < 0.7 && l > 1e-3) vel.addScaledVector(d.divideScalar(l), (0.7 - l) * 2); }
     if (ctx.rail && this.state !== 'stagger' && ctx.rail.gate(this.pos, vel)) { vel.z = 0; if (this.vel) this.vel.z *= Math.exp(-12 * gdt); }
@@ -288,5 +305,5 @@ export class Figure {
   // what he stands on has moved: he moves with it
   ride(y) { const d = y - this.pos.y; if (!d) return; this.pos.y = y; this.rig.group.position.y += d; if (this.weapon) this.weapon.position.y += d; if (this.pane) this.pane.position.y += d; this.rig.updateWorld(); }
   joints(out, o) { for (const n of JOINTS) { const p = this.world(n); out[o++] = p.x; out[o++] = p.y; out[o++] = p.z; } return o; }
-  remove() { this.rig.remove(); this.pane?.parent?.remove(this.pane); this.weapon?.parent?.remove(this.weapon); }
+  remove() { this.rig.remove(); if (this.ring) this.ring.g.parent?.remove(this.ring.g); this.pane?.parent?.remove(this.pane); this.weapon?.parent?.remove(this.weapon); }
 }

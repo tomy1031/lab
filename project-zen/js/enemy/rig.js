@@ -201,7 +201,7 @@ export class Vessel {
   updateDebris(gdt, sparks) {
     if (!this.debris) return false;
     this.shatterT += gdt;
-    const life = 1.2;
+    const life = this.life || 1.2;
     for (const d of this.debris) {
       d.v.y -= 9.8 * gdt * 0.35 * this.up;
       d.mesh.position.addScaledVector(d.v, gdt);

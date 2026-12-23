@@ -7,6 +7,7 @@ window.__bot = (no, max = 72 * 180) => {
   for (; i < max; i++) {
     cool--; d.keys.add('Space'); const foes = g.foes.filter((f) => f.solid), ns = g.needles.filter((n) => n.owner === 'foe' && !n.held).map((n) => ({ n, t: n.pos.distanceTo(g.head.pos) / n.speed })).sort((x, y) => x.t - y.t), p = g.palms[0], near = foes.map((f) => ({ f, d: f.world('chest').distanceTo(g.head.pos) })).sort((x, y) => x.d - y.d);
     d.fire = false; const blade = near.find((e) => ['cutup', 'cut'].includes(e.f.state) && e.d < 1.7), w = g.hands[1].holding, gun = w?.spec.gun || w?.spec.bow;
+    if (g.glass) { d.keys.delete('KeyA'); d.keys.delete('KeyD'); d.palm = true; a.run(1); if (g.state !== 'play') break; continue; }   // the mirror: put your palm to his
     const danger = ns[0] && ns[0].t < 0.75, fist = near.find((e) => e.f.threat?.kind === 'fist' && e.d < 1.5);
     if (danger && !p.spent && p.energy > 0.05) { d.palm = see(ns[0].n.pos) || d.palm || ns[0].t < 0.45; }
     else if (danger) { d.palm = false; const s = ns[0].n.dir; d.keys.add(Math.sin(i * 0.02) > 0 ? 'KeyA' : 'KeyD'); }
@@ -18,7 +19,7 @@ window.__bot = (no, max = 72 * 180) => {
       if (n0 && n0.d < 1.35) { if (see(n0.f.world('chest')) && cool < 0) { d.events.push('act'); cool = 24; } }
       else if (h.holding && !h.holding.isBlade && near.length) { const f = near.at(-1).f; if (see(f.world('chest')) && cool < 0) { d.events.push('act'); cool = 24; } }
       else if (h.holding && near.length && !near.some((e) => e.f.melee)) { if (see(near[0].f.world('chest')) && cool < 0) { d.events.push('act'); cool = 24; } }
-      else { const it = !h.holding && g.items.find((x) => x.state === 'rest'); if (it && near.length) { if (see(it.pos) && cool < 0) { d.events.push('act'); cool = 16; } } else if (near.length) see(near[0].f.world('chest')); }
+      else { const it = !h.holding && g.items.find((x) => x.state === 'rest'); if (it && (near.length || (g.def.choice && !g.chosen))) { if (see(it.pos) && cool < 0) { d.events.push('act'); cool = 16; } } else if (near.length) see(near[0].f.world('chest')); }
     }
     a.run(1); const dg = g.sceneT - gt; gt = g.sceneT;
     // how fast does anything on a figure really move, in game time?

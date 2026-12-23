@@ -57,6 +57,9 @@ export function endlessWave(n, rng) {
     const a = (i - (count - 1) / 2) / Math.max(1, count - 1) * 2 * spread + rng.range(-6, 6), k = KINDS[Math.floor(rng() * Math.min(KINDS.length, 3 + n))], near = ['walk', 'blade', 'guard'].includes(k);
     const e = rng(); foes.push(f(k, a, near ? rng.range(3, 4) : k === 'dash' || k === 'leap' ? 5 : rng.range(5, 6.8), { first: 0.8 + i * 0.5, enter: k === 'dash' ? 'run' : n > 2 && e < 0.3 ? 'drop' : 'grow', ...(i > 1 ? { after: i - 1 } : {}) }));
   }
-  const pick = () => GIFTS[Math.floor(rng() * Math.min(GIFTS.length, 2 + n))], g = pick(), items = g === 'star' ? stars(4) : [R(g)]; if (n % 2) items.push(L(pick()));
-  return { say: `${n} の波`, foes, items, endless: n };
+  // every fifth wave someone comes who has your palm
+  if (n % 5 === 0) foes.splice(0, 1, f('master', 0, 4.8, { hp: 1, first: 1 }));
+  // three things hang before you: take one
+  const pool = GIFTS.slice(Math.max(0, Math.min(3, n - 5)), 3 + n), pick = () => pool.splice(Math.floor(rng() * pool.length), 1)[0], items = [[pick(), -0.27, -0.34, -0.42], [pick(), 0, -0.3, -0.5], [pick(), 0.27, -0.34, -0.42]];
+  return { say: `${n} の波`, tip: n < 3 ? 'choose' : null, foes, items, choice: true, endless: n };
 }
