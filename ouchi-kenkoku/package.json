@@ -1,0 +1,15 @@
+{
+  "name": "ouchi-kenkoku",
+  "private": true,
+  "type": "module",
+  "description": "むくもの おうち建国記 — 散らかった 部屋が 国に なる MR の 箱庭（three.js + WebXR）",
+  "scripts": {
+    "serve": "node tools/serve.mjs 8080",
+    "test": "node tools/all.mjs"
+  },
+  "devDependencies": {
+    "@iwer/sem": "2.10.0",
+    "iwer": "2.10.0",
+    "playwright": "1.63.0"
+  }
+}
