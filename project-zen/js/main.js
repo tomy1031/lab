@@ -32,6 +32,7 @@ function seg(p1, q1, p2, q2) {
   return p1.clone().addScaledVector(d1, s).distanceTo(p2.clone().addScaledVector(d2, t));
 }
 const TIPS = {
+  bamboo: { xr: '竹も斬れる。倒れた先の敵は、砕ける', pc: '刀を持ったまま竹を見て左クリック ・ 倒れた先の敵は砕ける' }, pendulum: { xr: '振り子は、あなたの動きで来る', pc: '振り子は、あなたの動きで来る' },
   dodge: { xr: '朱い針の線から、体をずらす', pc: 'WASD で体をずらす ・ 止まれば時も止まる' }, punch: { xr: '握って、突く', pc: '近づいたら、左クリックで突く' },
   throw: { xr: '石を握って、腕を振って離す', pc: '石を見て左クリックでつかむ → もう一度で投げる' }, palm: { xr: '針へ掌を向ける（トリガー）', pc: '針を見て、右ボタンを押し続ける' },
   gun: { xr: '銃を握って、トリガー。弾が切れたら投げる', pc: '銃を見て左クリックで取る → 左クリックで撃つ' }, star: { xr: '手裏剣は、振って離すだけ。貫いて飛ぶ', pc: '左クリックで取り、左クリックで投げる。貫いて飛ぶ' },
@@ -74,7 +75,7 @@ class Game {
   // the page: rain over a city at its own speed, then it stops; it moves on only as far as you move the pointer, and out of
   // the hanging drops comes the character 禅
   titleScene() { this.koan.opacity = 0; this.bell.hide(); this.enso.set(0); this.world.set('roof'); this.world.clear(true); this.titleT = 0; this.placeTitle(0); }
-  placeTitle(k) { const wide = innerWidth > innerHeight * 1.1; this.emblem.show(new THREE.Vector3(wide ? 1.0 : 0, wide ? 2.0 : 2.75, -3.2), wide ? 2.5 : 1.9, new THREE.Vector3(wide ? 0.35 : 0, 1.7, 0), k); }
+  placeTitle(k) { const wide = innerWidth > innerHeight * 1.1; this.emblem.show(new THREE.Vector3(wide ? 1.0 : 0, wide ? 2.0 : 2.45, -3.2), wide ? 2.5 : 1.5, new THREE.Vector3(wide ? 0.35 : 0, 1.7, 0), k); }
   // VR begins in a world that does not wait for you: rain, a city, and a bell that keeps ringing. Take hold of it.
   intro() { this.state = 'intro'; this.clearScene(); this.rec.hide(); this.emblem.hide(); this.world.set('roof'); this.world.clear(true); this.music.set('blank'); this.recentreNow(); const h = this.head.pos; this.bell.show(h.clone().add(new THREE.Vector3(0, -0.16, -0.48))); this.words('', '鐘を、つかんで止める'); this.inscribe(CHAPTERS[0].koan); this.note('intro'); }
   stopBell(h) { this.bell.held = true; this.introDone = true; this.sfx.catchBell(this.bell.pos); this.hitstop.trigger('heavy'); this.haptics.play('both', 'stop'); this.haptics.play(h.idx, 'push'); this.rings.spawn(this.bell.pos, this.head.pos, 0.6, 0.9); this.sparks.burst(this.bell.pos, 30, 1.2, new THREE.Color(0xffffff), null, 0.6, 0.012); this.note('stopbell'); this.hub(true); this.inscribe(['動いているのは', 'あなたの心だ']); }
@@ -102,7 +103,7 @@ class Game {
     if (id === 'go') this.play(Math.min(this.store.at || 0, LIST.length - 1)); else if (id.startsWith('ch')) this.play(LIST.findIndex((s) => s.chapter === +id.slice(2)));
     else if (id === 'endless') this.play(-1); else if (id === 'next') this.play(this.no + 1); else if (id === 'again') this.play(this.endless ? -1 : LIST.findIndex((s) => s.chapter === this.def.chapter)); else if (id === 'hub') this.hub(); else if (id === 'resume') this.resume();
   }
-  words(text, tip) { this.say.set(text); this.tip.set(tip || ''); this.sayT = 0; const f = V().set(0, 0, -1), h = this.head.pos; this.say.at(h.clone().addScaledVector(f, 2.1).add(new THREE.Vector3(0, 0.5, 0)), h); this.tip.at(h.clone().addScaledVector(f, 1.5).add(new THREE.Vector3(0, -0.36, 0)), h); this.say.opacity = 1; this.tip.opacity = tip ? 1 : 0; }
+  words(text, tip) { this.say.set(text); this.tip.set(tip || ''); this.sayT = 0; const f = V().set(0, 0, -1), h = this.head.pos; this.say.at(h.clone().addScaledVector(f, 2.1).add(new THREE.Vector3(0, 0.5, 0)), h); this.tip.at(h.clone().addScaledVector(f, 1.5).add(new THREE.Vector3(0, -0.52, 0)), h); this.say.opacity = 1; this.tip.opacity = tip ? 1 : 0; }
 
   // ---------- scenes ----------
   clearScene() { for (const f of this.foes) f.remove(); for (const n of this.needles) n.remove(); for (const i of this.items) i.remove(); for (const b of this.bubbles) b.remove(); this.bubbles = []; this.pulse = 0; this.foes = []; this.needles = []; this.items = []; for (const h of this.hands) { h.holding = null; h.stuck = null; h.nock = null; } for (const p of this.palms) { p.held = []; p.energy = 1; p.spent = false; } for (const l of this.lines) l.hide(); }
@@ -117,7 +118,7 @@ class Game {
     const o = this.head.pos, base = new THREE.Vector3(o.x, o.y, o.z);
     for (const [t, x, y, z] of def.items || []) { const it = new Item(this.scene, t, base.clone().add(new THREE.Vector3(x, y, z)), 0); it.rest = true; if (it.isBlade || it.spec.aim) it.quat.copy(this.restPose(it)); this.items.push(it); }
     for (const sh of this.shots) { const p = new THREE.Vector3(...sh.from), aim = this.head.pos.clone(); this.needles.push(new Needle(this.scene, p, aim.sub(p), sh.v)); }
-    this.rec.mark(); this.spawn(); this.sit = 0; this.enso.set(0); this.bell.hide(); if (!this.endless && def.index === 0) this.inscribe(CHAPTERS[def.chapter].koan); else this.koan.opacity = 0; const t = TIPS[def.tip]; this.words(def.say, t ? t[this.mode === 'xr' ? 'xr' : 'pc'] : ''); if (!this.endless && this.lostAt === def && this.lost >= 4) this.words(def.say, this.mode === 'xr' ? '腰を下ろして、動かない。それでもいい' : 'C でしゃがんで、動かない。それでもいい'); this.note('scene', { no: this.no });
+    this.world.reset(); this.rec.mark(); this.spawn(); this.sit = 0; this.enso.set(0); this.bell.hide(); if (!this.endless && def.index === 0) this.inscribe(CHAPTERS[def.chapter].koan); else this.koan.opacity = 0; const t = TIPS[def.tip]; this.words(def.say, t ? t[this.mode === 'xr' ? 'xr' : 'pc'] : ''); if (!this.endless && this.lostAt === def && this.lost >= 4) this.words(def.say, this.mode === 'xr' ? '腰を下ろして、動かない。それでもいい' : 'C でしゃがんで、動かない。それでもいい'); this.note('scene', { no: this.no });
     if (!this.endless && this.mode !== 'none') { this.store.at = this.no; this.store.open = Math.max(this.store.open || 0, def.chapter); save(this.store); }
   }
   spawn() { for (const q of this.queue.slice()) if (this.sceneT >= q.at && this.shattered >= q.after) { this.queue.splice(this.queue.indexOf(q), 1); this.foes.push(new Figure(this.scene, q, this.rng)); this.sfx.kintsugi(this.foes.at(-1).pos.clone().setY(1), 0); } }
@@ -156,6 +157,13 @@ class Game {
     this.state = 'sat'; this.satT = 0; this.sat = true; this.queue = []; for (const n of this.needles) this.breakNeedle(n); this.needles = []; for (const l of this.lines) l.hide(); for (const f of this.foes) f.gassho(); this.store.sat = (this.store.sat || 0) + 1; save(this.store); this.sfx.bell(this.head.pos.clone().add(new THREE.Vector3(0, 0, -1)), 0.9, 5, 392); this.haptics.play('both', 'still'); this.words('坐', ''); this.note('sit');
   }
   afterSat(dt) { this.satT += dt; const c = this.ctx(); for (const f of this.foes) f.update(dt, c); for (const f of this.foes) if (f.gone) f.remove(); this.foes = this.foes.filter((f) => !f.gone); if (this.satT > 3 && !this.foes.length) { this.enso.set(0); this.sit = 0; this.cleared(); } }
+  // one question at a time. Nobody shoots while shots from another side (more than 35° away) are still on their way,
+  // because one palm cannot face two ways; and never more in the air than the palm can hold (PALM.cap, and one to dodge)
+  crossfire(f) {
+    const h = this.head.pos, at = (p) => Math.atan2(p.x - h.x, h.z - p.z), a = at(f.pos), wide = (p) => { let d = Math.abs(at(p) - a); if (d > Math.PI) d = 2 * Math.PI - d; return d > 0.61; }, load = (o) => ({ smg: 5, shotgun: 6, fan: 3 })[o.kind] || 1;
+    const up = this.foes.filter((o) => o !== f && o.alive && o.ranged && ['shoulder', 'aim', 'fire'].includes(o.state)), air = this.needles.filter((n) => n.owner === 'foe' && !n.held && (h.x - n.pos.x) * n.dir.x + (h.z - n.pos.z) * n.dir.z > 0);
+    return up.some((o) => wide(o.pos)) || air.some((n) => wide(n.pos)) || air.length + up.reduce((s, o) => s + load(o), 0) + load(f) > PALM.cap + 1;
+  }
   // 香厳: a thrown stone struck the bamboo, and with that one sound he forgot all he knew
   bamboo(it) { it.rang = true; this.sfx.bell(it.pos, 0.9, 4, 784); this.sfx.wood(it.pos); this.rings.spawn(it.pos, this.head.pos, 0.8, 0.9); this.words('一撃、所知を忘ず', ''); const b = new Bubble(this.scene, this.head.pos, 9, 5, 0x9fd0b8, 0.05); b.hush = true; this.bubbles.push(b); this.store.bamboo = true; save(this.store); this.note('bamboo'); }
   offer(specs) { if (this.mode !== 'xr') specs = specs.map((s) => ({ ...s, off: [s.off[0] * 1.25, s.off[1] * 0.5, s.off[2] + 0.22] })); this.orbs.show(specs, this.head.pos, 0); }
@@ -178,11 +186,11 @@ class Game {
     if (this.state === 'play' && this.koan.mesh.visible && this.sceneT > 3) this.koan.opacity = Math.max(0, this.koan.opacity - gdt * 0.5);
     const o = this.orbs.list.length ? this.orbs.update(dt, this.hands) : null; if (o) this.pick(o.id); else if (this.mode === 'pc' && this.orbs.list.length) this.orbs.gaze(this.head.pos, this.head.fwd);
     // words fade once you begin to move
-    this.sayT = (this.sayT || 0) + dt; if (this.state === 'play') { this.say.opacity = Math.max(0, Math.min(this.say.opacity, 1 - (this.sayT - 1.6) / 0.8 * (this.sceneT > 0.25 ? 1 : 0.15))); if (this.tip.text && this.shattered >= Math.max(1, this.total - 1)) this.tip.opacity = Math.max(0, this.tip.opacity - dt); }
+    this.sayT = (this.sayT || 0) + dt; if (this.state === 'play') { this.say.opacity = Math.max(0, Math.min(this.say.opacity, 1 - (this.sayT - 1.6) / 0.8 * (this.sceneT > 0.25 ? 1 : 0.15))); if (this.tip.text && (this.sceneT > 3 || this.shattered >= Math.max(1, this.total - 1))) this.tip.opacity = Math.max(0, this.tip.opacity - dt); }
     // 6 sound, vibration, light
-    const st = 1 - sat(T, TIME.Tmin, 0.55); this.world.update(gdt, st);
+    const st = 1 - sat(T, TIME.Tmin, 0.55); this.world.update(gdt, st); for (const e of this.world.take()) if (this.mode !== 'none' && this.state !== 'paused') { if (e.type === 'thunder') this.sfx.thunder(e.p); else if (e.type === 'swing') this.sfx.whoosh(e.p, 4); else if (e.type === 'tick') this.sfx.click(e.p); }
     if (this.mode !== 'none' && this.state !== 'paused') { const w = this.world.touch(dt, this.hands); if (w.length) { const rain = this.world.isRain(); for (const e of w.slice(0, 4)) { if (rain) this.sparks.burst(e.p, 3, 0.5, new THREE.Color(0x7f98b8), null, 0.35, 0.008); this.sfx.drip(e.p, rain); } this.touches = (this.touches || 0) + w.length; for (const i of [0, 1]) if (w.some((e) => e.hand === i)) this.haptics.play(i, 'drop'); } } this.sparks.update(this.state === 'dead' ? dt * 0.3 : gdt); this.rings.update(dt);
-    this.audio.setListener(p, this.head.fwd, V().copy(Y).applyQuaternion(q)); this.audio.sync(T, { dt, still: this.time.still && this.state === 'play', hands: this.hands.map((h) => ({ speed: h.tracked ? h.speed : 0, pos: h.pos })), paused: this.state === 'paused' || this.mode === 'none' });
+    this.audio.setListener(p, this.head.fwd, V().copy(Y).applyQuaternion(q)); this.audio.sync(T, { dt, still: this.time.still && this.state === 'play', hands: this.hands.map((h) => ({ speed: h.tracked ? h.speed : 0, pos: h.pos })), paused: this.state === 'paused' || this.mode === 'none', air: this.world.name, loud: this.world.loud });
     this.music.update(gdt, { foes: this.foes.filter((f) => f.alive).length, active: this.mode !== 'none' && this.state !== 'paused' }); this.haptics.update(dt, gdt, { active: this.state === 'play' });
     this.hands.forEach((h, i) => { this.views[i].update(h, dt); if (this.state === 'title') this.views[i].group.visible = false; if (h.tracked) this.trails[i].push(h.disp, h.vel, dt, h.shape, p); });
     this.hurtPulse = Math.max(0, this.hurtPulse - dt * 1.6); this.vignette.material.uniforms.uHurt.value = this.hurtPulse; shared.uClock.value = this.clock;
@@ -226,7 +234,7 @@ class Game {
   // ---------- what the figures may know and do ----------
   ctx() {
     return { head: this.head.pos, foes: this.foes, event: (t, f) => this.foeEvent(t, f),
-      mayAttack: (f) => { const cap = this.def.cap || Math.min(3, 1 + Math.floor((this.def.chapter + 1) / 2)), busy = this.foes.filter((o) => o !== f && o.alive && o.threat).length; return this.state === 'play' && busy < cap; },
+      mayAttack: (f) => { const cap = this.def.cap || Math.min(3, 1 + Math.floor((this.def.chapter + 1) / 2)), busy = this.foes.filter((o) => o !== f && o.alive && o.threat).length; return this.state === 'play' && busy < cap && !(f.ranged && this.crossfire(f)); },
       shoot: (f, p, aim) => this.shoot(f, p, aim), level: this.def.chapter, dodge: (f) => { const c = f.world('chest'), n = this.needles.find((x) => x.owner === 'player' && !x.held && x.speed < 12 && x.pos.distanceTo(c) < 3.2 && V().subVectors(c, x.pos).normalize().dot(x.dir) > 0.96) || this.items.find((x) => x.state === 'flying' && x.vel.length() > 3 && x.pos.distanceTo(c) < 2.6); return n ? (this.rng() < 0.5 ? -1 : 1) : 0; }, incoming: (f, r) => this.needles.find((n) => n.owner === 'player' && !n.held && !n.gone && n.pos.distanceTo(f.world('chest')) < r + n.speed * 0.12) || this.items.find((i) => i.state === 'flying' && i.owner === 'player' && i.vel.length() > 2 && i.pos.distanceTo(f.world('chest')) < r + 0.8) || null,
       smash: (it) => { this.sfx.catchBell(it.pos); this.dropItem(it, true); },
       sendBack: (f, n) => { if (!n.gone) { n.fire(V().subVectors(this.head.pos, n.pos), FOE.needle * 1.25, 'foe', f); this.sfx.whoosh(n.pos, 3); } } };
@@ -244,7 +252,7 @@ class Game {
     this.sceneT += gdt; this.spawn(); const ctx = this.ctx(); for (const b of this.bubbles) if (b.update(gdt)) { b.remove(); b.gone = true; } this.bubbles = this.bubbles.filter((b) => !b.gone);
     for (const f of this.foes) f.update(gdt * (f.dead ? 1 : this.hushed(f.world('chest'))), ctx); this.foes = this.foes.filter((f) => !f.gone);
     this.moveNeedles(gdt); for (const it of this.items) this.moveItem(it, dt, gdt); this.items = this.items.filter((i) => i.alive);
-    this.sitting(dt); if (this.state !== 'play') return; this.doPalms(dt, gdt); this.needleHits(); this.fists(); this.strikes(dt); this.threats(); this.rec.capture(gdt, this);
+    this.sitting(dt); if (this.state !== 'play') return; this.doPalms(dt, gdt); this.needleHits(); this.fists(); this.strikes(dt); this.worldHits(gdt); this.threats(); this.rec.capture(gdt, this);
     if (this.state === 'play' && !this.queue.length && !this.foes.some((f) => f.alive)) this.cleared();
   }
   body() { const h = this.head.pos; return [h, h.clone().setY(h.y - BODY.torso[0]), h.clone().setY(h.y - BODY.torso[1])]; }
@@ -319,8 +327,15 @@ class Game {
       if (!h.tracked || h.disabled > 0 || h.cooldown > 0) continue; const it = h.holding; if (this.palms[h.idx].on) continue;
       let a = h.dispPrev, b = h.disp, r = HIT.r, v = h.vel.clone(), blade = null; if (it) { if (it.hands[0] !== h) continue; if (it.isBlade) { blade = it.blade(); v = V().subVectors(it.tip, it.prevTip).divideScalar(dt); r = 0.05; a = it.prevTip; b = it.tip; } else { a = it.prevPos; b = it.pos; r = it.r + 0.02; } }
       if (v.length() < HIT.v) continue;
+      if (blade && this.world.grove) { const c = this.world.grove.cut(blade[0], blade[1], it.prevTip, v, this.foes.filter((f) => f.solid).map((f) => f.pos)); if (c) { this.sfx.slice(c); this.haptics.play(h.idx, 'clash'); this.hitstop.trigger('strong'); this.sparks.burst(c, 16, 1.2, new THREE.Color(0xeef3d8), v.clone().setLength(0.8), 0.7, 0.014); h.cooldown = HIT.cool; this.note('bamboocut'); continue; } }
       for (const f of this.foes) { if (!f.solid) continue; const on = f.pane ? seg(a, b, f.pane.position, f.pane.position) < 0.36 : f.rig.partList.some((p) => seg(a, b, p.wa, p.wb) < p.r + r || (blade && seg(blade[0], blade[1], p.wa, p.wb) < p.r + r)); if (!on) continue; const d = v.clone().normalize(); h.cooldown = HIT.cool; h.stuck = h.disp.clone(); this.haptics.play(h.idx, blade ? 'clash' : 'fist'); this.shatterFoe(f, d, b.clone(), it ? it.type : 'hand'); break; }
     }
+  }
+  // the place itself: a cut stalk coming down, a pendulum the height of a house. Both run on your time, and spare nobody
+  worldHits(gdt) {
+    const smash = (a, b, r, dir, by) => { for (const f of this.foes.slice()) if (f.solid && f.state !== 'grow' && f.rig.partList.some((p) => seg(a, b, p.wa, p.wb) < p.r + r)) { const at = f.world('chest'); if (f.pane) this.shatterFoe(f, dir, f.pane.position.clone(), by); if (f.alive) this.shatterFoe(f, dir, at, by); } };
+    if (this.world.grove) for (const s of this.world.grove.update(gdt)) { if (s.landed) { this.sfx.topple(s.b); this.haptics.play('both', 'push'); this.sparks.burst(s.a.clone().lerp(s.b, 0.6), 40, 1.5, new THREE.Color(0x86b896), null, 0.8, 0.03); this.note('topple'); } if (s.steep > 0.35) smash(s.a, s.b, 0.16, s.dir.clone().setY(-0.4), 'bamboo'); }
+    const z = this.world.hazard; if (z && gdt > 0 && z.p.distanceTo(z.was) > 1e-4) { const v = V().subVectors(z.p, z.was).normalize(); smash(z.was, z.p, z.r, v.clone().setY(0.3), 'pendulum'); for (const n of this.needles) if (!n.held && !n.gone && Math.abs(n.pos.z - z.p.z) < 0.35 && n.pos.distanceTo(z.p) < z.r) this.breakNeedle(n); }
   }
   // what is about to come, as a thin vermilion line that fills from the figure to you
   threats() { let i = 0; for (const f of this.foes) { const t = f.threat; if (!t || !f.alive || i >= this.lines.length) continue; const a = t.from, b = t.kind === 'needle' ? a.clone().lerp(t.to, Math.min(1, 0.12 + 0.88 * t.k)) : t.to; this.lines[i++].set([a, b], 1, 0.12 + 0.5 * t.k); } for (; i < this.lines.length; i++) this.lines[i].hide(); }

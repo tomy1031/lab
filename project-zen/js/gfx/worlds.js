@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { COLORS } from '../config.js';
 import { lit, basic, shared } from './materials.js';
 import { radialTexture } from './textures.js';
+import { Grove } from './bamboo.js';
 import { geometry } from './models.js';
 import { makeRng } from '../rng.js';
 
@@ -62,6 +63,15 @@ function sitter(g, x, y, z, k) {
   const e = new THREE.RingGeometry(9.2, 10.5, 150, 1, Math.PI * 0.62, -Math.PI * 1.93), p = e.attributes.position; for (let i = 0; i < p.count; i++) { const a = (i % 151) / 150, out = i < 151 ? 1 + 0.075 * a + 0.012 * Math.sin(a * 31) : 1 - 0.02 * Math.sin(a * 5) - 0.012 * Math.sin(a * 23); p.setXY(i, p.getX(i) * out, p.getY(i) * out); }
   const c = new THREE.Mesh(e, new THREE.MeshBasicMaterial({ color: 0x1c2b57, side: THREE.DoubleSide })); c.position.set(0, 8.6, -4); h.add(c); h.position.set(x, y, z); h.scale.setScalar(k); g.add(h);
 }
+// a bolt over the city, gone in a third of a second — of YOUR time. Stand still and it hangs there
+function lightning() {
+  const N = 44, m = new THREE.InstancedMesh(box(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, fog: false, toneMapped: false, depthWrite: false }), N), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), U = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(), D = new THREE.Vector3(); m.frustumCulled = false; m.visible = false; let shape = -1, rung = -1;
+  const draw = (n) => { const r = makeRng(77 + n * 13), a = n === 0 ? 0.57 : n % 3 === 2 ? (r() - 0.5) * 2.4 : (r() - 0.5) * 0.36, d = 105, P = new THREE.Vector3(Math.sin(a) * d, 92, -Math.cos(a) * d), side = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); let i = 0;
+    const run = (p, steps, drift, w) => { p = p.clone(); for (let k = 0; k < steps && i < N; k++) { const q = p.clone().addScaledVector(side, (r() - 0.5) * 11 + drift); q.y -= 5 + r() * 4.5; D.subVectors(q, p); const L = D.length(); m.setMatrixAt(i++, M.compose(p.clone().add(q).multiplyScalar(0.5), Q.setFromUnitVectors(U, D.normalize()), S.set(w * (1 - k / steps * 0.5), L * 1.04, w * 0.6))); if (w > 0.5 && k > 1 && r() < 0.34) run(q, 5, (r() < 0.5 ? -1 : 1) * 4.5, 0.3); p = q; } };
+    run(P, 17, 0, 0.75); m.count = i; m.instanceMatrix.needsUpdate = true; };
+  // a strike every 7 s; the thunder arrives half a second later. → how much light it gives now, 0…1
+  return { m, at(t, ev) { const n = Math.floor((t + 5.45) / 7), u = t + 5.45 - n * 7, k = n < 1 ? 0 : u < 0.05 ? u / 0.05 : Math.max(0, 1 - (u - 0.05) / 0.32); if (n !== shape && n > 0) { shape = n; draw(n - 1); } m.visible = k > 0.01; m.material.opacity = Math.min(1, k * 1.6); if (n > 0 && u > 0.5 && rung !== n) { rung = n; if (t > 0) ev.push({ type: 'thunder', p: new THREE.Vector3(0, 30, -60) }); } return k; } };
+}
 const BUILD = {
   blank(g, r, w) {   // a hall without walls: arches as high as houses, and someone standing at the end of it
     put(g, w, 'arch', ringOf(20, (i) => [(i % 2 ? 1 : -1) * 10.5, 0, 24 - Math.floor(i / 2) * 11.6, 90, 3.9]));
@@ -74,7 +84,7 @@ const BUILD = {
   },
   bamboo(g, r, w) {   // gates in a line, up to a hall; bamboo four storeys high
     const spots = []; while (spots.length < 84) { const a = r() * Math.PI * 2, d = 5.6 + r() * 26, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z < 0 && Math.abs(x) < 5.2 + -z * 0.08) continue; spots.push([x, 0, z, r() * 360, 1.5 + r() * 0.9, 4.2 + r() * 2.2]); }
-    put(g, w, 'stalk', spots); g.userData.stalks = spots;
+    put(g, w, 'stalk', spots); g.userData.stalks = spots; g.userData.grove = new Grove(g, [[-37, 1.5], [41, 1.42], [-88, 1.35], [92, 1.45]]);   // these four are within reach of a blade
     put(g, w, 'torii', ringOf(8, (i) => [0, 0, -9.5 - i * 5.6, 0, 2.5 - i * 0.02])); put(g, w, 'torii', [[0, 0, 11, 0, 2.5]]);
     g.add(many(box(1, 1, 1), pale(w.light), 9, (i) => ({ p: [0, i * 0.45 + 0.2, -56 - i * 1.1], s: [26 - i * 0.6, 0.45, 2] }))); put(g, w, 'hall', [[0, 4, -76, 0, 1.7]]);
     put(g, w, 'belltower', [[-15, 0, -17, 30, 2], [17, 0, -25, -30, 2.2]]);
@@ -86,22 +96,24 @@ const BUILD = {
     g.add(many(box(90, 0.014, 0.34), pale(0xd9b65a), 2, (i) => ({ p: [0, 0.008, i ? 8.6 : -6.1] })));
     g.add(many(box(180, 0.12, 0.14), pale(w.dark), 4, (i) => ({ p: [0, 0.05, -8.3 - (i % 2) * 1.5 - (i > 1 ? 5 : 0)] })));
     const mk = (z, yaw) => { const t = new THREE.Group(); put(t, w, 'train', ringOf(7, (i) => [i * 25.1, 0.06, z, yaw, 1.05]), false); g.add(t); return t; }, A = mk(-9.1, 90), B = mk(-14.1, -90);
-    g.userData.tick = (t) => { const span = 7 * 25.1 + 150; A.position.x = 60 - ((t * 11 + 78) % span); B.position.x = -235 + ((t * 8 + 120) % span); };
+    g.userData.tick = (t) => { const span = 7 * 25.1 + 150; A.position.x = 60 - ((t * 11 + 78) % span); B.position.x = -235 + ((t * 8 + 120) % span); const near = (x) => Math.max(0, 1 - Math.max(0, x - 6, -(x + 163)) / 26); g.userData.loud = Math.max(near(A.position.x), 0.6 * near(B.position.x)); };
   },
   roof(g, r, w) {   // the top of a tower, in the rain; an airliner crosses, low
     g.add(many(box(1, 1, 1), pale(w.light), 5, (i) => i === 4 ? { p: [0, -45.02, 0], s: [23, 90, 23] } : { p: [i === 0 ? -11.4 : i === 1 ? 11.4 : 0, 0.45, i === 2 ? -11.4 : i === 3 ? 11.4 : 0], s: i < 2 ? [0.4, 0.9, 23.2] : [23.2, 0.9, 0.4] }));
     put(g, w, 'tank', [[-7.6, 0, -8, 20, 1.5]]); g.userData.front = [put(g, w, 'billboard', [[7.2, 0, -9.4, -22, 1.25]])]; put(g, w, 'crane', [[62, -62, -58, 40, 3.2]], false); put(g, w, 'mast', [[-74, -90, -150, 20, 0.9]], false);
     const c = new THREE.Group(); c.position.y = -88; g.add(c); city(c, w, r, [-150, 150, -160, 120], 31, 1.55, (x, z) => Math.hypot(x, z) > 36 && Math.hypot(x + 74, z + 150) > 45);
-    const jet = new THREE.Group(); put(jet, w, 'airliner', [[0, 0, 0, 0, 1]], false); g.add(jet); g.userData.tick = (t) => { const k = ((t * 9 + 60) % 420) - 210; jet.position.set(k * 0.82, 46, -34 - k * 0.42); jet.rotation.set(0, Math.atan2(0.82, -0.42), 0); };
+    const jet = new THREE.Group(); put(jet, w, 'airliner', [[0, 0, 0, 0, 1]], false); g.add(jet); const bolt = lightning(); g.add(bolt.m); g.userData.tick = (t, ev) => { g.userData.flash = bolt.at(t, ev); const k = ((t * 9 + 60) % 420) - 210; jet.position.set(k * 0.82, 46, -34 - k * 0.42); jet.rotation.set(0, Math.atan2(0.82, -0.42), 0); };
   },
   clock(g, r, w) {  // inside a clock the size of a cathedral: the wheels turn exactly as much as you do
     const wheels = [[-13, 7, -15, 8, 30, 1], [3, 15, -21, 9.5, 34, -0.84], [16, 5.5, -14, 6.6, 24, 1.2], [-19, 11, 6, 8.6, 30, 0.9], [19, 12, 8, 9, 32, -0.86], [0, 9, 21, 9, 32, 0.88], [0, 25, 0, 11, 38, 0.3]];
     for (const [x, y, z, rad, n, sp] of wheels) { const m = new THREE.Mesh(gearGeo(rad, n, 0.9), pale(sp > 0 ? 0xc9bfa9 : 0xb0a48c, { roughness: 0.55, metalness: 0.2, env: 0.6 })); m.position.set(x, y, z); m.lookAt(0, y > 20 ? 0 : y, 0); m.castShadow = true; m.userData = { q: m.quaternion.clone(), sp }; g.add(m); (g.userData.ms ||= []).push(m); }
     put(g, w, 'nave', ringOf(14, (i, a) => [Math.cos(a) * 27, 0, Math.sin(a) * 27, 90 - a / D2R, 4.2])); put(g, w, 'column', ringOf(7, (i, a) => [Math.cos(a + 0.5) * 12.5, 0, Math.sin(a + 0.5) * 12.5, i * 70, 1.7]));
     put(g, w, 'clocktower', [[0, 0, -40, 0, 3.4], [-38, 0, -24, 50, 2.6], [38, 0, -24, -50, 2.6]]);
-    const pend = new THREE.Group(); pend.position.set(0, 24, -11.5); const rod = new THREE.Mesh(box(0.2, 17, 0.2), pale(w.dark)); rod.position.y = -8.5; const bob = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.45, 20), pale(0xd9c79c, { metalness: 0.35, roughness: 0.35, env: 1 })); bob.rotation.x = Math.PI / 2; bob.position.y = -17.4; pend.add(rod, bob); g.add(pend);
+    const pend = new THREE.Group(); pend.position.set(0, 19, -5.3); const rod = new THREE.Mesh(box(0.2, 30, 0.2), pale(w.dark)); rod.position.y = -2; const bob = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.4, 18), pale(0xd9c79c, { metalness: 0.35, roughness: 0.35, env: 1 })); bob.rotation.x = Math.PI / 2; bob.position.y = -17.45; pend.add(rod, bob); g.add(pend);
     const q = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1);
-    g.userData.tick = (t) => { for (const m of g.userData.ms) m.quaternion.copy(m.userData.q).multiply(q.setFromAxisAngle(z, t * 0.3 * m.userData.sp)); pend.rotation.z = Math.sin(t * 0.9) * 0.42; };
+    // it sweeps the floor in front of you, 5.3 m away: whoever stands in its way is gone. You decide when it comes, by moving
+    let side = 0, beat = 0; const hz = g.userData.hazard = { p: new THREE.Vector3(), was: new THREE.Vector3(), r: 1.15 };
+    g.userData.tick = (t, ev) => { for (const m of g.userData.ms) m.quaternion.copy(m.userData.q).multiply(q.setFromAxisAngle(z, t * 0.3 * m.userData.sp)); const a = pend.rotation.z = Math.sin(t * 0.9 + 1.2) * 0.44; hz.was.copy(hz.p); hz.p.set(Math.sin(a) * 17.45, 19 - Math.cos(a) * 17.45, -5.3); if (t === 0) hz.was.copy(hz.p); const s = Math.sign(a), b = Math.floor(t * 1.5); if (t > 0 && s !== side) ev.push({ type: 'swing', p: hz.p.clone() }); if (t > 0 && b !== beat) ev.push({ type: 'tick', p: new THREE.Vector3(b % 2 ? 5 : -5, 6, -9) }); side = s; beat = b; };
   },
   upside(g, r, w) {  // the city folds: as you move, the streets rise ahead and on the right, and end up over your head
     const slabs = [[-2.1, -6.05, 1.4, 2.6], [2.1, -6.05, 1.4, 2.6], [-3.7, -5.3, 1.4, 1.6], [3.7, -5.3, 1.4, 1.6]]; g.add(many(box(1, 1, 1), pale(w.light), slabs.length, (i) => ({ p: [slabs[i][0], slabs[i][2] - 0.2, slabs[i][1]], s: [slabs[i][3], 0.4, 2] })));
@@ -119,6 +131,7 @@ const BUILD = {
   },
 };
 
+const STORM = new THREE.Color(0x3d5180);   // at a strike the sky goes dark behind the bolt (never a white flash in the headset)
 export function buildWorlds(scene, renderer) {
   scene.background = C(WORLDS.blank.sky); scene.fog = new THREE.FogExp2(WORLDS.blank.sky, 0.04); scene.environment = bakeEnvironment(renderer);
   const hemi = new THREE.HemisphereLight(0xffffff, 0xd9dae2, 1.6); scene.add(hemi);
@@ -163,21 +176,24 @@ export function buildWorlds(scene, renderer) {
     }
     drops.instanceMatrix.needsUpdate = true;
   };
+  const events = [];
   const api = {
+    // cut a stalk of bamboo within reach; things the world does to whoever stands in the way; sounds it made since last asked
+    get grove() { return built[cur]?.userData.grove; }, get hazard() { return built[cur]?.userData.hazard; }, get loud() { return built[cur]?.userData.loud || 0; }, get flash() { return built[cur]?.userData.flash || 0; }, reset() { built[cur]?.userData.grove?.reset(); }, take: () => events.splice(0),
     get name() { return cur; }, touch, clear(on) { for (const m of built[cur]?.userData.front || []) m.visible = !on; }, stalk: (p) => (built[cur]?.userData.stalks || []).some(([x, , z]) => Math.hypot(p.x - x, p.z - z) < 0.36), isRain: () => kind === DROP.rain, def: () => def, floor,
     set(name) {
       if (cur === name) return; if (cur) built[cur].visible = false; cur = name; def = WORLDS[name];
       if (!built[name]) { const g = built[name] = new THREE.Group(); BUILD[name](g, makeRng(404), def); scene.add(g); }
       built[name].visible = true; for (const m of built[name].userData.front || []) m.visible = true; sky.set(def.sky); still.set(def.still); floor.material.color.set(def.floor); scene.fog.density = def.fog;
       // the rooftop and the hanging city end where the building ends
-      floor.scale.setScalar(name === 'roof' ? 0.075 : name === 'upside' ? 0.062 : 1); O.fill(0); dome.material.uniforms.uB.value.set(def.zenith); const su = new THREE.Vector3(...def.sun); dome.material.uniforms.uSun.value.copy(su).normalize(); key.position.copy(su.normalize().multiplyScalar(80)); built[name].userData.tick?.(0); renderer.shadowMap.needsUpdate = true;
+      floor.scale.setScalar(name === 'roof' ? 0.075 : name === 'upside' ? 0.062 : 1); O.fill(0); dome.material.uniforms.uB.value.set(def.zenith); const su = new THREE.Vector3(...def.sun); dome.material.uniforms.uSun.value.copy(su).normalize(); key.position.copy(su.normalize().multiplyScalar(80)); built[name].userData.tick?.(0, []); events.length = 0; renderer.shadowMap.needsUpdate = true;
       kind = DROP[def.drop]; drops.material.color.set(kind.c); t = 0; api.update(0, 0);
     },
     // k: 0 running … 1 still
     update(gdt, k) {
-      t += gdt; built[cur]?.userData.tick?.(t); moveDrops(gdt);
+      t += gdt; built[cur]?.userData.tick?.(t, events); moveDrops(gdt);
       scene.fog.color.copy(sky).lerp(still, k); scene.background.copy(scene.fog.color); dome.material.uniforms.uA.value.copy(scene.fog.color);
-      key.color.set(COLORS.dawn).lerp(E._c ||= C(COLORS.aiLight), k); key.intensity = 2.1 - 0.4 * k; shared.uStill.value = k;
+      key.color.set(COLORS.dawn).lerp(E._c ||= C(COLORS.aiLight), k); const fl = built[cur]?.userData.flash || 0; key.intensity = 2.1 - 0.4 * k + 0.5 * fl; dome.material.uniforms.uB.value.set(def.zenith).lerp(STORM, 0.8 * fl); if (fl) dome.material.uniforms.uA.value.lerp(STORM, 0.34 * fl); shared.uStill.value = k;
     },
   };
   return api;

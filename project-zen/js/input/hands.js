@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { COLORS, CONTROLLER, HANDPOSE, ITEMS } from '../config.js';
 import { ShapeTracker, JOINTS } from './hand-pose.js';
 import { lit, hdr } from '../gfx/materials.js';
+import { fuse } from '../gfx/onedraw.js';
 
 const V = () => new THREE.Vector3();
 
@@ -176,6 +177,7 @@ export class HandView {
     this.thumb.rotation.y = 0.5 * s;
     // the wrist (the beads hang here)
     this.wrist = new THREE.Group(); this.wrist.position.set(0, 0, 0.065); this.model.add(this.wrist);
+    fuse(this.model, 'hand' + side);
     // joints (hand tracking)
     this.joints = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.25, 0), this.mat, 25);
     this.joints.frustumCulled = false; this.joints.visible = false;

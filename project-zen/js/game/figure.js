@@ -46,7 +46,7 @@ export class Figure {
     this.pos = new THREE.Vector3(Math.sin(a) * d, spec.y || 0, -Math.cos(a) * d);
     this.yaw = Math.atan2(-this.pos.x, -this.pos.z);
     this.state = 'grow'; this.t = 0; this.wait = spec.first ?? 0.3;
-    this.hp = this.kind === 'master' ? 3 : 1; if (this.kind === 'master') { this.tint = 0x2c4a9c; for (const q of this.rig.partList) q.mat.userData.uniforms.uGlass.value.set(this.tint); }   // the last one is made of the same stuff as your own hands
+    this.hp = this.kind === 'master' ? 3 : 1; if (this.kind === 'master') { this.tint = 0x2c4a9c; this.rig.mat.userData.uniforms.uGlass.value.set(this.tint); }   // the last one is made of the same stuff as your own hands
     this.side = spec.side || (rng() < 0.5 ? -1 : 1);
     this.hands = { L: new Follower(new THREE.Vector3(-0.17, 1.12, 0.22)), R: new Follower(new THREE.Vector3(0.17, 1.12, 0.22)) };
     this.gait = rng() * 6; this.speed = 0; this.aim = V(); this.threat = null; this.palmCool = 1.5; this.caught = null;
@@ -79,7 +79,7 @@ export class Figure {
   // returns 'pane' | 'kill' | 'reform'
   struck(dir) {
     if (this.pane) { const p = this.pane; this.pane = null; p.parent?.remove(p); this.stagger(dir, 0.55); this.brokePane = p.position.clone(); return 'pane'; }
-    if (--this.hp > 0) return 'reform';
+    if (--this.hp > 0) { this.rig.flash = 1; return 'reform'; }
     this.dead = true; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.rig.shatter(dir.clone().normalize());
     return 'kill';
   }

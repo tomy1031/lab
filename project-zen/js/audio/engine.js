@@ -4,6 +4,9 @@
 import { AUDIO } from '../config.js';
 import { sat } from '../time.js';
 
+// centre frequency, Q, loudness of each world's air at full speed
+const AIR = { blank: [420, 0.4, 0.05], bamboo: [2900, 0.6, 0.07], station: [210, 0.5, 0.07], roof: [3300, 0.35, 0.15], clock: [150, 0.9, 0.08], upside: [240, 0.5, 0.13], snow: [820, 0.8, 0.07] };
+
 export class AudioEngine {
   constructor() {
     this.ctx = null; this.cutoff = AUDIO.cutLo; this.detune = AUDIO.detuneMax; this.volume = 0.9;
@@ -34,6 +37,8 @@ export class AudioEngine {
       const o = ctx.createOscillator(); o.type = i ? 'triangle' : 'sine'; o.frequency.value = f;
       const g = ctx.createGain(); g.gain.value = i ? 0.5 : 1; o.connect(g).connect(this.droneGain); o.start(); return o;
     });
+    // the air of the place: rain, leaves, a train, wheels. Its speed and pitch are the world's speed: it stops when you stop
+    const as = this.air = { src: ctx.createBufferSource(), f: ctx.createBiquadFilter(), g: ctx.createGain() }; as.src.buffer = nb; as.src.loop = true; as.f.type = 'bandpass'; as.g.gain.value = 0; as.src.connect(as.f).connect(as.g).connect(this.master); as.src.start();
     // wind per hand: band-passed noise
     this.winds = [0, 1].map(() => {
       const src = ctx.createBufferSource(); src.buffer = nb; src.loop = true;
@@ -66,7 +71,7 @@ export class AudioEngine {
   }
 
   // follow T: cutoff, detune, drone; heartbeat in 止水 (real time); wind from the hand speeds
-  sync(T, { dt, still, hands = [], paused = false }) {
+  sync(T, { dt, still, hands = [], paused = false, air = 'blank', loud = 0 }) {
     const Tp = sat(T, 0.04, 1);
     this.cutoff = AUDIO.cutLo * Math.pow(AUDIO.cutHi / AUDIO.cutLo, Tp);
     this.detune = AUDIO.detuneMax * Math.pow(1 - Tp, 1.5);
@@ -77,7 +82,9 @@ export class AudioEngine {
     this.lastSync = t;
     const cut = t < this.openUntil ? AUDIO.cutHi : this.cutoff;
     this.lp.frequency.setTargetAtTime(cut, t, AUDIO.cutTau);
-    this.droneGain.gain.setTargetAtTime(paused ? 0 : AUDIO.droneHi + (AUDIO.droneLo - AUDIO.droneHi) * Tp, t, 0.08);
+    this.quiet = Tp < 0.08 ? (this.quiet || 0) + dt : 0; const hi = AUDIO.droneRest + (AUDIO.droneHi - AUDIO.droneRest) * Math.exp(-this.quiet / 0.9);
+    this.droneGain.gain.setTargetAtTime(paused ? 0 : hi + (AUDIO.droneLo - hi) * Math.pow(Tp, 0.5), t, 0.08);
+    const [f, q, g] = AIR[air] || AIR.blank, a = this.air; a.src.playbackRate.setTargetAtTime(0.3 + 0.7 * Tp, t, 0.04); a.f.frequency.setTargetAtTime(f * (0.35 + 0.65 * Tp), t, 0.04); a.f.Q.setTargetAtTime(q, t, 0.2); a.g.gain.setTargetAtTime(paused ? 0 : (g + loud * 0.3) * Math.pow(Tp, 0.7), t, 0.04);
     for (const o of this.drones) o.detune.setTargetAtTime(this.detune * 0.3, t, 0.05);
     for (const [, h] of this.hums) h.osc.detune.setTargetAtTime(this.detune, t, 0.03);
     hands.forEach((h, i) => {

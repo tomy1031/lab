@@ -15,7 +15,7 @@ export const CHAPTERS = [
   { world: 'bamboo', koan: ['一撃に', '所知を忘ず'], src: '香厳撃竹', name: '竹', scenes: [
     { say: '掌をかざすと、止まる', tip: 'palm', foes: [f('throw', 0, 5, { first: 0.8 }), f('gun', 20, 5.6, { after: 1, first: 0.6 })] },
     { say: '手裏剣', tip: 'star', foes: [f('star', -20, 5.4, { first: 1.4 }), f('walk', 10, 3.6), f('star', 26, 5.8, { after: 1 }), f('dash', -4, 6, { after: 2, ...run })], items: stars(4) },
-    { say: '竹のあいだから', foes: [f('blade', 0, 3.6), f('dash', -40, 5, { at: 1.5, ...run }), f('star', 18, 6, { first: 1, strafe: 0.7 }), f('dash', 42, 5, { after: 2, ...run })], items: [R('katana')] },
+    { say: '竹のあいだから', tip: 'bamboo', foes: [f('blade', 0, 3.6), f('dash', -40, 5, { at: 1.5, ...run }), f('star', 18, 6, { first: 1, strafe: 0.7 }), f('dash', 42, 5, { after: 2, ...run })], items: [R('katana')] },
     { say: '上', foes: [f('walk', 0, 3.4), f('blade', -22, 2.8, { at: 1.2, ...drop }), f('leap', 24, 4.6, { after: 1 }), f('star', 0, 6.4, { after: 2, ...drop })], items: [L('katana'), ...stars(2)] },
   ] },
   { world: 'station', koan: ['前後', '際断せり'], src: '正法眼蔵 現成公案', name: '駅', scenes: [
@@ -30,7 +30,7 @@ export const CHAPTERS = [
   ] },
   { world: 'clock', koan: ['時は飛び去ると', 'のみ思うな'], src: '正法眼蔵 有時', name: '時計', scenes: [
     { say: '炸裂', tip: 'bomb', foes: [f('guard', -9, 4.4), f('guard', 9, 4.4), f('walk', 0, 5), f('fan', 0, 7.4, { first: 1.4 }), f('smg', 30, 6.4, { after: 3 })], items: [R('bomb'), L('bomb')] },
-    { say: '流れを読む', foes: [f('smg', -36, 6), f('smg', 36, 6, { first: 1.6 }), f('dash', 0, 6, run), f('blade', -60, 4, { after: 1 }), f('leap', 50, 5, { after: 2 })], items: [R('katana'), L('fan')] },
+    { say: '流れを読む', tip: 'pendulum', foes: [f('smg', -36, 6), f('smg', 36, 6, { first: 1.6 }), f('dash', 0, 6, run), f('blade', -60, 4, { after: 1 }), f('leap', 50, 5, { after: 2 })], items: [R('katana'), L('fan')] },
     { say: '針の雨', foes: [f('fan', -34, 6.5, { first: 0.8 }), f('fan', 34, 6.5, { first: 2 }), f('shotgun', 0, 6.5, { at: 3 }), f('dash', -12, 6, { after: 1, ...run }), f('dash', 14, 6, { after: 2, ...run }), f('guard', 0, 4, { after: 3 })], items: [R('smg'), L('kettle')] },
   ] },
   { world: 'upside', koan: ['橋は流れて', '水は流れず'], src: '傅大士', name: '折れる街', scenes: [
@@ -40,7 +40,7 @@ export const CHAPTERS = [
   ] },
   { world: 'snow', koan: ['好き雪片々', '別処に落ちず'], src: '碧巌録 第四十二則', name: '雪', scenes: [
     { say: '静かに', foes: [f('smg', -24, 6.4, { first: 1 }), f('star', 24, 6.8, { first: 1.6 }), f('guard', 0, 3.6), f('blade', -50, 4, { after: 1 }), f('dash', 50, 5, { after: 2, ...run }), f('shotgun', 0, 6.6, { after: 3, ...drop }), f('leap', -15, 5, { after: 4 })], items: [R('fan'), L('hush')] },
-    { say: '全部、使え', foes: [f('dash', -10, 6, run), f('dash', 12, 6, { at: 1, ...run }), f('smg', -30, 6.6, { first: 1 }), f('smg', 30, 6.6, { first: 2 }), f('blade', 0, 3, { after: 2, ...drop }), f('fan', 0, 8, { after: 3 }), f('guard', -20, 4, { after: 4 }), f('guard', 20, 4, { after: 4 }), f('shotgun', 0, 6, { after: 6, ...drop })], items: [R('shotgun'), L('bomb'), R('katana', 1)] },
+    { say: '全部、使え', foes: [f('dash', -10, 6, run), f('smg', -30, 6.6, { first: 1.6 }), f('dash', 12, 6, { after: 1, ...run }), f('blade', 0, 3, { after: 2, ...drop }), f('smg', 30, 6.6, { after: 3, first: 1.2 }), f('fan', 0, 8, { after: 4 }), f('guard', -20, 4, { after: 5 }), f('guard', 20, 4, { after: 6 }), f('shotgun', 0, 6, { after: 7, ...drop })], items: [R('shotgun'), L('bomb'), R('katana', 1)] },
     { say: '同じ掌を持つ者', tip: 'master', foes: [f('master', 0, 4.6, { first: 0.8, rest: [0.9, 1.4] }), f('blade', -50, 4, { at: 7 }), f('gun', 50, 6, { at: 14 })], items: [R('pistol'), L('pebble'), R('pebble', 1), L('katana', 1)] },
   ] },
 ];

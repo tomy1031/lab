@@ -14,7 +14,7 @@ export class Music {
   play(i, foes) {
     const s = this.sfx, e = s.e; if (!e.ctx || !s.ok) return;
     const t = e.now(), sc = SCALES[this.world], r = ROOT[this.world], bar = Math.floor(i / 16), k = i % 16;
-    const o = s.out(null, 0.32);
+    const o = s.out(null, 0.46);
     if (k % 8 === 0) s.tone(o, 'sine', 92, 40, t, 0.22, 0.9);                                   // a soft drum
     if (foes > 1 && k % 8 === 5) s.tone(o, 'sine', 74, 44, t, 0.13, 0.5);
     if (k % 4 === 0) s.tone(o, 'triangle', hz(r - 12 + sc[[0, 0, 3, 2][bar % 4]]), hz(r - 12 + sc[[0, 0, 3, 2][bar % 4]]), t, 0.34, 0.55);

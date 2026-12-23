@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { COLORS, ITEMS } from '../config.js';
 import { lit } from '../gfx/materials.js';
+import { weld } from '../gfx/onedraw.js';
 import { makeRng } from '../rng.js';
 import { WEAPONS, SPEC } from './weapon-mesh.js';
 
@@ -31,7 +32,8 @@ const mat = (k) => (M[k] ||= ({
   stone: () => lit(0x7d786f, { facet: true, roughness: 0.9 }),
 })[k]());
 
-export function makeMesh(type) {
+export const makeMesh = (type) => weld(build(type), type);   // one draw per material, however many pieces it was built from
+function build(type) {
   const g = new THREE.Group();
   if (WEAPONS[type]) { WEAPONS[type](g); return g; }
   const add = (geo, m, parent = g) => { const o = new THREE.Mesh(geo, m); parent.add(o); return o; };
@@ -138,7 +140,7 @@ export class Item {
   get alive() { return this.state !== 'gone'; }
 
   get isBlade() { return this.type === 'bokken' || this.type === 'katana'; }
-  useAmmo() { this.ammo--; const p = this.mesh.userData.pips; if (p) p.forEach((m, i) => { m.visible = i < Math.ceil(this.ammo / this.maxAmmo * p.length); }); }
+  useAmmo() { this.ammo--; const p = this.mesh.userData.pips; if (p) p.count = Math.ceil(this.ammo / this.maxAmmo * p.instanceMatrix.count); }
   forward(out = V()) { return out.set(0, 0, -1).applyQuaternion(this.quat); }
 
   // grip points (world): bokken has two along the hilt; the rest one at the centre
