@@ -24,6 +24,18 @@ export class Needle {
   remove() { this.gone = true; this.group.parent?.remove(this.group); }
 }
 
+// footprints in the snow: one draw, the oldest go first. step() looks at both feet and leaves a print where one has come down
+export class Prints {
+  constructor(scene, max = 160) { this.max = max; this.n = 0; const g = new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2).scale(0.05, 1, 0.125); this.mesh = new THREE.InstancedMesh(g, flat(0x8fa9d6), max); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.position.y = 0.007; scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.one = V().setScalar(1); }
+  // returns where a foot has just come down, or null
+  step(f) {
+    if (f.flip || f.fall > 0.02 || f.pos.y > 0.1 || f.dead || f.state === 'grow') return null; let hit = null; const last = (f.printed ||= {});
+    for (const s of ['L', 'R']) { if (f.rig.foot[s].y > 0.085) continue; const p = f.world('ft' + s).setY(0); if (last[s] && last[s].distanceTo(p) < 0.24) continue; last[s] = p; this.mesh.setMatrixAt(this.n % this.max, this.m.compose(p, this.q.setFromAxisAngle(Y, f.yaw + (s === 'L' ? -0.12 : 0.12)), this.one)); this.n++; hit = p; }
+    if (hit) { this.mesh.count = Math.min(this.n, this.max); this.mesh.instanceMatrix.needsUpdate = true; } return hit;
+  }
+  clear() { this.n = 0; this.mesh.count = 0; }
+}
+
 // raindrops you have struck out of the air: they fly where your hand went, in game time, for 7 m. All of them are one draw
 export class Spray {
   constructor(scene, max = 64) { this.max = max; this.reach = 7; this.list = []; this.mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0).scale(0.013, 0.1, 0.013), flat(0x3f6fd6), max); this.mesh.frustumCulled = false; this.mesh.count = 0; scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = V(); this.d = V(); }

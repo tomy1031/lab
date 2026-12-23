@@ -146,6 +146,8 @@ export class Sfx {
   slice(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.9); this.e.openUp(0.12); this.noise(o, t, 0.05, 0.7, 5200, 1.2); this.tone(o, 'triangle', 980, 620, t + 0.01, 0.12, 0.7); this.tone(o, 'triangle', 1460, 900, t + 0.01, 0.08, 0.35); }
   drip(pos, rain) { if (!this.ok) return; const t = this.e.now(); if (t - (this.dripT || 0) < 0.03) return; this.dripT = t; const o = this.out(pos, rain ? 0.22 : 0.09), f = (rain ? 1500 : 2300) * (0.8 + Math.random() * 0.6); this.tone(o, 'sine', f, f * 0.55, t, 0.05, 0.7); }
   shot(pos, big = 0) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.75 + big * 0.2); this.e.openUp(0.12); this.tone(o, 'sine', 210 - big * 60, 42, t, 0.16 + big * 0.1, 1); this.noise(o, t, 0.07 + big * 0.06, 0.9, 1700 - big * 500, 0.7); this.noise(o, t + 0.02, 0.2 + big * 0.12, 0.25, 500, 0.5, 'lowpass'); }
+  // a foot in the snow
+  snow(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.5); this.noise(o, t, 0.09, 0.5, 900, 0.8); this.noise(o, t + 0.05, 0.12, 0.34, 2100, 0.9); }
   click(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.4); this.noise(o, t, 0.02, 0.6, 3200, 2); }
   twang(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.6); this.tone(o, 'triangle', 330, 180, t, 0.22, 0.8); this.noise(o, t, 0.12, 0.3, 2400, 1); }
   boom(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 1); this.e.openUp(0.3); this.tone(o, 'sine', 120, 28, t, 0.7, 1); this.noise(o, t, 0.5, 0.9, 420, 0.4, 'lowpass'); this.crack(pos, 1, 6); }

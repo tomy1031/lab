@@ -51,7 +51,7 @@ export const hdr = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
 // ---------- the glass body ----------
 // one material per figure; every piece of the body is a bone of one mesh (gfx/onedraw.js), and tells its number to the shader
 const K_VERT_HEAD = 'varying vec3 vObj;\nvarying float vPart;\n';
-const K_FRAG_HEAD = 'uniform float uFlash; uniform float uSeed; uniform vec3 uGlass;\nvarying vec3 vObj;\nvarying float vPart;\n';
+const K_FRAG_HEAD = 'uniform float uFlash; uniform float uSeed; uniform float uVeil; uniform vec3 uGlass;\nvarying vec3 vObj;\nvarying float vPart;\n';
 // after lighting: turn the lit surface into tinted glass — each facet a slightly different depth of colour,
 // see-through where you look straight in, denser and brighter toward the edges (fresnel)
 const K_GLASS = `
@@ -61,11 +61,12 @@ const K_GLASS = `
     float fres = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 1.6);
     gl_FragColor.rgb = uGlass * (0.45 + 0.95 * fr * fr) + gl_FragColor.rgb * 0.1 + vec3(0.75, 1.0, 0.92) * (pow(fres, 2.2) * 0.55) + vec3(uFlash * 0.5);
     gl_FragColor.a = clamp(0.66 + 0.3 * fres + 0.12 * fr, 0.0, 0.97);
+    gl_FragColor.a *= 1.0 - uVeil;                                          // 明月に鷺を蔵す: gone into the snow (Figure.veil)
   }
 `;
 export function glassBody(seed = 0) {
   const m = new THREE.MeshStandardMaterial({ color: COLORS.glass, roughness: 0.11, metalness: 0.0, envMapIntensity: 1.0, flatShading: true, transparent: true });
-  m.userData.uniforms = { uFlash: { value: 0 }, uSeed: { value: seed }, uGlass: { value: new THREE.Color(COLORS.glass) } };
+  m.userData.uniforms = { uFlash: { value: 0 }, uSeed: { value: seed }, uVeil: { value: 0 }, uGlass: { value: new THREE.Color(COLORS.glass) } };
   const extra = (sh) => {
     Object.assign(sh.uniforms, m.userData.uniforms);
     sh.vertexShader = K_VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;\n#ifdef USE_SKINNING\n  vPart = skinIndex.x;\n#else\n  vPart = 0.0;\n#endif');

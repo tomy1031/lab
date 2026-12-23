@@ -321,6 +321,12 @@ export class Figure {
     const past = this.past; if (!past?.length || this.wreck) return; let b = null; while (past.length > 1 && past.at(-1).at > at) b = this.later = past.pop(); b ||= this.later; const a = past.at(-1), k = b && b.at > a.at ? Math.min(1, Math.max(0, (at - a.at) / (b.at - a.at))) : 0, mix = (n) => between(a[n], b ? b[n] : a[n], k);
     Object.assign(this, mix('o')); const h = mix('h'), r = mix('r'), g = this.rig; this.hands.L.p.copy(h.L); this.hands.R.p.copy(h.R); this.hands.L.v.copy(h.l); this.hands.R.v.copy(h.r); g.lean = r.lean; g.crouch = r.crouch; g.twist = r.twist; g.sway = r.sway; g.headLook.copy(r.look); g.group.scale.setScalar(r.s); this.lastEdge = this.lastFist = null; this.place(0);
   }
+  // 明月に鷺を蔵す: while the world runs he goes into the snow; stand still and he is there. still: 0 … 1. What he carries is always seen,
+  // and there is a trace of him while he strikes
+  veil(still, dt) {
+    const seen = this.dead || ['grow', 'stagger'].includes(this.state), to = seen ? 0 : (1 - still) * (this.threat ? 0.78 : 1), was = this.hid || 0; this.hid = seen ? Math.max(0, was - dt * 9) : was + (to - was) * (1 - Math.exp(-dt * (to > was ? 5 : 8))); if (this.hid > 0.985) this.hid = 1; if (this.hid < 0.015) this.hid = 0;
+    const m = this.rig.mat; m.userData.uniforms.uVeil.value = this.dead ? 0 : this.hid; m.depthWrite = this.dead || this.hid < 0.5; this.rig.skin.visible = this.hid < 1 && !this.wreck; this.rig.shadow.material.opacity = 1 - this.hid;
+  }
   // what he stands on has moved: he moves with it
   ride(y) { const d = y - this.pos.y; if (!d) return; this.pos.y = y; this.rig.group.position.y += d; if (this.weapon) this.weapon.position.y += d; if (this.pane) this.pane.position.y += d; this.rig.updateWorld(); }
   joints(out, o) { for (const n of JOINTS) { const p = this.world(n); out[o++] = p.x; out[o++] = p.y; out[o++] = p.z; } return o; }
