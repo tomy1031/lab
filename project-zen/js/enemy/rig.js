@@ -176,14 +176,16 @@ export class Vessel {
   toWorld(l, out = V()) { return out.copy(l).applyMatrix4(this.body.matrixWorld); }
 
   // break into pieces that fly in game time, shrinking to nothing
-  shatter(dirWorld) {
+  // up −1, end: he stood on a ceiling at that height, and that is where he falls
+  shatter(dirWorld, up = 1, end = 0) {
+    this.up = up; this.end = end;
     this.alive = false;
     this.updateWorld();
     this.debris = this.partList.map((p) => {
       const wp = new THREE.Vector3(); p.mesh.getWorldPosition(wp);
       const wq = new THREE.Quaternion(); p.mesh.getWorldQuaternion(wq);
       this.group.parent.attach(p.mesh);
-      const v = new THREE.Vector3((Math.random() - 0.5) * 1.6, 0.6 + Math.random() * 1.6, (Math.random() - 0.5) * 1.6).addScaledVector(dirWorld, 1.2);
+      const v = new THREE.Vector3((Math.random() - 0.5) * 1.6, (0.6 + Math.random() * 1.6) * up, (Math.random() - 0.5) * 1.6).addScaledVector(dirWorld, 1.2);
       const w = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(8);
       return { mesh: p.mesh, v, w, p };
     });
@@ -201,9 +203,9 @@ export class Vessel {
     this.shatterT += gdt;
     const life = 1.2;
     for (const d of this.debris) {
-      d.v.y -= 9.8 * gdt * 0.35;
+      d.v.y -= 9.8 * gdt * 0.35 * this.up;
       d.mesh.position.addScaledVector(d.v, gdt);
-      if (d.mesh.position.y < 0.05) { d.mesh.position.y = 0.05; d.v.y *= -0.3; d.v.x *= 0.6; d.v.z *= 0.6; }
+      if ((d.mesh.position.y - this.end) * this.up < 0.05) { d.mesh.position.y = this.end + 0.05 * this.up; d.v.y *= -0.3; d.v.x *= 0.6; d.v.z *= 0.6; }
       d.mesh.rotation.x += d.w.x * gdt; d.mesh.rotation.y += d.w.y * gdt; d.mesh.rotation.z += d.w.z * gdt;
       const f = Math.max(0, 1 - this.shatterT / life);
       d.mesh.scale.setScalar(0.2 + 0.8 * f);

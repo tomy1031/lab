@@ -6,6 +6,7 @@ import { COLORS } from '../config.js';
 import { lit, basic, shared } from './materials.js';
 import { radialTexture } from './textures.js';
 import { Grove } from './bamboo.js';
+import { Hanging, Gong } from './setpieces.js';
 import { geometry } from './models.js';
 import { makeRng } from '../rng.js';
 
@@ -143,9 +144,11 @@ const BUILD = {
     const leaf = (x, z, yaw) => { const h = new THREE.Group(), f = new THREE.Group(); h.position.set(x, -34, z); h.rotation.y = yaw; h.add(f); g.add(h); const plate = new THREE.Mesh(box(190, 2, 210), pale(w.light)); plate.position.set(95, -1, 0); f.add(plate); city(f, w, r, [16, 170, -90, 90], 30, 0.62); return f; };
     const right = leaf(62, -10, 0), front = leaf(0, -70, Math.PI / 2), left = leaf(-62, 0, Math.PI); put(g, w, 'suspension', [[-30, -34, 30, 25, 1]], false);
     const ez = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
-    g.userData.tick = (t) => { right.rotation.z = (14 + 112 * ez(t / 26)) * D2R; front.rotation.z = (30 + 84 * ez((t - 2) / 24)) * D2R; left.rotation.z = (4 + 58 * ez((t - 5) / 26)) * D2R; };
+    const hang = g.userData.hang = new Hanging(g, w);
+    g.userData.tick = (t, ev) => { g.userData.loud = hang.at(t, ev); right.rotation.z = (14 + 112 * ez(t / 26)) * D2R; front.rotation.z = (30 + 84 * ez((t - 2) / 24)) * D2R; left.rotation.z = (4 + 58 * ez((t - 5) / 26)) * D2R; };
   },
-  snow(g, r, w) {   // the last gate; two dragons watch
+  snow(g, r, w) {   // the last gate; two dragons watch, and a bell hangs where a stone can reach it
+    const gong = g.userData.gong = new Gong(g, w); g.userData.tick = (t) => gong.at(t);
     put(g, w, 'gate', [[0, 0, -30, 0, 2.5]]); g.add(many(new THREE.CylinderGeometry(1, 0.86, 1, 14), pale(w.light), 1, () => ({ p: [0, 9.2, -29.4], s: [2.75, 5.6, 2.75] }))); put(g, w, 'dragon', [[-8.2, 1.4, -13, 32, 2.7], [8.2, 1.4, -13, -32, 2.7]]); g.add(many(box(4.4, 1.4, 9), pale(w.light), 2, (i) => ({ p: [i ? 8.2 : -8.2, 0.7, -13], r: [0, (i ? -32 : 32) * D2R, 0] })));
     put(g, w, 'torii', [[0, 0, 13, 0, 2.8], [0, 0, 21, 0, 2.8], [0, 0, 29, 0, 2.8]]); put(g, w, 'obelisk', [[-19, 0, -24, 0, 1.5], [19, 0, -24, 0, 1.5]]); put(g, w, 'belltower', [[-26, 0, -8, 40, 2.4], [27, 0, -4, -40, 2.4]]);
     g.add(many(new THREE.CylinderGeometry(0.1, 0.3, 13, 5), pale(w.dark), 60, () => { let x, z; do { const a = r() * Math.PI * 2, d = 12 + r() * 30; x = Math.cos(a) * d; z = Math.sin(a) * d; } while (Math.abs(x) < 9); return { p: [x, 6, z], r: [(r() - 0.5) * 0.14, r() * 3, (r() - 0.5) * 0.14] }; }));
@@ -190,10 +193,12 @@ export function buildWorlds(scene, renderer) {
     return touched;
   };
   const moveDrops = (gdt) => {
+    const go = built[cur]?.userData.gong, wave = go && !go.ready ? go : null;   // the sound of the bell blows the snow outwards as it passes
     const wind = built[cur]?.userData.wind || 0;   // a passing train drags the dust along; it hangs where it was when you stop
     for (let i = 0; i < N; i++) {
       const k = i * 4, w = P[k + 3]; P[k + 1] -= kind.v * (0.7 + 0.6 * w) * gdt; if (P[k + 1] + O[i * 6 + 1] < 0) { P[k + 1] = 6; O.fill(0, i * 6, i * 6 + 6); }
       if (wind) { const near = Math.min(1, Math.max(0, (-1.5 - P[k + 2] - O[i * 6 + 2]) / 4)); if (near) { O[i * 6] += wind * near * gdt; if (P[k] + O[i * 6] < -9) O[i * 6] += 18; } }
+      if (wave) { V.set(P[k] + O[i * 6], P[k + 1] + O[i * 6 + 1], P[k + 2] + O[i * 6 + 2]).sub(wave.p); const d = V.length(), b = (wave.R - d) / 2.4; if (b > 0 && b < 1) { V.multiplyScalar(gdt * 4.2 * (1 - b) / d); O[i * 6] += V.x; O[i * 6 + 1] += V.y + gdt * 1.4 * (1 - b); O[i * 6 + 2] += V.z; } }
       const sw = kind === DROP.rain ? 0 : Math.sin(t * (0.6 + w) + w * 40) * 0.12;
       if (kind === DROP.rain) Q.identity(); else Q.setFromEuler(E.set(t * w * 2 + w * 9, w * 7 + t * w, t * (1 - w)));
       drops.setMatrixAt(i, M.compose(V.set(P[k] + sw + O[i * 6], P[k + 1] + O[i * 6 + 1], P[k + 2] + sw * 0.6 + O[i * 6 + 2]), Q, S.set(...kind.s)));
@@ -203,7 +208,8 @@ export function buildWorlds(scene, renderer) {
   const events = [];
   const api = {
     // cut a stalk of bamboo within reach; things the world does to whoever stands in the way; sounds it made since last asked
-    get grove() { return built[cur]?.userData.grove; }, get hazard() { return built[cur]?.userData.hazard; }, get loud() { return built[cur]?.userData.loud || 0; }, get flash() { return built[cur]?.userData.flash || 0; }, get rail() { return built[cur]?.userData.rail; }, reset(first) { built[cur]?.userData.grove?.reset(); built[cur]?.userData.rail?.start(t, first); }, take: () => events.splice(0),
+    get grove() { return built[cur]?.userData.grove; }, get hazard() { return built[cur]?.userData.hazard; }, get loud() { return built[cur]?.userData.loud || 0; }, get flash() { return built[cur]?.userData.flash || 0; }, get rail() { return built[cur]?.userData.rail; }, get hang() { return built[cur]?.userData.hang; }, get gong() { return built[cur]?.userData.gong; }, strike(side) { built[cur].userData.gong.strike(t, side); },
+    reset(def = {}) { const u = built[cur]?.userData || {}; u.grove?.reset(); u.rail?.start(t, def.train); u.hang?.start(t, def.tower); u.gong?.start(); }, take: () => events.splice(0),
     get name() { return cur; }, touch, clear(on) { for (const m of built[cur]?.userData.front || []) m.visible = !on; }, stalk: (p) => (built[cur]?.userData.stalks || []).some(([x, , z]) => Math.hypot(p.x - x, p.z - z) < 0.36), isRain: () => kind === DROP.rain, def: () => def, floor,
     set(name) {
       if (cur === name) return; if (cur) built[cur].visible = false; cur = name; def = WORLDS[name];
