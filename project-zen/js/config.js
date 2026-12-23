@@ -76,6 +76,7 @@ export const PATTERNS = {
   push: [[1.0, 40, 8], [0.5, 60]],
   near: [[0.3, 30]],
   drop: [[0.22, 10, 0]],
+  rail: [[0.4, 22, 70], [0.25, 22]],
 };
 
 export const HITSTOP = {   // [stop, ease] real seconds

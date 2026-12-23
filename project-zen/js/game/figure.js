@@ -240,6 +240,7 @@ export class Figure {
     if (this.pane) L.set(-0.02, 1.16, 0.42);
     // keep apart
     for (const f of ctx.foes) if (f !== this && f.alive) { const d = V().subVectors(this.pos, f.pos).setY(0), l = d.length(); if (l < 0.7 && l > 1e-3) vel.addScaledVector(d.divideScalar(l), (0.7 - l) * 2); }
+    if (ctx.rail && this.state !== 'stagger' && ctx.rail.gate(this.pos, vel)) { vel.z = 0; if (this.vel) this.vel.z *= Math.exp(-12 * gdt); }
     // the body cannot change speed at once either
     this.vel ||= V(); const dv = V().subVectors(vel, this.vel), lim = (fast ? 9 : 5) * gdt; if (dv.length() > lim) dv.setLength(lim); this.vel.add(dv);
     this.pos.addScaledVector(this.vel, gdt); this.speed = this.vel.length();
@@ -251,9 +252,9 @@ export class Figure {
     this.place(gdt);
   }
   // side to side around where it belongs; turns round at the end of its beat
-  pace(v) { this.beat ||= this.side; const a = Math.atan2(this.pos.x, -this.pos.z), h = Math.atan2(this.home.x, -this.home.z), w = (this.pos.y > 0.1 ? 0.3 : this.melee ? 0.5 : 0.95) / Math.max(1, Math.hypot(this.pos.x, this.pos.z)); const off = Math.atan2(Math.sin(a - h), Math.cos(a - h)); if (off > w) this.beat = 1; else if (off < -w) this.beat = -1; return this.beat * v; }
+  pace(v) { this.beat ||= this.side; const a = Math.atan2(this.pos.x, -this.pos.z), h = Math.atan2(this.home.x, -this.home.z), w = (this.pos.y > 0.1 ? 0.3 : this.melee ? 0.5 : 0.95) / Math.max(1, Math.hypot(this.pos.x, this.pos.z)); const off = Math.atan2(Math.sin(a - h), Math.cos(a - h)); if (off > w) this.beat = -1; else if (off < -w) this.beat = 1; return this.beat * v; }
   // after an attack: somewhere else, a step or two to the side, never closer than 3 m
-  newSpot() { if (this.pos.y > 0.1) return; const a = Math.atan2(this.home.x, -this.home.z) + this.rng.range(-0.26, 0.26), d = Math.max(3.2, this.home.length() * this.rng.range(0.82, 1.05)); this.goal = new THREE.Vector3(Math.sin(a) * d, 0, -Math.cos(a) * d); }
+  newSpot(ctx) { if (this.pos.y > 0.1) return; const a = Math.atan2(this.home.x, -this.home.z) + this.rng.range(-0.26, 0.26), d = Math.max(3.2, this.home.length() * this.rng.range(0.82, 1.05)); this.goal = new THREE.Vector3(Math.sin(a) * d, 0, -Math.cos(a) * d); ctx.rail?.keep(this.goal, this.home); }
   muzzle() { const h = this.world('haR'); return h.addScaledVector(V().subVectors(this.aim, h).normalize(), 0.24).add(new THREE.Vector3(0, 0.05, 0)); }
   track(head, gdt, rate) { this.aim.lerp(head, 1 - Math.exp(-rate * gdt)); }
 

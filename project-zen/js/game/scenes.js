@@ -19,9 +19,10 @@ export const CHAPTERS = [
     { say: '上', foes: [f('walk', 0, 3.4), f('blade', -22, 2.8, { at: 1.2, ...drop }), f('leap', 24, 4.6, { after: 1 }), f('star', 0, 6.4, { after: 2, ...drop })], items: [L('katana'), ...stars(2)] },
   ] },
   { world: 'station', koan: ['前後', '際断せり'], src: '正法眼蔵 現成公案', name: '駅', scenes: [
-    { say: '列車が過ぎるまで', foes: [f('gun', -28, 5, { first: 0.8 }), f('gun', 28, 5, { first: 1.8 }), f('dash', 0, 6, { at: 1, ...run }), f('smg', 6, 6.4, { after: 2 })], items: [L('pebble'), R('pebble')] },
-    { say: '硝子の盾', tip: 'guard', foes: [f('guard', 0, 3), f('gun', -26, 6, { first: 1.2 }), f('guard', 22, 4.2, { after: 1 }), f('shotgun', -8, 6, { after: 2 })], items: [R('shotgun')] },
-    { say: '戻ってくる刃', tip: 'fan', foes: [f('walk', -24, 3.8), f('gun', 0, 5.6, { first: 1.2 }), f('walk', 24, 3.8), f('smg', 32, 6, { after: 2 }), f('smg', -32, 6, { after: 3 })], items: [R('fan')] },
+    // train: when the first one passes you (s; −: it is passing already). d 6–7 straight ahead is ON the track, 10–11 the far platform
+    { say: '列車が過ぎるまで', tip: 'train', train: -3.2, foes: [f('walk', 12, 3, { first: 0.8 }), f('gun', -26, 11, { first: 1.6 }), f('gun', 22, 11, { first: 2.4 }), f('dash', -4, 4, { after: 1, ...run }), f('gun', -16, 6.9, { after: 2, first: 1 }), f('gun', 18, 6.9, { after: 2, first: 1.8 })], items: [L('pebble'), R('pebble')] },
+    { say: '硝子の盾', tip: 'guard', train: 6, foes: [f('guard', 0, 3), f('gun', -24, 7.2, { first: 1.2 }), f('guard', 22, 4.2, { after: 1 }), f('shotgun', -8, 10.2, { after: 2 })], items: [R('shotgun')] },
+    { say: '戻ってくる刃', tip: 'fan', train: 9, foes: [f('walk', -24, 3.8), f('gun', 0, 6.7, { first: 1.2 }), f('walk', 24, 3.8), f('smg', 24, 10.8, { after: 2 }), f('smg', -30, 7.6, { after: 3 })], items: [R('fan')] },
   ] },
   { world: 'roof', koan: ['門の外', '何の音ぞ'], src: '碧巌録 第四十六則', name: '雨', scenes: [
     { say: '雨粒が、止まっている', foes: [f('smg', 0, 6.4, { first: 1 }), f('dash', -24, 5, run), f('blade', 22, 3.6), f('gun', -44, 6, { after: 1 }), f('leap', 10, 5, { after: 2 })], items: [L('pistol'), R('pebble')] },
