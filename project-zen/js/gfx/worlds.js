@@ -72,6 +72,28 @@ function lightning() {
   // a strike every 7 s; the thunder arrives half a second later. → how much light it gives now, 0…1
   return { m, at(t, ev) { const n = Math.floor((t + 5.45) / 7), u = t + 5.45 - n * 7, k = n < 1 ? 0 : u < 0.05 ? u / 0.05 : Math.max(0, 1 - (u - 0.05) / 0.32); if (n !== shape && n > 0) { shape = n; draw(n - 1); } m.visible = k > 0.01; m.material.opacity = Math.min(1, k * 1.6); if (n > 0 && u > 0.5 && rung !== n) { rung = n; if (t > 0) ev.push({ type: 'thunder', p: new THREE.Vector3(0, 30, -60) }); } return k; } };
 }
+// the near track: a train of 100 m passes 5 m in front of you, every 13 s of YOUR time. It is a wall to whatever is thrown or
+// shot through it, and whoever stands on the track is gone. The front runs toward −x; the k-th one passes you at first + 13k
+const TRAIN = { v: 18, len: 101, every: 13, z: -6.7, half: 1.78, top: 4.2 };
+class Rail {
+  constructor() { this.first = 4; this.t0 = 0; this.x = [1e3, 1e3]; this.u = 0; this.joint = 0; }
+  start(t, first = 4) { this.t0 = t; this.first = first; this.joint = -1; this.at(t, []); }
+  at(t, ev) {
+    const u = this.u = t - this.t0; for (const j of [0, 1]) { let k = Math.max(j, Math.ceil((u - this.first) / TRAIN.every - 1)); if ((k - j) % 2) k++; const x = TRAIN.v * (this.first + k * TRAIN.every - u); if (x > 0 && x < TRAIN.v * 1.5 && this.x[j] >= TRAIN.v * 1.5 && t > 0) ev.push({ type: 'horn', p: new THREE.Vector3(14, 2, TRAIN.z) }); this.x[j] = x; }
+    // the wheels over the joint in front of you: da-dum, as fast as you move
+    const on = this.x.find((x) => x < 2 && x > -TRAIN.len), n = on === undefined ? -1 : Math.floor((2 - on) / 12.55); if (n >= 0 && n !== this.joint && t > 0) ev.push({ type: 'joint', p: new THREE.Vector3(0, 0.3, TRAIN.z + TRAIN.half) }); this.joint = n;
+  }
+  near() { return Math.max(...this.x.map((x) => Math.max(0, 1 - Math.max(0, x - 3, -(x + TRAIN.len)) / 26))); }
+  // is there a train over x now, or within s seconds?
+  over(x, s = 0) { return this.x.some((f) => f - TRAIN.v * s <= x && f + TRAIN.len >= x); }
+  band(z, m = 0) { return Math.abs(z - TRAIN.z) < TRAIN.half + m; }
+  hits(p, m = 0, s = 0) { return this.band(p.z, m) && p.y < TRAIN.top + m && this.over(p.x, s); }
+  // does a train stand between a and b (now)?
+  blocks(a, b) { const z = TRAIN.z + TRAIN.half, k = (z - b.z) / (a.z - b.z); return a.z < z && b.z > z && this.over(b.x + (a.x - b.x) * k); }
+  // someone who walks waits at the line while a train is there or coming, and does not stop on the track unless he belongs there
+  gate(p, v) { if (!this.band(p.z, 0.75) || this.band(p.z, 0.1)) return false; const to = Math.sign(TRAIN.z - p.z); return v.z * to > 0 && this.over(p.x, 1.9); }
+  keep(p, home) { if (this.band(home.z, 0.1)) p.z = Math.min(TRAIN.z + 0.9, Math.max(TRAIN.z - 0.9, p.z)); else if (home.z < TRAIN.z) p.z = Math.min(-9.4, Math.max(-11.8, p.z)); else p.z = Math.max(-4.2, p.z); return p; }
+}
 const BUILD = {
   blank(g, r, w) {   // a hall without walls: arches as high as houses, and someone standing at the end of it
     put(g, w, 'arch', ringOf(20, (i) => [(i % 2 ? 1 : -1) * 10.5, 0, 24 - Math.floor(i / 2) * 11.6, 90, 3.9]));
@@ -93,10 +115,10 @@ const BUILD = {
     put(g, w, 'bridge', [[58, -4, -40, 62, 1.25]], false);
     city(g, w, r, [-120, 120, -130, -34], 27, 1.05, (x, z) => !(x > 25 && x < 100 && z > -70)); city(g, w, r, [-120, 120, 30, 110], 28, 1.05);
     g.add(many(box(1, 1, 1), pale(w.light), 20, (i) => { const k = Math.floor(i / 2); return { p: [-27 + k * 6, i % 2 ? 6.1 : 3, 0], s: i % 2 ? [0.35, 0.35, 13] : [0.35, 6, 0.35], r: [0, 0, 0] }; }).translateZ(4.7));
-    g.add(many(box(90, 0.014, 0.34), pale(0xd9b65a), 2, (i) => ({ p: [0, 0.008, i ? 8.6 : -6.1] })));
-    g.add(many(box(180, 0.12, 0.14), pale(w.dark), 4, (i) => ({ p: [0, 0.05, -8.3 - (i % 2) * 1.5 - (i > 1 ? 5 : 0)] })));
-    const mk = (z, yaw) => { const t = new THREE.Group(); put(t, w, 'train', ringOf(7, (i) => [i * 25.1, 0.06, z, yaw, 1.05]), false); g.add(t); return t; }, A = mk(-9.1, 90), B = mk(-14.1, -90);
-    g.userData.tick = (t) => { const span = 7 * 25.1 + 150; A.position.x = 60 - ((t * 11 + 78) % span); B.position.x = -235 + ((t * 8 + 120) % span); const near = (x) => Math.max(0, 1 - Math.max(0, x - 6, -(x + 163)) / 26); g.userData.loud = Math.max(near(A.position.x), 0.6 * near(B.position.x)); };
+    g.add(many(box(90, 0.014, 0.3), pale(0xd9b65a), 3, (i) => ({ p: [0, 0.008, [8.6, -4.35, -9.1][i]] })));
+    g.add(many(box(180, 0.05, 0.12), pale(w.dark), 4, (i) => ({ p: [0, 0.025, [-5.95, -7.45, -13.3, -14.8][i]] }))); g.add(many(box(0.34, 0.03, 2.7), pale(w.dark), 120, (i) => ({ p: [(i - 60) * 1.1, 0.012, -6.7] })));
+    /* cars stand nose out, back to back, in coupled pairs */ const mk = (n, z, yaw, paint = w) => { const m = new THREE.Group(); put(m, paint, 'train', ringOf(n, (i) => [13.1 + i * 25.1, 0.06, z, i % 2 ? -yaw : yaw, 1.05]), false); g.add(m); return m; }, dark = { dark: 0x4f5f7a, light: 0xc3ccda }, near = [mk(4, -6.7, -90, dark), mk(4, -6.7, -90, dark)], B = mk(7, -14.1, 90), rail = g.userData.rail = new Rail();
+    g.userData.wind = 0; g.userData.tick = (t, ev) => { const span = 7 * 25.1 + 150; B.position.x = -248 + ((t * 8 + 120) % span); rail.at(t, ev); near.forEach((m, i) => { m.position.x = rail.x[i]; m.visible = Math.abs(rail.x[i] + 50) < 210; }); g.userData.loud = Math.max(rail.near(), 0.35 * Math.max(0, 1 - Math.max(0, B.position.x - 6, -(B.position.x + 180)) / 26)); g.userData.wind = -rail.near() * 5; };
   },
   roof(g, r, w) {   // the top of a tower, in the rain; an airliner crosses, low
     g.add(many(box(1, 1, 1), pale(w.light), 5, (i) => i === 4 ? { p: [0, -45.02, 0], s: [23, 90, 23] } : { p: [i === 0 ? -11.4 : i === 1 ? 11.4 : 0, 0.45, i === 2 ? -11.4 : i === 3 ? 11.4 : 0], s: i < 2 ? [0.4, 0.9, 23.2] : [23.2, 0.9, 0.4] }));
@@ -168,8 +190,10 @@ export function buildWorlds(scene, renderer) {
     return touched;
   };
   const moveDrops = (gdt) => {
+    const wind = built[cur]?.userData.wind || 0;   // a passing train drags the dust along; it hangs where it was when you stop
     for (let i = 0; i < N; i++) {
       const k = i * 4, w = P[k + 3]; P[k + 1] -= kind.v * (0.7 + 0.6 * w) * gdt; if (P[k + 1] + O[i * 6 + 1] < 0) { P[k + 1] = 6; O.fill(0, i * 6, i * 6 + 6); }
+      if (wind) { const near = Math.min(1, Math.max(0, (-1.5 - P[k + 2] - O[i * 6 + 2]) / 4)); if (near) { O[i * 6] += wind * near * gdt; if (P[k] + O[i * 6] < -9) O[i * 6] += 18; } }
       const sw = kind === DROP.rain ? 0 : Math.sin(t * (0.6 + w) + w * 40) * 0.12;
       if (kind === DROP.rain) Q.identity(); else Q.setFromEuler(E.set(t * w * 2 + w * 9, w * 7 + t * w, t * (1 - w)));
       drops.setMatrixAt(i, M.compose(V.set(P[k] + sw + O[i * 6], P[k + 1] + O[i * 6 + 1], P[k + 2] + sw * 0.6 + O[i * 6 + 2]), Q, S.set(...kind.s)));
@@ -179,7 +203,7 @@ export function buildWorlds(scene, renderer) {
   const events = [];
   const api = {
     // cut a stalk of bamboo within reach; things the world does to whoever stands in the way; sounds it made since last asked
-    get grove() { return built[cur]?.userData.grove; }, get hazard() { return built[cur]?.userData.hazard; }, get loud() { return built[cur]?.userData.loud || 0; }, get flash() { return built[cur]?.userData.flash || 0; }, reset() { built[cur]?.userData.grove?.reset(); }, take: () => events.splice(0),
+    get grove() { return built[cur]?.userData.grove; }, get hazard() { return built[cur]?.userData.hazard; }, get loud() { return built[cur]?.userData.loud || 0; }, get flash() { return built[cur]?.userData.flash || 0; }, get rail() { return built[cur]?.userData.rail; }, reset(first) { built[cur]?.userData.grove?.reset(); built[cur]?.userData.rail?.start(t, first); }, take: () => events.splice(0),
     get name() { return cur; }, touch, clear(on) { for (const m of built[cur]?.userData.front || []) m.visible = !on; }, stalk: (p) => (built[cur]?.userData.stalks || []).some(([x, , z]) => Math.hypot(p.x - x, p.z - z) < 0.36), isRain: () => kind === DROP.rain, def: () => def, floor,
     set(name) {
       if (cur === name) return; if (cur) built[cur].visible = false; cur = name; def = WORLDS[name];

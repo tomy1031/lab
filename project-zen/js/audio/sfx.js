@@ -139,6 +139,8 @@ export class Sfx {
   }
   // a small temple bell: inharmonic partials, a long tail (which the world's muffling cuts off when time stops)
   bell(pos, vol = 0.6, len = 3.2, f = 523) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, vol); this.e.openUp(0.25); [[1, 1], [2.02, 0.55], [2.78, 0.4], [4.1, 0.2], [5.43, 0.16]].forEach(([k, v], i) => this.tone(o, 'sine', f * k, f * k * 0.998, t, len / (1 + i * 0.6), v * 0.5)); this.noise(o, t, 0.02, 0.2, 4200, 1); }
+  horn(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.5); for (const f of [311, 370, 466]) this.tone(o, 'triangle', f, f * 0.985, t, 0.9, 0.3); }
+  joint(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.8); for (const d of [0, 0.11]) { this.tone(o, 'sine', 96, 46, t + d, 0.1, 0.9); this.noise(o, t + d, 0.04, 0.35, 1500, 0.8); } }
   thunder(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.9); this.noise(o, t, 0.25, 0.5, 900, 0.5, 'lowpass'); this.noise(o, t + 0.08, 2.4, 0.9, 130, 0.5, 'lowpass'); this.tone(o, 'sine', 64, 30, t, 1.6, 0.5); }
   topple(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.9); this.e.openUp(0.15); this.tone(o, 'triangle', 190, 70, t, 0.16, 0.9); this.tone(o, 'sine', 90, 40, t, 0.25, 0.8); this.noise(o, t, 0.3, 0.35, 2600, 0.7); }
   slice(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.9); this.e.openUp(0.12); this.noise(o, t, 0.05, 0.7, 5200, 1.2); this.tone(o, 'triangle', 980, 620, t + 0.01, 0.12, 0.7); this.tone(o, 'triangle', 1460, 900, t + 0.01, 0.08, 0.35); }
