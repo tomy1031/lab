@@ -187,8 +187,8 @@ export function buildWorlds(scene, renderer) {
   const touch = (dt, hands) => {
     touched = []; const rain = kind === DROP.rain, damp = Math.exp(-2.6 * dt);
     for (let i = 0; i < N; i++) { const o = i * 6; if (O[o + 3] || O[o + 4] || O[o + 5]) for (let c = 0; c < 3; c++) { O[o + c] += O[o + 3 + c] * dt; O[o + 3 + c] *= damp; } }
-    for (const h of hands) { if (!h.tracked) continue; const a = h.dispPrev, b = h.disp, L2 = ab.subVectors(b, a).lengthSq(), sp = Math.sqrt(L2) / dt; if (sp < 0.12 || sp > 14) continue;
-      for (let i = 0; i < N; i++) { const k = i * 4, o = i * 6; cell.set(P[k] + O[o], P[k + 1] + O[o + 1], P[k + 2] + O[o + 2]).sub(a); const u = L2 > 1e-9 ? Math.min(1, Math.max(0, cell.dot(ab) / L2)) : 0; cell.addScaledVector(ab, -u); const d = cell.length(); if (d > (rain ? 0.13 : 0.12)) continue; const p = new THREE.Vector3(P[k] + O[o], P[k + 1] + O[o + 1], P[k + 2] + O[o + 2]); touched.push({ hand: h.idx, p, v: sp });
+    for (const h of hands) { if (!h.tracked) continue; const a = h.dispPrev, b = h.disp, L2 = ab.subVectors(b, a).lengthSq(), sp = Math.sqrt(L2) / dt; if (sp < 0.12 || sp > 14) continue; const reach = !rain ? 0.12 : sp > 1.5 ? 0.24 : 0.13;   // a blow takes the drops around it along
+      for (let i = 0; i < N; i++) { const k = i * 4, o = i * 6; cell.set(P[k] + O[o], P[k + 1] + O[o + 1], P[k + 2] + O[o + 2]).sub(a); const u = L2 > 1e-9 ? Math.min(1, Math.max(0, cell.dot(ab) / L2)) : 0; cell.addScaledVector(ab, -u); const d = cell.length(); if (d > reach) continue; const p = new THREE.Vector3(P[k] + O[o], P[k + 1] + O[o + 1], P[k + 2] + O[o + 2]); touched.push({ hand: h.idx, p, v: sp, dir: ab.clone().divideScalar(Math.sqrt(L2) || 1) });
         if (rain) { P[k + 1] += 3 + 3 * P[k + 3]; if (P[k + 1] > 6) P[k + 1] = 6; } else { cell.multiplyScalar(0.5 / (d + 0.02)); O[o + 3] = cell.x + ab.x / dt * 0.45; O[o + 4] = cell.y + ab.y / dt * 0.45; O[o + 5] = cell.z + ab.z / dt * 0.45; } } }
     return touched;
   };

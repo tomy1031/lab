@@ -24,6 +24,19 @@ export class Needle {
   remove() { this.gone = true; this.group.parent?.remove(this.group); }
 }
 
+// raindrops you have struck out of the air: they fly where your hand went, in game time, for 7 m. All of them are one draw
+export class Spray {
+  constructor(scene, max = 64) { this.max = max; this.reach = 7; this.list = []; this.mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0).scale(0.013, 0.1, 0.013), flat(0x3f6fd6), max); this.mesh.frustumCulled = false; this.mesh.count = 0; scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = V(); this.d = V(); }
+  add(pos, dir, speed = 7.5) { if (this.list.length < this.max) this.list.push({ pos: pos.clone(), prev: pos.clone(), vel: dir.clone().setLength(speed), flown: 0, gone: false }); }
+  // hit(drop) is asked once for every step a drop has made
+  update(gdt, hit = null) {
+    if (!this.list.length) { this.mesh.count = 0; return; }
+    for (const d of this.list) { d.prev.copy(d.pos); d.vel.y -= 1.6 * gdt; d.pos.addScaledVector(d.vel, gdt); d.flown += d.vel.length() * gdt; if (hit && gdt > 0) hit(d); if (d.flown > this.reach || d.pos.y < 0) d.gone = true; }
+    this.list = this.list.filter((d) => !d.gone); this.list.forEach((d, i) => this.mesh.setMatrixAt(i, this.m.compose(d.pos, this.q.setFromUnitVectors(Y, this.d.copy(d.vel).normalize()), this.s.setScalar(Math.min(1, 1.6 - d.flown / this.reach * 1.3))))); this.mesh.count = this.list.length; this.mesh.instanceMatrix.needsUpdate = true;
+  }
+  clear() { this.list = []; this.mesh.count = 0; }
+}
+
 const FONT = '"Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif';
 export class Word {
   constructor(scene, h = 0.1) { this.c = document.createElement('canvas'); this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.h = h; this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false, fog: false, toneMapped: false })); this.mesh.renderOrder = 5; scene.add(this.mesh); this.mesh.visible = false; this.text = ''; }

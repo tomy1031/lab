@@ -25,7 +25,7 @@ export const CHAPTERS = [
     { say: '戻ってくる刃', tip: 'fan', train: 9, foes: [f('walk', -24, 3.8), f('gun', 0, 6.7, { first: 1.2 }), f('walk', 24, 3.8), f('smg', 24, 10.8, { after: 2 }), f('smg', -30, 7.6, { after: 3 })], items: [R('fan')] },
   ] },
   { world: 'roof', koan: ['門の外', '何の音ぞ'], src: '碧巌録 第四十六則', name: '雨', scenes: [
-    { say: '雨粒が、止まっている', foes: [f('smg', 0, 6.4, { first: 1 }), f('dash', -24, 5, run), f('blade', 22, 3.6), f('gun', -44, 6, { after: 1 }), f('leap', 10, 5, { after: 2 })], items: [L('pistol'), R('pebble')] },
+    { say: '雨粒が、止まっている', tip: 'rain', foes: [f('smg', 0, 6.4, { first: 1 }), f('dash', -24, 5, run), f('blade', 22, 3.6), f('gun', -44, 6, { after: 1 }), f('leap', 10, 5, { after: 2 })], items: [L('pistol'), R('pebble')] },
     { say: '弦を引く', tip: 'bow', foes: [f('gun', -20, 7, { first: 1.8, strafe: 0.8 }), f('gun', 20, 7, { first: 2.8, strafe: 0.8 }), f('star', 0, 7.6, { after: 1 }), f('walk', 0, 4, { after: 1 }), f('smg', -10, 8, { after: 3 })], items: [L('bow')] },
     { say: '屋上へ、次々に', foes: [f('walk', -12, 3), f('blade', 22, 3, { at: 1, ...drop }), f('gun', -50, 6, { first: 1 }), f('gun', 50, 6, { at: 3 }), f('leap', 0, 5, { after: 2, ...drop }), f('guard', -25, 4, { after: 3 }), f('shotgun', 8, 6, { after: 4 })], items: [R('smg'), L('bokken')] },
   ] },
