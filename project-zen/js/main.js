@@ -150,7 +150,8 @@ class Game {
     if (!this.endless) { const b = this.store.best ||= {}; const t = +this.sceneT.toFixed(2); this.record = !b[this.no] || t < b[this.no]; if (this.record) b[this.no] = t; save(this.store); }
   }
   afterClear(dt) {
-    this.clearT += dt; if (this.clearT < (this.quiet ? 4 : 1.15)) return;
+    const t0 = this.clearT; this.clearT += dt; if (this.quiet && t0 < 1.5 && this.clearT >= 1.5) this.wordsThere('自他不二', '', this.quiet);   // once he has gone up
+    if (this.clearT < (this.quiet ? 4.6 : 1.15)) return;
     if (this.endless) { this.wave++; this.store.endless = Math.max(this.store.endless || 0, this.wave - 1); save(this.store); this.play(-1, true); return; }
     if (!this.def.last) { this.play(this.no + 1, true); return; }
     // the end of a world: your bout, in miniature, at its true speed
@@ -329,7 +330,7 @@ class Game {
     const n = this.head.fwd.clone().setY(0).normalize().negate(), c = this.head.pos.clone().addScaledVector(n, -0.55); this.glass = { f, n, p: c, t: 0, real: 0, hold: 0, clash: 0, hint: false }; f.hands.L.p.set(-0.2, 0.85, 0.08); f.hands.R.p.set(0.2, 0.85, 0.08);
     this.music.set('blank'); this.sfx.catchBell(c); this.face(0, 0); this.wordsThere('鏡', ''); this.note('mirror', { id: f.id });
   }
-  wordsThere(a, b) { const g = this.glass, h = this.head.pos, at = (y) => g.p.clone().addScaledVector(g.n, -1.45).setY(h.y + y); this.words(a, b); this.say.at(at(1.0), h); this.tip.at(at(0.29), h); }
+  wordsThere(a, b, g = this.glass) { const h = this.head.pos, at = (y) => g.p.clone().addScaledVector(g.n, -1.45).setY(h.y + y); this.words(a, b); this.say.at(at(1.0), h); this.tip.at(at(0.29), h); }
   face(dt, gdt) {
     const g = this.glass, f = g.f, h = this.head; g.t += gdt + dt * 0.25; const k = Math.min(1, g.t / 1.1), e = k * k * (3 - 2 * k), side = (p) => V().subVectors(p, g.p).dot(g.n);
     if (k >= 1) g.real += dt; let touch = null;
@@ -342,7 +343,7 @@ class Game {
     // a circle closes around the two hands; his blue turns to snow
     const c = Math.min(1, g.hold / 1.1); this.circle.set(c); if (g.on) { this.circle.m.position.copy(g.on); this.circle.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), g.n); this.circle.m.scale.setScalar(0.24); } f.rig.mat.userData.uniforms.uGlass.value.set(f.tint).lerp(new THREE.Color(0xbfd2f2), c * 0.8);
     if (!g.hint && (g.clash >= 2 || g.real > 3.5)) { g.hint = true; this.wordsThere(g.clash ? '打てば、打ち返される' : '同じ、掌', this.mode === 'xr' ? '掌を、合わせる' : '右ボタンを押して、掌を合わせる'); }
-    if (c < 1) return; const at = f.world('chest'); this.wordsThere('自他不二', ''); this.glass = null; this.quiet = true; this.circle.set(0); f.rise(); this.shattered++; this.haptics.play('both', 'stop'); this.sfx.catchBell(at); this.rings.spawn(at, h.pos, 0.45, 1.4);
+    if (c < 1) return; const at = f.world('chest'); this.words('', ''); this.glass = null; this.quiet = g; this.circle.set(0); f.rise(); this.shattered++; this.haptics.play('both', 'stop'); this.sfx.catchBell(at); this.rings.spawn(at, h.pos, 0.45, 1.4);
     this.sparks.burst(at, 150, 0.9, new THREE.Color(0x6f8fd8), new THREE.Vector3(0, 1.1, 0), 3, 0.026); this.sparks.burst(at, 90, 0.7, new THREE.Color(0xc4d6f4), new THREE.Vector3(0, 0.8, 0), 3, 0.03); this.note('kill', { id: f.id, by: 'palm', kind: 'master' });
   }
   // the weapon of a shattered figure comes to you, turning slowly: take it out of the air
