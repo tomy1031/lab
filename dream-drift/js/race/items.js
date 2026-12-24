@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { mod, lerp, part, merge, toyMaterial, hsl } from '../engine/util.js';
 
+export const ITEM_ASSETS = []; // files under assets/ the item system needs before a race is built
+
 export const ITEMS = {
   boost: { name: 'ロケット', hint: '一気に加速！' },
   triple: { name: 'トリプルロケット', hint: '3回 加速できる' },
@@ -269,6 +271,13 @@ export class ItemSystem {
     s.idx = Math.floor(s.prog);
   }
 
+  // the item button of kart k this step (race.js calls it every step, for drivers and CPUs alike).
+  // pressed: the button is down; back: throw or drop it behind
+  control(k, pressed, back) {
+    if (pressed && !k.itemLatch) this.use(k, { back });
+    k.itemLatch = pressed && k.isHuman;
+  }
+
   // use the held item
   use(k) {
     const race = this.race, tr = this.track;
@@ -313,7 +322,8 @@ export class ItemSystem {
   removeShot(i) { const s = this.shots[i]; this.group.remove(s.mesh); this.shots.splice(i, 1); }
 
   // per render frame: animation and trails
-  frame(dt, parts) {
+  frame(dt, fx) {
+    const parts = fx.parts;
     this.updateBoxes(dt);
     for (const t of this.traps) {
       const w = 1 + Math.sin(this.t * 7 + t.prog) * 0.06;

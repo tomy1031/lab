@@ -1,8 +1,9 @@
 // race/race.js — one race: the grid, intro / countdown / race / finish phases, laps and standings,
 // kart-to-kart bumps, boost and jump pads, items, rubber-banding and the events the HUD and sound follow.
 import * as THREE from 'three';
-import { clamp, mod, makeRng, canvasTexture, hsl, disposeTree } from '../engine/util.js';
-import { Particles } from '../engine/particles.js';
+import { clamp, mod, makeRng, disposeTree } from '../engine/util.js';
+import { buildBoostPad, buildJumpRamp } from '../track/pads.js';
+import { RaceFX } from '../fx/fx.js';
 import { Kart, SPEED_CLASSES } from './kart.js';
 import { AIDriver } from './ai.js';
 import { ItemSystem } from './items.js';
@@ -13,7 +14,7 @@ const IDLE = { steer: 0, throttle: 0, brake: 0, drift: false, item: false };
 
 export class Race {
   // entrants: [{ char, human }] in grid order (index 0 starts at the front)
-  constructor({ scene, course, track, hazards = [], entrants, cls = SPEED_CLASSES.normal, laps = 3, seed = 1, attract = false, autoplay = false }) {
+  constructor({ scene, course, track, hazards = [], entrants, cls = SPEED_CLASSES.normal, laps = 3, seed = 1, attract = false, autoplay = false, quality = 'high' }) {
     this.scene = scene; this.course = course; this.track = track; this.cls = cls;
     this.hazards = hazards;
     this.laps = laps; this.attract = attract; this.autoplay = autoplay;
@@ -26,9 +27,10 @@ export class Race {
     this.doneT = 0;
     this.group = new THREE.Group(); this.group.name = 'race';
     scene.add(this.group);
-    this.parts = { add: new Particles(2600, { additive: true }), soft: new Particles(1400, { additive: false }) };
-    this.group.add(this.parts.add.points, this.parts.soft.points);
+    this.quality = quality;
     this.dust = new THREE.Color(course.theme.dust || '#d8c8a8');
+    this.fx = new RaceFX({ race: this, group: this.group, track, dust: this.dust, quality });
+    this.parts = this.fx.parts;
 
     this.karts = []; this.ais = new Map();
     const N = track.N;
@@ -58,50 +60,22 @@ export class Race {
   on(fn) { this.listeners.push(fn); }
   emit(type, data = {}) { for (const fn of this.listeners) fn(type, data); }
 
+  // boost pads and jump ramps: the race knows where they are, track/pads.js what they look like
   buildPads() {
     const tr = this.track, N = tr.N;
     this.pads = [];
-    const arrow = canvasTexture(128, (ctx, s) => {
-      ctx.fillStyle = '#ff9d1c'; ctx.fillRect(0, 0, s, s);
-      ctx.fillStyle = '#fff36b';
-      for (let y = -1; y < 2; y++) {
-        const o = y * s / 2;
-        ctx.beginPath(); ctx.moveTo(s * 0.15, o + s * 0.7); ctx.lineTo(s * 0.5, o + s * 0.35); ctx.lineTo(s * 0.85, o + s * 0.7);
-        ctx.lineTo(s * 0.85, o + s * 0.9); ctx.lineTo(s * 0.5, o + s * 0.55); ctx.lineTo(s * 0.15, o + s * 0.9); ctx.fill();
-      }
-    });
-    arrow.repeat.set(1, 1.5);
-    const padMat = new THREE.MeshBasicMaterial({ map: arrow, color: new THREE.Color(1.6, 1.4, 1.2), toneMapped: false });
     for (const b of this.course.boosts || []) {
       const prog = mod(b.at * N, N), d = (b.d || 0) * tr.HW[Math.floor(prog)];
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 6), padMat);
-      m.geometry.rotateX(-Math.PI / 2);
-      tr.placeOn(m, prog, d, 0.07);
-      this.group.add(m);
-      this.pads.push({ kind: 'boost', prog, d, mesh: m });
+      const look = buildBoostPad(tr, prog, d, this.course);
+      this.group.add(look.object);
+      this.pads.push({ kind: 'boost', prog, d, look });
     }
-    const chev = canvasTexture(128, (ctx, s) => {
-      for (let i = 0; i < 8; i++) { ctx.fillStyle = hsl(i / 8, 0.9, 0.6).getStyle(); ctx.fillRect(0, (i * s) / 8, s, s / 8); }
-      ctx.fillStyle = 'rgba(255,255,255,0.8)';
-      ctx.beginPath(); ctx.moveTo(s * 0.1, s * 0.75); ctx.lineTo(s * 0.5, s * 0.3); ctx.lineTo(s * 0.9, s * 0.75); ctx.lineTo(s * 0.9, s * 0.92); ctx.lineTo(s * 0.5, s * 0.47); ctx.lineTo(s * 0.1, s * 0.92); ctx.fill();
-    });
-    const jumpMat = new THREE.MeshBasicMaterial({ map: chev, color: new THREE.Color(1.3, 1.3, 1.3), toneMapped: false });
     for (const j of this.course.jumps || []) {
       const prog = mod(j.at * N, N);
-      const w = tr.HW[Math.floor(prog)] * 2;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), jumpMat);
-      m.geometry.rotateX(-Math.PI / 2);
-      tr.placeOn(m, prog, 0, 0.08);
-      this.group.add(m);
-      // little lit posts on both sides
-      for (const s of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.2, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff36b').multiplyScalar(2), toneMapped: false }));
-        tr.placeOn(post, prog, s * (w / 2 + 0.6), 1.1);
-        this.group.add(post);
-      }
-      this.pads.push({ kind: 'jump', prog, d: 0, mesh: m });
+      const look = buildJumpRamp(tr, prog, this.course);
+      this.group.add(look.object);
+      this.pads.push({ kind: 'jump', prog, d: 0, look });
     }
-    this.arrowTex = arrow; this.chevTex = chev;
   }
 
   standings() { return this.order; }
@@ -173,8 +147,7 @@ export class Race {
       if (k.isHuman && !this.autoplay && !k.finished) c = humanCtl.get(k) || IDLE;
       else c = (this.ais.get(k) || this.finishAI(k)).update(dt, this);
       k.step(dt, c, this);
-      if (c.item && !k.itemLatch) this.items.use(k);
-      k.itemLatch = !!c.item && k.isHuman;
+      this.items.control(k, !!c.item, (c.brake || 0) > 0.5);
       this.checkPads(k);
       this.checkLap(k);
       for (const h of this.hazards) h.collide?.(k, this);
@@ -317,15 +290,9 @@ export class Race {
     this.emit('done', { order: this.order });
   }
 
-  // particle bursts
-  burst(pos, kind) {
-    const P = this.parts.add;
-    const n = kind === 'box' ? 18 : 14;
-    for (let i = 0; i < n; i++) {
-      const c = kind === 'box' ? hsl(Math.random(), 0.9, 0.7) : kind === 'pudding' ? new THREE.Color('#ffd36b') : kind === 'homing' ? new THREE.Color(2, 2, 0.6) : new THREE.Color(0.6, 1.4, 2);
-      P.emit(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 10, Math.random() * 7, (Math.random() - 0.5) * 10, c, 0.5, 0.6, { gravity: 12, drag: 1 });
-    }
-  }
+  // a one-shot effect (kept short here: items and tests call it)
+  burst(pos, kind, opts) { this.fx.burst(kind, pos, opts); }
+  setQuality(q) { this.quality = q; this.fx.setQuality(q); }
 
   // after the camera has moved: a kart the camera is passing through is hidden for that moment instead of
   // filling the screen with its insides (hysteresis so it can't blink at the threshold)
@@ -342,18 +309,16 @@ export class Race {
   frame(dt) {
     for (const k of this.karts) {
       k.syncVisual(dt, this.track);
-      k.fx(dt, this.parts, this.dust);
+      this.fx.kart(k, dt);
       // kart events → sound / HUD
       if (k.events.length) {
         for (const e of k.events) this.emit('kart:' + e, { kart: k });
         k.events.length = 0;
       }
     }
-    this.items.frame(dt, this.parts);
-    this.parts.add.update(dt);
-    this.parts.soft.update(dt);
-    if (this.arrowTex) this.arrowTex.offset.y -= dt * 1.6;
-    if (this.chevTex) this.chevTex.offset.y -= dt * 1.2;
+    this.items.frame(dt, this.fx);
+    for (const p of this.pads) p.look.update?.(dt);
+    this.fx.update(dt);
   }
 
   dispose() { this.scene.remove(this.group); disposeTree(this.group); }

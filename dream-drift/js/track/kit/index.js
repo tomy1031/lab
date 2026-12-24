@@ -1,0 +1,3 @@
+// track/kit/index.js — the scenery kit courses build with (ctx.kit): plants, rocks, water, people, buildings, clouds …
+// Everything here is instanced, sways or moves on the GPU, thins out with distance and follows ctx.quality.
+export {};

@@ -37,6 +37,9 @@ export const CHARACTERS = [
     line: 'どっしり 重くて ぶつかり 強い', bio: 'ほっぺの ばんそうこうは 修行の あかし。おっとり して いるけど、ぶつかりあいでは 負けない。' },
 ];
 
+// the files (under assets/) one racer needs before buildKart(c) can be called
+export const racerAssets = (c) => [];
+
 export const charById = (id) => CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
 
 // physics multipliers from the 1–5 stats

@@ -1,8 +1,9 @@
-// race/kart.js — arcade kart physics on the track frame (speed, steering, drift + mini-turbo, hops and
-// jumps, walls, off-road) and the visual rig (lean, drift angle, spin, wheels, sparks and flames).
+// race/kart.js — arcade kart physics on the track frame: speed, steering, drift + mini-turbo, hops and jumps,
+// walls, off-road, hits. How the kart looks while it does that is race/kartvisual.js; sparks, flames and smoke are fx/fx.js.
 import * as THREE from 'three';
-import { clamp, damp, dampAngle, wrapAngle, hsl, linearOut } from '../engine/util.js';
-import { buildKart, statMultipliers, animateDriver } from './characters.js';
+import { clamp, dampAngle, wrapAngle } from '../engine/util.js';
+import { statMultipliers } from './characters.js';
+import { KartVisual } from './kartvisual.js';
 import { TUNE } from './tune.js';
 
 export const SPEED_CLASSES = {
@@ -10,11 +11,6 @@ export const SPEED_CLASSES = {
   normal: { id: 'normal', label: 'ふつう', max: 25, accel: 17, ai: [0.92, 0.98], aggr: 0.8 },
   hard: { id: 'hard', label: 'むずかしい', max: 29, accel: 19, ai: [0.97, 1.02], aggr: 1 },
 };
-
-const DRIFT_COLORS = [new THREE.Color('#ffffff'), new THREE.Color('#4fb8ff'), new THREE.Color('#ffa31f'), new THREE.Color('#ff4fe6')];
-const FLAME = [new THREE.Color('#fff2a8'), new THREE.Color('#ffb72e'), new THREE.Color('#ff5a1f')];
-const _f = new THREE.Vector3(), _x = new THREE.Vector3(), _n = new THREE.Vector3(), _mat = new THREE.Matrix4(), _w = new THREE.Vector3();
-const UPV = new THREE.Vector3(0, 1, 0);
 
 export class Kart {
   // vrSeat: the player rides in this kart in VR (1st person) — no fixed wheel, and the cockpit never
@@ -25,7 +21,6 @@ export class Kart {
     this.isHuman = isHuman;
     this.stats = statMultipliers(char);
     this.vrSeat = vrSeat;
-    this.rig = buildKart(char, { noWheel: vrSeat });
     this.maxSpeed = cls.max * this.stats.speed;
     this.accel = cls.accel * this.stats.accel;
     this.turn = TUNE.turn * this.stats.handling; // refreshed every step (the tuning panel can change it)
@@ -38,8 +33,14 @@ export class Kart {
     this.drift = { active: false, dir: 0, charge: 0, level: 0 };
     this.driftBlend = 0; this.driftDir = 1; this.driftSteer = 0; this.driftArm = 0; this.yawRate = 0;
     this.bumpT = 0; this.jolt = 0; this.joltT = 9; this.joltSide = 1; this.bumpFx = 0;
-    this.boost = 0; this.spin = 0; this.shield = 0; this.comet = 0; this.invuln = 0;
+    this.boost = 0; this.boostKind = ''; this.spin = 0; this.shield = 0; this.comet = 0; this.invuln = 0;
+    // item states: seconds left (0 = off). See docs/DESIGN.md for what each one does
+    this.tiny = 0; this.giant = 0; this.express = 0; this.ghost = 0; this.cream = 0;
+    this.hitKind = ''; // how the current spin looks: spin | tumble | launch | squash
     this.item = null; this.itemCount = 0; this.roulette = 0;
+    this.item2 = null; this.item2Count = 0; // the second slot
+    this.shards = 0; // star shards collected (0..10): each one adds a little top speed
+    this.slip = 0; // slipstream charge 0..1
     this.loc = {};
     this.offroad = false;
     this.rubber = 1;
@@ -48,11 +49,11 @@ export class Kart {
     this.padJump = false; this.trick = 0;
     this.wrongWay = 0; this.stuckT = 0; this.stuckRef = 0;
     this.normal = new THREE.Vector3(0, 1, 0);
-    this.visYaw = 0; this.lean = 0; this.squash = 0; this.spinAngle = 0; this.trickAngle = 0;
-    this.fxT = 0;
+    this.squash = 0; // landing / bump impulse the body absorbs (read by the visual)
     this.events = [];
-    this.shieldMesh = null; this.cometMesh = null;
     this.camHide = false; // set by the race when the camera is inside this kart
+    this.vis = new KartVisual(this);
+    this.rig = this.vis.rig;
   }
 
   // put the kart on the track at progress p (sample units) and lateral offset d, facing forward
@@ -81,7 +82,8 @@ export class Kart {
     if (other) { this.bumpVx = (this.vel.x + other.vel.x) / 2; this.bumpVz = (this.vel.z + other.vel.z) / 2; }
   }
 
-  giveBoost(t) { this.boost = Math.max(this.boost, t); this.events.push('boost'); }
+  // kind: 'pad' | 'item' | 'mini1' | 'mini2' | 'mini3' | 'slip' | 'trick' | 'start' — the colour of the flames
+  giveBoost(t, kind = 'item') { this.boost = Math.max(this.boost, t); this.boostKind = kind; this.events.push('boost'); }
 
   // hit by an item / trap. returns true if it hurt
   hit(kind = 'spin') {
@@ -266,148 +268,5 @@ export class Kart {
     this.events.push('respawn');
   }
 
-  // ----------------------------------------------------------------------------------------------
-  syncVisual(dt, track) {
-    const rig = this.rig, L = this.loc;
-    rig.root.position.copy(this.pos);
-    if (L.ux !== undefined) {
-      _n.set(L.ux, L.uy, L.uz);
-      if (this.air) _n.lerp(UPV, 0.5);
-      if (dt > 0) this.normal.lerp(_n, 1 - Math.exp(-12 * dt)).normalize(); else this.normal.copy(_n);
-    }
-    _f.set(Math.sin(this.heading), 0, Math.cos(this.heading));
-    _f.addScaledVector(this.normal, -_f.dot(this.normal)).normalize();
-    _x.crossVectors(this.normal, _f).normalize();
-    _mat.makeBasis(_x, this.normal, _f);
-    rig.root.quaternion.setFromRotationMatrix(_mat);
-    if (dt <= 0) return;
-
-    const dTarget = this.drift.active && !this.vrSeat ? -this.drift.dir * TUNE.driftAngle : 0;
-    this.visYaw = damp(this.visYaw, dTarget, 8, dt);
-    if (this.spin > 0 && !this.vrSeat) this.spinAngle += dt * 13; else this.spinAngle = damp(this.spinAngle, Math.round(this.spinAngle / (Math.PI * 2)) * Math.PI * 2, 10, dt);
-    // a knock from a kart or a wall: the body rocks and twists for a moment (a damped wobble, never a blink)
-    this.joltT += dt;
-    const jw = this.vrSeat ? 0 : this.jolt * Math.exp(-6 * this.joltT) * Math.sin(this.joltT * 26) * this.joltSide;
-    if (this.joltT < 0.05 && !this.vrSeat) this.squash = Math.max(this.squash, 0.14 * this.jolt);
-    rig.visual.rotation.y = this.visYaw + this.spinAngle + jw * 0.16;
-    if (this.trick && this.air && !this.vrSeat) this.trickAngle += dt * 14; else this.trickAngle = damp(this.trickAngle, Math.round(this.trickAngle / (Math.PI * 2)) * Math.PI * 2, 12, dt);
-    rig.visual.rotation.z = this.trickAngle - this.steer * 0.04 * clamp(this.speed / 10, 0, 1) + jw * 0.2;
-    this.lean = damp(this.lean, this.steer * 0.28 + (this.drift.active ? this.drift.dir * 0.12 : 0), 8, dt);
-    rig.driver.rotation.z = this.lean;
-    rig.driver.rotation.x = damp(rig.driver.rotation.x, this.boost > 0 ? -0.12 : 0, 6, dt);
-    if (rig.anim && rig.driver.visible) animateDriver(rig, this, dt);
-    this.squash = damp(this.squash, 0, 9, dt);
-    rig.visual.scale.set(1 + this.squash * 0.5, 1 - this.squash, 1 + this.squash * 0.3);
-    const spinRate = (this.speed * dt) / 0.42;
-    for (const w of rig.wheels) w.rotation.x += spinRate;
-    for (const p of rig.pivots) p.rotation.y = damp(p.rotation.y, -this.steer * 0.45, 12, dt);
-    // blob shadow stays on the ground while airborne
-    const h = Math.max(0, this.pos.y - (L.y ?? this.pos.y));
-    rig.blob.position.y = -h + 0.06;
-    const bs = 1 / (1 + h * 0.25);
-    rig.blob.scale.set(bs, 1, bs);
-    // invulnerable after a hit or a respawn: a soft glow that fades out (switching the kart on and off flickers)
-    this.blinkOn = true;
-    rig.visual.visible = !this.camHide;
-    const safe = this.invuln > 0 && this.spin <= 0 && this.shield <= 0 && this.comet <= 0;
-    if (safe && !this.safeMesh) { this.safeMesh = makeComet(rig.root); this.safeMesh.material.color.set('#bfefff'); }
-    if (this.safeMesh) {
-      this.safeMesh.visible = safe && !this.vrSeat;
-      if (safe) this.safeMesh.material.opacity = Math.min(1, this.invuln / 0.6) * (0.16 + 0.06 * Math.sin(performance.now() / 160));
-    }
-
-    // shield bubble / comet aura
-    if (this.shield > 0 && !this.shieldMesh) this.shieldMesh = makeShield(rig.root);
-    if (this.shieldMesh) {
-      this.shieldMesh.visible = this.shield > 0;
-      if (this.shield > 0) { this.shieldMesh.rotation.y += dt; this.shieldMesh.material.uniforms.t.value += dt; }
-    }
-    if (this.comet > 0 && !this.cometMesh) this.cometMesh = makeComet(rig.root);
-    if (this.cometMesh) {
-      this.cometMesh.visible = this.comet > 0;
-      if (this.comet > 0) this.cometMesh.material.color.copy(hsl(performance.now() / 600, 1, 0.6)).multiplyScalar(1.6);
-    }
-  }
-
-  // particles: drift sparks, boost flames, dust, comet sparkle
-  fx(dt, parts, dust) {
-    this.fxT += dt;
-    if (this.fxT < 1 / 50) return;
-    const step = this.fxT; this.fxT = 0;
-    const root = this.rig.root;
-    // particles inherit most of the kart's velocity so they trail just behind it instead of shooting
-    // backwards into the chase camera
-    const vx = this.vel.x, vz = this.vel.z;
-    if (this.drift.active && !this.air) {
-      const c = DRIFT_COLORS[this.drift.level];
-      for (const wpos of this.rig.rearWheels) {
-        _w.copy(wpos); _w.x *= 1.05; root.localToWorld(_w);
-        const n = this.drift.level ? 2 : 1;
-        for (let i = 0; i < n; i++) parts.add.emit(_w.x, _w.y + 0.1, _w.z, vx * 0.75 + (Math.random() - 0.5) * 2.5, 1 + Math.random() * 2, vz * 0.75 + (Math.random() - 0.5) * 2.5, c,
-          this.drift.level ? 0.3 : 0.2, 0.22, { gravity: 16, drag: 0.5 });
-      }
-    }
-    if (this.boost > 0 || this.comet > 0) {
-      for (const e of this.rig.exhausts) {
-        _w.copy(e); root.localToWorld(_w);
-        for (let i = 0; i < 2; i++) {
-          const c = FLAME[(Math.random() * 3) | 0];
-          parts.add.emit(_w.x, _w.y, _w.z, vx * 0.72 + (Math.random() - 0.5) * 2, 0.6 + Math.random(), vz * 0.72 + (Math.random() - 0.5) * 2, c, 0.6, 0.17, { drag: 0.6, grow: -0.6 });
-        }
-      }
-    }
-    if (this.comet > 0) {
-      const c = hsl(Math.random(), 1, 0.65);
-      parts.add.emit(this.pos.x + (Math.random() - 0.5) * 2, this.pos.y + 0.5 + Math.random() * 1.5, this.pos.z + (Math.random() - 0.5) * 2, vx * 0.7, 1, vz * 0.7, c, 0.45, 0.6, { drag: 0.3 });
-    }
-    if (this.offroad && Math.abs(this.speed) > 4 && dust) {
-      for (const wpos of this.rig.rearWheels) {
-        _w.copy(wpos); root.localToWorld(_w);
-        parts.soft.emit(_w.x, _w.y + 0.2, _w.z, vx * 0.45 + (Math.random() - 0.5) * 2, 1 + Math.random() * 1.5, vz * 0.45 + (Math.random() - 0.5) * 2, dust, 0.7, 0.45, { drag: 0.6, grow: 1.0, alpha: 0.35 });
-      }
-    }
-    if (this.wallFx > 0) {
-      this.wallFx -= step;
-      // (moving on with the kart, like every other kart particle, so the chase camera never drives through them)
-      for (let i = 0; i < 5; i++) parts.add.emit(this.pos.x, this.pos.y + 0.6, this.pos.z, vx * 0.85 + (Math.random() - 0.5) * 9, 2 + Math.random() * 5, vz * 0.85 + (Math.random() - 0.5) * 9, FLAME[(Math.random() * 2) | 0], 0.3, 0.3, { gravity: 20 });
-    }
-    if (this.bumpFx > 0) {
-      this.bumpFx -= step;
-      const cx = this.pos.x + this.bumpNx * 0.95, cz = this.pos.z + this.bumpNz * 0.95, bvx = this.bumpVx ?? vx, bvz = this.bumpVz ?? vz;
-      for (let i = 0; i < 5; i++) {
-        const sp = 3 + Math.random() * 5;
-        parts.add.emit(cx, this.pos.y + 0.55, cz, bvx * 0.85 + this.bumpNz * sp * (Math.random() < 0.5 ? 1 : -1) + (Math.random() - 0.5) * 3, 1.5 + Math.random() * 4,
-          bvz * 0.85 - this.bumpNx * sp * (Math.random() < 0.5 ? 1 : -1) + (Math.random() - 0.5) * 3, FLAME[(Math.random() * 2) | 0], 0.28, 0.28, { gravity: 20 });
-      }
-    }
-    if (this.spin > 0) {
-      const c = hsl(0.14, 1, 0.7);
-      const a = performance.now() / 120;
-      parts.add.emit(this.pos.x + Math.cos(a) * 0.9, this.pos.y + 2.6, this.pos.z + Math.sin(a) * 0.9, 0, 0.3, 0, c, 0.5, 0.35);
-    }
-  }
-}
-
-function makeShield(root) {
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { t: { value: 0 } },
-    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP;
-      void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vV = normalize(-mv.xyz); vP = position; gl_Position = projectionMatrix*mv; }`,
-    fragmentShader: `uniform float t; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-      void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.2); float bands = 0.5 + 0.5*sin(vP.y*6.0 + t*4.0);
-        vec3 c = mix(vec3(0.3,0.9,1.0), vec3(0.8,0.5,1.0), bands);
-        gl_FragColor = vec4(c * 1.6, f * 0.85 + 0.06); }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  linearOut(mat);
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1.75, 24, 16), mat);
-  m.position.y = 1.0; m.scale.set(1, 0.85, 1.15);
-  root.add(m);
-  return m;
-}
-function makeComet(root) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1.6, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  m.position.y = 0.9; m.scale.set(1, 0.8, 1.3);
-  root.add(m);
-  return m;
+  syncVisual(dt, track) { this.vis.sync(dt, track); }
 }

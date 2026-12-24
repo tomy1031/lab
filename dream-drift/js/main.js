@@ -5,12 +5,16 @@ import { Renderer } from './engine/renderer.js';
 import { Input } from './engine/input.js';
 import { HandTracker } from './engine/hands.js';
 import { GameAudio } from './engine/audio.js';
-import { disposeTree, makeRng } from './engine/util.js';
+import { damp, disposeTree, makeRng } from './engine/util.js';
+import { preload, release } from './engine/assets.js';
+import { FX_ASSETS } from './fx/fx.js';
+import { ITEM_ASSETS } from './race/items.js';
+import { WORLD_ASSETS } from './track/world.js';
 import { buildWorld } from './track/world.js';
 import { Race, POINTS } from './race/race.js';
 import { RaceCamera } from './race/camera.js';
 import { SPEED_CLASSES } from './race/kart.js';
-import { CHARACTERS, charById, renderPortraits, renderKartShots, EXPR } from './race/characters.js';
+import { CHARACTERS, charById, racerAssets, renderPortraits, renderKartShots, EXPR } from './race/characters.js';
 import { CharPreview } from './ui/charpreview.js';
 import { COURSES, CUPS, cupOf, TITLE_MUSIC } from './courses/index.js';
 import { Hud, fmtTime } from './ui/hud.js';
@@ -126,7 +130,7 @@ document.addEventListener('click', (e) => {
     const grp = el.closest('[data-group]').dataset.group;
     for (const b of el.parentElement.querySelectorAll('[data-val]')) b.classList.toggle('on', b === el);
     if (grp === 'laps') settings.laps = Number(el.dataset.val);
-    else if (grp === 'quality') { settings.quality = el.dataset.val; renderer.setQuality(settings.quality); }
+    else if (grp === 'quality') { settings.quality = el.dataset.val; setGameQuality(settings.quality); }
     else settings[grp] = el.dataset.val;
     if (grp === 'mode') refreshSetup();
     saveSettings();
@@ -278,7 +282,8 @@ function disposeWorld() {
 function loadCourse(idx) {
   disposeWorld();
   const course = COURSES[idx];
-  state.world = buildWorld(course, { shadowSize: renderer.q.shadowSize });
+  for (const c of COURSES) if (c !== course) release(`courses/${c.id}/`); // the other courses' own models and textures
+  state.world = buildWorld(course, { shadowSize: renderer.q.shadowSize, quality: renderer.qname });
   renderer.setScene(state.world.scene, camera, course.theme.bloom);
   return course;
 }
@@ -286,13 +291,25 @@ function loadCourse(idx) {
 // run fn (building a course) once the loading screen has had a chance to show. Inside a VR session the page's
 // own animation frames stop (only the headset's run), so this must not wait on requestAnimationFrame alone —
 // it did, and the next race only loaded once you took the headset off. A newer call cancels an older one.
-function afterLoadingShown(fn) {
+// needs: the asset paths (under assets/) fn uses; they are loaded first, with a progress bar.
+function afterLoadingShown(fn, needs = []) {
   const token = ++state.loadToken;
   let done = false;
-  const run = () => { if (done || token !== state.loadToken) return; done = true; fn(); };
+  const run = async () => {
+    if (done || token !== state.loadToken) return;
+    done = true;
+    try {
+      await preload(needs, (n, total) => { if (token === state.loadToken) loadProgress(total ? n / total : 1); });
+      if (token === state.loadToken) fn();
+    } catch (e) { reportError(e); $('load-text').textContent = 'よみこめませんでした。ページを 開きなおしてね'; }
+  };
   if (inVR()) setTimeout(run, 150); // a few headset frames show the "loading" message first
   else { requestAnimationFrame(() => setTimeout(run, 30)); setTimeout(run, 400); }
 }
+
+function loadProgress(f) { const b = $('load-bar'); if (b) b.style.width = `${Math.round(f * 100)}%`; }
+// everything a race on this course needs: the course's own files, the shared kits and all racers
+const raceAssets = (course, chars) => [...WORLD_ASSETS, ...FX_ASSETS, ...ITEM_ASSETS, ...(course.assets || []), ...chars.flatMap((c) => racerAssets(c))];
 
 function goTitle() {
   if (inVR()) xr.exit();
@@ -302,13 +319,13 @@ function goTitle() {
   hud?.show(false);
   $('touch').classList.remove('show');
   showScreen('s-loading');
+  const idx = state.attractIdx++ % COURSES.length;
   afterLoadingShown(() => {
     state.goingTitle = false;
-    const idx = state.attractIdx++ % COURSES.length;
     const course = loadCourse(idx);
     const rng = makeRng(raceSeed++);
     const chars = [...CHARACTERS].sort(() => rng.next() - 0.5);
-    state.race = new Race({ scene: state.world.scene, course, track: state.world.track, hazards: state.world.hazards, entrants: chars.map((c) => ({ char: c })), cls: SPEED_CLASSES.normal, laps: 99, seed: raceSeed, attract: true });
+    state.race = new Race({ scene: state.world.scene, course, track: state.world.track, hazards: state.world.hazards, entrants: chars.map((c) => ({ char: c })), cls: SPEED_CLASSES.normal, laps: 99, seed: raceSeed, attract: true, quality: renderer.qname });
     state.me = null;
     raceCam.cut.t = 0;
     audio.playMusic(TITLE_MUSIC);
@@ -316,7 +333,7 @@ function goTitle() {
     audio.engine(false);
     showScreen('s-title');
     DD.ready = true;
-  });
+  }, raceAssets(COURSES[idx], CHARACTERS));
 }
 
 function entrantsFor(courseIdx) {
@@ -359,7 +376,7 @@ function startRace(idx, restart = false) {
     const race = state.race = new Race({
       scene: state.world.scene, course, track: state.world.track, hazards: state.world.hazards, entrants,
       cls: SPEED_CLASSES[settings.cls] || SPEED_CLASSES.normal, laps: state.testDrive ? 99 : settings.laps, seed: raceSeed,
-      autoplay: params.has('autoplay'),
+      autoplay: params.has('autoplay'), quality: renderer.qname,
     });
     state.me = race.karts.find((k) => k.isHuman);
     race.on(onRaceEvent);
@@ -383,7 +400,7 @@ function startRace(idx, restart = false) {
     showScreen(null);
     if (params.has('skipintro') || state.testDrive) race.skipIntro();
     if (state.testDrive || params.has('tune')) tuner?.open(idx);
-  });
+  }, raceAssets(COURSES[idx], CHARACTERS));
 }
 
 function startGP() {
@@ -444,7 +461,7 @@ function onRaceEvent(type, d) {
     case 'itemready': if (mine) audio.play('itemready'); break;
     case 'use': if (mine) audio.play(d.item === 'triple' || d.item === 'boost' ? 'boost' : 'use_' + d.item); break;
     case 'shothit': case 'trap':
-      if (mine && d.hurt) { audio.play('hit'); raceCam.addShake(0.9); input.rumble(1, 260); }
+      if (mine && d.hurt) { audio.play('hit'); raceCam.addShake(0.9); input.rumble(1, 260); renderer.post.hit = 1; }
       else if (d.by === me && d.hurt) { hud.flash('ヒット！', 'small', 0.9); audio.play('trick'); }
       break;
     case 'bump':
@@ -620,7 +637,12 @@ function tick(dt, raw = dt) {
     const focus = state.freeCam ? state.freeCam.look : me ? me.pos : race.karts[raceCam.cut.kart]?.pos;
     state.world.update(dt, elapsed, vr ? { position: camPos } : camera, focus);
     const sh = vr ? 1800 : renderer.r.getDrawingBufferSize(new THREE.Vector2()).y;
-    race.parts.add.setScale(sh, vr ? 100 : camera.fov); race.parts.soft.setScale(sh, vr ? 100 : camera.fov);
+    race.fx.setView(sh, vr ? 100 : camera.fov);
+    // the picture answers to what happens to you: the rush of a boost, a knock
+    const P = renderer.post;
+    P.time = elapsed;
+    P.speed = damp(P.speed, me && !me.finished && !state.paused && (me.boost > 0 || me.comet > 0) ? 1 : 0, 7, dt);
+    P.hit = damp(P.hit, 0, 5, dt);
     if (me && state.inRace && !state.paused) tuner?.update(me, dt);
     if (me && state.inRace && !state.paused) {
       audio.engine(race.phase !== 'intro' && !me.finished, Math.max(0, me.speed) / me.maxSpeed, me.boost > 0, me.drift.active);
@@ -639,6 +661,9 @@ function tick(dt, raw = dt) {
   measure(Math.min(raw, 2));
 }
 
+// the renderer, the scenery and the effects all follow the quality setting
+function setGameQuality(q) { renderer.setQuality(q); state.world?.setQuality(renderer.qname); state.race?.setQuality(renderer.qname); }
+
 function measure(dt) {
   state.fpsAcc += dt; state.fpsN++;
   if (state.fpsAcc >= 1) {
@@ -647,7 +672,7 @@ function measure(dt) {
       state.lowT = state.fps < 40 ? state.lowT + 1 : 0;
       if (state.lowT >= 5 && renderer.qname !== 'low') {
         const next = renderer.qname === 'high' ? 'mid' : 'low';
-        renderer.setQuality(next); settings.quality = next; saveSettings();
+        setGameQuality(next); settings.quality = next; saveSettings();
         toast(`動きが 重いので 画質を「${next === 'mid' ? '中' : '低'}」に 下げました`);
         state.lowT = 0;
       }
@@ -667,6 +692,7 @@ async function boot() {
   showScreen('s-loading');
   $('load-text').textContent = 'キャラクターを 準備中…';
   await new Promise((r) => setTimeout(r, 20));
+  await preload(CHARACTERS.flatMap((c) => racerAssets(c)), (n, total) => loadProgress(total ? n / total : 1));
   portraits = renderPortraits(256);
   kartShots = renderKartShots(384);
   charPreview = new CharPreview($('chprev'));

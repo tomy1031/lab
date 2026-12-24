@@ -4,8 +4,14 @@ import { Track } from './track.js';
 import { makeSky } from './sky.js';
 import { makeRng, linearOutTree } from '../engine/util.js';
 import * as props from './props.js';
+import * as kit from './kit/index.js';
 
-export function buildWorld(course, { shadowSize = 2048 } = {}) {
+// files under assets/ every course needs (a course lists its own in course.assets, under courses/<id>/)
+export const WORLD_ASSETS = [];
+
+// quality: 'high' | 'mid' | 'low' | 'vr' — scenery kits read ctx.quality for how much to plant, and register
+// ctx.onQuality(fn) to thin themselves out when the game lowers the quality in the middle of a race
+export function buildWorld(course, { shadowSize = 2048, quality = 'high' } = {}) {
   const scene = new THREE.Scene();
   const th = course.theme;
   scene.fog = new THREE.Fog(th.fog.color, th.fog.near, th.fog.far);
@@ -27,12 +33,13 @@ export function buildWorld(course, { shadowSize = 2048 } = {}) {
   const track = new Track(course);
   scene.add(track.buildMeshes(course.road));
 
-  const updaters = [], hazards = [];
+  const updaters = [], hazards = [], qualityFns = [];
   const ctx = {
-    THREE, scene, track, props, course,
+    THREE, scene, track, props, kit, course, quality,
     rng: makeRng(course.seed || 1),
     add: (o) => { scene.add(o); return o; },
     onUpdate: (fn) => updaters.push(fn),
+    onQuality: (fn) => { qualityFns.push(fn); fn(quality); },
     // things the race steps and karts can run into (trains): see track/rail.js
     addHazard: (h) => { hazards.push(h); return h; },
   };
@@ -45,6 +52,7 @@ export function buildWorld(course, { shadowSize = 2048 } = {}) {
   const texel = (2 * S) / shadowSize;
   return {
     scene, track, sky, sun, hemi, hazards,
+    setQuality(q) { ctx.quality = q; for (const fn of qualityFns) fn(q); },
     update(dt, t, camera, target) {
       sky.position.copy(camera.position);
       sky.userData.update(dt, t);

@@ -19,7 +19,7 @@ const fail = [];
 const check = (cond, msg) => { log(cond ? 'ok  ' : 'FAIL', msg); if (!cond) fail.push(msg); };
 
 (async () => {
-  const srv = await serve();
+  const srv = await serve(0, ...(process.env.DD_ROOT ? [process.env.DD_ROOT] : []));
   const base = `http://127.0.0.1:${srv.address().port}/`;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1000, height: 560 } });

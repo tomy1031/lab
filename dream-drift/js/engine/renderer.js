@@ -23,11 +23,15 @@ export class Renderer {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.xr.enabled = true;
+    r.info.autoReset = false; // count draw calls over the whole frame, post-processing passes included (render() resets)
     const pmrem = new THREE.PMREMGenerator(r);
     this.envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     this.scene = null; this.camera = null;
     this.bloomCfg = { strength: 0.6, radius: 0.5, threshold: 0.85 };
+    // what the race asks the picture to do, 0..1 each frame (set by main.js): speed = rush of a boost, hit = a knock,
+    // dark = lights out for a moment
+    this.post = { speed: 0, hit: 0, dark: 0, time: 0 };
     this.setQuality(quality);
     addEventListener('resize', () => this.resize());
   }
@@ -85,6 +89,7 @@ export class Renderer {
 
   render() {
     if (!this.scene || !this.camera) return;
+    this.r.info.reset();
     if (this.r.xr.isPresenting) this.r.render(this.scene, this.camera);
     else if (this.composer) this.composer.render();
     else this.r.render(this.scene, this.camera);

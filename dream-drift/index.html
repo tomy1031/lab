@@ -230,6 +230,8 @@
   input[type=range] { width: 100%; accent-color: var(--yellow); }
 
   /* loading */
+  .loadbar { width: min(320px, 60vw); height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+  .loadbar i { display: block; height: 100%; width: 0; border-radius: 5px; background: var(--yellow); transition: width 0.15s; }
   .spinner { width: 64px; height: 64px; border-radius: 50%; border: 8px solid rgba(255, 255, 255, 0.2); border-top-color: var(--yellow); animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -358,6 +360,7 @@
   <section class="screen" id="s-loading">
     <div class="spinner"></div>
     <div class="outline" id="load-text" style="font-weight:800">よみこみ中…</div>
+    <div class="loadbar"><i id="load-bar"></i></div>
   </section>
 
   <section class="screen" id="s-title">

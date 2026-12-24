@@ -6,14 +6,17 @@
 //   3. results screen; smooth motion (no judder against 60 / 144 Hz displays)
 //   4. phone touch controls   5. drift (starts only with a hop, eases in, moderate curve) and kart-to-kart knocks
 //   6. the handling tuning panel (test drive, live sliders, kept, copy / paste)
-//   node tests/smoke.cjs [outDir]
+//   node tests/smoke.cjs [outDir] [--only=menus,course1,…,course8,motion,phone,drift,tuning]   (DD_ROOT: test another copy)
+//   `npm test` runs these parts side by side (tests/all.mjs)
 const { chromium, devices } = require('playwright');
 const serve = require('./serve.cjs');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
-const out = process.argv[2] || path.join(os.tmpdir(), 'dream-drift-smoke');
+const args = process.argv.slice(2), only = args.find((a) => a.startsWith('--only='))?.slice(7).split(',');
+const want = (name) => !only || only.includes(name) || (/^course\d$/.test(name) && only.includes('courses'));
+const out = args.find((a) => !a.startsWith('--')) || path.join(os.tmpdir(), 'dream-drift-smoke');
 fs.mkdirSync(out, { recursive: true });
 const fail = [];
 const log = (...a) => console.log('[smoke]', ...a);
@@ -32,12 +35,12 @@ const screen = (page) => page.evaluate(() => window.DD.debug.state().screen);
 const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.state().screen === s, id, { timeout: 60000 });
 
 (async () => {
-  const srv = await serve();
+  const srv = await serve(0, ...(process.env.DD_ROOT ? [process.env.DD_ROOT] : []));
   const base = `http://127.0.0.1:${srv.address().port}/`;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
   // 1. menus and a real race with the keyboard
-  {
+  if (want('menus')) {
     const { page, errors } = await open(browser, `${base}?nosound&quality=low`);
     await page.setViewportSize({ width: 800, height: 450 });
     check((await screen(page)) === 's-title', 'title screen is up');
@@ -110,6 +113,7 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
 
   // 2. every course: full race, fast-forwarded
   for (let c = 1; c <= 8; c++) {
+    if (!want('course' + c)) continue;
     const { page, errors } = await open(browser, `${base}?course=${c}&autoplay&nosound&quality=low&seed=${c * 7}`);
     await page.waitForFunction(() => window.DD.debug.state().screen === 'race', null, { timeout: 90000 });
     if (c === 1) {
@@ -150,7 +154,7 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
 
   // 3. smooth motion: your kart driving straight moves evenly across the screen at 60 and 144 Hz (on an empty
   //    course: a CPU knocking into you rocks the camera on purpose)
-  {
+  if (want('motion')) {
     const { page, errors } = await open(browser, `${base}?course=1&nosound&quality=low&seed=3&cpu=0`);
     await page.waitForFunction(() => window.DD.debug.race, null, { timeout: 90000 });
     await page.evaluate(() => window.DD.debug.judderProbe(200, 1 / 60, 0)); // through the countdown
@@ -175,7 +179,7 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
   }
 
   // 4. phone: touch controls appear; the steering slider steers in proportion to where it is touched
-  {
+  if (want('phone')) {
     const ctx = await browser.newContext({ ...devices['iPhone 13 landscape'] });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -197,7 +201,7 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
   }
 
   // 5. drift and knocks, on course 1 with one scripted CPU (DD.debug.steerProbe steps the race frame by frame)
-  {
+  if (want('drift')) {
     const { page, errors } = await open(browser, `${base}?course=1&nosound&quality=low&seed=3&cpu=1&skipintro`);
     await page.waitForFunction(() => window.DD.debug.race, null, { timeout: 90000 });
     const r = await page.evaluate(() => {
@@ -255,7 +259,7 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
 
   // 6. the tuning panel: a test drive from the settings (no CPUs, endless laps, the panel open); a slider changes the
   //    handling at once (a neutral drift turns tighter), the values are kept, copied, and read back in
-  {
+  if (want('tuning')) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, permissions: ['clipboard-read', 'clipboard-write'] });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
