@@ -100,7 +100,7 @@ class Game {
   hub(frozen = false) {
     this.state = 'hub'; this.clearScene(); this.rec.hide(); this.koan.opacity = 0; this.music.set('blank'); if (!frozen) { this.bell.hide(); this.world.set(LIST[Math.min(this.store.at || 0, LIST.length - 1)].world); if (this.mode === 'xr') this.recentreNow(); }
     const at = Math.min(this.store.at || 0, LIST.length - 1), open = Math.max(this.store.open || 0, LIST[at].chapter), sp = [{ id: 'go', label: at ? `つづき　${CHAPTERS[LIST[at].chapter].name}` : 'はじめる', big: true, ghost: true, r: 0.13, off: [0, -0.1, 0.5] }];
-    const ids = CHAPTERS.map((c, i) => [i, c.name]).filter(([i]) => i <= open); if (ids.length > 1) ids.forEach(([i, n], k) => { const a = (k - (ids.length - 1) / 2) * 0.3; sp.push({ id: 'ch' + i, label: n, color: [0xdfe3ea, 0x7fbf80, 0xe0b94e, 0x7f9fc8, 0xc9a35a, 0xb99acb, 0xc8dcf4][i], rings: [this.store.mark?.[i]?.brush, this.store.mark?.[i]?.bare], off: [Math.sin(a) * 0.5, this.mode === 'xr' ? -0.57 : -0.86, Math.cos(a) * 0.5 - 0.02] }); });
+    const ids = CHAPTERS.map((c, i) => [i, c.name]).filter(([i]) => i <= open); if (ids.length > 1) ids.forEach(([i, n], k) => { const a = (k - (ids.length - 1) / 2) * 0.3; sp.push({ id: 'ch' + i, label: n, color: [0xdfe3ea, 0x7fbf80, 0xe0b94e, 0x7f9fc8, 0xc9a35a, 0xb99acb, 0xc8dcf4][i], rings: [this.store.mark?.[i]?.brush, this.store.mark?.[i]?.bare], off: [Math.sin(a) * 0.5, this.mode === 'xr' ? -0.53 : -0.86, Math.cos(a) * 0.5 + (this.mode === 'xr' ? 0.02 : -0.02)] }); });
     if (this.store.done || open >= 3) sp.push({ id: 'endless', label: `無尽${this.store.endless ? ' ' + this.store.endless : ''}`, color: COLORS.ai, off: [0.3, -0.24, 0.36] });
     this.offer(sp); this.words(this.mode === 'pc' ? '見て、クリック' : '触れて、砕く', ''); this.emblem.show(this.orbs.list[0].m.position, 0.38, this.head.pos, 0);
   }
@@ -110,7 +110,7 @@ class Game {
     if (id === 'go') this.play(Math.min(this.store.at || 0, LIST.length - 1)); else if (id.startsWith('ch')) this.play(LIST.findIndex((s) => s.chapter === +id.slice(2)));
     else if (id === 'endless') this.play(-1); else if (id === 'next') this.play(this.no + 1); else if (id === 'again') this.play(this.endless ? -1 : LIST.findIndex((s) => s.chapter === this.def.chapter)); else if (id === 'hub') this.hub(); else if (id === 'resume') this.resume();
   }
-  words(text, tip) { this.say.set(text); this.tip.set(tip || ''); this.sayT = 0; const f = V().set(0, 0, -1), h = this.head.pos; this.say.at(h.clone().addScaledVector(f, 2.1).add(new THREE.Vector3(0, 0.5, 0)), h); this.tip.at(h.clone().addScaledVector(f, 1.5).add(new THREE.Vector3(0, -0.52, 0)), h); this.say.opacity = 1; this.tip.opacity = tip ? 1 : 0; }
+  words(text, tip) { this.say.set(text); this.tip.set(tip || ''); this.sayT = 0; const f = V().set(0, 0, -1), h = this.head.pos; this.say.at(h.clone().addScaledVector(f, 2.1).add(new THREE.Vector3(0, 0.5, 0)), h); const over = ['show', 'end'].includes(this.state), n = String(tip || '').split('\n').length; /* once it is over there are things to touch down there: what it came to is written right under the title */ this.tip.at(h.clone().addScaledVector(f, over ? 2.1 : 1.5).add(new THREE.Vector3(0, over ? 0.36 - 0.044 * n : -0.52, 0)), h); this.say.opacity = 1; this.tip.opacity = tip ? 1 : 0; }
 
   // ---------- scenes ----------
   // on: the next scene follows in the same place, so what is falling goes on falling, and what you held comes apart in your hand

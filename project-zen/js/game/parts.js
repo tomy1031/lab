@@ -82,7 +82,7 @@ export class Orbs {
       m.position.copy(head).add(new THREE.Vector3(s.off[0], s.off[1], -s.off[2]).applyQuaternion(q)); m.visible = !s.ghost; this.scene.add(m);
       // one stroke of the brush around it, not quite closed, facing you; a second, lying, for empty hands
       (s.rings || []).forEach((on, k) => { if (!on) return; const g = new THREE.Mesh(new THREE.TorusGeometry(r * (k ? 1.36 : 1.6), 0.0022, 5, 44, k ? 6.2832 : 5.7), new THREE.MeshBasicMaterial({ color: COLORS.ai, fog: false })); g.rotation.order = 'YXZ'; g.face = Math.atan2(head.x - m.position.x, head.z - m.position.z); g.rotation.set(k ? Math.PI / 2 - 0.35 : 0, g.face, k ? 0 : 1.9); m.add(g); });
-      const w = new Word(this.scene, s.big ? 0.042 : 0.026).set(s.label); w.at(m.position.clone().add(new THREE.Vector3(0, s.ghost ? -(s.label.includes('\n') ? 0.27 : 0.235) : (s.rings?.[0] ? r * 1.6 : r) + (s.big ? 0.04 : 0.028), 0)), head);
+      const w = new Word(this.scene, s.big ? 0.042 : 0.026).set(s.label); w.at(m.position.clone().add(new THREE.Vector3(0, s.ghost ? -(s.label.includes('\n') ? 0.27 : 0.235) : (s.rings?.[0] ? r * 1.6 : r) + (s.big ? 0.042 : 0.026) * s.label.split('\n').length / 2 + 0.016, 0)), head);
       this.list.push({ ...s, r, m, w, armed: false, glow: 0 });
     }
   }

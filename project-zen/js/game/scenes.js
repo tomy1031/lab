@@ -54,15 +54,24 @@ export const LIST = CHAPTERS.flatMap((c, ci) => c.scenes.map((s, si) => ({ ...s,
 
 // 無尽: endless waves; what comes, how it moves and what you are given all widen with the count
 const KINDS = ['walk', 'throw', 'gun', 'dash', 'star', 'blade', 'guard', 'smg', 'leap', 'shotgun', 'fan'], GIFTS = ['pebble', 'pistol', 'bokken', 'star', 'katana', 'fan', 'shotgun', 'bow', 'bomb', 'smg', 'hush', 'watch'];
+// … and from the fourth wave on they often come as a body of men with one idea. together: how many more of them than usual stand there at once
+const FORMS = [
+  { name: '群', kinds: ['walk', 'dash', 'blade', 'walk', 'leap'], together: 2 },
+  { name: '射', kinds: ['gun', 'star', 'smg', 'gun', 'fan', 'shotgun'], from: 6 },
+  { name: '降', kinds: ['blade', 'gun', 'leap', 'star', 'shotgun'], enter: 'drop', together: -1, apart: 0.7 },
+  { name: '盾', kinds: ['guard', 'gun', 'guard', 'smg', 'guard', 'star'], pairs: true },   // someone with a pane, and who shoots stands right behind him
+];
 export function endlessWave(n, rng) {
-  const count = Math.min(8, 2 + Math.floor(n * 0.6)), foes = [], spread = Math.min(70, 26 + n * 5);
+  const form = n > 3 && n % 5 && rng() < 0.65 ? rng.pick(FORMS.filter((o) => n >= (o.from || 0))) : null, count = Math.min(10, 2 + Math.floor(n * 0.55)), foes = [], spread = Math.min(70, 26 + n * 5);
+  // at once: 2, then 3 from the 4th, 4 from the 9th, 5 from the 15th wave on. Who comes later does not stand about before he acts
+  const once = (n < 4 ? 2 : n < 9 ? 3 : n < 15 ? 4 : 5) + (form?.together || 0), cap = n < 3 ? 1 : n < 9 ? 2 : n < 18 ? 3 : 4;
   for (let i = 0; i < count; i++) {
-    const a = (i - (count - 1) / 2) / Math.max(1, count - 1) * 2 * spread + rng.range(-6, 6), k = KINDS[Math.floor(rng() * Math.min(KINDS.length, 3 + n))], near = ['walk', 'blade', 'guard'].includes(k);
-    const e = rng(); foes.push(f(k, a, near ? rng.range(3, 4) : k === 'dash' || k === 'leap' ? 5 : rng.range(5, 6.8), { first: 0.8 + i * 0.5, enter: k === 'dash' ? 'run' : n > 2 && e < 0.3 ? 'drop' : 'grow', ...(i > 1 ? { after: i - 1 } : {}) }));
+    const row = form?.pairs ? Math.floor(i / 2) : i, rows = form?.pairs ? Math.ceil(count / 2) : count, side = row % 2 ? 1 : -1, slot = Math.ceil(row / 2) * side / Math.max(1, Math.ceil((rows - 1) / 2)), a = slot * spread + rng.range(-6, 6) * (form?.pairs && i % 2 ? 0.3 : 1), k = form ? form.kinds[i % form.kinds.length] : KINDS[Math.floor(rng() * Math.min(KINDS.length, 3 + n))], near = ['walk', 'blade', 'guard'].includes(k);
+    const e = rng(); foes.push(f(k, a, near ? rng.range(3, 4) : k === 'dash' || k === 'leap' ? 5 : rng.range(5.4, 6.8), { first: i < once ? (n < 4 ? 1.3 : Math.max(0.6, 1 - n * 0.025)) + i * (n < 9 ? 0.5 : 0.35) : Math.max(0.4, 1.1 - n * 0.03) + rng.range(0, 0.5), enter: form?.enter || (k === 'dash' ? 'run' : n > 2 && e < 0.3 ? 'drop' : 'grow'), ...(i >= once ? { after: i - once + 1 } : form?.apart ? { at: i * form.apart } : {}) }));
   }
   // every fifth wave someone comes who has your palm
-  if (n % 5 === 0) foes.splice(0, 1, f('master', 0, 4.8, { hp: 1, first: 1 }));
+  if (n % 5 === 0) foes.splice(0, 1, f('master', 0, 4.8, { hp: 1, first: 1 })); if (n % 5 === 0 && n > 14) foes.splice(once, 1, f('master', 34, 5.2, { hp: 1, first: 0.8, after: 1 }));   // later on, two of them
   // three things hang before you: take one
   const pool = GIFTS.slice(Math.max(0, Math.min(3, n - 5)), 3 + n), pick = () => pool.splice(Math.floor(rng() * pool.length), 1)[0], items = [[pick(), -0.27, -0.34, -0.42], [pick(), 0, -0.3, -0.5], [pick(), 0.27, -0.34, -0.42]];
-  return { say: `${n} の波`, tip: n < 3 ? 'choose' : null, foes, items, choice: true, endless: n };
+  return { say: `${n} の波${form ? '　' + form.name : ''}`, tip: n < 3 ? 'choose' : null, foes, items, choice: true, endless: n, cap, form: form?.name || null };
 }
