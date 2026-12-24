@@ -80,11 +80,13 @@ export class Orbs {
     for (const s of specs) {
       const r = s.r || (s.big ? 0.075 : 0.042), m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), new THREE.MeshStandardMaterial({ color: s.color ?? COLORS.glass, roughness: 0.12, flatShading: true, transparent: true, opacity: 0.86, envMapIntensity: 1.2, fog: false }));
       m.position.copy(head).add(new THREE.Vector3(s.off[0], s.off[1], -s.off[2]).applyQuaternion(q)); m.visible = !s.ghost; this.scene.add(m);
-      const w = new Word(this.scene, s.big ? 0.042 : 0.026).set(s.label); w.at(m.position.clone().add(new THREE.Vector3(0, s.ghost ? -(s.label.includes('\n') ? 0.27 : 0.235) : r + (s.big ? 0.04 : 0.028), 0)), head);
+      // one stroke of the brush around it, not quite closed, facing you; a second, lying, for empty hands
+      (s.rings || []).forEach((on, k) => { if (!on) return; const g = new THREE.Mesh(new THREE.TorusGeometry(r * (k ? 1.36 : 1.6), 0.0022, 5, 44, k ? 6.2832 : 5.7), new THREE.MeshBasicMaterial({ color: COLORS.ai, fog: false })); g.rotation.order = 'YXZ'; g.face = Math.atan2(head.x - m.position.x, head.z - m.position.z); g.rotation.set(k ? Math.PI / 2 - 0.35 : 0, g.face, k ? 0 : 1.9); m.add(g); });
+      const w = new Word(this.scene, s.big ? 0.042 : 0.026).set(s.label); w.at(m.position.clone().add(new THREE.Vector3(0, s.ghost ? -(s.label.includes('\n') ? 0.27 : 0.235) : (s.rings?.[0] ? r * 1.6 : r) + (s.big ? 0.04 : 0.028), 0)), head);
       this.list.push({ ...s, r, m, w, armed: false, glow: 0 });
     }
   }
-  clear() { for (const o of this.list) { this.scene.remove(o.m, o.w.mesh); o.m.geometry.dispose(); o.m.material.dispose(); o.w.tex.dispose(); } this.list = []; }
+  clear() { for (const o of this.list) { this.scene.remove(o.m, o.w.mesh); for (const g of o.m.children) { g.geometry.dispose(); g.material.dispose(); } o.m.geometry.dispose(); o.m.material.dispose(); o.w.tex.dispose(); } this.list = []; }
   update(dt, hands) {
     this.age += dt; let hit = null;
     for (const o of this.list) {
@@ -92,7 +94,7 @@ export class Orbs {
       if (d > o.r + 0.09 || this.age > 1.2) o.armed = true;                 // a hand already there does not choose by accident
       if (this.age > 0.35 && o.armed && d < o.r + 0.05) hit ||= o;
       const near = Math.max(o.look ? 1 : 0, 1 - Math.max(0, d - o.r - 0.05) / 0.2); o.glow += (Math.max(0, near) - o.glow) * Math.min(1, dt * 14);
-      o.m.scale.setScalar(Math.min(1, this.age * 4) * (1 + 0.22 * o.glow)); o.m.rotation.y += dt * 0.5; o.m.material.emissive.set(o.m.material.color).multiplyScalar(0.5 * o.glow);
+      o.m.scale.setScalar(Math.min(1, this.age * 4) * (1 + 0.22 * o.glow)); o.m.rotation.y += dt * 0.5; for (const g of o.m.children) g.rotation.y = g.face - o.m.rotation.y; o.m.material.emissive.set(o.m.material.color).multiplyScalar(0.5 * o.glow);
     }
     return hit;
   }

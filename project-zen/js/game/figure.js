@@ -198,7 +198,7 @@ export class Figure {
           if (this.goal) { const h = V().subVectors(this.goal, this.pos).setY(0), l = h.length(); if (l < 0.12) this.goal = null; else vel.copy(h).multiplyScalar(Math.min(FOE.walk * 1.15, l * 3) / l); }
           else vel.copy(side).multiplyScalar(this.pace(this.pos.y > 0.1 ? 0.45 : 0.95));
           if (this.wait <= 0 && ctx.mayAttack(this)) { this.state = this.isGun ? 'shoulder' : 'aim'; this.t = 0; this.arm = 'R'; this.aim.copy(head); ctx.event('aim', this); }
-          else if (this.isGun && !this.flip && this.wait > 0.6) { const n = ctx.dodge(this); if (n && !this.rolls) { this.rolls = 1; this.state = 'roll'; this.t = 0; this.rollDir = n; this.goal = null; } }
+          else if (this.isGun && !this.flip && this.wait > 0.6) { const n = ctx.dodge(this); if (n && !this.rolls && !this.spec.steady) { this.rolls = 1; this.state = 'roll'; this.t = 0; this.rollDir = n; this.goal = null; } }
         }
         // the master raises a palm at what you send back
         if (this.kind === 'master' && this.palmCool <= 0 && this.power > 0.3 && ctx.incoming(this, 1.5).length) { this.state = 'stop'; this.t = 0; this.still = 0; }

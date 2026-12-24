@@ -100,7 +100,7 @@ class Game {
   hub(frozen = false) {
     this.state = 'hub'; this.clearScene(); this.rec.hide(); this.koan.opacity = 0; this.music.set('blank'); if (!frozen) { this.bell.hide(); this.world.set(LIST[Math.min(this.store.at || 0, LIST.length - 1)].world); if (this.mode === 'xr') this.recentreNow(); }
     const at = Math.min(this.store.at || 0, LIST.length - 1), open = Math.max(this.store.open || 0, LIST[at].chapter), sp = [{ id: 'go', label: at ? `つづき\n${CHAPTERS[LIST[at].chapter].name}` : 'はじめる', big: true, ghost: true, r: 0.13, off: [0, -0.1, 0.5] }];
-    const ids = CHAPTERS.map((c, i) => [i, c.name]).filter(([i]) => i <= open); if (ids.length > 1) ids.forEach(([i, n], k) => { const a = (k - (ids.length - 1) / 2) * 0.3; sp.push({ id: 'ch' + i, label: n, color: [0xdfe3ea, 0x7fbf80, 0xe0b94e, 0x7f9fc8, 0xc9a35a, 0xb99acb, 0xc8dcf4][i], off: [Math.sin(a) * 0.5, -0.47, Math.cos(a) * 0.5 - 0.02] }); });
+    const ids = CHAPTERS.map((c, i) => [i, c.name]).filter(([i]) => i <= open); if (ids.length > 1) ids.forEach(([i, n], k) => { const a = (k - (ids.length - 1) / 2) * 0.3; sp.push({ id: 'ch' + i, label: n, color: [0xdfe3ea, 0x7fbf80, 0xe0b94e, 0x7f9fc8, 0xc9a35a, 0xb99acb, 0xc8dcf4][i], rings: [this.store.mark?.[i]?.brush, this.store.mark?.[i]?.bare], off: [Math.sin(a) * 0.5, -0.47, Math.cos(a) * 0.5 - 0.02] }); });
     if (this.store.done || open >= 3) sp.push({ id: 'endless', label: `無尽${this.store.endless ? ' ' + this.store.endless : ''}`, color: COLORS.ai, off: [0.3, -0.24, 0.36] });
     this.offer(sp); this.words(this.mode === 'pc' ? '見て、クリック' : '触れて、砕く', ''); this.emblem.show(this.orbs.list[0].m.position, 0.38, this.head.pos, 0);
   }
@@ -118,7 +118,7 @@ class Game {
   play(no, keep = false) {
     this.endless = no < 0; this.no = no; if (this.endless && !keep) { this.wave = 1; this.store.endlessWas = this.store.endless || 0; }
     const def = this.def = this.endless ? { ...endlessWave(this.wave, this.rng), world: Object.keys(WORLDS)[(this.wave * 3) % 7], chapter: 6, index: 0 } : LIST[no]; if (this.endless && def.world === 'snow' && this.wave > 8) def.foes = def.foes.map((q, i) => i % 2 && q.k !== 'master' ? { ...q, veil: true } : q); if (this.endless && def.world === 'upside') { def.tower = 4; def.foes = def.foes.map((q, i) => i % 2 && ['throw', 'gun', 'smg', 'star', 'fan'].includes(q.k) ? { ...q, a: q.a * 0.35, d: 7.2, enter: 'grow', ceil: true } : q); }
-    if (!keep) { this.rec.clear(); this.lived = 0; this.whole = !this.endless && def.index === 0; } this.begin(def, keep);
+    if (!keep) { this.rec.clear(); this.lived = 0; this.whole = !this.endless && def.index === 0; this.run = { hits: 0, held: 0 }; this.sat = false; } this.begin(def, keep);
   }
   begin(def, on = false) {
     this.clearScene(on && def.world === this.world.name); this.orbs.clear(); this.state = 'play'; this.sceneT = 0; this.shattered = 0; this.world.set(def.world); this.world.clear(false); this.music.set(def.world);
@@ -138,7 +138,7 @@ class Game {
   spawn() { const rl = this.world.rail; for (const q of this.queue.slice()) if (this.sceneT >= q.at && this.shattered >= q.after) { const a = (q.a || 0) * Math.PI / 180, d = q.d || 4; if (rl && rl.band(-Math.cos(a) * d, 0.3) && rl.over(Math.sin(a) * d, 2.5)) continue; this.queue.splice(this.queue.indexOf(q), 1); this.foes.push(new Figure(this.scene, q, this.rng)); this.sfx.kintsugi(this.foes.at(-1).pos.clone().setY(1), 0); } }
 
   hit(at, why) {
-    if (this.state !== 'play' || this.god) return; this.state = 'dead'; this.deadT = 0; this.deaths = (this.deaths || 0) + 1; this.lost = this.lostAt === this.def ? this.lost + 1 : 1; this.lostAt = this.def; this.note('hit', { why });
+    if (this.state !== 'play' || this.god) return; this.state = 'dead'; this.deadT = 0; this.deaths = (this.deaths || 0) + 1; this.lost = this.lostAt === this.def ? this.lost + 1 : 1; this.lostAt = this.def; if (this.run) this.run.hits++; this.note('hit', { why });
     this.hurtPulse = 1; this.haptics.play('both', 'hurt'); this.sfx.hurt(at); this.sparks.burst(at.clone().addScaledVector(this.head.fwd, 0.6), 60, 1.6, new THREE.Color(COLORS.shu), null, 1, 0.014); this.orbs.clear(); this.enso.set(0); this.words('念', '');
   }
   afterHit(dt) {
@@ -160,13 +160,19 @@ class Game {
     if (!this.def.last) { this.play(this.no + 1, true); return; }
     // the end of a world: your bout, in miniature, at its true speed
     this.clearScene(); this.state = 'show'; const end = this.no === LIST.length - 1; if (end) { this.store.done = true; this.store.at = 0; } else if (this.no >= 0) this.store.at = this.no + 1; this.store.open = Math.max(this.store.open || 0, Math.min(6, this.def.chapter + 1)); save(this.store);
-    if (end) return this.ending();
+    const deed = this.marks(); if (end) return this.ending(deed);
     const c = this.def.chapter, sec = +this.rec.seconds.toFixed(1), was = (this.store.fast ||= {})[c], better = this.whole && was && sec < was; if (this.whole && !(was <= sec)) { this.store.fast[c] = sec; save(this.store); } const best = this.store.fast[c];
-    this.rec.startDiorama(this.head.pos.clone().add(new THREE.Vector3(0, -0.36, -0.66))); this.words(this.howLong(), `${better ? 'いちばん短い　' : ''}「${CHAPTERS[c].koan.join(' ')}」 ${CHAPTERS[c].src}`);
+    this.rec.startDiorama(this.head.pos.clone().add(new THREE.Vector3(0, -0.36, -0.66))); this.words(this.howLong(), `${deed ? deed + '\n' : better ? 'いちばん短い　' : ''}「${CHAPTERS[c].koan.join(' ')}」 ${CHAPTERS[c].src}`);
     this.offer([end ? { id: 'endless', label: '無尽', big: true, color: 0xff5a3c, off: [0.27, -0.34, 0.36] } : { id: 'next', label: `次へ\n${CHAPTERS[this.def.chapter + 1].name}`, big: true, color: 0xff5a3c, off: [0.27, -0.34, 0.36] }, { id: 'again', label: best ? `もう一度\n最短 ${best} 秒` : 'もう一度', off: [-0.27, -0.34, 0.36] }, { id: 'hub', label: 'もどる', off: [-0.36, -0.2, 0.32] }]);
   }
+  // a whole world lived through in one stroke (never broken), or with nothing in your hands: a ring stays around its orb. Says what is new, or what is near
+  marks() {
+    if (!this.whole || this.sat) return ''; const c = this.def.chapter, m = (this.store.mark ||= {})[c] ||= {}, { hits, held } = this.run, now = [!hits && !m.brush && '一筆　一度も砕けずに', !held && !m.bare && '素手　何も持たずに'].filter(Boolean);
+    if (!hits) m.brush = 1; if (!held) m.bare = 1; save(this.store); this.note('marks', { c, brush: !hits, bare: !held }); if (now.length) { this.sfx.kintsugi(this.head.pos, 0.3); return now.join('\n'); }
+    return !m.brush && hits < 3 ? `砕けたのは ${hits} 度。なければ、一筆` : m.brush && !m.bare ? '次は、何も持たずに' : '';
+  }
   // the bell is struck once more; the city and the rain go on as before. All of it took one breath.
-  ending() { this.state = 'end'; this.endT = 0; this.world.set('roof'); this.world.clear(true); this.music.set('blank'); const h = this.head.pos; this.bell.show(h.clone().add(new THREE.Vector3(0, -0.1, -0.7)), 0.03); this.sfx.bell(this.bell.pos, 0.9, 6, 392); this.haptics.play('both', 'stop'); this.words(this.sat ? '坐して、終わる' : 'ひと息の、あいだのこと', ''); this.inscribe(['日日是好日']); this.note('end', { sat: !!this.sat }); }
+  ending(deed = '') { this.state = 'end'; this.endT = 0; this.world.set('roof'); this.world.clear(true); this.music.set('blank'); const h = this.head.pos; this.bell.show(h.clone().add(new THREE.Vector3(0, -0.1, -0.7)), 0.03); this.sfx.bell(this.bell.pos, 0.9, 6, 392); this.haptics.play('both', 'stop'); this.words(this.sat ? '坐して、終わる' : 'ひと息の、あいだのこと', deed); this.inscribe(['日日是好日']); this.note('end', { sat: !!this.sat }); }
   afterEnd(dt) { const a = this.endT; this.endT += dt; if (a < 5 && this.endT >= 5) this.offer([{ id: 'endless', label: '無尽', big: true, color: 0xff5a3c, off: [0.27, -0.34, 0.36] }, { id: 'hub', label: 'もどる', off: [-0.27, -0.32, 0.36] }]); }
   // sit down and keep still, and a circle closes around you. Nothing that comes at you was ever anyone else.
   sitting(dt) {
@@ -247,7 +253,7 @@ class Game {
     if (w) return this.release(h, f.clone().multiplyScalar(9).add(new THREE.Vector3(0, 0.3, 0)));
     if (near) return this.desktop.punch(near.c);
     let best = null; for (const it of this.items) if (it.alive && it.state !== 'held' && it.state !== 'flying') { const to = V().subVectors(it.pos, hp), d = to.length(), a = to.normalize().angleTo(f); if (d < 2.6 && a < 0.42 && (!best || a < best.a)) best = { it, a }; }
-    if (best) { best.it.grab(h, this.clock); this.sfx.grab(h.pos); this.note('grab', { item: best.it.type }); return; }
+    if (best) { best.it.grab(h, this.clock); this.sfx.grab(h.pos); if (this.run) this.run.held++; this.note('grab', { item: best.it.type }); return; }
     this.desktop.punch(null);
   }
 
@@ -448,7 +454,7 @@ class Game {
 
   // ---------- things ----------
   grab(h) { const o = this.hands[1 - h.idx], bow = o.holding; if (bow?.spec.bow && bow.ammo > 0 && !h.holding && h.pos.distanceTo(bow.pos) < 0.42) { h.nock = bow; this.sfx.grab(h.pos); this.haptics.play(h.idx, 'grab'); return; }
-    let b = null; for (const it of this.items) if (it.alive && it.state !== 'held') for (const g of it.gripPoints()) { const d = g.distanceTo(h.pos); if (d < (it.state === 'come' ? 0.3 : ITEMS.grabDist) && (!b || d < b.d)) b = { it, d }; } if (!b) return; b.it.grab(h, this.clock); this.haptics.play(h.idx, 'grab'); this.sfx.grab(h.pos); this.haptics.holding[h.idx] = true; this.note('grab', { item: b.it.type }); }
+    let b = null; for (const it of this.items) if (it.alive && it.state !== 'held') for (const g of it.gripPoints()) { const d = g.distanceTo(h.pos); if (d < (it.state === 'come' ? 0.3 : ITEMS.grabDist) && (!b || d < b.d)) b = { it, d }; } if (!b) return; b.it.grab(h, this.clock); this.haptics.play(h.idx, 'grab'); this.sfx.grab(h.pos); this.haptics.holding[h.idx] = true; if (this.run) this.run.held++; this.note('grab', { item: b.it.type }); }
   release(h, v = null) {
     const it = h.holding; if (!it) return; this.haptics.holding[h.idx] = false; if (!it.release(h)) return; v ||= h.throwVelocity(this.clock).multiplyScalar(HIT.throwBoost); const sp = v.length();
     if (sp > 1.6) { const f = this.target(it.pos, v.clone().normalize(), ITEMS.aimAssist), bell = this.toBell(it.pos, v, ITEMS.aimAssist, f); if (bell) { const fl = Math.max(sp, it.spec.min || 0, 8), t = bell.length() / fl; bell.y += 0.5 * (it.spec.g ?? ITEMS.gravity) * t * t; v.copy(bell.normalize().multiplyScalar(fl)); this.sfx.whoosh(it.pos, 3); } else if (f) { const fl = Math.max(sp, it.spec.min || 6), to = V().subVectors(this.lead(f, it.pos, fl), it.pos), t = to.length() / fl; to.y += 0.5 * (it.spec.g ?? ITEMS.gravity) * t * t; v.copy(to.normalize().multiplyScalar(Math.max(sp, it.spec.min || 6))); } else if (it.spec.min && sp < it.spec.min) v.setLength(it.spec.min); this.sfx.whoosh(it.pos, 3); }
