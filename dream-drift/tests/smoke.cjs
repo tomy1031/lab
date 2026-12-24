@@ -62,7 +62,7 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
       return { on, running: p.running, shown: p.cur && p.cur.root.name, w: p.canvas.width };
     });
     check(pick.on && pick.on !== pick0 && pick.shown === 'kart-' + pick.on && pick.running && pick.w > 0, `→ on the roster picks the next racer and the turntable shows it (${pick0} → ${JSON.stringify(pick)})`);
-    await page.click('[data-char="momo"]');
+    await page.click('.ch[data-char]:not(.on) >> nth=2'); // anybody else (the test does not depend on who races)
     await page.click('[data-act="char-ok"]');
     await waitScreen(page, 'race');
     check(true, 'Grand Prix race 1 started');

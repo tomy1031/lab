@@ -1,4 +1,5 @@
 // race/characters.js — the eight original drivers and their karts.
+// (Until a racer's own model exists they borrow one of the first bodies below.)
 //
 // A driver is a body (vertex-coloured parts merged into one mesh) and a head that turns on its own. The face is
 // painted, not modelled: a canvas atlas of eight expressions per character (normal, blink, happy, hurt, focus,
@@ -638,7 +639,7 @@ export function buildKart(c, { noWheel = false } = {}) {
   visual.add(car.group);
 
   // driver
-  const B = (SPECIES[c.id] || SPECIES.luna)(c);
+  const B = (SPECIES[c.id] || SPECIES[{ chili: 'momo', dara: 'penta', bopha: 'kero', popo: 'piyo', goro: 'kuma' }[c.id]] || SPECIES.luna)(c);
   const F = B.face;
   const driver = new THREE.Group();
   const body = new THREE.Mesh(merge(B.body), charMaterial({ roughness: 0.55 }));

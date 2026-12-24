@@ -31,20 +31,24 @@ Text on screen is Japanese for learners: short, words separated by spaces, kanji
 
 ## 2. Racers
 
-Eight original racers, each with a kart of its own (`race/characters.js` has names, colours and stats). Style: high-end vinyl
-toy with cloth and fur accents; head : body about 1 : 1.3; visible arms and gloves on the wheel, legs on the pedals; big expressive eyes with
-iris, catch-lights and eyelids; brows; a mouth that opens; clothes with thickness, seams, zips and an emblem.
+Eight original racers with **strong personalities**, not eight recoloured bodies (owner, 2026-12-24: "they need not be the original
+animals", "I want characters full of individuality"). Names, texts, colours, stats and quotes are in `race/racers/roster.js`.
 
-| id | who | kart (unique silhouette) |
-| --- | --- | --- |
-| luna | white rabbit girl of the stars; one ear flops; aviator jacket in pink and cream, star buckle, star-shaped hair clip | "Moonhopper": rounded roadster in raspberry pink and pearl white, crescent-moon tail fin, star hubcaps, twin tail pipes like comets |
-| bolt | robot boy; face is a glass screen with lit eyes; blue enamel, orange joints, antenna with a lamp | "Zero-One": long low streamliner in cobalt and silver, exposed turbine at the back, fins, cyan light lines |
-| momo | orange tabby cat; hoodie with ear holes, bell collar, long striped tail that balances in corners | "Paw Racer": pocket hot-rod in tangerine and lemon, wide rear tyres, paw-shaped grille, side pipes, big rear wing |
-| garu | small green dragon boy with little wings, one snaggle tooth, yellow belly plates, studded vest | "Dino Truck": chunky off-roader in green and gold, big knobbly tyres, horned bumper, roll bar, exhaust like nostrils |
-| penta | penguin in a red knitted hat with goggles, striped scarf that flies behind | "Snow Sled": violet and ice-blue sled-kart, curved runners as front fenders, ski-tip nose, frosted glass screen |
-| kero | bright green frog with lotus-leaf cap, raincoat in teal, long feet | "Pond Buggy": teal beach buggy with lily-pad fenders, lotus-bud exhausts, bamboo roll cage, rain umbrella folded behind |
-| piyo | tiny yellow chick with eggshell helmet, sky-blue scarf | "Egg Bubble": rounded egg-shell bubble car in white, yellow and sky blue, cracked-shell edge, wind-up key at the back |
-| kuma | big brown bear with sticking plaster on the cheek, red dungarees, gold bell buckle | "Honey Loader": heavy vintage loader in red and brass, round radiator, honey-barrel tank, smoke stack |
+Rules for the cast: each one is recognisable as a black cut-out from behind and from the front; body plan, size, main shape, material and way of
+moving differ from everybody else's; the personality shows without words in the resting face, the way of sitting, holding the wheel, drifting,
+being hit, winning and sulking. Style: high-end vinyl figure with real cloth, enamel, stone, fluff; expressive eyes; arms and hands on
+the wheel, legs or whatever they have on the pedals. None may resemble a character of an existing game, film or brand.
+
+| id | who, and what everybody remembers | shape, size, material | how they move | kart |
+| --- | --- | --- | --- | --- |
+| luna | moon pilot girl who ran away from home; fearless, reckless, gap-toothed grin | medium; huge lavender-silver hair swept back into a crescent-moon shape; aviator goggles on the forehead; bomber jacket (raspberry, cream fleece collar) too big for her, star buckle, chunky boots | leans far out of the kart in corners, punches the air, hair whips | "Moonhopper": rounded raspberry-pink and pearl roadster, crescent-moon tail fin, star hubcaps, twin comet tail pipes |
+| bolt | battered robot whose head is an old TV set; boasts about calculations that are always wrong | square; cream-enamel cathode TV head with two bent aerials, one cracked corner taped; face = lit pixels/shapes on the screen (error patterns when hit); blue enamel chest with dials; left arm original, right arm a mismatched orange find | stiff, exact, then a spring pops; screen shows arrows in corners, confetti when winning | "Zero-One": low long cobalt streamliner with an exposed turbine, fins, cyan light lines |
+| chili | 78-year-old racing legend; knits, cooks hot food, terrifying in corners | tiny and bent, head barely above the wheel; enormous chilli-red hair bun with knitting needles; thick round glasses that magnify her eyes; red leather jacket with old race patches, yellow silk scarf, driving gloves | minimal, supremely relaxed movements; one hand on the wheel; shakes her fist when hit; cackles | "Hot Chili": tangerine and lemon hot-rod, exposed V8 with intake trumpets, fat rear tyres, side pipes, chilli-pepper gear knob, quilt on the seat |
+| garu | shaggy forest monster with a terrifying look and the softest heart; grows flowers, cries, apologises | very big and pear-shaped; mossy green shaggy coat in layered tufts, fringe over the eyes, underbite with two blunt tusks, one long and one broken horn with a pink flower tied to it, big paws | hunched to fit the kart, winces before a hit, wipes tears, wheel looks tiny in the paws | "Horn Truck": chunky green and gold off-roader, knobbly tyres, horned bumper, flower box on the load bed, roll bar |
+| dara | Cambodian boy, mechanic genius and chatterbox who can haggle over anything | slim, wiry, warm brown skin, tousled black hair with a red-and-white krama (checked scarf) tied round the head, open teal work shirt over a white tee, tool belt, rolled-up trousers, sandals, a plaster on the knee | bounces, waves, rings his bell, talks with his hands, stands up to look ahead | "Remork One": a racing tuk-tuk: real remork shapes (canopy with scalloped trim, chrome rails, painted panels, tassels, mud flaps) on a fast blue and gold frame |
+| bopha | Cambodian dancer, calm, polite and quietly merciless | tall, upright, long neck, warm brown skin, black hair in a high knot with a lotus bud and gold pins; magenta silk wrap trousers with a gold border, fitted blouse with a sash, gold bangles; a modern stage look inspired by classical dance, respectful, not a sacred costume | flowing, precise, never hurried; the hand gestures of the dance in her tricks and victory pose; a tiny smile when she overtakes | "Lotus Buggy": teal beach buggy with lily-pad fenders, lotus-bud exhausts, bamboo cage, petal-pink seat |
+| popo | dandelion-fluff sprite; says only "po"; always sleepy | tiny pale body the size of the others' heads under a gigantic round head of translucent seed fluff with a green leaf collar, half-closed eyes, stubby arms | nods off and jerks awake; the fluff flattens in the wind, blows off when hit and grows back | "Acorn": hollowed wind-up acorn with a cap as spoiler, leaf wings, turning key, wooden wheels |
+| goro | stone guardian who slept a thousand years in the forest and has fallen in love with speed | the biggest and widest; carved mossy blocks with round edges, glowing jade eyes and seams, ferns on one shoulder, a small bird living in a nest on his head | slow, heavy, deadpan; the bird does all the panicking; lifts the kart when he cheers | "Rock Roller": heavy red and brass steam loader, front roller-shaped fender, round boiler, smoke stack |
 
 ### Rig (what the race code relies on)
 `buildKart(c, { noWheel }) → rig`: `root` (follows the road) › `visual` (drift yaw, roll, squash) › chassis, `driver` (hidden in 1st-person VR), wheels.
@@ -52,7 +56,7 @@ iris, catch-lights and eyelids; brows; a mouth that opens; clothes with thicknes
 - `rig.wheelR[4]` tyre radii; `rig.rearWheels[2]`, `rig.frontWheels[2]` contact points, `rig.exhausts[]` pipe mouths (root space, resting).
 - `rig.itemBack` where a held item hangs behind the kart, `rig.top` a point just above the head (stars, bubbles).
 - `rig.setExpr(e)` with `EXPR`; `holdExpression(rig, e, secs)`; `animateDriver(rig, k, dt)` animates everything alive: hands on the wheel, head and
-  body, ears, tail, scarf, face, reactions (see k's state below: hit, trick, boost, using an item, place at the finish).
+  body, hair, scarf, fluff, bird … , face, reactions (see k's state below: hit, trick, boost, using an item, place at the finish).
 - `rig.look({ rainbow, ghost, flash })` 0…1 each: star-power colours, see-through, white flash (after a respawn).
 - `rig.setLod(level)` 0 near, 1 far (cheaper mesh for CPU karts more than ~35 m from the camera).
 - `rig.blob` contact shadow. Collision shape is the same for all: 1.9 m between centres; all karts fit in about 2.0 m wide × 2.9 m long.
