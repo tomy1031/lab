@@ -10,11 +10,12 @@ export class Sfx {
     return ++this.n <= 6;
   }
 
-  out(pos, gainV) {
-    const e = this.e, ctx = e.ctx;
+  // clear: past the filter that muffles the world when it stands still (a warning must stay readable)
+  out(pos, gainV, clear = false) {
+    const e = this.e, ctx = e.ctx, to = clear ? e.dry : e.master;
     const g = ctx.createGain(); g.gain.value = gainV;
-    if (pos) { const p = e.panner(); e.place(p, pos); g.connect(p).connect(e.master); }
-    else g.connect(e.master);
+    if (pos) { const p = e.panner(); e.place(p, pos); g.connect(p).connect(to); }
+    else g.connect(to);
     return g;
   }
   tone(dest, type, f0, f1, t0, dur, vol, detune = true) {
@@ -145,6 +146,23 @@ export class Sfx {
   topple(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.9); this.e.openUp(0.15); this.tone(o, 'triangle', 190, 70, t, 0.16, 0.9); this.tone(o, 'sine', 90, 40, t, 0.25, 0.8); this.noise(o, t, 0.3, 0.35, 2600, 0.7); }
   slice(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.9); this.e.openUp(0.12); this.noise(o, t, 0.05, 0.7, 5200, 1.2); this.tone(o, 'triangle', 980, 620, t + 0.01, 0.12, 0.7); this.tone(o, 'triangle', 1460, 900, t + 0.01, 0.08, 0.35); }
   drip(pos, rain) { if (!this.ok) return; const t = this.e.now(); if (t - (this.dripT || 0) < 0.03) return; this.dripT = t; const o = this.out(pos, rain ? 0.22 : 0.09), f = (rain ? 1500 : 2300) * (0.8 + Math.random() * 0.6); this.tone(o, 'sine', f, f * 0.55, t, 0.05, 0.7); }
+  // someone is about to strike: who, and from where. Every way of attacking has its own sound, so you can turn (or not) before you have
+  // seen it. The direction is true; the distance is drawn in, or whoever stands far off would not be heard. seen: is he in front of you?
+  ready(kind, pos, head, seen = true) {
+    if (!this.ok) return; const t = this.e.now(), v = pos.clone().sub(head), d = v.length() || 1, o = this.out(head.clone().addScaledVector(v, (1.6 + 0.22 * d) / d), seen ? 1.5 : 3, true);
+    const n = (at, dur, vol, f, q, to = f) => { const b = this.noise(o, t + at, dur, vol, f, q); if (to !== f) b.frequency.exponentialRampToValueAtTime(to, t + at + dur); }, s = (type, f0, f1, at, dur, vol) => this.tone(o, type, f0, f1, t + at, dur, vol);
+    switch (kind) {
+      case 'blade': n(0, 0.34, 1, 2300, 2.2, 6400); s('triangle', 1900, 2900, 0.04, 0.3, 0.26); break;                                 // steel leaves the sheath
+      case 'gun': n(0, 0.03, 1.5, 2600, 1.8); s('square', 1250, 800, 0, 0.03, 0.26); n(0.1, 0.035, 1.5, 1700, 1.8); s('square', 820, 520, 0.1, 0.05, 0.34); break;   // the hammer: two clicks
+      case 'smg': for (let i = 0; i < 6; i++) { n(i * 0.036, 0.016, 1.9, 4600, 2); s('square', 2300, 1800, i * 0.036, 0.013, 0.26); } break;                        // a ratchet
+      case 'shotgun': n(0, 0.1, 1, 520, 0.9); s('triangle', 170, 100, 0, 0.12, 0.6); n(0.2, 0.09, 1, 950, 0.9); s('triangle', 260, 130, 0.2, 0.12, 0.6); n(0.2, 0.02, 0.6, 3600, 1); break;   // the pump: back, and forth
+      case 'star': for (const [f, at] of [[3100, 0], [4150, 0.07]]) s('sine', f, f * 0.995, at, 0.2, 0.5); break;                       // two thin rings of steel
+      case 'fan': for (let i = 0; i < 4; i++) n(i * 0.07, 0.07, 1.7, 480 * 1.5 ** i, 1.1); break;                                       // the ribs open one after another
+      case 'master': for (const [f, k] of [[196, 0.36], [294, 0.22], [523, 0.16]]) s('sine', f, f * 0.998, 0, 0.7, k); n(0, 0.02, 0.5, 3000, 1); break;   // a bowl, struck once
+      case 'throw': s('triangle', 720, 500, 0, 0.08, 0.7); n(0, 0.03, 0.9, 2600, 0.9); break;                                           // a knock of wood
+      default: s('sine', 150, 74, 0, 0.16, 0.75); n(0, 0.1, 0.5, 420, 0.7); s('sine', 120, 62, 0.13, 0.16, 0.6); n(0.13, 0.025, 0.5, 2200, 0.8); break;   // a foot planted: a fist is coming
+    }
+  }
   shot(pos, big = 0) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.75 + big * 0.2); this.e.openUp(0.12); this.tone(o, 'sine', 210 - big * 60, 42, t, 0.16 + big * 0.1, 1); this.noise(o, t, 0.07 + big * 0.06, 0.9, 1700 - big * 500, 0.7); this.noise(o, t + 0.02, 0.2 + big * 0.12, 0.25, 500, 0.5, 'lowpass'); }
   // a foot in the snow
   snow(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.5); this.noise(o, t, 0.09, 0.5, 900, 0.8); this.noise(o, t + 0.05, 0.12, 0.34, 2100, 0.9); }

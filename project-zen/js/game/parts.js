@@ -56,7 +56,6 @@ export class Word {
     if (text === this.text) return this; this.text = text; const g = this.c.getContext('2d'), px = 96, lines = String(text).split('\n'); g.font = `${weight} ${px}px ${FONT}`;
     const w = Math.ceil(Math.max(...lines.map((l) => g.measureText(l).width))) + 60, H = Math.round(px * 1.4 * lines.length) + 20; this.c.width = w; this.c.height = H; g.font = `${weight} ${px}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.shadowColor = 'rgba(255,255,255,0.95)'; g.shadowBlur = 16;
     g.strokeStyle = 'rgba(255,255,255,0.92)'; g.lineWidth = 20; g.lineJoin = 'round'; lines.forEach((l, i) => g.strokeText(l, w / 2, px * 0.75 + 10 + i * px * 1.4)); g.shadowBlur = 0; lines.forEach((l, i) => g.fillText(l, w / 2, px * 0.75 + 10 + i * px * 1.4));   // a pale rim: it must read before a dark bell as well as before snow
-    
     this.tex.dispose(); this.tex.needsUpdate = true; this.mesh.scale.set(this.h * lines.length * w / H, this.h * lines.length, 1); return this;
   }
   at(p, face) { this.mesh.position.copy(p); this.mesh.lookAt(face); this.mesh.visible = !!this.text; return this; }

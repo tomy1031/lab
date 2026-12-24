@@ -13,14 +13,14 @@ export const CHAPTERS = [
     { say: '撃たれる前に', tip: 'gun', foes: [f('gun', -10, 5, { first: 1.6 }), f('walk', 16, 3.4), f('gun', 28, 5.4, { after: 1, first: 0.8 })], items: [R('pistol')] },
   ] },
   { world: 'bamboo', koan: ['一撃に', '所知を忘ず'], src: '香厳撃竹', name: '竹', scenes: [
-    { say: '掌をかざすと、止まる', tip: 'palm', foes: [f('throw', 0, 5, { first: 0.8 }), f('gun', 20, 5.6, { after: 1, first: 0.6, steady: true })] },   // steady: does not roll away; what you push back here hits
+    { say: '掌をかざすと、止まる', tip: 'palm', foes: [f('throw', 0, 5, { first: 1.2, rest: [1.4, 2] }), f('gun', 20, 5.6, { after: 1, first: 1, rest: [1.4, 2], steady: true })] },   // steady: does not roll away; what you push back here hits
     { say: '手裏剣', tip: 'star', foes: [f('star', -20, 5.4, { first: 1.4 }), f('walk', 10, 3.6), f('star', 26, 5.8, { after: 1 }), f('dash', -4, 6, { after: 2, ...run })], items: stars(4) },
     { say: '竹のあいだから', tip: 'bamboo', foes: [f('blade', 0, 3.6), f('dash', -40, 5, { at: 1.5, ...run }), f('star', 18, 6, { first: 1, strafe: 0.7 }), f('dash', 42, 5, { after: 2, ...run })], items: [R('katana')] },
     { say: '上', foes: [f('walk', 0, 3.4), f('blade', -22, 2.8, { at: 1.2, ...drop }), f('leap', 24, 4.6, { after: 1 }), f('star', 0, 6.4, { after: 2, ...drop })], items: [L('katana'), ...stars(2)] },
   ] },
   { world: 'station', koan: ['前後', '際断せり'], src: '正法眼蔵 現成公案', name: '駅', scenes: [
     // train: when the first one passes you (s; −: it is passing already). d 6–7 straight ahead is ON the track, 10–11 the far platform
-    { say: '列車が過ぎるまで', tip: 'train', train: -3.2, foes: [f('walk', 12, 3, { first: 0.8 }), f('gun', -26, 11, { first: 1.6 }), f('gun', 22, 11, { first: 2.4 }), f('dash', -4, 4, { after: 1, ...run }), f('gun', -16, 6.9, { after: 2, first: 1 }), f('gun', 18, 6.9, { after: 2, first: 1.8 })], items: [R('pistol'), L('pebble')] },
+    { say: '列車が過ぎるまで', tip: 'train', train: -3.2, foes: [f('walk', 12, 3, { first: 0.8 }), f('gun', -26, 11, { first: 1.6 }), f('gun', 22, 11, { first: 2.4 }), f('dash', -4, 4, { after: 1, ...run }), f('gun', -16, 6.9, { after: 2, first: 1 }), f('gun', 18, 6.9, { after: 2, first: 1.8 })], items: [R('pistol'), L('pebble'), L('teacup', 1), R('pebble', 1)] },
     { say: '硝子の盾', tip: 'guard', train: 6, foes: [f('guard', 0, 3), f('gun', -24, 7.2, { first: 1.2 }), f('guard', 22, 4.2, { after: 1 }), f('shotgun', -8, 10.2, { after: 2 })], items: [R('shotgun')] },
     { say: '戻ってくる刃', tip: 'fan', train: 9, foes: [f('walk', -24, 3.8), f('gun', 0, 6.7, { first: 1.2 }), f('walk', 24, 3.8), f('smg', 24, 10.8, { after: 2 }), f('smg', -30, 7.6, { after: 3 })], items: [R('fan')] },
   ] },
