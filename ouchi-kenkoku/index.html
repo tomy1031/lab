@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>むくもの おうち建国記</title>
+<meta name="description" content="散らかった 部屋が、ふわふわの 国に なる。Meta Quest 3 / 3S の MR と、PC・スマホの 画面で あそべる 箱庭の 物語。">
+<meta name="theme-color" content="#fbeee0">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/icon-192.png"><link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js"}}</script>
+<style>
+@font-face{font-family:"Kenkoku Maru";src:url(img/maru.woff2) format("woff2");font-weight:500 900;font-display:swap}
+:root{--ink:#4a3540;--sub:#7d625f;--cream:#fffaf3;--peach:#ffcfb8;--peach2:#fdeadb;--line:#f7c9b4;--mint:#a9ddcb;--mintink:#2f5347}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#fbeee0;color:var(--ink);font:700 16px/1.65 "Kenkoku Maru","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}[hidden]{display:none!important}
+button{font:inherit;color:var(--ink);background:var(--peach2);border:0;border-radius:18px;padding:12px 20px;cursor:pointer;transition:background .15s,transform .15s}button:hover:not(:disabled){background:#ffc3a8}button:active:not(:disabled){transform:scale(.97)}button:disabled{color:#a3928d;cursor:default}button.main{background:var(--peach)}:focus-visible{outline:3px solid #d0705f;outline-offset:2px}small{display:block;font-size:13px;font-weight:600;color:var(--sub)}
+#title{position:fixed;inset:0;display:none;align-items:center;padding:clamp(16px,5vw,72px);pointer-events:none;background:linear-gradient(90deg,rgba(251,238,224,.94),rgba(251,238,224,.7) 38%,rgba(251,238,224,0) 62%)}
+.title #title{display:flex}#title>div{pointer-events:auto;width:min(420px,100%)}h1{margin:0;font-size:clamp(34px,5vw,54px);line-height:1.2;font-weight:800;text-wrap:balance}h1 span{display:block;font-size:.5em;color:#c8695a}#title p{margin:12px 0 20px;max-width:26em}
+#title .go{display:grid;gap:10px}#title .go button{text-align:left;font-size:19px;font-weight:800;padding:14px 22px}.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1;font-size:16px!important;text-align:center!important}#cont{min-height:1.6em;color:#b05a4c;margin:0 0 8px!important}#off{font-size:13px;color:var(--sub);margin:14px 0 0!important;min-height:1.6em}
+#load{height:10px;border-radius:9px;background:#f3d9c9;overflow:hidden;margin:0 0 14px}#bar{height:100%;width:4%;background:#e98f7d;transition:width .2s}
+#hud{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:none;gap:8px;align-items:center}.play #hud{display:flex}#hud button{padding:9px 15px;background:var(--cream);box-shadow:0 2px 0 var(--line)}#chip{margin-right:auto;background:var(--mint);color:var(--mintink);border-radius:18px;padding:7px 16px;white-space:nowrap}
+#talk{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(720px,calc(100% - 24px));background:var(--cream);border:3px solid var(--line);border-radius:28px;padding:26px 28px 20px;cursor:pointer}#talk p{margin:0;font-size:20px;white-space:pre-wrap;min-height:1.65em}#talk .who{position:absolute;top:-17px;left:26px;background:var(--mint);color:var(--mintink);border-radius:17px;padding:2px 18px;font-weight:800}#talk .nx{position:absolute;right:24px;bottom:10px;font-style:normal;color:#e98f7d;opacity:0}#talk.full .nx{opacity:1}#talk.opts{cursor:default}#talk img{display:block;max-height:30vh;max-width:100%;border-radius:16px;margin:0 auto 12px}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}.btns.many{grid-template-columns:repeat(3,1fr)}.btns button{padding:10px 12px;font-weight:800}
+#toast{position:fixed;top:74px;left:50%;transform:translate(-50%,-14px);background:var(--ink);color:#fff;border-radius:18px;padding:9px 20px;opacity:0;pointer-events:none;transition:.25s;max-width:calc(100% - 24px)}#toast.on{opacity:1;transform:translate(-50%,0)}
+dialog{border:3px solid var(--line);border-radius:26px;background:var(--cream);color:var(--ink);padding:24px 26px;width:min(600px,calc(100% - 24px));max-height:calc(100% - 32px);overflow:auto}dialog::backdrop{background:rgba(74,53,64,.4)}dialog h2{margin:0 0 10px;font-size:24px;line-height:1.35}dialog h3{margin:20px 0 4px;font-size:18px}dialog p,dialog li{margin:4px 0;font-weight:600}dialog ul,dialog ol{padding-left:1.4em;margin:8px 0}.end{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+input[type=password]{font:600 16px/1.4 monospace;width:100%;padding:11px 14px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}label.ck{display:flex;gap:10px;align-items:flex-start;font-weight:600}label.ck input{width:22px;height:22px;flex:none;accent-color:#d0705f}.ok{color:#2f6b57}.ng{color:#a93b32}#camV{width:100%;border-radius:16px;margin-top:8px;background:#000}a{color:#a84d3f}
+@media(max-width:640px){#title{align-items:flex-end;background:linear-gradient(0deg,rgba(251,238,224,.97),rgba(251,238,224,.86) 52%,rgba(251,238,224,0) 78%)}#title p{margin:6px 0 12px;font-size:15px}#hud{flex-wrap:wrap;gap:6px}#hud button{padding:8px 13px;font-size:14px;white-space:nowrap}#chip{font-size:13px;flex:1 0 100%;margin:0;background:none;padding:0 6px}#title .row button{padding:12px 8px;font-size:15px!important;white-space:nowrap}#talk{padding:22px 16px 14px}#talk p{font-size:17px}.btns.many{grid-template-columns:repeat(2,1fr)}.btns{grid-template-columns:repeat(2,1fr);gap:8px}.btns button{padding:8px;font-size:15px}.btns small{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="title">
+<canvas id="view" aria-label="ふわふわの 国の 3D の 画面"></canvas>
+<main id="title"><div>
+<h1><span>むくもの</span>おうち建国記</h1>
+<p>くもから 落ちてきた むくもには、散らかった 部屋が「ゆたかな 地形」に 見えるみたい。1か所ずつ、ちょっとだけ。町が 生まれて、国が そだちます。</p>
+<div id="load"><div id="bar"></div></div><p id="cont"></p>
+<div class="go"><button id="bMR" disabled>MRで はじめる<small>しらべて います…</small></button><button id="bRoom" disabled>画面で あそぶ<small>PC・スマホ：ものがたりの 部屋で</small></button><div class="row"><button id="bHow">あそびかた</button><button id="bSet">せってい・カメラ</button></div></div>
+<p id="off" role="status"></p>
+</div></main>
+<div id="hud"><span id="chip"></span><button id="hMenu">むくもを よぶ</button><button id="hLog">きろく</button><button id="hSnd" aria-label="音">♪ オン</button><button id="hEnd">おわる</button></div>
+<div id="talk" hidden></div><div id="toast" role="status"></div>
+
+<dialog id="safe" aria-labelledby="sT"><h2 id="sT">はじめる まえに、1分だけ</h2><ol><li>立つ 場所と、そこまでの <b>通り道の 床</b>を あけてください。</li><li>あそぶ あいだは、すわるか、その場に 立ったまま。<b>うしろ歩き・走る・家具に のる</b>は なしです。</li><li>片づける ときは <b>ゴーグルを はずして</b>ください。もどると つづきから 始まります。</li><li>われもの・はもの・重い もの・階段の そばは、国に しません。</li></ol><p>速く 動くと、足もとが 見えるように 国が 消えます。止まると もどります。</p><p id="mrErr" class="ng" role="alert"></p><div class="end"><button data-close>もどる</button><button id="goMR" class="main">だいじょうぶ、はじめる</button></div></dialog>
+
+<dialog id="how" aria-labelledby="hT"><h2 id="hT">あそびかた</h2><ul><li><b>むくもを つつく</b>と、できることが 出ます。Quest の コントローラーは A / X でも 出ます。</li><li><b>なでる</b>：Quest は 手を 頭に あてて 動かす。画面は むくもの 上で ドラッグ。</li><li><b>開拓</b>：散らかった 所を 1か所 えらび、1〜3こだけ もどすと、町が 生まれます。</li><li><b>片づけない 日</b>も、なでる・おやつ・かくれんぼで 国は 少しずつ そだちます。へることは ありません。</li></ul><h3>Quest の 操作</h3><p>手は、ひとさし指と 親指を つまむ。コントローラーは トリガー。ことばの 札は、指で 直接 押しても 使えます。</p><h3>画面の 操作</h3><p>ドラッグで 見まわす、ホイールか 2本指で 近づく。スペースで つぎへ、数字キーで えらぶ、M で むくもを よぶ。</p><div class="end"><button data-close class="main">わかった</button></div></dialog>
+
+<dialog id="set" aria-labelledby="tT"><h2 id="tT">せってい・カメラ</h2><p>写真の 判定は、なくても さいごまで あそべます。使う ときは、下の 2つを 用意します。</p><h3>1. Gemini の API キー</h3><p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> で つくれます。この ブラウザの 中だけに 保存し、Google の Gemini API 以外には 送りません。</p><input id="key" type="password" autocomplete="off" spellcheck="false" aria-label="Gemini の API キー" placeholder="API キー"><div class="end"><button id="useK" hidden>ことばタウンの キーを つかう</button><button id="saveK" class="main">ほぞんして ためす</button></div><p id="keyMsg" role="status"></p>
+<div id="camBox" hidden><h3>2. ヘッドセットの カメラ</h3><p>MR を はじめる <b>まえに</b> つないで ください。写真は、押した ときに 1枚だけ。送る まえに かならず 見せて たずねます。端末には 保存しません。</p><div class="end"><button id="camT" hidden>1枚 おくって ためす</button><button id="camB" class="main">カメラを つなぐ</button></div><p id="camMsg" role="status"></p><video id="camV" hidden muted playsinline></video></div>
+<h3>見え方</h3><label class="ck"><input id="occ" type="checkbox" checked><span>本物の 家具や 物の うしろに かくれる<small>ふちが ちらつく ときは はずして ください</small></span></label><h3>はじめから</h3><button id="wipe">国の 記録を 消す</button><div class="end"><button data-close>とじる</button></div></dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

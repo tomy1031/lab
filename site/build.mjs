@@ -26,6 +26,7 @@
 //   PROJECTZEN_REF Project ZEN (project-zen/)                   default: HEAD if it has project-zen/, else origin/claude/super-hot-vr-immersion-f5b98c-mplqvh
 //   WAVEFORGE_REF  WAVEFORGE (waveforge/)  default: HEAD if it has waveforge/, else origin/claude/intelligent-maxwell-lwvwnn
 //   TENOHIRA_REF   てのひら王国 (tenohira-kingdom/)  default: HEAD
+//   OUCHI_REF      むくもの おうち建国記 (ouchi-kenkoku/)  default: HEAD
 // The site pages themselves (site/*.html, site/img) are taken from the working tree.
 // SKIP_AIC=1 skips the AI COMPANY build (it needs `npm ci`), leaving a page that links to GitHub.
 import { execSync } from 'node:child_process';
@@ -64,6 +65,7 @@ const refs = {
   waveforge: process.env.WAVEFORGE_REF || 'HEAD',
   mofumofucraft: process.env.MOFUMOFU_REF || 'HEAD',
   tenohira: process.env.TENOHIRA_REF || 'HEAD',
+  ouchi: process.env.OUCHI_REF || 'HEAD',
 };
 // once the reel's branch is merged and deleted, take it from the films branch it was merged into
 const hasRef = (ref) => { try { sh(`git -C "${root}" rev-parse --verify --quiet "${ref}^{commit}"`); return true; } catch { return false; } };
@@ -690,6 +692,34 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
+// ── むくもの おうち建国記 (ouchi-kenkoku/) ──
+{
+  const dest = path.join(out, 'ouchi-kenkoku');
+  try {
+    const src = exportDir(refs.ouchi, 'ouchi-kenkoku');
+    fs.mkdirSync(dest, { recursive: true });
+    for (const f of ['index.html', 'js']) copy(path.join(src, f), path.join(dest, f));
+    const offlineKit = ['sw.js', 'manifest.webmanifest', 'img'];
+    const absent = offlineKit.filter((f) => !fs.existsSync(path.join(src, f)));
+    for (const f of offlineKit) if (!absent.includes(f)) copy(path.join(src, f), path.join(dest, f));
+    if (absent.length) console.warn(`ouchi-kenkoku: ${absent.join(', ')} not found; the game is published without (complete) offline support`);
+    const preview = path.join(src, 'docs', 'preview.jpg');
+    if (fs.existsSync(preview)) copy(preview, path.join(out, 'img', 'ouchi-kenkoku.jpg'));
+    else console.warn('ouchi-kenkoku: docs/preview.jpg not found; the lab page card has no picture');
+    const build = sh(`git -C "${root}" rev-parse "${refs.ouchi}:ouchi-kenkoku"`).slice(0, 12);
+    const count = (d) => fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0);
+    const files = count(dest);
+    console.log(`ouchi-kenkoku build ${build}: ${files} files`);
+  } catch (e) {
+    console.warn(`ouchi-kenkoku not found at ${refs.ouchi}; publishing a link page instead:`, e.message);
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'index.html'),
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>むくもの おうち建国記</title>' +
+      '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>');
+  }
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 const size = sh(`du -sh "${out}" | cut -f1`, { shell: '/bin/bash' });
-console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} kotei=${refs.kotei} selfintro=${refs.selfintro} khmergt=${refs.khmergt} matrixcosmos=${refs.matrixcosmos} spintable=${refs.spintable} starwanderer=${refs.starwanderer} projectzen=${refs.projectzen} waveforge=${refs.waveforge} mofumofucraft=${refs.mofumofucraft} tenohira=${refs.tenohira}`);
+console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} kotei=${refs.kotei} selfintro=${refs.selfintro} khmergt=${refs.khmergt} matrixcosmos=${refs.matrixcosmos} spintable=${refs.spintable} starwanderer=${refs.starwanderer} projectzen=${refs.projectzen} waveforge=${refs.waveforge} mofumofucraft=${refs.mofumofucraft} tenohira=${refs.tenohira} ouchi=${refs.ouchi}`);
