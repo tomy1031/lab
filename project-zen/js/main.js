@@ -99,8 +99,8 @@ class Game {
   yawOfHead() { return Math.atan2(-this.head.fwd.x, -this.head.fwd.z); }
   hub(frozen = false) {
     this.state = 'hub'; this.clearScene(); this.rec.hide(); this.koan.opacity = 0; this.music.set('blank'); if (!frozen) { this.bell.hide(); this.world.set(LIST[Math.min(this.store.at || 0, LIST.length - 1)].world); if (this.mode === 'xr') this.recentreNow(); }
-    const at = Math.min(this.store.at || 0, LIST.length - 1), open = Math.max(this.store.open || 0, LIST[at].chapter), sp = [{ id: 'go', label: at ? `つづき\n${CHAPTERS[LIST[at].chapter].name}` : 'はじめる', big: true, ghost: true, r: 0.13, off: [0, -0.1, 0.5] }];
-    const ids = CHAPTERS.map((c, i) => [i, c.name]).filter(([i]) => i <= open); if (ids.length > 1) ids.forEach(([i, n], k) => { const a = (k - (ids.length - 1) / 2) * 0.3; sp.push({ id: 'ch' + i, label: n, color: [0xdfe3ea, 0x7fbf80, 0xe0b94e, 0x7f9fc8, 0xc9a35a, 0xb99acb, 0xc8dcf4][i], rings: [this.store.mark?.[i]?.brush, this.store.mark?.[i]?.bare], off: [Math.sin(a) * 0.5, -0.47, Math.cos(a) * 0.5 - 0.02] }); });
+    const at = Math.min(this.store.at || 0, LIST.length - 1), open = Math.max(this.store.open || 0, LIST[at].chapter), sp = [{ id: 'go', label: at ? `つづき　${CHAPTERS[LIST[at].chapter].name}` : 'はじめる', big: true, ghost: true, r: 0.13, off: [0, -0.1, 0.5] }];
+    const ids = CHAPTERS.map((c, i) => [i, c.name]).filter(([i]) => i <= open); if (ids.length > 1) ids.forEach(([i, n], k) => { const a = (k - (ids.length - 1) / 2) * 0.3; sp.push({ id: 'ch' + i, label: n, color: [0xdfe3ea, 0x7fbf80, 0xe0b94e, 0x7f9fc8, 0xc9a35a, 0xb99acb, 0xc8dcf4][i], rings: [this.store.mark?.[i]?.brush, this.store.mark?.[i]?.bare], off: [Math.sin(a) * 0.5, this.mode === 'xr' ? -0.57 : -0.86, Math.cos(a) * 0.5 - 0.02] }); });
     if (this.store.done || open >= 3) sp.push({ id: 'endless', label: `無尽${this.store.endless ? ' ' + this.store.endless : ''}`, color: COLORS.ai, off: [0.3, -0.24, 0.36] });
     this.offer(sp); this.words(this.mode === 'pc' ? '見て、クリック' : '触れて、砕く', ''); this.emblem.show(this.orbs.list[0].m.position, 0.38, this.head.pos, 0);
   }
