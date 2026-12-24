@@ -36,7 +36,8 @@ export const CHARACTERS = [
 ];
 
 // the files (under assets/) one racer needs before buildKart(c) can be called
-export const racerAssets = (c) => [];
+const KARTS = ['luna', 'bolt', 'chili', 'garu'];
+export const racerAssets = (c) => (KARTS.includes(c.id) ? [`racers/karts/${c.id}.glb`] : []);
 
 export const charById = (id) => CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
 

@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><title>racer viewer</title>
+<style>html,body{margin:0;background:#8fa3b8;overflow:hidden}canvas{display:block}</style>
+<!-- a bare studio for one or more racers, driven by shot.cjs (see README.md). Same materials and animation as in the game. -->
+<script type="importmap">{"imports":{"three":"../../../js/vendor/three/build/three.module.js","three/addons/":"../../../js/vendor/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import * as CH from '../../../js/race/characters.js';
+import { preload } from '../../../js/engine/assets.js';
+import { animate, play, hold } from '../../../js/race/racers/anim.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(r.domElement);
+r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), L = CH.studioLights(scene, 0.9); scene.environment = CH.studioEnv(r); scene.environmentIntensity = 0.6;
+L.key.castShadow = true; L.key.shadow.mapSize.set(2048, 2048); L.key.shadow.bias = -0.0006; L.key.shadow.normalBias = 0.02;
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8d9bab', roughness: 0.9 })); floor.receiveShadow = true; scene.add(floor);
+const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 100), rigs = [];
+const V = {
+  THREE, CH, r, scene, cam, rigs, L, floor, EXPR: CH.EXPR,
+  /** put racers side by side; gap metres between them */
+  async cast(ids, { gap = 2.6, bg = '#8fa3b8', fog = false } = {}) {
+    for (const g of rigs.splice(0)) { scene.remove(g.root); g.dispose(); }
+    scene.background = new THREE.Color(bg); floor.material.color.set(bg);
+    await preload(ids.flatMap((id) => CH.racerAssets(CH.charById(id))));
+    ids.forEach((id, i) => { const g = CH.buildKart(CH.charById(id)); g.root.position.x = -(i - (ids.length - 1) / 2) * gap; g.home = g.root.position.clone(); scene.add(g.root); rigs.push(g); g.root.traverse((o) => { if (o.isMesh && !o.material.transparent) o.receiveShadow = true; }); });
+    const w = Math.max(3, ids.length * gap / 2 + 2); Object.assign(L.key.shadow.camera, { left: -w, right: w, top: w, bottom: -w }); L.key.shadow.camera.updateProjectionMatrix(); return ids.length;
+  },
+  /** a pose: k = kart state (speed, steer, drift …), secs of animation; event: a clip to start; expr: a mood */
+  pose(k = {}, { secs = 0.8, event = null, dir = 1, expr = null, i = null, step = 1 / 60, reset = true } = {}) {
+    for (const g of i === null ? rigs : [rigs[i]]) {
+      if (reset) animate(g.D, {}, 0, true); if (expr !== null) hold(g.D, typeof expr === 'string' ? CH.EXPR[expr] : expr, 99); if (event) play(g.D, event, { force: true, dir });
+      for (let t = 0; t < secs; t += step) { CH.animateDriver(g, { speed: 0, steer: 0, ...k }, step); }
+    }
+  },
+  look(pos, at, fov = 30) { cam.fov = fov; cam.aspect = innerWidth / innerHeight; cam.position.set(...pos); cam.lookAt(...at); cam.updateProjectionMatrix(); },
+  render() { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); r.render(scene, cam); return r.info.render; },
+  /** every mood of a racer */
+  async moods(id, names = ['normal', 'blink', 'happy', 'hurt', 'focus', 'surprised', 'sad', 'wink', 'laugh', 'grin', 'dizzy', 'angry', 'sleepy', 'smug'], { cols = 5, w = 380, h = 320, dist = 2.7, fov = 20, yaw = 0.25 } = {}) {
+    await V.cast([id]); const at = rigs[0].D.bones.head.getWorldPosition(new THREE.Vector3()); at.y += rigs[0].D.data.portrait?.y ?? 0.24;
+    return V.sheet(names.map((n) => ({ label: n, pose: [{}, { expr: n, secs: 0.5 }], look: [[at.x + Math.sin(yaw) * dist, at.y + 0.05, at.z + Math.cos(yaw) * dist], [at.x, at.y, at.z], fov] })), cols, w, h);
+  },
+  /** what a racer does: every row an event, every column a moment */
+  async moves(id, rows = null, { w = 300, h = 250, cols = 6, cam: C = [[2.2, 2.3, 4.6], [0, 1.35, 0], 26] } = {}) {
+    await V.cast([id]); const G = rigs[0], cells = [], cor = (steer, active) => ({ speed: 20, steer, drift: { active, dir: Math.sign(steer) } });
+    rows = rows || [['corner', cor(1, false)], ['drift', cor(1, true)], ['boost', { speed: 28, boost: 1 }], ['trick 1', { speed: 22, air: true, trick: 1, trickDir: 1 }], ['trick 2', { speed: 22, air: true, trick: 2, trickDir: 1 }], ['trick 3', { speed: 22, air: true, trick: 3, trickDir: 1 }],
+      ['hit spin', { speed: 4, spin: 1, hitKind: 'spin' }], ['hit tumble', { speed: 4, spin: 1, hitKind: 'tumble' }], ['hit launch', { speed: 4, spin: 1, hitKind: 'launch' }], ['hit squash', { speed: 4, spin: 1, hitKind: 'squash' }], ['throw', { speed: 20 }, 'throwF'], ['throw back', { speed: 20 }, 'throwB'], ['pass', { speed: 20 }, 'pass'], ['win', { speed: 5, finished: true, place: 1 }], ['lose', { speed: 5, finished: true, place: 8 }], ['idle', {}, 'idle']];
+    for (const [n, k, ev] of rows) for (let i = 0; i < cols; i++) cells.push({ label: i ? '' : n, look: C, fn: () => { if (!i) { V.pose({ speed: k.speed || 0 }, { secs: 0.6 }); if (ev) play(G.D, ev, { force: true }); } for (let t = 0; t < 1.2 / cols; t += 1 / 60) CH.animateDriver(G, { steer: 0, ...k }, 1 / 60); } });
+    return V.sheet(cells, cols, w, h);
+  },
+  /** the whole cast on one sheet: from the front, from behind as in the race, and as black cut-outs */
+  async lineup(ids = CH.CHARACTERS.map((c) => c.id), { w = 1920, h1 = 330, h2 = 330, h3 = 300, k = { speed: 14, steer: -0.15 } } = {}) {
+    const n = ids.length, cw = Math.floor(w / n), cv = document.createElement('canvas'); cv.width = w; cv.height = h1 + h2 + h3 + 120; const g = cv.getContext('2d'); g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, cv.width, cv.height); r.setPixelRatio(1);
+    const black = new THREE.MeshBasicMaterial({ color: '#0b0b10' });
+    for (let i = 0; i < n; i++) {
+      await V.cast([ids[i]], { bg: '#c9d6e2' }); V.pose(k, { secs: 1.6 }); const g0 = rigs[0]; let y = 0;
+      const rows = [[h1, [1.15, 2.35, 5.2], [0, 1.52, 0], 27, false], [h2, [0, 2.95, -5.6], [0, 1.52, 0], 27, false], [h3, [0, 2.95, -5.6], [0, 1.55, 0], 27, true]];
+      for (const [h, pos, at, fov, sil] of rows) {
+        r.setSize(cw * 2, h * 2); cam.fov = fov; cam.aspect = cw / h; cam.position.set(...pos); cam.lookAt(...at); cam.updateProjectionMatrix(); const back = scene.background, hid = [];
+        if (sil) { scene.overrideMaterial = black; scene.background = new THREE.Color('#ffffff'); floor.visible = false; g0.blob.visible = false; g0.root.traverse((o) => { if (o.isMesh && o.name === 'glass' && o.visible) { hid.push(o); } }); }
+        r.render(scene, cam); g.drawImage(r.domElement, i * cw, y, cw, h); scene.overrideMaterial = null; scene.background = back; floor.visible = true; g0.blob.visible = true; y += h;
+      }
+      const c = CH.charById(ids[i]); g.textAlign = 'center'; g.fillStyle = '#20202a'; g.font = '800 30px sans-serif'; g.fillText(c.name, i * cw + cw / 2, y + 46); g.fillStyle = '#6a6a78'; g.font = '600 17px sans-serif'; g.fillText(c.species, i * cw + cw / 2, y + 80); g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.moveTo(i * cw, 0); g.lineTo(i * cw, y); g.stroke();
+    }
+    return cv.toDataURL('image/jpeg', 0.93);
+  },
+  /** several pictures in one: cells [{ pose: […args], look: […args] , fn }] on a grid */
+  sheet(cells, cols, w, h) {
+    const cv = document.createElement('canvas'); cv.width = cols * w; cv.height = Math.ceil(cells.length / cols) * h; const g = cv.getContext('2d'); r.setPixelRatio(1); r.setSize(w, h); cam.aspect = w / h;
+    cells.forEach((c, i) => { c.fn?.(V); if (c.pose) V.pose(...c.pose); if (c.look) { cam.fov = c.look[2] || 30; cam.position.set(...c.look[0]); cam.lookAt(...c.look[1]); } cam.aspect = w / h; cam.updateProjectionMatrix(); r.render(scene, cam); g.drawImage(r.domElement, (i % cols) * w, Math.floor(i / cols) * h); if (c.label) { g.font = '600 15px sans-serif'; g.fillStyle = '#0008'; g.fillText(c.label, (i % cols) * w + 9, Math.floor(i / cols) * h + 19); g.fillStyle = '#fff'; g.fillText(c.label, (i % cols) * w + 8, Math.floor(i / cols) * h + 18); } });
+    return cv.toDataURL('image/png');
+  },
+};
+window.V = V; window.ready = true;
+</script>

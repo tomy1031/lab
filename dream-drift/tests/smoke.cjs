@@ -4,7 +4,9 @@
 //      errors); on Battambang the train crosses the road, the barriers close and the CPUs wait;
 //      on course 1 also the camera probe (nothing on the lens — see DD.debug.probe)
 //   3. results screen; smooth motion (no judder against 60 / 144 Hz displays)
-//   4. phone touch controls   5. drift (starts only with a hop, eases in, moderate curve) and kart-to-kart knocks
+//      on course 3 every item there is gets used in one race, and everybody still finishes
+//   4. phone touch controls   5. drift (starts only with a hop, eases in, moderate curve) and kart-to-kart knocks;
+//      the other moves: charged jump, slipstream, ramps and tricks, walls, the ways of being hit, item states
 //   6. the handling tuning panel (test drive, live sliders, kept, copy / paste)
 //   node tests/smoke.cjs [outDir] [--only=menus,course1,…,course8,motion,phone,drift,tuning]   (DD_ROOT: test another copy)
 //   `npm test` runs these parts side by side (tests/all.mjs)
@@ -134,11 +136,30 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
       });
       check(t.crossings === 2 && t.closed > 5 && t.waited > 2 && t.hit === 0, `course 8: the train crosses — barriers closed ${t.closed.toFixed(1)} s, karts waited ${t.waited.toFixed(1)} s, run over ${t.hit}`);
     }
+    if (c === 3) {
+      // hand out every item there is, twice: whatever they do to each other, the race goes on
+      await page.evaluate(async () => {
+        const { ITEM_IDS } = await import(new URL('js/race/items.js', location.href).href);
+        const r = window.DD.debug.race, left = [...ITEM_IDS, ...ITEM_IDS], step = r.step.bind(r);
+        window.USED = { ids: ITEM_IDS, used: {}, hits: {} };
+        r.on((t, d) => { if (t === 'use') window.USED.used[d.item] = 1; else if (t === 'kart:hit') window.USED.hits[d.kart.hitKind] = 1; });
+        r.step = (dt, ctl) => {
+          if (r.phase === 'race' && r.raceTime > 4) for (const k of r.karts) {
+            if (left.length && !k.item && !(k.roulette > 0) && !k.finished) { k.item = left.shift(); k.itemCount = /^triple/.test(k.item) ? 3 : 1; }
+          }
+          return step(dt, ctl);
+        };
+      });
+    }
     const s = await page.evaluate(() => window.DD.debug.simulate(420));
     const resp = s.karts.reduce((a, k) => a + k.respawns, 0);
     const times = s.karts.map((k) => k.time).sort((a, b) => a - b);
     check(s.phase === 'done' && s.karts.every((k) => k.finished), `course ${c}: all ${s.karts.length} karts finish (${times[0].toFixed(1)}–${times[times.length - 1].toFixed(1)} s)`);
     check(resp === 0, `course ${c}: no respawns (${resp})`);
+    if (c === 3) {
+      const u = await page.evaluate(() => window.USED), miss = u.ids.filter((id) => !u.used[id]);
+      check(!miss.length, `course 3: every item was used in this race (${u.ids.length - miss.length} of ${u.ids.length}${miss.length ? ', not ' + miss.join(' ') : ''}; hits: ${Object.keys(u.hits).join(' ')})`);
+    }
     log(`course ${c}: me ${s.me.place}位, drawCalls ${s.drawCalls}, triangles ${s.triangles}`);
     if (c === 8) {
       await page.evaluate(() => window.DD.debug.showResults());
@@ -252,8 +273,65 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
     check(r.neutralRadius > 40 && r.neutralRadius < 80, `drift: with the stick let go it keeps a moderate curve (radius ${r.neutralRadius.toFixed(0)} m)`);
     check(r.bumped && r.youLost > 1.5 && r.cpuGained > 1.5, `knock: a rear-end costs speed (you −${(r.youLost || 0).toFixed(1)} m/s, the kart ahead +${(r.cpuGained || 0).toFixed(1)} m/s)`);
     check(r.camJitter < 0.12, `knock: the camera rocks smoothly (largest frame-to-frame jolt ${r.camJitter.toFixed(3)} m)`);
+
+    // d. the other moves, on the same course with the same scripted CPU
+    const m = await page.evaluate(() => {
+      const D = window.DD.debug, race = D.race, tr = race.track, dt = 1 / 60, rc = D.raceCam, out = {};
+      const me = race.karts.find((k) => k.isHuman), cpu = race.karts.find((k) => !k.isHuman);
+      let cpuCtl = { steer: 0, throttle: 0, brake: 0, drift: false, item: false }; race.ais.get(cpu).update = () => cpuCtl;
+      const ev = []; race.on((t, d) => { if (d.kart === me && t.startsWith('kart:')) ev.push(t.slice(5)); });
+      const STATES = ['boost', 'invuln', 'shield', 'comet', 'tiny', 'giant', 'express', 'ghost', 'cream', 'slip', 'spin', 'flat'];
+      const put = (k, p, d, v) => { k.placeOnTrack(tr, p, d); k.speed = v; k.vel.set(Math.sin(k.heading) * v, 0, Math.cos(k.heading) * v); for (const s of STATES) k[s] = 0; k.item = null; k.stuckRef = k.raceDist; k.stuckT = k.stuckCount = 0; };
+      const fresh = (p, d, v) => { cpuCtl = { ...cpuCtl, throttle: 0 }; put(cpu, 300, 6, 0); put(me, p, d, v); ev.length = 0; rc.hint = -1; rc.snap(me); };
+      const go = (n, f, each) => { for (let i = 0; i < n; i++) { D.steerProbe(1, dt, () => ({ steer: 0, throttle: 1, ...(typeof f === 'function' ? f(i * dt) : f) })); if (each?.(i * dt)) break; } };
+      const high = () => me.pos.y - me.loc.y;
+      // charged jump: hold the button without steering, let go; a short press only hops
+      let h = 0, slow = 0; fresh(40, 0, 22); go(140, (t) => ({ drift: t < 0.8 }), () => { h = Math.max(h, high()); }); out.jump = { h, ev: ev.filter((e) => e === 'chargejump' || e === 'driftstart' || e === 'boost').join() };
+      fresh(40, 0, 22); go(60, (t) => ({ drift: t < 0.3 })); out.shortPress = ev.includes('chargejump');
+      // slipstream: behind a kart of the same speed
+      const tow = (gap) => { fresh(40, 0, 23); put(cpu, 40 + gap / tr.step, 0, 23); cpuCtl = { ...cpuCtl, throttle: 1 }; let at = -1; go(110, {}, (t) => { cpu.speed = me.speed; cpu.vel.copy(me.vel); if (at < 0 && ev.includes('slipboost')) at = t; }); return at; };
+      out.slip = tow(9); out.noSlip = tow(24);
+      // the ramp, with and without a trick; the camera stays smooth over it
+      const ramp = race.pads.find((p) => p.kind === 'jump');
+      for (const trick of [0, 1]) {
+        fresh(ramp.prog - 10, 0, 24); let up = 0, air = 0, kind = 0, boost = 0, after = 0; const cam = [];
+        go(150, () => ({ drift: !!trick && me.rampM > 1.5 && me.rampM < 12 }), () => { cam.push(rc.cam.position.toArray()); if (me.air && me.airKind === 'ramp') { air += dt; up = Math.max(up, high()); kind = Math.max(kind, me.trick); } else if (air) { boost = boost || me.boost; return ++after > 24; } });
+        let j = 0; for (let i = 2; i < cam.length; i++) j = Math.max(j, Math.hypot(...[0, 1, 2].map((a) => cam[i][a] - 2 * cam[i - 1][a] + cam[i - 2][a])));
+        out[trick ? 'trick' : 'ramp'] = { up, air, kind, boost, cam: j };
+      }
+      // walls: a glancing touch scrapes along, a head-on hit bounces back
+      const wall = (a) => { fresh(40, 11, 24); me.heading -= a; me.vel.set(Math.sin(me.heading) * 24, 0, Math.cos(me.heading) * 24); let v = 99; go(60, {}, () => { v = Math.min(v, me.speed); }); return { v, scrape: ev.includes('scrape'), crash: ev.includes('wall') }; };
+      out.graze = wall(0.2); out.crash = wall(1.2);
+      // every way of being hit ends, takes at most three shards, and gives 1.5 s of safety
+      out.hits = ['spin', 'tumble', 'launch', 'squash'].map((kind) => {
+        fresh(40, 0, 24); me.shards = 5; me.hit(kind); let end = 0, up = 0, safe = 0, again = null;
+        go(200, {}, (t) => { up = Math.max(up, high()); if (!me.hitKind && !me.air) { end = t; safe = me.invuln; again = me.hit('spin'); return true; } });
+        go(160, {}); return { kind, end, up, safe, again, shards: me.shards, v: me.speed, clear: me.hit('spin') };
+      });
+      // item states: how fast each is, and that it ends
+      const state = (s, secs) => { fresh(40, 0, 20); if (s) me[s] = secs; let v = 0; go(Math.round((secs + 0.2) * 60), {}, () => { v = Math.max(v, me.speed); }); return { v: v / me.maxSpeed, left: s ? me[s] : 0 }; };
+      out.states = { none: state('', 2), tiny: state('tiny', 2), giant: state('giant', 2), ghost: state('ghost', 2) };
+      // the express drives itself round bends with nobody at the wheel, and ends safely
+      fresh(90, 0, 15); me.express = 4; let off = -99, v = 0; const p0 = me.raceDist; go(238, { throttle: 0, steer: -1 }, () => { if (me.express > 0) { off = Math.max(off, Math.abs(me.loc.d) - me.loc.hw); v = Math.max(v, me.speed); } }); go(6, {});
+      out.express = { off, v: v / me.maxSpeed, m: (me.raceDist - p0) * tr.step, left: me.express, safe: me.invuln };
+      // contact: a giant flattens a tiny one, a comet sends you tumbling, a ghost drives straight through
+      const meet = (mine, its) => { fresh(40, 0, 26); put(cpu, 45, 0, 8); if (mine) me[mine] = 5; if (its) cpu[its] = 5; let k = '', near = 99; go(40, {}, () => { k = k || cpu.hitKind; near = Math.min(near, Math.hypot(me.pos.x - cpu.pos.x, me.pos.z - cpu.pos.z)); }); return { k, near }; };
+      out.giant = meet('giant', 'tiny'); out.comet = meet('comet'); out.ghost = meet('ghost');
+      return out;
+    });
+    const f = (x) => (typeof x === 'number' ? +x.toFixed(2) : x);
+    check(m.jump.h > 1.2 && /chargejump/.test(m.jump.ev) && /boost/.test(m.jump.ev) && !/driftstart/.test(m.jump.ev) && !m.shortPress, `charged jump: hold and release leaps ${f(m.jump.h)} m and lands with a boost; a short press does not`);
+    check(m.slip > 0.9 && m.slip < 1.7 && m.noSlip < 0, `slipstream: a boost after ${f(m.slip)} s close behind, none from far away`);
+    check(m.ramp.air > 0.45 && m.ramp.up > 0.8 && m.ramp.boost > 0.2 && m.ramp.boost < 0.5 && m.trick.kind >= 1 && m.trick.kind <= 3 && m.trick.boost > 0.85, `ramp: ${f(m.ramp.air)} s in the air; boost on landing ${f(m.ramp.boost)} s, with a trick (no. ${m.trick.kind}) ${f(m.trick.boost)} s`);
+    check(m.ramp.cam < 0.09 && m.trick.cam < 0.09, `ramp: the camera follows smoothly (largest jolt ${m.ramp.cam.toFixed(3)} / ${m.trick.cam.toFixed(3)} m)`);
+    check(m.graze.scrape && !m.graze.crash && m.graze.v > 11 && m.crash.crash && m.crash.v < m.graze.v * 0.6, `walls: a glancing touch scrapes along (slowest ${f(m.graze.v)} m/s), head-on bounces back (${f(m.crash.v)} m/s)`);
+    for (const x of m.hits) check(x.end > 0.9 && x.end < 2.6 && x.safe > 1.3 && x.again === false && x.shards === 2 && x.v > 12 && x.clear === true, `hit ${x.kind}: over after ${f(x.end)} s, then ${f(x.safe)} s of safety, driving again (${f(x.v)} m/s), 3 shards lost`);
+    const S = m.states;
+    check(S.tiny.v < S.none.v * 0.9 && S.giant.v > S.none.v * 1.05 && [S.tiny, S.giant, S.ghost].every((x) => x.left === 0), `item states: top speed tiny ${f(S.tiny.v)}, normal ${f(S.none.v)}, giant ${f(S.giant.v)}; all of them end`);
+    check(m.express.off < 0 && m.express.v > 1.4 && m.express.m > 90 && m.express.left === 0 && m.express.safe > 1, `express: drives itself ${f(m.express.m)} m at ${f(m.express.v)} × top speed without leaving the road, and lets you go safely`);
+    check(m.giant.k === 'squash' && m.comet.k === 'tumble' && !m.ghost.k && m.ghost.near < 1, `contact: a giant flattens a tiny kart (${m.giant.k}), a comet sends one tumbling (${m.comet.k}), a ghost goes straight through (${f(m.ghost.near)} m)`);
     const errs = [...errors, ...(await ddErrors(page))];
-    check(errs.length === 0, `drift / knocks: no errors ${errs.join(' | ')}`);
+    check(errs.length === 0, `drift / knocks / moves: no errors ${errs.join(' | ')}`);
     await page.close();
   }
 

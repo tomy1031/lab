@@ -28,7 +28,7 @@ export class Nav {
     this.focus = null;
     const remembered = root && this.memory.get(root.id);
     const list = this.items();
-    const pre = root && root.querySelector('[data-nav].on, [data-nav][data-default]');
+    const pre = root && (root.querySelector('[data-nav][data-default]') || root.querySelector('[data-nav].on'));
     this.setFocus(remembered && list.includes(remembered) ? remembered : pre || list[0] || null, false);
   }
 
@@ -40,7 +40,7 @@ export class Nav {
       el.classList.add('focus');
       el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       if (sound) this.audio.play('select');
-      if (pick) this.onFocus?.(el); // moved there with arrows / d-pad (not a pointer passing over)
+      this.onFocus?.(el, pick); // pick: moved there with arrows / d-pad (not a pointer passing over)
     }
   }
 

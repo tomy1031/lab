@@ -1,0 +1,59 @@
+<!doctype html><meta charset="utf-8"><title>kart viewer</title>
+<style>html,body{margin:0;background:#223}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/js/vendor/three/build/three.module.js","three/addons/":"/js/vendor/three/examples/jsm/"}}</script>
+<script type="module">
+// a turntable for the karts with the game's own material and loader. tools/blender/karts/sheet.cjs drives it:
+//   show(id, { far }) and shot({ az, el, dist, look: [x, y, z], fov, brake, boost, w, h, light: 'day' | 'dusk' | 'night' })
+import * as THREE from 'three';
+import { preload } from '/js/engine/assets.js';
+import { buildChassis, kartFile } from '/js/race/racers/chassis.js';
+import { CHARACTERS } from '/js/race/racers/roster.js';
+import * as paint from '/js/race/racers/paint.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setPixelRatio(1);
+document.body.append(r.domElement);
+const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200);
+const LIGHT = {
+  day: { top: '#3f8fe6', hor: '#d6ecff', gnd: '#8f8c90', sun: '#fff3d8', k: 3.0, dir: [0.5, 0.75, -0.35], hemi: 0.5, road: '#6e7078' },
+  dusk: { top: '#3a3f86', hor: '#ffb27a', gnd: '#5a4350', sun: '#ffc890', k: 2.4, dir: [-0.8, 0.35, 0.4], hemi: 0.45, road: '#5a5564' },
+  night: { top: '#0c1233', hor: '#3a4f9a', gnd: '#1a2036', sun: '#a9c6ff', k: 1.3, dir: [0.3, 0.8, 0.5], hemi: 0.5, road: '#343a4e' },
+};
+const scenes = {};
+function stage(name) {
+  if (scenes[name]) return scenes[name];
+  const L = LIGHT[name], s = new THREE.Scene(), C = (h) => new THREE.Color(h);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+    uniforms: { a: { value: C(L.top) }, b: { value: C(L.hor) }, g: { value: C(L.gnd) }, d: { value: new THREE.Vector3(...L.dir).normalize() }, c: { value: C(L.sun) } },
+    vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec3 p; uniform vec3 a,b,g,c,d; void main(){ vec3 n = normalize(p); vec3 k = mix(b, a, pow(max(n.y,0.),.55)); k = mix(g, k, smoothstep(-.03,.03,n.y));
+      float cl = smoothstep(.35,.7, sin(n.x*7.+n.z*3.)*sin(n.z*6.-n.x*2.)*.5+.5) * smoothstep(.05,.25,n.y)*smoothstep(.8,.4,n.y); k = mix(k, vec3(1.) * (b*.5+.5), cl*.6);
+      k += c * (pow(max(dot(n,d),0.), 600.)*30. + pow(max(dot(n,d),0.), 12.)*.35); gl_FragColor = vec4(k,1.); #include <colorspace_fragment>
+    }`.replace('#include', '\n#include') }));
+  s.add(sky);
+  const g = new THREE.PMREMGenerator(r); s.environment = g.fromScene(s, 0.01, 0.1, 200).texture; s.environmentIntensity = 0.7; s.background = C(L.hor).lerp(C(L.top), 0.25);
+  sky.visible = true;
+  s.add(new THREE.HemisphereLight(L.hor, L.gnd, L.hemi));
+  const sun = new THREE.DirectionalLight(L.sun, L.k); sun.position.set(...L.dir).multiplyScalar(12); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 30 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; s.add(sun);
+  const road = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: L.road, roughness: 0.9 })); road.rotation.x = -Math.PI / 2; road.receiveShadow = true; s.add(road);
+  return (scenes[name] = s);
+}
+let car = null; const cars = {};
+window.show = async (id, { far = false } = {}) => {
+  await preload([kartFile(id)]);
+  car?.group.removeFromParent();
+  car = cars[id] ||= buildChassis(CHARACTERS.find((c) => c.id === id)); car.setLod(far ? 1 : 0);
+  return car.box;
+};
+window.shot = ({ az = 215, el = 16, dist = 6.4, look = [0, 0.72, 0], fov = 30, brake = 0, boost = 0, w = 640, h = 480, light = 'day', wheel = 0, sus = null, steer = 0, look2 = null } = {}) => {
+  const s = stage(light); s.add(car.group);
+  car.setLamps(brake, boost); if (sus) car.setSuspension(sus); car.wheels.forEach((q) => { q.rotation.x = wheel; }); car.pivots.forEach((q) => { q.rotation.y = steer; }); if (car.steer) car.steer.rotation.z = steer * 2;
+  car.setLook(look2 || {});
+  r.setSize(w, h); cam.aspect = w / h; cam.fov = fov; cam.updateProjectionMatrix();
+  const a = az * Math.PI / 180, e = el * Math.PI / 180;
+  cam.position.set(look[0] + Math.sin(a) * Math.cos(e) * dist, look[1] + Math.sin(e) * dist, look[2] + Math.cos(a) * Math.cos(e) * dist); cam.lookAt(...look);
+  r.info.reset(); r.render(s, cam);
+  return { calls: r.info.render.calls, tris: r.info.render.triangles };
+};
+window.paint = paint; window.ready = true;
+</script>
