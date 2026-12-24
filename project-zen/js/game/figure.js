@@ -59,7 +59,7 @@ export class Figure {
     this.gait = rng() * 6; this.speed = 0; this.aim = V(); this.threat = null; this.palmCool = 0.2;
     this.push = V();
     this.ranged = RANGED[this.kind] || null; this.isGun = !!this.ranged?.shots; this.home = this.pos.clone(); this.goal = null;
-    const arm = this.ranged?.arm || (this.kind === 'blade' ? 'katana' : null); if (arm) { this.weapon = makeMesh(arm); scene.add(this.weapon); }
+    const arm = this.ranged?.arm || (this.kind === 'blade' ? 'katana' : null); if (arm) { this.weapon = makeMesh(arm); this.rig.carries(this.weapon, arm); scene.add(this.weapon); }
     this.flip = !!spec.ceil;   // stands on what hangs above: the wrong way up, or you are
     this.enter = spec.enter || 'grow'; this.fall = 0;
     if (this.enter === 'drop') { this.state = 'drop'; this.fall = 4.2; } else if (this.enter === 'run') { const o = this.pos.clone().setY(0).normalize().multiplyScalar(5.5); this.pos.add(o); this.state = 'runin'; }
@@ -78,7 +78,7 @@ export class Figure {
   edge() { if (this.dead || this.kind !== 'blade' || this.state !== 'cut') return null; const a = this.world('haR'); return [a, a.clone().addScaledVector(this.bladeDir, 0.78)]; }
 
   whole() { this.wreck?.remove(); this.wreck = null; this.rig.skin.visible = true; }
-  gassho() { if (this.dead) return; this.whole(); if (this.ring) this.ring.g.visible = false; this.state = 'gassho'; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.pane?.parent?.remove(this.pane); this.weapon = this.pane = null; }
+  gassho() { if (this.dead) return; this.whole(); if (this.ring) this.ring.g.visible = false; this.state = 'gassho'; this.t = 0; this.threat = null; if (this.weapon) { this.weapon.parent?.remove(this.weapon); this.weapon.scale.setScalar(1e-4); this.weapon.updateMatrixWorld(true); } this.pane?.parent?.remove(this.pane); this.weapon = this.pane = null; }
   stagger(dir, dist = 0.5) {
     if (this.dead) return;
     this.state = 'stagger'; this.t = 0; this.threat = null; this.roll = 0;
@@ -302,10 +302,10 @@ export class Figure {
     rig.handTarget.L.copy(this.hands.L.p); rig.handTarget.R.copy(this.hands.R.p);
     const ro = (this.roll || 0) * Math.PI * 2 * (this.rollDir || 1) * -1, c = 0.5; rig.body.rotation.z = ro; rig.body.position.set(-Math.sin(ro) * -c, c - Math.cos(ro) * c, 0);
     if (this.fall) { const k = Math.min(1, this.fall / 0.4); rig.foot.L.y += 0.12 * k; rig.foot.R.y += 0.05 * k; }
-    rig.group.position.copy(this.pos); rig.group.position.y += this.fall || 0; rig.shadow.position.y = 0.004 - (this.fall || 0); rig.group.rotation.set(0, this.yaw + (rig.twist || 0) * (this.flip ? -0.35 : 0.35), this.flip ? Math.PI : 0);
+    rig.group.position.copy(this.pos); rig.group.position.y += this.fall || 0; { const u = rig.shadow.material.userData.u; u.uGround.value = this.pos.y; u.uFoot.value = this.pos.y + (this.fall || 0); u.uUp.value = this.flip ? -1 : 1; } rig.group.rotation.set(0, this.yaw + (rig.twist || 0) * (this.flip ? -0.35 : 0.35), this.flip ? Math.PI : 0);
     rig.pose(gdt); rig.updateWorld();
     if (this.weapon) {
-      const h = this.world('haR'); this.weapon.position.copy(h); this.weapon.visible = this.state !== 'grow' && !(this.kind === 'star' && this.state === 'move' && this.wait > 0.5);
+      const h = this.world('haR'); this.weapon.position.copy(h); this.weapon.visible = this.state !== 'grow' && !(this.kind === 'star' && this.state === 'move' && this.wait > 0.5); this.weapon.scale.setScalar(this.weapon.visible ? 1 : 1e-4);   // not shown: not in his shadow either
       if (this.kind === 'blade') { this.bladeGoal ||= new THREE.Vector3(0.1, 0.75, 0.6); if (!['cutup', 'cut'].includes(this.state)) this.bladeGoal.set(0.1, 0.75, 0.6); this.bl ||= this.bladeGoal.clone(); this.bl.lerp(this.bladeGoal.clone().normalize(), 1 - Math.exp(-(this.state === 'cut' ? 16 : 6) * gdt)).normalize(); this.bladeDir = this.bl.clone().transformDirection(rig.body.matrixWorld); }
       const d = this.kind === 'blade' ? this.bladeDir : ['shoulder', 'fire'].includes(this.state) ? V().subVectors(this.aim, h).normalize() : new THREE.Vector3(0, -0.35, 1).transformDirection(rig.body.matrixWorld);
       this.weapon.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), d, Math.abs(d.y) > 0.97 ? new THREE.Vector3(1, 0, 0) : this.flip ? DOWN : UP));
@@ -325,7 +325,7 @@ export class Figure {
   // and there is a trace of him while he strikes
   veil(still, dt) {
     const seen = this.dead || ['grow', 'stagger'].includes(this.state), to = seen ? 0 : (1 - still) * (this.threat ? 0.78 : 1), was = this.hid || 0; this.hid = seen ? Math.max(0, was - dt * 9) : was + (to - was) * (1 - Math.exp(-dt * (to > was ? 5 : 8))); if (this.hid > 0.985) this.hid = 1; if (this.hid < 0.015) this.hid = 0;
-    const m = this.rig.mat; m.userData.uniforms.uVeil.value = this.dead ? 0 : this.hid; m.depthWrite = this.dead || this.hid < 0.5; this.rig.skin.visible = this.hid < 1 && !this.wreck; this.rig.shadow.material.opacity = 1 - this.hid;
+    const m = this.rig.mat; m.userData.uniforms.uVeil.value = this.dead ? 0 : this.hid; m.depthWrite = this.dead || this.hid < 0.5; this.rig.skin.visible = this.hid < 1 && !this.wreck; this.rig.shadow.material.userData.u.uGone.value = this.hid; this.rig.shadow.visible = this.rig.skin.visible;
   }
   // what he stands on has moved: he moves with it
   ride(y) { const d = y - this.pos.y; if (!d) return; this.pos.y = y; this.rig.group.position.y += d; if (this.weapon) this.weapon.position.y += d; if (this.pane) this.pane.position.y += d; this.rig.updateWorld(); }

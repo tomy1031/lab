@@ -3,6 +3,7 @@
 // later. A blade parts the body along the very plane it moved in; the upper part slides off, and only then do both break.
 // One broken body is one draw (each splinter a bone); a body that has been cut is two, for half a second.
 import * as THREE from 'three';
+import { shadowMat, shadowOf } from '../gfx/shadow.js';
 
 const V = () => new THREE.Vector3(), I = new THREE.Matrix4(), DOWN = new THREE.Vector3(0, -1, 0);
 const smooth = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
@@ -57,7 +58,9 @@ export function prepare(meshes) {
     }
     for (const P of list) { const c = middle(P), k = bits.length; bits.push({ of, c }); for (let i = 0; i < P.length; i += 3) { all.push(P[i] - c.x, P[i + 1] - c.y, P[i + 2] - c.z); bone.push(k); } }
   });
-  return (CUT = { shells, bits, geo: geometry(all, bone) });
+  // for their shadows eight faces a splinter are enough: the six points where it reaches furthest
+  const few = [], fewBone = []; for (let k = 0, i = 0; k < bits.length; k++) { const far = Array.from({ length: 6 }, () => [-9, null]); for (; bone[i] === k; i++) { const q = [all[i * 3], all[i * 3 + 1], all[i * 3 + 2]]; for (let c = 0; c < 6; c++) { const d = q[c >> 1] * (c & 1 ? -1 : 1); if (d > far[c][0]) far[c] = [d, q]; } } for (let c = 0; c < 8; c++) for (const q of [far[c & 1], far[2 + (c >> 1 & 1)], far[4 + (c >> 2)]]) { few.push(...q[1]); fewBone.push(k); } }
+  return (CUT = { shells, bits, geo: geometry(all, bone), few: geometry(few, fewBone) });
 }
 
 export class Wreck {
@@ -75,6 +78,7 @@ export class Wreck {
       return { mesh: o, bit: b, v, w, v0: v.clone(), w0: w.clone(), wait: ['boom', 'pendulum', 'bamboo'].includes(hit.by) ? 0 : Math.max(0, l - 0.16) * 0.16, s: s.x, from: null };
     });
     this.skin = new THREE.SkinnedMesh(C.geo, mat); this.skin.bind(new THREE.Skeleton(this.list.map((d) => d.mesh), this.list.map(() => I)), I); this.skin.frustumCulled = false; scene.add(this.skin);
+    this.dark = shadowMat(); { const u = this.dark.userData.u; u.uGround.value = u.uFoot.value = end; u.uUp.value = up; } this.shadow = shadowOf(this.skin, this.dark); this.shadow.geometry = C.few; this.skin.add(this.shadow);   // what lies on the floor and what still flies: you see how high
     if (hit.by === 'cut' && up > 0) this.part(C, at, dir); if (!this.halves) this.update(0.022);   // already open in the very frame it was hit, while the blow is held
     this.write();
   }
@@ -91,7 +95,7 @@ export class Wreck {
     const size = (L) => L.reduce((s, x) => s + x.length, 0), join = (L) => { const o = new Float32Array(size(L)); let k = 0; for (const x of L) { o.set(x, k); k += x.length; } return o; }, P = join(A), Q = join(B);
     if (Math.min(P.length, Q.length) < 0.08 * (P.length + Q.length)) return;   // only a finger: it just breaks
     const front = middle(P).y > middle(Q).y, slide = DOWN.clone().addScaledVector(n, n.y).multiplyScalar(0.9).add(V().copy(dir).addScaledVector(n, -dir.dot(n)).multiplyScalar(0.7)).normalize(), axis = b.crossVectors(DOWN, slide).lengthSq() > 1e-4 ? b.clone().normalize().negate() : c.crossVectors(n, slide).clone().normalize();
-    const half = (T) => { const m = middle(T); for (let i = 0; i < T.length; i += 3) { T[i] -= m.x; T[i + 1] -= m.y; T[i + 2] -= m.z; } const o = new THREE.Mesh(geometry(T), this.mat); o.position.copy(m); o.frustumCulled = false; this.scene.add(o); return { o, m }; };
+    const half = (T) => { const m = middle(T); for (let i = 0; i < T.length; i += 3) { T[i] -= m.x; T[i + 1] -= m.y; T[i + 2] -= m.z; } const o = new THREE.Mesh(geometry(T), this.mat); o.position.copy(m); o.frustumCulled = false; o.add(shadowOf(o, this.dark)); this.scene.add(o); return { o, m }; };
     this.halves = { up: half(front ? P : Q), low: half(front ? Q : P), n: front ? n : n.clone().negate(), d: front ? d : -d, slide, axis, t: 0 }; this.skin.visible = false;
   }
   slip(gdt) {
@@ -124,5 +128,5 @@ export class Wreck {
   unwind(gdt) { if (this.halves) { this.slip(-gdt); return; } this.top ??= Math.max(0.05, this.t); this.t = Math.max(0, this.t - gdt); this.gather(0.8 * (1 - this.t / this.top), this.meshes); }
   // … and forwards once more: they fall again
   rewound() { if (this.top === undefined) return; this.top = undefined; for (const d of this.list) { d.from = null; d.wait = 0; d.v.copy(d.v0); d.w.copy(d.w0); } }
-  remove() { this.drop(); this.skin.parent?.remove(this.skin); this.skin.skeleton.dispose(); }
+  remove() { this.drop(); this.skin.parent?.remove(this.skin); this.skin.skeleton.dispose(); this.dark.dispose(); }
 }

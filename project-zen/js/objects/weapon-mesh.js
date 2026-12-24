@@ -5,7 +5,7 @@ import { lit } from '../gfx/materials.js';
 import { loft, plate } from '../gfx/shape.js';
 const M = {}, mat = (k) => (M[k] ||= ({
   steel: () => lit(0x44577f, { roughness: 0.26, metalness: 0.4, env: 1.25, facet: true }), dark: () => lit(0x1a2238, { roughness: 0.5, env: 0.8, facet: true }),
-  steelPale: () => lit(0x9fb2cf, { roughness: 0.2, metalness: 0.5, env: 1.4, facet: true }), edge: () => lit(0xdbe7f4, { roughness: 0.12, metalness: 0.5, env: 1.5, facet: true }), wood: () => lit(0x9b6d42, { roughness: 0.55, facet: true }), cord: () => lit(0x3b4a78, { roughness: 0.9, facet: true }),
+  steelPale: () => lit(0x9fb2cf, { roughness: 0.2, metalness: 0.5, env: 1.4, facet: true }), edge: () => lit(0xdbe7f4, { roughness: 0.12, metalness: 0.5, env: 1.5, facet: true }), wood: () => lit(0x9b6d42, { roughness: 0.55, facet: true }), woodDark: () => lit(0x6b4a30, { roughness: 0.6, facet: true }), stone: () => lit(0x77839a, { roughness: 0.75, env: 0.9, facet: true }), glaze: () => lit(0x86b3a4, { roughness: 0.12, env: 1.5, facet: true }), clay: () => lit(0x9a7f68, { roughness: 0.95, facet: true }), tea: () => lit(0x5d7a35, { roughness: 0.08, env: 1.6, side: THREE.DoubleSide }), cord: () => lit(0x3b4a78, { roughness: 0.9, facet: true }),
   jade: () => lit(COLORS.glass, { roughness: 0.1, env: 1.6, facet: true, transparent: true, opacity: 0.86 }),
   shu: () => new THREE.MeshBasicMaterial({ color: COLORS.shu, toneMapped: false }), gold: () => new THREE.MeshBasicMaterial({ color: COLORS.gold, toneMapped: false }), ice: () => lit(0x8fc8f2, { roughness: 0.08, env: 1.5, facet: true, transparent: true, opacity: 0.8 }),
 })[k]());
@@ -24,7 +24,20 @@ const trigger = (g, f) => add(g, 'edge', bar([[f - 0.002, 0.034], [f + 0.0005, 0
 // a grip leaning back under the hand: top, foot
 const grip = (g, m, [f0, u0], [f1, u1], w, d) => add(g, m, loft([[0, 0.92, 1.05], [0.18, 1, 0.94], [0.55, 1.1, 1.02], [0.86, 1.04, 1], [1, 0.98, 1.1]].map(([t, kw, kd]) => ({ at: [0, u0 + (u1 - u0) * t, -(f0 + (f1 - f0) * t)], w: w * kw, h: d * kd, c: d * 0.24, a: Math.PI / 2 }))));
 
+// turned on a wheel: [radius, height] from the bottom up
+const turn = (pts, n) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n).toNonIndexed();
+
 export const WEAPONS = {
+  // a stone from the river bed: worn round, broken once
+  pebble: (g) => { const b = new THREE.IcosahedronGeometry(1, 2), p = b.attributes.position, v = new THREE.Vector3(), cuts = [[0.55, 0.74, 0.38, 0.74], [-0.7, 0.3, 0.65, 0.8], [0.1, -0.95, 0.3, 0.72], [-0.4, 0.55, -0.73, 0.82], [0.85, -0.2, -0.48, 0.85]].map(([x, y, z, d]) => [new THREE.Vector3(x, y, z).normalize(), d]);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const [n, d] of cuts) { const o = v.dot(n) - d; if (o > 0) v.addScaledVector(n, -o); } p.setXYZ(i, v.x * 0.039, v.y * 0.027, v.z * 0.034); } b.computeVertexNormals(); add(g, 'stone', b); },
+  // 面取りの湯呑み: ten flats cut by hand, iron at the lip, bare clay at the foot, and tea in it
+  teacup: (g) => { const N = 10; add(g, 'glaze', turn([[0.0245, -0.037], [0.0305, -0.03], [0.0318, -0.012], [0.0325, 0.018], [0.0332, 0.037]], N)); add(g, 'clay', turn([[0.0005, -0.045], [0.0205, -0.045], [0.0215, -0.037], [0.0245, -0.037]], N)); add(g, 'dark', turn([[0.0332, 0.037], [0.0338, 0.0435], [0.0322, 0.046], [0.0296, 0.044], [0.0292, 0.037]], N)); add(g, 'edge', turn([[0.0292, 0.037], [0.0284, 0.02]], N)); add(g, 'tea', turn([[0.0286, 0.021], [0.0004, 0.021]], N)); },
+  // 木刀: one piece of white oak, a ridge down its side; only the guard is something else
+  bokken: (g) => { const up = (t) => 0.036 * t * t - 0.004 * t, S = [], N = 10; for (let i = 0; i <= N; i++) { const t = i / N; S.push({ at: [0, up(t), -0.06 - 0.72 * t], w: 0.0225 * (1 - 0.2 * t), h: 0.032 * (1 - 0.16 * t), c: 0.0088 * (1 - 0.18 * t) }); }
+    S.push({ at: [0, up(1) + 0.0055, -0.803], w: 0.0135, h: 0.019, c: 0.0055 }, { at: [0, up(1) + 0.011, -0.818], w: 0.006, h: 0.006, c: 0.002 }); add(g, 'wood', loft(S));
+    add(g, 'woodDark', loft([[-0.052, 0.94], [0.02, 0.96], [0.12, 1.0], [0.176, 1.06], [0.187, 0.92]].map(([z, k]) => ({ at: [0, 0, z], w: 0.0255 * k, h: 0.0345 * k, c: 0.0095 * k })))); for (const z of [0.004, 0.012, 0.128, 0.136]) add(g, 'dark', loft([{ at: [0, 0, z], w: 0.0262, h: 0.0352, c: 0.0098 }, { at: [0, 0, z + 0.0028], w: 0.0262, h: 0.0352, c: 0.0098 }]));
+    { const o = []; for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * Math.PI * 2; o.push([Math.cos(a) * 0.036, Math.sin(a) * 0.039]); } const t = add(g, 'dark', plate(o, 0.0085, 0.0025)); t.rotation.y = Math.PI / 2; t.position.z = -0.056; } },
   // a piece of the one you just shattered
   shard: (g) => { add(g, 'jade', splinter).position.z = -0.03; },
   pistol: (g) => {

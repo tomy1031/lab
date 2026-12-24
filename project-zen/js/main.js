@@ -20,6 +20,7 @@ import { Figure } from './game/figure.js';
 import { Needle, Spray, Prints, Word, Orbs, PalmRing, Bubble, typefaces } from './game/parts.js';
 import { Recorder } from './game/recorder.js';
 import { Emblem, Bell, Enso, vertical } from './game/title.js';
+import { Self } from './game/self.js';
 import { CHAPTERS, LIST, endlessWave } from './game/scenes.js';
 import { Item } from './objects/items.js';
 
@@ -59,7 +60,7 @@ class Game {
     this.hands = [new HandState('left'), new HandState('right')]; this.views = [new HandView(s, 'left'), new HandView(s, 'right')];
     this.palms = [0, 1].map(() => ({ ring: new PalmRing(s, PALM.radius), energy: 1, on: false, held: [], pos: V(), dir: V(), spent: false }));
     this.sparks = new Sparks(s, 700); this.rings = new Rings(s); this.trails = [new Trail(s), new Trail(s)]; this.vignette = makeVignette(); this.camera.add(this.vignette);
-    this.circle = new Enso(s); this.circle.set(0);
+    this.circle = new Enso(s); this.circle.set(0); this.self = new Self(s);
     this.lines = Array.from({ length: 6 }, () => new BrushLine(s, COLORS.shu, 1, 0.003));
     this.say = new Word(s, 0.2, 'title'); this.tip = new Word(s, 0.078, 'text'); this.koan = new Word(s, 0.42, 'koan'); this.emblem = new Emblem(s); this.bell = new Bell(s); this.enso = new Enso(s); this.sit = 0; this.eyeY = 1.6; this.ptr = 0; this.idleT = 1; this.orbs = new Orbs(s); this.rec = new Recorder(s);
     this.foes = []; this.needles = []; this.items = []; this.bubbles = []; this.spray = new Spray(s); this.prints = new Prints(s); this.falls = []; this.pulse = 0; this.log = []; this.clock = 0; this.T = TIME.Tmin; this.hurtPulse = 0; this.bPrev = [false, false];
@@ -218,7 +219,7 @@ class Game {
     if (this.mode !== 'none' && this.state !== 'paused') { const w = this.world.touch(dt, this.hands); if (w.length) { const rain = this.world.isRain(); if (rain && this.state === 'play') this.fling(w); for (const e of w.slice(0, 4)) { if (rain) this.sparks.burst(e.p, 3, 0.5, new THREE.Color(0x7f98b8), null, 0.35, 0.008); this.sfx.drip(e.p, rain); } this.touches = (this.touches || 0) + w.length; for (const i of [0, 1]) if (w.some((e) => e.hand === i)) this.haptics.play(i, 'drop'); } } this.sparks.update(this.state === 'dead' ? dt * 0.3 : rw ? 0 : gdt); this.rings.update(dt);
     this.audio.setListener(p, this.head.fwd, V().copy(Y).applyQuaternion(q)); this.audio.sync(T, { dt, still: this.time.still && this.state === 'play', hands: this.hands.map((h) => ({ speed: h.tracked ? h.speed : 0, pos: h.pos })), paused: this.state === 'paused' || this.mode === 'none', air: this.world.name, loud: this.world.loud });
     this.music.update(rw ? -g0 : gdt, { level: ['play', 'clear'].includes(this.state) ? (this.endless ? Math.min(3, this.wave * 0.4) : this.def.index * (this.def.chapter ? 1 : 0.7)) + 0.9 * this.shattered / Math.max(1, this.total) + (this.def.last ? 0.5 : 0) : 0, foes: this.foes.filter((f) => f.alive).length, active: this.mode !== 'none' && this.state !== 'paused' }); this.haptics.update(dt, gdt, { active: this.state === 'play' });
-    this.hands.forEach((h, i) => { this.views[i].update(h, dt); if (this.state === 'title') this.views[i].group.visible = false; if (h.tracked) this.trails[i].push(h.disp, h.vel, dt, h.shape, p); });
+    this.hands.forEach((h, i) => { this.views[i].update(h, dt); if (this.state === 'title') this.views[i].group.visible = false; if (h.tracked) this.trails[i].push(h.disp, h.vel, dt, h.shape, p); }); this.self.update(this.head, this.hands, this.eyeY, dt, this.state !== 'title' && this.mode !== 'none');
     this.hurtPulse = Math.max(0, this.hurtPulse - dt * 1.6); this.vignette.material.uniforms.uHurt.value = this.hurtPulse; this.unseen(dt); shared.uClock.value = this.clock;
   }
   letRun() { if (this.mode === 'pc' || this.manual) return this.desktop.exhale; const [L, R] = this.hands; return L.source === 'hand' && R.source === 'hand' && [L, R].every((h) => h.tracked && h.shape === 'open' && !h.holding && h.pos.y < this.head.pos.y - 0.62); }

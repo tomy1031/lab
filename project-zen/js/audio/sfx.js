@@ -44,7 +44,7 @@ export class Sfx {
     this.e.openUp();
     if (kind === 'palm') { this.tone(o, 'sine', 110, 45, t, 0.16, 0.9); this.noise(o, t, 0.08, 0.4, 300, 0.7, 'lowpass'); }
     else if (kind === 'knife') { this.modes(o, t, STEEL, 0.55); this.noise(o, t, 0.02, 0.5, 5000, 0.8, 'highpass'); }
-    else if (kind === 'bokken' || kind === 'kettle') { this.tone(o, 'sine', 140, 50, t, 0.14, 0.9); this.modes(o, t, WOOD, 0.8); this.noise(o, t, 0.02, 0.5, 2100, 0.8); }
+    else if (kind === 'bokken') { this.tone(o, 'sine', 140, 50, t, 0.14, 0.9); this.modes(o, t, WOOD, 0.8); this.noise(o, t, 0.02, 0.5, 2100, 0.8); }
     else { this.tone(o, 'sine', 170, 52, t, 0.12, 1); this.noise(o, t, 0.035, 0.6, 900, 0.7, 'lowpass'); this.noise(o, t, 0.012, 0.4, 3400, 0.8); }   // a fist: weight first, skin after
   }
   // glass gives way: a snap, then the pieces, each ringing at its own height (made once in engine.js; no two breaks at the same speed)

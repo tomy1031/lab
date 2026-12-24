@@ -86,8 +86,6 @@ export const HITSTOP = {   // [stop, ease] real seconds
 export const ITEMS = {
   bokken:  { mass: 0.9, r: 0.03, len: 1.0 },
   teacup:  { mass: 0.25, r: 0.045 },
-  kettle:  { mass: 2.5, r: 0.11 },
-  zabuton: { mass: 0.6, r: 0.25 },
   pebble:  { mass: 0.15, r: 0.03, speed: 9 },
   grabDist: 0.18, grabOn: 0.60, grabOff: 0.35,
   throwBoostHand: 1.15, throwWindowHand: 0.10, throwWindowCtl: 0.07,

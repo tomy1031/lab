@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { COLORS } from '../config.js';
 import { lit, basic, shared } from './materials.js';
-import { radialTexture } from './textures.js';
+import { SUN } from './shadow.js';
 import { Grove } from './bamboo.js';
 import { Hanging, Gong } from './setpieces.js';
 import { geometry } from './models.js';
@@ -165,19 +165,23 @@ export function buildWorlds(scene, renderer) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.002; const sc = key.shadow.camera; sc.left = sc.bottom = -42; sc.right = sc.top = 42; sc.near = 1; sc.far = 160; sc.updateProjectionMatrix();
   // the sky: from the haze at the horizon to a deeper colour overhead, and a pale sun
   const dome = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { uA: { value: C(0xffffff) }, uB: { value: C(0xffffff) }, uSun: { value: new THREE.Vector3(0, 1, 0) } }, vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 uA, uB, uSun; varying vec3 vD; void main() { vec3 d = normalize(vD); float s = dot(d, uSun); vec3 c = mix(uA, uB, smoothstep(0.02, 0.85, d.y)); c = mix(c, vec3(1.0), smoothstep(0.93, 1.0, s) * 0.35 + smoothstep(0.9965, 0.9972, s) * 0.6); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' })); dome.renderOrder = -20; dome.frustumCulled = false; scene.add(dome);
-  const floor = new THREE.Mesh(new THREE.RingGeometry(0.01, 150, 64, 60), lit(0xffffff, { roughness: 0.8, env: 0.25 })); floor.receiveShadow = true; floor.rotation.x = -Math.PI / 2; scene.add(floor);
-  // where you stand: a soft pool and a thin ring (stay inside it: 1 m)
-  const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: radialTexture('rgba(90,110,165,0.35)', 'rgba(90,110,165,0)'), transparent: true, depthWrite: false })); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.006; scene.add(pool);
+  const floor = new THREE.Mesh(new THREE.RingGeometry(0.01, 150, 64, 16), lit(0xffffff, { roughness: 0.8, env: 0.25 })); floor.receiveShadow = true; floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  // where you stand: a thin ring (stay inside it: 1 m)
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 64), basic(COLORS.shade, { transparent: true, opacity: 0.6 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.008; scene.add(ring);
 
   // things that fall or hang: instanced slivers, moved in game time
   const N = 900, NEAR = 480, r0 = makeRng(5), P = new Float32Array(N * 4);
   for (let i = 0; i < N; i++) { const a = r0() * Math.PI * 2, d = i < NEAR ? 0.24 + Math.sqrt(r0()) * 1.1 : 0.6 + Math.sqrt(r0()) * 7.5; P.set([Math.cos(a) * d, r0() * 6, Math.sin(a) * d, r0()], i * 4); }
+  // what comes down has a shape: a bamboo leaf folded along its rib, a crystal with six arms (vertex colours: the light side and the other)
+  const white = (g) => { g = g.index ? g.toNonIndexed() : g; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return g; }, bit = white(new THREE.OctahedronGeometry(1, 0));
+  const thin = (tris) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tris.flatMap(([, ...t]) => t.flat())), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(tris.flatMap(([k]) => Array(9).fill(k))), 3)); return g; };
+  const LEAF = [[-1, 0.012], [-0.82, 0.02], [-0.45, 0.135], [-0.05, 0.16], [0.45, 0.1], [1, 0]], leaf = thin([-1, 1].flatMap((s) => LEAF.slice(1).flatMap(([x, w], i) => { const [a, v] = LEAF[i], rib = (t) => [t, 0.1 * t * t, 0], rim = (t, h) => [t, 0.1 * t * t + h * 0.55, s * h], k = s > 0 ? 1 : 0.74; return [[k, rib(a), rim(a, v), rim(x, w)], [k, rib(a), rim(x, w), rib(x)]]; })));
+  const flake = thin(Array.from({ length: 6 }, (_, i) => { const c = Math.cos(i * Math.PI / 3), s = Math.sin(i * Math.PI / 3), p = (r, o) => [c * r - s * o, s * r + c * o, 0], arm = [[0, 0], [0.42, 0.085], [1, 0], [0.42, -0.085]].map((q) => p(...q)); return [[1, arm[0], arm[1], arm[2]], [1, arm[0], arm[2], arm[3]], [0.9, p(0.5, 0), p(0.68, 0), p(0.82, 0.26)], [0.9, p(0.5, 0), p(0.82, -0.26), p(0.68, 0)]]; }).flat());
   const DROP = {
-    mote: { s: [0.006, 0.006, 0.006], v: 0.05, c: 0x7a86a4 }, leaf: { s: [0.05, 0.004, 0.018], v: 0.45, c: 0x7fae78 },
-    rain: { s: [0.004, 0.17, 0.004], v: 6.5, c: 0x6f86a6 }, snow: { s: [0.018, 0.018, 0.018], v: 0.55, c: 0xb4c4de },
+    mote: { s: 0.006, v: 0.05, c: 0x7a86a4, geo: bit }, leaf: { s: 0.056, v: 0.45, c: 0x86b47e, geo: leaf },
+    rain: { s: 1, v: 6.5, c: 0x6f86a6, geo: white(new THREE.OctahedronGeometry(1, 0).scale(0.004, 0.17, 0.004)) }, snow: { s: 0.021, v: 0.55, c: 0x9db3d8, geo: flake },
   };
-  const drops = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), N); drops.frustumCulled = false; scene.add(drops);
+  const drops = new THREE.InstancedMesh(bit, new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), N); drops.frustumCulled = false; scene.add(drops); for (let i = 0; i < N; i++) drops.setColorAt(i, new THREE.Color().setScalar(0.82 + 0.3 * P[i * 4 + 3]));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
   let kind = DROP.mote, t = 0, cur = null, def = WORLDS.blank;
   const built = {}, sky = C(def.sky), still = C(def.still);
@@ -201,7 +205,7 @@ export function buildWorlds(scene, renderer) {
       if (wave) { V.set(P[k] + O[i * 6], P[k + 1] + O[i * 6 + 1], P[k + 2] + O[i * 6 + 2]).sub(wave.p); const d = V.length(), b = (wave.R - d) / 2.4; if (b > 0 && b < 1) { V.multiplyScalar(gdt * 4.2 * (1 - b) / d); O[i * 6] += V.x; O[i * 6 + 1] += V.y + gdt * 1.4 * (1 - b); O[i * 6 + 2] += V.z; } }
       const sw = kind === DROP.rain ? 0 : Math.sin(t * (0.6 + w) + w * 40) * 0.12;
       if (kind === DROP.rain) Q.identity(); else Q.setFromEuler(E.set(t * w * 2 + w * 9, w * 7 + t * w, t * (1 - w)));
-      drops.setMatrixAt(i, M.compose(V.set(P[k] + sw + O[i * 6], P[k + 1] + O[i * 6 + 1], P[k + 2] + sw * 0.6 + O[i * 6 + 2]), Q, S.set(...kind.s)));
+      drops.setMatrixAt(i, M.compose(V.set(P[k] + sw + O[i * 6], P[k + 1] + O[i * 6 + 1], P[k + 2] + sw * 0.6 + O[i * 6 + 2]), Q, S.setScalar(kind.s * (kind === DROP.rain ? 1 : 0.62 + 0.76 * ((w * 7.3) % 1)))));
     }
     drops.instanceMatrix.needsUpdate = true;
   };
@@ -216,8 +220,8 @@ export function buildWorlds(scene, renderer) {
       if (!built[name]) { const g = built[name] = new THREE.Group(); BUILD[name](g, makeRng(404), def); scene.add(g); }
       built[name].visible = true; for (const m of built[name].userData.front || []) m.visible = true; sky.set(def.sky); still.set(def.still); floor.material.color.set(def.floor); scene.fog.density = def.fog;
       // the rooftop and the hanging city end where the building ends
-      floor.scale.setScalar(name === 'roof' ? 0.075 : name === 'upside' ? 0.062 : 1); O.fill(0); dome.material.uniforms.uB.value.set(def.zenith); const su = new THREE.Vector3(...def.sun); dome.material.uniforms.uSun.value.copy(su).normalize(); key.position.copy(su.normalize().multiplyScalar(80)); built[name].userData.tick?.(0, []); events.length = 0; renderer.shadowMap.needsUpdate = true;
-      kind = DROP[def.drop]; drops.material.color.set(kind.c); t = 0; api.update(0, 0);
+      floor.scale.setScalar(name === 'roof' ? 0.075 : name === 'upside' ? 0.062 : 1); O.fill(0); dome.material.uniforms.uB.value.set(def.zenith); const su = new THREE.Vector3(...def.sun); dome.material.uniforms.uSun.value.copy(su).normalize(); SUN.uSunDir.value.copy(su).normalize(); SUN.uEdge.value = 150 * floor.scale.x; SUN.uShade.value.set(def.floor).multiply(E._t ||= C(0xa9b6dc)); key.position.copy(su.normalize().multiplyScalar(80)); built[name].userData.tick?.(0, []); events.length = 0; renderer.shadowMap.needsUpdate = true;
+      kind = DROP[def.drop]; drops.geometry = kind.geo; drops.material.color.set(kind.c); t = 0; api.update(0, 0);
     },
     // k: 0 running … 1 still; w: 1 while time runs backwards (the sky sinks into indigo)
     update(gdt, k, w = 0) {

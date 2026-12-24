@@ -3,9 +3,9 @@
 // one mesh of clear glass that follows them. Struck once, it comes apart into those same pieces.
 import * as THREE from 'three';
 import { glassBody } from '../gfx/materials.js';
-import { fuse } from '../gfx/onedraw.js';
+import { fuse, withThing } from '../gfx/onedraw.js';
 import { Wreck, prepare } from './shards.js';
-import { radialTexture } from '../gfx/textures.js';
+import { shadowOf } from '../gfx/shadow.js';
 
 export const DIM = {
   pelvisY: 0.95, hipX: 0.1, thigh: 0.45, shin: 0.45,
@@ -16,7 +16,6 @@ export const DIM = {
 
 const V = () => new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
-let shadowTex = null;
 
 // elbow/knee from root a, target t, lengths, pole hint: returns [joint, end]
 export function ik2(a, t, l1, l2, pole, outJ, outE) {
@@ -103,11 +102,7 @@ export class Vessel {
     }
     this.neck = extra(turned(0.11, [[0.1, 0.042], [0.5, 0.036], [0.9, 0.04]], 8), 'head', null);
     this.bits = this.body.children.slice(); prepare(this.bits); this.skin = fuse(this.body, 'figure');
-    // footing shadow
-    shadowTex ||= radialTexture('rgba(70,90,150,0.7)', 'rgba(70,90,150,0)');
-    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
-    this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = 0.004;
-    this.group.add(this.shadow);
+    this.shadow = shadowOf(this.skin); this.group.add(this.shadow);
     // pose state (local space: +Z faces the player)
     this.j = {}; for (const k of ['pelvis', 'chest', 'neck', 'head', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR', 'hipL', 'hipR', 'knL', 'knR', 'ftL', 'ftR']) this.j[k] = V();
     this.handTarget = { L: new THREE.Vector3(-0.15, 1.3, 0.3), R: new THREE.Vector3(0.15, 1.3, 0.3) };
@@ -184,7 +179,10 @@ export class Vessel {
   // returns true when the debris is gone
   updateDebris(gdt) { if (!this.wreck) return false; if (!this.wreck.update(gdt)) return false; this.remove(); return true; }
 
+  // what he carries is in his shadow, too (one draw for both)
+  carries(thing, key) { const old = this.shadow; this.group.remove(old); this.shadow = shadowOf(withThing(this.skin, thing, 'with ' + key), old.material); this.group.add(this.shadow); }
+
   remove() {
-    this.wreck?.remove(); this.wreck = null; this.group.parent?.remove(this.group); this.skin.skeleton.dispose(); this.mat.dispose();
+    if (this.shadow.skeleton !== this.skin.skeleton) this.shadow.skeleton.dispose(); this.wreck?.remove(); this.wreck = null; this.group.parent?.remove(this.group); this.skin.skeleton.dispose(); this.mat.dispose(); this.shadow.material.dispose();
   }
 }
