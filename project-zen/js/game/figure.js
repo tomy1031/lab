@@ -73,9 +73,9 @@ export class Figure {
   get loot() { return DROP[this.kind] || (this.kind === 'master' ? null : 'shard'); }
   world(name, out = V()) { return this.rig.toWorld(this.rig.j[name], out); }
 
-  // what is swinging at you (world): a fist, or the length of a blade as [hand, tip]
-  fist() { return this.state === 'strike' && this.kind !== 'blade' ? this.world('ha' + this.arm) : null; }
-  edge() { if (this.kind !== 'blade' || (this.state !== 'cut')) return null; const a = this.world('haR'); return [a, a.clone().addScaledVector(this.bladeDir, 0.78)]; }
+  // what is swinging at you (world): a fist, or the length of a blade as [hand, tip]. Nobody strikes once he is broken
+  fist() { return this.alive && this.state === 'strike' && this.kind !== 'blade' ? this.world('ha' + this.arm) : null; }
+  edge() { if (this.dead || this.kind !== 'blade' || this.state !== 'cut') return null; const a = this.world('haR'); return [a, a.clone().addScaledVector(this.bladeDir, 0.78)]; }
 
   whole() { this.wreck?.remove(); this.wreck = null; this.rig.skin.visible = true; }
   gassho() { if (this.dead) return; this.whole(); if (this.ring) this.ring.g.visible = false; this.state = 'gassho'; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.pane?.parent?.remove(this.pane); this.weapon = this.pane = null; }

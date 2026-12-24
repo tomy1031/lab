@@ -140,7 +140,7 @@ const BUILD = {
   },
   upside(g, r, w) {  // the city folds: as you move, the streets rise ahead and on the right, and end up over your head
     const slabs = [[-2.1, -6.05, 1.4, 2.6], [2.1, -6.05, 1.4, 2.6], [-3.7, -5.3, 1.4, 1.6], [3.7, -5.3, 1.4, 1.6]]; g.add(many(box(1, 1, 1), pale(w.light), slabs.length, (i) => ({ p: [slabs[i][0], slabs[i][2] - 0.2, slabs[i][1]], s: [slabs[i][3], 0.4, 2] })));
-    g.add(many(new THREE.CylinderGeometry(9.3, 5, 9, 9), pale(w.dark), 1, () => ({ p: [0, -4.53, 0] })));
+    g.add(many(new THREE.CylinderGeometry(9.3, 5, 9, 9), pale(w.dark), 1, () => ({ p: [0.013, -4.53, 0.017] })));   // not exactly under you: seen dead level, the middle of its lid would lie in the plane of the eye (0 / 0), and the floor came out black
     const leaf = (x, z, yaw) => { const h = new THREE.Group(), f = new THREE.Group(); h.position.set(x, -34, z); h.rotation.y = yaw; h.add(f); g.add(h); const plate = new THREE.Mesh(box(190, 2, 210), pale(w.light)); plate.position.set(95, -1, 0); f.add(plate); city(f, w, r, [16, 170, -90, 90], 30, 0.62); return f; };
     const right = leaf(62, -10, 0), front = leaf(0, -70, Math.PI / 2), left = leaf(-62, 0, Math.PI); put(g, w, 'suspension', [[-30, -34, 30, 25, 1]], false);
     const ez = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };

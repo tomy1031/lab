@@ -25,9 +25,9 @@ export const CHAPTERS = [
     { say: '戻ってくる刃', tip: 'fan', train: 9, foes: [f('walk', -24, 3.8), f('gun', 0, 6.7, { first: 1.2 }), f('walk', 24, 3.8), f('smg', 24, 10.8, { after: 2 }), f('smg', -30, 7.6, { after: 3 })], items: [R('fan')] },
   ] },
   { world: 'roof', koan: ['門の外', '何の音ぞ'], src: '碧巌録 第四十六則', name: '雨', scenes: [
-    { say: '雨粒が、止まっている', tip: 'rain', foes: [f('smg', 0, 6.4, { first: 1 }), f('dash', -24, 5, run), f('blade', 22, 3.6), f('gun', -44, 6, { after: 1 }), f('leap', 10, 5, { after: 2 })], items: [L('pistol'), R('pebble')] },
-    { say: '弦を引く', tip: 'bow', foes: [f('gun', -20, 7, { first: 1.2, strafe: 0.8 }), f('gun', 20, 7, { first: 2, strafe: 0.8 }), f('star', 0, 7.6, { at: 1.5 }), f('walk', 0, 4, { after: 1 }), f('dash', 30, 6, { after: 2, ...run }), f('smg', -10, 8, { after: 2 }), f('gun', 14, 7.6, { after: 4, first: 0.6 })], items: [L('bow')] },
-    { say: '屋上へ、次々に', foes: [f('walk', -12, 3), f('blade', 22, 3, { at: 1, ...drop }), f('gun', -50, 6, { first: 1 }), f('gun', 50, 6, { at: 3 }), f('leap', 0, 5, { after: 2, ...drop }), f('guard', -25, 4, { after: 3 }), f('shotgun', 8, 6, { after: 4 })], items: [R('smg'), L('bokken')] },
+    { say: '雨粒が、止まっている', tip: 'rain', foes: [f('smg', 0, 6.4, { first: 1 }), f('dash', -24, 5, run), f('blade', 22, 3.6), f('gun', -44, 6, { after: 1, first: 0.8 }), f('leap', 10, 5, { after: 2 }), f('smg', 34, 7.2, { after: 2, first: 0.8 })], items: [L('pistol'), R('pebble')] },
+    { say: '弦を引く', tip: 'bow', foes: [f('gun', -20, 7, { first: 1.2, strafe: 0.8 }), f('gun', 20, 7, { first: 2, strafe: 0.8 }), f('guard', 0, 4.4, { at: 0.6 }), f('star', 0, 7.2, { at: 0.6, first: 1.4 }), f('dash', 30, 6, { after: 1, ...run }), f('smg', -12, 8, { after: 2, first: 0.8 }), f('guard', 16, 4.6, { after: 3 }), f('gun', 16, 7.6, { after: 3, first: 0.8 }), f('dash', -32, 6, { after: 4, ...run })], items: [L('bow')] },
+    { say: '屋上へ、次々に', foes: [f('walk', -12, 3), f('blade', 22, 3, { at: 1, ...drop }), f('gun', -50, 6, { first: 1 }), f('gun', 50, 6, { at: 2, first: 0.8 }), f('leap', 0, 5, { after: 1, ...drop }), f('guard', -25, 4, { after: 2 }), f('smg', -25, 7, { after: 2, first: 0.8 }), f('shotgun', 8, 6, { after: 4 }), f('blade', 0, 3.4, { after: 5, ...drop })], items: [R('smg'), L('bokken')] },
   ] },
   // the pendulum sweeps the plane 5.3 m ahead (± 1.3 m): only put someone there who is meant to be caught by it
   { world: 'clock', koan: ['時は飛び去ると', 'のみ思うな'], src: '正法眼蔵 有時', name: '時計', scenes: [
