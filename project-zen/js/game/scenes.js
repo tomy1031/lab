@@ -20,7 +20,7 @@ export const CHAPTERS = [
   ] },
   { world: 'station', koan: ['前後', '際断せり'], src: '正法眼蔵 現成公案', name: '駅', scenes: [
     // train: when the first one passes you (s; −: it is passing already). d 6–7 straight ahead is ON the track, 10–11 the far platform
-    { say: '列車が過ぎるまで', tip: 'train', train: -3.2, foes: [f('walk', 12, 3, { first: 0.8 }), f('gun', -26, 11, { first: 1.6 }), f('gun', 22, 11, { first: 2.4 }), f('dash', -4, 4, { after: 1, ...run }), f('gun', -16, 6.9, { after: 2, first: 1 }), f('gun', 18, 6.9, { after: 2, first: 1.8 })], items: [L('pebble'), R('pebble')] },
+    { say: '列車が過ぎるまで', tip: 'train', train: -3.2, foes: [f('walk', 12, 3, { first: 0.8 }), f('gun', -26, 11, { first: 1.6 }), f('gun', 22, 11, { first: 2.4 }), f('dash', -4, 4, { after: 1, ...run }), f('gun', -16, 6.9, { after: 2, first: 1 }), f('gun', 18, 6.9, { after: 2, first: 1.8 })], items: [R('pistol'), L('pebble')] },
     { say: '硝子の盾', tip: 'guard', train: 6, foes: [f('guard', 0, 3), f('gun', -24, 7.2, { first: 1.2 }), f('guard', 22, 4.2, { after: 1 }), f('shotgun', -8, 10.2, { after: 2 })], items: [R('shotgun')] },
     { say: '戻ってくる刃', tip: 'fan', train: 9, foes: [f('walk', -24, 3.8), f('gun', 0, 6.7, { first: 1.2 }), f('walk', 24, 3.8), f('smg', 24, 10.8, { after: 2 }), f('smg', -30, 7.6, { after: 3 })], items: [R('fan')] },
   ] },
@@ -36,16 +36,16 @@ export const CHAPTERS = [
     { say: '針の雨', tip: 'watch', foes: [f('fan', -29, 8.6, { first: 0.8 }), f('fan', 29, 8.6, { first: 1.7 }), f('shotgun', 0, 8.4, { at: 3 }), f('dash', -12, 6, { after: 1, ...run }), f('dash', 14, 6, { after: 2, ...run }), f('guard', 0, 4, { after: 3 })], items: [R('watch'), L('smg')] },
   ] },
   { world: 'upside', koan: ['橋は流れて', '水は流れず'], src: '傅大士', name: '折れる街', scenes: [
-    { say: 'そこだけ、止まる', tip: 'hush', foes: [f('blade', -8, 4), f('blade', 10, 4.2), f('smg', -18, 6.4, { y: 1.4, first: 1 }), f('smg', 18, 6.4, { y: 1.4, first: 1.8 }), f('dash', 0, 6.4, { at: 2, ...run })], items: [R('hush'), L('pistol')] },
+    { say: 'そこだけ、止まる', tip: 'hush', foes: [f('blade', -8, 4), f('blade', 10, 4.2), f('smg', -18, 6.4, { y: 1.4, first: 1 }), f('smg', 18, 6.4, { y: 1.4, first: 1.8 }), f('dash', 0, 6.4, { at: 2, ...run })], items: [R('hush'), L('pistol'), R('star', 1), L('star', 1)] },
     // tower: seconds until the hanging tower has come down (0: it is there); ceil: stands on it, the wrong way up
-    { say: '空から来る', tip: 'ceil', tower: 5, foes: [f('blade', -24, 3, drop), f('gun', -13, 7, { ceil: true, first: 0.6 }), f('gun', 13, 7.2, { ceil: true, first: 2 }), f('blade', 24, 3, { after: 1, ...drop }), f('leap', 0, 5, { after: 2, ...drop }), f('shotgun', -30, 6, { after: 3, ...drop }), f('smg', 0, 7.6, { after: 4, ceil: true, first: 1 })], items: [R('pistol'), L('bomb')] },
+    { say: '空から来る', tip: 'ceil', tower: 3.5, foes: [f('blade', 14, 6), f('gun', 12, 7, { ceil: true, first: 0.6 }), f('gun', -15, 7.2, { ceil: true, first: 2 }), f('guard', -17, 6.4, { at: 2.5 }), f('leap', 0, 5, { after: 2, ...drop }), f('smg', 2, 7.6, { after: 3, ceil: true, first: 1 }), f('shotgun', 5, 6.4, { after: 4, first: 1.4 })], items: [R('smg'), L('pistol')] },
     { say: '上から、下から', tower: 0, foes: [f('gun', -34, 6.4, { y: 1.4, first: 0.8 }), f('gun', 34, 6.4, { y: 1.4, first: 1.4 }), f('fan', 0, 7.4, { at: 2, ceil: true }), f('dash', -40, 5.5, run), f('dash', 40, 5.5, { at: 1.5, ...run }), f('guard', 10, 4, { after: 3 }), f('leap', -10, 5, { after: 4 })], items: [L('bow'), ...stars(3)] },
   ] },
   { world: 'snow', koan: ['好き雪片々', '別処に落ちず'], src: '碧巌録 第四十二則', name: '雪', scenes: [
     { say: '静かに', tip: 'gong', foes: [f('smg', -24, 6.4, { first: 1 }), f('star', 24, 6.8, { first: 1.6 }), f('guard', 0, 3.6), f('blade', -50, 4, { after: 1 }), f('dash', 50, 5, { after: 2, ...run }), f('shotgun', 0, 6.6, { after: 3, ...drop }), f('leap', -15, 5, { after: 4 })], items: [R('pebble'), L('fan'), R('pebble', 1), L('hush', 1)] },
     // 宝鏡三昧: 銀盌に雪を盛り、明月に鷺を蔵す。 veil: he goes into the snow while you move, and stands there when you stop
     { say: '止まれば、見える', tip: 'veil', foes: [f('walk', -10, 3.6, { veil: true }), f('walk', 24, 4.4, { veil: true, at: 1 }), f('gun', -34, 6.2, { veil: true, after: 1, first: 1.2 }), f('dash', 14, 6, { veil: true, after: 2, ...run }), f('blade', -6, 4.4, { veil: true, after: 3 }), f('guard', 30, 4.6, { veil: true, after: 4 })], items: [R('pistol'), L('bokken')] },
-    { say: '全部、使え', foes: [f('dash', -10, 6, run), f('smg', -30, 6.6, { first: 1.6 }), f('dash', 12, 6, { after: 1, ...run }), f('blade', 0, 3, { after: 2, ...drop }), f('smg', 30, 6.6, { after: 3, first: 1.2 }), f('fan', 0, 8, { after: 4 }), f('guard', -20, 4, { after: 5 }), f('guard', 20, 4, { after: 6 }), f('shotgun', 0, 6, { after: 7, ...drop })], items: [R('shotgun'), L('bomb'), R('katana', 1)] },
+    { say: '全部、使え', foes: [f('dash', -10, 6, run), f('smg', -30, 6.6, { first: 1.6 }), f('dash', 12, 6, { after: 1, ...run }), f('blade', 0, 3, { after: 1, ...drop }), f('fan', 0, 8, { after: 2 }), f('smg', 30, 6.6, { after: 3, first: 1.2 }), f('guard', -20, 4, { after: 4 }), f('shotgun', 0, 6, { after: 5, ...drop }), f('leap', 16, 5, { after: 6, ...drop })], items: [R('shotgun'), L('bomb'), L('smg', 1), R('katana', 1)] },
     { say: '同じ掌を持つ者', tip: 'master', foes: [f('master', 0, 4.6, { first: 0.8, rest: [0.9, 1.4] }), f('blade', -50, 4, { at: 7 }), f('gun', 50, 6, { at: 14 })], items: [R('pistol'), L('pebble'), R('pebble', 1), L('katana', 1)] },
   ] },
 ];

@@ -90,7 +90,7 @@ export class Figure {
     if (this.pane) { const p = this.pane; this.pane = null; p.parent?.remove(p); this.stagger(dir, 0.55); this.brokePane = p.position.clone(); return 'pane'; }
     if (this.held) { for (const q of this.held) if (!q.gone) q.fire(new THREE.Vector3(0, -1, 0), 1.2, 'player'); this.held = []; this.ring.g.visible = false; }
     if (--this.hp > 0) { this.wreck?.remove(); this.wreck = this.rig.scatter(dir.clone().normalize(), hit); this.rig.skin.visible = false; return 'reform'; }
-    this.dead = true; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.rig.shatter(dir.clone().normalize(), this.flip ? -1 : 1, this.flip ? this.pos.y : 0, hit);
+    this.dead = true; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.rig.shatter(dir.clone().normalize(), 1, 0, hit);   // whoever stood overhead falls to your side once he is broken (Game.pour)
     return 'kill';
   }
   // the last of him: whatever you do, he does, on the other side of a plane between you. g: { p, n (toward you) }, k: how much of him is there
