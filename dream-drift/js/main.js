@@ -1026,6 +1026,7 @@ DD.debug = {
       if (r.phase === 'done') break;
     }
     r.frame(0.016);
+    if (state.me && state.raceCam?.mode === 'chase') state.raceCam.snap(state.me); // (the camera did not see the way there)
     return this.state();
   },
   skipIntro() { state.race?.skipIntro(); },
