@@ -108,7 +108,7 @@ export const HANDPOSE = {
   lenAvg: 0.5,
 };
 
-export const CONTROLLER = { grip: 0.6, gripOff: 0.3, trigger: 0.5, tipFwd: 0.05 };
+export const CONTROLLER = { grip: 0.6, gripOff: 0.3, trigger: 0.5, tipFwd: 0.03 };
 
 // speeds are in GAME time (m/s when you move at full speed). Nothing a figure does is faster than a person.
 export const FOE = {
