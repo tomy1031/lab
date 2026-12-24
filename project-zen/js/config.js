@@ -52,7 +52,7 @@ export const AUDIO = {
   detuneMax: -1400,
   droneHi: 0.14, droneLo: 0.03, droneRest: 0.022,   // the drone swells as the world stops, then sinks until only your heart is left
   heartBpm: 54, heartVol: 0.25,
-  hitOpen: 0.08,
+  hitOpen: 0.08, room: 0.3,
 };
 
 export const HAPTIC = { grainEvery: 0.10, grain: [0.12, 8], stillPulse: [0.25, 30], quietAfterStrike: 0.2 };

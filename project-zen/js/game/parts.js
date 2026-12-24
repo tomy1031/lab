@@ -49,26 +49,53 @@ export class Spray {
   clear() { this.list = []; this.mesh.count = 0; }
 }
 
-const FONT = '"Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif';
+// Two typefaces, shipped with the game (fonts/, SIL OFL): a Mincho for what is said, a Gothic for what is explained.
+export const MINCHO = '"ZEN Mincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif', GOTHIC = '"ZEN Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif';
+export const typefaces = () => Promise.race([Promise.all([['700 40px "ZEN Mincho"', '止'], ['900 40px "ZEN Mincho"', '禅'], ['500 40px "ZEN Gothic"', '止']].map(([f, t]) => document.fonts.load(f, t))), new Promise((r) => setTimeout(r, 6000))]);
+// how a line is set: face, size (of the word's own), space between the letters, leading, colour
+const INK = '#1c2a4c', SOFT = '#4c5b84', STYLE = {
+  title: { first: [700, MINCHO, 1, 0.16], rest: [700, MINCHO, 1, 0.16], over: [500, GOTHIC, 0.42, 0.4], lead: 1.5, mist: 0.66 },
+  text: { first: [500, GOTHIC, 1, 0.1], rest: [500, GOTHIC, 1, 0.1], lead: 1.66, mist: 0.6 },
+  koan: { first: [700, MINCHO, 1, 0], rest: [700, MINCHO, 1, 0], lead: 1.24, mist: 0.7 },
+  orb: { first: [700, MINCHO, 1, 0.12], rest: [500, GOTHIC, 0.66, 0.08], lead: 1.4, mist: 0.6 },
+};
+// words that hang in the world. h: the height of one line. No box, no outline: where what lies behind is dark, a little mist gathers behind them
 export class Word {
-  constructor(scene, h = 0.1) { this.c = document.createElement('canvas'); this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.h = h; this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false, fog: false, toneMapped: false })); this.mesh.renderOrder = 5; scene.add(this.mesh); this.mesh.visible = false; this.text = ''; }
-  set(text, color = '#1c2a4c', weight = 700) {
-    if (text === this.text) return this; this.text = text; const g = this.c.getContext('2d'), px = 96, lines = String(text).split('\n'); g.font = `${weight} ${px}px ${FONT}`;
-    const w = Math.ceil(Math.max(...lines.map((l) => g.measureText(l).width))) + 60, H = Math.round(px * 1.4 * lines.length) + 20; this.c.width = w; this.c.height = H; g.font = `${weight} ${px}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.shadowColor = 'rgba(255,255,255,0.95)'; g.shadowBlur = 16;
-    g.strokeStyle = 'rgba(255,255,255,0.92)'; g.lineWidth = 20; g.lineJoin = 'round'; lines.forEach((l, i) => g.strokeText(l, w / 2, px * 0.75 + 10 + i * px * 1.4)); g.shadowBlur = 0; lines.forEach((l, i) => g.fillText(l, w / 2, px * 0.75 + 10 + i * px * 1.4));   // a pale rim: it must read before a dark bell as well as before snow
-    this.tex.dispose(); this.tex.needsUpdate = true; this.mesh.scale.set(this.h * lines.length * w / H, this.h * lines.length, 1); return this;
+  constructor(scene, h = 0.1, style = 'text') { this.c = document.createElement('canvas'); this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4; this.h = h; this.style = STYLE[style]; this.fit = [0.5, 0.5]; this.in = 1; this.o = 1; this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false, fog: false, toneMapped: false })); this.mesh.renderOrder = 5; scene.add(this.mesh); this.mesh.visible = false; this.text = ''; }
+  // over: a small line above the first one, with a hair of a rule between them (it does not move the text itself)
+  set(text, over = '') {
+    if (text === this.text && over === this.over) return this; this.text = text; this.over = over; this.in = 0; const st = this.style, g = this.c.getContext('2d'), px = 96, lines = String(text).split('\n');
+    const face = ([w, f, k, sp]) => { g.font = `${w} ${Math.round(px * k)}px ${f}`; g.letterSpacing = `${(px * k * sp).toFixed(1)}px`; return px * k * sp; }, put = (t, how, y, color) => { const sp = face(how); g.fillStyle = color; g.fillText(t, W / 2 + sp / 2, y); };   // the space after the last letter is not part of the line
+    const wide = (t, how) => { const sp = face(how); return g.measureText(t).width - sp; }, tw = Math.max(1, ...lines.map((l, i) => wide(l, i ? st.rest : st.first)), over ? wide(over, st.over) : 0), rows = lines.map((_, i) => px * st.lead * (i ? st.rest : st.first)[2]), th = rows.reduce((a, b) => a + b, 0), up = over && st.over ? px * 1.02 : 0;
+    const pad = st.mist ? px * 1.25 : 12, W = Math.ceil(tw + pad * 2), H = Math.ceil(th + 2 * (up + (st.mist ? px * 0.5 : 6))); this.c.width = W; this.c.height = H; g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (st.mist && text) { g.save(); g.translate(W / 2, H / 2 - up / 2); g.scale(W / 2, (th + up) / 2 + px * 0.5); const m = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [at, k] of [[0, 1], [0.45, 0.86], [0.72, 0.42], [0.9, 0.1], [1, 0]]) m.addColorStop(at, `rgba(236,242,250,${(st.mist * k).toFixed(3)})`); g.fillStyle = m; g.fillRect(-1, -1, 2, 2); g.restore(); }
+    let y = (H - th) / 2; lines.forEach((l, i) => { put(l, i ? st.rest : st.first, y + rows[i] / 2, i && st.rest !== st.first ? SOFT : INK); y += rows[i]; });
+    if (up) { const top = (H - th) / 2; put(over, st.over, top - px * 0.6, SOFT); g.fillStyle = SOFT; g.globalAlpha = 0.55; g.fillRect(W / 2 - px * 0.5, top - px * 0.12, px, 2.5); g.globalAlpha = 1; }
+    const u = this.h / (px * 1.5); this.tex.dispose(); this.tex.needsUpdate = true; this.mesh.scale.set(W * u, H * u, 1); this.fit = [tw / W / 2, (th + 2 * up) / H / 2]; this.show(); return this;
   }
-  at(p, face) { this.mesh.position.copy(p); this.mesh.lookAt(face); this.mesh.visible = !!this.text; return this; }
-  get opacity() { return this.mesh.material.opacity; } set opacity(o) { this.mesh.material.opacity = o; this.mesh.visible = o > 0.01 && !!this.text; }
+  at(p, face) { this.mesh.position.copy(p); this.mesh.lookAt(face); this.show(); return this; }
+  // they come up out of nothing, quickly
+  tick(dt) { if (this.in < 1) { this.in = Math.min(1, this.in + dt / 0.5); this.show(); } }
+  show() { const k = this.o * this.in * (2 - this.in); this.mesh.material.opacity = k; this.mesh.visible = this.o > 0.01 && !!this.text; }
+  get opacity() { return this.o; } set opacity(o) { this.o = o; this.show(); }
 }
 
-// what an explosion or a stillness looks like: a faceted sphere that opens, stays, and thins out (game time)
+// what an explosion or a stillness looks like: a shell of glass facets that opens, stays, and comes apart (game time). You see its edge, and through its middle
+const SHELL = new THREE.IcosahedronGeometry(1, 3); { const p = SHELL.attributes.position, n = p.count, mid = new Float32Array(n * 3), bar = new Float32Array(n * 3), rnd = new Float32Array(n); for (let f = 0; f < n; f += 3) { const r = Math.abs(Math.sin(f * 12.9898) * 43758.5453) % 1; for (let k = 0; k < 3; k++) { for (let a = 0; a < 3; a++) mid[(f + k) * 3 + a] = (p.array[f * 3 + a] + p.array[f * 3 + 3 + a] + p.array[f * 3 + 6 + a]) / 3; bar[(f + k) * 3 + k] = 1; rnd[f + k] = r; } } SHELL.setAttribute('mid', new THREE.BufferAttribute(mid, 3)); SHELL.setAttribute('bar', new THREE.BufferAttribute(bar, 3)); SHELL.setAttribute('rnd', new THREE.BufferAttribute(rnd, 1)); }
 export class Bubble {
-  constructor(scene, pos, r, life, color, o = 0.3) { this.pos = pos.clone(); this.r = r; this.life = life; this.t = 0; this.o = o; this.m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false, fog: false })); this.w = new THREE.LineSegments(new THREE.EdgesGeometry(this.m.geometry), new THREE.LineBasicMaterial({ color, transparent: true, opacity: o * 1.6 })); this.m.add(this.w); this.m.position.copy(pos); scene.add(this.m); this.update(0); }
+  // o: how strong; glint: the colour some of the facets catch
+  constructor(scene, pos, r, life, color, o = 0.3, glint = 0xffffff) {
+    this.pos = pos.clone(); this.r = r; this.life = life; this.t = 0;
+    this.u = { uC: { value: new THREE.Color(color) }, uG: { value: new THREE.Color(glint) }, uO: { value: o }, uB: { value: 0 } };
+    this.m = new THREE.Mesh(SHELL, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: 'attribute vec3 mid, bar; attribute float rnd; uniform float uB; varying vec3 vN, vV, vBar; varying float vR; void main(){ float b = clamp(uB * 1.5 - rnd * 0.5, 0.0, 1.0); vec3 p = mid * (1.0 + b * (0.1 + 0.35 * rnd)) + (position - mid) * (1.0 - b); vec4 w = modelMatrix * vec4(p, 1.0); vN = normalize(mat3(modelMatrix) * mid); vV = normalize(cameraPosition - w.xyz); vBar = bar; vR = rnd; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform vec3 uC, uG; uniform float uO, uB; varying vec3 vN, vV, vBar; varying float vR; void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))), rim = f * f, g = step(0.8, vR); vec3 e = vBar / max(fwidth(vBar), vec3(1e-4)); float line = 1.0 - smoothstep(0.6, 1.6, min(e.x, min(e.y, e.z))); gl_FragColor = vec4(mix(uC, uG, clamp(g * 0.75 + 0.25 * vR * (1.0 - rim), 0.0, 1.0)), clamp(uO * (0.16 + 2.4 * rim + 0.5 * g + 0.35 * line * (0.3 + rim)), 0.0, 0.85) * (1.0 - uB * uB)); \n#include <colorspace_fragment>\n }' }));
+    this.m.position.copy(pos); this.m.rotation.set(pos.x, pos.z, 0); scene.add(this.m); this.update(0);
+  }
   get open() { return Math.min(1, this.t / 0.14); }
-  update(gdt) { this.t += gdt; const k = Math.max(0, 1 - Math.max(0, this.t - this.life * 0.7) / (this.life * 0.3)); this.m.scale.setScalar(Math.max(0.05, this.r * (1 - Math.pow(1 - this.open, 3)))); this.m.material.opacity = this.o * k; this.w.material.opacity = this.o * 1.6 * k; return this.t >= this.life; }
+  update(gdt) { this.t += gdt; this.u.uB.value = Math.min(1, Math.max(0, this.t - this.life * 0.55) / (this.life * 0.45)); this.m.scale.setScalar(Math.max(0.05, this.r * (1 - Math.pow(1 - this.open, 3)))); return this.t >= this.life; }
   has(p) { return p.distanceTo(this.pos) < this.r * this.open; }
-  remove() { this.m.parent?.remove(this.m); }
+  remove() { this.m.parent?.remove(this.m); this.m.material.dispose(); }
 }
 
 // an orb within arm's reach: just touch it. No pointing, no speed, no distance.
@@ -82,7 +109,7 @@ export class Orbs {
       m.position.copy(head).add(new THREE.Vector3(s.off[0], s.off[1], -s.off[2]).applyQuaternion(q)); m.visible = !s.ghost; this.scene.add(m);
       // one stroke of the brush around it, not quite closed, facing you; a second, lying, for empty hands
       (s.rings || []).forEach((on, k) => { if (!on) return; const g = new THREE.Mesh(new THREE.TorusGeometry(r * (k ? 1.36 : 1.6), 0.0022, 5, 44, k ? 6.2832 : 5.7), new THREE.MeshBasicMaterial({ color: COLORS.ai, fog: false })); g.rotation.order = 'YXZ'; g.face = Math.atan2(head.x - m.position.x, head.z - m.position.z); g.rotation.set(k ? Math.PI / 2 - 0.35 : 0, g.face, k ? 0 : 1.9); m.add(g); });
-      const w = new Word(this.scene, s.big ? 0.042 : 0.026).set(s.label); w.at(m.position.clone().add(new THREE.Vector3(0, s.ghost ? -(s.label.includes('\n') ? 0.27 : 0.235) : (s.rings?.[0] ? r * 1.6 : r) + (s.big ? 0.042 : 0.026) * s.label.split('\n').length / 2 + 0.016, 0)), head);
+      const w = new Word(this.scene, s.big ? 0.046 : 0.03, 'orb').set(s.label); w.at(m.position.clone().add(new THREE.Vector3(0, s.ghost ? -(s.label.includes('\n') ? 0.27 : 0.235) : (s.rings?.[0] ? r * 1.6 : r) + w.mesh.scale.y * w.fit[1] + 0.012, 0)), head);
       this.list.push({ ...s, r, m, w, armed: false, glow: 0 });
     }
   }
@@ -90,6 +117,7 @@ export class Orbs {
   update(dt, hands) {
     this.age += dt; let hit = null;
     for (const o of this.list) {
+      o.w.tick(dt);
       let d = 9; for (const h of hands) if (h.tracked && h.source !== 'desktop') { const e = h.pos.distanceTo(o.m.position); if (e < d) { d = e; o.hand = h; } }
       if (d > o.r + 0.09 || this.age > 1.2) o.armed = true;                 // a hand already there does not choose by accident
       if (this.age > 0.35 && o.armed && d < o.r + 0.05) hit ||= o;

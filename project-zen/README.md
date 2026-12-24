@@ -55,6 +55,6 @@ js/input/       コントローラー・手・PC                 js/audio/      
 models/         建物や像（tools/bake-models.mjs で作る）
 ```
 
-建物や像は [Polyfork](https://polyfork.dev) のモデル（CC BY 4.0）を改変したものです: [models/CREDITS.md](models/CREDITS.md)。three.js は MIT（`js/vendor/three.LICENSE`）。
+建物や像は [Polyfork](https://polyfork.dev) のモデル（CC BY 4.0）を改変したものです: [models/CREDITS.md](models/CREDITS.md)。three.js は MIT（`js/vendor/three.LICENSE`）。書体は Zen Old Mincho と Zen Kaku Gothic New（どちらも SIL OFL 1.1、`fonts/`）で、使う字だけに絞っています。言葉を足したら `tools/fonts.py` で作り直します。
 
 Quest の実機ではまだ確かめていません（フレームレート、振動の強さ、酔い、難しさ）。

@@ -33,7 +33,7 @@ export const CHAPTERS = [
   { world: 'clock', koan: ['時は飛び去ると', 'のみ思うな'], src: '正法眼蔵 有時', name: '時計', scenes: [
     { say: '炸裂', tip: 'bomb', foes: [f('guard', -9, 4.4), f('guard', 9, 4.4), f('walk', 0, 5), f('fan', 0, 7.4, { first: 1 }), f('smg', 32, 6.6, { after: 2 }), f('walk', 27, 4.8, { after: 3 }), f('guard', 36, 5.2, { after: 3 }), f('dash', -30, 6, { after: 4, ...run }), f('star', -14, 7, { after: 5, first: 0.6 })], items: [R('bomb'), L('bomb')] },
     { say: '流れを読む', tip: 'pendulum', foes: [f('smg', -36, 6, { first: 1.4 }), f('smg', 30, 9, { first: 1.6 }), f('dash', 0, 6, run), f('blade', -60, 4, { after: 1 }), f('leap', 50, 5, { after: 2 })], items: [R('katana'), L('fan')] },
-    { say: '針の雨', tip: 'watch', foes: [f('fan', -29, 8.6, { first: 0.8 }), f('fan', 29, 8.6, { first: 1.7 }), f('shotgun', 0, 8.4, { at: 3 }), f('dash', -12, 6, { after: 1, ...run }), f('dash', 14, 6, { after: 2, ...run }), f('guard', 0, 4, { after: 3 })], items: [R('watch'), L('smg')] },
+    { say: '針の雨', tip: 'watch', foes: [f('fan', -29, 8.6, { first: 0.8 }), f('fan', 29, 8.6, { first: 1.7 }), f('shotgun', 0, 8.4, { at: 2.4 }), f('dash', -12, 6, { after: 1, ...run }), f('star', 46, 6.6, { after: 1, first: 0.8 }), f('dash', 14, 6, { after: 2, ...run }), f('guard', 0, 4, { after: 3 }), f('fan', -8, 8.2, { after: 3, first: 0.8 })], items: [R('watch'), L('smg')] },
   ] },
   { world: 'upside', koan: ['橋は流れて', '水は流れず'], src: '傅大士', name: '折れる街', scenes: [
     { say: 'そこだけ、止まる', tip: 'hush', foes: [f('blade', -8, 4), f('blade', 10, 4.2), f('smg', -18, 6.4, { y: 1.4, first: 1 }), f('smg', 18, 6.4, { y: 1.4, first: 1.8 }), f('dash', 0, 6.4, { at: 2, ...run })], items: [R('hush'), L('pistol'), R('star', 1), L('star', 1)] },

@@ -149,12 +149,12 @@ export class Trail {
   }
 }
 
-// ---------- the vignette shell on the camera: cold edge when still, ink when broken, a red pulse when hurt ----------
+// ---------- the vignette shell on the camera: cold edge when still, ink when broken, a red pulse when hurt, jade on the side someone strikes from unseen ----------
 export function makeVignette() {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uStill: shared.uStill, uInk: { value: 0 }, uHurt: { value: 0 }, uClock: shared.uClock, uShu: { value: new THREE.Color(COLORS.shu) }, uAi: { value: new THREE.Color(0x24345e) } },
+    uniforms: { uStill: shared.uStill, uInk: { value: 0 }, uHurt: { value: 0 }, uClock: shared.uClock, uShu: { value: new THREE.Color(COLORS.shu) }, uAi: { value: new THREE.Color(0x24345e) }, uJade: { value: new THREE.Color(0x2fe0a8) }, uFrom: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uEdge: { value: new THREE.Vector2(0.75, 0.52) } },   // uFrom: someone about to strike from where you do not look (direction seen from the eye, how near it is)
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float uStill; uniform float uInk; uniform float uHurt; uniform float uClock; uniform vec3 uShu; uniform vec3 uAi; varying vec3 vDir;
+    fragmentShader: `uniform float uStill; uniform float uInk; uniform float uHurt; uniform float uClock; uniform vec3 uShu; uniform vec3 uAi; uniform vec3 uJade; uniform vec4 uFrom[2]; uniform vec2 uEdge; varying vec3 vDir;
       float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       void main(){
@@ -168,6 +168,8 @@ export function makeVignette() {
         col = mix(col, vec3(0.03, 0.04, 0.08), ink);
         a = max(a, edge * uHurt * 0.6);
         col = mix(col, uShu * 0.7, uHurt * edge);
+        float s = 0.0; for (int i = 0; i < 2; i++) if (uFrom[i].w > 0.0) s = max(s, uFrom[i].w * smoothstep(0.7, 1.0, dot(normalize(vDir.xy + 1e-5), uFrom[i].xy)) * smoothstep(uEdge.x, uEdge.y, c));
+        col = mix(col, uJade, s); a = max(a, s * 0.62);
         gl_FragColor = vec4(col, a);
       }`,
     transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide,

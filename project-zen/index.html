@@ -12,11 +12,15 @@
 <script type="importmap">
 { "imports": { "three": "./js/vendor/three.module.min.js" } }
 </script>
+<link rel="preload" href="fonts/mincho-700.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  @font-face { font-family: "ZEN Mincho"; src: url(fonts/mincho-700.woff2) format("woff2"); font-weight: 700; font-display: block; }
+  @font-face { font-family: "ZEN Mincho"; src: url(fonts/mincho-900.woff2) format("woff2"); font-weight: 900; font-display: block; }
+  @font-face { font-family: "ZEN Gothic"; src: url(fonts/gothic-500.woff2) format("woff2"); font-weight: 500; font-display: block; }
   :root {
     --ink: #1c2a4c; --soft: #52617f; --line: rgba(28, 42, 76, .22); --shu: #e03418; --paper: #eef2f6;
-    --mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
-    --sans: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    --mincho: "ZEN Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
+    --sans: "ZEN Gothic", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Meiryo", system-ui, sans-serif;
     color-scheme: light;
   }
   * { box-sizing: border-box; }
@@ -97,6 +101,7 @@
   <h2>このこと</h2>
   <dl>
     <dt>物語</dt><dd>鐘が鳴ってから、余韻が消えるまで。ひと息のあいだの話。</dd>
+    <dt>書体</dt><dd>Zen Old Mincho（<a href="fonts/OFL-ZenOldMincho.txt">OFL</a>）、Zen Kaku Gothic New（<a href="fonts/OFL-ZenKakuGothicNew.txt">OFL</a>）</dd>
     <dt>設計書</dt><dd><a href="docs/DESIGN.md">docs/DESIGN.md</a></dd>
     <dt>建物と像</dt><dd><a href="https://polyfork.dev">Polyfork</a>（CC BY 4.0、改変あり・<a href="models/CREDITS.md">一覧</a>）</dd>
   </dl>
