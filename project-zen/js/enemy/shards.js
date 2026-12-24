@@ -68,7 +68,11 @@ export class Wreck {
       const o = new THREE.Object3D(); meshes[b.of].matrixWorld.decompose(p, q, s); o.position.copy(b.c).applyMatrix4(meshes[b.of].matrixWorld); o.quaternion.copy(q); o.scale.copy(s); o.matrixAutoUpdate = false;
       const r = V().subVectors(o.position, at), l = r.length(), near = Math.exp(-l * l / 0.16), rnd = () => Math.random() - 0.5;
       const v = V().set(rnd() * 0.9, (0.35 + Math.random() * 0.8) * up, rnd() * 0.9).addScaledVector(dir, (0.55 + 2.3 * near) * pw).addScaledVector(r, (0.5 + 1.5 * near) / Math.max(0.12, l)), w = V().set(rnd(), rnd(), rnd()).multiplyScalar(5 + 9 * near);
-      return { mesh: o, bit: b, v, w, v0: v.clone(), w0: w.clone(), wait: hit.by === 'boom' ? 0 : Math.max(0, l - 0.16) * 0.16, s: s.x, from: null };
+      // what broke him can be read from the way he goes: a blast throws him outward from where it was, a weight the height of a house carries all of him along, a falling stalk presses him to the ground
+      if (hit.by === 'boom' && hit.from) { const o2 = V().subVectors(o.position, hit.from), m = Math.max(0.2, o2.length()); v.set(rnd(), rnd() + 0.9, rnd()).multiplyScalar(0.9).addScaledVector(o2, (3 + 1.8 / m) * (0.75 + Math.random() * 0.5) / m); w.multiplyScalar(1.5); }
+      else if (hit.by === 'pendulum') { v.set(rnd() * 0.8, 0.5 + Math.random() * 1.1, rnd() * 0.8).addScaledVector(dir, 3.3 + Math.random() * 1.1); w.multiplyScalar(0.5); }
+      else if (hit.by === 'bamboo') { const a = Math.random() * 6.283, out = 0.8 + Math.random() * 1.5; v.set(Math.cos(a) * out, -1.6 - Math.random(), Math.sin(a) * out).addScaledVector(dir, 0.6); w.multiplyScalar(0.7); }
+      return { mesh: o, bit: b, v, w, v0: v.clone(), w0: w.clone(), wait: ['boom', 'pendulum', 'bamboo'].includes(hit.by) ? 0 : Math.max(0, l - 0.16) * 0.16, s: s.x, from: null };
     });
     this.skin = new THREE.SkinnedMesh(C.geo, mat); this.skin.bind(new THREE.Skeleton(this.list.map((d) => d.mesh), this.list.map(() => I)), I); this.skin.frustumCulled = false; scene.add(this.skin);
     if (hit.by === 'cut' && up > 0) this.part(C, at, dir); if (!this.halves) this.update(0.022);   // already open in the very frame it was hit, while the blow is held

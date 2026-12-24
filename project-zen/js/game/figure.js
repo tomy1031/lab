@@ -198,7 +198,7 @@ export class Figure {
           if (this.goal) { const h = V().subVectors(this.goal, this.pos).setY(0), l = h.length(); if (l < 0.12) this.goal = null; else vel.copy(h).multiplyScalar(Math.min(FOE.walk * 1.15, l * 3) / l); }
           else vel.copy(side).multiplyScalar(this.pace(this.pos.y > 0.1 ? 0.45 : 0.95));
           if (this.wait <= 0 && ctx.mayAttack(this)) { this.state = this.isGun ? 'shoulder' : 'aim'; this.t = 0; this.arm = 'R'; this.aim.copy(head); ctx.event('aim', this); }
-          else if (this.isGun && !this.flip && this.wait > 0.6) { const n = ctx.dodge(this); if (n && (this.rolls = this.rolls || 0) < 1 + ctx.level / 3) { this.rolls++; this.state = 'roll'; this.t = 0; this.rollDir = n; this.goal = null; } }
+          else if (this.isGun && !this.flip && this.wait > 0.6) { const n = ctx.dodge(this); if (n && !this.rolls) { this.rolls = 1; this.state = 'roll'; this.t = 0; this.rollDir = n; this.goal = null; } }
         }
         // the master raises a palm at what you send back
         if (this.kind === 'master' && this.palmCool <= 0 && this.power > 0.3 && ctx.incoming(this, 1.5).length) { this.state = 'stop'; this.t = 0; this.still = 0; }
@@ -314,8 +314,8 @@ export class Figure {
   }
   // remember this moment (only while there is a watch that could ask for it), and go back to an earlier one, to the very step
   remember(at) {
-    const past = (this.past ||= []), r = this.rig; if (past.length && at - past.at(-1).at < 1 / 60) return; const o = {}; for (const k of Object.keys(this)) if (!STAYS.has(k) && this[k] !== undefined && keeps(this[k])) o[k] = keep(this[k]);
-    past.push({ at, o, h: keep({ L: this.hands.L.p, R: this.hands.R.p, l: this.hands.L.v, r: this.hands.R.v }), r: keep({ lean: r.lean, crouch: r.crouch, twist: r.twist || 0, sway: r.sway, look: r.headLook, s: r.group.scale.x }) }); if (past.length > 260) past.shift();
+    const past = (this.past ||= []), r = this.rig; if (past.length && at - past.at(-1).at < 1 / 80) return; /* every frame at 72 a second: a foot in mid-step moves 3 m/s */ const o = {}; for (const k of Object.keys(this)) if (!STAYS.has(k) && this[k] !== undefined && keeps(this[k])) o[k] = keep(this[k]);
+    past.push({ at, o, h: keep({ L: this.hands.L.p, R: this.hands.R.p, l: this.hands.L.v, r: this.hands.R.v }), r: keep({ lean: r.lean, crouch: r.crouch, twist: r.twist || 0, sway: r.sway, look: r.headLook, s: r.group.scale.x }) }); if (past.length > 340) past.shift();
   }
   unwind(at) {
     const past = this.past; if (!past?.length || this.wreck) return; let b = null; while (past.length > 1 && past.at(-1).at > at) b = this.later = past.pop(); b ||= this.later; const a = past.at(-1), k = b && b.at > a.at ? Math.min(1, Math.max(0, (at - a.at) / (b.at - a.at))) : 0, mix = (n) => between(a[n], b ? b[n] : a[n], k);

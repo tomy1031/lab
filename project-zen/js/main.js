@@ -125,7 +125,7 @@ class Game {
     this.queue = def.foes.map((f) => ({ at: 0, after: 0, ...f, first: (f.first ?? 0.3) + 0.25 * this.ease })); this.shots = (def.shots || []).slice(); this.total = def.foes.length; this.time.reset(); this.time.prevHead = null;
     const o = this.head.pos, base = new THREE.Vector3(o.x, o.y, o.z);
     for (const [t, x, y, z] of def.items || []) { const it = new Item(this.scene, t, base.clone().add(new THREE.Vector3(x, y, z)), 0); it.rest = true; if (it.isBlade || it.spec.aim) it.quat.copy(this.restPose(it)); this.items.push(it); }
-    for (const sh of this.shots) { const p = new THREE.Vector3(...sh.from), aim = this.head.pos.clone(); this.needles.push(new Needle(this.scene, p, aim.sub(p), sh.v)); }
+    for (const sh of this.shots) { const p = new THREE.Vector3(...sh.from), aim = this.head.pos.clone(); aim.x += 0.14 * Math.max(0, this.ease - 1) * (sh.from[0] > 0 ? 1 : -1); /* hit again and again: they go by, closer to your ear than to your face */ this.needles.push(new Needle(this.scene, p, aim.sub(p), sh.v)); }
     this.chosen = false; this.world.reset(def); this.rec.mark(); if (!def.choice) this.spawn(); this.sit = 0; this.enso.set(0); this.bell.hide(); if (!this.endless && def.index === 0) this.inscribe(CHAPTERS[def.chapter].koan); else this.koan.opacity = 0; const t = TIPS[def.tip]; this.words(def.say, t ? t[this.mode === 'xr' ? 'xr' : 'pc'] : ''); if (!this.endless && this.lostAt === def && this.lost >= 4) this.words(def.say, this.mode === 'xr' ? '腰を下ろして、動かない。それでもいい' : 'C でしゃがんで、動かない。それでもいい'); if (this.endless && this.store.endlessWas && this.wave === this.store.endlessWas + 1) this.words(def.say, 'ここから先は、はじめて'); this.note('scene', { no: this.no });
     if (!this.endless && this.mode !== 'none') { this.store.at = this.no; this.store.open = Math.max(this.store.open || 0, def.chapter); save(this.store); }
   }
@@ -312,7 +312,11 @@ class Game {
   // where a figure will be when something that fast gets there (everyone keeps moving)
   lead(f, p, speed) { const c = f.world('chest'); return f.vel ? c.addScaledVector(f.vel, Math.min(0.9, c.distanceTo(p) / speed)) : c; }
   target(pos, dir, cone, skip = null) { let b = null; for (const f of this.foes) if (f.solid && !skip?.has(f) && !this.world.rail?.blocks(f.pos, pos)) { const a = V().subVectors(f.world('chest'), pos).normalize().angleTo(dir) * 180 / Math.PI; if (a < cone && (!b || a < b.a)) b = { a, f }; } return b?.f || null; }
-  pushPalm(i, dir) { const p = this.palms[i], used = new Set(); for (const n of p.held) { const f = this.target(n.pos, dir, PALM.cone, used) || this.target(n.pos, dir, PALM.cone); if (f) used.add(f); n.fire(f ? V().subVectors(this.lead(f, n.pos, FOE.needleBack), n.pos) : dir, FOE.needleBack, 'player'); } if (p.held.length) { this.sfx.hit('palm', p.pos, 1); this.haptics.play(i, 'push'); this.rings.spawn(p.pos, this.head.pos, 0.3, 0.4); this.note('push', { n: p.held.length }); } p.held = []; p.spent = true; }
+  // one for each of them first; what is left goes to the same ones again, spread to both sides and lower: whoever rolls away from one shot rolls into the next
+  pushPalm(i, dir) {
+    const p = this.palms[i], used = new Set(), many = new Map(); for (const n of p.held) { const f = this.target(n.pos, dir, PALM.cone, used) || this.target(n.pos, dir, PALM.cone); if (!f) { n.fire(dir, FOE.needleBack, 'player'); continue; } used.add(f); const k = many.get(f) || 0; many.set(f, k + 1);
+      const to = V().subVectors(this.lead(f, n.pos, FOE.needleBack), n.pos), side = V().crossVectors(to, Y).normalize(); const [x, y] = [[0, 0], [0.45, -0.5], [-0.45, -0.5], [0.95, -0.75], [-0.95, -0.75], [0, -0.7]][k % 6]; to.y += y; n.fire(to.addScaledVector(side, x), FOE.needleBack, 'player'); }
+    if (p.held.length) { this.sfx.hit('palm', p.pos, 1); this.haptics.play(i, 'push'); this.rings.spawn(p.pos, this.head.pos, 0.3, 0.4); this.note('push', { n: p.held.length }); } p.held = []; p.spent = true; }
 
   needleHits() {
     const [h, ta, tb] = this.body();
@@ -336,7 +340,7 @@ class Game {
   }
 
   shatterFoe(f, dir, at, by = 'hand', how = {}) {
-    const jade = new THREE.Color(f.tint || COLORS.glass), hit = { at, by: by === 'boom' ? 'boom' : how.n ? 'cut' : 'hit', ...how }, burst = (p, d) => { this.sfx.crack(p, 1, 9); this.sfx.kintsugi(p, 0.05); this.sparks.burst(p, 90, 2.6, jade, d, 1.5, 0.05); };
+    const jade = new THREE.Color(f.tint || COLORS.glass), hit = { at, by: how.n ? 'cut' : ['boom', 'pendulum', 'bamboo'].includes(by) ? by : 'hit', ...how }, burst = (p, d) => { this.sfx.crack(p, 1, 9); this.sfx.kintsugi(p, 0.05); this.sparks.burst(p, 90, 2.6, jade, d, 1.5, 0.05); };
     if (hit.by === 'cut') hit.done = (p) => { burst(p, dir.clone().multiplyScalar(0.6)); this.sfx.hit('fist', p, 0.6, false); }; const r = f.struck(dir, hit);
     if (r === 'pane') { this.sfx.shatterCup(at); this.sparks.burst(at, 60, 2, new THREE.Color(0x8fd0e8), dir.clone().multiplyScalar(0.8), 1.1, 0.04); this.hitstop.trigger('strong'); }
     else if ((r === 'kill' ? f.rig.wreck : f.wreck)?.halves) { this.sfx.slice(at); this.sfx.clash(at); this.sparks.burst(at, 30, 1.8, new THREE.Color(0xffffff), dir.clone().multiplyScalar(1.4), 0.6, 0.016); this.hitstop.trigger(r === 'reform' ? 'heavy' : 'strong'); this.note('halved', { id: f.id }); }
@@ -383,7 +387,7 @@ class Game {
   burst(it, hush) {
     const p = it.pos.clone(); this.dropItem(it, false); it.remove(); const b = new Bubble(this.scene, p, hush ? 2.3 : 2.0, hush ? 5 : 0.7, hush ? 0x6fb6ee : COLORS.shu, hush ? 0.2 : 0.34); b.hush = hush; this.bubbles.push(b); this.note(hush ? 'hush' : 'boom');
     if (hush) { this.sfx.catchBell(p); this.sfx.kintsugi(p, 0.05); return; }
-    this.sfx.boom(p); this.haptics.play('both', 'hurt'); this.sparks.burst(p, 80, 4, new THREE.Color(COLORS.shu), null, 0.9, 0.04); for (const n of this.needles) if (n.pos.distanceTo(p) < 2) this.breakNeedle(n); for (const f of this.foes.slice()) if (f.solid && f.world('chest').distanceTo(p) < 2.15) { if (f.pane) this.shatterFoe(f, V().subVectors(f.world('chest'), p), f.pane.position.clone(), 'boom'); if (f.alive) this.shatterFoe(f, V().subVectors(f.world('chest'), p).add(new THREE.Vector3(0, 0.5, 0)), f.world('chest'), 'boom'); }
+    this.sfx.boom(p); this.haptics.play('both', 'hurt'); this.sparks.burst(p, 80, 4, new THREE.Color(COLORS.shu), null, 0.9, 0.04); for (const n of this.needles) if (n.pos.distanceTo(p) < 2) this.breakNeedle(n); for (const f of this.foes.slice()) if (f.solid && f.world('chest').distanceTo(p) < 2.15) { if (f.pane) this.shatterFoe(f, V().subVectors(f.world('chest'), p), f.pane.position.clone(), 'boom'); if (f.alive) this.shatterFoe(f, V().subVectors(f.world('chest'), p).add(new THREE.Vector3(0, 0.5, 0)), f.world('chest'), 'boom', { from: p }); }
   }
   // where a pointed weapon really points: along it, bent a little toward a figure that is almost on the line
   aimFrom(h, p, dir, cone, sp = 24) { if (h.source === 'desktop') { const f = this.target(this.head.pos, this.head.fwd, 5); return V().subVectors(f ? this.lead(f, p, sp) : this.head.pos.clone().addScaledVector(this.head.fwd, 12), p).normalize(); } const f = this.target(p, dir, cone), g = this.toBell(p, dir, cone + 3, f); return g ? g.normalize() : f ? V().subVectors(this.lead(f, p, sp), p).normalize() : dir.clone(); }
