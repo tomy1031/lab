@@ -5,20 +5,20 @@ import { lerp } from '../../engine/util.js';
 
 // weights at five places in the field: first … last
 const TABLE = {
-  boost:        [12, 18, 18, 10, 2],
-  triple:       [0, 5, 14, 20, 16],
+  boost:        [12, 20, 21, 14, 5],
+  triple:       [0, 3, 10, 15, 13],
   pudding:      [30, 16, 7, 1, 0],
   bubble:       [20, 16, 9, 3, 0],
-  triplebubble: [8, 10, 9, 5, 0],
-  homing:       [0, 13, 15, 10, 4],
+  triplebubble: [7, 8, 7, 4, 0],
+  homing:       [0, 14, 17, 12, 5],
   firework:     [8, 9, 9, 6, 1],
-  cream:        [0, 2, 5, 6, 4],
+  cream:        [0, 3, 6, 7, 5],
   shield:       [18, 7, 3, 1, 0],
   ghost:        [4, 4, 4, 3, 1],
   bell:         [0, 0, 1, 4, 7],
   giant:        [0, 0, 4, 10, 15],
   comet:        [0, 0, 2, 9, 18],
-  meteor:       [0, 0, 2, 5, 5],
+  meteor:       [0, 0, 3, 6, 6],
   express:      [0, 0, 0, 5, 27],
 };
 export const RARE = { bell: { rest: 28, from: 18 }, meteor: { rest: 24, from: 14 }, express: { rest: 6, from: 20, gap: 70 } };

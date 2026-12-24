@@ -53,6 +53,14 @@ if __name__ == '__main__': finish(m)
   `rbox(c, half, r)` (cases), `join moved flipped`; use `m.part(name, None, mesh=…)`. **Use these for glasses, screens, knobs, needles**:
   thinned-out marching cubes look dented on hard things.
 - Colours: `f(P, N) → linear rgb` of the 3-D point: `mixc(a, b, mask)`, `lin('#hex')`, `noise fbm cells`, `poly2(star(…))` for signs. Nothing is painted on a UV layout.
+- **Locks of hair, tufts of fur, petals, fins** (`common.py`): `Strand(points, radii, flat=, up=, lobes=, per=, n=)` is one pointed, grooved lock; `Locks(a, b, …)`
+  puts many into one part: `m.part('hair', None, **HR.part, col=…)`. Its colour and weight functions get a third argument A, one row per point:
+  `A[:,0]` root 0 … tip 1, `A[:,1]` groove 0 … ridge 1, `A[:,2]` the lock's `id`, `A[:,3]` round it 0 … 1; the flow of the hair is set by itself.
+  `tuft(p, n, d, L, w)` grows one out of a surface, `surface(sdf, o, dir)` finds the point and the normal for it. Rows of tufts, lowest row first, make a coat.
+  (Any ready mesh can carry such numbers: `attr=` in `Model.part`.) A lock costs `2 · lobes · per · n` triangles: that is the budget of Luna and Garu.
+- **Fluff** (`role='fluff'`): see-through cards that keep their own uv (the first two numbers of `attr`) and are not baked; the picture on them, the wind and the
+  flying off are in `mats.js` (`ribs`, `VERT_FLUFF`). `flow` must point out of the ball. An opaque soft heart belongs underneath.
+- `cells` gives a mosaic, `seams` the lines between its stones (cracks, scales).
 - **Separate parts for separate materials**: borders stay sharp and every part has its own surface kind.
 - `keep=lambda C: …` drops faces nobody sees (under a hat, inside a collar). `far=0` leaves a part out of the distant model.
 - `ao_tint`: what colour the shade in corners takes. Deep and warm beats grey.
@@ -66,7 +74,7 @@ A `…L` part with `mirror=True` gets its right twin and the bones `…R`. Only-
 ## The face
 `role='face'` marks the one part the game draws on. **Sizes are metres from the head bone, y up.**
 `kind='eyes'`: `eye` x y (middle of the left eye), rx ry (half sizes), turn (tilt), size (iris / eye), lash (0–1), iris iris2 ring pupil white line (colours), glow, shine;
-`brow` y (above the eye) len w color taper; `mouth` y w line inside tongue teeth, gap (tooth gap), tooth (length); `skin`, `lid`;
+`brow` y (above the eye) len w color taper; `mouth` y w line inside tongue teeth, gap (tooth gap), tooth (length); `eye.pup` size of the pupil; `skin`, `lid`;
 `moods={'normal': {…}, 'all': {…}}` bends the shared moods (their parameters are explained at the top of `face.js`).
 Sculpt a flat enough, smooth area for eyes and mouth: no holes, only shallow sockets. `kind='screen'`: `screen` x y w h (half sizes) dark, `led`; drawn in `ScreenFace.draw`.
 Where the head bone sits is up to you: in Captain Abuku it is the goldfish inside the helmet, so every look and jolt moves the fish.
@@ -84,9 +92,12 @@ return V.sheet([{ pose: [{}, { expr: 'sad' }], look: [[0, 1.8, 3], [0, 1.6, 0], 
 return V.moves('luna');   // every event as a strip of moments · V.moods('luna') every face · V.lineup() the whole cast
 ```
 
+The small faces of the menus and the HUD are framed in `ICON` at the top of `renderPortraits` (`js/race/characters.js`): turn, height of the picture, mood, backing colours.
+
 ## What makes it look expensive (and what makes it look cheap)
 - One clear big shape, then medium shapes on it, then small ones: not many small ones on a ball.
 - Nothing ends in mid-air: collar, cuffs, hems and soles where materials meet, each with thickness and a dark gap below.
 - Hands reach round the rim; feet stand on something; the head does not sit on a pole.
+- A lovable face: big head, eyes low, wide apart and simple (one soft iris, one large highlight), tiny nose, one clear line for the mouth, blush. Every further line makes it older.
 - Eyes large, close to the middle of the head, looking at something. Teeth without lines between them.
 - Judge it at the size it has on screen: from 6 m behind, 150 px high. Then from the select screen.

@@ -4,7 +4,8 @@
 // The body is a mass on springs. Forces push it (cornering, braking, landings, bumps, rough ground) and it answers a
 // moment later with a little overshoot — light karts quickly and bouncily, heavy ones slowly and calmly.
 import * as THREE from 'three';
-import { clamp, damp, hsl, linearOut, smoothstep } from '../engine/util.js';
+import { shared } from '../engine/particles.js';
+import { clamp, damp, smoothstep } from '../engine/util.js';
 import { buildKart, animateDriver } from './characters.js';
 import { TUNE } from './tune.js';
 
@@ -55,7 +56,7 @@ export class KartVisual {
     this.dist = 0; this.t = (k.index || 0) * 1.7; this.lastSpeed = 0; this.accLong = 0; this.groundV = 0; this.lastY = null;
     this.stop = 0; this.wasAir = false; this.flash = 0; this.driftWas = false; this.boostWas = 0; this.steerA = 0;
     this.pose = { yaw: 0, roll: 0, pitch: 0, heave: 0, lat: 0, long: 0, flip: 0 }; // for the driver's animation and the effects
-    this.shieldMesh = null; this.cometMesh = null; this.safe = 0;
+    this.safe = 0; this.tilt = [0, 0, 0];
     this.look = { rainbow: 0, ghost: 0, flash: 0 };
   }
 
@@ -190,7 +191,7 @@ export class KartVisual {
 
     const P = this.pose;
     P.yaw = yaw; P.roll = this.roll.x; P.pitch = this.pitch.x; P.heave = hv; P.lat = lat; P.long = this.accLong; P.flip = Math.abs(flipP) + Math.abs(flipR) + Math.abs(spinY);
-    this.tilt = [hv, this.roll.x * damped + shR * damped, this.pitch.x * damped + shP * damped];
+    const T = this.tilt; T[0] = hv; T[1] = (this.roll.x + shR) * damped; T[2] = (this.pitch.x + shP) * damped;
 
     // the driver: leans into the corner while the body leans out, back under power, forward under braking.
     // Newer rigs move their driver themselves (rig.ownsDriver) from the pose above
@@ -205,10 +206,10 @@ export class KartVisual {
   // the wheels stay on the road while the body moves over them, as far as the springs let them; they roll, slip under
   // power, lock under braking, and the front ones steer (against the slide in a drift)
   wheels(dt, frozen) {
-    const k = this.k, rig = this.rig, [hv, roll, pitch] = this.tilt || [0, 0, 0];
+    const k = this.k, rig = this.rig, hv = this.tilt[0], roll = this.tilt[1], pitch = this.tilt[2];
     const r = k.rough * clamp(Math.abs(k.speed) / 14, 0, 1), s = this.dist, vr = k.vrSeat;
     for (let i = 0; i < 4; i++) {
-      const c = this.carriers[i], [x, z] = this.at[i];
+      const c = this.carriers[i], x = this.at[i][0], z = this.at[i][1];
       const lift = hv + x * Math.sin(roll) - z * Math.sin(pitch); // how far the body has carried this corner up
       const bump = r * 0.045 * Math.max(0, Math.sin(s * 2.4 + i * 1.9) + 0.4 * Math.sin(s * 5.3 + i));
       const want = k.air ? -0.1 : clamp(-lift + bump, -0.11, 0.12);
@@ -230,7 +231,7 @@ export class KartVisual {
     if (rig.car?.steer && !k.vrSeat) rig.car.steer.rotation.z = damp(rig.car.steer.rotation.z, clamp(st * 2.4, -1.3, 1.3), 12, dt);
   }
 
-  // shadow, see-through, rainbow, flashes, bubbles
+  // what is painted on the kart itself: shadow, see-through, rainbow, flashes (bubbles and glows round it: fx/auras.js)
   status(dt) {
     const k = this.k, rig = this.rig, L = k.loc;
     // blob shadow stays on the ground while airborne
@@ -243,53 +244,17 @@ export class KartVisual {
     k.blinkOn = true;
     rig.visual.visible = !k.camHide;
     if (k.respawnT !== undefined && k.respawnT < 1) { if (k.respawnT === 0) this.flash = 1; k.respawnT += dt; }
-    this.flash = damp(this.flash, 0, 7, dt);
+    this.flash = damp(this.flash, 0, 11, dt);
     const lk = this.look, was = lk.rainbow + lk.ghost + lk.flash;
     lk.rainbow = damp(lk.rainbow, k.comet > 0 ? 1 : 0, k.comet > 0 ? 14 : 5, dt);
     lk.ghost = damp(lk.ghost, k.ghost > 0 ? 1 : 0, 8, dt);
-    const safe = k.invuln > 0 && k.spin <= 0 && k.flat <= 0 && k.shield <= 0 && !k.untouchable && !k.vrSeat && KartVisual.auras;
+    const safe = k.invuln > 0 && k.spin <= 0 && k.flat <= 0 && k.shield <= 0 && !k.untouchable && !k.vrSeat;
     this.safe = damp(this.safe || 0, safe ? Math.min(1, k.invuln / 0.5) : 0, 8, dt);
-    lk.flash = Math.max(this.flash * (k.vrSeat ? 0.2 : 0.8), this.safe * (0.2 + 0.12 * Math.sin(this.t * 8)));
+    // (white on a dark course is far brighter than what is round it: less of it there)
+    lk.flash = Math.max(this.flash * (k.vrSeat ? 0.2 : 0.5), this.safe * (0.11 + 0.11 * Math.sin(this.t * 9))) * (0.4 + 0.6 * shared.day.value);
     if (lk.flash < 0.01) lk.flash = 0;
     if (lk.rainbow < 0.004) lk.rainbow = 0;
     if (lk.ghost < 0.004) lk.ghost = 0;
     if (was || lk.rainbow || lk.ghost || lk.flash) rig.look?.(lk);
-    if (!KartVisual.auras) return;
-    // simple auras, for as long as the effects do not draw their own (race.js switches them off then)
-    if (k.shield > 0 && !this.shieldMesh) this.shieldMesh = makeShield(rig.root);
-    if (this.shieldMesh) {
-      this.shieldMesh.visible = k.shield > 0;
-      if (k.shield > 0) { this.shieldMesh.rotation.y += dt; this.shieldMesh.material.uniforms.t.value += dt; }
-    }
-    if (k.comet > 0 && !this.cometMesh) this.cometMesh = makeGlow(rig.root);
-    if (this.cometMesh) {
-      this.cometMesh.visible = k.comet > 0;
-      if (k.comet > 0) this.cometMesh.material.color.copy(hsl(this.t * 1.6, 1, 0.6)).multiplyScalar(1.6);
-    }
   }
-}
-KartVisual.auras = true;
-
-function makeShield(root) {
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { t: { value: 0 } },
-    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP;
-      void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vV = normalize(-mv.xyz); vP = position; gl_Position = projectionMatrix*mv; }`,
-    fragmentShader: `uniform float t; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-      void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.2); float bands = 0.5 + 0.5*sin(vP.y*6.0 + t*4.0);
-        vec3 c = mix(vec3(0.3,0.9,1.0), vec3(0.8,0.5,1.0), bands);
-        gl_FragColor = vec4(c * 1.6, f * 0.85 + 0.06); }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  linearOut(mat);
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1.75, 24, 16), mat);
-  m.position.y = 1.0; m.scale.set(1, 0.85, 1.15);
-  root.add(m);
-  return m;
-}
-function makeGlow(root) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1.6, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  m.position.y = 0.9; m.scale.set(1, 0.8, 1.3);
-  root.add(m);
-  return m;
 }

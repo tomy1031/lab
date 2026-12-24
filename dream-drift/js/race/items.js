@@ -168,7 +168,7 @@ export class ItemSystem {
       case 'homing': data.target = this.launch('homing', k, { back }).target; break;
       case 'shield': k.shield = SECS.shield; break;
       case 'comet': this.clear(k); k.comet = SECS.comet; break;
-      case 'giant': this.clear(k); k.giant = SECS.giant; this.props.push({ kart: k, id: 'donut', t: 0, dur: 0.55 }); this.fx.burst('grow', k.pos, { kart: k }); break;
+      case 'giant': this.clear(k); k.giant = SECS.giant; this.props.push({ kart: k, id: 'donut', t: 0, dur: 0.55 }); break;
       case 'express': this.clear(k); k.express = SECS.express; break;
       case 'cream': {
         const who = this.ahead(k); if (!who.length) { const l = race.karts.find((o) => o !== k && !o.finished); if (l) who.push(l); }
@@ -251,8 +251,8 @@ export class ItemSystem {
       if (d > R + 0.6 || Math.abs(k.pos.y - pos.y) > 5) continue;
       race.emit('shothit', { kart: k, hurt: this.hurt(k, 'launch', by, kind, pos), by, kind });
     }
-    for (const t of [...this.traps]) if (t.pos.distanceToSquared(pos) < R * R) this.endTrap(t, 'hit');
-    for (const s of [...this.shots]) if (s.kind === 'bubble' && s.pos.distanceToSquared(pos) < R * R) this.endShot(s, 'hit');
+    for (const t of copy(this.traps, _t2)) if (t.pos.distanceToSquared(pos) < R * R) this.endTrap(t, 'hit');
+    for (const s of copy(this.shots, _s2)) if (s.kind === 'bubble' && s.pos.distanceToSquared(pos) < R * R) this.endShot(s, 'hit');
   }
 
   // a shield takes the smaller tricks too
@@ -268,7 +268,6 @@ export class ItemSystem {
     if (hurt && k.giant > 0) { k.giant = 0; hurt = false; } // the giant only comes back to its own size
     if (hurt) {
       const n = this.race.karts.length; k.tiny = lerp(3, 6, 1 - (k.place - 1) / Math.max(1, n - 1)); // the leader longest
-      this.fx.burst('tiny', _v.copy(k.pos).setY(k.pos.y + 0.8), { kart: k });
       if (k.item) { k.itemCount = 1; const id = k.item; this.spend(k); this.props.push({ kart: k, id: MODEL[id], t: 0, dur: 0.9, lost: true, x: (Math.random() - 0.5) * 6 }); }
     }
     this.race.emit('bell', { kart: k, by, hurt });
@@ -363,7 +362,7 @@ export class ItemSystem {
     const race = this.race;
     this.boxes.step(dt); this.shards.step(dt); this.stepHands(dt);
     // puddings
-    for (const t of [...this.traps]) {
+    for (const t of copy(this.traps, _t1)) {
       t.age += dt;
       if (t.age > TRAP_LIFE) { this.endTrap(t, 'old'); continue; }
       for (const k of race.karts) {
@@ -379,7 +378,7 @@ export class ItemSystem {
       t.near -= dt;
     }
     // what is under way
-    for (const s of [...this.shots]) {
+    for (const s of copy(this.shots, _s1)) {
       if (!this.shots.includes(s)) continue; // an explosion took it a moment ago
       s.age += dt;
       if (s.age > s.life) { this.endShot(s, 'old'); continue; }
@@ -471,7 +470,7 @@ export class ItemSystem {
         const cx = Math.cos(o.a), sz = Math.sin(o.a);
         if (O.id === 'triplebubble') {
           _v.set(root.position.x + cx * R, root.position.y + 0.82 + 0.07 * Math.sin(this.t * 4 + o.a), root.position.z + sz * R);
-          _q.setFromAxisAngle(_w.set(-cx, 0, -sz), -this.t * 5.2); squashed(_m, _v, _q, sc * 0.92, UP, 1 + 0.03 * Math.sin(this.t * 11 + o.a * 3)); L.put('bubble_core', _m); L.put('film', _m);
+          _q.setFromAxisAngle(_w.set(-cx, 0, -sz), -this.t * 5.2); squashed(_m, _v, _q, sc * 0.74, UP, 1 + 0.03 * Math.sin(this.t * 11 + o.a * 3)); L.put('bubble_core', _m); L.put('film', _m);
           L.shade(_v.x, k.loc.y ?? root.position.y, _v.z, k.normal || UP, 0.6 * sc);
         } else {
           // rockets stand nose up, lean the way they go round and look out
@@ -514,6 +513,9 @@ export class ItemSystem {
   }
 }
 
+// a list to walk through while things are taken out of the original (kept, so a step allocates nothing)
+const _t1 = [], _t2 = [], _s1 = [], _s2 = [];
+const copy = (from, to) => { to.length = from.length; for (let i = 0; i < from.length; i++) to[i] = from[i]; return to; };
 const NOZZLE = new THREE.Vector3(0, -0.46, 0), DOWN = new THREE.Quaternion().setFromAxisAngle(X, Math.PI);
 // the kart's body turns while drifting: what it carries goes along, but not with a spin
 const clampTurn = (a) => clamp(Math.atan2(Math.sin(a), Math.cos(a)), -0.6, 0.6);

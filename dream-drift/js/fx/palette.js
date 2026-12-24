@@ -32,8 +32,8 @@ export const PAL = {
 export const DRIFT = [PAL.white, PAL.blue, PAL.amber, PAL.magenta];
 // the flames of a boost by what gave it: the tongues, the colour licking round their foot, the whirl in the pipe's mouth
 export const FLAME = {
-  item: [PAL.coral, PAL.violet, PAL.cyan], start: [PAL.coral, PAL.gold, PAL.white], pad: [PAL.cyan, PAL.violet, PAL.white], mini1: [PAL.blue, PAL.cyan, PAL.white], mini2: [PAL.amber, PAL.red, PAL.gold], mini3: [PAL.magenta, PAL.violet, PAL.cyan],
-  slip: [PAL.sky, PAL.white, PAL.cyan], trick: [PAL.mint, PAL.cyan, PAL.gold], express: [PAL.gold, PAL.magenta, PAL.cyan], jump: [PAL.mint, PAL.gold, PAL.cyan],
+  item: [PAL.coral, PAL.violet, PAL.cyan], start: [PAL.coral, PAL.gold, PAL.cyan], pad: [PAL.amber, PAL.coral, PAL.violet], mini1: [PAL.blue, PAL.cyan, PAL.sky], mini2: [PAL.amber, PAL.coral, PAL.gold], mini3: [PAL.magenta, PAL.violet, PAL.cyan],
+  slip: [PAL.sky, PAL.blue, PAL.cyan], trick: [PAL.mint, PAL.cyan, PAL.gold], express: [PAL.gold, PAL.magenta, PAL.cyan], jump: [PAL.mint, PAL.gold, PAL.cyan],
 };
 export const flameOf = (kind) => FLAME[kind] || FLAME.item;
 
@@ -42,7 +42,7 @@ export const flameOf = (kind) => FLAME[kind] || FLAME.item;
 // smoke on it; mist: fine wet spray
 const srgb = (hex) => { const n = parseInt(hex.slice(1), 16), f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return [f(n >> 16), f((n >> 8) & 255), f(n & 255)]; };
 const paint = (h) => { const c = srgb(h); return { edge: c.map((v) => v * 0.45), core: c.map((v) => Math.min(1.4, v * 1.25 + 0.02)) }; };
-const G = (hex, dust, bits = [], o = {}) => { const all = bits.reduce((n, b) => n + (b[2] ?? 1), 0); let at = 0; return { col: srgb(hex), dust, bits: bits.length ? bits.map(([kind, cols, w = 1]) => ({ kind, cols: cols.map(paint), upTo: (at += w / all) })) : null, rate: 1, slow: 1, water: 0, mist: 0, smoke: false, ...o }; };
+const G = (hex, dust, bits = [], o = {}) => { const all = bits.reduce((n, b) => n + (b[2] ?? 1), 0); let at = 0; return { col: srgb(hex), air: srgb(hex).map((v) => v + (1 - v) * 0.34), dust, /* air: in the air it is paler than on the ground */ bits: bits.length ? bits.map(([kind, cols, w = 1]) => ({ kind, cols: cols.map(paint), upTo: (at += w / all) })) : null, rate: 1, slow: 1, water: 0, mist: 0, smoke: false, ...o }; };
 const RED = ['#9c4522', '#b5562c', '#7f3a20'], LEAF = ['#a8763a', '#8a5a2c', '#c79a4e', '#6f7f3a'], GRASS = ['#6fae3a', '#4f9a35', '#8cc04c'];
 export const GROUND = {
   road: G('#f4f4f8', 0, [], { smoke: true }),
@@ -61,9 +61,9 @@ export const GROUND = {
   gravel: G('#b9b2a6', 0.7, [['chip', ['#8f887c', '#a8a196']]]),
   tiles: G('#d2c6b2', 0.35, [], { smoke: true }), stone: G('#c4b8a4', 0.4, [['chip', ['#a0917c']]], { smoke: true }), wood: G('#c8ac84', 0.2, [], { smoke: true }), metal: G('#d0d6e0', 0, [], { smoke: true }),
   // Cambodia as it is. Laterite: the iron-red earth of the countryside; fine as flour when it is dry, it hangs in the air
-  laterite: G('#cc6330', 1.25, [['chip', RED, 3], ['blade', ['#b8a24a', '#93a040'], 1]], { slow: 1.5 }),
+  laterite: G('#e0a27a', 0.9, [['chip', RED, 3], ['blade', ['#b8a24a', '#93a040'], 1]], { slow: 1.2 }),
   // the ground between the temples of Angkor: pale orange sand over laterite, trodden leaves of the big trees
-  temple: G('#c08a5c', 0.95, [['leaf', LEAF, 3], ['chip', ['#8f6240', '#a87650'], 1]], { slow: 1.25 }),
+  temple: G('#cfa57c', 0.8, [['leaf', LEAF, 3], ['chip', ['#8f6240', '#a87650'], 1]], { slow: 1.1 }),
   // the pavements of Phnom Penh: grey-beige dust, fallen frangipani (the white and yellow champei flowers)
   city: G('#cfc0a6', 0.6, [['petal', ['#fffaf0', '#fff0c8', '#ffd65a'], 2], ['leaf', ['#8a9a4a', '#a8894a'], 1]], { rate: 0.4, smoke: true }),
   // the plateau of Bokor lives in the clouds: long wet grass, drops, a breath of mist instead of dust
@@ -71,7 +71,7 @@ export const GROUND = {
   // rice fields: brown water over mud, green shoots
   paddy: G('#c6b48a', 0, [['blade', ['#7fb83f', '#a8c850'], 1]], { water: 0.7, tint: [0.6, 0.5, 0.34] }),
   // what lies on the asphalt there: a film of red dust, of sand, of city dust; wet tarmac
-  roadRed: G('#e6b48e', 0.2, [], { smoke: true, slow: 1.3 }), roadSand: G('#e9d3b8', 0.14, [], { smoke: true }), roadCity: G('#ece6da', 0.08, [], { smoke: true }), roadWet: G('#eef4f8', 0, [], { smoke: true, mist: 0.35 }),
+  roadRed: G('#f0e7df', 0.08, [], { smoke: true }), roadSand: G('#e8dccb', 0.1, [], { smoke: true }), roadCity: G('#ece6da', 0.08, [], { smoke: true }), roadWet: G('#eef4f8', 0, [], { smoke: true, mist: 0.35 }),
 };
 GROUND.sugar = GROUND.sprinkles = GROUND.cream = GROUND.candy; GROUND.stardust = GROUND.space = GROUND.crystal = GROUND.star; GROUND.seabed = GROUND.coral; GROUND.puddle = GROUND.water; GROUND.rice = GROUND.paddy;
 GROUND.earth = GROUND.dirt; GROUND.dust = GROUND.dirt; GROUND.concrete = GROUND.pavement = GROUND.sidewalk = GROUND.tiles; GROUND.forest = GROUND.moss; GROUND.ice = GROUND.snow; GROUND.rock = GROUND.stone; GROUND.redsoil = GROUND.laterite;
@@ -94,9 +94,9 @@ export const S = {
   flash: spec({ sprite: 'burst', size: 1, grow: 1.5, life: [0.14, 0.2], add: 0.55, fout: 0.15, bias: 0.6, roll: [0, 6.28] }),
   fur: spec({ sprite: 'fur', size: 1, grow: 1.6, life: [0.2, 0.28], add: 0.6, fout: 0.1, bias: 0.5 }),
   glow: spec({ sprite: 'glow', size: 1, grow: 1.3, life: 0.26, alpha: 0.6, add: 0.65, fout: 0.05, bias: 0.5 }),
-  ring: spec({ sprite: 'ring', size: 1, grow: 3.0, life: 0.3, add: 0.5, fout: 0.25, bias: 0.4 }),
+  ring: spec({ sprite: 'ring', size: 1, grow: 2.4, life: 0.24, alpha: 0.75, add: 0.5, fout: 0.25, bias: 0.4 }),
   // flat on the road: a flash ring, a shock wave, a pool of light
-  wave: spec({ sprite: 'ring', size: 1, grow: 3.2, life: 0.34, add: 0.5, fout: 0.2, mode: FLAT, bias: 0.35 }),
+  wave: spec({ sprite: 'ring', size: 1, grow: 2.6, life: 0.28, alpha: 0.65, add: 0.5, fout: 0.2, mode: FLAT, bias: 0.35 }),
   shock: spec({ sprite: 'shock', size: 1, grow: 5, life: 0.45, add: 0.6, fout: 0.25, mode: FLAT, bias: 0.4 }),
   pool: spec({ sprite: 'glow', size: 1, grow: 1.15, life: 0.3, alpha: 0.6, add: 0.7, fout: 0.05, mode: FLAT, bias: 0.3 }),
   star: spec({ sprite: 'star', size: [0.2, 0.34], grow: 0.75, life: [0.5, 0.9], gravity: 9, drag: 0.8, add: 0.12, roll: [0, 6.28], rvel: [2, 7], fout: 0.75, bounce: 0.55 }),
@@ -104,9 +104,10 @@ export const S = {
   moon: spec({ sprite: 'moon', size: [0.2, 0.3], grow: 0.7, life: [0.5, 0.9], gravity: 3, drag: 1.2, add: 0.15, roll: [-0.6, 0.6], rvel: [1, 3], fout: 0.7 }),
   beam: spec({ sprite: 'beam', size: 1, grow: 0.7, life: 0.7, add: 0.85, mode: FOOT, fin: 0.12, fout: 0.45 }),
   // fire and smoke
-  fire: spec({ sprite: 'fireball', play: 'once', size: [0.42, 0.62], grow: 1.45, life: [0.2, 0.32], drag: 1.2, add: 0.4, cool: 0.35, fout: 0.65, rvel: [0, 3], bias: 0.2 }),
-  puff: spec({ sprite: 'puff', play: 'once', size: [0.6, 0.85], grow: 2.9, life: [0.55, 0.95], drag: 2.2, lift: 0.9, alpha: 0.6, add: 0, roll: [-0.35, 0.35], rvel: [0.1, 0.6], fin: 0.06, fout: 0.35, range: 0.35, flip: 1 }),
-  wisp: spec({ sprite: 'wisp', play: 'once', size: [0.2, 0.32], grow: 2.8, life: [0.5, 0.95], drag: 1.6, lift: 1.1, alpha: 0.4, add: 0, roll: [-0.4, 0.4], rvel: [0.2, 0.9], fin: 0.15, fout: 0.3, range: 0.2, flip: 1 }),
+  // a shred torn off a flame: its tip points where it flies
+  fire: spec({ sprite: 'flame', play: 'once', size: [0.26, 0.44], aspect: 1.7, grow: 0.75, life: [0.16, 0.28], drag: 1.2, add: 0.35, cool: 0.35, fout: 0.55, mode: ALONG, stretch: 0.0001, bias: 0.2 }),
+  puff: spec({ sprite: 'puff', play: 'once', size: [0.42, 0.66], grow: 3.0, life: [0.45, 0.85], drag: 2.4, lift: 0.7, alpha: 0.4, add: -1, roll: [-0.35, 0.35], rvel: [0.1, 0.6], fin: 0.1, fout: 0.2, range: 0.35, flip: 1 }),
+  wisp: spec({ sprite: 'wisp', play: 'once', size: [0.2, 0.32], grow: 2.8, life: [0.5, 0.95], drag: 1.6, lift: 1.1, alpha: 0.45, add: -1, roll: [-0.4, 0.4], rvel: [0.2, 0.9], fin: 0.15, fout: 0.3, range: 0.2, flip: 1 }),
   // things
   chip: spec({ sprite: 'clod', size: [0.06, 0.16], life: [0.4, 0.8], gravity: 17, drag: 0.4, add: 0, rvel: [3, 12], fout: 0.8, bounce: 0.35 }),
   blade: spec({ sprite: 'blade', size: [0.2, 0.36], life: [0.45, 0.85], gravity: 11, drag: 1.3, add: 0, rvel: [3, 10], fout: 0.75 }),

@@ -29,10 +29,10 @@ export function buildDriver(c, seat) {
     const p = new THREE.Vector3(); for (let o = b; o && o !== rigNode; o = o.parent) p.add(o.position); at[n] = p;
   }
   for (const [role, m] of Object.entries(meshes)) {
-    m.material = role === 'body_far' ? M.far : role === 'glass' ? M.glass : role === 'face' ? M.face || M.body : M.body;
+    m.material = role === 'body_far' ? M.far : role === 'glass' ? M.glass : role === 'fluff' ? M.fluff : role === 'face' ? M.face || M.body : M.body;
     m.boundingSphere = SPHERE.clone(); // (three.js would skin every vertex on the CPU to find it)
     m.castShadow = role === 'body' || role === 'body_far' || role === 'face';
-    if (role === 'glass') m.renderOrder = 3;
+    if (role === 'glass' || role === 'fluff') m.renderOrder = 3;
   }
   if (meshes.body_far) meshes.body_far.visible = false;
   for (const n of ['openL', 'openR']) if (bones[n]) bones[n].scale.setScalar(0.0001);
@@ -47,6 +47,6 @@ export function buildDriver(c, seat) {
     meshes.body.visible = !l; meshes.body_far.visible = !!l;
   };
   D.look = (o) => { setLook(M, o, performance.now() / 1000); };
-  D.dispose = () => { for (const m of [M.body, M.far, M.face, M.glass]) m?.dispose(); face?.dispose?.(); scene.traverse((o) => o.skeleton?.dispose()); };
+  D.dispose = () => { for (const m of [M.body, M.far, M.face, M.glass, M.fluff]) m?.dispose(); face?.dispose?.(); scene.traverse((o) => o.skeleton?.dispose()); };
   return D;
 }

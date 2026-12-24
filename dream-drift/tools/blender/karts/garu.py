@@ -29,12 +29,12 @@ k.add([rbox((1.04, .045, .055), gold, .015, 1, at=(0, .965, -1.385)), rbox((.055
 gate = plate(smooth_outline([(-.36, -.105), (.36, -.105), (.36, .105), (-.36, .105)], .035), .035, green, .012, 1); k.add(gate, 'gate', at=(0, .80, -1.405), rot=(0, 0, 0), far=.4, density=1.35)
 crate = rbox((.90, .20, .40), M('wood', WOOD), .018, 1, at=(0, 1.03, -1.12)); ci = rbox((.82, .2, .32), M('dark', '#4a2f1d'), 0, at=(0, 1.095, -1.12)); cut(crate, ci); k.add(crate, 'crate', sym=True, far=.5, density=.9)
 k.add(bolts([(x, y, -1.322) for x in (-.41, .41) for y in (.985, 1.075)], (0, 0, -1), .014, M('gold'), n=5), 'crateNails', far=0)
-fl = []; L1, L2 = M('leaf', '#4fb648'), M('leaf', '#7ccf52')
+fl = [], [], []; k.info['live'] = {}; L1, L2 = M('leaf', '#4fb648'), M('leaf', '#7ccf52')
 for i, (x, z, r, h, pc, hc, tx, tz) in enumerate(((-.33, -1.10, .105, .17, ROSE, GOLD, -26, 10), (-.135, -1.14, .125, .20, '#fff7ec', '#ffb81f', -34, 4), (.075, -1.09, .105, .24, '#ffd23f', '#e8702a', -22, -4), (.27, -1.13, .12, .17, ROSE, '#fff2b0', -34, -10), (.40, -1.06, .075, .22, '#b48bff', GOLD, -10, -20), (-.43, -1.00, .07, .23, '#b48bff', GOLD, -4, 22))):
-    fl.append(move(flower(r, M('cloth', pc, tex=False), M('cloth', hc, tex=False), 5, h, L1, (tx, tz)), (x, 1.09, z)))
+    fl[i % 3].append(move(flower(r, M('cloth', pc, tex=False), M('cloth', hc, tex=False), 5, h, L1, (tx, tz)), (x, 1.09, z)))
 for i in range(16):
-    x = -.42 + i * .056; q = lens((.11, .05, .17), L1 if i % 2 else L2, 6); move(q, (x, 1.13 + .02 * (i % 3), -1.24 + .20 * ((i * 5) % 3) / 2), (-38 - 20 * (i % 2), i * 70, 0)); fl.append(q)
-k.add(fl, 'flowers', far=.33, angle=60)
+    x = -.42 + i * .056; q = lens((.11, .05, .17), L1 if i % 2 else L2, 6); move(q, (x, 1.13 + .02 * (i % 3), -1.24 + .20 * ((i * 5) % 3) / 2), (-38 - 20 * (i % 2), i * 70, 0)); fl[0].append(q)
+for i, q in enumerate(fl): k.bone(f'flowers{i}', (0, 1.06, -1.12)); k.add(q, f'flowers{i}', bone=f'flowers{i}', far=.33, angle=60); k.info['live'][f'flowers{i}'] = ['sway', (4.2, 2.1, 1.7)[i], .10, (.002, .011, .013)[i], (.002, .012, .014)[i]]   # they nod in the corners, each in its own time
 
 # ---- mudguards, steps
 def guard(at, R, W, a0, a1): return move(arch(R + .075, W, .035, a0, a1, green, 10, .0, .035), at)

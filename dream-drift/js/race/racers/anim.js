@@ -308,6 +308,15 @@ export function animate(D, k, dt, now = false) {
     }
   }
 
+  // ---------------------------------------------------------------- fluff: lies down in the wind, flies off when hit, grows back
+  const fl = D.M.fluff?.userData.fluff;
+  if (fl) {
+    fl.w = t % 1000; fl.x = damp(fl.x, clamp(sn + (boost > 0 ? 0.35 : 0), 0, 1.3), 5, dt);
+    if (hurt && !st.bald) st.bald = 1; if (now) st.bald = 0;
+    if (st.bald) { st.bald += dt; fl.y = clamp((st.bald - 1) / 0.75, 0, 1); fl.z = 1; if (st.bald > 2.1 && !hurt) { st.bald = 0; fl.y = 0; fl.z = 0; } }
+    else { fl.y = 0; fl.z = now ? 1 : Math.min(1, fl.z + dt * 1.1); }
+  }
+
   // ---------------------------------------------------------------- the face
   let want = EXPR.normal;
   if (st.holdT > 0 && st.hold >= 0) want = st.hold;

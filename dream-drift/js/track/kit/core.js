@@ -144,7 +144,7 @@ export function solidMaterial(K, { tri = false, glow = 1, sway = false, side = T
   patch(m, `kit-solid|${tri}|${fine}|${sway}|${!!cloth}`, {
     uniforms: { kTime: K.U.time, kWind: K.U.wind, kSurf: { value: surfTexture() }, kGlowS: { value: glow }, kDetail: { value: detail }, kThru: { value: cloth } },
     vertex: [
-      ['#include <common>', 'attribute vec4 aSurf; attribute vec2 uv; varying vec4 vSurf; varying vec3 vPs; varying vec3 vNs;\n#ifdef KIT_SWAY\nattribute vec4 aKit;' + WIND_GLSL + '\n#endif'],
+      ['#include <common>', 'attribute vec4 aSurf; varying vec4 vSurf; varying vec3 vPs; varying vec3 vNs;\n#ifdef KIT_SWAY\nattribute vec4 aKit;' + WIND_GLSL + '\n#endif'],
       ['#include <begin_vertex>', /* glsl */`
         vSurf = aSurf;
         #ifdef KIT_TRI

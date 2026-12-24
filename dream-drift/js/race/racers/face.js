@@ -77,8 +77,9 @@ void ddFace( inout vec3 col, inout float rough, inout vec3 emit, inout vec3 k, v
       col = mix( col, c, inM * front ); rough = mix( rough, 0.30, inM * front ); k *= 1.0 - inM; emit += c * inM * front * 0.05;
       // the line of the lips, rounder at the corners; the lower lip throws a small shade and catches a little light
       float dl = abs( u ) > 1.0 ? length( vec2( ( abs( u ) - 1.0 ) * W, q.y - base ) ) : mix( abs( q.y - base ) * inversesqrt( 1.0 + fM1.x * fM1.x * 1.5 * uu ), abs( d ), open );
-      float lwv = lw * ( 0.62 + 0.5 * ( 1.0 - uu ) * ( 1.0 - open ) + 0.14 * open ), ln = smoothstep( lwv * 0.5 + aa, lwv * 0.5 - aa, dl );
-      float dim = fSeg( vec2( abs( q.x ), q.y ), vec2( W * 1.00, base + W * 0.10 ), vec2( W * 1.08, base - W * 0.10 ) ); ln = max( ln, smoothstep( lw * 0.42 + aa, lw * 0.42 - aa, dim ) * smoothstep( 0.35, 0.9, fM1.x ) );
+      float lowr = smoothstep( 0.2, -0.6, ( q.y - base ) / max( fM1.z * W, 1e-4 ) ) * open;
+      float lwv = lw * ( ( 0.70 + 0.45 * ( 1.0 - uu ) ) * ( 1.0 - open ) + ( 0.62 - 0.22 * lowr ) * open ), ln = smoothstep( lwv * 0.5 + aa, lwv * 0.5 - aa, dl ) * ( 1.0 - 0.35 * lowr );
+      float dim = length( ( vec2( abs( q.x ), q.y ) - vec2( W * 1.16, base + W * 0.06 ) ) / ( W * vec2( 0.20, 0.30 ) ) ); col = mix( col, skin * vec3( 0.90, 0.72, 0.70 ), smoothstep( 1.0, 0.1, dim ) * smoothstep( 0.4, 1.0, fM1.x * 0.7 + gapO * 0.6 ) * 0.45 * front );
       col = mix( col, fMLine, ln * front * 0.92 );
       float below = L - q.y; col = mix( col, skin * vec3( 0.86, 0.72, 0.74 ), smoothstep( lw * 3.2, 0.0, below ) * step( 0.0, below ) * ( 1.0 - ln ) * kk * front * 0.55 );
     } }
@@ -93,33 +94,33 @@ void ddFace( inout vec3 col, inout float rough, inout vec3 emit, inout vec3 k, v
       float d = min( dT, dB ); if ( over > 0.0 ) d = -over * R.x; float e0 = 1.0 - length( p / R );
       float sq = fMisc.w, inE = smoothstep( -aa, aa, d ) * step( 0.004, T - B ) * ( 1.0 - sq );
       // the lid: skin that rolls over the ball
-      float sock = smoothstep( -0.02, 0.10, e0 ) * front; vec3 lid = fLid * ( 0.86 + 0.20 * smoothstep( 0.0, R.y * 0.9, abs( p.y - T ) ) );
+      float sock = smoothstep( -0.02, 0.10, e0 ) * front; vec3 lid = mix( fLid, skin, 0.35 + 0.55 * smoothstep( 0.0, R.y * 0.8, abs( p.y - T ) ) );
       col = mix( col, lid, sock * ( 1.0 - inE ) * 0.9 ); fN.y += sock * ( 1.0 - inE ) * clamp( p.y / R.y, -1.0, 1.0 ) * 0.35;
       // the ball
       float sg = fGaze.x * sd; vec2 c0 = vec2( sg * R.x * 0.30 - R.x * 0.05, fGaze.y * R.y * 0.24 - R.y * 0.03 ); vec2 po = vec2( par.x * sd, par.y ) * -0.006;
       vec2 q = ( p - c0 - po ) / ( R * fEye2.x ); float r = length( q ), ia = aa / ( R.x * fEye2.x );
       vec3 white = fWhite * mix( vec3( 0.62, 0.56, 0.76 ), vec3( 1.0 ), smoothstep( 0.0, R.y * 0.55, T - p.y ) ) * mix( vec3( 0.86, 0.80, 0.90 ), vec3( 1.0 ), smoothstep( -0.05, 0.45, e0 ) );
-      float ang = atan( q.y, q.x ); vec3 ir = mix( fIris * 0.62, fIris, smoothstep( 0.75, -0.2, q.y ) ); ir = mix( ir, fIris2, smoothstep( 0.10, -0.85, q.y ) * smoothstep( 0.98, 0.45, r ) * 0.9 );
-      ir *= 0.93 + 0.14 * sin( ang * 22.0 + sin( ang * 7.0 ) * 2.0 ) * smoothstep( 0.30, 0.8, r );
-      ir = mix( ir, fRing, smoothstep( 0.76, 0.94, r ) ); ir = mix( ir, fPupil, smoothstep( 0.44 * fGaze.z + ia, 0.44 * fGaze.z - ia, r ) );
+      float ang = atan( q.y, q.x ), pu = 0.46 * fGaze.z * fEye2.w; vec3 ir = mix( fIris, fRing, smoothstep( -0.30, 0.85, q.y ) * 0.80 );
+      ir = mix( ir, fIris2, smoothstep( 0.05, -0.80, q.y + q.x * q.x * 0.35 ) * smoothstep( 1.02, 0.55, r ) ); ir = mix( ir, fRing * 0.8, smoothstep( 0.80, 1.0, r ) * 0.85 );
+      ir = mix( ir, fPupil, smoothstep( pu + ia + 0.05, pu - ia - 0.01, r ) );
       vec3 c = mix( white, ir, smoothstep( 1.0 + ia, 1.0 - ia, r ) );
       if ( fGaze.w > 0.01 ) { float s = fract( ang / 6.2832 * sd + r * 1.35 - t * 1.6 ); c = mix( c, mix( white, fRing, smoothstep( 0.30, 0.38, s ) * smoothstep( 0.80, 0.72, s ) * smoothstep( 1.25, 1.05, r ) ), fGaze.w ); }
-      vec2 qh = vec2( q.x * sd, q.y ) - vec2( 0.30, 0.40 ), q2 = vec2( q.x * sd, q.y ) + vec2( 0.36, 0.46 );
-      float hl = smoothstep( 1.0 + 3.0 * ia, 1.0 - 3.0 * ia, length( qh / vec2( 0.30, 0.25 ) ) ) + smoothstep( 1.0 + 6.0 * ia, 1.0 - 6.0 * ia, length( q2 / vec2( 0.13, 0.11 ) ) ) * 0.8; hl *= fOwn.y * ( 1.0 - fGaze.w );
+      vec2 qh = ( vec2( q.x * sd, q.y ) - vec2( 0.30, 0.42 ) ) * mat2( 0.94, -0.34, 0.34, 0.94 ), q2 = vec2( q.x * sd, q.y ) + vec2( 0.34, 0.48 );
+      float hl = smoothstep( 1.08 + 3.0 * ia, 0.92 - 3.0 * ia, length( qh / vec2( 0.34, 0.27 ) ) ) + smoothstep( 1.1 + 6.0 * ia, 0.9 - 6.0 * ia, length( q2 / vec2( 0.15, 0.12 ) ) ) * 0.75; hl *= fOwn.y * ( 1.0 - fGaze.w );
       c = mix( c, vec3( 1.0 ), clamp( hl, 0.0, 1.0 ) ); float m = inE * front;
       col = mix( col, c, m ); rough = mix( rough, 0.13, m ); k *= 1.0 - m; emit += ( c * ( 0.10 + fOwn.x ) + hl * 0.55 ) * m;
       fN.xy += m * vec2( clamp( nx, -1.0, 1.0 ) * sd * 0.55, clamp( p.y / R.y, -1.0, 1.0 ) * 0.45 );
       // the lash line, heavier outside, with a flick; a finer line below
       float wv = lw * ( 0.55 + 0.62 * smoothstep( -0.9, 0.95, nx ) ) * ( 0.55 + 0.45 * fEye2.z ), dl = over > 0.0 ? length( vec2( over * R.x, p.y - T ) ) : abs( dT );
       float ln = smoothstep( wv * 0.5 + aa, wv * 0.5 - aa, dl );
-      if ( fEye2.z > 0.05 ) { vec2 c1 = vec2( R.x * 0.93, min( R.y * 0.30 * L.x, L.z * R.y + L.w * R.x ) ); float fl = fSeg( p, c1, c1 + R * vec2( 0.42, 0.14 ) * fEye2.z ), f2 = fSeg( p, c1 + R * vec2( -0.10, 0.20 ), c1 + R * vec2( 0.26, 0.42 ) * fEye2.z );
-        float tp = 1.0 - 0.75 * smoothstep( c1.x, c1.x + R.x * 0.42, p.x ); ln = max( ln, max( smoothstep( lw * 0.45 * tp + aa, lw * 0.45 * tp - aa, fl ), smoothstep( lw * 0.36 * tp + aa, lw * 0.36 * tp - aa, f2 ) ) ); }
+      if ( fEye2.z > 0.05 ) { vec2 c1 = vec2( R.x * 0.80, min( R.y * 0.50 * L.x, L.z * R.y + L.w * R.x * 0.8 ) ), wd = R * vec2( 0.62, 0.22 ) * fEye2.z; float h = clamp( dot( p - c1, wd ) / dot( wd, wd ), 0.0, 1.0 );
+        float wg = length( p - c1 - wd * h - vec2( 0.0, R.y * 0.14 * h * h ) ) - lw * 0.62 * ( 1.0 - h * 0.92 ); ln = max( ln, smoothstep( aa, -aa, wg ) ); }
       ln = max( ln, 0.45 * smoothstep( lw * 0.20 + aa, lw * 0.20 - aa, over > 0.0 ? 1.0 : abs( dB ) ) * smoothstep( -0.4, 0.6, nx ) * step( 0.2, L.y ) );
       ln *= 1.0 - sq;
       if ( sq > 0.01 ) { vec2 v = vec2( -R.x * 0.72, 0.0 ); float ch = min( fSeg( p, vec2( R.x * 0.85, R.y * 0.52 ), v ), fSeg( p, vec2( R.x * 0.85, -R.y * 0.52 ), v ) ); ln = max( ln, smoothstep( lw * 0.62 + aa, lw * 0.62 - aa, ch ) * sq ); }
       col = mix( col, fLine, ln * front ); rough = mix( rough, 0.45, ln * front ); k *= 1.0 - ln * front;
       // the fold above the lid
-      float cr = abs( length( ( p - vec2( 0.0, R.y * 0.02 ) ) / ( R * vec2( 1.10, 1.20 ) ) ) - 1.0 ) * R.x; col = mix( col, col * vec3( 0.80, 0.58, 0.60 ), smoothstep( lw * 0.22 + aa * 1.5, 0.0, cr ) * step( 0.25 * R.y, p.y ) * smoothstep( 1.0, 0.5, abs( nx ) ) * front * 0.7 * ( 1.0 - ln ) );
+      float cr = abs( length( ( p - vec2( 0.0, R.y * 0.02 ) ) / ( R * vec2( 1.10, 1.20 ) ) ) - 1.0 ) * R.x; col = mix( col, col * vec3( 0.90, 0.74, 0.74 ), smoothstep( lw * 0.30 + aa * 1.5, 0.0, cr ) * step( 0.25 * R.y, p.y ) * smoothstep( 1.0, 0.5, abs( nx ) ) * front * 0.7 * ( 1.0 - ln ) );
       // tears gather below
       if ( fMisc.y > 0.01 ) { float td = fract( t * 0.7 + sd * 0.23 ); vec2 q3 = p - vec2( R.x * 0.45, -R.y * ( 0.95 + td * 1.3 ) ); float dr = length( vec2( q3.x, q3.y * ( q3.y > 0.0 ? 0.55 : 1.0 ) ) ) - R.x * 0.20 * ( 1.0 - td * 0.35 );
         float dm = smoothstep( aa, -aa, dr ) * fMisc.y * smoothstep( 1.0, 0.85, td ) * front; col = mix( col, vec3( 0.55, 0.85, 1.0 ), dm * 0.75 ); rough = mix( rough, 0.05, dm ); fN.xy += dm * q3 / R.x * 2.2; k *= 1.0 - dm; }
@@ -148,7 +149,7 @@ class DrawnFace {
     const f = data.face, e = f.eye || {}, b = f.brow || {}, M = f.mouth || {}, v4 = (a = 0, b2 = 0, c = 0, d = 0) => ({ value: new THREE.Vector4(a, b2, c, d) }), col = (v) => ({ value: C(v) });
     this.f = f;
     this.u = {
-      fEye: v4(e.x, e.y, e.rx, e.ry), fEye2: v4(e.size ?? 0.8, e.turn ?? 0, e.lash ?? 0, 0), fLidL: v4(1, 1, 2, 0), fLidR: v4(1, 1, 2, 0), fGaze: v4(0, 0, 1, 0),
+      fEye: v4(e.x, e.y, e.rx, e.ry), fEye2: v4(e.size ?? 0.8, e.turn ?? 0, e.lash ?? 0, e.pup ?? 1), fLidL: v4(1, 1, 2, 0), fLidR: v4(1, 1, 2, 0), fGaze: v4(0, 0, 1, 0),
       fBrow: v4(b.y ?? 0.1, b.len ?? 0.05, b.w ?? 0, b.taper ?? 0.4), fBrowS: v4(), fMouth: v4(M.x ?? 0, M.w ?? 0.07, M.y ?? 0.1, M.line_w ?? (M.w ?? 0.07) * 0.13), fM1: v4(0, 0, 0, 1), fM2: v4(), fMisc: v4(), fTeeth: v4(M.tooth ?? 1, M.gap ?? 0, 0, 0),
       fIris: col(e.iris ?? '#7a4a20'), fIris2: col(e.iris2 ?? '#d8a060'), fRing: col(e.ring ?? '#2a1408'), fPupil: col(e.pupil ?? '#140a10'), fWhite: col(e.white ?? '#ffffff'), fLine: col(e.line ?? '#2a1430'), fLid: col(f.lid ?? f.skin ?? '#ffc8a8'),
       fBrowC: col(b.color ?? '#5a3020'), fMLine: col(M.line ?? '#7a2030'), fMIn: col(M.inside ?? '#7a1830'), fTongue: col(M.tongue ?? '#ff7a88'), fToothC: col(M.teeth ?? '#ffffff'), fOwn: v4(e.glow ?? 0, e.shine ?? 1, 0, 0),

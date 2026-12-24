@@ -72,7 +72,7 @@ export class KartFX {
     for (const a of AURAS) if (k[a] > 0 && this.lod > 0 && (a !== 'invuln' || (k.spin <= 0 && !(k.shield > 0) && !(k.comet > 0)))) fx.keepAura(a, k); // drawn from the state, if nobody attached them
     if (this.lod === 0) { this.quiet(); this.power = 0; this.bumpWas = k.bumpFx; return; }
 
-    this.drift(dt); this.flames(dt); this.dust(dt); this.air_(dt); this.contact(dt); this.head(dt); this.windRush(dt);
+    this.drift(dt); this.flames(dt); this.chimney(dt); this.dust(dt); this.air_(dt); this.contact(dt); this.head(dt); this.windRush(dt);
     if (k.finished && !this.finished) { this.finished = true; if (k.isHuman || k.finishPlace <= 3) fx.burst('confetti', _m.copy(k.pos).setY(k.pos.y + 2.5), { kart: k }); }
   }
 
@@ -132,12 +132,12 @@ export class KartFX {
       const C = lv === 3 ? PAL.magenta : DRIFT[lv], next = lv === 0 ? 0.7 : lv === 1 ? 1.45 : 2.4, prev = lv === 0 ? 0 : lv === 1 ? 0.7 : 1.45;
       const charge = lv === 3 ? 1 : clamp((k.drift.charge - prev) / (next - prev), 0, 1);
       const pop = 1 + 0.75 * Math.exp(-this.levelT * 8) * (lv ? 1 : 0);
-      const base = (lv === 0 ? 0.4 + 0.5 * charge : 1.42 + 0.3 * (lv - 1) + 0.16 * charge) * (outer ? 1 : 0.8) * this.power * pop * this.size;
+      const base = (lv === 0 ? 0.36 + 0.4 * charge : 1.2 + 0.16 * (lv - 1) + 0.12 * charge) * (outer ? 1 : 0.8) * this.power * pop * this.size;
       const rate = 15 + lv * 2, T0 = this.t * rate + i * 7.3, step = Math.floor(T0), f = ease(T0 - step); // shapes melt into each other, the brightness stays
       const by = y + 0.17 * this.size, strong = lv === 0 ? 0.55 : 1;
       let edge = C.edge, core = C.core;
       if (lv === 3) { const q = hueAt(0.86 + 0.14 * Math.sin(this.t * 9 + i)); edge = q.edge; }
-      A.quad(F.glow, x, by, z, base * 1.7, base * 1.4, C.glow, C.edge, 0.5 * strong, 0.6, 0, FACE, 0, 1, 0, 0.7, y, 0.25);
+      A.quad(F.glow, x, by, z, base * 1.6, base * 1.35, C.glow, C.edge, 0.42 * strong, 0.6, 0, FACE, 0, 1, 0, 0.7, y, 0.25);
       this.light(x, z, base * 2.9, C.glow, 0.6 * strong);
       // a fan of spikes, thrown outwards and back along the road; each one shoots out, thins and is gone in a tenth of a second
       const bx = -this.fwx, bz = -this.fwz, out = outer ? 1 : 0.6, spikes = Math.round([2, 6, 8, 9][lv] * (0.4 + 0.6 * this.lod));
@@ -149,12 +149,12 @@ export class KartFX {
       }
       if (lv === 2) for (let j = 0; j < 2; j++) { // amber: it burns
         const an = 0.35 + 0.75 * j + 0.2 * Math.sin(this.t * 13 + j * 2), hx = bx * Math.cos(an) + ox * Math.sin(an), hz = bz * Math.cos(an) + oz * Math.sin(an), q = 1 / Math.hypot(hx, 0.42, hz);
-        A.quad(F.flame + (this.t * 17 + j * 3.3 + i * 2) % 8, x, by - 0.1, z, base * 0.62, base * (1.25 - 0.3 * j), C.edge, C.core, 0.9, 0.35, 0, FOOT, hx * q, 0.42 * q, hz * q, 0.3, y - 0.05, 0.1, j ? 1 : -1);
+        A.quad(F.flame + (this.t * 17 + j * 3.3 + i * 2) % 8, x, by - 0.1, z, base * 0.46, base * (0.98 - 0.22 * j), C.edge, C.core, 0.9, 0.35, 0, FOOT, hx * q, 0.42 * q, hz * q, 0.3, y - 0.05, 0.1, j ? 1 : -1);
       }
       for (let j = 0; j < 2; j++) {
         const id = step + j, a = j ? f : 1 - f, h1 = hash(id + i * 31), s = base * (0.9 + 0.22 * hash(id + 5));
         A.quad(F.fur + (id & 3), x, by, z, s * 1.45, s * 1.3, edge, core, a * strong, 0.2, h1 * TAU, FACE, 0, 1, 0, 0.55, y, 0.12);
-        A.quad(F.burst + ((id + 1) & 3), x, by, z, s * 0.98, s * 0.9, edge, core, a * strong, 0.1, h1 * 11, FACE, 0, 1, 0, 0.6, y, 0.05);
+        A.quad(F.burst + ((id + 1) & 3), x, by, z, s * (0.92 - 0.16 * fx.day), s * (0.84 - 0.14 * fx.day), edge, core, a * strong, 0.1, h1 * 11, FACE, 0, 1, 0, 0.6, y, 0.05);
       }
 
       // ---- what flies off it. Backwards along the road, outwards, up; seen from the kart
@@ -167,7 +167,7 @@ export class KartFX {
         const o = this.off(A, S.bolt, x + vx * 0.25, y + 0.18 + R() * 0.2, z + vz * 0.25, vx * 2 + ox, 1.6 * R(), vz * 2 + oz, 1, 0.85 + 0.4 * R(), C.edge, C.core);
         if (o < 0) break;
       }
-      if (lv === 2) for (let m = this.due(2 + i, 20 * out, dt); m > 0; m--) { // amber: a fan of fire
+      if (lv === 2) for (let m = this.due(2 + i, 14 * out, dt); m > 0; m--) { // amber: a fan of fire
         const s = 1 + R() * 3; this.off(A, S.fire, x + bx * 0.2, y + 0.16, z + bz * 0.2, bx * (1.5 + 4 * R()) + ox * s, 0.4 + 1.6 * R(), bz * (1.5 + 4 * R()) + oz * s, 0.93, 0.75, C.edge, C.core);
         if (R() < 0.5) this.off(A, S.ember, x, y + 0.1, z, bx * 3 + ox * s * 1.4, 2 + 4 * R(), bz * 3 + oz * s * 1.4, 0.92, 1, C.edge, C.core);
       }
@@ -188,7 +188,7 @@ export class KartFX {
         this.rib[i].add(x, y + 0.14, z);
       }
       // ---- tyre smoke, tinted by the light of the sparks
-      if (on && gnd.smoke) for (let m = this.due(6 + i, (outer ? 30 : 15) * speed01, dt); m > 0; m--) {
+      if (on && gnd.smoke) for (let m = this.due(6 + i, (outer ? 17 : 8) * speed01, dt); m > 0; m--) {
         const L = fx.smokeTint(gnd.col, C.glow, lv ? 0.2 : 0);
         const bk = R() * 0.3; this.off(M, S.puff, x + bx * (0.35 + bk) + ox * 0.25, y + 0.24, z + bz * (0.35 + bk) + oz * 0.25, bx * (1 + 2 * R()) + ox * (1.4 + 2.2 * R()), 0.5 + 0.9 * R(), bz * (1 + 2 * R()) + oz * (1.4 + 2.2 * R()), 0.62, 0.78 + 0.35 * R(), L.shade, L.lit);
       }
@@ -196,12 +196,22 @@ export class KartFX {
     if (dead) return;
   }
 
+  // ---------------------------------------------------------------- a kart with a chimney (a point called smoke in its model) puffs, faster with speed
+  chimney(dt) {
+    const { fx, k } = this, node = this.smoke === undefined ? (this.smoke = k.rig.car?.part('smoke') || null) : this.smoke;
+    if (!node || this.far > 60) return;
+    for (let m = this.due(11, 5 + 7 * Math.min(1, Math.abs(k.speed) / 25), dt); m > 0; m--) {
+      const p = _m.copy(node.position).applyMatrix4(k.rig.visual.matrixWorld), L = fx.smokeTint(k.boost > 0 ? PAL.white.glow : fx.exhaustGrey, PAL.white.glow, 0);
+      this.off(fx.parts.soft, S.puff, p.x, p.y, p.z, (R() - 0.5) * 0.7, 3 + R(), (R() - 0.5) * 0.7, 0.8, 0.5 + 0.35 * R(), L.shade, L.lit); // up and over the camera
+    }
+  }
+
   // ---------------------------------------------------------------- the exhausts: idle puffs, and the flames of a boost
   flames(dt) {
     const { fx, k } = this, A = fx.parts.add, M = fx.parts.soft, F = fx.F, on = k.boost > 0 || k.comet > 0 || k.express > 0;
     if (on && this.flame < 0.02) this.flameT = 0;
     this.flame += ((on ? 1 : 0) - this.flame) * (1 - Math.exp(-(on ? 26 : 9) * dt));
-    const b = this.back, up = 0.3;
+    const b = this.back, up = 0.1;
     this.launchT = Math.max(0, this.launchT - dt);
     const race = fx.race;
     if (race && race.phase === 'race' && race.raceTime < 1.4 && k.throttle > 0.2 && Math.abs(k.speed) < 13 && !k.air) this.launchT = 0.1;
@@ -221,21 +231,22 @@ export class KartFX {
     const lvl = this.kind === 'mini3' || this.kind === 'express' ? 3 : this.kind === 'mini2' || this.kind === 'item' || this.kind === 'start' ? 2 : 1;
     const rainbow = k.comet > 0 || this.kind === 'mini3', two = flameOf(this.kind);
     let C = two[0]; const D = two[1], E = two[2];
-    const kick = Math.exp(-this.flameT * 7), len = (1.25 + 0.2 * lvl + 0.95 * kick) * this.flame * this.size, wid = (0.6 + 0.06 * lvl + 0.22 * kick) * Math.sqrt(this.flame) * this.size;
-    if (rainbow) { const q = hueAt(this.t * 1.1); fx.rain.edge = q.edge; fx.rain.core = q.core; fx.rain.glow = PAL.magenta.glow; C = fx.rain; }
+    const kick = Math.exp(-this.flameT * 7), len = (1.15 + 0.18 * lvl + 0.85 * kick) * this.flame * this.size, wid = (0.42 + 0.04 * lvl + 0.14 * kick) * Math.sqrt(this.flame) * this.size;
+    // (a comet runs through all colours, a full charge stays magenta at heart)
+    if (rainbow) { const q = hueAt(k.comet > 0 ? this.t * 1.1 : 0.86 + 0.09 * Math.sin(this.t * 7)); fx.rain.edge = q.edge; fx.rain.core = q.core; fx.rain.glow = PAL.magenta.glow; C = fx.rain; }
     for (let i = 0; i < this.pipe.length; i++) {
       const p = this.pipe[i], px = p.x + b.x * 0.05, py = p.y + b.y * 0.05, pz = p.z + b.z * 0.05;
       // blown back and a little up and apart, so from behind you see tongues and not dots
       const side = i % 2 === 0 ? 1 : -1, wob = Math.sin(this.t * 23 + i * 2) * 0.05;
-      const ax = b.x + this.lx * side * (0.34 + wob), ay = b.y + up + 0.06 * Math.sin(this.t * 17 + i * 3), az = b.z + this.lz * side * (0.34 + wob), al = 1 / Math.hypot(ax, ay, az);
+      const ax = b.x + this.lx * side * (0.13 + wob), ay = b.y + up + 0.06 * Math.sin(this.t * 17 + i * 3), az = b.z + this.lz * side * (0.13 + wob), al = 1 / Math.hypot(ax, ay, az);
       const fr = (this.t * 15 + i * 3.4) % 8, fr2 = (this.t * 19 + i * 5.1 + 4) % 8;
-      A.quad(F.glow, px + b.x * 0.2, py, pz + b.z * 0.2, wid * 3.0, wid * 2.8, D.glow, D.edge, 0.55 * this.flame, 0.6, 0, FACE, 0, 1, 0, 0.4);
+      A.quad(F.glow, px + b.x * 0.2, py, pz + b.z * 0.2, wid * 2.6, wid * 2.4, D.glow, D.edge, 0.4 * this.flame, 0.6, 0, FACE, 0, 1, 0, 0.4);
       A.quad(F.flame + fr, px, py, pz, wid * 1.65, len * 1.15, C.edge, C.core, 0.95, 0.25, 0, FOOT, ax * al, ay * al, az * al, 0.15, -1e4, 0, side);
       A.quad(F.flame + fr2, px, py, pz, wid * 1.15, len * 0.6, D.edge, D.core, 0.9, 0.3, 0, FOOT, ax * al, ay * al, az * al, 0.3, -1e4, 0, -side);
       A.quad(F.swirl, px, py, pz, wid * (1.05 + 0.5 * kick), wid * (1.05 + 0.5 * kick), E.edge, E.core, 0.95 * this.flame, 0.35, -this.t * 16 * side, FACE, 0, 1, 0, 0.35);
-      for (let m = this.due(12 + i, 24 + 26 * kick, dt); m > 0; m--) {
-        const v = 3.5 + 5 * R(), q = rainbow ? hueAt(R()) : C;
-        this.off(A, S.fire, px + b.x * len * 0.5, py + b.y * len * 0.5 + 0.06, pz + b.z * len * 0.5, ax * v + (R() - 0.5), 0.5 + 1.3 * R(), az * v + (R() - 0.5), 0.95, 0.62 + 0.4 * R(), q.edge, q.core);
+      for (let m = this.due(12 + i, 20 + 22 * kick, dt); m > 0; m--) {
+        const v = 3.5 + 5 * R(), q = k.comet > 0 ? hueAt(R()) : rainbow ? hueAt(0.74 + 0.24 * R()) : C;
+        this.off(A, S.fire, px + b.x * len * 0.5, py + b.y * len * 0.5 + 0.06, pz + b.z * len * 0.5, ax * v + (R() - 0.5) * 1.6, 0.3 + 0.9 * R(), az * v + (R() - 0.5) * 1.6, 0.95, 0.8 + 0.5 * R(), q.edge, q.core);
       }
       for (let m = this.due(16 + i, 11 + 30 * kick, dt); m > 0; m--) { const v = 5 + 8 * R(), q = rainbow ? hueAt(R()) : R() < 0.3 ? D : C; this.off(A, S.spark, px, py, pz, ax * v + (R() - 0.5) * 3, 0.5 + 2.5 * R(), az * v + (R() - 0.5) * 3, 0.94, 1, q.edge, q.core); }
     }
@@ -256,9 +267,9 @@ export class KartFX {
     for (let i = 0; i < 2; i++) {
       const w = this.wheel[i], own = i ? -1 : 1, bx = -this.fwx, bz = -this.fwz;
       if (g.dust > 0) for (let m = this.due(20 + i, 17 * g.dust * strong, dt); m > 0; m--) {
-        const L = fx.smokeTint(g.col, PAL.white.glow, 0), bk = 0.2 + 0.3 * R();
-        const o = this.off(M, S.puff, w.x + bx * bk, w.y + 0.2, w.z + bz * bk, bx * 1.5 + this.lx * own * (0.5 + 1.6 * R()), 0.6 + 1.1 * R(), bz * 1.5 + this.lz * own * (0.5 + 1.6 * R()), 0.55, 0.72 + 0.5 * R(), L.shade, L.lit);
-        if (o < 0) break; M.D[o + LIFE] *= g.slow;
+        const L = fx.smokeTint(g.air, PAL.white.glow, 0), bk = 0.2 + 0.3 * R();
+        const o = this.off(M, S.puff, w.x + bx * bk, w.y + 0.2, w.z + bz * bk, bx * 1.5 + this.lx * own * (0.5 + 1.6 * R()), 0.6 + 1.1 * R(), bz * 1.5 + this.lz * own * (0.5 + 1.6 * R()), 0.55, 0.9 + 0.6 * R(), L.shade, L.lit);
+        if (o < 0) break; M.D[o + LIFE] *= g.slow; M.D[o + ALPHA] = 0.34 + 0.34 * Math.min(1, g.dust);
       }
       if (g.mist > 0 && v > 8) for (let m = this.due(22 + i, 11 * g.mist * strong, dt); m > 0; m--) { // wet ground: a pale veil low behind the wheels
         const L = fx.smokeTint(fx.mistCol, PAL.white.glow, 0), o = this.off(M, S.wisp, w.x + bx * 0.4, w.y + 0.22, w.z + bz * 0.4, bx * 1.2 + this.lx * own * (0.3 + R()), 0.5 + 0.8 * R(), bz * 1.2 + this.lz * own * (0.3 + R()), 0.7, 1.7, L.shade, L.lit); if (o < 0) break; M.D[o + ALPHA] = 0.24;

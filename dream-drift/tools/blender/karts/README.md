@@ -58,13 +58,15 @@ k.build(paint)
   the seat back: keep its top at about hips + 0.42 m, for tiny racers lower. Width between the bolsters: `width`.
 * one `exhaust.*` empty per pipe mouth, `r` = its radius (the boost flames start there). A kart without pipes needs them too (a steam whistle, a magic wand …).
 * lamps with the finishes `head` and `tail`.
-* moving extras: `k.bone('key', at)`, then `k.add(…, at=at, bone='key')`; `k.info['spin'] = {'key': ['z', .1]}` turns it with the back wheels (axis, ratio), or
-  the game moves `car.part('key')`.
+* moving extras: `k.bone('key', at)`, then `k.add(…, at=at, bone='key')`; `k.info['spin'] = {'key': ['z', .1]}` turns it with the back wheels (axis, ratio),
+  `k.info['live'] = {'duck': ['sway', 2.3, .1, .016, .02]}` lets it react to the ride (the kinds are listed above `LIVE` in chassis.js: sway, flap, steer, punch),
+  and the game can move `car.part('key')` itself.
+* `k.empty('smoke', at)`: a chimney; the race lets it puff (js/fx/kartfx.js).
 
 ## Finishes
 
 `M(kind, colour, tex=, rough=, metal=, coat=, alpha=)`. Kinds: paint (car paint: clear coat, flakes), enamel, plastic, dark, rubber, leather, cloth, wood, chrome, steel, cast, gold,
-copper, leaf, glow (shines a little in the dark), glass, and the lamps head, tail, accent, pipe. Kinds that want paint on them (paint, enamel, rubber, leather, cloth, wood, glow) get room in the 1024 px texture;
+copper, leaf, glow (shines a little in the dark), glass, and the lamps head, tail, accent, pipe, blink. Kinds that want paint on them (paint, enamel, rubber, leather, cloth, wood, glow) get room in the 1024 px texture;
 `tex=False` leaves a part plain coloured, which costs nothing: use it for everything small.
 
 ## Painting
@@ -76,4 +78,5 @@ Mirrored parts share their paint, so writing goes on a `sticker()` (one per side
 ## Budgets
 
 14 000 triangles near, 2 500 far (made by itself; `far=` is a wish per part, 0 = leave out), 6 draw calls, 400 KB. The table that `DRY=1` prints shows where they went. Round things may have few sides: they are shaded smooth anyway.
-Faces nobody can see are removed by themselves. Look at the kart from behind first, small: that is how the player sees it all day.
+Faces nobody can see are removed by themselves. A part that is missing in the picture was probably built inside out: look for it in the table.
+Look at the kart from behind first, small: that is how the player sees it all day.

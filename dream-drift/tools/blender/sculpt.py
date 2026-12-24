@@ -299,6 +299,17 @@ def cells(P, scale=10.0, seed=0):
     return best.astype(f32), rid
 
 
+def seams(P, scale=10.0, seed=0):
+    """0 on the borders between the cells of cells(), growing towards their middles: cracks, scales, paving"""
+    q = P * scale; b = np.floor(q).astype(np.int64); d1 = np.full(len(P), 9, f32); d2 = d1.copy()
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                c = b + np.array([dx, dy, dz]); d = np.linalg.norm(q - c - np.stack([_hash(c[:, 0], c[:, 1], c[:, 2], seed + s) for s in (1, 2, 3)], 1), axis=1); m = d < d1
+                d2 = np.where(m, d1, np.minimum(d2, d)); d1 = np.where(m, d, d1)
+    return (d2 - d1).astype(f32)
+
+
 # --- colours --------------------------------------------------------------------------------------------------------
 def lin(hexcol):
     h = hexcol.lstrip('#'); c = np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
@@ -514,14 +525,16 @@ class Model:
         self.mats.append((name, [rough, metal, sss, cloth, hair, glow, coat, rim])); return name
 
     def part(self, name, shape, col='#ffffff', mat=None, w=None, tris=800, h=0.008, far=0.2, mirror=False, role='body', dens=1.0,
-             flow=None, bump=None, keep=None, relax=3, ao=1.0, ao_tint=None, nmap=True, solid=True, mesh=None, neps=None, shadow=True):
+             flow=None, bump=None, keep=None, relax=3, ao=1.0, ao_tint=None, nmap=True, solid=True, mesh=None, neps=None, shadow=True, attr=None, coarse=None):
         """shape: an SDF (or None with mesh=(V, F, N)).
         col: '#rrggbb' or f(P, N) → linear rgb · bump: f(P) → height in metres, only for the normal map · w: weights (rigid / soft / strand)
         tris: near triangles, far: share kept in the far mesh (0 = left out) · mirror: also make the right-hand twin (x → −x, bones …L → …R)
-        role: 'body' (one mesh), 'face' (own mesh, the game draws eyes and mouth on it), 'glass' (see-through) · dens: texture density
-        flow: f(P) → direction of the hair · ao: how strongly corners darken · solid: takes part in occlusion · keep: f(P) → bool, faces to keep"""
+        role: 'body' (one mesh), 'face' (own mesh, the game draws eyes and mouth on it), 'glass' (see-through), 'fluff' (feathery cards) · dens: texture density
+        flow: f(P) → direction of the hair · ao: how strongly corners darken · solid: takes part in occlusion · keep: f(P) → bool, faces to keep
+        attr: numbers per vertex of a ready mesh (n, k): then col, bump and w are called with a further argument, those numbers at each point
+        coarse: (mesh, attr) to stand in for a ready mesh in the distant model, where thinning it out would leave splinters"""
         p = Part(); p.__dict__.update(name=name, sdf=shape, col=col, mat=mat or self.mats[0][0], w=w or rigid(self.bones[0][0]), tris=tris, h=h, far=far, mirror=mirror, role=role,
-                                      dens=dens, flow=flow, bump=bump, keep=keep, relax=relax, ao=ao, ao_tint=ao_tint, nmap=nmap, solid=solid, mesh=mesh, neps=neps or h * 0.4, shadow=shadow)
+                                      dens=dens, flow=flow, bump=bump, keep=keep, relax=relax, ao=ao, ao_tint=ao_tint, nmap=nmap, solid=solid, mesh=mesh, neps=neps or h * 0.4, shadow=shadow, attr=None if attr is None else np.asarray(attr, f32), coarse=coarse)
         self.parts.append(p); return p
 
     # ---------------------------------------------------------------------------------------------------- build
@@ -558,6 +571,7 @@ class Model:
         t, at = best; W = self.tex
         for i, p in enumerate(self.parts):
             vm, F, uv = at[i]; p.V, p.N, p.F = p.V[vm], p.N[vm], F.astype(np.int64); p.uv = (uv * np.array([at.width, at.height]) / W).astype(f32)
+            if p.attr is not None: p.attr = p.attr[vm]
         self._log(f'unwrapped: {t:.2f} texels/cm, {at.chart_count} islands, page used {sum(_uvarea(p) for p in self.parts):.0%}')
 
     def _ao(self, samples=40, dist=0.32):
@@ -580,7 +594,7 @@ class Model:
 
     def _raster(self, R):
         """for every texel: which part, position, normal, tangents"""
-        n = R * R; pid = np.full(n, -1, np.int16); P = np.zeros((n, 3), f32); N = np.zeros((n, 3), f32); T = np.zeros((n, 3), f32); Bt = np.zeros((n, 3), f32)
+        n = R * R; pid = np.full(n, -1, np.int16); P = np.zeros((n, 3), f32); N = np.zeros((n, 3), f32); T = np.zeros((n, 3), f32); Bt = np.zeros((n, 3), f32); self.A = {i: np.zeros((n, p.attr.shape[1]), f32) for i, p in enumerate(self.parts) if p.attr is not None}
         for i, p in enumerate(self.parts):
             q = p.uv * R - 0.5
             for f in p.F:
@@ -595,6 +609,7 @@ class Model:
                 if not m.any(): continue
                 idx = idx[m]; W = np.clip(np.stack([w0[m], w1[m], w2[m]], 1), 0, 1); W /= W.sum(1, keepdims=True); W = W.astype(f32)
                 pid[idx] = i; P[idx] = W @ p.V[f]; N[idx] = W @ p.N[f]
+                if p.attr is not None: self.A[i][idx] = W @ p.attr[f]
                 du1, dv1 = (b - a); du2, dv2 = (c - a); e1, e2 = p.V[f[1]] - p.V[f[0]], p.V[f[2]] - p.V[f[0]]
                 T[idx] = (e1 * dv2 - e2 * dv1) / det; Bt[idx] = (e2 * du1 - e1 * du2) / det
         return pid, P, norm(N), T, Bt
@@ -618,7 +633,7 @@ class Model:
             elif p.nmap and p.bump and self.normal:   # a ready mesh: only the bump
                 g = np.concatenate([grad(p.bump, q[j:j + 200000], p.neps) for j in range(0, len(q), 200000)]); nn = norm(n - (g - (g * n).sum(1)[:, None] * n)); t = norm(T[m] - (T[m] * n).sum(1)[:, None] * n); b = Bt[m] - (Bt[m] * n).sum(1)[:, None] * n; b = norm(b - (b * t).sum(1)[:, None] * t)
                 M[m] = np.stack([(nn * t).sum(1), (nn * b).sum(1), np.maximum((nn * n).sum(1), 0.15)], 1)
-            c = np.broadcast_to(lin(p.col), (len(m), 3)) if isinstance(p.col, str) else np.concatenate([p.col(q[j:j + 200000], n[j:j + 200000]) for j in range(0, len(q), 200000)])
+            c = np.broadcast_to(lin(p.col), (len(m), 3)) if isinstance(p.col, str) else p.col(q, n, self.A[i][m]) if p.attr is not None else np.concatenate([p.col(q[j:j + 200000], n[j:j + 200000]) for j in range(0, len(q), 200000)])
             a = 1 - (1 - np.clip(ao[m], 0, 1)) * p.ao
             if not p.solid: a = np.ones_like(a)
             # corners do not go grey: they get deeper and a little warmer (or the part's own shade colour)
@@ -635,12 +650,12 @@ class Model:
 
     def _verts(self, p, twin=False):
         """glTF arrays for one part"""
-        names = [b[0] for b in self.bones]; ws = p.w(p.V); W = np.zeros((len(p.V), len(names)), f32)
+        names = [b[0] for b in self.bones]; ws = p.w(p.V) if getattr(p, 'attr', None) is None else p.w(p.V, p.attr); W = np.zeros((len(p.V), len(names)), f32)
         for b, x in ws.items():
             if twin and b.endswith('L') and b[:-1] + 'R' in names: b = b[:-1] + 'R'
             W[:, names.index(b)] += x
         J = np.argsort(-W, axis=1)[:, :4]; w = np.take_along_axis(W, J, 1); w[w < 0.02] = 0; w /= np.maximum(w.sum(1, keepdims=True), 1e-9); J[w == 0] = 0
-        mid = [m[0] for m in self.mats].index(p.mat); fl = norm(p.flow(p.V)) if p.flow else np.zeros_like(p.V)
+        mid = [m[0] for m in self.mats].index(p.mat); fl = norm(p.flow(p.V) if p.attr is None else p.flow(p.V, p.attr)) if p.flow else np.zeros_like(p.V)
         s = v3(-1, 1, 1) if twin else v3(1, 1, 1)
         col = np.concatenate([np.full((len(p.V), 1), mid * 16), np.clip((fl * s * 0.5 + 0.5) * 255 + 0.5, 0, 255)], 1).astype(np.uint8)
         F = p.F[:, ::-1] if twin else p.F
@@ -651,25 +666,33 @@ class Model:
         out = []
         for p in self.parts:
             if p.role != 'body' or p.far <= 0: continue
+            if p.coarse is not None:
+                q = Part(); q.__dict__.update(p.__dict__); (q.V, q.F, q.N), q.attr = p.coarse; q.uv = np.zeros((len(q.V), 2), f32); c = np.broadcast_to(lin(p.col), (len(q.V), 3)) if isinstance(p.col, str) else p.col(q.V, q.N, q.attr)
+                for twin in ((False, True) if p.mirror else (False,)): out.append(self._far_verts(q, c, twin))
+                continue
             n = max(12, int(len(p.F) * p.far)); V, F = _weld(p.V, p.F)
             if len(F) > n:
                 V, F = fs.simplify(V.astype(np.float32), F.astype(np.int32), target_count=n); V, F = _clean(V.astype(f32), F.astype(np.int64))
             if p.sdf is not None and len(F): V = _snap(p.sdf, V, p.h, 1)
             q = Part(); q.__dict__.update(p.__dict__); q.V, q.F = V, F; q.N = norm(grad(p.sdf, V, p.h * 2)) if p.sdf is not None else _vnorm(V, F)
             from scipy.spatial import cKDTree
-            j = cKDTree(p.V).query(V)[1]; q.uv = p.uv[j]; R = self.tex; k = np.clip((q.uv * R).astype(int), 0, R - 1); c = self.C[k[:, 1], k[:, 0]]
+            j = cKDTree(p.V).query(V)[1]; q.uv = p.uv[j]; q.attr = None if p.attr is None else p.attr[j]; R = self.tex; k = np.clip((q.uv * R).astype(int), 0, R - 1); c = self.C[k[:, 1], k[:, 0]]
             for twin in ((False, True) if p.mirror else (False,)):
-                d = self._verts(q, twin); d['col'] = np.concatenate([np.clip(np.sqrt(np.clip(c, 0, 1)) * 255 + 0.5, 0, 255), np.full((len(V), 1), d['mid'] * 16)], 1).astype(np.uint8); d.pop('uv'); out.append(d)
+                out.append(self._far_verts(q, c, twin))
         return out
 
+    def _far_verts(self, q, c, twin):
+        d = self._verts(q, twin); d['col'] = np.concatenate([np.clip(np.sqrt(np.clip(c, 0, 1)) * 255 + 0.5, 0, 255), np.full((len(q.V), 1), d['mid'] * 16)], 1).astype(np.uint8); d.pop('uv'); return d
+
     def build(self, out, ao=True, ao_samples=40, raw=None, pack=True, q=86):
-        self._mesh_parts(); self._unwrap()
+        self._mesh_parts(); cards = [p for p in self.parts if p.role == 'fluff']; self.parts = [p for p in self.parts if p.role != 'fluff']; self._unwrap()
         self.ao = None
         if ao: self._ao(ao_samples)
         self._bake()
         meshes = {}
         for p in self.parts:
             for twin in ((False, True) if p.mirror else (False,)): meshes.setdefault(p.role, []).append(self._verts(p, twin))
+        for p in cards: p.uv = p.attr[:, :2]; meshes.setdefault('fluff', []).append(self._verts(p))   # see-through cards: their picture is drawn by the game, attr = (u, v, …)
         far = self._far()
         if far: meshes['body_far'] = far
         raw = raw or os.path.join(os.environ.get('RACER_TMP', '/tmp'), self.name + '-raw.glb')
@@ -727,7 +750,7 @@ def write_glb(path, m, meshes):
         d = {'name': role, 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'roughnessFactor': {'body': 0.6, 'face': 0.55, 'glass': 0.1}.get(role, 0.5), 'metallicFactor': 0}}
         if m.img_n is not None: d['normalTexture'] = {'index': 1}
         if role == 'face': d['occlusionTexture'] = {'index': 0, 'texCoord': 1}   # only so that the packer keeps the second UVs (= position on the face)
-        if role == 'glass': d['alphaMode'] = 'BLEND'
+        if role in ('glass', 'fluff'): d['alphaMode'] = 'BLEND'
         if role == 'body_far': d = {'name': role, 'pbrMetallicRoughness': {'roughnessFactor': 0.61, 'metallicFactor': 0}}
         mats.append(d); return len(mats) - 1
     gmeshes = []

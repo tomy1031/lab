@@ -189,7 +189,9 @@ export class Kart {
     if (this.express > 0) { this.ride(dt, race); return; }
     if (this.riding) { this.riding = false; this.invuln = Math.max(this.invuln, SAFE_AFTER_HIT); this.giveBoost(0.7, 'item'); }
 
-    // ---- speed
+    // ---- speed. Standing on the brake ends a boost (a tap, to throw something backwards, does not)
+    this.brakeT = brk > 0.5 ? (this.brakeT || 0) + dt : 0;
+    if (this.brakeT > 0.2 && this.boost > 0) this.boost = 0;
     const top = this.topSpeed();
     const sp01 = clamp(this.speed / this.maxSpeed, 0, 1);
     const acc = this.accel * (1 - 0.5 * sp01) + (this.boost > 0 ? 32 : 0) + (this.comet > 0 ? 12 : 0) + (this.giant > 0 ? 6 : 0);

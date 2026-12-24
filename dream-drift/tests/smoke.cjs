@@ -52,6 +52,16 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
     await page.keyboard.press('Enter'); // controller / keyboard card has focus
     await waitScreen(page, 's-setup');
     check(true, 'controller chosen → race setup');
+    // free race: the course screen shows every course, each with a picture (or at least its colours), and the way back works
+    await page.click('[data-group="mode"] [data-val="free"]');
+    await page.click('[data-act="setup-ok"]');
+    await waitScreen(page, 's-char');
+    await page.click('[data-act="char-ok"]');
+    await waitScreen(page, 's-course');
+    const cards = await page.evaluate(() => [...document.querySelectorAll('.course[data-course]')].map((e) => [e.textContent.trim().length > 0, getComputedStyle(e).backgroundImage]));
+    check(cards.length === 8 && cards.every(([name, bg]) => name && /url\(.+gradient\(/.test(bg)), `free race: ${cards.length} courses to choose from`);
+    await page.keyboard.press('Escape'); await waitScreen(page, 's-char');
+    await page.keyboard.press('Escape'); await waitScreen(page, 's-setup');
     await page.click('[data-group="mode"] [data-val="gp"]');
     await page.click('[data-act="setup-ok"]');
     await waitScreen(page, 's-char');

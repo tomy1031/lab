@@ -27,7 +27,7 @@ function spray(P, s, n, x, y, z, speed, o, { up = 0.3, scale = 1, pal = null, ke
 }
 function flash(fx, x, y, z, o, size, C, keep = 1) {
   const A = fx.parts.add;
-  put(A, S.glow, x, y, z, 0, 0, 0, o, size * 2.4, C.glow, C.edge, keep); put(A, S.fur, x, y, z, 0, 0, 0, o, size * 1.5, C.edge, C.core, keep); put(A, S.flash, x, y, z, 0, 0, 0, o, size, C.edge, C.core, keep);
+  put(A, S.glow, x, y, z, 0, 0, 0, o, size * 2.0, C.glow, C.edge, keep); put(A, S.fur, x, y, z, 0, 0, 0, o, size * 1.4, C.edge, C.core, keep); put(A, S.flash, x, y, z, 0, 0, 0, o, size, C.edge, C.core, keep);
 }
 // puffs rolling outwards along the ground, lit by the course's sun
 function dustRing(fx, n, x, z, o, speed, scale, col, keep = 0.75, glow = null, y = 0.22) {
@@ -44,8 +44,8 @@ function step(level) {
     const A = fx.parts.add, C = DRIFT[level], kf = o.kart && fx.of(o.kart);
     for (let i = 0; i < 2; i++) {
       const p = kf ? kf.wheel[i] : null, px = p ? p.x : x, pz = p ? p.z : z, py = p ? p.y : y;
-      flat(A, S.wave, px, pz, o, (0.8 + 0.12 * level) * o.scale, C.edge, C.core); flat(A, S.pool, px, pz, o, 3.4, C.glow, C.edge);
-      put(A, S.flash, px, py + 0.25, pz, 0, 0, 0, o, 1.35 + 0.25 * level, C.edge, C.core);
+      flat(A, S.wave, px, pz, o, (0.7 + 0.1 * level) * o.scale, C.edge, C.edge); flat(A, S.pool, px, pz, o, 3.0, C.glow, C.edge);
+      put(A, S.flash, px, py + 0.25, pz, 0, 0, 0, o, 1.1 + 0.2 * level, C.edge, C.core);
       for (let j = 0; j < 7 + 2 * level; j++) { const a = R() * TAU, v = 3 + 4 * R(), q = level === 3 ? hueAt(R()) : C; put(A, S.sparkBig, px, py + 0.2, pz, Math.cos(a) * v, 1 + 4 * R(), Math.sin(a) * v, o, 1, q.edge, q.core); }
       for (let j = 0; j < level; j++) { const q = level === 3 ? hueAt(R()) : C; put(A, S.starFloat, px, py + 0.3, pz, (R() - 0.5) * 5, 2 + 2.5 * R(), (R() - 0.5) * 5, o, 1.15, q.edge, q.core); }
     }
@@ -58,17 +58,16 @@ function release(level) {
     const n = kf ? kf.pipe.length : 1, b = kf ? kf.back : o.dir || { x: 0, y: 0, z: -1 };
     for (let i = 0; i < n; i++) {
       const p = kf ? kf.pipe[i] : { x, y, z };
-      flash(fx, p.x + b.x * 0.3, p.y, p.z + b.z * 0.3, o, 0.85 + 0.2 * level, C);
-      put(A, S.ring, p.x + b.x * 0.5, p.y, p.z + b.z * 0.5, b.x * 5, 0.4, b.z * 5, o, 0.5 + 0.1 * level, C.edge, C.core);
+      flash(fx, p.x + b.x * 0.2, p.y, p.z + b.z * 0.2, o, 0.55 + 0.13 * level, C);
       for (let j = 0; j < 8 + 5 * level; j++) {
         const v = 5 + 9 * R(), sx = (R() - 0.5) * 6, sy = (R() - 0.2) * 4.5, sz = (R() - 0.5) * 6, q = level === 3 ? hueAt(R()) : C;
         put(A, R() < 0.5 ? S.sparkBig : S.spark, p.x, p.y, p.z, b.x * v + sx, sy, b.z * v + sz, o, 1.1, q.edge, q.core);
       }
-      for (let j = 0; j < 4 + 2 * level; j++) { const v = 3 + 6 * R(), q = level === 3 ? hueAt(R()) : C; put(A, S.fire, p.x + b.x * 0.3, p.y, p.z + b.z * 0.3, b.x * v + (R() - 0.5) * 3, 0.6 + 1.8 * R(), b.z * v + (R() - 0.5) * 3, o, 1.0 + 0.12 * level, q.edge, q.core); }
+      for (let j = 0; j < 4 + 2 * level; j++) { const v = 3 + 6 * R(), q = level === 3 ? hueAt(0.72 + 0.26 * R()) : C; put(A, S.fire, p.x + b.x * 0.3, p.y, p.z + b.z * 0.3, b.x * v + (R() - 0.5) * 3, 0.6 + 1.8 * R(), b.z * v + (R() - 0.5) * 3, o, 1.3 + 0.2 * level, q.edge, q.core); }
       for (let j = 0; j < level; j++) { const q = level === 3 ? hueAt(R()) : C; put(A, S.star, p.x, p.y, p.z, b.x * 3 + (R() - 0.5) * 6, 2.5 + 3 * R(), b.z * 3 + (R() - 0.5) * 6, o, 0.9, q.edge, q.core); }
-      smoke(fx, 1 + level, p.x + b.x * 0.4, p.y - 0.2, p.z + b.z * 0.4, o, 2, 0.8, WHITE, 0.55, C.glow);
+      smoke(fx, 1, p.x + b.x * 0.4, p.y - 0.2, p.z + b.z * 0.4, o, 2, 0.8, WHITE, 0.55, C.glow);
     }
-    flat(A, S.pool, o.x, o.z, o, 5.5, C.glow, C.edge); flat(A, S.wave, x, z, o, 1.0 + 0.15 * level, C.edge, C.core, 0.75);
+    flat(A, S.pool, o.x, o.z, o, 4.6, C.glow, C.edge);
   };
 }
 
@@ -93,12 +92,12 @@ if (g.bits) for (let i = 0; i < 8 * s; i++) {
     const kf = o.kart && fx.of(o.kart), C = o.pal || flameOf(kf ? kf.kind : 'item')[0], D = flameOf(kf ? kf.kind : 'item')[1], A = fx.parts.add, b = kf ? kf.back : { x: 0, z: -1 };
     for (let i = 0; i < (kf ? kf.pipe.length : 1); i++) {
       const p = kf ? kf.pipe[i] : { x, y, z };
-      flash(fx, p.x + b.x * 0.35, p.y, p.z + b.z * 0.35, o, 1.15, C); put(A, S.ring, p.x + b.x * 0.4, p.y, p.z + b.z * 0.4, b.x * 5, 0.3, b.z * 5, o, 0.6, D.edge, D.core);
+      flash(fx, p.x + b.x * 0.2, p.y, p.z + b.z * 0.2, o, 0.75, C); put(A, S.fur, p.x, p.y, p.z, 0, 0, 0, o, 1.3, D.edge, D.core);
       for (let j = 0; j < 9; j++) { const v = 4 + 9 * R(); put(A, S.sparkBig, p.x, p.y, p.z, b.x * v + (R() - 0.5) * 6, 3 * R(), b.z * v + (R() - 0.5) * 6, o, 1, C.edge, C.core); }
-      for (let j = 0; j < 6; j++) { const v = 3 + 6 * R(); put(A, S.fire, p.x + b.x * 0.3, p.y, p.z + b.z * 0.3, b.x * v + (R() - 0.5) * 3, 0.6 + 1.6 * R(), b.z * v + (R() - 0.5) * 3, o, 1.15, C.edge, C.core); }
-      smoke(fx, 2, p.x + b.x * 0.5, p.y - 0.3, p.z + b.z * 0.5, o, 2, 0.95, WHITE, 0.5, C.glow);
+      for (let j = 0; j < 6; j++) { const v = 3 + 6 * R(); put(A, S.fire, p.x + b.x * 0.3, p.y, p.z + b.z * 0.3, b.x * v + (R() - 0.5) * 3, 0.4 + 1.2 * R(), b.z * v + (R() - 0.5) * 3, o, 1.6, C.edge, C.core); }
+      smoke(fx, 1, p.x + b.x * 0.5, p.y - 0.3, p.z + b.z * 0.5, o, 2, 0.95, WHITE, 0.5, C.glow);
     }
-    flat(A, S.pool, o.x, o.z, o, 5.5, C.glow, C.edge); flat(A, S.wave, x, z, o, 1.2, C.edge, C.core, 0.7);
+    flat(A, S.pool, o.x, o.z, o, 4.6, C.glow, C.edge);
   },
   trick(fx, x, y, z, o) {
     const A = fx.parts.add; flash(fx, x, y + 1.0, z, o, 1.6, PAL.mint); put(A, S.ring, x, y + 0.9, z, 0, 0, 0, o, 1.0, PAL.mint.edge, PAL.mint.core);
@@ -129,7 +128,7 @@ if (g.bits) for (let i = 0; i < 8 * s; i++) {
 
   // ---- things you collect
   box(fx, x, y, z, o) {
-    const A = fx.parts.add; flash(fx, x, y, z, o, 1.7, PAL.white, 0.75); put(A, S.ring, x, y, z, 0, 0, 0, o, 1.1, PAL.violet.edge, PAL.white.core, 0.75);
+    const A = fx.parts.add; flash(fx, x, y, z, o, 1.7, PAL.white, 0.75); put(A, S.ring, x, y, z, 0, 0, 0, o, 0.7, PAL.violet.edge, PAL.white.core, 0.75);
     spray(A, S.shard, 22, x, y, z, 7, o, { up: 0.35, pal: 'rainbow', keep: 0.88, spread: 0.6, scale: 1.7 }); spray(A, S.starFloat, 7, x, y, z, 4.5, o, { up: 0.3, pal: 'rainbow', keep: 0.92, scale: 1.7 }); spray(A, S.twinkle, 9, x, y, z, 4, o, { pal: 'rainbow', keep: 0.8 });
   },
   shard(fx, x, y, z, o) {

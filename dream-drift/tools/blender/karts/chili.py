@@ -58,7 +58,7 @@ k.add(bk, 'basket', at=B, far=.4, density=1.0)
 rim_ = superring(.258 * 1.3, .258 * .74, .258 * .74, 2, 2, 18)
 k.add(tube([(x, .09 + .008 * (i % 2), z) for i, (x, z) in enumerate(rim_)], .024, M('wood', '#e0a861', tex=False), n=5, closed=True), 'basketRim', at=B, far=.5)
 for i, (x, y, z, r, c) in enumerate(((-.165, .12, .0, .125, RED), (.045, .135, .035, .135, LEMON), (.20, .115, -.03, .105, TEAL))): k.add(yarn(r, c), f'yarn{i}', at=(B[0] + x, B[1] + y, B[2] + z), far=.45, density=.8)
-k.add([tube([(-.06, .10, .03), (.24, .52, .10)], .013, M('wood', '#f0c98a', tex=False), n=6), tube([(.13, .10, .03), (-.22, .50, .08)], .013, M('wood', '#f0c98a', tex=False), n=6), ball(.028, M('enamel', RED, tex=False), (.24, .52, .10), 8, 6), ball(.028, M('enamel', TEAL, tex=False), (-.22, .50, .08), 8, 6)], 'needles', at=B, far=.4)
+k.add([tube([(-.06, .10, .03), (.24, .52, .10)], .013, M('wood', '#f0c98a', tex=False), n=6), tube([(.13, .10, .03), (-.22, .50, .08)], .013, M('wood', '#f0c98a', tex=False), n=6), ball(.028, M('enamel', RED, tex=False), (.24, .52, .10), 8, 6), ball(.028, M('enamel', TEAL, tex=False), (-.22, .50, .08), 8, 6)], 'needles', at=B, bone='needles', far=.4); k.bone('needles', B); k.info['live'] = {'needles': ['sway', 4.5, .06, .006, .008]}
 k.add([tube([(-.40, .56, -1.02), (-.40, .565, -1.30), (-.32, .565, -1.44), (.32, .565, -1.44), (.40, .565, -1.30), (.40, .56, -1.02)], .022, chrome, n=6, seg=13)] + [tube([(x, .55, -1.02), (x, .55, -1.44)], .014, chrome, n=5) for x in (-.16, .16)], 'rack', far=.3)
 
 # ---- lamps

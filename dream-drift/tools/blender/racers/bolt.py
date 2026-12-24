@@ -40,6 +40,7 @@ def tv_col(P, N):
 def tv_bump(P): q = P - TV; v = ((np.abs(q[:, 0]) > 0.33) & (np.abs(q[:, 2] + 0.02) < 0.13) & (np.abs(q[:, 1] - 0.06) < 0.115)); return -0.003 * v * (np.abs(((q[:, 1] / 0.026) % 1) - 0.5) < 0.26)
 m.part('tv', None, mesh=caseM, col=tv_col, mat='enamel', w=rigid('head'), far=0.22, bump=tv_bump, ao_tint='#8a6a45', dens=0.85, neps=0.002)
 bezM = loft([rrect(w, h, 0.066 - i * 0.004, 5, 1) for i, (w, h, _) in enumerate(((0.266, 0.220, 0), (0.258, 0.212, 0), (0.246, 0.200, 0), (0.238, 0.192, 0)))], [0.238, 0.2435, 0.236, 0.196], v3(SC[0], SC[1], 0), cap0=False, cap1=False)
+bezM = (bezM[0], bezM[1][:, ::-1], -bezM[2]) if bezM[2][:, 2].mean() < 0 else bezM                                 # a funnel: loft() takes its outside for the front
 m.part('bezel', None, mesh=bezM, col=DARK, mat='rubber', w=rigid('head'), far=0.3, dens=0.6)
 picM = loft([rrect(SW * k + 0.004, SH * k + 0.004, 0.058 * k, 5, 1) for k in (1, 0.86, 0.62, 0.32)], [0.198, 0.209, 0.219, 0.225], v3(SC[0], SC[1], 0), cap0=False, crease=0)
 m.part('picture', None, mesh=picM, col='#10222c', mat='screen', role='face', w=rigid('head'), far=0, ao=0.5, nmap=False, dens=0.5)

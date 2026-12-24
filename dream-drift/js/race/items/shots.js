@@ -107,13 +107,14 @@ const homing = {
     const tr = sys.track, tg = s.target, px = s.pos.x, py = s.pos.y, pz = s.pos.z;
     if (tg && (tg.finished || tg.ghost > 0 || tg.comet > 0 || tg.express > 0)) { s.target = null; s.life = Math.min(s.life, s.age + 1.6); }
     const gap = s.target ? (tg.raceDist - s.raceDist) * tr.step * s.dir : 1e9;
-    if (gap < 13) {
+    s.dive = s.target && gap < (s.dive ? 22 : 13); // once it dives it stays with it
+    if (s.dive) {
       // the dive: over the kart's tail, then down
       const aim = _a.copy(tg.pos); aim.y += 0.8 + clamp((gap - 4) * 0.28, 0, 2.2);
       aim.addScaledVector(tg.vel, 0.10);
       _b.subVectors(aim, s.pos); const l = _b.length() || 1, v = Math.max(s.dir > 0 ? tg.speed + 14 : 24, 26);
       s.pos.addScaledVector(_b, Math.min(1, v * dt / l));
-      onRoad(sys, s); s.raceDist = tg.raceDist - s.dir * l / tr.step; s.h = s.pos.y - s.gy;
+      onRoad(sys, s); s.raceDist = tg.raceDist - s.dir * Math.hypot(tg.pos.x - s.pos.x, tg.pos.z - s.pos.z) / tr.step; s.d = tg.loc.d; s.h = s.pos.y - s.gy;
     } else {
       const v = s.target ? Math.max(41, tg.speed + 15) : 38, want = s.target ? tg.loc.d : s.d * 0.6;
       s.raceDist += s.dir * v * dt / tr.step; s.prog = mod(s.raceDist, tr.N);
@@ -155,13 +156,13 @@ const firework = {
     const f = _c.set(Math.sin(k.heading), 0, Math.cos(k.heading));
     s.pos.copy(from || _a.set(k.pos.x + f.x * (back ? -2.4 : 1.2), k.pos.y + 1.6, k.pos.z + f.z * (back ? -2.4 : 1.2)));
     if (back) { s.vel.set(k.vel.x * 0.15 - f.x * 5, 0, k.vel.z * 0.15 - f.z * 5); s.vy = 4; }
-    else { s.vel.set(k.vel.x + f.x * 15, 0, k.vel.z + f.z * 15); s.vy = 9.5; }
+    else { s.vel.set(k.vel.x + f.x * 18, 0, k.vel.z + f.z * 18); s.vy = 9.5; }
     s.fuse = 1.6; s.life = 9; s.w = 1; s.wv = 0; s.wn = new THREE.Vector3(0, 1, 0); s.back = back;
     s.fx = sys.fx.attach('firework', s.obj);
   },
   step(sys, s, dt) {
     s.pos.x += s.vel.x * dt; s.pos.z += s.vel.z * dt; s.fuse -= dt;
-    const L = onRoad(sys, s), hitY = fall(s, dt, BOMB_R, 0.46), drag = Math.exp(-(s.grounded ? 2.6 : hitY ? 12 : 0.15) * dt);
+    const L = onRoad(sys, s), hitY = fall(s, dt, BOMB_R, 0.46), drag = Math.exp(-(s.grounded ? 1.9 : hitY ? 8 : 0.15) * dt);
     s.vel.x *= drag; s.vel.z *= drag;
     if (hitY > 3) { s.wn.copy(UP); s.w = 0.74; s.wv = 0; sys.fx.burst('land', _a.set(s.pos.x, s.gy, s.pos.z), { scale: 0.5 }); }
     if (walls(sys, s, L, BOMB_R, 0.5) === true) { s.w = 0.8; s.wv = 0; }
@@ -274,14 +275,10 @@ const bell = {
   },
   draw(sys, s, dt, look) {
     if (s.wait > 0) return;
-    const tr = sys.track;
-    for (let i = 0; i < 4; i++) {
-      const rd = s.raceDist - i * 3.2; if (rd < s.owner.raceDist + 1) continue;
-      const p = mod(rd, tr.N), k = Math.floor(p), hw = tr.HW[k] + 1.5, fade = smoothstep(0, 0.25, s.age) * smoothstep(-2, 5, s.last - s.raceDist + 6);
-      tr.pointAt(p, 0, _a); _a.y += 1.2;
-      _m.makeBasis(_b.copy(tr.R[k]).negate(), tr.U[k], tr.T[k]); _q.setFromRotationMatrix(_m);
-      const w = 1 + 0.05 * Math.sin(look.t * 30 + i * 2); look.at('hoop', _a, _q, _s.set(hw * w * (1 - i * 0.05) * fade, hw * 0.72 * w * (1 - i * 0.05) * fade, 1.6 * (4 - i) * fade));
-    }
+    const tr = sys.track, k = s.idx, w = (tr.HW[k] + 1.5) * smoothstep(0, 0.3, s.age), len = Math.min(13, s.age * 80); if (len < 0.1) return;
+    if (!s.rings) { s.rings = true; s.fx = sys.fx.attach('bell', s.obj); }
+    _m.makeBasis(_b.copy(tr.R[k]).negate(), tr.U[k], tr.T[k]); _q.setFromRotationMatrix(_m); _a.copy(s.pos); _a.y -= 0.1;
+    look.at('wave', _a, _q, _s.set(w, 5.2 * smoothstep(0, 0.3, s.age), len));
   },
   end() {},
 };

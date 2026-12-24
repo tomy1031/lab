@@ -31,7 +31,7 @@ void main() {
   vFog = smoothstep(fogRange.x, fogRange.y, z);
 }`;
 const frag = /* glsl */`
-uniform float t;
+uniform float t, day;
 uniform vec3 fogTint;
 varying vec4 vC;
 varying vec4 vS;
@@ -50,7 +50,7 @@ void main() {
   else { float n = sin(vS.x * 23.0 + vS.w * 9.0) * 0.5 + sin(vS.x * 51.0 + vS.y * 4.0) * 0.3; a = smoothstep(1.0, 0.3, v + n * 0.35 * (0.3 + vS.x)); c *= 0.8 + 0.2 * vS.y; }
   a *= vC.a;
   if (a < 0.003) discard;
-  float add = vMisc.x;
+  float add = vMisc.x * (1.0 - 0.72 * day);
   c = mix(c, fogTint * (1.0 - add), vFog);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>

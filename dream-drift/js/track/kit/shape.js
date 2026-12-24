@@ -49,7 +49,8 @@ export class Shape {
   /** everything built in fn is placed by this transform (nests) */
   at(pos, rot, scale, fn) { this.stack.push(this.top().clone().multiply(this.matrix(pos, rot, scale))); fn(this); this.stack.pop(); return this; }
   top() { return this.stack[this.stack.length - 1]; }
-  matrix(pos = [0, 0, 0], rot = [0, 0, 0], scale = 1) {
+  matrix(pos, rot, scale) {
+    pos ??= [0, 0, 0]; rot ??= [0, 0, 0]; scale ??= 1;
     const s = Array.isArray(scale) ? scale : [scale, scale, scale];
     return new THREE.Matrix4().compose(_v.set(...pos), _q.setFromEuler(_e.set(rot[0], rot[1], rot[2], 'YXZ')), _s.set(...s));
   }

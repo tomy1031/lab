@@ -48,6 +48,7 @@ KINDS = {
     'leaf':    (0.6, 0.0, 0.0, 'none', '#57b04a', False),
     'head':    (0.2, 0.0, 0.0, 'head', '#fff3cf', False),     # lamps: they glow; setLamps() drives them
     'tail':    (0.2, 0.0, 0.0, 'tail', '#ff2a3c', False),
+    'blink':   (0.3, 0.0, 0.0, 'blink', '#ffe9a8', False),    # goes on and off, fast in a boost
     'accent':  (0.3, 0.0, 0.0, 'accent', '#30e8ff', False),   # always glowing, brighter in a boost
     'pipe':    (0.6, 0.0, 0.0, 'pipe', '#ff8a3a', False),     # inside an exhaust: dark, glows in a boost
     'glow':    (0.40, 0.0, 1.0, 'soft', '#ffd977', True),     # enamel that shines a little in the dark

@@ -5,6 +5,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { part, merge, canvasTexture } from '../engine/util.js';
 
+// the new shared parts (signs with real Khmer, vehicles, stalls, houses …): js/courses/khmer/. What follows below is older and goes when no course uses it
+export * from './khmer/index.js';
+
 // ---- lotus-bud tower: a body, then ever smaller rounded tiers up to a point (lathe, 8 sides)
 export function prangGeometry({ tiers = 6, sides = 8, color = '#b9a98a', band = null } = {}) {
   const pts = [new THREE.Vector2(1.0, 0), new THREE.Vector2(1.0, 0.24), new THREE.Vector2(0.86, 0.27)];

@@ -56,7 +56,7 @@ export class Race {
       }
       k.lapTimes = []; k.lapStart = 0; k.lapMax = 1; k.lap = 1; k.rocket = false;
     });
-    this.humans = this.karts.filter((k) => k.isHuman);
+    this.humans = this.karts.filter((k) => k.isHuman); this.order = [];
     this.items = new ItemSystem(this);
     this.group.add(this.items.group);
     this.buildPads();
@@ -101,13 +101,8 @@ export class Race {
 
   standings() { return this.order; }
   updateStandings() {
-    this.order = [...this.karts].sort((a, b) => {
-      if (a.finished && b.finished) return a.finishTime - b.finishTime;
-      if (a.finished) return -1;
-      if (b.finished) return 1;
-      return b.raceDist - a.raceDist;
-    });
-    this.order.forEach((k, i) => { k.place = i + 1; });
+    const o = this.order; if (o.length !== this.karts.length) { o.length = 0; o.push(...this.karts); }
+    o.sort(byPlace); for (let i = 0; i < o.length; i++) o[i].place = i + 1;
   }
 
   get started() { return this.phase === 'race' || this.phase === 'finish' || this.phase === 'done'; }
@@ -220,9 +215,9 @@ export class Race {
     for (const k of this.karts) {
       const ai = this.ais.get(k);
       if (!ai || (k.isHuman && !k.finished)) { k.rubber = 1; continue; }
-      const seat = this.seats.get(k) ?? 0, want = seat * (lead ? 34 : 45) * spread + (lead ? (hard ? 10 : easy ? -14 : 0) : 0);
+      const seat = this.seats.get(k) ?? 0, want = seat * (lead ? 34 : 45) * spread + (lead ? (hard ? 10 : easy ? -9 : 0) : 0);
       const off = want - (k.raceDist - ref) * step; // metres short of where it would like to be
-      const rb = off > 0 ? 1 + (clamp(off / 110, 0, 1) * (hard ? 0.07 : easy ? 0.045 : 0.06) + clamp((off - 90) / 120, 0, 1) * 0.07) * left : 1 - clamp(-off / 130, 0, 1) * (easy ? 0.14 : hard ? 0.07 : 0.125) * left;
+      const rb = off > 0 ? 1 + (clamp(off / 110, 0, 1) * (hard ? 0.07 : easy ? 0.09 : 0.065) + clamp((off - 90) / 120, 0, 1) * 0.07) * left : 1 - clamp(-off / 130, 0, 1) * (easy ? 0.14 : hard ? 0.07 : 0.125) * left;
       const target = ai.skill * rb * (k.finished ? 0.8 : 1) * (1 - 0.09 * ai.hold);
       k.rubber += (target - k.rubber) * Math.min(1, dt * 2);
     }
@@ -393,7 +388,7 @@ export class Race {
       const d = Math.hypot(k.pos.x - cam.x, k.pos.y + 0.9 - cam.y, k.pos.z - cam.z);
       k.camHide = k.camHide ? d < 1.8 : d < 1.3;
       k.rig.visual.visible = (k.blinkOn ?? true) && !k.camHide;
-      const far = k.lodFar ? d > 32 : d > 37; // the simpler model from ~35 m on (not switching to and fro at the edge)
+      const L = { mid: 26, low: 18, vr: 16 }[this.quality] || 35, far = d > (k.lodFar ? L - 3 : L + 2); // the simpler model from there on (not switching to and fro at the edge)
       if (far !== k.lodFar) { k.lodFar = far; k.rig.setLod?.(far ? 1 : 0); }
     }
   }
@@ -418,4 +413,5 @@ export class Race {
 }
 
 // how hard a kart is to push: a giant is a wall, a tiny one a feather
+const byPlace = (a, b) => (a.finished && b.finished ? a.finishTime - b.finishTime : a.finished ? -1 : b.finished ? 1 : b.raceDist - a.raceDist);
 const heft = (k) => k.weight * (k.express > 0 ? 8 : k.giant > 0 ? 5 : k.tiny > 0 ? 0.35 : 1);

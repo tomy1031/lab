@@ -117,8 +117,9 @@ export class Shards {
   // a hit shakes some of them out of the kart
   scatter(k, n) {
     for (let i = 0; i < n; i++) {
-      const a = (i + 0.5 * Math.random()) / n * Math.PI * 2;
-      this.loose.push({ pos: new THREE.Vector3(k.pos.x, k.pos.y + 1.1, k.pos.z), vel: new THREE.Vector3(k.vel.x * 0.5 + Math.cos(a) * 5, 8 + Math.random() * 3, k.vel.z * 0.5 + Math.sin(a) * 5), gy: k.loc.y ?? k.pos.y, age: 0 });
+      // a fan to both sides and ahead (never straight back, into the camera)
+      const a = k.heading + ((i + 0.3 + 0.4 * Math.random()) / n - 0.5) * 3.4, v = 4 + 2 * Math.random();
+      this.loose.push({ pos: new THREE.Vector3(k.pos.x, k.pos.y + 1.1, k.pos.z), vel: new THREE.Vector3(k.vel.x * 0.75 + Math.sin(a) * v, 6 + Math.random() * 3, k.vel.z * 0.75 + Math.cos(a) * v), gy: k.loc.y ?? k.pos.y, age: 0 });
     }
   }
 

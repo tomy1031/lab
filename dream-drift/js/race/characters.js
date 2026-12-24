@@ -60,6 +60,7 @@ export function holdExpression(rig, e, secs = 1.5) { hold(rig.D, e, secs); }
 export function animateDriver(rig, k, dt) {
   if (!rig.D || dt <= 0) return;
   animate(rig.D, k, dt);
+  rig.car.tick(k, dt); // lamps, and whatever moves on the kart
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -83,7 +84,7 @@ function studio(size) {
   L.key.castShadow = true; L.key.shadow.mapSize.set(1024, 1024); Object.assign(L.key.shadow.camera, { left: -2.2, right: 2.2, top: 3, bottom: -1 }); L.key.shadow.bias = -0.0008; L.key.shadow.normalBias = 0.02;
   return { r, scene };
 }
-function shoot(size, place, expr = EXPR.normal, list = CHARACTERS) {
+function shoot(size, place, expr = EXPR.normal, list = CHARACTERS, finish = null) {
   const out = new Map();
   let st;
   try { st = studio(size); } catch { return out; }
@@ -91,12 +92,12 @@ function shoot(size, place, expr = EXPR.normal, list = CHARACTERS) {
   for (const c of list) {
     const k = buildKart(c);
     k.blob.visible = false;
-    hold(k.D, expr, 9);
+    hold(k.D, typeof expr === 'function' ? expr(c) : expr, 9);
     place(k, cam, c);
     k.root.traverse((o) => { if (o.isMesh && !o.material.transparent) o.receiveShadow = true; });
     st.scene.add(k.root);
     st.r.render(st.scene, cam);
-    out.set(c.id, st.r.domElement.toDataURL('image/png'));
+    out.set(c.id, (finish ? finish(st.r.domElement, c) : st.r.domElement).toDataURL('image/png'));
     st.scene.remove(k.root);
     k.dispose();
   }
@@ -105,17 +106,31 @@ function shoot(size, place, expr = EXPR.normal, list = CHARACTERS) {
   return out;
 }
 
-/** face icons (head and shoulders), for the HUD, the results and the roster: Map id → dataURL */
+// The face icons are 32 … 80 px on the screen: the face fills the picture, hats, hair and horns run out of it. Per racer: the turn of
+// the head, the height of the picture in metres, its middle above the middle of the face, the mood, a backing they stand out from (its middle, its rim); 0: no ink line (fluff has no edge).
+const ICON = {
+  luna: [0.36, 0.88, 0.22, 'laugh', '#ff5c9c', '#c81e68'], bolt: [0.34, 0.92, 0.10, 'happy', '#3f86ff', '#1637a8'], chili: [-0.36, 0.80, 0.26, 'smug', '#25c8b8', '#0a6f78'], garu: [0.30, 1.02, 0.20, 'normal', '#ffe06a', '#f09a1a'],
+  abuku: [0.30, 0.86, 0.14, 'normal', '#2f8fe8', '#0d2f88'], doron: [0.34, 0.84, 0.20, 'smug', '#ffcf3e', '#ee8a12'], popo: [0.28, 0.86, 0.30, 'sleepy', '#4aa4ff', '#1f4fc8', 0], goro: [0.34, 1.02, 0.20, 'normal', '#ff5a44', '#a81a22'],
+};
+/** the face on its backing, with a dark line round it so that it holds together when it is small */
+function badge(src, c) {
+  const n = src.width, cv = document.createElement('canvas'), ink = document.createElement('canvas'); cv.width = cv.height = ink.width = ink.height = n;
+  const g = cv.getContext('2d'), i = ink.getContext('2d'), [, , , , A, B, line = 1] = ICON[c.id] || [0, 0, 0, 0, c.kart, c.kart];
+  i.drawImage(src, 0, 0); i.globalCompositeOperation = 'source-in'; i.fillStyle = '#1c0f3c'; i.fillRect(0, 0, n, n);
+  const bg = g.createRadialGradient(n * 0.5, n * 0.42, n * 0.05, n * 0.5, n * 0.5, n * 0.72); bg.addColorStop(0, A); bg.addColorStop(1, B); g.fillStyle = bg; g.fillRect(0, 0, n, n);
+  g.fillStyle = 'rgba(255,255,255,0.13)'; for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.2832 + 0.2; g.beginPath(); g.moveTo(n / 2, n / 2); g.arc(n / 2, n / 2, n, a, a + 0.35); g.fill(); }
+  const w = n * 0.014; g.globalAlpha = 0.9; for (let k = 0; line && k < 16; k++) g.drawImage(ink, Math.cos(k * 0.3927) * w, Math.sin(k * 0.3927) * w); g.globalAlpha = 1; g.drawImage(src, 0, 0); return cv;
+}
+/** face icons, for the HUD, the results and the roster: Map id → dataURL */
 export function renderPortraits(size = 256) {
   return shoot(size, (k, cam, c) => {
-    const D = k.D, P = D.data.portrait || {}, yaw = P.yaw ?? 0.42;
+    const D = k.D, F = D.data.face, [yaw, H, up] = ICON[c.id] || [0.35, 1.1, 0.1];
     k.car.group.visible = false;
     animate(D, { speed: 6, steer: 0 }, 0, true);
     k.root.rotation.y = yaw; k.root.updateMatrixWorld(true);
-    const h = D.bones.head.getWorldPosition(new THREE.Vector3()); h.y += P.y ?? 0.24; h.x += P.x ?? 0;
-    cam.fov = 24; cam.updateProjectionMatrix();
-    const d = P.dist ?? 2.9; cam.position.set(h.x, h.y + 0.22 * d * 0.4, h.z + d); cam.lookAt(h.x, h.y, h.z);
-  }, EXPR.grin);
+    const at = new THREE.Vector3(0, F?.eye ? (F.eye.y + (F.mouth?.y ?? F.eye.y)) / 2 : F?.screen?.y ?? 0.2, 0.2).applyMatrix4(D.bones.head.matrixWorld); at.y += up * H * 0.5;
+    const d = 4.6; cam.fov = 2 * Math.atan(H / 2 / d) * (180 / Math.PI); cam.updateProjectionMatrix(); cam.position.set(at.x, at.y + 0.30, at.z + d); cam.lookAt(at);
+  }, (c) => EXPR[ICON[c.id]?.[3]] ?? EXPR.grin, CHARACTERS, badge);
 }
 
 // the whole kart at three-quarters, smiling: Map id → dataURL. `ids` and `expr` for one racer's mood

@@ -59,6 +59,13 @@ class Part:
 
     def copy(s): return Part(s.V.copy(), list(s.F), s.paint, s.flat)
 
+    def outward(s):
+        """a closed body built inside out shows its unlit inner side in the game: turn its faces round"""
+        T = np.array([(f[0], f[i], f[i + 1]) for f in s.F for i in range(1, len(f) - 1)]); a, b, c = (s.V[T[:, i]] for i in range(3))
+        A = np.cross(b - a, c - a); closed = np.linalg.norm(A.sum(0)) < 0.01 * np.linalg.norm(A, axis=1).sum()
+        if closed and np.einsum('ij,ij->', a, np.cross(b, c)) < 0: s.F = [f[::-1] for f in s.F]
+        return s
+
 
 def grid(P, paint, closed_u=False, closed_v=False, flip=False, flat=False):
     """P: (nv, nu, 3) points → quads"""
@@ -218,6 +225,7 @@ class Toy:
 
     def mesh(s, name=None, ao=True, ao_dist=0.6, samples=40, ao_tint='#6a3a5a', ground=False):
         """one Blender object with the attributes Color (sRGB numbers, AO included) and _PBR on corners"""
+        for p in s.parts: p.outward()
         V = np.vstack([p.V for p in s.parts]); F = []; o = 0; C = []; Q = []; A = []; flat = []
         for p in s.parts:
             F += [tuple(i + o for i in f) for f in p.F]; o += len(p.V); flat += [p.flat] * len(p.F)

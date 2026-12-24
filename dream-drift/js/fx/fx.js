@@ -23,6 +23,7 @@ export const FX_ASSETS = ['fx/fx.webp']; // files under assets/ the effects need
 // how much of everything: how many come out, how many may live
 const LEVEL = { high: { density: 1, add: 1500, soft: 420 }, mid: { density: 0.75, add: 1000, soft: 280 }, low: { density: 0.5, add: 560, soft: 150 }, vr: { density: 0.55, add: 640, soft: 170 } };
 const _v = new THREE.Vector3(), _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
+const ease01 = (v) => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
 const ONCE = new Set(['hop', 'land', 'boost', 'wall', 'hit', 'trick', 'shieldpop', 'respawn', 'mini1', 'mini2', 'mini3', 'drift1', 'drift2', 'drift3', 'comet', 'ghost', 'tiny', 'grow', 'express', 'shield']);
 
 export class RaceFX {
@@ -69,10 +70,18 @@ export class RaceFX {
     // bright enough to read at night, never brighter than white paper in the sun
     const lit = sun.map((v, i) => v * 0.95 + amb[i]), m = Math.max(...lit), k = m > 1.08 ? 1.08 / m : m < 0.32 ? 0.32 / m : 1;
     this.lightC = lit.map((v) => v * k); this.amb = amb.map((v, i) => Math.min(this.lightC[i] * 0.62, v * k * 0.85));
+    // how bright it is behind the effects: the light on the road, and the haze at the end of it (stars at night: next to nothing)
+    const lum = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b, c = scene.fog?.color;
+    shared.day.value = this.day = ease01((lum(...this.lightC) - 0.45) / 0.35) * (c ? 0.35 + 0.65 * ease01(lum(c.r, c.g, c.b) / 0.1) : 1);
     this.fog = scene.fog; this.scene = scene;
   }
   // the lit and the shaded colour of a puff of this albedo; glow: coloured light on it from sparks or flames
-  smokeTint(col, glow, k) { const { shade, lit } = this.tint; for (let i = 0; i < 3; i++) { shade[i] = col[i] * this.amb[i] + glow[i] * k; lit[i] = col[i] * this.lightC[i] + glow[i] * k * 0.3; } return this.tint; }
+  // smoke scatters the light: its shaded side is never dark, and it takes on only half of the light's colour
+  smokeTint(col, glow, k) {
+    const { shade, lit } = this.tint, L = this.lightC, m = 0.5 * (0.2126 * L[0] + 0.7152 * L[1] + 0.0722 * L[2]);
+    for (let i = 0; i < 3; i++) { const l = L[i] * 0.5 + m; lit[i] = col[i] * l + glow[i] * k * 0.3; shade[i] = col[i] * (this.amb[i] * 0.55 + l * 0.42) + glow[i] * k; }
+    return this.tint;
+  }
   lit(c) { const { shade, lit } = this.tint; for (let i = 0; i < 3; i++) { shade[i] = c.edge[i] * (this.lightC[i] * 0.7 + 0.1); lit[i] = c.core[i] * (this.lightC[i] + 0.12); } return this.tint; }
   gloss(col) { const { shade, lit } = this.tint; for (let i = 0; i < 3; i++) { const l = this.lightC[i]; shade[i] = col[i] * (l * 0.42 + 0.05); lit[i] = col[i] * (l + 0.1) + 0.08 * l; } return this.tint; }
 

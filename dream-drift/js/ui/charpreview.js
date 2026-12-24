@@ -98,7 +98,7 @@ export class CharPreview {
     let last = performance.now();
     const loop = (now) => {
       if (!this.running) return;
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // (the first frame's time may lie before start())
       this.frame(dt);
       this.raf = requestAnimationFrame(loop);
     };

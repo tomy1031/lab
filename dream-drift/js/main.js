@@ -14,6 +14,7 @@ import { buildWorld } from './track/world.js';
 import { Race, POINTS } from './race/race.js';
 import { RaceCamera } from './race/camera.js';
 import { SPEED_CLASSES } from './race/kart.js';
+import { setPaintQuality } from './race/racers/paint.js';
 import { CHARACTERS, charById, racerAssets, renderPortraits, renderKartShots, animateDriver } from './race/characters.js';
 import { CharPreview } from './ui/charpreview.js';
 import { COURSES, CUPS, cupOf, TITLE_MUSIC } from './courses/index.js';
@@ -58,6 +59,7 @@ const CLASS_NAMES = { easy: 'やさしい', normal: 'ふつう', hard: 'むず�
 // ---------------------------------------------------------------------------------------------
 // core objects
 const renderer = new Renderer($('gl'), settings.quality);
+renderer.onQuality = () => setPaintQuality(renderer.qname); renderer.onQuality(); // clear coat costs too much on low and in VR
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.3, 2400);
 const raceCam = new RaceCamera(camera);
 const input = new Input();
@@ -360,7 +362,7 @@ function menuFocus(el, pick) {
   else if (state.screen === 's-course') courseFocus(el);
   else if (state.screen === 's-control') controlHelp(el.dataset.act);
 }
-const coursePic = (c) => `url(img/course-${c.id}.jpg), linear-gradient(135deg, ${c.theme.sky.top}, ${c.theme.sky.horizon})`;
+const coursePic = ({ id, theme: { look: { sky = {} } = {}, sky: old = {} } }) => `url(img/course-${id}.jpg), linear-gradient(135deg, ${sky.zenith || old.top || '#4a86cc'}, ${sky.horizon || old.horizon || '#ffd9b0'})`;
 function buildCourseGrid() {
   $('coursegrid').innerHTML = CUPS.map((cup) => `<div class="cuprow"><div class="cupc ot"><img alt="" src="assets/ui/cup-${cup.id}-gold.webp">${cup.name.replace('カップ', '<br>カップ')}</div>${cup.courses.map((i) => {
     const c = COURSES[i];
@@ -1026,7 +1028,7 @@ DD.debug = {
       if (r.phase === 'done') break;
     }
     r.frame(0.016);
-    if (state.me && state.raceCam?.mode === 'chase') state.raceCam.snap(state.me); // (the camera did not see the way there)
+    if (state.me && raceCam.mode === 'chase') raceCam.snap(state.me); // (the camera did not see the way there)
     return this.state();
   },
   skipIntro() { state.race?.skipIntro(); },

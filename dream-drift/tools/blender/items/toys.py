@@ -114,7 +114,7 @@ def bubble_core():
             o = [(u, k) for u, k in ((0.10, 1), (0.55, 1), (0.92, .7), (1.0, 0), (0.92, -.7), (0.55, -1), (0.10, -1))]
             tk = 0.055 * math.sqrt(max(0, 1 - s * s)) + 0.002
             rows.append([(math.cos(a) * w * u - math.sin(a) * tk * k, math.sin(a) * w * u + math.cos(a) * tk * k, s * R * 0.96) for u, k in o])
-        t.add(grid(np.array(rows), Paint(lambda P, c0=c0, c1=c1: mix(c0, c1, sstep(0.05, 0.5, np.hypot(P[:, 0], P[:, 1]))), 0.12, glow=0.18, trans=0.6), closed_u=True))
+        t.add(grid(np.array(rows), Paint(lambda P, c0=c0, c1=c1: mix(c0, c1, sstep(0.05, 0.5, np.hypot(P[:, 0], P[:, 1]))), 0.12, glow=0.18, trans=0.6), closed_u=True, flip=True))
     return t
 
 

@@ -13,8 +13,8 @@ const STYLE = {
   bolt: { line: 1.0, aggr: 0.4, drift: 0.8, nerve: 0.7, items: 0.7, wide: 0.2 },  // by the numbers
   chili: { line: 0.95, aggr: 0.9, drift: 1.0, nerve: 1.0, items: 0.8, wide: 0.4 }, // seven world titles
   garu: { line: 0.7, aggr: 0.15, drift: 0.6, nerve: 0.5, items: 0.4, wide: 0.8 }, // keeps out of everybody's way
-  dara: { line: 0.85, aggr: 0.6, drift: 0.9, nerve: 0.8, items: 1.0, wide: 0.7 }, // sees every chance
-  bopha: { line: 1.0, aggr: 0.7, drift: 0.95, nerve: 0.95, items: 0.9, wide: 0.3 }, // calm and merciless
+  abuku: { line: 0.9, aggr: 0.75, drift: 0.75, nerve: 0.65, items: 0.9, wide: 0.5 }, // gives orders, takes no advice
+  doron: { line: 0.8, aggr: 0.6, drift: 0.95, nerve: 0.8, items: 1.0, wide: 0.75 }, // plays for applause, sees every chance
   popo: { line: 0.6, aggr: 0.3, drift: 0.7, nerve: 0.35, items: 0.5, wide: 1.0 }, // nods off now and then
   goro: { line: 0.85, aggr: 0.95, drift: 0.65, nerve: 0.8, items: 0.5, wide: 0.4 }, // does not give way
 };
@@ -58,7 +58,7 @@ export function racingLine(tr) {
     let j = i, gap = 0, angle = 0;
     while (j < first + N && gap < 5) { const c = curv[mod(j, N)] * dir; if (c > 1 / 135) gap = 0; else gap++; angle += Math.max(0, c) * tr.step; if (c < -1 / 135) break; j++; }
     j -= gap;
-    if (angle > 0.42) corners.push({ start: mod(i, N), len: j - i, dir, angle });
+    if (angle > 0.36) corners.push({ start: mod(i, N), len: j - i, dir, angle });
     i = Math.max(i, j);
   }
   // the next corner from every point of the lap (index into corners, −1 = none)
@@ -91,13 +91,14 @@ export class AIDriver {
     this.slipT = 6 + r() * 10; this.slip = null; // the next small mistake
     this.ram = null; this.ramT = 3 + r() * 6; this.hold = 0;
     this.steer = 0; this.t = r() * 20; this.reverseT = 0; this.goT = 0.05 + r() * 0.3 * (1.2 - this.wit);
+    this.things = [];
     this.seen = new Map(); // traps noticed (or not) — decided once per trap
     this.ctl = { steer: 0, throttle: 1, brake: 0, drift: false, item: false, back: false };
   }
 
   update(dt, race) {
     const k = this.kart, tr = race.track, N = tr.N, ctl = this.ctl, line = race.lineInfo || (race.lineInfo = racingLine(tr));
-    this.t += dt; ctl.item = false;
+    this.t += dt; this.step = tr.step; ctl.item = false;
     if (this.backT > 0) this.backT -= dt; else ctl.back = false; // (which way it goes is read when the button comes up again)
     if (this.goT > 0) this.goT -= dt; // reaction to the start signal
     this.thinkT -= dt;
@@ -120,7 +121,7 @@ export class AIDriver {
     if (Math.abs(ang) > 1.5) steer = Math.sign(ang);
 
     // ---- drift
-    this.slide(dt, race, line, need, speed);
+    this.slide(dt, race, line, need, speed, lock);
     if (this.phase === 'hop') steer = this.corner.dir * Math.max(0.55, Math.abs(steer));
     else if (D.active) {
       const want = need * D.dir, sd = want >= TUNE.driftNeutral ? (want - TUNE.driftNeutral) / Math.max(0.05, TUNE.driftIn) : (want - TUNE.driftNeutral) / Math.max(0.05, TUNE.driftOut);
@@ -147,18 +148,29 @@ export class AIDriver {
     // ---- pedals
     let thr = this.goT > 0 ? 0 : Math.abs(ang) > 1.1 ? 0.4 : 1, brk = 0;
     if (this.slip?.kind === 'lift') thr = 0;
-    if (this.hold > 0.4 && this.phase !== 'slide' && k.boost <= 0) thr = 0; // right behind the player: drop back a few lengths
+    // right behind the player, in the middle of their picture: drop back a few lengths, or come past on one side
+    if (this.hold > 0.4 && k.boost <= 0) { thr = 0; if (this.closing > 1 && this.phase !== 'slide') brk = Math.max(brk, 0.45); }
     // too fast for the corner: ease off, or touch the brake
     const over = Math.abs(need) - 1.15;
     if (over > 0 && speed > 15 && !k.air) { thr = Math.min(thr, 0.3); if (over > 0.5 && k.boost <= 0) brk = clamp(over * 0.5, 0, 0.6); }
+    // and look a second ahead: a corner that cannot be taken at this speed is braked for in time (which also ends a boost)
+    const tight = speed > 15 && !k.air ? speed * this.bend(line, k, speed * 0.25, speed * 0.95) / (D.active ? lock * (TUNE.driftNeutral + TUNE.driftIn) : lock) : 0;
+    if (tight > 1.12) { thr = Math.min(thr, 0.2); if (tight > 1.3 || k.boost > 0.25) brk = Math.max(brk, 0.75); }
     // stuck facing a wall → back off a bit
     if (this.reverseT > 0) { this.reverseT -= dt; thr = 0; brk = 1; this.steer = -Math.sign(ang); ctl.drift = false; }
     else if (Math.abs(ang) > 2.0 && speed < 4) this.reverseT = 0.8;
-    [thr, brk] = this.crossing(race, thr, brk);
+    this.thr = thr; this.brk = brk; this.crossing(race); thr = this.thr; brk = this.brk;
 
     ctl.steer = this.steer; ctl.throttle = thr; ctl.brake = brk;
     this.useItems(dt, race, line);
     return ctl;
+  }
+
+  // the sharpest turn of the line between a and b metres ahead (1/m)
+  bend(line, k, a, b) {
+    const N = line.curv.length, step = this.step, end = b / step; let c = 0;
+    for (let i = Math.floor(a / step); i <= end; i += 2) c = Math.max(c, Math.abs(line.curv[(k.idx + i) % N]));
+    return c;
   }
 
   // ---- lane choice: look at nine places across the road some way ahead and take the best one
@@ -172,35 +184,36 @@ export class AIDriver {
     const last = clamp(base + this.target, -lim, lim);
 
     // what is around: karts, traps, pads, item boxes — as metres ahead and lateral place
-    const things = this.things || (this.things = []); things.length = 0;
-    let hold = 0;
+    const things = this.things; things.length = 0; // three numbers each: where, how wide, how bad (below 0: good)
+    let hold = 0; this.closing = 0;
     const wrap = (ds) => (ds < -N / 2 ? ds + N : ds > N / 2 ? ds - N : ds) * tr.step;
     for (const o of race.karts) {
       if (o === k || o.ghost > 0) continue;
       const m = wrap(o.prog - k.prog);
       if (m < -4 || m > 26) continue;
-      if (o.isHuman && !o.finished && m > 1.6 && m < 11) hold = clamp((3.3 - Math.abs(o.loc.d - here)) / 0.8, 0, 1) * clamp((11 - m) / 3, 0, 1);
+      if (o.isHuman && !o.finished && m > 1.6 && m < 12) { hold = clamp((3.3 - Math.abs(o.loc.d - here)) / 0.8, 0, 1) * clamp((12 - m) / 2.5, 0, 1); this.closing = k.speed - o.speed; }
       const gap = k.speed - o.speed, danger = o.comet > 0 || o.giant > 0 || o.express > 0;
-      if (Math.abs(m) < 3.2) things.push([o.loc.d, 2.7, 2.2 - st.aggr * this.aggr, 0]); // side by side
-      else if (m > 0 && !danger && m < 15 && m > 4 && gap > -4 && gap < 5 && k.slip < 1 && k.boost <= 0 && !o.isHuman && this.wit > 0.3) things.push([o.loc.d, 1.7, -1.1 * this.wit, 0]); // a tow
-      else if (m > 0 && o.isHuman && m < 13) things.push([o.loc.d, 4.1, 5, 0]); // the player's own view is right behind them: go past on one side, never sit there
-      else if (m > 0) things.push([o.loc.d, 2.6, (gap > 0 ? 1.4 + gap * 0.35 : 0.5) * (1 - m / 30) + (danger ? 3 : 0), 0]); // go round
-      else if (danger) things.push([o.loc.d, 3.2, 3, 0]); // get out of the way of a giant or a comet
+      if (Math.abs(m) < 3.2) things.push(o.loc.d, 2.7, 2.2 - st.aggr * this.aggr); // side by side
+      else if (m > 0 && !danger && m < 15 && m > 4 && gap > -4 && gap < 5 && k.slip < 1 && k.boost <= 0 && !o.isHuman && this.wit > 0.3) things.push(o.loc.d, 1.7, -1.1 * this.wit); // a tow
+      else if (m > 0 && o.isHuman && m < 18) things.push(o.loc.d, 4.4, 8); // the player's own view is right behind them: go past on one side, never sit there
+      else if (m > 0) things.push(o.loc.d, 2.6, (gap > 0 ? 1.4 + gap * 0.35 : 0.5) * (1 - m / 30) + (danger ? 3 : 0)); // go round
+      else if (danger) things.push(o.loc.d, 3.2, 3); // get out of the way of a giant or a comet
     }
     for (const t of race.items.traps) {
       const m = wrap(t.prog - k.prog);
       if (m < 1 || m > 34) continue;
       if (!this.seen.has(t)) { this.seen.set(t, this.rng.next() < 0.5 + 0.48 * this.wit); if (this.seen.size > 40) this.seen.delete(this.seen.keys().next().value); }
-      if (this.seen.get(t) && !k.untouchable) things.push([t.d, 2.3, 7, 0]);
+      if (this.seen.get(t) && !k.untouchable) things.push(t.d, 2.3, 7);
     }
     if (!(k.item && (k.item2 || k.item2 === undefined)) && !k.roulette) {
       const row = race.items.nextRow(k.prog, 18);
-      if (row) for (const b of row.boxes) if (b.active) things.push([b.d, 1.5, k.item ? -1 : -2.6, 0]);
+      if (row) for (const b of row.boxes) if (b.active) things.push(b.d, 1.5, k.item ? -1 : -2.6);
     }
+    const shut = race.crossingAhead?.(k, 90); // the barriers are down: no time for a boost
     for (const p of race.pads) {
       if (p.kind !== 'boost') continue;
       const m = wrap(p.prog - k.prog);
-      if (m > 2 && m < 45) things.push([p.d, 2.6, -2.4 * (0.4 + 0.6 * this.wit), 0]);
+      if (m > 2 && m < 45) things.push(p.d, 2.6, shut && shut.dist > m ? 6 : -2.4 * (0.4 + 0.6 * this.wit));
     }
     if (race.items.shardRows) this.wantShards(race.items.shardRows, wrap, things);
 
@@ -208,7 +221,7 @@ export class AIDriver {
     for (let j = 0; j <= 10; j++) {
       const c = j === 10 ? home : -lim + (2 * lim * j) / 9;
       let cost = (c - home) ** 2 * (0.05 + 0.05 * st.line) + (c - here) ** 2 * 0.012 + (c - last) ** 2 * 0.03;
-      for (const [d, w, v] of things) { const g = Math.abs(c - d); if (g < w) cost += v * (1 - (g / w) ** 2); }
+      for (let i = 0; i < things.length; i += 3) { const g = Math.abs(c - things[i]) / things[i + 1]; if (g < 1) cost += things[i + 2] * (1 - g * g); }
       if (cost < bc) { bc = cost; best = c; }
     }
     this.hold += (hold - this.hold) * 0.25; // (race.js eases the kart off a little by this much)
@@ -231,12 +244,12 @@ export class AIDriver {
     for (const s of list) {
       if (s.active === false || s.d === undefined) continue;
       const m = wrap(s.prog - k.prog);
-      if (m > 3 && m < 26 && n++ < 6) things.push([s.d, 1.6, -0.5, 0]);
+      if (m > 3 && m < 26 && n++ < 6) things.push(s.d, 1.6, -0.5);
     }
   }
 
   // ---- drifting: hop into the corner in time, hold the slide along the line, let go when the road opens up
-  slide(dt, race, line, need, speed) {
+  slide(dt, race, line, need, speed, lock) {
     const k = this.kart, tr = race.track, N = tr.N, D = k.drift, C = line.corners;
     this.phaseT += dt;
     if (this.phase === 'hop') {
@@ -252,6 +265,8 @@ export class AIDriver {
       for (let i = into; i < c.len; i += 2) left += Math.max(0, line.curv[mod(c.start + i, N)] * c.dir) * tr.step * 2;
       const almost = D.level < 3 && k.charge > 0.72 && this.wit > 0.4; // the next colour is close: hold on a little longer
       const done = left < 0.09 + (D.level ? 0.05 : 0) && !(almost && this.openT < 0.05 && left > -1 && this.phaseT < 6 && need * D.dir > 0.03);
+      // the turbo that follows makes it a third faster: not yet, if the road still turns too much for that
+      if (done && D.level && this.openT < 0.05 && this.phaseT < 6 && speed * 1.33 * this.bend(line, k, 0, speed * 0.55) > lock * 0.72) return;
       if (done || this.openT > 0.16 || this.phaseT > 7 || k.offroad || this.slip?.kind === 'miss') { this.phase = 'rest'; this.phaseT = 0; }
       return;
     }
@@ -261,7 +276,7 @@ export class AIDriver {
     const c = C[line.next[mod(Math.floor(k.prog), N)]];
     if (c !== this.corner) { // decide once per corner
       this.corner = c;
-      this.wantDrift = c && c.angle > 0.62 - 0.16 * this.wit && this.rng.next() < (0.45 + 0.55 * this.wit) * (0.55 + 0.45 * this.style.drift);
+      this.wantDrift = c && c.angle > 0.5 - 0.12 * this.wit && this.rng.next() < (0.62 + 0.38 * this.wit) * (0.6 + 0.4 * this.style.drift);
       this.early = 0.16 + this.rng.next() * 0.16; // seconds before the corner
     }
     if (!c || !this.wantDrift) return;
@@ -284,9 +299,10 @@ export class AIDriver {
   }
 
   // a closed level crossing ahead: ease off and stop before the barrier (unless already too close to stop)
-  crossing(race, thr, brk) {
+  crossing(race) {
+    let { thr, brk } = this;
     const k = this.kart, tr = race.track, N = tr.N, cr = race.crossingAhead?.(k, 75);
-    if (!cr || k.express > 0) return [thr, brk];
+    if (!cr || k.express > 0) return;
     // stop line 11 m before the rails (already past it at speed: carry on through), or behind a kart already
     // waiting in this lane
     const line = cr.dist - 11, v = Math.max(0, k.speed), step = tr.step;
@@ -305,7 +321,7 @@ export class AIDriver {
       else if (stopAt < v * 1.6) thr = 0;
       if (thr === 0) { this.phase = 'rest'; this.phaseT = 0; this.ctl.drift = false; }
     }
-    return [thr, brk];
+    this.thr = thr; this.brk = brk;
   }
 
   // ---- items: think for a moment, then use each one for what it is good at. Puddings, bubbles and bombs are held
@@ -327,11 +343,11 @@ export class AIDriver {
       if (m > 1 && m < front) { front = m; fd = lat; }
       if (m < -1 && -m < back) { back = -m; bd = lat; }
     }
-    const straight = Math.abs(line.curv[mod(k.idx + 5, N)]) < 0.012 && Math.abs(line.curv[mod(k.idx + 12, N)]) < 0.012;
+    const straight = this.bend(line, k, 6, 30) < 0.012, clear = straight && this.bend(line, k, 30, 30 + k.speed) < 0.02; // clear: room for a rocket
     const chased = race.items.shots.some((s) => s.target === k && Math.abs(((s.prog - k.prog + N * 1.5) % N) - N / 2) * tr.step < 45);
     let fire = false, bk = false;
     switch (it) {
-      case 'boost': case 'triple': fire = k.boost <= 0.15 && (k.offroad || (straight && k.speed > 8) || T > 9); break;
+      case 'boost': case 'triple': fire = k.boost <= 0.15 && (k.offroad || (clear && k.speed > 8) || (straight && T > 6) || T > 9) && !race.crossingAhead?.(k, 130); break;
       case 'pudding':
         if (back < 13 && Math.abs(bd) < 2.6 + (1 - clever) * 2) { fire = true; bk = true; }
         else if (front > 9 && front < 22 && Math.abs(fd) < 2 && straight && clever > 0.6 && T > 3) fire = true;

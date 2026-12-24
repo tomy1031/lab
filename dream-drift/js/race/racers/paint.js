@@ -29,7 +29,7 @@ export function setPaintQuality(q) {
 }
 
 export const paintUniforms = () => ({
-  lamps: { value: new Float32Array([0, 0, 1.5, 0.9, 1.6, 0.05, 0, 0.16]) },
+  lamps: { value: new Float32Array([0, 0, 1.5, 0.9, 1.6, 0.05, 1.6, 0.16]) },
   look: { value: new THREE.Vector4() },
 });
 

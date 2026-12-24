@@ -4,7 +4,7 @@ from lib import *
 from lib_parts import *
 from lib_paint import dist_poly, noise3
 
-PINK, PEARL, MOON, CREAM, GOLD = '#ee3c7c', '#fff3ec', '#ffd564', '#ffe9d2', '#ffc861'
+PINK, PEARL, MOON, CREAM, GOLD = '#ee3c7c', '#fff3ec', '#ffdb8e', '#ffe9d2', '#ffc861'
 k = Kart('luna')
 pink, pearl, moon = M('paint', PINK), M('paint', PEARL), M('glow', MOON)
 chrome, dark, gold = M('chrome'), M('dark'), M('gold')
@@ -47,10 +47,20 @@ for ax, at, R, W in (('F', FW, .39, .34), ('R', RW, .44, .42)):
     k.wheel(ax, [(tyre(R, W, r, white=PEARL, round_=.26), dict(name=f'tyre{ax}', far=.26, density=.9)), (rim(r, W, 'star', gold, None, chrome, seg=20), dict(name=f'rim{ax}', far=.3))], at, R, W)
 k.suspension('F', (.40, .40, .90), spring=((.50, .68, .90), .5)); k.suspension('R', (.42, .43, -.80), r=.024)
 
-# ---- the moon on the tail: a fat crescent lying on its back
-mn = plate(crescent_outline(.66, .40, 118, 15), .15, moon, .05, 2, crown=.03)
-for v in mn.data.vertices: v.co.z -= .13 * (v.co.x / .66) ** 2; v.co.x *= 1.04
-move(mn, (0, 1.24, -1.13), (-12, 0, 0)); k.add(mn, 'moon', sym=True, far=.45, angle=55, density=1.0); mshell = bvh(mn)
+# ---- the moon on the tail: a slim crescent lying on its back, open enough to see who drives
+def crescent(R, thick, open_deg, depth, n=21, m=10):
+    """a plump moon: a round section that runs along the crescent, fat in the middle, to nothing at the horns"""
+    P = crescent_outline(R, thick, open_deg, n); O, I = np.array(P[:n]), np.array([P[0]] + P[n:][::-1] + [P[n - 1]]); vs = []
+    for o, i in zip(O, I):
+        c, u = (o + i) / 2, (o - i) / 2; h = np.linalg.norm(u) / (thick / 2)
+        for q in np.linspace(0, 2 * math.pi, m, endpoint=False): vs.append((*(c + u * math.cos(q)), depth / 2 * h ** .7 * math.sin(q)))
+    o = ob(vs, [(a * m + b, a * m + (b + 1) % m, a * m + m + (b + 1) % m, a * m + m + b) for a in range(n - 1) for b in range(m)], moon); clean(o); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return o
+mn = crescent(.63, .30, 96, .20); MM = (0, 1.26, -1.13), (-12, 0, -17)                          # tilted, as it hangs in the sky
+for v in mn.data.vertices: v.co.z -= .11 * (v.co.x / .63) ** 2; v.co.x *= 1.05
+k.bone('moon', (0, .74, -1.02)); k.info['live'] = {'moon': ['sway', 3.0, .10, .003, .004], 'star': ['sway', 1.4, .06, -.012, -.022]}
+tip = max((v.co.copy() for v in mn.data.vertices), key=lambda q: q.y - q.x * .3); move(mn, *MM); k.add(mn, 'moon', bone='moon', far=.45, angle=80, density=.9)
+tip = Euler([rad(a) for a in MM[1]]).to_matrix() @ tip + V(MM[0]); tip = (tip.x + .045, tip.y - .035, tip.z); k.bone('star', (tip[0], tip[1] - .74, tip[2] + 1.02), parent='moon')   # a star hangs from the upper horn
+st = plate(smooth_outline(star_outline(.105, .052), .014, 2), .045, chrome, .014, 1, crown=.02); k.add([move(st, (0, -.20, 0)), tube([(0, .02, 0), (0, -.11, 0)], .008, chrome, n=4)], 'star', at=tip, bone='star', far=.5)
 k.add([tube([(.20, .70, -.92), (.24, .86, -1.10)], .034, chrome, n=6)], 'moonFoot', mirror=True, far=.6)
 
 # ---- comet tail pipes: a fat glowing head, three fins that run out into the tail
@@ -92,7 +102,6 @@ k.seat((0, .62, -.38), -.23, (.15, .52, .42), .50)
 disc = [(x, y) for x, y in superring(.115, .115, .115, 2, 2, 20)]
 for s in (1, -1): k.add(sticker(shell, (s * .5, .55, .08), (-s, 0, 0), (0, 1, 0), disc, M('enamel', PEARL), rings=1), f'number{"LR"[s < 0]}', far=0, density=1.5)
 k.add(sticker(shell, (0, .8, .92), (0, -1, 0), (0, 0, 1), [(x * 1.25, y * 1.25) for x, y in disc], M('enamel', PEARL)), 'badge', far=.6, density=1.4)
-st = plate(smooth_outline(star_outline(.15, .075), .02, 2), .05, chrome, .014, 1, crown=.02); k.add(st, 'star', at=(0, .795, -1.145), rot=(-12, 180, 0), far=.4)
 
 
 def moonstar(p, m, x, y, r, back, fg):
@@ -112,10 +121,10 @@ def paint(p):
     for z0 in (-.34, .24): p.line(b & pn & (p.y > .34) & (np.abs(p.x) > .3), p.z - z0 - .06 * (p.y - .5))
     p.stripe(ff & pn, p.y - .66, .020, PEARL); p.stripe(fr & pn, p.y - .69, .020, PEARL)
     # the moon: craters, a warmer rim, a paler belly
-    m = p.on('moon'); mx, my = np.abs(p.x) / 1.04, p.y - 1.24
-    p.fill(m, '#ffe9a4', .75 * np.clip(1 - np.abs(np.hypot(mx, my + .06) - .44) / .16, 0, 1))
-    for x, y, r in ((.27, -.50, .058), (.42, -.33, .080), (.16, -.60, .034), (.53, -.13, .046), (.36, -.47, .026), (.30, -.36, .028), (.57, .03, .024)):
-        d = np.hypot(mx - x, my - y) - r; p.fill(m, '#f3b23f', .8, d); p.h += m * (-.012 * np.clip(-d / r, 0, 1) ** .5 * (d < 0) + .005 * np.exp(-(d / .012) ** 2))
+    m = p.on('moon'); mc, ms = math.cos(rad(17)), math.sin(rad(17)); mx, my = p.x * mc - (p.y - 1.26) * ms, p.x * ms + (p.y - 1.26) * mc
+    p.fill(m, '#fff1c8', .8 * np.clip(1 - np.abs(np.hypot(mx, my) - .50) / .10, 0, 1))
+    for x, y, r in ((.20, -.44, .062), (.36, -.36, .036), (.30, -.50, .024), (-.12, -.53, .034), (-.36, -.30, .058), (-.25, -.42, .026), (.50, -.12, .032)):
+        d = np.hypot(mx - x, my - y) - r; p.fill(m, '#eec27e', .75, d); p.h += m * (-.012 * np.clip(-d / r, 0, 1) ** .5 * (d < 0) + .005 * np.exp(-(d / .012) ** 2))
     s = p.on('seat') & p.kind('leather'); v = np.where(p.N[:, 1] > .7, p.z, p.y); p.quilt(s, p.x, v, .125, .010, '#e98fb0')
     for n in ('numberL', 'numberR', 'badge'):
         q = p.on(n); moonstar(p, q, p.uv[:, 0], p.uv[:, 1], .144 if n == 'badge' else .115, PINK, '#ffd977')

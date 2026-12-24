@@ -28,7 +28,7 @@ const KIND = {
     start(fx, a) { a.shell.u.cA.value.setRGB(1.3, 1.2, 1.0); a.shell.u.add.value = 0.62; fx.burst('comet', _p.copy(a.pos), { kart: a.kart }); a.r1 = fx.ribbons.open(T.comet); },
     run(fx, a, dt, on) {
       const u = a.shell.u, m = a.shell.mesh, F = fx.F, A = fx.parts.add, low = a.left < 1.2 ? 0.7 + 0.3 * Math.cos(a.t * 11) : 1;
-      m.scale.set(1.62, 1.35, 1.7).multiplyScalar((0.85 + 0.15 * on) * a.size); u.alpha.value = on * low * a.dim; u.t.value += dt * 0.6;
+      m.scale.set(1.62, 1.35, 1.7).multiplyScalar(0.85 + 0.15 * on); u.alpha.value = on * low * a.dim; u.t.value += dt * 0.6;
       const q = hueAt(a.t * 0.9), q2 = hueAt(a.t * 0.9 + 0.35), n = a.normal, bx = -a.fwd.x, bz = -a.fwd.z;
       A.quad(F.glow, a.pos.x, a.gy + 0.06, a.pos.z, 6.5, 6.5, q.edge, q2.edge, 0.4 * on * low, 0.55, 0, FLAT, n.x, n.y, n.z, 0.25);
       // slow shafts of light behind the driver
@@ -43,7 +43,7 @@ const KIND = {
     shell: 'ghost', fade: 6, height: 1.0,
     start(fx, a) { a.shell.u.cA.value.setRGB(0.75, 0.85, 1.7); a.shell.u.cB.value.setRGB(0.35, 0.25, 1.1); a.shell.u.add.value = 0.6; fx.burst('ghost', _p.copy(a.pos), { kart: a.kart }); a.r1 = fx.ribbons.open(T.ghost); a.r2 = fx.ribbons.open(T.ghost); },
     run(fx, a, dt, on) {
-      const u = a.shell.u, low = a.left < 1 ? 0.7 + 0.3 * Math.cos(a.t * 10) : 1; a.shell.mesh.scale.set(1.45, 1.55, 1.75).multiplyScalar(a.size * (0.8 + 0.2 * on)); u.alpha.value = 0.9 * on * low * a.dim;
+      const u = a.shell.u, low = a.left < 1 ? 0.7 + 0.3 * Math.cos(a.t * 10) : 1; a.shell.mesh.scale.set(1.45, 1.55, 1.75).multiplyScalar(0.8 + 0.2 * on); u.alpha.value = 0.9 * on * low * a.dim;
       const bx = -a.fwd.x, bz = -a.fwd.z; for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, r = i ? a.r2 : a.r1, w = Math.sin(a.t * 5 + i * 3) * 0.3; r.add(a.pos.x + bx * 1.3 + a.left3.x * (0.6 * s + w), a.pos.y + 0.8 + 0.25 * Math.cos(a.t * 4 + i), a.pos.z + bz * 1.3 + a.left3.z * (0.6 * s + w)); }
       for (let k = a.due(0, 9, dt); k > 0; k--) { const g = R() * TAU; a.off(R() < 0.3 ? S.moon : S.twinkle, Math.cos(g) * 1.2, 0.2 + 1.6 * R(), Math.sin(g) * 1.3, 0, 1.0, 0, 0.8, 0.85, R() < 0.5 ? PAL.violet : PAL.sky); }
     },
@@ -59,10 +59,12 @@ const KIND = {
     end(fx, a) { if (a.kart && !a.gone) fx.burst('puff', _p.copy(a.pos), { kart: a.kart, scale: 1.2 }); },
   },
   giant: {
-    shell: 'rim', fade: 5, height: 1.0,
-    start(fx, a) { a.shell.u.cA.value.setRGB(1.5, 0.6, 0.05); a.shell.u.cB.value.setRGB(1.9, 1.3, 0.4); a.shell.u.add.value = 0.85; a.step = 0; fx.burst('grow', _p.copy(a.pos), { kart: a.kart }); },
+    // no bubble: a bubble means a shield. Gold light at its feet, dust at every step
+    fade: 5,
+    start(fx, a) { a.step = 0; fx.burst('grow', _p.copy(a.pos), { kart: a.kart }); },
     run(fx, a, dt, on) {
-      const low = a.left < 1.4 ? 0.65 + 0.35 * Math.cos(a.t * 10) : 1; a.shell.mesh.scale.set(1.5, 1.45, 1.75).multiplyScalar(Math.max(1, a.size)); a.shell.u.alpha.value = 0.5 * on * low * a.dim; const n = a.normal;
+      const low = a.left < 1.4 ? 0.65 + 0.35 * Math.cos(a.t * 10) : 1;
+      const n = a.normal;
       fx.parts.add.quad(fx.F.glow, a.pos.x, a.gy + 0.06, a.pos.z, 8, 8, PAL.gold.glow, PAL.gold.glow, 0.3 * on * low, 1, 0, FLAT, n.x, n.y, n.z, 0.25);
       const k = a.kart; if (k && !k.air && Math.abs(k.speed) > 4 && (a.step -= dt) <= 0) { a.step = 0.4; fx.burst('step', _p.copy(a.pos), { kart: k }); } // every "step" shakes dust loose
       for (let i = a.due(0, 8, dt); i > 0; i--) { const g = R() * TAU; a.off(S.twinkle, Math.cos(g) * 2, 0.5 + 2.4 * R(), Math.sin(g) * 2, 0, 1.2, 0, 0.85, 1.2, PAL.gold); }
@@ -70,10 +72,10 @@ const KIND = {
     end(fx, a) { if (a.kart && !a.gone) fx.burst('puff', _p.copy(a.pos).setY(a.pos.y + 0.8), { kart: a.kart, scale: 1.6 }); },
   },
   express: { // rails of light behind, steam from the stack, stars streaming past
-    shell: 'rim', fade: 6, height: 1.1,
-    start(fx, a) { a.shell.u.cA.value.setRGB(1.6, 1.0, 0.15); a.shell.u.cB.value.setRGB(0.6, 0.5, 2.0); a.shell.u.add.value = 0.8; fx.burst('express', _p.copy(a.pos), { kart: a.kart }); a.r1 = fx.ribbons.open(T.express); a.r2 = fx.ribbons.open(T.express); a.r3 = fx.ribbons.open(T.comet); },
+    fade: 6,
+    start(fx, a) { fx.burst('express', _p.copy(a.pos), { kart: a.kart }); a.r1 = fx.ribbons.open(T.express); a.r2 = fx.ribbons.open(T.express); a.r3 = fx.ribbons.open(T.comet); },
     run(fx, a, dt, on) {
-      const bx = -a.fwd.x, bz = -a.fwd.z, l = a.left3, n = a.normal; a.shell.mesh.scale.set(1.7, 1.6, 2.6); a.shell.u.alpha.value = 0.45 * on * a.dim;
+      const bx = -a.fwd.x, bz = -a.fwd.z, l = a.left3, n = a.normal;
       a.r1.add(a.pos.x + bx * 1.2 + l.x * 0.85, a.gy + 0.12, a.pos.z + bz * 1.2 + l.z * 0.85); a.r2.add(a.pos.x + bx * 1.2 - l.x * 0.85, a.gy + 0.12, a.pos.z + bz * 1.2 - l.z * 0.85); a.r3.add(a.pos.x + bx * 1.5, a.pos.y + 0.9, a.pos.z + bz * 1.5); a.r3.alpha = 0.55 * on;
       fx.parts.add.quad(fx.F.glow, a.pos.x, a.gy + 0.06, a.pos.z, 8, 8, PAL.gold.glow, PAL.gold.glow, 0.4 * on, 1, 0, FLAT, n.x, n.y, n.z, 0.25);
       for (let k = a.due(0, 9, dt); k > 0; k--) { const L = fx.smokeTint(WHITE, PAL.gold.glow, 0.15), M = fx.parts.soft, v = a.kart ? a.kart.vel : _s.set(0, 0, 0), o = M.spawn(S.puff, a.pos.x - bx * 0.9, a.pos.y + 2.3, a.pos.z - bz * 0.9, v.x * 0.45, 2.4, v.z * 0.45, 0.85, L.shade, L.lit); if (o < 0) break; }
@@ -81,10 +83,9 @@ const KIND = {
     },
     end(fx, a) { a.r1.end(); a.r2.end(); a.r3.end(); if (a.kart && !a.gone) fx.burst('puff', _p.copy(a.pos).setY(a.pos.y + 0.8), { kart: a.kart, scale: 1.7 }); },
   },
-  invuln: { // back on the road after a hit: a cool shimmer says that nothing can touch you yet
-    shell: 'rim', fade: 7, height: 0.95,
-    start(fx, a) { a.shell.u.cA.value.setRGB(0.2, 0.7, 1.5); a.shell.u.cB.value.setRGB(0.9, 1.2, 1.6); a.shell.u.add.value = 0.8; },
-    run(fx, a, dt, on) { a.shell.mesh.scale.set(1.45, 1.25, 1.65).multiplyScalar(a.size); a.shell.u.alpha.value = on * a.dim * Math.min(1, a.left / 0.5) * (0.42 + 0.12 * Math.sin(a.t * 6)); for (let k = a.due(0, 4, dt); k > 0; k--) { const g = R() * TAU; a.off(S.twinkle, Math.cos(g) * 1.2, 0.3 + 1.4 * R(), Math.sin(g) * 1.4, 0, 0.8, 0, 0.9, 0.7, PAL.sky); } },
+  invuln: { // back on the road after a hit: the kart pulses softly (race/kartvisual.js), a few cool sparkles round it
+    fade: 7, start() {},
+    run(fx, a, dt) { for (let k = a.due(0, 7, dt); k > 0; k--) { const g = R() * TAU; a.off(S.twinkle, Math.cos(g) * 1.2, 0.3 + 1.4 * R(), Math.sin(g) * 1.4, 0, 0.8, 0, 0.9, 0.7, PAL.sky); } },
   },
   // ---- on things
   glow: { fade: 8, start() {}, run(fx, a, dt, on) { const g = 0.9 + 0.1 * Math.sin(a.t * 4); fx.parts.add.quad(fx.F.glow, a.pos.x, a.pos.y, a.pos.z, 1.7 * a.size * g, 1.7 * a.size * g, a.pal.glow, a.pal.edge, 0.55 * on, 0.95, 0, FACE, 0, 1, 0, -0.2); for (let k = a.due(0, 4, dt); k > 0; k--) a.free(S.twinkle, 0.5, 0.5, a.pal, 0.6); } },
@@ -101,6 +102,10 @@ const KIND = {
     fade: 20, start(fx, a) { a.r1 = fx.ribbons.open(T.firework); },
     run(fx, a, dt, on) { const C = PAL.gold, s = 1.1 + 0.25 * Math.sin(a.t * 31); a.r1.add(a.pos.x, a.pos.y + 0.35, a.pos.z); fx.parts.add.quad(fx.F.fur + ((a.t * 18) & 3), a.pos.x, a.pos.y + 0.5, a.pos.z, s, s, C.edge, C.core, 0.95 * on, 0.6, a.t * 5, FACE, 0, 1, 0, 0.3); fx.parts.add.quad(fx.F.glow, a.pos.x, a.pos.y + 0.4, a.pos.z, 2.6, 2.6, C.glow, C.edge, 0.55 * on, 0.9, 0, FACE); for (let k = a.due(0, 42, dt); k > 0; k--) a.free(S.spark, 0.1, 4.5, C, 1, 0.5); },
     end(fx, a) { a.r1.end(); },
+  },
+  bell: { // its sound on the road: notes dance in the wake of the wave
+    fade: 20, start() {},
+    run(fx, a, dt, on) { for (let k = a.due(0, 60, dt); k > 0; k--) a.free(R() < 0.4 ? S.note : R() < 0.6 ? S.notes : S.twinkle, 7, 1.5, hueAt(0.08 + 0.85 * R()), 1.5, 2.2); },
   },
   meteor: {
     fade: 8, start() {},

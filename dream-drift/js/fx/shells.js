@@ -1,12 +1,12 @@
 // fx/shells.js — effects that are a surface around something: the shield bubble with its honeycomb, the comet's tail of
-// colour, the ghost's cloak, a soft rim of light, a shock dome, the tunnel of wind. One shader draws them all, so
+// colour, the ghost's cloak, a shock dome, the tunnel of wind. One shader draws them all, so
 // there is one program to compile (done while the race loads: see warm()).
 //   const s = shells.open('shield', parent)   → { mesh, u, … }  position / scale / colours can be changed
 //   shells.close(s)
 import * as THREE from 'three';
 import { shared, premultiplied } from '../engine/particles.js';
 
-const LOOKS = { shield: 0, comet: 1, ghost: 2, rim: 3, dome: 4, wind: 5 };
+const LOOKS = { shield: 0, comet: 1, ghost: 2, dome: 3, wind: 4 };
 
 const vert = /* glsl */`
 attribute vec3 bary, tone;
@@ -25,7 +25,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 const frag = /* glsl */`
-uniform float look, t, open, alpha, flash, add;
+uniform float look, t, open, alpha, flash, add, day;
 uniform vec3 cA, cB, sun;
 varying vec3 vN, vV, vP, vB, vT;
 varying float vZ;
@@ -53,15 +53,14 @@ void main() {
     float n = vn(vec2(ang * 2.2, z * 1.3 + t * 9.0)) * 0.6 + vn(vec2(ang * 5.0 + 9.0, z * 2.6 + t * 15.0)) * 0.4;
     vec3 r = hue(ang * 0.16 + z * 0.13 + t * 0.55); r = mix(r * r, r, 0.35);
     float tail = smoothstep(-2.45, -0.6, z);
-    a = (pow(f, 2.3) * 0.85 + smoothstep(0.55, 0.85, n) * (0.03 + 0.4 * f)) * tail * (side > 0.0 ? 1.0 : 0.35); // clear in the middle: you still see who is driving
+    float clear = 0.12 + 0.88 * smoothstep(0.5, 0.98, length(vP.xy)); // seen from behind the middle stays clear: you still see who is driving
+    a = (pow(f, 2.3) * 0.85 + smoothstep(0.55, 0.85, n) * (0.03 + 0.4 * f)) * tail * clear * (side > 0.0 ? 1.0 : 0.35);
     c = r * 1.35 + vec3(1.0) * pow(f, 6.0) + cA * smoothstep(0.62, 0.9, n) * 0.9;
   } else if (look < 2.5) {
     float ang = atan(vP.z, vP.x), n = vn(vec2(ang * 2.4, vP.y * 2.4 - t * 1.6)) * 0.65 + vn(vec2(ang * 5.0, vP.y * 5.0 - t * 2.7)) * 0.35;
     a = (pow(f, 1.7) * 0.75 + smoothstep(0.55, 0.8, n) * 0.18) * smoothstep(-1.02, -0.35, vP.y + n * 0.35);
     c = mix(cB, cA, clamp(f + n * 0.4, 0.0, 1.0));
   } else if (look < 3.5) {
-    a = pow(f, 2.6) * (side > 0.0 ? 0.8 : 0.3) * smoothstep(-0.95, -0.3, vP.y); c = mix(cA, cB, f);
-  } else if (look < 4.5) {
     float n = vn(vec2(atan(vP.z, vP.x) * 5.0, vP.y * 6.0)); a = pow(f, 3.5 - 2.0 * open) * (0.75 + 0.5 * n) * step(0.0, side); c = mix(cA, cB, pow(f, 5.0));
   } else {
     // wind: long thin streaks racing towards the back, each lane with its own pace
@@ -76,7 +75,7 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - ad));
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - ad * (1.0 - 0.6 * day)));
 }`;
 
 let ball = null, tube = null;
@@ -120,7 +119,7 @@ export class Shells {
     w.mesh.onAfterRender = () => { if (++this.warmed > 1) { w.mesh.visible = this.live.includes(w); w.mesh.frustumCulled = true; w.mesh.onAfterRender = () => {}; } };
   }
   make() {
-    const u = { look: { value: 0 }, t: { value: 0 }, open: { value: 1 }, alpha: { value: 1 }, flash: { value: 0 }, add: { value: 0.8 }, cA: { value: new THREE.Color(1, 1, 1) }, cB: { value: new THREE.Color(1, 1, 1) }, sun: { value: this.sun } };
+    const u = { look: { value: 0 }, t: { value: 0 }, open: { value: 1 }, alpha: { value: 1 }, flash: { value: 0 }, add: { value: 0.8 }, cA: { value: new THREE.Color(1, 1, 1) }, cB: { value: new THREE.Color(1, 1, 1) }, sun: { value: this.sun }, day: shared.day };
     const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide, ...premultiplied });
     m.userData.linearOut = true;
     const mesh = new THREE.Mesh(ballGeometry(), m); mesh.visible = false; mesh.renderOrder = 4.2; mesh.name = 'fx-shell';

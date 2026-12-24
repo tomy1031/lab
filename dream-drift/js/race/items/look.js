@@ -34,15 +34,15 @@ function geometries() {
     g.userData.shared = true;
     GEO[o.name] = g;
   });
-  // the parts made here: the skin of a bubble, a contact shadow, the hoop of the bell's sound
-  const ball = new THREE.SphereGeometry(0.75, 32, 22), disc = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), hoop = new THREE.TorusGeometry(1, 0.045, 8, 56);
-  Object.assign(GEO, { film: ball, blob: disc, hoop });
-  for (const k of ['film', 'blob', 'hoop']) GEO[k].userData.shared = true;
+  // the parts made here: the skin of a bubble, a contact shadow, the wave of the bell's sound
+  const ball = new THREE.SphereGeometry(0.75, 32, 22), disc = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), wave = new THREE.CylinderGeometry(1, 1, 1, 56, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0, -0.5);
+  Object.assign(GEO, { film: ball, blob: disc, wave });
+  for (const k of ['film', 'blob', 'wave']) GEO[k].userData.shared = true;
   return GEO;
 }
 
 // ---- materials
-const MATS = new Map(); // 'fine' | 'plain' → { toy, glass, film, wing, blob, hoop }
+const MATS = new Map(); // 'fine' | 'plain' → { toy, glass, film, wing, blob, wave }
 const uTime = { value: 0 };
 const VTX = (m, decl, body) => { m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\n' + decl).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + body); };
 const FRG = (m, decl, ...pairs) => { let s = m.fragmentShader.replace('#include <common>', '#include <common>\n' + decl); for (const [a, b] of pairs) s = s.replace(a, b); m.fragmentShader = s; };
@@ -108,16 +108,23 @@ function materials(fine) {
   S.wing = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.15, emissive: '#9fe8ff', emissiveIntensity: 0.35 });
   S.blob = new THREE.MeshBasicMaterial({ color: '#0a0618', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   S.blob.onBeforeCompile = (m) => { VTX(m, 'varying vec2 vP_;', 'vP_ = position.xz;'); FRG(m, 'varying vec2 vP_;', ['#include <map_fragment>', 'float r_ = dot(vP_, vP_); if (r_ > 1.0) discard; diffuseColor.a *= 0.5 * (1.0 - r_) * (1.0 - r_ * 0.4);']); };
-  // the sound of the bell: a hoop of light over the road
-  S.hoop = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.35), transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
+  // the sound of the bell: an arch of light over the road, a bright front with ripples running after it and fading
+  S.wave = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  S.wave.onBeforeCompile = (m) => {
+    m.uniforms.uTime = uTime; VTX(m, 'varying vec2 vW_;', 'vW_ = uv;');
+    FRG(m, 'varying vec2 vW_; uniform float uTime;', ['#include <map_fragment>', `float s_ = vW_.y, d_ = 1.0 - s_, r_ = abs(fract(d_ * 5.0 - uTime * 1.6) - 0.5) * 2.0;
+      float front_ = smoothstep(0.965, 0.985, s_), ripple_ = smoothstep(0.72, 0.98, r_) * s_ * s_;
+      diffuseColor.rgb = mix(vec3(1.5, 0.3, 0.75), vec3(2.0, 1.15, 0.16), s_ * s_) + vec3(1.2, 1.0, 0.6) * front_;
+      diffuseColor.a = max(front_ * 0.95, ripple_ * 0.55 + 0.16 * s_ * s_) * smoothstep(0.0, 0.06, vW_.x) * smoothstep(1.0, 0.94, vW_.x);`]);
+  };
   for (const [k, m] of Object.entries(S)) { m.userData.shared = true; m.customProgramCacheKey = () => 'dd-item-' + k + key; }
   MATS.set(key, S);
   return S;
 }
 
-const MAT_OF = { box_shell: 'glass', film: 'film', firefly_wing: 'wing', blob: 'blob', hoop: 'hoop' };
-const ORDER = { blob: 1, box_shell: 3, film: 4, firefly_wing: 3, hoop: 5 }; // see-through things after each other in a sensible order
-const NO_SHADOW = new Set(['box_shell', 'film', 'firefly_wing', 'blob', 'hoop', 'spark', 'flame', 'box_star']);
+const MAT_OF = { box_shell: 'glass', film: 'film', firefly_wing: 'wing', blob: 'blob', wave: 'wave' };
+const ORDER = { blob: 1, box_shell: 3, film: 4, firefly_wing: 3, wave: 5 }; // see-through things after each other in a sensible order
+const NO_SHADOW = new Set(['box_shell', 'film', 'firefly_wing', 'blob', 'wave', 'spark', 'flame', 'box_star']);
 
 const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
 

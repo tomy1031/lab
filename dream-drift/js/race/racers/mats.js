@@ -36,6 +36,9 @@ varying vec4 vKa; varying vec4 vKb; varying vec3 vFlow;
 #ifdef DD_FAR
   varying vec3 vCol;
 #endif
+#ifdef DD_FLUFF
+  uniform vec4 uFluff; varying float vBlown;
+#endif
 #ifdef DD_FACE
   attribute vec2 uv1; varying vec3 vFace; varying mat3 vHeadR;
 #endif`;
@@ -61,7 +64,19 @@ vKa = ddKinds[ kind * 2 ]; vKb = ddKinds[ kind * 2 + 1 ];
   vFace = vec3( ( uv1 - 0.5 ) * 2.0, normal.z );
 #endif`;
 
+// every card its own moment: pressed flat in front and drawn out behind by the wind, off it flies, out it grows again
+const VERT_FLUFF = `
+#ifdef DD_FLUFF
+  float fh = fract( sin( dot( floor( flow0 * 40.0 ), vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ), fw = uFluff.x, fb = smoothstep( fh * 0.45, fh * 0.45 + 0.55, uFluff.y ), fg = smoothstep( fh * 0.5, fh * 0.5 + 0.5, uFluff.z );
+  transformed -= flow0 * fw * 0.055 * max( flow0.z, 0.0 ); transformed.z -= fw * ( 0.03 + 0.11 * smoothstep( 0.1, -1.0, flow0.z ) );
+  transformed += flow0 * ( fw * 0.010 * sin( uFluff.w * 31.0 + fh * 40.0 ) + 0.004 * sin( uFluff.w * 2.2 + fh * 17.0 ) - 0.16 * ( 1.0 - fg ) );
+  transformed += ( flow0 * ( 0.7 + 0.5 * fh ) + vec3( 0.0, 0.5 * fb, -0.6 * fb ) ) * fb; vBlown = ( 1.0 - fb ) * fg;
+#endif`;
+
 const FRAG_PARS = `
+#ifdef DD_FLUFF
+  varying float vBlown;
+#endif
 uniform vec4 ddLook;   // rainbow, ghost, flash, time
 varying vec4 vKa; varying vec4 vKb; varying vec3 vFlow;
 vec3 ddK; vec3 ddFlow; vec3 ddShine; vec3 ddEmit;
@@ -78,11 +93,18 @@ const FRAG_OUT = `{
   #else
     vec3 ddAmb = ambientLightColor / PI;
   #endif
+  // the road throws light back: where a racer has the sun behind them, their front (above all the face) does not go under in the shade
+  #ifdef DD_FACE
+    const float ddFill = 0.95;
+  #else
+    const float ddFill = 0.55;
+  #endif
+  outgoingLight += diffuseColor.rgb * ddAmb * ddFill * ( 0.4 + 0.6 * ddNV ) * ( 1.0 - ddSurf.y ) * smoothstep( 0.60, 0.12, dot( outgoingLight, vec3( 0.33 ) ) / max( dot( diffuseColor.rgb, vec3( 0.33 ) ), 0.04 ) );
   // the hair's second, soft band comes from the sky, so it is there in every light
   outgoingLight += ddShine;
   if ( ddK.z > 0.01 ) { float t3 = dot( ddFlow, normalize( ddV + ddUp * 0.9 ) ); outgoingLight += ddAmb * ddK.z * ( 0.35 * pow( max( 1.0 - t3 * t3, 0.0 ), 40.0 ) ) * ( 0.4 + diffuseColor.rgb ); }
   // edges catch the sky: soft for cloth, crisp for the rest
-  outgoingLight += ddAmb * ( vKa.w * 0.55 * ddF * ddF * ( 0.35 + diffuseColor.rgb ) + vKb.w * ( 0.10 + 0.55 * ddSky ) * ddF * ddF * ddF * ( 0.45 + 0.55 * diffuseColor.rgb ) );
+  outgoingLight += ddAmb * ( vKa.w * 0.55 * ddF * ddF * ( 0.35 + diffuseColor.rgb ) + vKb.w * ( 0.12 + 0.75 * ddSky ) * ddF * ddF * ddF * ( 0.45 + 0.55 * diffuseColor.rgb ) );
   outgoingLight += diffuseColor.rgb * vKb.y;
   #ifdef USE_ENVMAP
     if ( vKb.z > 0.01 ) { float fr = 0.04 + 0.96 * pow( ddF, 5.0 ); outgoingLight = mix( outgoingLight, getIBLRadiance( ddV, normal, 0.06 ), fr * vKb.z ); }
@@ -99,7 +121,7 @@ export function ddMaterial(m, { kinds, look, defines = {}, uniforms = {}, pars =
   m.defines = { ...(m.defines || {}), ...defines };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { ddKinds: { value: kinds }, ddLook: look }, uniforms);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + VERT_PARS).replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>' + VERT_MAIN);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + VERT_PARS).replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>' + VERT_MAIN).replace('#include <skinning_vertex>', '#include <skinning_vertex>' + VERT_FLUFF);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>' + FRAG_PARS)
       .replace('#include <lights_physical_pars_fragment>', PHYS_DD + pars)
@@ -140,12 +162,33 @@ export function racerMaterials(gltf, data) {
     out.glass = new THREE.MeshPhysicalMaterial({ map: src.glass.map, roughness: 0.06, metalness: 0, transparent: true, opacity: data.glass?.opacity ?? 0.22, depthWrite: false, side: THREE.FrontSide, envMapIntensity: data.glass?.env ?? 1.5 });
     out.glass.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `float gF = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.5 );
-        diffuseColor.a = clamp( diffuseColor.a + gF * 0.65 + dot( totalSpecular, vec3( 0.4 ) ), 0.0, 1.0 );
+        float gS = max( max( diffuseColor.r, diffuseColor.g ), diffuseColor.b ) - min( min( diffuseColor.r, diffuseColor.g ), diffuseColor.b ); // water is tinted, glass is not
+        diffuseColor.a = clamp( diffuseColor.a + gS * 0.42 + gF * 0.60 + dot( totalSpecular, vec3( 0.4 ) ), 0.0, 1.0 );
         #include <opaque_fragment>`);
     };
     out.glass.customProgramCacheKey = () => 'dd-racer-glass';
   }
+  out.fluff = src.fluff ? fluffMaterial(kinds, look) : null;
   return out;
+}
+
+// feathery cards (the dandelion's parasols): one picture drawn here, fine ribs that melt into a soft disc when small.
+// uFluff = wind (0…1), blown off (0…1), grown back (0…1), seconds: the vertex shader moves every card along its own direction
+let ribTex = null;
+function ribs() {
+  if (ribTex) return ribTex;
+  const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d'), d = g.createImageData(n, n), c = (n - 1) / 2;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const r = Math.hypot(x - c, y - c) / c, a = Math.atan2(y - c, x - c), i = (y * n + x) * 4, k = 22, w = Math.abs(((a / 6.28319 + 1) * k + 0.12 * Math.sin(a * 5)) % 1 - 0.5) * (6.28319 / k) * r * c; // pixels from the nearest rib
+    const rib = Math.max(0, 1 - Math.max(0, w - 0.55) / 1.1), len = 0.86 + 0.12 * Math.sin(Math.floor((a / 6.28319 + 1) * k + 0.5) * 12.9), end = Math.max(0, Math.min(1, (len - r) * 7));
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = 255 * end * Math.min(1, rib * (0.95 - 0.35 * r) + 0.34 * (1 - r * r) + Math.max(0, 1 - r * 7));
+  }
+  g.putImageData(d, 0, 0); ribTex = new THREE.CanvasTexture(cv); ribTex.colorSpace = THREE.SRGBColorSpace; ribTex.anisotropy = 4; ribTex.userData.shared = true; return ribTex;
+}
+function fluffMaterial(kinds, look) {
+  const u = { uFluff: { value: new THREE.Vector4(0, 0, 1, 0) } };
+  const m = ddMaterial(new THREE.MeshStandardMaterial({ map: ribs(), transparent: true, depthWrite: false, side: THREE.DoubleSide }), { kinds, look, uniforms: u, defines: { DD_FLUFF: 1 }, key: 'fluff', normal: 'normal = normalize( vNormal );', map: 'diffuseColor.a *= vBlown;' });
+  m.userData.fluff = u.uFluff.value; return m;
 }
 
 /** 0…1 each: star-power colours, see-through, white flash */

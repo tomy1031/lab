@@ -26,8 +26,8 @@ export const TUNE_DEFS = [
   ['camera', 'camTurnDrift', 'ドリフト中の カメラの 回る 速さ', 1, 12, 0.25, 4.5, '', '小さいほど ゆったり'],
   ['camera', 'camTurn', 'ふつうの カメラの 回る 速さ', 1, 12, 0.25, 5.5, '', ''],
   ['camera', 'camLead', 'カーブの 先を 見る 量', 0, 0.6, 0.02, 0.16, '', '大きいほど 次の カーブの 方を 早く 向く'],
-  ['camera', 'camDist', 'カメラまでの きょり', 4, 12, 0.1, 7.5, 'm', ''],
-  ['camera', 'camHeight', 'カメラの 高さ', 1.5, 6, 0.1, 3.1, 'm', ''],
+  ['camera', 'camDist', 'カメラまでの きょり', 4, 12, 0.1, 8.1, 'm', ''],
+  ['camera', 'camHeight', 'カメラの 高さ', 1.5, 6, 0.1, 3.2, 'm', ''],
   ['camera', 'camFov', '画面の 広さ', 45, 90, 1, 60, '度', '大きいほど 広く 見えて 速く 感じる'],
 ].map(([group, key, label, min, max, step, def, unit, hint]) => ({ group, key, label, min, max, step, def, unit, hint }));
 

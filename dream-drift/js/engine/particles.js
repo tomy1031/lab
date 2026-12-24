@@ -59,11 +59,12 @@ export function spec(o) {
 const vert = /* glsl */`
 attribute vec4 iPos, iAxis, iSize, iEdge, iCore, iMisc;
 uniform vec4 rects[NRECTS];
-uniform float pxScale;
+uniform float pxScale, day;
 uniform vec2 fogRange;
 varying vec4 vUv, vEdge;
 varying vec3 vCore, vMix;
 varying vec2 vGround;
+varying vec3 vSoft;
 varying float vFog;
 void main() {
   vec2 c = position.xy;
@@ -104,9 +105,11 @@ void main() {
   vec2 u = position.xy + 0.5;
   float blend = iCore.a - float(f);
   vUv = vec4(r0.xy + u * r0.zw, blend > 0.01 ? r1.xy + u * r1.zw : r0.xy + u * r0.zw);
-  vEdge = vec4(iEdge.rgb, a); vCore = iCore.rgb;
-  vMix = vec3(max(0.0, blend), iMisc.x, iSize.z);
+  float peak = max(iCore.r, max(iCore.g, iCore.b)), sunny = day * smoothstep(1.2, 2.2, peak); // in sunshine a hot heart keeps some colour
+  vEdge = vec4(iEdge.rgb, a); vCore = mix(iCore.rgb, mix(iCore.rgb * 1.7 / max(peak, 0.01), iEdge.rgb, 0.22), sunny);
+  vMix = vec3(max(0.0, blend), iMisc.x, max(0.0, iSize.z) * (1.0 - 0.72 * day)); // on a bright course added light only turns white: it paints instead
   vGround = vec2(world.y - iSize.w, iMisc.y);
+  vSoft = vec3(position.xy * 2.0, iSize.z < 0.0 ? 1.0 : 0.0); // add below 0: smoke, thinner towards its rim
   vFog = smoothstep(fogRange.x, fogRange.y, z);
 }`;
 const frag = /* glsl */`
@@ -115,6 +118,7 @@ uniform vec3 fogTint;
 varying vec4 vUv, vEdge;
 varying vec3 vCore, vMix;
 varying vec2 vGround;
+varying vec3 vSoft;
 varying float vFog;
 void main() {
   vec4 t = texture2D(map, vUv.xy);
@@ -123,6 +127,7 @@ void main() {
   if (a < 0.004) discard;
   vec3 c = (vEdge.rgb * (a - hot) + vCore * hot) / a;
   if (vMix.y > 0.0) a *= smoothstep(vMix.y * 0.8, vMix.y * 0.8 + 0.25, a);
+  if (vSoft.z > 0.5) { float d = 1.0 - min(1.0, dot(vSoft.xy, vSoft.xy) * 1.25); a *= d * (0.4 + 0.6 * d); }
   a *= vEdge.a;
   if (vGround.y > 0.0) a *= smoothstep(-0.02, vGround.y, vGround.x);
   c = mix(c, fogTint * (1.0 - vMix.z), vFog);
@@ -133,7 +138,8 @@ void main() {
 }`;
 
 // uniforms every pool shares (the fog and the size of a pixel are the same for all)
-export const shared = { pxScale: { value: 500 }, fogRange: { value: new THREE.Vector2(1e5, 2e5) }, fogTint: { value: new THREE.Color(0, 0, 0) } };
+// day: 0 at night … 1 on a course in full sunshine
+export const shared = { pxScale: { value: 500 }, day: { value: 0 }, fogRange: { value: new THREE.Vector2(1e5, 2e5) }, fogTint: { value: new THREE.Color(0, 0, 0) } };
 export const premultiplied = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
 
 export class Particles {

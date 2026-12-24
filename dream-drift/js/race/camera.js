@@ -88,7 +88,7 @@ export class RaceCamera {
         const e = q.a * 0.26 * Math.exp(-6 * q.t);
         this.shakeX += e * Math.sin(q.t * 31); this.shakeY += e * Math.sin(q.t * 23) * 1.2;
       }
-      this.kicks = this.kicks.filter((q) => q.t < 0.9);
+      while (this.kicks.length && this.kicks[0].t > 0.9) this.kicks.shift(); // (the oldest is always first)
     } else this.kicks.length = 0;
     this.apply();
   }
@@ -171,9 +171,10 @@ export class RaceCamera {
     this.look.set(at.x - sx * d + lx * r, at.y + 0.55, at.z - sz * d + lz * r);
   }
 
-  // how much higher the lens has to be so that karts behind you stay under the picture instead of filling it
+  // how much higher the lens has to be so that karts behind you stay under the picture instead of filling it. What counts
+  // is how high their heads are over your road: going downhill the ones behind stand higher
   overKarts(race, me) {
-    const D = this.dist.x, sx = Math.sin(this.yaw), sz = Math.cos(this.yaw);
+    const D = this.dist.x, sx = Math.sin(this.yaw), sz = Math.cos(this.yaw), base = me.loc.y ?? me.pos.y;
     let need = 0;
     for (const o of race.karts) {
       if (o === me || Math.abs(o.pos.y - me.pos.y) > 4) continue;
@@ -181,7 +182,7 @@ export class RaceCamera {
       const size = o.rig.root.scale.x || 1;
       const w = (1 - smoothstep(1.3 * size, 3.1 * size, lat)) * smoothstep(1.4, 3.2, s) * (1 - smoothstep(D + 0.5, D + 3, s));
       if (w <= 0) continue;
-      const top = 2.35 * size;
+      const top = ((o.rig.top?.y ?? 2.1) + 0.15) * size + clamp(o.pos.y - base, -1, 3);
       need = Math.max(need, w * (top + 0.72 * Math.max(0, D - s) + 0.5 - TUNE.camHeight));
     }
     this.liftT = clamp(need, 0, 2.1);
