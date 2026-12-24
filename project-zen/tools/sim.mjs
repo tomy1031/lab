@@ -1,11 +1,13 @@
 // tools/sim.mjs — unit checks of the pure logic (no browser): time (T and 止水), hand shapes from joints,
 // gauges, blows and damage, block / parry / dodge, hitstop, the seeded random.
 //   node tools/sim.mjs
+import fs from 'node:fs';
 import { TimeCtl } from '../js/time.js';
 import { ShapeTracker, handFeatures, JOINTS } from '../js/input/hand-pose.js';
 import { Hitstop } from '../js/feel/hitstop.js';
 import { makeRng } from '../js/rng.js';
 import { TIME } from '../js/config.js';
+import { endlessWave } from '../js/game/scenes.js';
 
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok ' : 'BAD'} ${msg}`); ok = ok && !!cond; };
@@ -175,6 +177,24 @@ function hand(c, { pinch = false, side = 'right' } = {}) {
   const a = makeRng(7), b = makeRng(7);
   const xs = Array.from({ length: 5 }, () => a()), ys = Array.from({ length: 5 }, () => b());
   check(xs.every((x, i) => x === ys[i]) && xs.every((x) => x >= 0 && x < 1), 'the same seed gives the same fight');
+}
+
+// ---------- 無尽 ----------
+{
+  // how many stand there together, as soon as a wave has filled up; and how long whoever comes later waits before he acts
+  const rng = makeRng(11), at = (n) => Array.from({ length: 60 }, () => endlessWave(n, rng)), once = (w) => w.foes.filter((q) => !q.after).length, avg = (a) => a.reduce((s, x) => s + x, 0) / a.length, ns = [1, 4, 9, 15, 25], W = ns.map(at), crowd = W.map((ws) => avg(ws.map(once))), late = Math.max(...W.flat().flatMap((w) => w.foes.filter((q) => q.after).map((q) => q.first))), caps = ns.map((n) => endlessWave(n, rng).cap);
+  check(crowd.every((c, i) => !i || c > crowd[i - 1] || i === 4) && crowd[0] === 2 && crowd[4] >= 5 && caps.every((c, i) => !i || c >= caps[i - 1]) && caps[0] === 1 && caps[4] === 4 && late < 1.7, `無尽 gets harder: ${crowd.map((c) => c.toFixed(1)).join(' → ')} of them at once in waves ${ns.join(', ')}; ${caps.join(' → ')} may attack at once; nobody who comes later stands about for more than ${late.toFixed(1)} s`);
+  const forms = new Set([...at(7), ...at(12)].map((w) => w.form)), master = [5, 10, 15, 20].map((n) => endlessWave(n, rng).foes.filter((q) => q.k === 'master').length), wall = [...at(12)].filter((w) => w.form === '盾');
+  check(['群', '射', '降', '盾', null].every((x) => forms.has(x)) && master.join() === '1,1,2,2' && at(3).every((w) => !w.form) && wall.length && wall.every((w) => w.foes.every((q, i) => i % 2 || q.k === 'guard' || w.foes.length <= i + 1) && w.foes.every((q) => Math.abs(q.a) <= 90)), `… and the waves differ: a crowd, a firing line, a drop from above, a wall of glass, or a mixture; every fifth brings one with your palm, from the 15th on two`);
+}
+
+// ---------- 書体 ----------
+{
+  // the typefaces are cut down to what the game writes (tools/fonts.py): a new word may need a new character
+  const root = new URL('..', import.meta.url), walk = (d) => fs.readdirSync(new URL(d, root), { withFileTypes: true }).flatMap((e) => e.name === 'vendor' ? [] : e.isDirectory() ? walk(`${d}${e.name}/`) : e.name.endsWith('.js') ? [d + e.name] : []);
+  const read = (f) => fs.readFileSync(new URL(f, root), 'utf8'), have = new Set(read('fonts/chars.txt')), bare = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
+  const files = [['index.html', read('index.html')], ...walk('js/').map((f) => [f, bare(read(f))])], gone = files.flatMap(([f, s]) => [...new Set(s)].filter((c) => c > '\x7f' && !have.has(c)).map((c) => `${c} (${f})`));
+  check(files.length > 20 && !gone.length, `every character the game writes is in its own typefaces${gone.length ? ': not ' + gone.join(' ') + ' — run tools/fonts.py' : ` (${have.size})`}`);
 }
 
 console.log(ok ? 'sim: all ok' : 'sim: FAILED');

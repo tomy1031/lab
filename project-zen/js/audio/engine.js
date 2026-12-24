@@ -31,6 +31,18 @@ export class AudioEngine {
     const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = nb.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.noise = nb;
+    // glass, broken: three takes. A snap of noise, then a shower of small tones that thins out, the low (large) pieces first
+    this.glass = [0, 1, 2].map(() => {
+      const R = ctx.sampleRate, b = ctx.createBuffer(1, Math.floor(R * 0.9), R), q = b.getChannelData(0); let lo = 0;
+      for (let i = 0; i < R * 0.05; i++) { const w = Math.random() * 2 - 1; lo += (w - lo) * 0.35; q[i] = (w - lo) * 0.8 * Math.exp(-i / R * 110); }
+      for (let n = 0; n < 34; n++) { const at = n < 9 ? Math.random() * 0.012 : 0.42 * Math.pow(Math.random(), 1.9), d = 0.03 + 0.11 * Math.random() * Math.random(), v = (n < 9 ? 0.2 : 0.13) * (0.35 + Math.random()) * Math.exp(-at * 4), f = (1700 + 1500 * Math.random() + 9000 * at) * (Math.random() < 0.3 ? 2.1 : 1);
+        for (const [k, a, z] of [[1, 1, 1], [1.71 + 0.2 * Math.random(), 0.6, 0.6], [2.63 + 0.3 * Math.random(), 0.35, 0.4]]) { if (f * k > R * 0.45) continue; const w = 2 * Math.PI * f * k / R, s = Math.floor(at * R), e = Math.min(q.length, s + Math.floor(d * z * 6 * R)); for (let i = s; i < e; i++) q[i] += Math.sin(w * (i - s)) * a * v * Math.exp(-(i - s) / R / (d * z)); } }
+      return b;
+    });
+    // the place everything sounds in: a second of hall, darker the longer it lasts. Whatever is struck (sfx.js, out) goes there a little
+    const ir = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 1.5), ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let lo = 0; for (let i = 0; i < q.length; i++) { const t = i / ctx.sampleRate, k = Math.min(0.92, 0.25 + 0.55 * t); lo += ((Math.random() * 2 - 1) - lo) * (1 - k); q[i] = t < 0.012 ? 0 : lo * Math.exp(-t * 4.6) * (t < 0.03 ? (t - 0.012) / 0.018 : 1); } }
+    const room = ctx.createConvolver(); room.buffer = ir; this.send = ctx.createGain(); this.send.gain.value = AUDIO.room; const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 280; this.send.connect(hp).connect(room).connect(this.lp);
     // the drone of stillness (55 + 82.5 Hz)
     this.droneGain = ctx.createGain(); this.droneGain.gain.value = 0; this.droneGain.connect(this.master);
     this.drones = [55, 82.5].map((f, i) => {

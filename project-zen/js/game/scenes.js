@@ -13,36 +13,39 @@ export const CHAPTERS = [
     { say: '撃たれる前に', tip: 'gun', foes: [f('gun', -10, 5, { first: 1.6 }), f('walk', 16, 3.4), f('gun', 28, 5.4, { after: 1, first: 0.8 })], items: [R('pistol')] },
   ] },
   { world: 'bamboo', koan: ['一撃に', '所知を忘ず'], src: '香厳撃竹', name: '竹', scenes: [
-    { say: '掌をかざすと、止まる', tip: 'palm', foes: [f('throw', 0, 5, { first: 0.8 }), f('gun', 20, 5.6, { after: 1, first: 0.6 })] },
+    { say: '掌をかざすと、止まる', tip: 'palm', foes: [f('throw', 0, 5, { first: 1.2, rest: [1.4, 2] }), f('gun', 20, 5.6, { after: 1, first: 1, rest: [1.4, 2], steady: true })] },   // steady: does not roll away; what you push back here hits
     { say: '手裏剣', tip: 'star', foes: [f('star', -20, 5.4, { first: 1.4 }), f('walk', 10, 3.6), f('star', 26, 5.8, { after: 1 }), f('dash', -4, 6, { after: 2, ...run })], items: stars(4) },
     { say: '竹のあいだから', tip: 'bamboo', foes: [f('blade', 0, 3.6), f('dash', -40, 5, { at: 1.5, ...run }), f('star', 18, 6, { first: 1, strafe: 0.7 }), f('dash', 42, 5, { after: 2, ...run })], items: [R('katana')] },
     { say: '上', foes: [f('walk', 0, 3.4), f('blade', -22, 2.8, { at: 1.2, ...drop }), f('leap', 24, 4.6, { after: 1 }), f('star', 0, 6.4, { after: 2, ...drop })], items: [L('katana'), ...stars(2)] },
   ] },
   { world: 'station', koan: ['前後', '際断せり'], src: '正法眼蔵 現成公案', name: '駅', scenes: [
     // train: when the first one passes you (s; −: it is passing already). d 6–7 straight ahead is ON the track, 10–11 the far platform
-    { say: '列車が過ぎるまで', tip: 'train', train: -3.2, foes: [f('walk', 12, 3, { first: 0.8 }), f('gun', -26, 11, { first: 1.6 }), f('gun', 22, 11, { first: 2.4 }), f('dash', -4, 4, { after: 1, ...run }), f('gun', -16, 6.9, { after: 2, first: 1 }), f('gun', 18, 6.9, { after: 2, first: 1.8 })], items: [L('pebble'), R('pebble')] },
+    { say: '列車が過ぎるまで', tip: 'train', train: -3.2, foes: [f('walk', 12, 3, { first: 0.8 }), f('gun', -26, 11, { first: 1.6 }), f('gun', 22, 11, { first: 2.4 }), f('dash', -4, 4, { after: 1, ...run }), f('gun', -16, 6.9, { after: 2, first: 1 }), f('gun', 18, 6.9, { after: 2, first: 1.8 })], items: [R('pistol'), L('pebble'), L('teacup', 1), R('pebble', 1)] },
     { say: '硝子の盾', tip: 'guard', train: 6, foes: [f('guard', 0, 3), f('gun', -24, 7.2, { first: 1.2 }), f('guard', 22, 4.2, { after: 1 }), f('shotgun', -8, 10.2, { after: 2 })], items: [R('shotgun')] },
     { say: '戻ってくる刃', tip: 'fan', train: 9, foes: [f('walk', -24, 3.8), f('gun', 0, 6.7, { first: 1.2 }), f('walk', 24, 3.8), f('smg', 24, 10.8, { after: 2 }), f('smg', -30, 7.6, { after: 3 })], items: [R('fan')] },
   ] },
   { world: 'roof', koan: ['門の外', '何の音ぞ'], src: '碧巌録 第四十六則', name: '雨', scenes: [
-    { say: '雨粒が、止まっている', foes: [f('smg', 0, 6.4, { first: 1 }), f('dash', -24, 5, run), f('blade', 22, 3.6), f('gun', -44, 6, { after: 1 }), f('leap', 10, 5, { after: 2 })], items: [L('pistol'), R('pebble')] },
-    { say: '弦を引く', tip: 'bow', foes: [f('gun', -20, 7, { first: 1.8, strafe: 0.8 }), f('gun', 20, 7, { first: 2.8, strafe: 0.8 }), f('star', 0, 7.6, { after: 1 }), f('walk', 0, 4, { after: 1 }), f('smg', -10, 8, { after: 3 })], items: [L('bow')] },
-    { say: '屋上へ、次々に', foes: [f('walk', -12, 3), f('blade', 22, 3, { at: 1, ...drop }), f('gun', -50, 6, { first: 1 }), f('gun', 50, 6, { at: 3 }), f('leap', 0, 5, { after: 2, ...drop }), f('guard', -25, 4, { after: 3 }), f('shotgun', 8, 6, { after: 4 })], items: [R('smg'), L('bokken')] },
+    { say: '雨粒が、止まっている', tip: 'rain', foes: [f('smg', 0, 6.4, { first: 1 }), f('dash', -24, 5, run), f('blade', 22, 3.6), f('gun', -44, 6, { after: 1, first: 0.8 }), f('leap', 10, 5, { after: 2 }), f('smg', 34, 7.2, { after: 2, first: 0.8 })], items: [L('pistol'), R('pebble')] },
+    { say: '弦を引く', tip: 'bow', foes: [f('gun', -20, 7, { first: 1.2, strafe: 0.8 }), f('gun', 20, 7, { first: 2, strafe: 0.8 }), f('guard', 0, 4.4, { at: 0.6 }), f('star', 0, 7.2, { at: 0.6, first: 1.4 }), f('dash', 30, 6, { after: 1, ...run }), f('smg', -12, 8, { after: 2, first: 0.8 }), f('guard', 16, 4.6, { after: 3 }), f('gun', 16, 7.6, { after: 3, first: 0.8 }), f('dash', -32, 6, { after: 4, ...run })], items: [L('bow')] },
+    { say: '屋上へ、次々に', foes: [f('walk', -12, 3), f('blade', 22, 3, { at: 1, ...drop }), f('gun', -50, 6, { first: 1 }), f('gun', 50, 6, { at: 2, first: 0.8 }), f('leap', 0, 5, { after: 1, ...drop }), f('guard', -25, 4, { after: 2 }), f('smg', -25, 7, { after: 2, first: 0.8 }), f('shotgun', 8, 6, { after: 4 }), f('blade', 0, 3.4, { after: 5, ...drop })], items: [R('smg'), L('bokken')] },
   ] },
+  // the pendulum sweeps the plane 5.3 m ahead (± 1.3 m): only put someone there who is meant to be caught by it
   { world: 'clock', koan: ['時は飛び去ると', 'のみ思うな'], src: '正法眼蔵 有時', name: '時計', scenes: [
-    { say: '炸裂', tip: 'bomb', foes: [f('guard', -9, 4.4), f('guard', 9, 4.4), f('walk', 0, 5), f('fan', 0, 7.4, { first: 1.4 }), f('smg', 30, 6.4, { after: 3 })], items: [R('bomb'), L('bomb')] },
-    { say: '流れを読む', tip: 'pendulum', foes: [f('smg', -36, 6), f('smg', 36, 6, { first: 1.6 }), f('dash', 0, 6, run), f('blade', -60, 4, { after: 1 }), f('leap', 50, 5, { after: 2 })], items: [R('katana'), L('fan')] },
-    { say: '針の雨', foes: [f('fan', -34, 6.5, { first: 0.8 }), f('fan', 34, 6.5, { first: 2 }), f('shotgun', 0, 6.5, { at: 3 }), f('dash', -12, 6, { after: 1, ...run }), f('dash', 14, 6, { after: 2, ...run }), f('guard', 0, 4, { after: 3 })], items: [R('smg'), L('kettle')] },
+    { say: '炸裂', tip: 'bomb', foes: [f('guard', -9, 4.4), f('guard', 9, 4.4), f('walk', 0, 5), f('fan', 0, 7.4, { first: 1 }), f('smg', 32, 6.6, { after: 2 }), f('walk', 27, 4.8, { after: 3 }), f('guard', 36, 5.2, { after: 3 }), f('dash', -30, 6, { after: 4, ...run }), f('star', -14, 7, { after: 5, first: 0.6 })], items: [R('bomb'), L('bomb')] },
+    { say: '流れを読む', tip: 'pendulum', foes: [f('smg', -36, 6, { first: 1.4 }), f('smg', 30, 9, { first: 1.6 }), f('dash', 0, 6, run), f('blade', -60, 4, { after: 1 }), f('leap', 50, 5, { after: 2 })], items: [R('katana'), L('fan')] },
+    { say: '針の雨', tip: 'watch', foes: [f('fan', -29, 8.6, { first: 0.8 }), f('fan', 29, 8.6, { first: 1.7 }), f('shotgun', 0, 8.4, { at: 2.4 }), f('dash', -12, 6, { after: 1, ...run }), f('star', 46, 6.6, { after: 1, first: 0.8 }), f('dash', 14, 6, { after: 2, ...run }), f('guard', 0, 4, { after: 3 }), f('fan', -8, 8.2, { after: 3, first: 0.8 })], items: [R('watch'), L('smg')] },
   ] },
   { world: 'upside', koan: ['橋は流れて', '水は流れず'], src: '傅大士', name: '折れる街', scenes: [
-    { say: 'そこだけ、止まる', tip: 'hush', foes: [f('blade', -8, 4), f('blade', 10, 4.2), f('smg', -18, 6.4, { y: 1.4, first: 1 }), f('smg', 18, 6.4, { y: 1.4, first: 1.8 }), f('dash', 0, 6.4, { at: 2, ...run })], items: [R('hush'), L('pistol')] },
+    { say: 'そこだけ、止まる', tip: 'hush', foes: [f('blade', -8, 4), f('blade', 10, 4.2), f('smg', -18, 6.4, { y: 1.4, first: 1 }), f('smg', 18, 6.4, { y: 1.4, first: 1.8 }), f('dash', 0, 6.4, { at: 2, ...run })], items: [R('hush'), L('pistol'), R('star', 1), L('star', 1)] },
     // tower: seconds until the hanging tower has come down (0: it is there); ceil: stands on it, the wrong way up
-    { say: '空から来る', tip: 'ceil', tower: 5, foes: [f('blade', -24, 3, drop), f('gun', -13, 7, { ceil: true, first: 0.6 }), f('gun', 13, 7.2, { ceil: true, first: 2 }), f('blade', 24, 3, { after: 1, ...drop }), f('leap', 0, 5, { after: 2, ...drop }), f('shotgun', -30, 6, { after: 3, ...drop }), f('smg', 0, 7.6, { after: 4, ceil: true, first: 1 })], items: [R('pistol'), L('bomb')] },
-    { say: '上から、下から', tower: 0, foes: [f('gun', -34, 6.4, { y: 1.4, first: 0.8 }), f('gun', 34, 6.4, { y: 1.4, first: 1.4 }), f('fan', 0, 7.4, { at: 2, ceil: true }), f('dash', -40, 5.5, run), f('dash', 40, 5.5, { at: 1.5, ...run }), f('guard', 10, 4, { after: 3 }), f('leap', -10, 5, { after: 4 })], items: [L('bow'), ...stars(3)] },
+    { say: '空から来る', tip: 'ceil', tower: 3.5, foes: [f('blade', 14, 6), f('gun', 12, 7, { ceil: true, first: 0.6 }), f('gun', -15, 7.2, { ceil: true, first: 2 }), f('guard', -17, 6.4, { at: 2.5 }), f('leap', 0, 5, { after: 2, ...drop }), f('smg', 2, 7.6, { after: 3, ceil: true, first: 1 }), f('shotgun', 5, 6.4, { after: 4, first: 1.4 })], items: [R('smg'), L('pistol')] },
+    { say: '上から、下から', tower: 0, foes: [f('gun', -34, 6.4, { y: 1.4, first: 0.6 }), f('gun', 34, 6.4, { y: 1.4, first: 1.2 }), f('fan', 0, 7.4, { at: 1, ceil: true }), f('dash', -40, 5.5, run), f('dash', 40, 5.5, { at: 1.5, ...run }), f('smg', -14, 7.2, { after: 2, ceil: true }), f('guard', 10, 4, { after: 3 }), f('leap', -10, 5, { after: 4 }), f('shotgun', 16, 6.8, { after: 5, ceil: true, first: 0.8 })], items: [L('bow'), ...stars(3)] },
   ] },
   { world: 'snow', koan: ['好き雪片々', '別処に落ちず'], src: '碧巌録 第四十二則', name: '雪', scenes: [
     { say: '静かに', tip: 'gong', foes: [f('smg', -24, 6.4, { first: 1 }), f('star', 24, 6.8, { first: 1.6 }), f('guard', 0, 3.6), f('blade', -50, 4, { after: 1 }), f('dash', 50, 5, { after: 2, ...run }), f('shotgun', 0, 6.6, { after: 3, ...drop }), f('leap', -15, 5, { after: 4 })], items: [R('pebble'), L('fan'), R('pebble', 1), L('hush', 1)] },
-    { say: '全部、使え', foes: [f('dash', -10, 6, run), f('smg', -30, 6.6, { first: 1.6 }), f('dash', 12, 6, { after: 1, ...run }), f('blade', 0, 3, { after: 2, ...drop }), f('smg', 30, 6.6, { after: 3, first: 1.2 }), f('fan', 0, 8, { after: 4 }), f('guard', -20, 4, { after: 5 }), f('guard', 20, 4, { after: 6 }), f('shotgun', 0, 6, { after: 7, ...drop })], items: [R('shotgun'), L('bomb'), R('katana', 1)] },
+    // 宝鏡三昧: 銀盌に雪を盛り、明月に鷺を蔵す。 veil: he goes into the snow while you move, and stands there when you stop
+    { say: '止まれば、見える', tip: 'veil', foes: [f('walk', -10, 3.6, { veil: true }), f('walk', 24, 4.4, { veil: true, at: 1 }), f('gun', -34, 6.2, { veil: true, after: 1, first: 1.2 }), f('dash', 14, 6, { veil: true, after: 2, ...run }), f('blade', -6, 4.4, { veil: true, after: 3 }), f('guard', 30, 4.6, { veil: true, after: 4 })], items: [R('pistol'), L('bokken')] },
+    { say: '全部、使え', foes: [f('dash', -10, 6, run), f('smg', -30, 6.6, { first: 1.6 }), f('dash', 12, 6, { after: 1, ...run }), f('blade', 0, 3, { after: 1, ...drop }), f('fan', 0, 8, { after: 2 }), f('smg', 30, 6.6, { after: 3, first: 1.2 }), f('guard', -20, 4, { after: 4 }), f('shotgun', 0, 6, { after: 5, ...drop }), f('leap', 16, 5, { after: 6, ...drop })], items: [R('shotgun'), L('bomb'), L('smg', 1), R('katana', 1)] },
     { say: '同じ掌を持つ者', tip: 'master', foes: [f('master', 0, 4.6, { first: 0.8, rest: [0.9, 1.4] }), f('blade', -50, 4, { at: 7 }), f('gun', 50, 6, { at: 14 })], items: [R('pistol'), L('pebble'), R('pebble', 1), L('katana', 1)] },
   ] },
 ];
@@ -50,13 +53,25 @@ export const CHAPTERS = [
 export const LIST = CHAPTERS.flatMap((c, ci) => c.scenes.map((s, si) => ({ ...s, chapter: ci, index: si, last: si === c.scenes.length - 1, world: c.world })));
 
 // 無尽: endless waves; what comes, how it moves and what you are given all widen with the count
-const KINDS = ['walk', 'throw', 'gun', 'dash', 'star', 'blade', 'guard', 'smg', 'leap', 'shotgun', 'fan'], GIFTS = ['pebble', 'pistol', 'bokken', 'star', 'katana', 'fan', 'shotgun', 'bow', 'bomb', 'smg', 'hush'];
+const KINDS = ['walk', 'throw', 'gun', 'dash', 'star', 'blade', 'guard', 'smg', 'leap', 'shotgun', 'fan'], GIFTS = ['pebble', 'pistol', 'bokken', 'star', 'katana', 'fan', 'shotgun', 'bow', 'bomb', 'smg', 'hush', 'watch'];
+// … and from the fourth wave on they often come as a body of men with one idea. together: how many more of them than usual stand there at once
+const FORMS = [
+  { name: '群', kinds: ['walk', 'dash', 'blade', 'walk', 'leap'], together: 2 },
+  { name: '射', kinds: ['gun', 'star', 'smg', 'gun', 'fan', 'shotgun'], from: 6 },
+  { name: '降', kinds: ['blade', 'gun', 'leap', 'star', 'shotgun'], enter: 'drop', together: -1, apart: 0.7 },
+  { name: '盾', kinds: ['guard', 'gun', 'guard', 'smg', 'guard', 'star'], pairs: true },   // someone with a pane, and who shoots stands right behind him
+];
 export function endlessWave(n, rng) {
-  const count = Math.min(8, 2 + Math.floor(n * 0.6)), foes = [], spread = Math.min(70, 26 + n * 5);
+  const form = n > 3 && n % 5 && rng() < 0.65 ? rng.pick(FORMS.filter((o) => n >= (o.from || 0))) : null, count = Math.min(10, 2 + Math.floor(n * 0.55)), foes = [], spread = Math.min(70, 26 + n * 5);
+  // at once: 2, then 3 from the 4th, 4 from the 9th, 5 from the 15th wave on. Who comes later does not stand about before he acts
+  const once = (n < 4 ? 2 : n < 9 ? 3 : n < 15 ? 4 : 5) + (form?.together || 0), cap = n < 3 ? 1 : n < 9 ? 2 : n < 18 ? 3 : 4;
   for (let i = 0; i < count; i++) {
-    const a = (i - (count - 1) / 2) / Math.max(1, count - 1) * 2 * spread + rng.range(-6, 6), k = KINDS[Math.floor(rng() * Math.min(KINDS.length, 3 + n))], near = ['walk', 'blade', 'guard'].includes(k);
-    const e = rng(); foes.push(f(k, a, near ? rng.range(3, 4) : k === 'dash' || k === 'leap' ? 5 : rng.range(5, 6.8), { first: 0.8 + i * 0.5, enter: k === 'dash' ? 'run' : n > 2 && e < 0.3 ? 'drop' : 'grow', ...(i > 1 ? { after: i - 1 } : {}) }));
+    const row = form?.pairs ? Math.floor(i / 2) : i, rows = form?.pairs ? Math.ceil(count / 2) : count, side = row % 2 ? 1 : -1, slot = Math.ceil(row / 2) * side / Math.max(1, Math.ceil((rows - 1) / 2)), a = slot * spread + rng.range(-6, 6) * (form?.pairs && i % 2 ? 0.3 : 1), k = form ? form.kinds[i % form.kinds.length] : KINDS[Math.floor(rng() * Math.min(KINDS.length, 3 + n))], near = ['walk', 'blade', 'guard'].includes(k);
+    const e = rng(); foes.push(f(k, a, near ? rng.range(3, 4) : k === 'dash' || k === 'leap' ? 5 : rng.range(5.4, 6.8), { first: i < once ? (n < 4 ? 1.3 : Math.max(0.6, 1 - n * 0.025)) + i * (n < 9 ? 0.5 : 0.35) : Math.max(0.4, 1.1 - n * 0.03) + rng.range(0, 0.5), enter: form?.enter || (k === 'dash' ? 'run' : n > 2 && e < 0.3 ? 'drop' : 'grow'), ...(i >= once ? { after: i - once + 1 } : form?.apart ? { at: i * form.apart } : {}) }));
   }
-  const pick = () => GIFTS[Math.floor(rng() * Math.min(GIFTS.length, 2 + n))], g = pick(), items = g === 'star' ? stars(4) : [R(g)]; if (n % 2) items.push(L(pick()));
-  return { say: `${n} の波`, foes, items, endless: n };
+  // every fifth wave someone comes who has your palm
+  if (n % 5 === 0) foes.splice(0, 1, f('master', 0, 4.8, { hp: 1, first: 1 })); if (n % 5 === 0 && n > 14) foes.splice(once, 1, f('master', 34, 5.2, { hp: 1, first: 0.8, after: 1 }));   // later on, two of them
+  // three things hang before you: take one
+  const pool = GIFTS.slice(Math.max(0, Math.min(3, n - 5)), 3 + n), pick = () => pool.splice(Math.floor(rng() * pool.length), 1)[0], items = [[pick(), -0.27, -0.34, -0.42], [pick(), 0, -0.3, -0.5], [pick(), 0.27, -0.34, -0.42]];
+  return { say: `${n} の波${form ? '　' + form.name : ''}`, tip: n < 3 ? 'choose' : null, foes, items, choice: true, endless: n, cap, form: form?.name || null };
 }

@@ -10,7 +10,8 @@
     "test:sim": "node tools/sim.mjs",
     "test:xr": "node tools/xr.mjs",
     "test": "node tools/sim.mjs && node tools/play.mjs && node tools/xr.mjs",
-    "test:play": "node tools/play.mjs"
+    "test:play": "node tools/play.mjs",
+    "curve": "node tools/curve.mjs"
   },
   "devDependencies": {
     "iwer": "2.7.0",

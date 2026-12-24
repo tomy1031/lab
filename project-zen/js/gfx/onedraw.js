@@ -23,6 +23,16 @@ export function fuse(root, key) {
   mesh.bind(new THREE.Skeleton(parts, parts.map(() => I)), I); mesh.frustumCulled = false; root.add(mesh); return mesh;
 }
 
+// all of it as one shape, whatever it is made of (for its shadow)
+export function solid(root, key) { if (!cache.has(key)) cache.set(key, merge(root.children.filter((o) => o.isMesh && !o.isInstancedMesh).map((o) => { o.updateMatrix(); return { geo: o.geometry, matrix: o.matrix }; }))); return cache.get(key); }
+
+// a fused body and one more thing it carries: the same bones and one more
+export function withThing(skin, thing, key) {
+  if (!cache.has(key)) { const g = skin.geometry, n = g.attributes.position.count, t = solid(thing, 'solid' + key), m = t.attributes.position.count, p = new Float32Array((n + m) * 3), b = new Uint8Array((n + m) * 4), w = new Uint8Array((n + m) * 4), o = new THREE.BufferGeometry(); p.set(g.attributes.position.array); p.set(t.attributes.position.array, n * 3); b.set(g.attributes.skinIndex.array); w.set(g.attributes.skinWeight.array); for (let i = n; i < n + m; i++) { b[i * 4] = skin.skeleton.bones.length; w[i * 4] = 255; }
+    o.setAttribute('position', new THREE.BufferAttribute(p, 3)); o.setAttribute('skinIndex', new THREE.BufferAttribute(b, 4)); o.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true)); cache.set(key, o); }
+  const bones = [...skin.skeleton.bones, thing], mesh = new THREE.SkinnedMesh(cache.get(key), skin.material); mesh.bind(new THREE.Skeleton(bones, bones.map(() => I)), I); return mesh;
+}
+
 export function weld(root, key) {
   const still = root.children.filter((o) => o.isMesh && !o.isInstancedMesh && !o.children.length && !Array.isArray(o.material)); if (still.length < 2) return root;
   if (!cache.has(key)) { const by = new Map(); for (const o of still) { o.updateMatrix(); if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push({ geo: o.geometry, matrix: o.matrix }); } cache.set(key, [...by].map(([mat, list]) => [merge(list), mat])); }
