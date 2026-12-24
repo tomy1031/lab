@@ -639,7 +639,7 @@ export function buildKart(c, { noWheel = false } = {}) {
   visual.add(car.group);
 
   // driver
-  const B = (SPECIES[c.id] || SPECIES[{ chili: 'momo', dara: 'penta', bopha: 'kero', popo: 'piyo', goro: 'kuma' }[c.id]] || SPECIES.luna)(c);
+  const B = (SPECIES[c.id] || SPECIES[{ chili: 'momo', abuku: 'penta', doron: 'kero', popo: 'piyo', goro: 'kuma' }[c.id]] || SPECIES.luna)(c);
   const F = B.face;
   const driver = new THREE.Group();
   const body = new THREE.Mesh(merge(B.body), charMaterial({ roughness: 0.55 }));
