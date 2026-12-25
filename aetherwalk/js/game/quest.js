@@ -1,15 +1,16 @@
 // js/game/quest.js — main quest stages 0–6 (§8.1), objectives, the waybell guide ribbon (OPUS-B)
 import * as THREE from 'three';
+import { t as tx } from '../core/i18n.js';
 import { heightAt, fx, emit, toast, landmark, playerPos, propsOf, setPropState, anchorOf, headPos } from './util.js';
 
 export const STAGES = [
-  { text: '目覚めの丘で歩き方を確かめる', en: 'Test your footing on Awakening Hill' },
-  { text: 'ミドリノ町の焚き火に火を灯し、剣を手に取る', en: 'Light Greenfield campfire and claim your sword' },
-  { text: '草原の結界塔を解放する', en: 'Unlock the Greenfield Barrier Tower' },
-  { text: '残りの結界塔をすべて解放する', en: 'Unlock the remaining Barrier Towers' },
-  { text: '湖の桟橋から光の橋を渡り、城へ向かう', en: 'Cross the light bridge to Lake Castle' },
-  { text: '影の王を倒し、ミナを救い出す', en: 'Defeat the Shadow King and rescue Mina' },
-  { text: '平和の戻ったユラ島を自由に旅する', en: 'Explore peaceful Yura Island' },
+  { text: '目覚めの丘を、ゆっくり歩いてみる', en: 'Test your footing on Awakening Hill' },
+  { text: 'ミドリノ町の焚き火に火をともし、剣を手に取る', en: 'Light Greenfield campfire and claim your sword' },
+  { text: '草原の塔の鐘を、鳴らす', en: 'Ring the bell of the Greenfield tower' },
+  { text: 'のこりの塔をめぐり、風をよびもどす', en: 'Visit the other towers and call back the wind' },
+  { text: '光の橋をわたり、ミナのねむる城へ', en: 'Cross the bridge of light to where Mina sleeps' },
+  { text: '影の王をこえて、ミナをむかえに行く', en: 'Go past the Shadow King and bring Mina home' },
+  { text: '風のもどった島を、ふたりで旅する', en: 'Wander the island together, now the wind is back' },
 ];
 export const TUT = [
   { id: 'tut_walk', text: 'その場で足踏みして歩こう', en: 'STEP IN PLACE TO WALK', goal: 16 },
@@ -40,6 +41,7 @@ const OUT_WHY = { burnout: ['燃え尽きた', 'BURNED OUT'], water: ['水で消
 const CAMP_NEAR = 4, CAMP_NEAR_OUT = 5, CAMP_AT = 10;   // m: the touch phase (with hysteresis), "at the campfire"
 
 export function createQuest(ctx, G) {
+  const tr = (ja, en) => tx(ctx, ja, en);
   const _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
   let applying = false, objT = 0, lastObjKey = '', tutSpawned = false, tutClosed = false;
   const tutPrev = [false, false, false, false, false];
@@ -94,7 +96,7 @@ export function createQuest(ctx, G) {
     onBossDefeated() {
       Q.flags.heart = true;
       Q.setStage(6);
-      emit(ctx, 'ui:title', { text: 'ミナを救い出した！', sub: 'PEACE RETURNS TO YURA ISLAND' });
+      emit(ctx, 'ui:title', { text: 'ただいま、ユラ島', sub: 'THE WIND HAS COME HOME' });
       playerPos(ctx, _p);
       for (let i = 0; i < 6; i++) fx(ctx, 'petal', _a.set(_p.x + (Math.random() - 0.5) * 30, _p.y + 6, _p.z + (Math.random() - 0.5) * 30), { count: 40, speed: 3, life: 6 });
       const s = G.stats;
@@ -207,7 +209,7 @@ export function createQuest(ctx, G) {
         else setObjective('camp_' + (ph || 'meadow'), campHint.text || '松明に火を灯し、野営地の焚き火へ運ぼう', c ? c.x : _p.x, c ? c.z : _p.z);
         break;
       }
-      case 2: { const t = L('tower_meadow'); setObjective('tower_meadow', '草原の結界塔を登って結界を解こう', t ? t.x : _p.x, t ? t.z : _p.z); break; }
+      case 2: { const t = L('tower_meadow'); setObjective('tower_meadow', tr('草原の塔にのぼり、鐘を鳴らそう', 'Climb the meadow tower and ring its bell'), t ? t.x : _p.x, t ? t.z : _p.z); break; }
       case 3: {
         let best = null, bd = Infinity;
         const towers = G.towers ? G.towers.towers : [];
@@ -216,16 +218,16 @@ export function createQuest(ctx, G) {
           const d = Math.hypot(t.x - _p.x, t.z - _p.z);
           if (d < bd) { bd = d; best = t; }
         }
-        if (best) setObjective(best.id, `${best.name}の結界を解こう`, best.x, best.z);
+        if (best) setObjective(best.id, tr(`${best.name}の鐘を鳴らそう`, `Ring the ${best.en || 'tower'}`), best.x, best.z);
         else {
           const ids = REGIONS.filter((r) => !Q.towers[r]).map((r) => 'tower_' + r);
           const lm = ids.map(L).filter(Boolean)[0];
-          setObjective(lm ? lm.id : 'towers', '残りの結界塔を解放しよう', lm ? lm.x : _p.x, lm ? lm.z : _p.z);
+          setObjective(lm ? lm.id : 'towers', tr('のこりの塔の鐘を鳴らそう', 'Ring the remaining towers'), lm ? lm.x : _p.x, lm ? lm.z : _p.z);
         }
         break;
       }
-      case 4: { const p = L('pier'); setObjective('pier', '湖の桟橋から光の橋を渡り、城へ向かおう', p ? p.x : _p.x, p ? p.z : _p.z); break; }
-      case 5: { const p = L('isle'); setObjective('isle', '影の王を倒してミナを救い出そう', p ? p.x : _p.x, p ? p.z : _p.z); break; }
+      case 4: { const p = L('pier'); setObjective('pier', tr('湖の桟橋から、光の橋をわたろう', 'Cross the bridge of light from the pier'), p ? p.x : _p.x, p ? p.z : _p.z); break; }
+      case 5: { const p = L('isle'); setObjective('isle', tr('影の王をこえて、ミナをむかえに行こう', 'Get past the Shadow King and wake Mina'), p ? p.x : _p.x, p ? p.z : _p.z); break; }
       default: {
         // free travel: the nearest unfinished shrine
         let best = null, bd = Infinity;
@@ -234,7 +236,7 @@ export function createQuest(ctx, G) {
           const d = Math.hypot(s.x - _p.x, s.z - _p.z);
           if (d < bd) { bd = d; best = s; }
         }
-        if (best) setObjective(best.id, `${best.info.name}に挑もう`, best.x, best.z);
+        if (best) setObjective(best.id, tr(`${best.info.name}に挑もう`, `Take on ${best.info.en || 'the shrine'}`), best.x, best.z);
         else setObjective(null, '', 0, 0);
       }
     }

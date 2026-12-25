@@ -109,6 +109,15 @@ export function createLocomotion(ctx, P, steps) {
     if (P.speed < 0.005 && target === 0) P.speed = 0;
     P.wantVel.set(dx * P.speed, 0, dz * P.speed);
 
+    // ── PC：A / D で横に歩く（W といっしょなら斜め）──
+    const sx2 = !ctx.flags.xr && P.enabled && !P.gliding && !P.climbing && !P.mantling && !P.riding ? P.pcStrafe || 0 : 0;
+    L.strafe = (L.strafe || 0) + (sx2 - (L.strafe || 0)) * ema(0.09, dt);
+    if (Math.abs(L.strafe) > 0.02) {
+      const hy = L.dirYaw, sp = 3.0 * F.slope * F.water * F.tailwind, k = P.speed > 0.4 ? 0.75 : 1;
+      P.wantVel.x = P.wantVel.x * k + Math.cos(hy) * L.strafe * sp * k; P.wantVel.z = P.wantVel.z * k + Math.sin(hy) * L.strafe * sp * k;
+      if (P.speed < 0.6 && P.grounded) { L.strafeStep = (L.strafeStep || 0) + Math.abs(L.strafe) * sp * dt; if (L.strafeStep > 1.05) { L.strafeStep = 0; ctx.audio?.play?.('step', { surface: ctx.world?.surfaceAt?.(P.pos.x, P.pos.z) || 'grass', strength: 0.45 }); } }
+    }
+
     // ── optional stick walking (setting) ──
     if (P.enabled && settings.get('stickMove')) {
       const lx = input.stick.left.x, ly = input.stick.left.y;
@@ -125,7 +134,7 @@ export function createLocomotion(ctx, P, steps) {
     // ── public state ──
     P.yaw = L.dirYaw;
     P.cadence = S.state === 'idle' ? Math.max(0, S.cadenceDisp - 0.5) * (S.cadenceDisp > 1 ? 1 : 0) : S.cadenceDisp;
-    P.moving = P.speed > 0.1 || P.stickSpeed > 0.1;
+    P.moving = P.speed > 0.1 || P.stickSpeed > 0.1 || Math.abs(L.strafe || 0) > 0.1;
     const g = steps.gait();
     if (g !== P.gait) {
       const from = P.gait;

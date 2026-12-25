@@ -12,7 +12,7 @@ const _q = new THREE.Quaternion(), _x = new THREE.Vector3(), _y = new THREE.Vect
 const _hits = [], _ray = {}, _n = new THREE.Vector3();
 // resting height of the item's origin above the ground when lying down
 const REST = { sword: 0.016, spear: 0.02, torch: 0.04, bow: 0.012, shield: -0.035, arrow: 0.008, windfan: 0.014, flask: 0.045, waybell: 0.025 };
-const LONG = new Set(['sword', 'spear', 'torch', 'bow', 'shield', 'arrow', 'windfan', 'flask', 'waybell']);
+const LONG = new Set(['sword', 'spear', 'greatsword', 'twinblade', 'torch', 'bow', 'shield', 'arrow', 'windfan', 'flask', 'waybell']);
 const FLOATS = new Set(['torch', 'bow', 'arrow', 'shield', 'windfan', 'apple', 'apple_baked', 'mushroom', 'mushroom_grilled', 'frostberry', 'honeycomb', 'flask']);
 
 export function createProjectiles(ctx, I) {

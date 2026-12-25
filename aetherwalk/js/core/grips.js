@@ -7,6 +7,8 @@
 export const GRIPS = {
   sword: { r: 0.0138, at: [0, 0], model: [0, 0] },
   spear: { r: 0.0165, at: [0, 0], model: [0, 0] },
+  greatsword: { r: 0.0162, at: [0, 0], model: [0, 0] },
+  twinblade: { r: 0.0134, at: [0, 0], model: [0, 0] },
   torch: { r: 0.0205, at: [-0.005, -0.002], model: [0, 0] },
   bow: { r: 0.023, at: [-0.007, 0], model: [0, -0.034] },
   shield: { r: 0.013, at: [0, 0], model: [0.004, 0] },

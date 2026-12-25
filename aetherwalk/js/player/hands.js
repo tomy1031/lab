@@ -207,8 +207,8 @@ export function createHands(ctx, P) {
       const h = H[side];
       const hd = input.hands[side];
       if (h.rig) {                                      // per hand: no frame with both gloves while the other bakes
-        h.rig.mesh.visible = hd.tracked;
-        h.anchor.visible = hd.tracked;
+        h.rig.mesh.visible = hd.tracked && !ctx.input.virtual?.hidden;
+        h.anchor.visible = hd.tracked && !ctx.input.virtual?.hidden;
         if (hd.tracked) poseRig(h, side, hd, dt);
       } else {
         const held = ctx.items?.held?.[side];
@@ -217,7 +217,7 @@ export function createHands(ctx, P) {
         if (ctx.items?.pulling?.[side]) want = 0.55;
         h.shown += (want - h.shown) * ema(0.05, dt > 0 ? dt : (ctx.clock.dt || 0.016));
         if (Math.abs(h.shown - h.curl) > 0.01) { h.curl = h.shown; pose(h, h.curl); }
-        h.mesh.visible = hd.tracked;
+        h.mesh.visible = hd.tracked && !ctx.input.virtual?.hidden;
       }
       if (hd.tracked && (ctx.world?.nightFactor ?? 0) > 0.5) {
         if (h.anchor) _gp.set(0, 0.031, 0.0285).applyQuaternion(h.anchor.getWorldQuaternion(_jq)).add(h.anchor.getWorldPosition(_jp));

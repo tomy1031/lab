@@ -15,6 +15,7 @@ import { createGrass } from './grass.js';
 import { createFlora } from './flora.js';
 import { createFx } from './fx.js';
 import { createLife } from './life.js';
+import { createWonder } from './wonder.js';
 import { createProps } from './props.js';
 import { createLandmarks } from './landmarks/index.js';
 import { buildSpawnPoints } from './spawns.js';
@@ -22,7 +23,10 @@ import { createMap } from './map.js';
 import { createFolk } from './folk.js';
 import { createClimb } from './climb.js';
 import { createPolyforkLibrary } from './polyfork.js';
+import { GFX } from '../core/gfx.js';
 import { createSettlements } from './settlements.js';
+import { createShadows } from './shadows.js';
+import { createTrail } from './trail.js';
 
 export async function createWorld(ctx) {
   const T0 = performance.now();
@@ -133,6 +137,8 @@ export async function createWorld(ctx) {
   t = performance.now();
   const sp = buildSpawnPoints(env);
   world.landmarks = sp.landmarks; world.landmarkList = sp.landmarkList; world.vistas = sp.vistas; world.spawnPoints = sp.spawnPoints;
+  const wonder = createWonder(env, ctx, world);      // 風の鯨・光の魚・浮かぶ小島・目に見える風
+  root.add(wonder.group); world.wonder = wonder;
   const props = createProps(env, sp);
   root.add(props.group);
   world.props = props.api;
@@ -143,7 +149,8 @@ export async function createWorld(ctx) {
   await tick();
 
   // ── Polyfork GLB ライブラリ＆街・村（CC BY 4.0）──
-  const polyfork = createPolyforkLibrary();
+  const polyfork = createPolyforkLibrary(art);
+  polyfork.setDetail?.({ quest3: 0.75, quest2: 0.6 }[GFX.tier] || 1);      // VR では人形の面を減らす
   polyfork.preloadAll();
   env.polyfork = polyfork;
   world.polyfork = polyfork;
@@ -153,6 +160,11 @@ export async function createWorld(ctx) {
   const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.65);
   sunLight.position.set(30, 80, -50);
   root.add(hemiLight, sunLight);
+  // ── 太陽の影（近い影・島全体の影）と、草の刈りあと ──
+  const shadows = createShadows(env, sunLight);
+  env.shadows = shadows; world.shadows = shadows;
+  const trail = createTrail(env);
+  env.trail = trail; world.trail = trail;
   const pbrFog = new THREE.FogExp2(0xcfe6ee, 0.0018);
   ctx.scene.fog = pbrFog;
 
@@ -179,13 +191,21 @@ export async function createWorld(ctx) {
   const airW = { meadow: 1, forest: 0, canyon: 0, peaks: 0, lake: 0, coast: 0, sea: 0 };
   let auroraAmt = 0, lastPhase = null;
   const mirror = { on: false, x: 0, y: 24, z: -40, r: 205 };
+  world.room = null;      // 部屋の中の光 { sun, dir, sky, gnd }（物語の場面と、建物の中）
+  world.fill = null;      // 人の顔をおこす光 [r,g,b]（物語の場面が決める。null なら夜だけ弱く）
+  const _rc = new THREE.Color();
   function applyTime() {
     const st = palette.apply(world.time, air);
+    if (world.room) {
+      const R = world.room; U.uSunCol.value.copy(_rc.set(R.sun)).multiplyScalar(R.k ?? 1); U.uSkyCol.value.copy(_rc.set(R.sky)).multiplyScalar(R.amb ?? 1); U.uGndCol.value.copy(_rc.set(R.gnd)).multiplyScalar(R.amb ?? 1);
+      U.uSunDir.value.set(...R.dir).normalize(); U.uFogP.value.x = 0; st.sun.copy(U.uSunCol.value); st.sky.copy(U.uSkyCol.value); st.gnd.copy(U.uGndCol.value); st.lightDir.copy(U.uSunDir.value);
+    }
     world.nightFactor = st.night;
+    if (world.fill) U.uFill.value.setRGB(...world.fill); else U.uFill.value.setRGB(0.1, 0.12, 0.17).multiplyScalar(world.room ? 0 : st.night);
     world.sunDirection.copy(st.lightDir);
     world.sunColor.copy(st.sun); world.skyColor.copy(st.sky); world.groundColor.copy(st.gnd); world.fogColor.copy(U.uFogCol.value);
     // Sync Three.js lights & fog for Polyfork GLB models
-    sunLight.position.copy(st.lightDir).multiplyScalar(120);
+    if (!shadows.enabled) sunLight.position.copy(st.lightDir).multiplyScalar(120);
     sunLight.color.copy(st.sun);
     sunLight.intensity = 1.45 * st.power * (0.25 + 0.75 * st.sunVis) + st.night * 0.45;
     hemiLight.color.copy(st.sky);
@@ -260,17 +280,19 @@ export async function createWorld(ctx) {
     grass.update(view);
     flora.update(view);
     fx.update(view);
-    life.update(view);
+    life.update(view); wonder.update(view);
     props.update(view);
     landmarks.update(view);
     settlements.update(view);
     folk.update(view);
     climb.update(view);
+    trail.update(view);
+    shadows.update(view);
     if (elapsed > 0.5) env.ready = true;
   };
   world.setQuality = (level) => {
     env.quality = level | 0;
-    grass.setQuality(env.quality); flora.setQuality(env.quality); life.setQuality(env.quality); fx.setQuality(env.quality); folk.setQuality(env.quality);
+    grass.setQuality(env.quality); flora.setQuality(env.quality); life.setQuality(env.quality); wonder.setQuality(env.quality); fx.setQuality(env.quality); folk.setQuality(env.quality);
   };
   try { ctx.events && ctx.events.on && ctx.events.on('perf:level', (p) => world.setQuality(p && p.level)); } catch (e) { /* noop */ }
 

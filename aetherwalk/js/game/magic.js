@@ -17,7 +17,7 @@ export const SPELLS = [
     words: ['ヒール', 'ひーる', '回復', 'かいふく', '治癒', 'ちゆ', 'ケアル', 'けある', 'heal', 'cure'],
   },
   {
-    id: 'fire', key: '2', name: 'ファイア', en: 'Fire', icon: '🔥', color: '#ff6e3a', hex: 0xff6e3a,
+    id: 'fire', key: '2', name: 'ファイア', en: 'Fire', icon: '✹', color: '#ff6e3a', hex: 0xff6e3a,
     mp: 22, cd: 1.8, range: 34, radius: 4.5, baseDmg: 14,
     desc: '着弾で大きく爆発する高火力火球（範囲4.5m＋炎上）。盾・氷鎧に有効。',
     descEn: 'High-damage exploding fireball (4.5m AoE + Burn). Melts ice & breaks shields.',
@@ -209,7 +209,7 @@ export function createMagic(ctx, G) {
       spawnRingBurst(pp, 0x4ef29c, 2.4, 0.75);
       fx(ctx, 'petal', pp.clone().add(new THREE.Vector3(0, 1.2, 0)), { count: 22, color: 0x6bffb2, speed: 2.0, life: 1.2 });
       toast(ctx,
-        t(ctx, `${opts.viaVoice ? '🎤 ' : ''}✦ ヒール発動！ HP +${healAmt}`, `${opts.viaVoice ? '🎤 ' : ''}✦ Heal Cast! HP +${healAmt}`),
+        t(ctx, `ヒール発動！ HP +${healAmt}`, `Heal Cast! HP +${healAmt}`),
         `MP -${spell.mp}`, 'info', 1800, 'magic');
     } else if (id === 'fire') {
       const mat = new THREE.MeshBasicMaterial({ color: 0xff6e3a });
@@ -225,7 +225,7 @@ export function createMagic(ctx, G) {
       effects.push({ kind: 'fireball', mesh: orb, mat, pos: _orig.clone(), vel, t: 0, life: 1.35, spell });
       fx(ctx, 'ember', _orig, { count: 10, color: 0xff8a47, speed: 3 });
       toast(ctx,
-        t(ctx, `${opts.viaVoice ? '🎤 ' : ''}🔥 ファイア！`, `${opts.viaVoice ? '🎤 ' : ''}🔥 Fireball!`),
+        t(ctx, `ファイア！`, `Fireball!`),
         `MP -${spell.mp}`, 'info', 1200, 'magic');
     } else if (id === 'ice') {
       const target = findAimedEnemy(spell.range);
@@ -241,7 +241,7 @@ export function createMagic(ctx, G) {
       const vel = hitPt.clone().sub(_orig).normalize().multiplyScalar(28);
       effects.push({ kind: 'icebolt', mesh: orb, mat, pos: _orig.clone(), vel, targetPos: hitPt, t: 0, life: 0.9, spell });
       toast(ctx,
-        t(ctx, `${opts.viaVoice ? '🎤 ' : ''}❄ アイス！`, `${opts.viaVoice ? '🎤 ' : ''}❄ Frost Burst!`),
+        t(ctx, `アイス！`, `Frost Burst!`),
         t(ctx, '敵を4.5秒間凍結', 'Freezes foes for 4.5s'), 'info', 1400, 'magic');
     } else if (id === 'thunder') {
       const target = findAimedEnemy(spell.range);
@@ -272,8 +272,8 @@ export function createMagic(ctx, G) {
         }
       }
       toast(ctx,
-        t(ctx, `${opts.viaVoice ? '🎤 ' : ''}⚡ サンダー！${chains > 0 ? `（${chains + (target ? 1 : 0)}体連鎖！）` : ''}`,
-          `${opts.viaVoice ? '🎤 ' : ''}⚡ Thunder!${chains > 0 ? ` (${chains + (target ? 1 : 0)} chained!)` : ''}`),
+        t(ctx, `サンダー！${chains > 0 ? `（${chains + (target ? 1 : 0)}体連鎖！）` : ''}`,
+          `Thunder!${chains > 0 ? ` (${chains + (target ? 1 : 0)} chained!)` : ''}`),
         t(ctx, '防御粉砕・スタン', 'Guard Break & Stun'), 'info', 1500, 'magic');
     }
 
@@ -355,7 +355,7 @@ export function createMagic(ctx, G) {
       rec.start();
       if (!silent) {
         toast(ctx,
-          t(ctx, '🎤 音声魔法 ON！「ヒール・ファイア・アイス・サンダー」と唱えよう', '🎤 Voice Magic ON! Say "Heal", "Fire", "Ice", or "Thunder"!'),
+          t(ctx, '音声魔法 ON！「ヒール・ファイア・アイス・サンダー」と唱えよう', 'Voice Magic ON! Say "Heal", "Fire", "Ice", or "Thunder"!'),
           t(ctx, 'TキーまたはマイクボタンでOFFにできます', 'Press T or click the mic icon to turn off'),
           'quest', 3200, 'voiceMagic');
       }
@@ -381,7 +381,7 @@ export function createMagic(ctx, G) {
     if (voiceWanted || voiceListening) {
       stopVoice();
       ctx.settings?.set?.('voiceMagic', false);
-      toast(ctx, t(ctx, '🎤 音声魔法 OFF', '🎤 Voice Magic OFF'), '', 'info', 1400, 'voiceMagic');
+      toast(ctx, t(ctx, '音声魔法 OFF', 'Voice Magic OFF'), '', 'info', 1400, 'voiceMagic');
       return false;
     }
     ctx.settings?.set?.('voiceMagic', true);
@@ -413,7 +413,7 @@ export function createMagic(ctx, G) {
     window.addEventListener('pointerdown', () => setTimeout(tryAutoStartVoice, 250), { passive: true });
   } catch {}
 
-  // PC hotkeys: 1=Heal, 2=Fire, 3=Ice, 4=Thunder, T=Toggle Browser Voice Magic (🎤)
+  // PC hotkeys: 1=Heal, 2=Fire, 3=Ice, 4=Thunder, T=Toggle Browser Voice Magic ()
   try {
     window.addEventListener('keydown', (ev) => {
       if (ev.repeat || ctx.flags?.xr || ctx.ui?.menuOpen || ctx.paused) return;

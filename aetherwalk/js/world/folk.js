@@ -550,6 +550,9 @@ export function createFolk(env) {
         return f;
       },
       lookAt(v) { S2.look = v ? (S2.look || new THREE.Vector3()).copy(v) : null; S2.lookOn = !!v; return f; },
+      /** 表情（dolls.js の FACES の名前） */
+      setFace(n, over) { S2.face = n || 'neutral'; S2.faceOver = over || null; if (S2.pf && S2.pf.face) S2.pf.face(S2.face, S2.faceOver); return f; },
+      get doll() { return S2.pf; },
       setTalk(level) { S2.talk = Math.max(0, Math.min(1, +level || 0)); return f; },
     };
     const S2 = { body, beast, from: 'idle', to: 'idle', k: 1, k0: 1, dur: 0.25, look: null, lookOn: false, talk: 0, talkS: 0, gait: rng.next() * 6.28, r: rng.next() * 10,
@@ -559,8 +562,8 @@ export function createFolk(env) {
       S2.tpl = templateOf(kind, L); S2.cols = lookColors(L);
       const pf = env.polyfork;
       if (pf) {
-        S2.pfKey = pf.npcMap[id] || (kind === 'child' ? 'char_girl' : kind === 'elder' ? 'char_elder' : 'char_townswoman');
-        S2.pfScale = kind === 'child' ? 0.96 : 1.0;
+        S2.pfKey = pf.keyOf(typeof look === 'string' ? look : id, kind);
+        S2.pfScale = 1;
       }
     }
     list.push(f);
@@ -569,7 +572,7 @@ export function createFolk(env) {
   function remove(f) {
     const i = list.indexOf(f);
     if (i >= 0) list.splice(i, 1);
-    if (f && f._s && f._s.pf && f._s.pf.root) f._s.pf.root.removeFromParent();
+    if (f && f._s && f._s.pf) { if (f._s.pf.dispose) f._s.pf.dispose(); else f._s.pf.root.removeFromParent(); }
   }
 
   // ── 毎フレーム ──
@@ -741,30 +744,27 @@ export function createFolk(env) {
           if (!inst) return;
           inst.root.visible = false;
           group.add(inst.root);
-          f._s.pf = inst;
+          f._s.pf = inst; if (inst.face && f._s.face) inst.face(f._s.face, f._s.faceOver);
         });
       }
       const pf = f._s.pf;
-      const j = poseOf(f, dt, f._d > LOD_R);
       if (pf) {
-        // Render rich Polyfork rigged GLB character!
-        const yr = -f.yaw * Math.PI / 180;
-        const talkBob = f._s.talkS * 0.025 * Math.sin(tNow * 10 + f._s.r);
+        const S2 = f._s, dx = f.pos.x - S2.lastX, dz = f.pos.z - S2.lastZ, sp = dt > 0 ? Math.min(12, Math.hypot(dx, dz) / dt) : 0;
+        S2.lastX = f.pos.x; S2.lastZ = f.pos.z; S2.speed += (sp - S2.speed) * Math.min(1, dt * 8); S2.appear = 1;
         pf.root.visible = true;
-        pf.root.position.set(f.pos.x, f.pos.y + talkBob, f.pos.z);
-        pf.root.rotation.set(0, yr, 0);
-        const clip = (f.pose === 'run' || f._s.speed > 2.4) ? 'Run'
-          : (f.pose === 'walk' || f.pose === 'climb' || f._s.speed > 0.25) ? 'Walk' : 'Idle';
-        pf.play(clip);
-        pf.update(dt);
-        const headH = f.kind === 'child' ? 1.15 : (f.id === 'towa' ? 1.56 : 1.7);
-        f.headPos.set(f.pos.x, f.pos.y + headH, f.pos.z);
-        f.handPos.set(f.pos.x, f.pos.y + headH * 0.56, f.pos.z);
-        const shScale = f.kind === 'child' ? 0.36 : 0.48;
-        mH.makeTranslation(f.pos.x, f.pos.y + 0.03, f.pos.z).multiply(mS.makeScale(shScale, 1, shScale));
+        pf.root.position.copy(f.pos); pf.root.rotation.set(0, -f.yaw * Math.PI / 180, 0);
+        pf.setPose(f.pose === 'run' || S2.speed > 2.4 ? 'run' : f.pose === 'walk' || (f.pose !== 'climb' && S2.speed > 0.25) ? 'walk' : f.pose, 0.3);
+        pf.talk(S2.talk); pf.lookAt(S2.lookOn ? S2.look : null); pf.near = f._d < 16;
+        // 遠い人は 2 フレームに 1 回だけ動かす
+        S2.frame++; S2.acc = (S2.acc || 0) + dt;
+        if (f._d < LOD_R || (S2.frame & 1)) { pf.update(S2.acc); S2.acc = 0; }
+        f.headPos.copy(pf.headPos).setY(pf.headPos.y + 0.04);
+        f.handPos.set(f.pos.x, f.pos.y + (pf.headPos.y - f.pos.y) * 0.56, f.pos.z);
+        const sh = f.kind === 'child' ? 0.34 : 0.46;
+        mH.makeTranslation(f.pos.x, f.pos.y + 0.03, f.pos.z).multiply(mS.makeScale(sh, 1, sh));
         shadow.setMatrixAt(ns++, mH);
       } else {
-        shadow.setMatrixAt(ns++, writePerson(f, j, procCount));
+        shadow.setMatrixAt(ns++, writePerson(f, poseOf(f, dt, f._d > LOD_R), procCount));
         t.geo.attributes.aRow.array[t.n++] = procCount++;
       }
     }

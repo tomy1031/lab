@@ -3,13 +3,13 @@ import { ITEM_INFO, SLOT_IDS, SLOT_CATS, TIER_BONUS_CATS } from './itemInfo.js';
 import { emit, toast } from './util.js';
 
 // default holster for gear when it first arrives (§4.3 table)
-const HOME = { sword: 'backR', spear: 'backR', shield: 'backL', bow: 'backL', torch: 'hipL', flask: 'hipR', windfan: 'hipR' };
+const HOME = { sword: 'backR', spear: 'backR', greatsword: 'backR', twinblade: 'hipR', shield: 'backL', bow: 'backL', torch: 'hipL', flask: 'hipR', windfan: 'hipR' };
 
 export function createInventory(ctx, G) {
   const items = {};               // { [itemId]: count }
   const out = new Set();          // gear currently in a hand / in the world (count stays 1)
   const slots = { backR: null, backL: null, hipR: null, hipL: null, chest: null, belt: null };
-  const temper = { sword: 0, spear: 0 };
+  const temper = { sword: 0, spear: 0, greatsword: 0, twinblade: 0 };
 
   const def = (id) => {
     const d = ctx.items && ctx.items.defs && ctx.items.defs[id];
@@ -164,9 +164,9 @@ export function createInventory(ctx, G) {
         const id = data.slots[s];
         slots[s] = id && items[id] && id !== 'waybell' ? id : null;
       }
-      if (data.temper) { temper.sword = data.temper.sword | 0; temper.spear = data.temper.spear | 0; }
+      if (data.temper) for (const k of Object.keys(temper)) temper[k] = data.temper[k] | 0;
     },
-    clear() { inv.restore(null); temper.sword = 0; temper.spear = 0; },
+    clear() { inv.restore(null); for (const k of Object.keys(temper)) temper[k] = 0; },
   };
 
   // world gear grabbed by a hand becomes owned; returned gear is back in the bag

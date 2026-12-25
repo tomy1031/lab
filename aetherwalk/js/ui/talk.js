@@ -1,65 +1,38 @@
-// js/ui/talk.js — Ultra-Readable RPG Dialogue Window (VR + PC).
-// Clean multi-line wrapping (up to 4 lines, zero text squishing), high-contrast obsidian/gold framing,
-// clickable Next / Yes / No buttons on PC, and comfortable non-clipping eye-level panel in VR.
+// js/ui/talk.js — 会話の画面。PC：上下の黒い帯・相手に寄る視線・一文字ずつの字幕。VR：目の前の読みやすい板。
 import * as THREE from 'three';
 import { makePanel, card, text, wrap, C } from './text.js';
-import { t } from '../core/i18n.js';
+import { isEn, t } from '../core/i18n.js';
 
 const CSS = `
-#aw-overlay .awui-talk {
-  position: fixed; left: 50%; bottom: 102px; transform: translateX(-50%);
-  display: none; pointer-events: auto; z-index: 40;
-  width: min(720px, 88vw);
-  padding: 18px 26px 16px;
-  background: rgba(9, 13, 21, 0.94);
-  backdrop-filter: blur(14px);
-  border: 1.5px solid rgba(232, 208, 142, 0.52);
-  border-left: 5px solid #e8d08e;
-  border-radius: 10px;
-  color: #f8f4ea;
-  text-align: left;
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.68);
-}
-#aw-overlay .awui-talk .top {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding-bottom: 8px; margin-bottom: 10px;
-  border-bottom: 1px solid rgba(232, 208, 142, 0.18);
-}
-#aw-overlay .awui-talk .nm {
-  font-family: "Shippori Mincho","Noto Sans JP",serif;
-  font-size: 16px; color: #ffe394; letter-spacing: .08em; font-weight: 700;
-}
-#aw-overlay .awui-talk .pg {
-  font-size: 12px; color: #9ab0c7; font-weight: 600; letter-spacing: .08em;
-}
-#aw-overlay .awui-talk .ln {
-  font-family: "Noto Sans JP","Shippori Mincho",sans-serif;
-  font-size: 19px; font-weight: 500; line-height: 1.72; color: #ffffff;
-  min-height: 54px;
-}
-#aw-overlay .awui-talk .foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin-top: 12px;
-}
-#aw-overlay .awui-talk .ht {
-  font-size: 12.5px; color: #67e3ff; letter-spacing: .05em; font-weight: 600;
-}
-#aw-overlay .awui-talk .btns { display: flex; gap: 8px; }
-#aw-overlay .awui-talk button {
-  appearance: none; cursor: pointer;
-  background: rgba(232, 208, 142, 0.14);
-  border: 1px solid rgba(232, 208, 142, 0.55);
-  color: #fff6dc; font-weight: 700; font-size: 13px;
-  padding: 6px 16px; border-radius: 6px;
-  transition: background .15s ease;
-}
-#aw-overlay .awui-talk button:hover { background: rgba(232, 208, 142, 0.30); }
-#aw-overlay .awui-talk button.no {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.25);
-  color: #cdd8e6;
-}
+#aw-overlay .awtalk { position:fixed; left:0; right:0; bottom:0; display:none; pointer-events:auto; cursor:pointer; z-index:40; padding:52px 0 calc(7vh + 20px);
+  background:linear-gradient(transparent, rgba(5,8,18,.62) 34%, rgba(5,8,18,.8)); color:#fbf6e9; text-shadow:0 1px 2px rgba(5,8,18,.95), 0 0 14px rgba(5,8,18,.8); }
+#aw-overlay .awtalk .in { width:min(860px,84vw); margin:0 auto; position:relative; min-height:132px; }
+#aw-overlay .awtalk .nm { display:inline-flex; align-items:baseline; gap:14px; padding:0 34px 7px 4px; margin-bottom:12px; font-family:"Shippori Mincho",serif; font-weight:800; font-size:23px; letter-spacing:.14em; color:#ffe9b0;
+  background:linear-gradient(90deg,#ffe9b0,rgba(255,233,176,.35) 55%,transparent) 0 100%/100% 1px no-repeat; }
+#aw-overlay .awtalk .nm small { font:600 11px "Cinzel","Shippori Mincho",serif; letter-spacing:.22em; color:rgba(251,246,233,.66); }
+#aw-overlay .awtalk .ln { font-family:"Shippori Mincho",serif; font-weight:600; font-size:clamp(20px,1.95vw,26px); line-height:1.8; letter-spacing:.045em; padding-left:4px; line-break:strict; }
+#aw-overlay .awtalk .ln i { font-style:normal; opacity:0; } #aw-overlay .awtalk .ln i.v { opacity:1; transition:opacity .16s; }
+#aw-overlay .awtalk .ln .p { color:#a5efff; } #aw-overlay .awtalk .ln .g { color:#ffd98a; }
+#aw-overlay .awtalk .nx { position:absolute; right:2px; bottom:0; width:16px; height:16px; opacity:0; } #aw-overlay .awtalk.done .nx { opacity:1; animation:awnx .75s ease-in-out infinite alternate; }
+@keyframes awnx { to { transform:translateY(6px); } }
+#aw-overlay .awtalk .ch { position:absolute; right:0; top:-126px; display:flex; flex-direction:column; gap:9px; }
+#aw-overlay .awtalk .ch button { appearance:none; border:0; cursor:pointer; min-width:260px; padding:10px 26px; text-align:left; color:#fbf6e9; font:800 18px "Shippori Mincho",serif; letter-spacing:.1em;
+  background:linear-gradient(90deg,rgba(9,14,30,.86),rgba(9,14,30,.62) 70%,transparent); border-left:3px solid rgba(255,233,176,.5); transition:padding .15s, border-color .15s; text-shadow:inherit; }
+#aw-overlay .awtalk .ch button:hover { padding-left:36px; border-color:#ffe9b0; color:#ffe9b0; }
+/* 話せる人の頭の上 */
+#aw-overlay .awname { position:fixed; left:0; top:0; display:none; pointer-events:none; text-align:center; white-space:nowrap; }
+#aw-overlay .awname > div { transform:translate(-50%,-100%); }
+#aw-overlay .awname b { font-family:"Shippori Mincho",serif; font-weight:800; font-size:18px; letter-spacing:.14em; display:block; }
+#aw-overlay .awname span { display:inline-block; margin-top:4px; font-size:13.5px; font-weight:700; }
 `;
+// 大事な言葉に色をつける：人と場所は水色、物とすることは金
+const PEOPLE = /ミナ|トワ|リナ|ガンド|ザジ|アリア|影の王|風の子|風の巫女|風渡り|ご神木|天環|四つの塔|巫女アリア|約束の丘|(?:ミドリノ|キノハ|ユラ|アカネ|シロユキ|ミナト)の?(?:草原|森|湖|渓谷|雪山|海辺|町|村|里|城)?|湖の城|Mina|Towa|Aria|Shadow King|Yura Island|Barrier Towers?/g;
+const THINGS = /蒼風の剣|約束の剣|大剣|双剣|双つ羽|槍|パラセール|フックショット|ハーブパン|陽りんご|思い出の光|記憶の光|風の舞|蒼嵐の舞|風の笛|Azure Blade|Paraglider|Hookshot|herb bread/g;
+function marked(s) {
+  const cls = new Array(s.length).fill('');
+  for (const [re, c] of [[PEOPLE, 'p'], [THINGS, 'g']]) for (const m of s.matchAll(re)) for (let i = 0; i < m[0].length; i++) cls[m.index + i] = c;
+  return cls;
+}
 
 export function wrapLine(s, max = 24) {
   if (!s) return [''];
@@ -90,7 +63,7 @@ export function createTalk(ctx, S, ui) {
   let line = null;
   let shown = '';
 
-  let dom = null;
+  let dom = null, tag = null, chars = [], shownN = 0, typeT = 0, camOn = false, camT = 0, fovBase = 0;
   try {
     if (!document.getElementById('awui-talk-style')) {
       const st = document.createElement('style');
@@ -101,12 +74,12 @@ export function createTalk(ctx, S, ui) {
     const host = (ui.overlay && ui.overlay.root) || document.getElementById('aw-overlay');
     if (host) {
       dom = document.createElement('div');
-      dom.className = 'awui-talk';
-      dom.innerHTML =
-        '<div class="top"><div class="nm"></div><div class="pg"></div></div>' +
-        '<div class="ln"></div>' +
-        '<div class="foot"><div class="ht"></div><div class="btns"></div></div>';
+      dom.className = 'awtalk';
+      dom.innerHTML = '<div class="in"><div class="ch"></div><div class="nm"><span></span><small></small></div><div class="ln"></div><svg class="nx" viewBox="0 0 16 16"><path d="M8 14L1 4h14z" fill="#ffe9b0"/></svg></div>';
       host.appendChild(dom);
+      dom.addEventListener('mousedown', (e) => e.stopPropagation());
+      dom.addEventListener('click', (e) => { e.stopPropagation(); advance(); });
+      tag = document.createElement('div'); tag.className = 'awname hudpart'; tag.innerHTML = '<div><b></b><span></span></div>'; host.appendChild(tag);
     }
   } catch (e) { dom = null; }
 
@@ -116,7 +89,7 @@ export function createTalk(ctx, S, ui) {
     if (ask) {
       return vrNow()
         ? t(ctx, 'A：はい ／ B：いいえ', 'A: Yes  /  B: No')
-        : t(ctx, 'Y：はい ／ N：いいえ（ボタンクリック可）', 'Y: Yes  /  N: No (or click)');
+        : t(ctx, 'Y：はい ／ N：いいえ', 'Y: Yes  /  N: No');
     }
     if (line) {
       return vrNow()
@@ -161,32 +134,62 @@ export function createTalk(ctx, S, ui) {
     }
     panel.flush();
 
-    if (dom) {
-      dom.querySelector('.nm').textContent = en ? `${name}  —  ${en}` : name;
-      dom.querySelector('.pg').textContent = talking && line.of > 1 ? `${line.i + 1} / ${line.of}` : '';
-      dom.querySelector('.ln').textContent = talking ? line.text : t(ctx, `${name} に話しかけますか？`, `Talk to ${name}?`);
-      dom.querySelector('.ht').textContent = hint(!!(talking && line.ask));
-      const btns = dom.querySelector('.btns');
-      btns.innerHTML = '';
-      if (talking && line.ask) {
-        const yBtn = document.createElement('button');
-        yBtn.textContent = t(ctx, 'はい (Y)', 'Yes (Y)');
-        yBtn.onclick = () => ctx.game?.npcs?.answer?.(true);
-        const nBtn = document.createElement('button');
-        nBtn.className = 'no';
-        nBtn.textContent = t(ctx, 'いいえ (N)', 'No (N)');
-        nBtn.onclick = () => ctx.game?.npcs?.answer?.(false);
-        btns.append(yBtn, nBtn);
-      } else {
-        const nextBtn = document.createElement('button');
-        nextBtn.textContent = talking
-          ? (line.i + 1 < line.of ? t(ctx, 'つぎへ (E)', 'Next (E)') : t(ctx, 'とじる (E)', 'Close (E)'))
-          : t(ctx, '話す (E)', 'Talk (E)');
-        nextBtn.onclick = () => ctx.game?.npcs?.pressTalk?.();
-        btns.append(nextBtn);
+    if (dom && talking) {
+      dom.querySelector('.nm span').textContent = name;
+      dom.querySelector('.nm small').textContent = isEn(ctx) || !en ? '' : en;
+      const ln = dom.querySelector('.ln'), str = line.text || '', cl = marked(str);
+      ln.innerHTML = '';
+      chars = [...str].map((c, i) => { const e = document.createElement('i'); e.textContent = c; if (cl[i]) e.className = cl[i]; ln.appendChild(e); return e; });
+      shownN = 0; typeT = 0; dom.classList.remove('done');
+      const ch = dom.querySelector('.ch'); ch.innerHTML = '';
+      if (line.ask) for (const [yes, ja, e] of [[true, 'はい', 'Yes'], [false, 'いいえ', 'No']]) {
+        const b = document.createElement('button'); b.innerHTML = `<kbd>${yes ? 'Y' : 'N'}</kbd> ${t(ctx, ja, e)}`;
+        b.onclick = (ev) => { ev.stopPropagation(); ctx.game?.npcs?.answer?.(yes); }; ch.appendChild(b);
       }
     }
+    if (tag && !talking && near) { tag.querySelector('b').textContent = isEn(ctx) ? (en || name).split('·')[0] : name; tag.querySelector('span').innerHTML = `<kbd>E</kbd> ${t(ctx, '話す', 'Talk')}`; }
   }
+  /** 文字を1つずつ出す（句読点でひと呼吸おく） */
+  function type(dt) {
+    if (shownN >= chars.length) return;
+    typeT += dt;
+    while (shownN < chars.length && typeT > 0) {
+      const c = chars[shownN].textContent; chars[shownN++].classList.add('v');
+      typeT -= isEn(ctx) ? 0.018 : 0.034; if ('。？！…―'.includes(c)) typeT -= 0.17; else if (c === '、') typeT -= 0.09;
+    }
+    if (shownN >= chars.length) dom.classList.add('done');
+  }
+  /** E・クリック：出ている途中なら全部出す。出おわっていれば次へ */
+  function advance() {
+    const N = ctx.game && ctx.game.npcs; if (!N) return false;
+    if (line && shownN < chars.length && !vrNow()) { for (const c of chars) c.classList.add('v'); shownN = chars.length; dom.classList.add('done'); return true; }
+    if (line && line.ask) return false;
+    return N.pressTalk();
+  }
+
+  // PC：話しているあいだ、視線を相手に寄せて、うしろをぼかす
+  const _c = new THREE.Vector3();
+  function talkCam(dt, npc) {
+    const V = ctx.input?.virtual, cam = ctx.camera, fx = ctx.post?.fx, want = !!npc;
+    if (!want && !camOn) return;
+    if (want && !camOn) { camOn = true; camT = 0; fovBase = cam.fov; }
+    if (V && !ctx.game?.cine?.active) V.lowered = want;
+    camT = Math.max(0, Math.min(1, camT + (want ? dt / 0.7 : -dt / 0.4)));
+    const k = camT * camT * (3 - 2 * camT);
+    if (want) {
+      _c.setFromMatrixPosition(cam.matrixWorld); _dir.copy(npc.folk.headPos).sub(_c);
+      const d = Math.hypot(_dir.x, _dir.z) || 1, right = 0.1 * d;    // 顔を、画面の少し右に置く
+      const yaw = Math.atan2(_dir.x, -_dir.z) * 57.2958 - Math.atan2(right, d) * 57.2958, pitch = Math.atan2(_dir.y - 0.1, d) * 57.2958;
+      const h = ctx.input.head, cy = h.yaw * 57.2958; let dy = yaw - cy; dy = ((dy + 540) % 360) - 180;
+      const cp = Number.isFinite(h.pitch) ? h.pitch * 57.2958 : Math.asin(Math.max(-1, Math.min(1, _f.set(0, 0, -1).applyQuaternion(h.quat).y))) * 57.2958;
+      const s = Math.min(1, dt * 4.2); V?.addLook?.(dy * s, (pitch - cp) * s);
+      if (fx) fx.focusDist = _dir.length();
+    }
+    cam.fov = fovBase + (Math.min(37, fovBase * 0.58) - fovBase) * k; cam.updateProjectionMatrix();
+    if (fx) fx.focus = k * 0.9;
+    if (!want && camT <= 0) { camOn = false; cam.fov = fovBase; cam.updateProjectionMatrix(); if (fx) fx.focus = 0; }
+  }
+  const _f = new THREE.Vector3();
 
   const on = (n, f) => ctx.events && ctx.events.on(n, (p) => { try { f(p || {}); } catch (e) { /* never break the emitter */ } });
   on('npc:near', (p) => { near = p.id ? { id: p.id, name: p.name, en: p.en } : null; });
@@ -201,7 +204,7 @@ export function createTalk(ctx, S, ui) {
       if (!N) return;
       if (ev.code === 'KeyE') {
         if (!line && ctx.game?.interiors?.nearAction) return;
-        N.pressTalk();
+        advance();
       }
       else if (ev.code === 'KeyY') N.answer(true);
       else if (ev.code === 'KeyN') N.answer(false);
@@ -216,8 +219,16 @@ export function createTalk(ctx, S, ui) {
       const show = !!npc && npc.visible && S.hudVisible !== false && !ui.menuOpen;
       const key = show ? `${who}|${line ? line.i + '|' + line.text + '|' + line.ask : 'near'}` : '';
       if (key !== shown) { shown = key; if (show) draw(); }
-      if (dom) dom.style.display = show && !vr ? 'block' : 'none';
-      document.body.classList.toggle('awui-talk-open', show && !vr);
+      const talkingPc = show && !vr && !!line;
+      ctx.talking = !!line;
+      if (dom) { dom.style.display = talkingPc ? 'block' : 'none'; if (talkingPc) type(dt); }
+      if (tag) {
+        let at = null;
+        if (show && !vr && !line && !S.fighting) { _c.copy(npc.folk.headPos); _c.y += 0.34; _c.project(ctx.camera); if (_c.z < 1 && _c.z > -1) at = [(_c.x * 0.5 + 0.5) * innerWidth, (0.5 - _c.y * 0.5) * innerHeight]; }
+        tag.style.display = at ? 'block' : 'none'; if (at) tag.style.transform = `translate(${at[0].toFixed(1)}px,${Math.max(70, at[1]).toFixed(1)}px)`;
+      }
+      document.body.classList.toggle('awui-talk-open', talkingPc);
+      if (!vr) talkCam(dt, talkingPc ? npc : null);
       if (!show || !vr) { panel.mesh.visible = false; return; }
       // Place VR dialogue cleanly 1.35 m toward the NPC at comfortable lower-eye height so it's effortless to read!
       _h.copy(ctx.input.head.pos);
@@ -230,7 +241,8 @@ export function createTalk(ctx, S, ui) {
       panel.mesh.lookAt(_h);
       panel.mesh.visible = true;
     },
-    hideAll() { panel.mesh.visible = false; if (dom) dom.style.display = 'none'; document.body.classList.remove('awui-talk-open'); },
+    advance,
+    hideAll() { panel.mesh.visible = false; if (dom) dom.style.display = 'none'; if (tag) tag.style.display = 'none'; document.body.classList.remove('awui-talk-open'); },
     panel,
   };
 }

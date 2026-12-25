@@ -123,7 +123,9 @@ export function createGrab(ctx, P, holsters, climb = null) {
     const sticky = ctx.settings.get('stickyGear') !== false;
     for (const hand of HANDS) {
       const g = hand === 'left' ? 'gripL' : 'gripR';
-      const held = ctx.items?.held?.[hand];
+      let held = ctx.items?.held?.[hand];
+      // 双剣のもう一方は、つかむ操作をした瞬間に消えて、その手があく
+      if (held?.state.companion) { if (input.justPressed(g) && ctx.flags.xr) ctx.items.freeCompanion(hand); else continue; held = null; }
       if (!held) { stuck[hand] = false; armed[hand] = false; }
       if (toggle) {
         if (input.justPressed(g)) {

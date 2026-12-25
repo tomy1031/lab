@@ -12,6 +12,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAST = {
   narrator: { voice: 'Schedar',       ja: '壮大なファンタジーRPGの語り部として、静かで温かく余韻のある落ち着いた声で語ってください。', en: 'Speak as the timeless, warm narrator of a classic Studio Ghibli-inspired RPG. Unhurried, evocative, heartfelt.' },
   mina:   { voice: 'Aoede',         ja: '主人公の幼なじみ・ミナとして、澄んだ声で優しく芯を込めて自然に語ってください。', en: 'Speak as Mina, the hero\'s warm, brave childhood friend in a classic RPG. Natural, heartfelt, clear.' },
+  light:  { voice: 'Aoede',         ja: '主人公の幼なじみ・ミナとして、澄んだ声で優しく芯を込めて自然に語ってください。', en: 'Speak as Mina, the hero\'s warm, brave childhood friend in a classic RPG. Natural, heartfelt, clear.' },
+  mina_kid: { voice: 'Aoede',         ja: '主人公の幼なじみ・ミナとして、七歳くらいの、あどけなく元気な声で自然に語ってください。', en: 'Speak as Mina, the hero\'s warm, brave childhood friend in a classic RPG. Natural, heartfelt, clear.' },
+  knight: { voice: 'Orus',          ja: '三百年の呪いがとけた騎士として、低く静かで、おだやかな声でゆっくり話してください。', en: 'Speak as the Shadow King: deep, resonant, chillingly calm and unhurried absolute authority—never shouting.' },
   aria:   { voice: 'Aoede',         ja: '主人公の幼なじみ・ミナとして、澄んだ声で優しく芯を込めて自然に語ってください。', en: 'Speak as Mina, the hero\'s warm, brave childhood friend and healer in a classic RPG. Natural, heartfelt, clear.' },
   shadow: { voice: 'Orus',          ja: '影の王として、叫ばず氷のように冷たく低く響く絶対的な威圧感でゆっくり話してください。', en: 'Speak as the Shadow King: deep, resonant, chillingly calm and unhurried absolute authority—never shouting.' },
   leon:   { voice: 'Zubenelgenubi', ja: '冒険者ギルド長レオンとして、頼もしく温かみのある力強い男性の声で話してください。', en: 'Speak as Leon, the dependable and encouraging Master of the Adventurers\' Guild. Strong, warm male voice.' },
@@ -67,13 +70,13 @@ const SPEECH_OVERRIDES = {
 const hashOf = (voice, text, style) =>
   crypto.createHash('sha1').update(`${voice}\0${text}\0${style}`).digest('hex').slice(0, 10);
 
+/** 声の演技：その人の基本の声に、その行の気持ちを足す */
+const actingFor = (who, lang, note) => { const c = CAST[who] || CAST.towa; return note ? `${lang === 'en' ? c.en : c.ja} (${note})` : null; };
+
 export async function buildWindwalkerManifest() {
   const { NPC_DEFS } = await import(path.join(ROOT, 'js/game/npcs.data.js'));
   const { PROLOGUE_ACTS } = await import(path.join(ROOT, 'js/game/prologue.data.js'));
-  const memSrc = fs.readFileSync(path.join(ROOT, 'js/game/memories.js'), 'utf8');
-  const memMatch = memSrc.match(/export const MEMORIES = (\[[\s\S]*?\n\]);/);
-  if (!memMatch) throw new Error('Could not parse MEMORIES array');
-  const MEMORIES = Function(`"use strict"; return (${memMatch[1]});`)();
+  const { LINES, BARKS } = await import(path.join(ROOT, 'js/game/story.data.js'));
 
   const lines = [];
   const pushLine = (lang, voiceId, who, displayText, customSpeech = null, customStyle = null) => {
@@ -92,24 +95,16 @@ export async function buildWindwalkerManifest() {
     }
   }
 
-  for (const m of MEMORIES) {
-    for (const b of m.beats) {
-      if (!b.voiceId) continue;
-      pushLine('ja', b.voiceId, b.who, b.line);
-      if (b.lineEn) pushLine('en', b.voiceId, b.who, b.lineEn);
-    }
+  // 記憶・塔・影の王・結末・焚き火の場面のせりふ
+  for (const [set, rows] of Object.entries(LINES)) {
+    rows.forEach(([who, ja, en, note], i) => { pushLine('ja', `${set}_${i}`, who, ja, null, actingFor(who, 'ja', note)); pushLine('en', `${set}_${i}`, who, en, null, actingFor(who, 'en', note)); });
   }
+  // 旅のあいだの、ミナのひとこと
+  for (const b of BARKS) { pushLine('ja', b.id, 'mina', b.ja); pushLine('en', b.id, 'mina', b.en); }
 
+  // 島の人びと（say = [日本語, 英語, 表情, 姿勢, 話し手]）
   for (const [npcId, def] of Object.entries(NPC_DEFS)) {
-    for (const entry of def.talks || []) {
-      if (!entry.voicePrefix) continue;
-      if (Array.isArray(entry.lines)) {
-        entry.lines.forEach((txt, i) => pushLine('ja', `${entry.voicePrefix}_${i}`, npcId, txt));
-      }
-      if (Array.isArray(entry.linesEn)) {
-        entry.linesEn.forEach((txt, i) => pushLine('en', `${entry.voicePrefix}_${i}`, npcId, txt));
-      }
-    }
+    for (const entry of def.talks || []) (entry.say || []).forEach((l, i) => { const who = l[4] || npcId; pushLine('ja', `${entry.voicePrefix}_${i}`, who, l[0]); pushLine('en', `${entry.voicePrefix}_${i}`, who, l[1]); });
   }
 
   return { generated: new Date().toISOString(), count: lines.length, lines };

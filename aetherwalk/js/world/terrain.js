@@ -2,7 +2,7 @@
 // 地形のメッシュ：近く＝64 m チャンク 5×5（2 m 格子、歩くと入れ替わる）、遠く＝島全体を 16 m 格子（4 枚）。
 // 共有テクスチャ（高さ・地面の色・ノイズ）もここで作る。
 import * as THREE from 'three';
-import { U, AW_PARS, AwMaterial, sharedUniforms, FOG_LIGHT_UNIFORMS } from './art.js';
+import { U, AW_PARS, AW_SHADE, AW_NEAR, AwMaterial, sharedUniforms, FOG_LIGHT_UNIFORMS } from './art.js';
 import { makeNoise } from './noise.js';
 import { GRID_N, HALF } from './layout.js';
 
@@ -82,7 +82,7 @@ uniform vec4 uCloud;
 uniform sampler2D uMask;
 #endif
 attribute vec3 aDet;      // x: 草原の細部 y: 道 z: 道の雪
-varying vec3 vCol; varying vec4 vFog; varying vec4 vUv; varying vec3 vLit; varying vec2 vSt; varying vec4 vDet;
+varying vec3 vCol; varying vec4 vFog; varying vec4 vUv; varying vec3 vAmb; varying vec3 vSun; varying vec2 vSt; varying vec4 vDet; varying vec3 vWp; varying vec3 vNr;
 void main() {
   vec3 p = position;
   #ifdef AW_FAR
@@ -90,7 +90,11 @@ void main() {
     float s = texture2D(uMask, m + vec2(e, e)).r * texture2D(uMask, m + vec2(-e, e)).r * texture2D(uMask, m + vec2(e, -e)).r * texture2D(uMask, m + vec2(-e, -e)).r;
     p.y -= s * 14.0;
   #endif
-  vLit = awLight(normal, vec3(1.0), normalize(cameraPosition - position), 0.1);
+  // 環境光ぶんと太陽ぶんを分けて渡す（影は太陽ぶんだけにかかる）
+  vec3 vd = normalize(cameraPosition - position);
+  awVis = 0.0; vAmb = awLight(normal, vec3(1.0), vd, 0.1);
+  awVis = 1.0; vSun = awLight(normal, vec3(1.0), vd, 0.1) - vAmb;
+  vWp = position; vNr = normal;
   // 日なたの重み（日なたは暖かく、陰は青く寄せる。夜はなし）
   float nl = clamp((dot(normal, uSunDir) + 0.3) / 1.3, 0.0, 1.0);
   vDet = vec4(aDet, nl * nl * smoothstep(0.05, 0.4, dot(uSunCol, vec3(0.3, 0.55, 0.15))));
@@ -101,8 +105,12 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 const FRAG = /* glsl */`
-uniform sampler2D uNoiseTex; uniform vec4 uCloud; uniform vec3 uStrata[6];
-varying vec3 vCol; varying vec4 vFog; varying vec4 vUv; varying vec3 vLit; varying vec2 vSt; varying vec4 vDet;
+${AW_PARS}
+${AW_SHADE}
+${AW_NEAR}
+uniform sampler2D uNoiseTex; uniform vec4 uCloud, uTrailP; uniform vec3 uStrata[6];
+uniform sampler2D uTrailTex;
+varying vec3 vCol; varying vec4 vFog; varying vec4 vUv; varying vec3 vAmb; varying vec3 vSun; varying vec2 vSt; varying vec4 vDet; varying vec3 vWp; varying vec3 vNr;
 void main() {
   vec4 nz = texture2D(uNoiseTex, vUv.xy);
   float d = nz.g;
@@ -168,9 +176,36 @@ void main() {
   }
   // 粒の模様：雪や白い砂のような明るい地面では弱く（汚れて見えないように）
   float lum = dot(alb, vec3(0.3, 0.55, 0.15));
-  vec3 c = alb * vLit * (1.0 + (d - 0.5) * mix(0.4, 0.14, smoothstep(0.45, 0.8, lum)) * grain);
-  c *= 1.0 - smoothstep(0.42, 0.6, cl) * uCloud.w;
-  c *= dap;
+  vec3 n = normalize(vNr);
+  float steepK = smoothstep(0.86, 0.62, n.y);
+  #ifndef AW_FAR
+    // 崖の岩肌：縦のひび割れと横の段を、明るさと面の向きの両方に出す（のっぺりした斜面にしない）
+    if (steepK > 0.01) {
+      vec2 fc = abs(n.x) > abs(n.z) ? vWp.zy : vWp.xy;
+      vec4 r1 = texture2D(uNoiseTex, fc * vec2(0.055, 0.021)), r2 = texture2D(uNoiseTex, fc * vec2(0.19, 0.083) + 0.37);
+      float crack = smoothstep(0.1, 0.0, abs(r1.b - 0.5)) * 0.5 + smoothstep(0.12, 0.0, abs(r2.a - 0.48)) * 0.35;
+      float ledge = r1.r * 0.6 + r2.g * 0.4;
+      alb *= mix(1.0, (0.72 + 0.56 * ledge) * (1.0 - crack * 0.55), steepK);
+      n = normalize(n + vec3((r1.a - 0.5) * 0.9, (r2.b - 0.5) * 0.7, (r1.g - 0.5) * 0.9) * steepK);
+    }
+  #endif
+  // 太陽の光：地形の影 × 雲の影 × 木の茂りの影 × 近くの物の影
+  vec2 occ = awGroundOcc(vWp);
+  float sunK = awHill(vWp) * (1.0 - smoothstep(0.42, 0.6, cl) * uCloud.w * 1.5);
+  #ifndef AW_FAR
+    occ.x = mix(occ.x, 1.0, awNearK(vWp) * 0.8);
+    sunK *= awNearSun(vWp, normalize(vNr));
+  #endif
+  sunK *= occ.x * dap;
+  float relit = mix(1.0, clamp(0.5 + 0.9 * dot(n, uSunDir), 0.25, 1.5) / max(clamp(0.5 + 0.9 * dot(normalize(vNr), uSunDir), 0.25, 1.5), 0.2), steepK);
+  vec3 c = alb * (vAmb * occ.y + vSun * sunK * relit) * (1.0 + (d - 0.5) * mix(0.4, 0.14, smoothstep(0.45, 0.8, lum)) * grain);
+  #ifndef AW_FAR
+    // 草を刈ったあと：短い刈り株の明るい色
+    if (uTrailP.w > 0.5) {
+      vec2 tu = (vWp.xz - uTrailP.xy) * uTrailP.z;
+      if (max(abs(tu.x), abs(tu.y)) < 0.49) { float cut = texture2D(uTrailTex, fract(vWp.xz * uTrailP.z)).r; c = mix(c, c * vec3(1.18, 1.12, 0.8), cut * 0.6 * vDet.x); }
+    }
+  #endif
   c = mix(c, vFog.rgb, vFog.a);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>

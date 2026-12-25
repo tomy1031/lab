@@ -50,7 +50,7 @@ export function createSafeZones(ctx, G) {
     /** the zone the player stands in (with hysteresis), or null */
     get playerZone() { return inside; },
     /** armed: a melee weapon is owned (the zone cue and its first-time hint only matter from then on) */
-    armed() { const inv = G.inventory; return !!(inv && (inv.has('sword') || inv.has('spear'))); },
+    armed() { const inv = G.inventory; return !!(inv && ['sword', 'spear', 'greatsword', 'twinblade'].some((id) => inv.has(id))); },
     rebuild,
     update(dt) {
       rebuildT -= dt;

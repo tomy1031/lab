@@ -2,17 +2,19 @@
 // 時間帯の色（§7.2 のキーフレーム）と地域の空気（§7.3）。値はすべてリニア色空間で補間する。
 import * as THREE from 'three';
 import { U } from './art.js';
+import { GFX } from '../core/gfx.js';
 
 const C = (hex) => new THREE.Color(hex);
 // t(時), 天頂, 地平, 光, 霧, 半球(空), 半球(地), 強さ, 帯の量, 霧の見通し D(m), 雲の明部, 雲の陰
 const K = [
-  [4.4, 0x070b24, 0x1b2a55, 0xa9c4ff, 0x16234a, 0x3a4c8f, 0x141a33, 0.35, 0.0, 520, 0x3a4a7a, 0x10162e],
-  [5.5, 0x3b4a8c, 0xffb38a, 0xffc9a0, 0xe8b7a8, 0x9aa6d8, 0x6b5a66, 0.9, 0.55, 440, 0xffc4b0, 0x6f6a9a],
-  [8.0, 0x3f8fe0, 0xcfeaf5, 0xfff1d6, 0xcfe6ee, 0xbfe0ff, 0x7d8a5c, 1.1, 0.0, 520, 0xffffff, 0xa9c0dc],
-  [12.0, 0x2f7fe6, 0xbfe3f7, 0xfffaf0, 0xc5e2f2, 0xcfe8ff, 0x8a9466, 1.2, 0.0, 580, 0xffffff, 0xa6c2e2],
-  [17.0, 0x4a79c9, 0xffd9a0, 0xffc56e, 0xf3cfa0, 0xc9c4e6, 0x8f7a55, 1.1, 0.15, 500, 0xffe9c0, 0x9d93b8],
-  [18.75, 0x2b2f73, 0xff8e6b, 0xff7648, 0xb9788f, 0x7f78c2, 0x4a3b5c, 0.8, 1.0, 450, 0xff9a78, 0x4d3f78],
-  [20.2, 0x070b24, 0x1b2a55, 0xa9c4ff, 0x16234a, 0x3a4c8f, 0x141a33, 0.35, 0.0, 520, 0x3a4a7a, 0x10162e],
+  [4.4, 0x0a1030, 0x22335f, 0xa9c4ff, 0x1a284e, 0x3f5394, 0x182040, 0.36, 0.0, 520, 0x46588c, 0x18204a],
+  [5.5, 0x4a5c9c, 0xffc09a, 0xffc49a, 0xe9bfae, 0x9fabdb, 0x6f5f68, 0.92, 0.5, 420, 0xffc8ac, 0x8078ac],
+  [8.0, 0x4a92da, 0xd6ecf0, 0xffefd0, 0xcde4e6, 0xb9d6f2, 0x7f8c60, 1.1, 0.0, 470, 0xfffaf0, 0x9fb6d4],
+  [12.0, 0x3f86d8, 0xcbe6f0, 0xfff7e6, 0xc6e0e8, 0xc3dcf6, 0x8a9468, 1.2, 0.0, 540, 0xffffff, 0x9db8da],
+  [16.0, 0x4c8bd2, 0xe6e6d6, 0xffe7bc, 0xd8dfd2, 0xc4d2ec, 0x8e8a60, 1.15, 0.04, 500, 0xfff3da, 0xa2b0cc],
+  [17.4, 0x567fc2, 0xffdc9e, 0xffbe68, 0xf2d2a0, 0xc8c4e0, 0x8f7b58, 1.1, 0.2, 440, 0xffdfa8, 0x9a94bc],
+  [18.75, 0x343d86, 0xff9a6c, 0xff7d4c, 0xc5868c, 0x8a84c8, 0x554468, 0.86, 0.9, 420, 0xffa07c, 0x5a4c88],
+  [20.2, 0x0a1030, 0x22335f, 0xa9c4ff, 0x1a284e, 0x3f5394, 0x182040, 0.36, 0.0, 520, 0x46588c, 0x18204a],
 ].map((k) => ({
   t: k[0], zenith: C(k[1]), horizon: C(k[2]), sun: C(k[3]), fog: C(k[4]), sky: C(k[5]), gnd: C(k[6]),
   power: k[7], band: k[8], fogD: k[9], cloudLit: C(k[10]), cloudShade: C(k[11]),
@@ -84,8 +86,10 @@ export function createPalette() {
     U.uGlowDir.value.copy(st.glowDir);
     const p = st.power;
     const nightLift = 1 + st.night * 1.6;                    // 夜でも地面が読めるように持ち上げる
-    U.uSunCol.value.copy(st.sun).multiplyScalar(p * 0.66 * (0.12 + 0.88 * vis) * (1 + st.night * 0.9));
-    U.uSkyCol.value.copy(st.sky).multiplyScalar(p * 0.5 * nightLift);
+    // 影のある段では、太陽を強く・環境光を弱くして、日なたと日かげの差をはっきり出す
+    const kSun = GFX.shadow > 0 ? (GFX.post ? 1.72 : 1.3) : 1.12, kSky = GFX.shadow > 0 ? (GFX.post ? 0.86 : 0.92) : 0.96;
+    U.uSunCol.value.copy(st.sun).multiplyScalar(p * 0.66 * kSun * (0.12 + 0.88 * vis) * (1 + st.night * 0.9));
+    U.uSkyCol.value.copy(st.sky).multiplyScalar(p * 0.5 * kSky * nightLift);
     U.uGndCol.value.copy(st.gnd).multiplyScalar(p * 0.8 * nightLift); tmp.copy(st.sun).multiplyScalar(0.1 * p * vis); U.uGndCol.value.add(tmp);
     U.uFogCol.value.copy(st.fog).multiply(st.airTint);
     tmp.copy(st.sun).lerp(st.horizon, 0.35);

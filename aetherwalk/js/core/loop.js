@@ -67,11 +67,12 @@ export function createLoop(ctx, report) {
     clock.dt = dt;
     clock.rawDt = Math.min(raw, 0.25);
     clock.frame++;
-    const sim = ctx.paused ? 0 : dt;
+    const cine = !!ctx.game?.cine?.active;      // 物語の場面のあいだは、止まっていても景色が動く
+    const sim = ctx.paused && !cine ? 0 : dt;
     clock.sim = sim;
     // DESIGN_V2 §5.3 slow motion: game, world (particles) and the items' projectiles run at clock.slow;
     // the player, input, ui and audio stay in real time (your own hands move at full speed)
-    const slowK = !ctx.paused && now < slow.until ? slow.scale : 1;
+    const slowK = ctx.paused || cine ? 1 : slowAt(now);
     clock.slow = slowK;
     // real elapsed time for systems tied to the body (stepping speed must follow real cadence even when the
     // frame rate collapses): 0 when paused, at most 0.5 s, callers sub-step it at ≤ 0.05 s
@@ -82,12 +83,13 @@ export function createLoop(ctx, report) {
     guard('player', () => ctx.player?.update(sim));
     guard('items', () => ctx.items?.update(sim));
     guard('game', () => ctx.game?.update(sim * slowK));
+    for (let i = 0; i < mid.length; i++) { const x = mid[i]; guard(x.name, () => x.fn(dt, sim)); }
     guard('world', () => ctx.world?.update(sim * slowK, ctx));
     guard('ui', () => ctx.ui?.update(dt));
     guard('audio', () => ctx.audio?.update(dt));
     for (let i = 0; i < extra.length; i++) { const x = extra[i]; guard(x.name, () => x.fn(dt, sim)); }
 
-    guard('render', () => renderer.render(scene, camera));
+    guard('render', () => { if (ctx.post && ctx.post.active) ctx.post.render(scene, camera, dt); else renderer.render(scene, camera); });
 
     const info = renderer.info.render;
     stats.drawCalls = info.calls;
@@ -103,17 +105,22 @@ export function createLoop(ctx, report) {
     if (firstFrameResolve) { const r = firstFrameResolve; firstFrameResolve = null; r(); }
   }
 
-  const extra = [], pre = [];
+  const extra = [], pre = [], mid = [];      // mid：景色を描く直前（カメラを動かすところ）
   /** ctx.slowmo(scale, seconds): everything but the player runs at `scale` for `seconds` of real time. Calls that
-   *  overlap keep the smaller scale and the later end; ignored while paused. → true if it took effect */
-  const slow = { scale: 1, until: 0 };
+   *  overlap are kept apart: at every moment the smallest one still running counts (a short hit-stop inside a long
+   *  slow moment ends on its own). Ignored while paused. → true if it took effect */
+  const slows = [];
+  for (let i = 0; i < 6; i++) slows.push({ scale: 1, until: 0 });
+  function slowAt(now) { let k = 1; for (const s of slows) if (now < s.until && s.scale < k) k = s.scale; return k; }
   ctx.slowmo = (scale = 0.3, seconds = 0.3) => {
     if (ctx.paused || !(seconds > 0)) return false;
     scale = Math.min(1, Math.max(0.05, Number(scale) || 1));
     const nowS = performance.now() / 1000;
-    if (slow.until > nowS) { slow.scale = Math.min(slow.scale, scale); slow.until = Math.max(slow.until, nowS + seconds); }
-    else { slow.scale = scale; slow.until = nowS + seconds; }
-    ctx.events.emit('slowmo', { scale: slow.scale, seconds });
+    let at = slows[0];
+    for (const s of slows) { if (s.until > nowS && Math.abs(s.scale - scale) < 0.005) { at = s; break; } if (s.until < at.until) at = s; }
+    at.until = at.until > nowS && Math.abs(at.scale - scale) < 0.005 ? Math.max(at.until, nowS + seconds) : nowS + seconds;
+    at.scale = scale;
+    if (seconds >= 0.15) ctx.events.emit('slowmo', { scale, seconds });
     return true;
   };
   ctx.clock.slow = 1;
@@ -126,6 +133,6 @@ export function createLoop(ctx, report) {
     setAutoPerf(b) { perf.auto = !!b; },
     get perfLevel() { return perf.level; },
     /** extra per-frame hooks (name, fn(dt, sim)), e.g. desktop controls */
-    addHook(name, fn, phase = 'post') { (phase === 'pre' ? pre : extra).push({ name, fn }); },
+    addHook(name, fn, phase = 'post') { (phase === 'pre' ? pre : phase === 'mid' ? mid : extra).push({ name, fn }); },
   };
 }

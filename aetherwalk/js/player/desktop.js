@@ -14,8 +14,6 @@ export function createDesktop(ctx, P, holsters) {
   const canvas = ctx.renderer.domElement;
   let enabled = false;
   const keys = new Set();
-  let swingIdx = 0;
-  const SW = ['slashH', 'slashV', 'thrust'];
   const mouse = { left: false, right: false, moved: 0, ox: 0, oy: 0 };
   const targetFn = { left: null, right: null };
   const waits = [];
@@ -220,7 +218,14 @@ export function createDesktop(ctx, P, holsters) {
     V.setStick('left', 0, keys.has('KeyS') && !keys.has('KeyW') ? -1 : 0);
   }
   const slotKeys = { Digit5: 'backR', Digit6: 'backL', Digit7: 'hipR', Digit8: 'hipL', Digit9: 'chest', Digit0: 'belt' };
-  let leanTimer = 0;
+  const arts = () => ctx.items?.arts;
+  const strafe = () => { P.pcStrafe = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0); };
+  function dodge() {
+    const x = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), f = keys.has('KeyW') ? -1 : keys.has('KeyS') ? 1 : 0;
+    return !!arts()?.dodge(x, x || f ? f : 1);
+  }
+  /** 戦いの最中（敵に気づかれている・注目している）か */
+  const fighting = () => !!(arts()?.lock || ctx.game?.enemies?.inCombat?.());
   function onKeyDown(e) {
     if (!enabled || e.repeat && !/^Key[WSAD]$|Shift|Control/.test(e.code)) return;
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
@@ -236,23 +241,17 @@ export function createDesktop(ctx, P, holsters) {
     }
     switch (e.code) {
       case 'KeyW': case 'KeyS': case 'ShiftLeft': case 'ShiftRight': case 'ControlLeft': case 'ControlRight': cadence(); break;
-      case 'KeyA':
+      case 'KeyA': case 'KeyD':
         if (P.riding) syncHorseKeys();
-        else if (P.climbing) P.climbing_?.setPcStrafe?.(-1);
-        else P.turn(-ctx.settings.get('snapAngle'));
-        break;
-      case 'KeyD':
-        if (P.riding) syncHorseKeys();
-        else if (P.climbing) P.climbing_?.setPcStrafe?.(1);
-        else P.turn(ctx.settings.get('snapAngle'));
+        else if (P.climbing) P.climbing_?.setPcStrafe?.(e.code === 'KeyA' ? -1 : 1);
+        strafe();
         break;
       case 'KeyC':
         if (P.climbing) P.climbing_?.pcGrab();
         else if (!P.riding) V.setDuck(true);
         break;
-      case 'KeyZ': case 'KeyX':
-        V.setLean(e.code === 'KeyZ' ? -1 : 1);
-        clearTimeout(leanTimer); leanTimer = setTimeout(() => V.setLean(0), 600); break;
+      case 'KeyZ': arts()?.toggleLock(); break;          // 注目（いちばん近い敵を見続ける）
+      case 'KeyX': dodge(); break;                         // よける（押している向き。なければ後ろ）
       case 'KeyG':
         if (!P.grounded && !P.climbing) P.glide_?.toggleMidair?.();
         else V.spreadArms(!V.state.spread);
@@ -260,6 +259,7 @@ export function createDesktop(ctx, P, holsters) {
       case 'Space':
         if (P.hookshotting) ctx.items?.hookshot?.cancel?.(true);
         else if (!P.climbing && !P.riding && P.bodySim?.B?.blocked === 'steep') P.climbing_?.pcGrab();
+        else if (P.grounded && !P.riding && !P.climbing && fighting() && (keys.has('KeyA') || keys.has('KeyD') || keys.has('KeyS')) && dodge()) break;
         else V.press('a', 120);
         break;
       case 'KeyE':
@@ -276,11 +276,11 @@ export function createDesktop(ctx, P, holsters) {
       case 'KeyF': useHeld(); break;
       case 'KeyH': { const on = !document.body.classList.contains('aw-nohud'); window.AW?.debug?.hud?.(!on); break; }
       case 'KeyP': ctx.setPaused(!ctx.paused, 'user'); break;
-      case 'KeyR': P.recenter(); break;
+      case 'KeyR': if (!arts()?.tryStorm()) P.recenter(); break;       // 風の舞が満ちたら「蒼嵐の舞」
       case 'BracketLeft': ctx.world?.setTimeOfDay?.((ctx.world.time + 23) % 24); break;
       case 'BracketRight': ctx.world?.setTimeOfDay?.((ctx.world.time + 1) % 24); break;
       case 'Escape':
-        if (ctx.game?.memories?.active) { ctx.game.memories.stop?.(); break; }
+        
         break;
       case 'Tab': case 'KeyI': case 'KeyB': case 'KeyM': case 'KeyJ': {
         e.preventDefault();
@@ -289,6 +289,7 @@ export function createDesktop(ctx, P, holsters) {
         if (ui?.menuOpen) ui.closeMenu?.(); else ui?.openMenu?.(page);
         break;
       }
+      case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': break;
       default:
         if (slotKeys[e.code]) drawSlot(slotKeys[e.code], 'right');
     }
@@ -299,7 +300,7 @@ export function createDesktop(ctx, P, holsters) {
     if (!enabled) return;
     if (/^(KeyW|KeyS|Shift|Control)/.test(e.code)) cadence();
     if (e.code === 'KeyA' || e.code === 'KeyD') {
-      syncHorseKeys();
+      syncHorseKeys(); strafe();
       const s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
       P.climbing_?.setPcStrafe?.(s);
     }
@@ -309,7 +310,7 @@ export function createDesktop(ctx, P, holsters) {
   function onMouseMove(e) {
     if (!enabled) return;
     const locked = document.pointerLockElement === canvas;
-    if (mouse.left && locked) {
+    if (mouse.left && locked && !mouse.arts) {
       // drag: the right hand follows the mouse in front of you
       mouse.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
       mouse.ox = Math.max(-0.5, Math.min(0.5, mouse.ox + e.movementX * 0.0022));
@@ -317,7 +318,7 @@ export function createDesktop(ctx, P, holsters) {
       if (mouse.moved > 6) V.setHandOffset('right', mouse.ox, mouse.oy);
       return;
     }
-    if (locked) V.addLook(e.movementX * 0.12, -e.movementY * 0.12);
+    if (locked && !ctx.talking) V.addLook(e.movementX * 0.12, -e.movementY * 0.12);
   }
   function onMouseDown(e) {
     if (!enabled) return;
@@ -327,11 +328,16 @@ export function createDesktop(ctx, P, holsters) {
       try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed here */ }
       return;
     }
+    if (ctx.talking) { if (e.button === 0) ctx.ui?.talk?.advance?.(); return; }   // 会話中のクリックは「つぎへ」
     if (e.button === 0) {
       mouse.left = true; mouse.moved = 0; mouse.ox = 0; mouse.oy = 0;
-      const rightId = ctx.items?.held?.right?.id;
-      if (rightId === 'sword' || rightId === 'spear') V.hold('triggerR', true);
+      const it = ctx.items?.held, A = arts();
+      const blade = A && (A.isWeapon(it?.right?.id) || (!it?.right && A.isWeapon(it?.left?.id)));
+      mouse.arts = !!blade && !P.riding;
+      if (mouse.arts) A.press();                               // 押した瞬間に斬る。押し続けると溜まる
+      else if (P.riding && blade) V.hold('triggerR', true);    // 馬の上：ランスの溜め
     }
+    if (e.button === 1) { e.preventDefault(); arts()?.toggleLock(); return; }
     if (e.button === 2) {
       mouse.right = true;
       const leftId = ctx.items?.held?.left?.id;
@@ -340,8 +346,7 @@ export function createDesktop(ctx, P, holsters) {
       if (!startBowIfAny()) {
         V.setGuard('left', true);
         // a short push forward = parry window
-        V.setHandOffset('left', 0, 0.05);
-        setTimeout(() => V.setHandOffset('left', 0, 0), 120);
+        if (ctx.items?.held?.left?.def?.block) { V.setHandOffset('left', 0, 0.05); setTimeout(() => V.setHandOffset('left', 0, 0), 120); }
       }
     }
   }
@@ -355,11 +360,12 @@ export function createDesktop(ctx, P, holsters) {
     if (e.button === 0 && mouse.left) {
       mouse.left = false;
       V.hold('triggerR', false);
+      if (mouse.arts) { mouse.arts = false; arts()?.release(); V.setHandOffset('right', 0, 0); return; }
       if (mouse.moved <= 6) {
         const rightId = ctx.items?.held?.right?.id;
         if (rightId === 'hookshot') ctx.items.hookshot?.fire?.('right');
         else if (rightId === 'boomerang') ctx.items.boomerang?.throwBoomerang?.('right');
-        else { V.swing('right', SW[swingIdx]); swingIdx = (swingIdx + 1) % SW.length; }
+        else V.swing('right', P.riding ? 'cutR' : 'slashH');
       }
       V.setHandOffset('right', 0, 0);
     }
@@ -375,7 +381,14 @@ export function createDesktop(ctx, P, holsters) {
     cl.toggle('relock', enabled && !locked && clickedOnce);
   }
   const onCtx = (e) => { if (enabled) e.preventDefault(); };
-  const onBlur = () => { keys.clear(); if (enabled) cadence(); V.setDuck(false); };
+  const onWheel = (e) => {
+    if (!enabled || document.pointerLockElement !== canvas || ctx.ui?.menuOpen || Math.abs(e.deltaY) < 4) return;
+    const t = performance.now(); if (t - wheelT < 220) return; wheelT = t;
+    const A = arts(); if (!A || P.riding || P.climbing) return;
+    if (A.lock && e.shiftKey) A.nextLock(Math.sign(e.deltaY)); else A.cycle(Math.sign(e.deltaY));
+  };
+  let wheelT = 0;
+  const onBlur = () => { keys.clear(); P.pcStrafe = 0; if (enabled) cadence(); V.setDuck(false); };
 
   function enable(b) {
     if (b === enabled) return;
@@ -389,6 +402,7 @@ export function createDesktop(ctx, P, holsters) {
     document[add]('mouseup', onMouseUp);
     document[add]('pointerlockchange', onLock);
     canvas[add]('contextmenu', onCtx);
+    canvas[add]('wheel', onWheel, { passive: true });
     if (!b) { keys.clear(); V.setCadence(0); V.setStick('left', 0, 0); }
     onLock();
   }

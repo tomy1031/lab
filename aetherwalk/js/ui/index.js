@@ -1,11 +1,13 @@
 // js/ui/index.js — createUI(ctx) (§10.11, OPUS-B): VR HUD (wrist band + lazy float panel), toasts and
 // titles 2 m ahead, the left-wrist menu, and the PC overlay. Listens to events; others call toast/title only.
 import * as THREE from 'three';
+import { t } from '../core/i18n.js';
 import { createHud, createToasts } from './hud.js';
 import { createTutorial } from './tutorial.js';
 import { createLabels } from './labels.js';
 import { createCombatCues } from './combat.js';
 import { createTalk } from './talk.js';
+import { createCineUi } from './cineui.js';
 import { createWrist } from './wrist.js';
 import { createOverlay } from './overlay.js';
 
@@ -20,7 +22,7 @@ export async function createUI(ctx) {
     cadence: 0, gait: 'idle', stepsToday: 0, kcalToday: 0, kmToday: 0, activeToday: 0,
     objective: null, objDist: null, objBearing: 0,
     trial: null, trialT: 0, boss: null, cooldown: null,
-    nearMemory: null, memoryBeat: null,
+    nearMemory: null, king: null,
     toastQueue: [], titleQueue: [], currentToast: null, currentTitle: null, combo: 0, comboT: 0, counterT: 0,
     hudVisible: true, domMenu: null,
   };
@@ -91,6 +93,7 @@ export async function createUI(ctx) {
   ui.labels = createLabels(ctx, S, ui);
   ui.combat = createCombatCues(ctx, S, ui);
   ui.talk = createTalk(ctx, S, ui);
+  ui.cine = createCineUi(ctx, S, ui);
   ui.hud = hud;
 
   function isVR() { return !!(ctx.renderer && ctx.renderer.xr && ctx.renderer.xr.isPresenting) || !!(ctx.flags && ctx.flags.xr); }
@@ -102,8 +105,6 @@ export async function createUI(ctx) {
   on('vitals', (p) => { Object.assign(S.vitals, p); });
   on('quest:objective', (p) => { S.objective = p && p.text ? p : null; });
   on('memory:near', (p) => { S.nearMemory = p && p.id ? p : null; });
-  on('memory:beat', (p) => { S.memoryBeat = p && p.line ? p : null; });
-  on('memory:end', () => { S.memoryBeat = null; });
   on('quest:stage', (p) => {
     if (p && p.stage === 0 && p.text) { toast('その場で足踏みして歩こう', { sub: 'STEP IN PLACE TO WALK', kind: 'quest', ms: 5000, tag: 'tut' }); return; }
     for (let i = S.toastQueue.length - 1; i >= 0; i--) if (S.toastQueue[i].tag === 'tut') S.toastQueue.splice(i, 1);
@@ -269,6 +270,8 @@ export async function createUI(ctx) {
     if (S.trial && dt > 0) { S.trialT -= dt; if (S.trialT <= 0 && !(game && game.shrines && game.shrines.active) && !(game && game.seeds && game.seeds.race)) S.trial = null; }
     const B = game && game.boss;
     S.boss = B && B.active ? (S.boss && S.boss.phase === B.phase ? Object.assign(S.boss, { k: B.gauge / B.goal }) : { phase: B.phase, k: B.gauge / B.goal }) : null;
+    const Kg = game && game.king && game.king.active ? game.king.e : null;
+    S.king = Kg ? { name: t(ctx, '影の王', 'The Shadow King'), sub: t(ctx, '最初の風渡りの騎士', 'The First Windwalker'), k: Kg.downed ? 0 : Kg.hp / Kg.maxHp, dark: true } : B && B.active ? { name: t(ctx, '凪の心臓', 'Heart of Stillness'), sub: B.phase === 1 ? t(ctx, `守りの石　のこり ${B.stones.filter((s) => s.alive).length}`, `Guard stones left: ${B.stones.filter((s) => s.alive).length}`) : B.phase === 3 ? t(ctx, '芯が出ている', 'Core exposed') : t(ctx, '凪の領域', 'The still field'), k: B.hp / B.maxHp } : null;
     // cool-down walk
     if (S.cooldown && dt > 0 && !ctx.paused) {
       S.cooldown.left -= dt;
@@ -290,7 +293,10 @@ export async function createUI(ctx) {
     ui.labels.update(dt, vr);
     ui.combat.update(dt, vr);
     ui.talk.update(dt, vr);
+    if (vr && S.cine) { hud.hideAll(); toasts.hideAll(); ui.tutorial.hideAll(); ui.labels.hideAll(); ui.combat.hideAll(); }      // 場面のあいだは、字幕の板だけ
+    ui.cine.update(dt, vr);
     ui.wrist.update(dt, vr);
+    if (vr && ui.cine.panel.mesh.visible) hud.hideFloat();      // ひとことの板と重ねない
     ui.overlay.update(dt, isVR() || forceVR);   // ?vrhud shows what the headset shows (no PC overlay)
     // fade
     fade += (fadeTarget - fade) * Math.min(1, dt * (fadeTarget > fade ? 2.5 : 1.5));

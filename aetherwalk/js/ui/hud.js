@@ -42,19 +42,15 @@ export function createHud(ctx, S) {
     text(g, `${S.stepsToday.toLocaleString()} 歩`, W - 22, y + 42, { size: 18, color: C.ink, align: 'right' });
     y += 66;
     // objective / trial / boss / memory
-    if (S.memoryBeat) {
-      const m = S.memoryBeat;
-      text(g, `記憶 ${m.num} · ${m.speaker}`, 22, y + 20, { size: 18, color: C.cyan });
-      const ls = wrap(g, `「${m.line}」`, W - 44, 18, 700).slice(0, 2);
-      ls.forEach((L, i) => text(g, L, 22, y + 48 + i * 24, { size: 18, color: C.white, serif: true }));
+    if (S.king) {
+      text(g, S.king.name, 22, y + 22, { size: 19, weight: 800, color: '#ffb3bf', serif: true });
+      text(g, S.boss && S.boss.phase === 2 ? 'その場で駆け足 — 殻をはがせ' : S.king.sub, W - 24, y + 22, { size: 14, color: C.white, align: 'right' });
+      gauge(g, 22, y + 34, W - 44, 10, S.boss && S.boss.phase === 2 ? S.boss.k : S.king.k, S.boss && S.boss.phase === 2 ? C.cyan : '#ff6f7f');
     } else if (S.trial) {
       const t = S.trial;
       text(g, t.name, 22, y + 22, { size: 19, color: C.goldBright, maxW: 300 });
       text(g, t.label, W - 24, y + 22, { size: 19, color: C.white, align: 'right' });
       gauge(g, 22, y + 34, W - 44, 10, t.k, C.goldBright);
-    } else if (S.boss && S.boss.phase === 2) {
-      text(g, '殻をはがせ — その場で駆け足 140+', 22, y + 22, { size: 18, color: C.goldBright, maxW: W - 44 });
-      gauge(g, 22, y + 34, W - 44, 10, S.boss.k, C.cyan);
     } else if (S.objective && S.objective.text) {
       text(g, S.objective.text, 22, y + 24, { size: 18, color: C.ink, maxW: W - 130 });
       if (S.objDist != null) text(g, S.objDist >= 1000 ? `${(S.objDist / 1000).toFixed(1)} km` : `${Math.round(S.objDist)} m`, W - 62, y + 24, { size: 17, color: C.goldBright, align: 'right' });
@@ -103,7 +99,7 @@ export function createHud(ctx, S) {
         const v = S.vitals;
         const sb = `${v.hp}|${v.maxHp}|${Math.round(v.stamina)}|${v.tier}|${S.cadence}`;
         if (showBand && sb !== sigB) { sigB = sb; drawBand(); }
-        const sf = `${sb}|${S.gait}|${S.stepsToday}|${S.objective ? S.objective.text : ''}|${Math.round((S.objDist || 0) / 5)}|${Math.round((S.objBearing || 0) * 8)}|${S.trial ? S.trial.label + S.trial.k.toFixed(2) : ''}|${S.boss ? S.boss.k.toFixed(2) + S.boss.phase : ''}|${S.combo >= 2 ? S.combo : 0}|${S.counterT > 0 ? 1 : 0}|${S.memoryBeat ? S.memoryBeat.id + S.memoryBeat.i : ''}`;
+        const sf = `${S.king ? Math.round(S.king.k * 100) + S.king.sub + Math.round((S.boss?.k || 0) * 20) : ''}|${sb}|${S.gait}|${S.stepsToday}|${S.objective ? S.objective.text : ''}|${Math.round((S.objDist || 0) / 5)}|${Math.round((S.objBearing || 0) * 8)}|${S.trial ? S.trial.label + S.trial.k.toFixed(2) : ''}|${S.boss ? S.boss.k.toFixed(2) + S.boss.phase : ''}|${S.combo >= 2 ? S.combo : 0}|${S.counterT > 0 ? 1 : 0}|${S.memoryBeat ? S.memoryBeat.id + S.memoryBeat.i : ''}`;
         if (showFloat && sf !== sigF) { sigF = sf; drawFloat(); }
       }
       if (showFloat) {
@@ -120,6 +116,7 @@ export function createHud(ctx, S) {
     },
     forceDraw() { sigF = sigB = ''; drawT = 0; },
     hideAll() { float.mesh.visible = false; band.mesh.visible = false; },
+    hideFloat() { float.mesh.visible = false; },
   };
 }
 

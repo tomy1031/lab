@@ -84,7 +84,7 @@ export function createNpcs(ctx, G) {
     try { y = ctx.world.groundAt ? ctx.world.groundAt(npc.x, npc.z, heightAt(ctx, npc.x, npc.z) + 0.6) : heightAt(ctx, npc.x, npc.z); } catch (e) { y = heightAt(ctx, npc.x, npc.z); }
     f.pos.set(npc.x, (Number.isFinite(y) ? y : f.pos.y) + (npc.lift || 0), npc.z);
     f.yaw = npc.yaw;
-    f.visible = npc.visible;
+    f.visible = npc.visible && !npc.cineHide;
   }
   const looking = (npc, dist) => dist < NOTICE && npc.visible && !npc.lift;
   function behave(npc, dt, s, dist) {
@@ -158,11 +158,12 @@ export function createNpcs(ctx, G) {
     const enMode = isEn(ctx);
     const dispName = enMode ? (T.npc.def.en.split('·')[0].trim()) : T.npc.def.name;
     if (T.i < T.lines.length) {
-      const line = T.lines[T.i];
+      const line = T.lines[T.i], S = T.entry.say?.[T.i] || [], byMina = S[4] === 'mina';
+      if (!byMina) { T.npc.folk.setPose(S[3] || 'talk', 0.35); T.npc.folk.setFace?.(S[2] || 'neutral'); } else T.npc.folk.setPose('idle', 0.4);
       const voiceId = T.entry.voicePrefix ? `${T.entry.voicePrefix}_${T.i}` : null;
       emit(ctx, 'npc:talk', {
-        id: T.npc.id, name: dispName, en: T.npc.def.en, line, voiceId,
-        i: T.i, of: T.lines.length, pitch: T.npc.def.pitch, pos: T.npc.folk.headPos.clone(),
+        id: T.npc.id, name: byMina ? t(ctx, 'ミナ', 'Mina') : dispName, en: byMina ? 'MINA' : T.npc.def.en, line, voiceId, mina: byMina,
+        i: T.i, of: T.lines.length, pitch: byMina ? 1.24 : T.npc.def.pitch, pos: T.npc.folk.headPos.clone(),
       });
       return;
     }
@@ -188,7 +189,7 @@ export function createNpcs(ctx, G) {
       (f.said || (f.said = {}))[T.entry.id] = 1;
       G.requestSave && G.requestSave(true);
     }
-    npc.folk.setPose(finished ? 'nod' : 'idle', 0.25);
+    npc.folk.setPose(finished ? 'nod' : 'idle', 0.25); npc.folk.setFace?.('neutral');
     npc.nodT = finished ? 0.9 : 0;
     emit(ctx, 'npc:end', { id: npc.id, finished, answer });
     if (!finished) return;
@@ -207,8 +208,8 @@ export function createNpcs(ctx, G) {
     } else if (action === 'heal') {
       if (G.vitals) { G.vitals.heal('full'); G.vitals.addMp('full'); G.vitals.addStamina(50); }
       emit(ctx, 'ui:toast', {
-        text: t(ctx, '宿屋の温かい食事で HP・MP が全回復した！', 'Rested at the Inn — HP & MP Fully Restored!'),
-        sub: 'RESTORED AT TOWN INN', kind: 'item', ms: 3200,
+        text: t(ctx, 'おなかの底から、あたたまった', 'Warmed to the core'),
+        sub: t(ctx, '体力と魔力が、すべてもどった', 'Health and magic fully restored'), kind: 'item', ms: 3200,
       });
     } else if (action === 'gift_apple') {
       G.inventory && G.inventory.add('apple', 2);
@@ -337,7 +338,7 @@ export function createNpcs(ctx, G) {
           // the head bobs while a line is being said
           npc.folk.setTalk(!T.asking && T.t < 1.2 ? 0.5 + 0.5 * Math.abs(Math.sin(T.t * 12)) : 0);
           if (T.asking) { T.askT += dt; if (T.askT > ASK_T) end(true, false); }
-          else if (T.t >= LINE_T) next();
+          else if (T.t >= Math.max(LINE_T, 2 + (T.lines[T.i] || '').length * (isEn(ctx) ? 0.07 : 0.13)) * (ctx.flags.xr ? 1 : 1.5)) next();   // 長い文ほど長く待つ
         }
       }
       inputTick(dt);

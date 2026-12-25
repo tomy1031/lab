@@ -18,6 +18,8 @@ function circ(g, x, y, r, fill, stroke = 'rgba(14,20,48,0.8)', lw = 3) {
 const DRAW = {
   sword(g) { poly(g, [-6, 34, 6, 34, 4, -40, 0, -50, -4, -40], '#e8eef5'); poly(g, [-20, 30, 20, 30, 20, 36, -20, 36], C.gold); poly(g, [-4, 36, 4, 36, 4, 50, -4, 50], '#8a5a3a'); },
   spear(g) { g.save(); g.rotate(0.6); poly(g, [-3, 50, 3, 50, 3, -30, -3, -30], '#a77b4f'); poly(g, [-9, -28, 9, -28, 0, -54], '#e8eef5'); g.restore(); },
+  greatsword(g) { g.save(); g.rotate(0.35); poly(g, [-13, 22, 13, 22, 12, -40, 0, -56, -12, -40], '#dfe7ef'); poly(g, [-2.5, 18, 2.5, 18, 2, -34, -2, -34], C.gold, null); poly(g, [-30, 30, -24, 18, 24, 18, 30, 30, 10, 26, -10, 26], C.gold); poly(g, [-4, 26, 4, 26, 4, 50, -4, 50], '#8a5a3a'); g.restore(); },
+  twinblade(g) { for (const s of [-1, 1]) { g.save(); g.scale(s, 1); g.rotate(0.62); poly(g, [-5, 18, 5, 18, 7, -26, -1, -48, -5, -24], '#eef3f8'); poly(g, [-16, 26, -8, 16, 8, 16, 16, 26, 0, 22], '#ffc4dc'); poly(g, [-3.5, 22, 3.5, 22, 3.5, 42, -3.5, 42], '#7d4a5a'); g.restore(); } },
   torch(g) { g.save(); g.rotate(0.35); poly(g, [-5, 48, 5, 48, 7, -12, -7, -12], '#8a5a3a'); circ(g, 0, -24, 14, C.fireA, null); circ(g, 0, -28, 8, '#fff2b0', null); g.restore(); },
   shield(g) { poly(g, [-34, -36, 34, -36, 30, 10, 0, 44, -30, 10], '#6f8f5a'); poly(g, [-20, -24, 20, -24, 18, 6, 0, 28, -18, 6], '#9fc07f', null); circ(g, 0, -4, 7, C.gold); },
   bow(g) { g.beginPath(); g.arc(18, 0, 46, Math.PI * 0.62, Math.PI * 1.38); g.lineWidth = 9; g.strokeStyle = '#a77b4f'; g.stroke(); g.beginPath(); g.moveTo(-17, -40); g.lineTo(-17, 40); g.lineWidth = 2; g.strokeStyle = C.white; g.stroke(); },

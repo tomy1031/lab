@@ -120,7 +120,7 @@ export function createShrines(ctx, G) {
     if (sh.type === 'archery' && !G.inventory.has('bow')) {
       toast(ctx, '弓が要る', 'YOU NEED A BOW', 'warn', 3000); sh.needExit = true; return;
     }
-    if (sh.type === 'blade' && !G.inventory.has('sword') && !G.inventory.has('spear')) {
+    if (sh.type === 'blade' && !['sword', 'spear', 'greatsword', 'twinblade'].some((id) => G.inventory.has(id))) {
       toast(ctx, '剣か槍が要る', 'YOU NEED A BLADE', 'warn', 3000); sh.needExit = true; return;
     }
     active = sh;

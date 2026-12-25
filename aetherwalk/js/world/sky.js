@@ -81,7 +81,7 @@ export function createSky(ctx, rng) {
 
   // ── ドーム ──
   const domeMat = new AwMaterial({
-    uniforms: sharedUniforms(SKY_UNIFORMS, { uMoonU: { value: new THREE.Vector3() }, uMoonV: { value: new THREE.Vector3() } }),
+    uniforms: sharedUniforms([...SKY_UNIFORMS, 'uNoiseTex', 'uCloud', 'uHdr'], { uMoonU: { value: new THREE.Vector3() }, uMoonV: { value: new THREE.Vector3() } }),
     vertexShader: /* glsl */`
       varying vec3 vDir;
       void main() {
@@ -92,17 +92,30 @@ export function createSky(ctx, rng) {
     fragmentShader: /* glsl */`
       ${AW_PARS}
       ${SKY_PARS}
-      uniform vec3 uMoonU, uMoonV;
+      uniform vec3 uMoonU, uMoonV; uniform sampler2D uNoiseTex; uniform vec4 uCloud; uniform float uHdr;
       varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
         vec3 c = awSky(d);
         float g = dot(d, uGlowDir);
+        // 高い空のすじ雲：風に引きのばされた薄い雲を 2 枚
+        if (d.y > 0.02) {
+          vec2 q = d.xz / (d.y + 0.16);
+          vec2 qr = vec2(q.x * 0.83 + q.y * 0.56, q.y * 0.83 - q.x * 0.56);
+          vec2 dr = uCloud.yz * 1.6;
+          float wv = texture2D(uNoiseTex, qr * vec2(0.05, 0.05) + dr * 0.3).r;
+          float n1 = texture2D(uNoiseTex, qr * vec2(0.06, 0.2) + dr + wv * 0.22).r;
+          float n2 = texture2D(uNoiseTex, qr * vec2(0.19, 0.75) + dr * 1.7 + wv * 0.45).b;
+          float ci = smoothstep(0.46, 0.9, n1 * 0.66 + n2 * 0.42) * smoothstep(0.36, 0.62, wv);
+          ci *= smoothstep(0.03, 0.32, d.y) * (1.0 - 0.75 * uSkyP.y);
+          float g4 = max(g, 0.0); g4 *= g4; g4 *= g4;
+          c = mix(c, uHorizon * 0.5 + uSunDiscCol * (0.44 + 0.5 * g4), ci * 0.6);
+        }
         if (uSkyP.x < 0.5) {
           // 太陽
           float disc = smoothstep(0.99925, 0.99945, g);
           float halo = smoothstep(0.994, 0.9996, g);
-          c += uSunDiscCol * (disc * 2.2 + halo * halo * 0.5) * uSkyP.w;
+          c += uSunDiscCol * (disc * (2.2 + 22.0 * uHdr) + halo * halo * (0.5 + 1.1 * uHdr)) * uSkyP.w;
         } else {
           // 環月：円盤と、傾いた輪
           vec2 p = vec2(dot(d, uMoonU), dot(d, uMoonV)) / 0.042;
@@ -244,105 +257,90 @@ export function createSky(ctx, rng) {
   frags.frustumCulled = false; frags.renderOrder = 905;
   group.add(frags);
 
-  // ── 雲（天球に貼った綿の板 28 枚）──
-  const CS = 256, cloudData = new Uint8Array(CS * 2 * CS * 2 * 4);
-  for (let v = 0; v < 4; v++) {
-    const ox = (v % 2) * CS, oy = (v >> 1) * CS;
-    const blobs = [];
-    const nb = 9 + Math.floor(rng.next() * 6);
-    for (let b = 0; b < nb; b++) {
-      const bx = rng.range(0.2, 0.8), by = 0.34 + Math.pow(rng.next(), 1.6) * 0.28 * (1 - Math.abs(bx - 0.5) * 1.6);
-      blobs.push([bx, by, rng.range(0.1, 0.19) * (1 - Math.abs(bx - 0.5) * 0.7)]);
-    }
-    const hgt = new Float32Array(CS * CS);
-    for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) {
-      const u = (x + 0.5) / CS, w = (y + 0.5) / CS;
-      let h = 0;
-      for (let b = 0; b < nb; b++) {
-        const bl = blobs[b], dx = u - bl[0], dy = (w - bl[1]) * 1.25, q = 1 - (dx * dx + dy * dy) / (bl[2] * bl[2]);
-        if (q > 0) h += q * q * (3 - 2 * q) * bl[2] * 5.6;
-      }
-      const fb = Math.min(1, Math.max(0, (w - 0.25) * 7));
-      h *= fb * fb * (3 - 2 * fb);   // 平らな底
-      hgt[y * CS + x] = h;
-    }
-    for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) {
-      const h = hgt[y * CS + x];
-      const hx = hgt[y * CS + Math.min(CS - 1, x + 1)] - hgt[y * CS + Math.max(0, x - 1)];
-      const hy = hgt[Math.min(CS - 1, y + 1) * CS + x] - hgt[Math.max(0, y - 1) * CS + x];
-      const k = ((oy + y) * CS * 2 + ox + x) * 4;
-      let a = (h - 0.06) / 0.75; a = a < 0 ? 0 : a > 1 ? 1 : a; a = a * a * (3 - 2 * a);
-      cloudData[k] = Math.max(0, Math.min(255, 128 - hx * 520));
-      cloudData[k + 1] = Math.max(0, Math.min(255, 128 - hy * 520));
-      cloudData[k + 2] = Math.min(255, h * 150);
-      cloudData[k + 3] = a * 255;
-    }
+  // ── 雲：6 方向の光を前もって計算した積雲の絵（tools/bake_clouds.py）を、太陽の向きで混ぜて照らす ──
+  const loader = new THREE.TextureLoader();
+  const cloudU = { uTexA: { value: null }, uTexB: { value: null }, uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() }, uDrift: { value: 0 }, uFade: { value: 0 } };
+  let loaded = 0;
+  for (const [k, f] of [['uTexA', 'img/sky/cloud_a.webp'], ['uTexB', 'img/sky/cloud_b.webp']]) {
+    loader.load(new URL(f, window.location.href).href, (t) => {
+      t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 2;
+      cloudU[k].value = t; loaded++;
+    }, undefined, () => { /* 読めなければ雲なしで続ける */ });
   }
-  const cloudTex = new THREE.DataTexture(cloudData, CS * 2, CS * 2, THREE.RGBAFormat);
-  cloudTex.minFilter = THREE.LinearMipmapLinearFilter; cloudTex.magFilter = THREE.LinearFilter; cloudTex.generateMipmaps = true;
-  cloudTex.needsUpdate = true;
-  const NC = 28;
+  const NC = 34;
   const cg = new THREE.InstancedBufferGeometry();
   const pg = new THREE.PlaneGeometry(2, 2);
   cg.setAttribute('position', pg.getAttribute('position'));
   cg.setAttribute('uv', pg.getAttribute('uv'));
   cg.setIndex(pg.getIndex());
-  const ca = new Float32Array(NC * 4), cb = new Float32Array(NC * 4);
+  const list = [];
   for (let i = 0; i < NC; i++) {
-    const tier = i < 12 ? 0 : i < 22 ? 1 : 2;
-    ca[i * 4] = (i / NC) * Math.PI * 2 * (tier === 0 ? 2.33 : 1) + rng.range(-0.25, 0.25);        // 方位
-    ca[i * 4 + 1] = tier === 0 ? rng.range(0.05, 0.12) : tier === 1 ? rng.range(0.14, 0.3) : rng.range(0.36, 0.6);   // 仰角（rad）
-    const s = tier === 0 ? rng.range(10, 17) : tier === 1 ? rng.range(15, 26) : rng.range(22, 34);
-    ca[i * 4 + 2] = s; ca[i * 4 + 3] = s * rng.range(0.42, 0.58);
-    cb[i * 4] = i % 4; cb[i * 4 + 1] = rng.next() < 0.5 ? 1 : -1; cb[i * 4 + 2] = rng.range(0.7, 1.3); cb[i * 4 + 3] = rng.next();
+    // 遠い雲ほど地平に近く小さい。大きな入道雲を 5 つ、地平に立たせる
+    const tier = i < 14 ? 0 : i < 19 ? 1 : i < 28 ? 2 : 3;
+    const az = (tier === 0 ? i / 14 : tier === 1 ? (i - 14) / 5 + 0.06 : tier === 2 ? (i - 19) / 9 : (i - 28) / 6) * Math.PI * 2 + rng.range(-0.2, 0.2);
+    const el = tier === 0 ? rng.range(0.0, 0.05) : tier === 1 ? rng.range(-0.02, 0.01) : tier === 2 ? rng.range(0.13, 0.27) : rng.range(0.36, 0.62);
+    const s = tier === 0 ? rng.range(12, 20) : tier === 1 ? rng.range(32, 44) : tier === 2 ? rng.range(15, 27) : rng.range(24, 36);
+    const tall = [1, 3, 6], low = [0, 2, 5, 7, 4];
+    list.push({ az, el, s, cell: tier === 1 ? tall[i % 3] : low[Math.floor(rng.next() * 5)], flip: rng.next() < 0.5 ? 1 : -1, sp: tier === 1 ? 0.35 : rng.range(0.7, 1.25), th: rng.next(), far: tier < 2 ? 1 : 0 });
   }
+  list.sort((p, q) => q.far - p.far || p.s - q.s);
+  const ca = new Float32Array(NC * 4), cb = new Float32Array(NC * 4);
+  list.forEach((c, i) => {
+    ca.set([c.az, c.el, c.s, c.s * (c.far && c.s > 30 ? 0.66 : 0.52)], i * 4);
+    cb.set([c.cell, c.flip, c.sp, c.th], i * 4);
+  });
   cg.setAttribute('aCloud', new THREE.InstancedBufferAttribute(ca, 4));
   cg.setAttribute('aVar', new THREE.InstancedBufferAttribute(cb, 4));
   cg.instanceCount = NC;
-  const cloudU = { uTex: { value: cloudTex }, uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() }, uDrift: { value: 0 } };
   const cloudMat = new AwMaterial({
-    uniforms: sharedUniforms(['uSunDir', 'uSunCol', 'uSkyCol', 'uGndCol', 'uFogCol', 'uFogSunCol', 'uGlowDir', 'uFogP', 'uTime', 'uSkyP'], cloudU),
+    uniforms: sharedUniforms(['uSunDir', 'uSunCol', 'uSkyCol', 'uGndCol', 'uFogCol', 'uFogSunCol', 'uGlowDir', 'uFogP', 'uTime', 'uSkyP', 'uZenith', 'uHorizon', 'uSunDiscCol', 'uHdr'], cloudU),
     vertexShader: /* glsl */`
       uniform float uDrift; uniform vec3 uGlowDir;
       attribute vec4 aCloud, aVar;
-      varying vec2 vUv; varying vec3 vL; varying vec3 vDir; varying float vBack;
+      varying vec2 vUv; varying vec3 vL; varying vec3 vDir; varying float vBack; varying float vK;
       void main() {
         float az = aCloud.x + uDrift * aVar.z;
         float el = aCloud.y;
         vec3 dir = vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el));
         vec3 rx = normalize(cross(dir, vec3(0.0, 1.0, 0.0))), ry = cross(rx, dir);
-        vec3 wp = dir * 100.0 + rx * position.x * aCloud.z + ry * (position.y + 0.5) * aCloud.w;
-        vec2 cell = vec2(mod(aVar.x, 2.0), floor(aVar.x / 2.0));
+        vec3 wp = dir * 100.0 + rx * position.x * aCloud.z + ry * (position.y + 0.8) * aCloud.w;
+        vec2 cell = vec2(mod(aVar.x, 2.0), 3.0 - floor(aVar.x / 2.0));
         vec2 u = uv; if (aVar.y < 0.0) u.x = 1.0 - u.x;
-        vUv = (cell + u) * 0.5;
+        vUv = (cell + clamp(u, 0.004, 0.996)) * vec2(0.5, 0.25);
         vL = vec3(dot(uGlowDir, rx) * aVar.y, dot(uGlowDir, ry), -dot(uGlowDir, dir));
-        vDir = normalize(wp);
-        vBack = max(dot(dir, uGlowDir), 0.0);
+        vDir = wp;
+        vBack = max(dot(dir, uGlowDir), 0.0); vK = aVar.w;
         vec4 q = projectionMatrix * vec4(mat3(viewMatrix) * wp, 1.0);
         gl_Position = vec4(q.xy, q.w * 0.99999, q.w);
       }`,
     fragmentShader: /* glsl */`
       ${AW_PARS}
-      uniform sampler2D uTex; uniform vec3 uCloudLit, uCloudShade; uniform vec4 uSkyP;
-      varying vec2 vUv; varying vec3 vL; varying vec3 vDir; varying float vBack;
+      uniform sampler2D uTexA, uTexB; uniform vec3 uCloudLit, uCloudShade, uZenith, uSunDiscCol; uniform vec4 uSkyP; uniform float uFade, uHdr;
+      varying vec2 vUv; varying vec3 vL; varying vec3 vDir; varying float vBack; varying float vK;
       void main() {
-        vec4 t = texture2D(uTex, vUv);
-        vec3 n = normalize(vec3(t.rg * 2.0 - 1.0, 0.75));
-        vec3 L = normalize(vec3(vL.xy, max(vL.z, 0.35)));
-        float l = dot(n, L) * 0.5 + 0.5;
-        l = 0.25 + 0.75 * l;
-        float edge = 1.0 - smoothstep(0.0, 0.9, t.a);
-        float back = vBack * vBack; back *= back;
-        l = clamp(l + edge * back * 0.9 + t.b * 0.08, 0.0, 1.35);
-        vec3 c = mix(uCloudShade, uCloudLit, l);
-        c = mix(c, awFogColorDir(vDir), exp(-max(vDir.y, 0.0) * 9.0) * 0.85);
-        gl_FragColor = vec4(c, t.a * (0.94 - 0.4 * uSkyP.y));
+        vec4 a = texture2D(uTexA, vUv);
+        if (a.a < 0.004) discard;
+        vec3 b = texture2D(uTexB, vUv).rgb;
+        vec3 L = normalize(vL + vec3(0.0, 0.12, 0.0)), w = L * L;
+        // 太陽の光：来る方向の絵を混ぜる
+        float s = (L.x > 0.0 ? a.r : b.r) * w.x + (L.y > 0.0 ? a.g : b.g) * w.y + (L.z > 0.0 ? b.b : a.b) * w.z;
+        s = pow(s, 1.25);
+        // 空の光：上からと、下（地面の照り返し）
+        vec3 amb = uCloudShade * (0.42 + 0.72 * a.g) + uGndCol * b.g * 0.14;
+        vec3 c = amb * 0.86 + uCloudLit * s * 1.02;
+        // 逆光の縁：太陽のそばの薄い所が輝く
+        float bk = vBack * vBack; bk *= bk; bk *= bk;
+        c += uSunDiscCol * (bk * (1.0 - a.a * 0.8) * 0.9 * a.b * uSkyP.w) * (1.0 + uHdr);
+        vec3 d = normalize(vDir);
+        // 遠い雲ほど大気に沈む
+        c = mix(c, awFogColorDir(d), exp(-max(d.y, 0.0) * 7.0) * 0.62 + 0.06);
+        gl_FragColor = vec4(c, a.a * uFade * smoothstep(-0.015, 0.03, d.y) * (0.97 - 0.32 * uSkyP.y));
         #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false,
   });
   const clouds = new THREE.Mesh(cg, cloudMat);
-  clouds.frustumCulled = false; clouds.renderOrder = 920;
+  clouds.frustumCulled = false; clouds.renderOrder = 920; clouds.visible = false;
   group.add(clouds);
 
   const _v = new THREE.Vector3(), _size = new THREE.Vector2();
@@ -356,6 +354,7 @@ export function createSky(ctx, rng) {
     cloudU.uCloudShade.value.copy(pal.cloudShade);
     drift += dt * 0.0022 * (0.4 + U.uWind.value.z);
     cloudU.uDrift.value = drift;
+    if (loaded === 2) { clouds.visible = true; cloudU.uFade.value = Math.min(1, cloudU.uFade.value + (dt || 0.016) * 1.5); }
     starUniforms.uPx.value = Math.max(1, U.uVH.value / 900);
     const night = pal.night > 0.02;
     stars.visible = night;

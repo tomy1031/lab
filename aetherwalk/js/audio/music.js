@@ -118,8 +118,9 @@ export function createMusic(S, buses, ctx) {
 
   function pickMode() {
     const G = ctx.game, pl = ctx.player;
-    if (G?.prologue?.active) return 'prologue';
-    if (G?.memories?.active) return 'memory';
+    const cm = G?.cine?.active && G.cine.mode;
+    if (cm) return cm === 'memory' ? 'memory' : cm === 'prologue' || cm === 'ending' ? 'prologue' : 'memory';
+    if (G?.king?.active || G?.boss?.active) return 'combat';
     if (G?.interiors?.active) return 'village';
     if (G?.enemies?.inCombat?.()) return 'combat';
     if (pl && (pl.riding && pl.speed > 4.5 || pl.gliding)) return 'ride';
