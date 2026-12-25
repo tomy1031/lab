@@ -87,7 +87,7 @@ export function createLoop(ctx, report) {
     guard('audio', () => ctx.audio?.update(dt));
     for (let i = 0; i < extra.length; i++) { const x = extra[i]; guard(x.name, () => x.fn(dt, sim)); }
 
-    guard('render', () => renderer.render(scene, camera));
+    guard('render', () => { if (ctx.post && ctx.post.active) ctx.post.render(scene, camera, dt); else renderer.render(scene, camera); });
 
     const info = renderer.info.render;
     stats.drawCalls = info.calls;

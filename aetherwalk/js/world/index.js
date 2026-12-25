@@ -23,6 +23,8 @@ import { createFolk } from './folk.js';
 import { createClimb } from './climb.js';
 import { createPolyforkLibrary } from './polyfork.js';
 import { createSettlements } from './settlements.js';
+import { createShadows } from './shadows.js';
+import { createTrail } from './trail.js';
 
 export async function createWorld(ctx) {
   const T0 = performance.now();
@@ -143,7 +145,7 @@ export async function createWorld(ctx) {
   await tick();
 
   // ── Polyfork GLB ライブラリ＆街・村（CC BY 4.0）──
-  const polyfork = createPolyforkLibrary();
+  const polyfork = createPolyforkLibrary(art);
   polyfork.preloadAll();
   env.polyfork = polyfork;
   world.polyfork = polyfork;
@@ -153,6 +155,11 @@ export async function createWorld(ctx) {
   const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.65);
   sunLight.position.set(30, 80, -50);
   root.add(hemiLight, sunLight);
+  // ── 太陽の影（近い影・島全体の影）と、草の刈りあと ──
+  const shadows = createShadows(env, sunLight);
+  env.shadows = shadows; world.shadows = shadows;
+  const trail = createTrail(env);
+  env.trail = trail; world.trail = trail;
   const pbrFog = new THREE.FogExp2(0xcfe6ee, 0.0018);
   ctx.scene.fog = pbrFog;
 
@@ -185,7 +192,7 @@ export async function createWorld(ctx) {
     world.sunDirection.copy(st.lightDir);
     world.sunColor.copy(st.sun); world.skyColor.copy(st.sky); world.groundColor.copy(st.gnd); world.fogColor.copy(U.uFogCol.value);
     // Sync Three.js lights & fog for Polyfork GLB models
-    sunLight.position.copy(st.lightDir).multiplyScalar(120);
+    if (!shadows.enabled) sunLight.position.copy(st.lightDir).multiplyScalar(120);
     sunLight.color.copy(st.sun);
     sunLight.intensity = 1.45 * st.power * (0.25 + 0.75 * st.sunVis) + st.night * 0.45;
     hemiLight.color.copy(st.sky);
@@ -266,6 +273,8 @@ export async function createWorld(ctx) {
     settlements.update(view);
     folk.update(view);
     climb.update(view);
+    trail.update(view);
+    shadows.update(view);
     if (elapsed > 0.5) env.ready = true;
   };
   world.setQuality = (level) => {

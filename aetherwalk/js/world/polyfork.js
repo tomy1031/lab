@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
-import { CHORAL_VARIANTS, applyChoralStyle } from './choralStyles.js';
+import { CHORAL_VARIANTS, applyChoralStyle, setStyleArt } from './choralStyles.js';
 
 export const POLYFORK_MANIFEST = {
   // Buildings
@@ -87,7 +87,8 @@ function resolveModelUrl(relPath) {
   }
 }
 
-export function createPolyforkLibrary() {
+export function createPolyforkLibrary(art) {
+  if (art) setStyleArt(art);
   const loader = new GLTFLoader();
   const gltfs = new Map();
   const baseOffsets = new Map(); // cached minY so every asset grounds cleanly at y = 0
@@ -98,18 +99,12 @@ export function createPolyforkLibrary() {
   function toLightweightMat(mat) {
     if (!mat) return mat;
     if (mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial) {
-      // Painterly BotW-friendly Lambert shading: ~3-4x faster on Quest & software WebGL while honoring sun/hemi lights & fog
-      const m = new THREE.MeshLambertMaterial({
-        color: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
-        map: mat.map || null,
-        emissive: mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000),
-        emissiveIntensity: mat.emissiveIntensity ?? 1,
-        vertexColors: !!mat.vertexColors,
-        transparent: !!mat.transparent,
-        opacity: mat.opacity ?? 1,
-        alphaTest: mat.alphaTest ?? 0,
-        side: mat.side ?? THREE.FrontSide,
-        fog: true,
+      // 世界の草木・地形と同じ光・影・霞みで塗る（骨つきのモデルも同じシェーダー）
+      const m = art.figure({
+        color: mat.color ? mat.color.clone() : 0xffffff, map: mat.map || null,
+        emissive: mat.emissive ? mat.emissive.clone() : 0x000000, emissiveIntensity: mat.emissiveIntensity ?? 1,
+        vertexColors: !!mat.vertexColors, transparent: !!mat.transparent, opacity: mat.opacity ?? 1, alphaTest: mat.alphaTest ?? 0,
+        side: mat.side ?? THREE.FrontSide, name: mat.name || '',
       });
       return m;
     }

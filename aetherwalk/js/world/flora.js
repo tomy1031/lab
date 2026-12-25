@@ -2,20 +2,22 @@
 // 木（4 種 × 近・遠）、岩・石柱・海の岩、光るきのこ、道灯。すべてインスタンス。
 // 毎フレーム（動いたときだけ）CPU で「見える範囲・距離」に絞って近景／遠景の 2 つのメッシュへ振り分ける。
 import * as THREE from 'three';
-import { AW_PARS, AwMaterial, sharedUniforms, FOG_LIGHT_UNIFORMS } from './art.js';
+import { AW_PARS, AW_SHADE, AW_NEAR, AwMaterial, sharedUniforms, FOG_LIGHT_UNIFORMS } from './art.js';
+import { GFX } from '../core/gfx.js';
 import { part, merge, G, lin, tubeGeo } from './geo.js';
 import { LANDMARKS, LM, LAKE_C, GATHER, CLIMBS } from './layout.js';
 import { makeRng, smoothstep } from './noise.js';
 
 const VERT = /* glsl */`
 ${AW_PARS}
+${AW_SHADE}
 uniform sampler2D uNoiseTex;
 uniform vec4 uWind, uCloud;
 uniform vec3 uStrata[4];
 uniform vec3 uGlowCol;
 attribute vec4 aInst;     // x, y, z, 大きさ
 attribute vec4 aInst2;    // cos, sin, 色のゆらぎ, フラグ（1 = 地層の色 2 = 雪）
-varying vec3 vCol; varying vec4 vFog; varying vec3 vNz;
+varying vec3 vAmb; varying vec3 vSun; varying vec4 vFog; varying vec3 vNz; varying vec3 vWp; varying vec3 vNr;
 #ifdef AW_LEAF
 uniform float uLeafGlow;
 varying vec2 vUv;
@@ -67,23 +69,39 @@ void main() {
     alb = mix(alb, vec3(0.93, 0.96, 1.0), smoothstep(0.5, 0.78, n.y + patchy) * 0.92);
   }
   vec3 vd = normalize(cameraPosition - wp);
-  vec3 c = awShade(n, alb, vd, 0.3 * sw + 0.12, 1.0, sw * 0.85 * (1.0 - 0.75 * uFogP.z), 0.0, 16.0);
+  #ifdef AW_DEPTH
+    gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+    return;
+  #endif
+  // 環境光ぶん（影でも残る）と太陽ぶん（影で消える）
+  float trans = sw * 0.85 * (1.0 - 0.75 * uFogP.z);
+  awVis = 0.0; vec3 amb = awShade(n, alb, vd, 0.3 * sw + 0.12, 1.0, trans, 0.0, 16.0);
+  awVis = 1.0; vSun = awShade(n, alb, vd, 0.3 * sw + 0.12, 1.0, trans, 0.0, 16.0) - amb;
   float cl = texture2D(uNoiseTex, wp.xz * uCloud.x + uCloud.yz).r;
-  c *= 1.0 - smoothstep(0.42, 0.6, cl) * uCloud.w;
-  c += uGlowCol * color.rgb * (glw * (0.15 + 2.2 * uFogP.z));
-  vCol = c;
+  vSun *= (1.0 - smoothstep(0.42, 0.6, cl) * uCloud.w * 1.5) * awHill(wp);
+  // 茂みの内がわ・下がわほど暗い（葉のかたまりに奥行きを出す）
+  amb *= sw > 0.0 ? 0.74 + 0.36 * smoothstep(-0.7, 0.9, n.y) : 1.0;
+  amb += uGlowCol * color.rgb * (glw * (0.15 + 2.2 * uFogP.z));
+  vAmb = amb; vWp = wp; vNr = n;
   vFog = awFog(wp);
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
 const FRAG = /* glsl */`
+${AW_PARS}
+${AW_SHADE}
+${AW_NEAR}
 uniform sampler2D uNoiseTex;
-varying vec3 vCol; varying vec4 vFog; varying vec3 vNz;
+varying vec3 vAmb; varying vec3 vSun; varying vec4 vFog; varying vec3 vNz; varying vec3 vWp; varying vec3 vNr;
 #ifdef AW_LEAF
 uniform sampler2D uLeafTex;
 varying vec2 vUv;
 #endif
 void main() {
-  vec3 c = vCol;
+  float vis = awNearSun(vWp, normalize(vNr));
+  #ifdef AW_LEAF
+    vis = mix(vis, 1.0, 0.22);      // 葉のすきまから漏れる光
+  #endif
+  vec3 c = vAmb + vSun * vis;
   float al = 1.0;
   #ifdef AW_LEAF
     vec4 t = texture2D(uLeafTex, vUv);
@@ -273,6 +291,7 @@ export function floraMaterial(glowHex = 0x7ff5e1, rock = false, leaf = false, le
     vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: leaf ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (leaf) m.alphaToCoverage = true;
+  m.castsShadow = true;
   return m;
 }
 
@@ -280,7 +299,7 @@ export function floraMaterial(glowHex = 0x7ff5e1, rock = false, leaf = false, le
 export class Scatter {
   constructor(nearGeo, farGeo, material, opts = {}) {
     this.items = [];
-    this.nearDist = opts.nearDist ?? 100; this.farDist = opts.farDist ?? 900; this.always = opts.always ?? 26;
+    this.nearDist = (opts.nearDist ?? 100) * (GFX.tier === 'high' ? 2.3 : GFX.tier === 'mid' ? 1.6 : 1); this.farDist = opts.farDist ?? 900; this.always = Math.max(opts.always ?? 26, GFX.shadow > 0 && opts.always !== 6 ? 34 : 0);   // うしろの木の影も手前に落ちる
     this.nearGeo = nearGeo; this.farGeo = farGeo; this.material = material;
     this.name = opts.name || 'scatter';
     this.baseNear = this.nearDist;
@@ -307,7 +326,7 @@ export class Scatter {
       group.add(m);
       return { g, a, b, m, cap };
     };
-    this.near = mk(this.nearGeo, Math.max(1, Math.min(n, 400)));
+    this.near = mk(this.nearGeo, Math.max(1, Math.min(n, GFX.post ? 1400 : 400)));
     if (this.extra && this.near) {
       const g = new THREE.InstancedBufferGeometry();
       for (const k of ['position', 'normal', 'color', 'uv']) g.setAttribute(k, this.extra.geo.getAttribute(k));
@@ -367,9 +386,9 @@ function treeGeos() {
   const core = (bl, bot, top) => part(G.ico(1, 1), { pos: bl.c, scale: [bl.r[0] * 0.66, bl.r[1] * 0.62, bl.r[2] * 0.66], bottom: bot, top, smooth: V(bl.c[0], bl.c[1] - bl.r[1] * 0.6, bl.c[2]), sway: 1 });
   // 1 広葉樹（草原・岸）：ゆるく曲がった幹が二またに分かれ、葉むらを 3 つのせる
   const broadBlobs = [
-    { c: [0.1, 6.3, 0], r: [3.1, 2.2, 3.1], n: 24, bot: 0x4a9a3e, top: 0xb9e36e },
-    { c: [1.9, 5.2, 0.6], r: [2.1, 1.5, 2.1], n: 13, bot: 0x448f3a, top: 0xa6d862 },
-    { c: [-1.6, 5.5, -0.9], r: [2.1, 1.5, 2.1], n: 13, bot: 0x448f3a, top: 0xaedd66 },
+    { c: [0.1, 6.3, 0], r: [3.1, 2.2, 3.1], n: 24, bot: 0x4a7f38, top: 0xa6c25c },
+    { c: [1.9, 5.2, 0.6], r: [2.1, 1.5, 2.1], n: 13, bot: 0x457836, top: 0x98b954 },
+    { c: [-1.6, 5.5, -0.9], r: [2.1, 1.5, 2.1], n: 13, bot: 0x457836, top: 0x9fbe58 },
   ];
   const bf = barkFn(1.6);
   const broadNear = merge([
@@ -381,14 +400,14 @@ function treeGeos() {
   // 遠景（安く：芯 1 つ＋大きな葉の板 3 枚＝ 34 三角形）。近くの木と同じ色と光
   const broadFar = merge([
     part(G.cyl(0.22, 0.4, 4.6, 4, 1, true), { pos: [0, 2.3, 0], bottom: 0x3a2e24, top: 0x5e4b3b }),
-    part(G.ico(1, 0), { pos: [0.1, 5.9, 0], scale: [3.5, 2.4, 3.5], bottom: lin(0x4a9a3e).map((v) => v * 0.5), top: lin(0xb9e36e).map((v) => v * 0.72), smooth: V(0.1, 4.6, 0), sway: 1, topLight: 0.6 }),
+    part(G.ico(1, 0), { pos: [0.1, 5.9, 0], scale: [3.5, 2.4, 3.5], bottom: lin(0x4a7f38).map((v) => v * 0.5), top: lin(0xa6c25c).map((v) => v * 0.72), smooth: V(0.1, 4.6, 0), sway: 1, topLight: 0.6 }),
   ]);
   // 2 森の巨木：根を張った太い幹、高い枝、傘のように広がる葉むら
   const giantBlobs = [
-    { c: [0, 25.5, 0], r: [8.6, 3.5, 8.6], n: 30, bot: 0x2a7a55, top: 0x9be8a6 },
-    { c: [5.6, 22.6, 1.8], r: [6.5, 2.6, 6.5], n: 20, bot: 0x26704e, top: 0x8ade9c },
-    { c: [-4.8, 23.4, -3.2], r: [6.2, 2.5, 6.2], n: 20, bot: 0x26704e, top: 0x8fe0a0 },
-    { c: [0.8, 29.2, -0.6], r: [5.0, 2.5, 5.0], n: 15, bot: 0x338a60, top: 0xa9f0b4 },
+    { c: [0, 25.5, 0], r: [8.6, 3.5, 8.6], n: 30, bot: 0x2f6a48, top: 0x86b877 },
+    { c: [5.6, 22.6, 1.8], r: [6.5, 2.6, 6.5], n: 20, bot: 0x2b6244, top: 0x78ad6e },
+    { c: [-4.8, 23.4, -3.2], r: [6.2, 2.5, 6.2], n: 20, bot: 0x2b6244, top: 0x7db272 },
+    { c: [0.8, 29.2, -0.6], r: [5.0, 2.5, 5.0], n: 15, bot: 0x377550, top: 0x93c282 },
   ];
   const gf = barkFn(5.5);
   const gParts = [tube([[0, -0.6, 0], [0.05, 1.6, 0], [0.15, 4.5, 0.1], [0.3, 10, -0.1], [0.1, 16.5, 0.2], [-0.1, 23, 0]], [3.0, 1.95, 1.5, 1.3, 1.12, 0.85], 9, gf)];
@@ -401,8 +420,8 @@ function treeGeos() {
   const giantNear = merge(gParts);
   const giantFar = merge([
     part(G.cyl(1.1, 1.9, 22, 3, 1, true), { pos: [0, 11, 0], bottom: 0x2c2420, top: 0x4a3a2e }),
-    part(G.ico(7.4, 0), { pos: [0.6, 24.4, 0], scale: [1.4, 0.5, 1.4], bottom: 0x1a5540, top: 0x55b07c, smooth: V(0, 21, 0), sway: 1 }),
-    part(G.octa(4.6), { pos: [0.4, 28.8, -0.4], scale: [1.2, 0.62, 1.2], bottom: 0x2a7355, top: 0x86dfa6, smooth: V(0, 26, 0), sway: 1 }),
+    part(G.ico(7.4, 0), { pos: [0.6, 24.4, 0], scale: [1.4, 0.5, 1.4], bottom: 0x22523a, top: 0x5c9460, smooth: V(0, 21, 0), sway: 1 }),
+    part(G.octa(4.6), { pos: [0.4, 28.8, -0.4], scale: [1.2, 0.62, 1.2], bottom: 0x30694a, top: 0x7fb074, smooth: V(0, 26, 0), sway: 1 }),
   ]);
   // 3 針葉樹（峰）
   const tier = (r, y, h, seg, bot, top, open = true) => part(G.cone(r, h, seg, open), { pos: [0, y + h / 2, 0], bottom: bot, top, sway: 0.6, topLight: 0.4 });
@@ -549,8 +568,8 @@ export function createFlora(env) {
   // 遠景の木：芯（不透明、uv.x = -1）と葉の板を 1 つにまとめる（1 種 1 回の描画）
   const solidUv = (g) => { const u = g.getAttribute('uv'); for (let i = 0; i < u.count; i++) u.setXY(i, -1, 0); return g; };
   const farTree = (core, cards) => merge([solidUv(core), cards]);
-  const broadFarG = farTree(tg.broad[1], leafCards(tg.broadBlobs.map((b) => ({ ...b, n: 1, shell: false })), makeRng(43), 0.95));
-  const giantFarG = farTree(tg.giant[1], leafCards(tg.giantBlobs.map((b, i) => ({ ...b, n: i ? 1 : 3, shell: false })), makeRng(42), 0.62));
+  const broadFarG = farTree(tg.broad[1], leafCards(tg.broadBlobs.map((b) => ({ ...b, n: GFX.post ? 4 : 1, shell: false })), makeRng(43), GFX.post ? 0.7 : 0.95));
+  const giantFarG = farTree(tg.giant[1], leafCards(tg.giantBlobs.map((b, i) => ({ ...b, n: GFX.post ? (i ? 5 : 9) : i ? 1 : 3, shell: false })), makeRng(42), GFX.post ? 0.5 : 0.62));
   const pineFarG = farTree(tg.pine[1], pineCards([[2.2, 0.8, 5.6]], 4, makeRng(45), true));
   const S = {
     broad: new Scatter(tg.broad[0], broadFarG, mat, { nearDist: 78, farDist: 760, name: 'tree-broad', extra: { geo: leafCards(tg.broadBlobs, makeRng(31), 0.42), material: matLeaf }, farMaterial: matLeaf }),

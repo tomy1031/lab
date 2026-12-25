@@ -36,7 +36,7 @@ export function warmShaders(ctx, extra = []) {
   ctx.camera.add(group);
   const t0 = performance.now();
   try {
-    ctx.renderer.render(ctx.scene, ctx.camera);
+    if (ctx.post && ctx.post.active) ctx.post.render(ctx.scene, ctx.camera, 0); else ctx.renderer.render(ctx.scene, ctx.camera);
   } finally {
     group.removeFromParent();
     // (item geometries are shared with the real items: only the throwaway glow geometry is freed)

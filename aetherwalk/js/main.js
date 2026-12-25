@@ -34,6 +34,8 @@ import { errMsg } from './core/util.js';
 import { SPAWN_FALLBACK } from './core/config.js';
 import * as stubs from './core/stubs.js';
 import { warmShaders } from './core/warm.js';
+import { decideGfx, GFX } from './core/gfx.js';
+import { createPost } from './core/post.js';
 
 function readFlags(params) {
   const ua = navigator.userAgent || '';
@@ -61,11 +63,12 @@ async function boot() {
   const rng = createRng(flags.seed);
   const stage = document.getElementById('aw-stage') || document.body;
   const { renderer, scene, camera, rig } = createRenderer(stage);
+  decideGfx({ renderer, flags, params, settings });      // 影・後処理・草の量（world を作る前に決める）
 
   const ctx = {
     renderer, scene, camera, rig, events, settings, rng, THREE,
     clock: { time: 0, dt: 0, frame: 0, rawDt: 0, sim: 0 },
-    flags, params,
+    flags, params, gfx: GFX,
     paused: false, pauseReason: null,
     setPaused(b, reason = 'user') {
       b = !!b;
@@ -83,6 +86,7 @@ async function boot() {
   let landing = null;
   ctx.input = createInput(ctx);
   ctx.xr = createXR(ctx);
+  ctx.post = createPost(ctx);                             // PC の HDR ＋ 後処理（VR では使わない）
   const loop = createLoop(ctx, report);
   ctx.loop = loop;
   landing = setupLanding(ctx);

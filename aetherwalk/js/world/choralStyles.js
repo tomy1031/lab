@@ -4,6 +4,10 @@
 // plus lightweight bone-attached 3D outfit silhouettes (capelet, overskirt, headband vs scarf, satchel, side ribbon).
 import * as THREE from 'three';
 
+let artRef = null;
+/** 髪飾りや衣装も、体と同じ塗りのマテリアルで作る */
+export function setStyleArt(art) { artRef = art; }
+
 export const CHORAL_VARIANTS = {
   // Heroine: Mina (older sister, ~1.60m tall — sunlit honey-blonde, ivory & coral-rose dress, shoulder capelet, floral circlet)
   char_mina: { base: 'char_girl', style: 'mina', baseScale: 1.32 },
@@ -60,6 +64,7 @@ const PALETTES = {
 };
 
 function makeMat(hex, opts = {}) {
+  if (artRef) return artRef.figure({ color: hex, emissive: opts.emissive || 0x000000, side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide });
   return new THREE.MeshLambertMaterial({
     color: hex,
     emissive: opts.emissive || 0x000000,
