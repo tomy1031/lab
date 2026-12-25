@@ -232,7 +232,7 @@ export function createEncounters(ctx, G) {
     const F = flags();
     if (!F.firstKill && G.inventory.has('sword')) {
       F.firstKill = true;
-      emit(ctx, 'ui:title', { text: 'はじめての勝利', sub: 'FIRST VICTORY' });
+      setTimeout(() => emit(ctx, 'ui:title', { text: 'はじめての勝利', sub: 'FIRST VICTORY' }), 1700);      // 倒れるところを見せてから
       const pos = p.pos || _p;
       fx(ctx, 'shard', pos, { count: 40, color: 0xffd76a, speed: 3 });
       flash(ctx, pos, { color: 0xffd76a, size: 3, life: 0.5 });
