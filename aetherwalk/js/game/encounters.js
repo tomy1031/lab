@@ -10,9 +10,9 @@ import { fx, flash, emit, toast, playerPos, isNight, setting } from './util.js';
 
 const FREQ = { low: 0, normal: 1, high: 0.6 };           // interval multiplier; 0 = no ambient encounters
 const COMBO_T = 2.0;
-const T_FIGHT = ['凪の気配 — 剣を振って倒そう！', 'THE NAGI ARE NEAR · SWING THE SWORD'];
-const T_STRONG = ['大きく速く振ると強打 — いばら玉は一撃で散る', 'SWING FAST AND WIDE FOR A STRONG HIT'];
-const T_HUSK = ['頭の高さの赤い線はしゃがんでよける・足もとの赤い帯は横へ1歩', 'RED LINE AT HEAD HEIGHT: DUCK · RED BAND ON THE GROUND: ONE STEP ASIDE'];
+const T_FIGHT = ['凪が来る。剣をぬけ', 'THE NAGI COME. DRAW YOUR SWORD'];
+const T_STRONG = ['大きく、速く。それだけで剣は重くなる', 'SWING FAST AND WIDE: THE BLADE HITS HARDER'];
+const T_HUSK = ['赤い線は、斬撃の通り道。頭ならしゃがめ、足もとなら横へ一歩', 'RED MARKS THE BLADE. AT YOUR HEAD, DUCK. AT YOUR FEET, STEP ASIDE'];
 
 export function createEncounters(ctx, G) {
   const _p = new THREE.Vector3();

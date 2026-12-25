@@ -1,5 +1,5 @@
 // js/ui/combat.js — combat cues (OPUS-B): a warm vignette pulse when you step into a fire's safe zone (a faint
-// cool one when you leave it), the first-time hint 「火のそば — 凪は近づけない」, and the combo count.
+// cool one when you leave it), the first-time hint 「火のそばに、凪は来ない」, and the combo count.
 // VR: one head-locked quad, drawn only while it pulses (~1.4 s); the combo goes on the float panel (hud.js).
 // PC: CSS overlays.
 import * as THREE from 'three';
@@ -122,9 +122,9 @@ export function createCombatCues(ctx, S, ui) {
     if (p.quiet) return;
     pulse(true);
     const Q = ctx.game && ctx.game.quest;
-    if (Q && !Q.flags.safeHint) {
+    if (Q && !Q.flags.safeHint && p.id !== 'interior' && (Q.stage || 0) >= 1) {
       Q.flags.safeHint = true;
-      ui.toast('火のそば — 凪は近づけない', { sub: 'BY THE FIRE · THE NAGI KEEP AWAY', kind: 'info', ms: 4500, tag: 'safe' });
+      ui.toast('火のそばに、凪は来ない', { sub: 'NO NAGI COMES NEAR A FIRE', kind: 'info', ms: 4500, tag: 'safe' });
     }
   });
   on('safe:leave', (p) => { if (!p.quiet) pulse(false); });

@@ -20,6 +20,8 @@ body.awui-menu-open #aw-hint, body.awui-menu-open #aw-resume { display:none !imp
 #aw-overlay .awui .fx.on { opacity:1; visibility:visible; transition:opacity .25s ease, transform .35s cubic-bezier(.2,.8,.2,1), visibility 0s; }
 /* 会話・記憶・メニューのあいだは、ほかの表示を消して場面だけにする */
 body.awui-talk-open #aw-overlay .hudpart, body.awui-memory-open #aw-overlay .hudpart, body.awui-menu-open #aw-overlay .hudpart { opacity:0 !important; visibility:hidden !important; transition:opacity .3s; }
+body.awui-label-on #aw-overlay .feed { transform:translateY(-122px); }
+body.aw-indoor #aw-overlay .strip, body.aw-indoor #aw-overlay .radar, body.aw-indoor #aw-overlay .goal, body.aw-indoor #aw-overlay .bl, body.aw-indoor #aw-overlay .spells, body.aw-indoor #aw-overlay .awui-label { opacity:0 !important; pointer-events:none; }
 
 /* 左上：ハート・魔力・持ち物の変化 */
 #aw-overlay .tl { position:fixed; left:26px; top:22px; display:flex; flex-direction:column; gap:7px; }

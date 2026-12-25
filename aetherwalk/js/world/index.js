@@ -23,6 +23,7 @@ import { createMap } from './map.js';
 import { createFolk } from './folk.js';
 import { createClimb } from './climb.js';
 import { createPolyforkLibrary } from './polyfork.js';
+import { GFX } from '../core/gfx.js';
 import { createSettlements } from './settlements.js';
 import { createShadows } from './shadows.js';
 import { createTrail } from './trail.js';
@@ -149,6 +150,7 @@ export async function createWorld(ctx) {
 
   // ── Polyfork GLB ライブラリ＆街・村（CC BY 4.0）──
   const polyfork = createPolyforkLibrary(art);
+  polyfork.setDetail?.({ quest3: 0.75, quest2: 0.6 }[GFX.tier] || 1);      // VR では人形の面を減らす
   polyfork.preloadAll();
   env.polyfork = polyfork;
   world.polyfork = polyfork;

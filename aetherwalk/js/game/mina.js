@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { emit, fx, flash, heightAt, groundAt, playerPos } from './util.js';
 import { isEn, t } from '../core/i18n.js';
 import { BARKS } from './story.data.js';
+import { GFX } from '../core/gfx.js';
 
 const DEG = Math.PI / 180, AGAIN = new Set(['fight', 'win', 'low', 'perfect', 'idle', 'fire', 'respawn', 'glide', 'after', 'dusk', 'night', 'dawn', 'chest']);
 const FACE = { fight: 'serious', win: 'joy', low: 'worry', perfect: 'surprised', respawn: 'tears', glide: 'joy', horse: 'smile', climb: 'worry', near_memory: 'surprised', after_memory: 'gentle', chest: 'joy', shrine: 'joy', whale: 'surprised', fire: 'gentle', dusk: 'gentle', night: 'gentle' };
@@ -142,7 +143,7 @@ export function createMina(ctx, G) {
     }
     vis = Math.max(0, 1 - bodyK * 1.4); orb.visible = vis > 0.02 && here() && !G.cine.active && !ctx.ui?.menuOpen;
     if (orb.visible) {
-      if (!halo && ctx.world?.art?.glow) { halo = ctx.world.art.glow({ color: 0x8eefff, size: 0.34, opacity: 0.7 }); orb.add(halo); }
+      if (!halo && ctx.world?.art?.glow) { halo = ctx.world.art.glow({ color: 0x8eefff, size: 0.3, opacity: GFX.post ? 0.5 : 0.3 }); orb.add(halo); }
       const s = vis * (talkT > 0 ? 1.15 + 0.12 * Math.sin(clock * 14) : 1); orb.scale.setScalar(s); _v.setFromMatrixPosition(ctx.camera.matrixWorld); wingsL.lookAt(_v); wingsR.lookAt(_v); const f = Math.sin(clock * (moving ? 22 : 12)) * 0.6; wingsL.rotateY(f); wingsR.rotateY(-f);
       trailT -= dt; if (trailT <= 0) { trailT = moving ? 0.05 : 0.14; fx(ctx, 'spark', orb.position, { count: 1, color: 0x9ff2ff, speed: 0.2, life: moving ? 0.9 : 1.3 }); }
     }

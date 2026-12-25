@@ -55,7 +55,8 @@ export function buildRoom(ctx, o = {}) {
   for (let z = -wz + 0.9; z < wz; z += 1.5) box(W, 0.2, 0.17, 0, H - 0.1, z, dark); box(0.24, 0.26, D, 0, H - 0.3, 0, dark);
   // しき物
   const rugW = o.rug?.[2] || W * 0.42, rugD = o.rug?.[3] || D * 0.45, rx = o.rug?.[0] || 0, rz = o.rug?.[1] || 0.1, r1 = col(TH.rug), r2 = col(TH.rug2);
-  P.push(part(new THREE.PlaneGeometry(rugW, rugD, 26, 26).rotateX(-Math.PI / 2), { pos: [rx, 0.012, rz], color: (p) => { const u = Math.abs(p.x - rx) / (rugW / 2), v = Math.abs(p.z - rz) / (rugD / 2), m = Math.max(u, v); const d = Math.abs(((u * 3 + v * 3) % 1) - 0.5); return m > 0.93 ? r2 : m > 0.8 ? r1.map((c) => c * 0.62) : d < 0.12 ? r2.map((c) => c * 0.8) : r1; } }));
+  P.push(part(new THREE.PlaneGeometry(rugW, rugD, 48, 48).rotateX(-Math.PI / 2), { pos: [rx, 0.012, rz], color: (p) => { const u = Math.abs(p.x - rx) / (rugW / 2), v = Math.abs(p.z - rz) / (rugD / 2), m = Math.max(u, v); const d = Math.abs(m - 0.62) < 0.035 ? 0 : 1; return m > 0.93 ? r2 : m > 0.8 ? r1.map((c) => c * 0.62) : d < 0.12 ? r2.map((c) => c * 0.8) : r1; } }));
+  for (const [q, c, y] of [[0.44, r2, 0.014], [0.37, r1.map((v) => v * 0.62), 0.016], [0.2, r2, 0.018]]) P.push(part(new THREE.CircleGeometry(q, 4).rotateX(-Math.PI / 2), { pos: [rx, y, rz], scale: [rugW / 2.6, 1, rugD / 2.6], color: c }));
   // 吊りランプ
   const lamps = o.lamps || [[-W * 0.27, -D * 0.12], [W * 0.27, -D * 0.12]], glows = [];
   for (const [x, z] of lamps) { cyl(0.012, 0.012, 0.7, 5, x, H - 0.55, z, dark); cyl(0.05, 0.14, 0.08, 8, x, H - 0.92, z, [0.75, 0.5, 0.2]); F.push(part(G.cyl(0.095, 0.075, 0.18, 8), { pos: [x, H - 1.05, z], color: night ? [1.5, 0.95, 0.42] : [1.15, 0.86, 0.5] })); cyl(0.09, 0.05, 0.05, 8, x, H - 1.17, z, [0.75, 0.5, 0.2]); glows.push([x, H - 1.05, z, night ? 0.95 : 0.4]); }
@@ -78,6 +79,7 @@ export function buildRoom(ctx, o = {}) {
   const counter = (w, z) => { box(w, 0.92, 0.6, 0, 0.46, z, wood); for (let u = -w / 2 + 0.3; u < w / 2; u += 0.62) box(0.5, 0.62, 0.05, u, 0.48, z + 0.31, mixc(wood, dark, 0.45)); box(w + 0.24, 0.08, 0.8, 0, 0.96, z, mixc(wood, [0.8, 0.5, 0.25], 0.25)); };
   const K = { box, cyl, hearth, shelf, table, barrel, bed, counter, P, F, part, G, wood, dark, wall, W, D, H, col };
   if (o.furnish) o.furnish(K); else FURNISH[type]?.(K);
+  o.extra?.(K);
 
   const lit = new THREE.Mesh(merge(P), art.figure({ vertexColors: true, side: THREE.DoubleSide, rim: 0.12, toon: 0.35, name: 'room' })); lit.name = 'room-solid'; lit.userData.own = false; lit.userData.geo = true; g.add(lit);
   const glowM = new THREE.Mesh(merge(F), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); glowM.name = 'glow-room'; g.add(glowM);
