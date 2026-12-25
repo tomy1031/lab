@@ -5,15 +5,22 @@ import { Renderer } from './engine/renderer.js';
 import { Input } from './engine/input.js';
 import { HandTracker } from './engine/hands.js';
 import { GameAudio } from './engine/audio.js';
-import { disposeTree, makeRng } from './engine/util.js';
+import { clamp, damp, disposeTree, makeRng, mod } from './engine/util.js';
+import { preload, release } from './engine/assets.js';
+import { FX_ASSETS } from './fx/fx.js';
+import { ITEM_ASSETS, ITEMS, ITEM_IDS, itemIconURL } from './race/items.js';
+import { WORLD_ASSETS } from './track/world.js';
 import { buildWorld } from './track/world.js';
 import { Race, POINTS } from './race/race.js';
 import { RaceCamera } from './race/camera.js';
 import { SPEED_CLASSES } from './race/kart.js';
-import { CHARACTERS, charById, renderPortraits, renderKartShots, EXPR } from './race/characters.js';
+import { setPaintQuality } from './race/racers/paint.js';
+import { CHARACTERS, charById, racerAssets, renderPortraits, renderKartShots, animateDriver } from './race/characters.js';
 import { CharPreview } from './ui/charpreview.js';
 import { COURSES, CUPS, cupOf, TITLE_MUSIC } from './courses/index.js';
-import { Hud, fmtTime } from './ui/hud.js';
+import { Track } from './track/track.js';
+import { Hud, fmtTime, drawTrack } from './ui/hud.js';
+import { Fx2D } from './ui/fx2d.js';
 import { Nav } from './ui/nav.js';
 import { Tuner } from './ui/tuner.js';
 import { TUNE, setTune, tuneText, applyTuneText, resetTune } from './race/tune.js';
@@ -40,8 +47,19 @@ if (params.get('cls')) settings.cls = params.get('cls');
 if (params.get('char')) settings.char = params.get('char');
 
 // ---------------------------------------------------------------------------------------------
+// records: best race and lap times per course, best place per cup (with the class it was won in)
+const RECORDS_KEY = 'dreamdrift.records.v1';
+const records = { race: {}, lap: {}, cup: {} };
+try { const r = JSON.parse(localStorage.getItem(RECORDS_KEY) || '{}'); for (const k in records) Object.assign(records[k], r[k]); } catch (e) { /* private mode */ }
+const saveRecords = () => { try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); } catch (e) { /* ignore */ } };
+// a better (smaller) value for this key? then keep it and say so
+function record(kind, key, v) { if (!(v > 0) || v >= (records[kind][key] ?? Infinity)) return false; records[kind][key] = +v.toFixed(3); saveRecords(); return true; }
+const CLASS_NAMES = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' }, METALS = ['gold', 'silver', 'bronze'];
+
+// ---------------------------------------------------------------------------------------------
 // core objects
 const renderer = new Renderer($('gl'), settings.quality);
+renderer.onQuality = () => setPaintQuality(renderer.qname); renderer.onQuality(); // clear coat costs too much on low and in VR
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.3, 2400);
 const raceCam = new RaceCamera(camera);
 const input = new Input();
@@ -51,6 +69,8 @@ input.hands = hands;
 const audio = new GameAudio();
 audio.setVolumes(settings.music, settings.sfx);
 if (params.has('nosound')) audio.setMuted(true);
+// a sound by its wished name, and what to play until the sound engine knows that name
+const sfx = (want, now, arg = 0) => audio.play(audio.has?.(want) ? want : now, arg);
 const nav = new Nav({ audio });
 const xr = new XRManager(renderer);
 const vrInput = new VRInput(renderer);
@@ -59,6 +79,7 @@ let tuner = null; // the handling tuning panel (test drive / pause menu / ?tune)
 let portraits = new Map(), kartShots = new Map(), charPreview = null;
 const portraitImgs = new Map();
 let hud = null;
+const fx2d = new Fx2D($('fx2d'));
 const inVR = () => xr.presenting;
 const vrWorldPos = new THREE.Vector3();
 
@@ -68,19 +89,75 @@ const state = {
   gp: null, attractIdx: Number(params.get('attract') || 0), resultsTimer: 0, loadToken: 0, goingTitle: false,
   fps: 60, fpsAcc: 0, fpsN: 0, fpsT: 0, lowT: 0,
   history: [],
+  ceremony: null, covered: false, shift: 0,
 };
 let raceSeed = Number(params.get('seed') || Date.now() % 100000);
 
 // ---------------------------------------------------------------------------------------------
 // screens
-const BACK = { 's-control': 's-title', 's-hands': 's-control', 's-setup': 's-control', 's-char': 's-setup', 's-course': 's-char', 's-settings': 's-title' };
+const BACK = { 's-control': 's-title', 's-hands': 's-control', 's-setup': 's-control', 's-char': 's-setup', 's-course': 's-char', 's-settings': 's-title', 's-help': 's-title' };
+// these stand in front of the dusk sky; the others over the race itself
+const ON_SKY = new Set(['s-control', 's-hands', 's-setup', 's-char', 's-course', 's-settings', 's-help']);
 function showScreen(id) {
+  const from = state.screen;
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id);
+  document.body.classList.toggle('paused', id === 's-pause');
   if (id === 's-char') charPreview?.start(); else charPreview?.stop();
   state.screen = id || 'race';
+  // behind the menus: the sky (then the race behind it need not be drawn), a racer's colour, a course's picture
+  const sky = ON_SKY.has(id);
+  $('backdrop').classList.toggle('show', sky || (id === 's-loading' && ON_SKY.has(from) && !wipe.on));
+  clearTimeout(showScreen.h); state.covered = false;
+  if (sky) showScreen.h = setTimeout(() => { state.covered = true; }, 400);
+  $('bd-tint').style.opacity = id === 's-char' ? 1 : 0; $('bd-pic').style.opacity = id === 's-course' ? 1 : 0;
+  if (id === 's-loading') { loadingTip(); wipe.in(); } else wipe.out();
   nav.setRoot(id ? $(id) : null);
   if (id === 's-pause' || id === 's-results' || id === 's-gp') return;
   if (!id) $('cursor').classList.remove('on');
+}
+
+// the plate that sweeps over the screen while a course is built: ink with a cloud border, a gold and a cream line
+// running ahead of it. (A compositor animation: it keeps moving while the main thread is busy building.)
+const wipe = {
+  on: false, el: $('wipe'),
+  draw() {
+    const H = innerHeight, m = H * 0.26, W = innerWidth + 2 * m, r = H / 9;
+    if (this.W === W && this.H === H) return; this.W = W; this.H = H;
+    const edge = (inset) => {
+      let d = `M${m + inset} ${-r}`; const n = 7, st = (H + 2 * r) / n, k = (i) => 1 + 0.16 * Math.sin(i * 2.1);
+      for (let i = 0; i < n; i++) d += `a${st * 0.56 * k(i)} ${st * 0.56 * k(i)} 0 0 0 0 ${st}`;
+      d += `H${W - m - inset}`; for (let i = 0; i < n; i++) d += `a${st * 0.56 * k(i + 3)} ${st * 0.56 * k(i + 3)} 0 0 0 0 ${-st}`;
+      return d + 'z';
+    };
+    let stars = ''; const g = makeRng(5);
+    for (let i = 0; i < 46; i++) stars += `<circle cx="${(m + g.next() * innerWidth).toFixed(0)}" cy="${(g.next() * H).toFixed(0)}" r="${(1 + g.next() * 2.4).toFixed(1)}" fill="#fff6e2" opacity="${(0.12 + g.next() * 0.3).toFixed(2)}"/>`;
+    this.el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0f45"/><stop offset=".62" stop-color="#3a2488"/><stop offset="1" stop-color="#6b3fa6"/></linearGradient></defs><path d="${edge(0)}" fill="#ffc62e"/><path d="${edge(H * 0.03)}" fill="#fff6e2"/><path d="${edge(H * 0.05)}" fill="url(#wg)"/>${stars}</svg>`;
+  },
+  move(from, to, ms, done) {
+    this.anim?.cancel(); this.el.style.visibility = 'visible'; this.el.style.transform = `translateX(${to}%)`;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.anim = this.el.animate(calm ? [{ opacity: from ? 0 : 1, transform: 'none' }, { opacity: to ? 0 : 1, transform: 'none' }] : [{ transform: `translateX(${from}%)` }, { transform: `translateX(${to}%)` }], { duration: ms, easing: to ? 'cubic-bezier(.6,0,.8,.5)' : 'cubic-bezier(.2,.6,.3,1)' });
+    this.anim.onfinish = done || null;
+  },
+  in(ms = 420) { if (this.on) return; this.on = true; this.draw(); this.move(104, 0, ms, () => $('backdrop').classList.toggle('show', ON_SKY.has(state.screen))); },
+  out() { if (!this.on) return; this.on = false; this.move(0, -104, 460, () => { this.el.style.visibility = 'hidden'; }); },
+};
+// something to read while waiting: an item, or a trick of the trade
+const wbr = (s) => s.replace(/[・·]/g, '$&<wbr>'); // (names may break after the dot, not inside a word)
+const TIPS = [
+  ['ドリフト', 'まがりながら ボタンを おしつづけて、はなすと ブースト。3だんかい まで たまる'],
+  ['ロケットスタート', '「2」が 出てから アクセルを ふみつづけると、スタートで 一気に とびだせる'],
+  ['スリップストリーム', '前の カートの まうしろに つくと、風に のって はやくなる'],
+  ['ジャンプ台', 'とびだす しゅんかんに ドリフトボタンで トリック。着地で ブースト'],
+  ['ほしの かけら', '10こ まで あつめるほど はやくなる。やられると 3こ こぼれる'],
+  ['うしろに まもる', 'アイテムボタンを おしたままに すると、うしろに かまえて ガード できる'],
+];
+function loadingTip() {
+  const n = loadingTip.n = (loadingTip.n ?? Math.floor(Math.random() * 40)) + 1;
+  const id = n % 2 && ITEM_IDS[(n * 5) % ITEM_IDS.length];
+  const [t, d] = id ? [ITEMS[id].name, ITEMS[id].hint] : TIPS[(n >> 1) % TIPS.length];
+  $('load-tip').innerHTML = `${id ? `<img alt="" src="${itemIconURL(id)}">` : ''}<div><b>${t}</b>${d}</div>`;
+  $('load-text').textContent = 'よみこみ中'; loadProgress(0);
 }
 function toast(text, ms = 2600) {
   const t = $('toast'); t.textContent = text; t.classList.add('on');
@@ -106,12 +183,14 @@ input.onMenu = (a) => {
 input.onPad = (name) => updatePadStatus(name);
 function updatePadStatus(name) {
   const el = $('pad-status');
-  el.textContent = name ? `コントローラ：接続中（${name.replace(/\(.*?\)/g, '').trim().slice(0, 40)}）` : 'コントローラ：未接続（ボタンを 押すと 認識）';
+  el.textContent = name ? `つながって います（${name.replace(/\(.*?\)/g, '').trim().slice(0, 24)}）` : 'コントローラは ボタンを おすと つながる';
   el.classList.toggle('ok', !!name);
 }
 
 function go(id) {
-  if (id === 's-title') { goTitle(); return; }
+  if (id === 's-title') { if (state.race && !state.me) showScreen('s-title'); else goTitle(); return; } // (the title's own race is still running behind the menus)
+  if (id === 's-help') buildHelp();
+  if (id === 's-course') buildCourseGrid();
   showScreen(id);
   if (id === 's-setup') refreshSetup();
   if (id === 's-char') refreshChar(true);
@@ -126,7 +205,7 @@ document.addEventListener('click', (e) => {
     const grp = el.closest('[data-group]').dataset.group;
     for (const b of el.parentElement.querySelectorAll('[data-val]')) b.classList.toggle('on', b === el);
     if (grp === 'laps') settings.laps = Number(el.dataset.val);
-    else if (grp === 'quality') { settings.quality = el.dataset.val; renderer.setQuality(settings.quality); }
+    else if (grp === 'quality') { settings.quality = el.dataset.val; setGameQuality(settings.quality); }
     else settings[grp] = el.dataset.val;
     if (grp === 'mode') refreshSetup();
     saveSettings();
@@ -142,6 +221,7 @@ function act(a) {
   switch (a) {
     case 'start': audio.play('confirm'); go('s-control'); break;
     case 'settings': audio.play('confirm'); go('s-settings'); break;
+    case 'help': audio.play('confirm'); go('s-help'); break;
     case 'back': audio.play('back'); go(BACK[state.screen] || 's-title'); break;
     case 'ctl-pad':
       audio.play('confirm');
@@ -170,14 +250,14 @@ function act(a) {
     case 'setup-ok': audio.play('confirm'); go('s-char'); break;
     case 'char-ok':
       audio.play('confirm');
-      if (settings.mode === 'gp') startGP(); else { buildCourseGrid(); go('s-course'); }
+      if (settings.mode === 'gp') startGP(); else go('s-course');
       break;
     case 'resume': pause(false); break;
     case 'restart': audio.play('confirm'); pause(false, true); startRace(state.courseIdx, true); break;
     case 'quit': audio.play('back'); pause(false, true); if (inVR()) xr.exit(); goTitle(); break;
     case 'next': audio.play('confirm'); nextGPRace(); break;
     case 'again': audio.play('confirm'); startRace(state.courseIdx); break;
-    case 'courses': audio.play('confirm'); buildCourseGrid(); go('s-course'); break;
+    case 'courses': audio.play('confirm'); go('s-course'); break;
     case 'gp-final': audio.play('confirm'); showGPFinal(); break;
     case 'tune-drive': // test drive with the tuning panel: no CPUs, endless laps, straight onto the road
       audio.play('confirm');
@@ -231,40 +311,79 @@ function refreshSetup() {
   }
   $('opt-cup').hidden = settings.mode !== 'gp';
   $('cpu-num').textContent = settings.cpu;
-  $('cpu-dots').innerHTML = '<i style="background:#ffd93b"></i>' + Array.from({ length: settings.cpu }, () => '<i style="background:#8a5cff"></i>').join('');
+  const helmet = (c, o) => `<svg viewBox="0 0 32 28" style="opacity:${o}"><path d="M3 20C3 9 9 3 17 3s12 6 12 13v4a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" fill="${c}" stroke="#160c38" stroke-width="2.500"/><path d="M14 12h15v7H17a3 3 0 0 1-3-3z" fill="#160c38"/><path d="M17 14h7" stroke="#fff6e2" stroke-width="2" stroke-linecap="round"/></svg>`;
+  $('cpu-dots').innerHTML = helmet('#ffc62e', 1) + Array.from({ length: 7 }, (_, i) => helmet('#9c86ff', i < settings.cpu ? 1 : 0.22)).join('');
+  // the trophies already won: the best one for each class
+  for (const el of document.querySelectorAll('[data-won]')) {
+    el.innerHTML = Object.keys(CLASS_NAMES).map((c) => { const pl = records.cup[`${el.dataset.won}.${c}`]; return pl <= 3 ? `<svg width="1.5em" height="1.5em" viewBox="0 0 24 24"><title>${CLASS_NAMES[c]} ${pl}位</title><path d="M6 3h12v5a6 6 0 0 1-12 0z" fill="${['#ffc62e', '#e3e9f7', '#e98a4c'][pl - 1]}" stroke="#160c38" stroke-width="1.500"/><path d="M12 14v4M8 20.500h8" stroke="${['#ffc62e', '#e3e9f7', '#e98a4c'][pl - 1]}" stroke-width="3" stroke-linecap="round"/></svg>${CLASS_NAMES[c]}` : ''; }).join('');
+  }
+  for (const img of document.querySelectorAll('.cups img')) { const cup = img.parentElement.dataset.val, best = Math.min(9, ...Object.keys(CLASS_NAMES).map((c) => records.cup[`${cup}.${c}`] || 9)); img.src = `assets/ui/cup-${cup}-${METALS[best <= 3 ? best - 1 : 0]}.webp`; }
+}
+// what each way of steering uses, under the three cards
+const K = (t) => `<i class="key" style="font-style:normal">${t}</i>`;
+const CTL_HELP = {
+  'ctl-pad': [['ハンドル', `スティック ・ ${K('←')} ${K('→')}`], ['アクセル', `${K('A')} ・ ${K('↑')}`], ['ブレーキ', `${K('B')} ・ ${K('↓')}`], ['ドリフト', `${K('RB')} ・ ${K('スペース')}`], ['アイテム', `${K('X')} ・ ${K('E')}`], ['ポーズ', `スタート ・ ${K('Esc')}`]],
+  'ctl-hands': [['ハンドル', '両手を かたむける'], ['アクセル', '手が 映れば じどう'], ['ブレーキ', '手を おろす'], ['ドリフト', '大きく まがりつづける'], ['アイテム', 'ピースサイン']],
+  'ctl-vr': [['ハンドル', '両手で にぎって まわす'], ['アクセル', '右トリガー'], ['ブレーキ', '左トリガー'], ['ドリフト', `${K('A')} ${K('X')}`], ['アイテム', `${K('B')} ${K('Y')}`], ['ポーズ', '左スティックを おす']],
+};
+function controlHelp(id) { if (CTL_HELP[id]) $('ctl-help').innerHTML = CTL_HELP[id].map(([b, t]) => `<span><b>${b}</b>${t}</span>`).join(''); }
+function buildHelp() {
+  if (buildHelp.done) return; buildHelp.done = true;
+  // four little pictures of our own: a kart from above and what it does
+  const kart = (x, y, r, c = '#ff5fa2') => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-15" y="-13" width="7" height="10" rx="2.500" fill="#160c38"/><rect x="8" y="-13" width="7" height="10" rx="2.500" fill="#160c38"/><rect x="-16" y="6" width="8" height="12" rx="3" fill="#160c38"/><rect x="8" y="6" width="8" height="12" rx="3" fill="#160c38"/><path d="M-6-20h12l5 14v20a4 4 0 0 1-4 4H-7a4 4 0 0 1-4-4V-6z" fill="${c}" stroke="#fff6e2" stroke-width="2.500"/><circle cy="2" r="7" fill="#fff6e2"/></g>`;
+  const pic = (g) => `<svg viewBox="0 0 160 84"><rect width="160" height="84" rx="14" fill="#160c38" opacity=".62"/>${g}</svg>`;
+  $('help-steps').innerHTML = [
+    ['ドリフト', 'まがりながら ボタンで はねて、おしつづける。はなすと ブースト', `<path d="M20 78C28 34 66 18 146 18" fill="none" stroke="#6a55c8" stroke-width="26" stroke-linecap="round"/><path d="M34 74C42 44 66 32 88 28" fill="none" stroke="#4fc3ff" stroke-width="4" stroke-linecap="round"/><path d="M42 78C50 54 72 42 92 38" fill="none" stroke="#ffb52e" stroke-width="4" stroke-linecap="round"/>${kart(110, 26, 104)}`],
+    ['スリップストリーム', '前の カートの うしろに つくと 風に のれる', `<path d="M10 42h140" stroke="#6a55c8" stroke-width="40" stroke-linecap="round"/><path d="M62 32h44M56 42h50M62 52h44" stroke="#fff6e2" stroke-width="3" stroke-linecap="round" opacity=".8"/>${kart(128, 42, 90, '#35a0ff')}${kart(34, 42, 90)}`],
+    ['トリック', 'ジャンプ台で とびだす ときに ドリフトボタン', `<path d="M8 72h60l28-26v26z" fill="#ffb52e" stroke="#fff6e2" stroke-width="2.500" stroke-linejoin="round"/><path d="M100 38C116 16 136 18 150 40" fill="none" stroke="#35e0c8" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/>${kart(120, 28, 60)}`],
+    ['まもる ・ うしろに なげる', 'アイテムを おしつづけると ガード。ブレーキと いっしょで うしろへ', `<path d="M10 42h140" stroke="#6a55c8" stroke-width="40" stroke-linecap="round"/>${kart(96, 42, 90)}<circle cx="62" cy="42" r="10" fill="#5fd7ff" stroke="#fff6e2" stroke-width="3"/><path d="M14 42h22M28 34l10 8-10 8" stroke="#ff4d6d" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`],
+  ].map(([t, d, g]) => `<div>${pic(g)}<div><b>${t}</b>${d}</div></div>`).join('');
+  $('help-items').innerHTML = ITEM_IDS.map((id) => `<div><img alt="" src="${itemIconURL(id)}"><span><b>${ITEMS[id].name}</b>${ITEMS[id].hint}</span></div>`).join('');
 }
 function buildCharGrid() {
-  const grid = $('chargrid');
-  grid.innerHTML = CHARACTERS.map((c) => `<button class="ch" data-nav data-char="${c.id}" style="--c:${c.kart}" title="${c.name}"><img alt="${c.name}" src="${portraits.get(c.id) || ''}"><div class="nm outline">${c.name}</div></button>`).join('');
+  $('chargrid').innerHTML = CHARACTERS.map((c) => `<button class="ch" data-nav data-char="${c.id}" style="--c:${c.kart}" title="${c.name}"><img alt="${c.name}" src="${portraits.get(c.id) || ''}"><div class="nm">${c.name}</div></button>`).join('');
 }
 let shownChar = null;
 function refreshChar(quiet = false) {
   for (const b of document.querySelectorAll('[data-char]')) b.classList.toggle('on', b.dataset.char === settings.char);
   const c = charById(settings.char);
   const bar = (v) => `<span class="bar">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= v ? 'f' : ''}"></i>`).join('')}</span>`;
-  $('chshow').style.setProperty('--c', c.kart);
-  $('chtop').innerHTML = `<div class="chips"><span>${c.species}</span><span class="ty">${c.type}</span></div><h3>${c.name}</h3><div class="ln">${c.line}</div>`;
-  $('chinfo').innerHTML = `<div class="stat">スピード ${bar(c.speed)}</div><div class="stat">加速 ${bar(c.accel)}</div><div class="stat">ハンドル ${bar(c.handling)}</div><div class="stat">重さ ${bar(Math.round(1 + (c.weight - 0.8) / 0.15))}</div><p class="bio">${c.bio}</p>`;
+  $('bd-tint').style.background = `radial-gradient(ellipse 60% 75% at 72% 58%, color-mix(in srgb, ${c.kart} 72%, #fff) 0, ${c.kart} 38%, color-mix(in srgb, ${c.kart} 42%, #160c38) 100%)`;
+  $('chtop').innerHTML = `<div class="kn">${c.species}</div><h3>${c.name}</h3><div class="ln">${c.quotes?.pick || c.line}</div>`;
+  $('chinfo').innerHTML = `<div class="stat">スピード ${bar(c.speed)}</div><div class="stat">加速 ${bar(c.accel)}</div><div class="stat">ハンドル ${bar(c.handling)}</div><div class="stat">重さ ${bar(clamp(Math.round(1 + (c.weight - 0.8) / 0.15), 1, 5))}</div><p class="bio">${c.kartName ? `<b>${c.kartName}</b>　` : ''}${c.bio}</p>`;
+  $('char-crumb').textContent = settings.mode === 'gp' ? `${(CUPS.find((x) => x.id === settings.cup) || CUPS[0]).name} ・ ${CLASS_NAMES[settings.cls]}` : `フリーレース ・ ${CLASS_NAMES[settings.cls]}`;
+  if (!quiet && shownChar !== c.id) for (const el of $('chtop').children) el.animate([{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,1,.3,1)' });
   charPreview?.set(c.id, quiet || shownChar === c.id);
   shownChar = c.id;
 }
-// pick by moving the cursor over the roster (arrows, d-pad, mouse), like a fighting game's select screen
-function charFocus(el) {
-  if (state.screen !== 's-char' || !el?.dataset.char || el.dataset.char === settings.char) return;
-  settings.char = el.dataset.char; saveSettings(); refreshChar();
+// moving the focus (arrows, d-pad, mouse, hand) already shows what is under it
+function menuFocus(el, pick) {
+  if (state.screen === 's-char' && pick && el.dataset.char && el.dataset.char !== settings.char) { settings.char = el.dataset.char; saveSettings(); refreshChar(); } // (like a fighting game's select screen)
+  else if (state.screen === 's-course') courseFocus(el);
+  else if (state.screen === 's-control') controlHelp(el.dataset.act);
 }
+const coursePic = ({ id, theme: { look: { sky = {} } = {}, sky: old = {} } }) => `url(img/course-${id}.jpg), linear-gradient(135deg, ${sky.zenith || old.top || '#4a86cc'}, ${sky.horizon || old.horizon || '#ffd9b0'})`;
 function buildCourseGrid() {
-  $('coursegrid').innerHTML = CUPS.map((cup) => `<h3 class="cuphead outline">${cup.name}</h3>` + cup.courses.map((i, n) => {
+  $('coursegrid').innerHTML = CUPS.map((cup) => `<div class="cuprow"><div class="cupc ot"><img alt="" src="assets/ui/cup-${cup.id}-gold.webp">${cup.name.replace('カップ', '<br>カップ')}</div>${cup.courses.map((i) => {
     const c = COURSES[i];
-    return `<button class="course" data-nav data-course="${i}">
-    <div class="img" style="background-image:url(img/course-${c.id}.jpg), linear-gradient(135deg, ${c.theme.sky.top}, ${c.theme.sky.horizon})"></div>
-    <div class="tx"><div class="no">${cup.short} ${n + 1}</div><h3>${c.name}</h3><p>${c.tagline}</p></div></button>`;
-  }).join('')).join('');
+    return `<button class="course" data-nav${i === state.courseIdx ? ' data-default' : ''} data-course="${i}" style="background-image:${coursePic(c)}"><div class="nm">${wbr(c.name)}</div></button>`;
+  }).join('')}</div>`).join('');
+  $('course-crumb').textContent = `${settings.laps}周 ・ ${CLASS_NAMES[settings.cls]}`;
 }
-// "ドリームカップ 2/4" in a Grand Prix, "カンボジアカップ COURSE 3" otherwise
+const outlines = new Map(); // course index → picture of its road
+function courseFocus(el) {
+  if (!el || el.dataset.course === undefined) return;
+  const i = Number(el.dataset.course), c = COURSES[i], cup = cupOf(i), key = `${c.id}.${settings.laps}`;
+  if (!outlines.has(i)) { try { outlines.set(i, drawTrack(new Track(c), 420, null, { line: 13, bed: 28 })); } catch (e) { outlines.set(i, document.createElement('canvas')); } }
+  $('bd-pic').style.backgroundImage = `linear-gradient(90deg, rgba(22,12,56,.78) 30%, rgba(22,12,56,.12) 62%), linear-gradient(0deg, rgba(22,12,56,.7), rgba(22,12,56,0) 60%), ${coursePic(c)}`;
+  const t = (v) => (v ? fmtTime(v) : '--:--.--');
+  $('crsinfo').innerHTML = `<div class="no">${cup.name} ${cup.courses.indexOf(i) + 1}</div><h3>${wbr(c.name)}</h3><p>${c.tagline}</p><div class="rec">レース<b>${t(records.race[key])}</b>1周<b>${t(records.lap[c.id])}</b></div>`;
+  $('crsinfo').prepend(outlines.get(i));
+}
+// "ドリームカップ 第2レース" in a Grand Prix, "カンボジアカップ 3" otherwise
 function courseLabel(idx) {
   const cup = cupOf(idx), n = cup.courses.indexOf(idx) + 1;
-  return state.gp ? `グランプリ ${cup.name} ${n}/${cup.courses.length}` : `${cup.name} COURSE ${n}`;
+  return state.gp ? `${cup.name} 第${n}レース` : `${cup.name} ${n}`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -278,7 +397,8 @@ function disposeWorld() {
 function loadCourse(idx) {
   disposeWorld();
   const course = COURSES[idx];
-  state.world = buildWorld(course, { shadowSize: renderer.q.shadowSize });
+  for (const c of COURSES) if (c !== course) release(`courses/${c.id}/`); // the other courses' own models and textures
+  state.world = buildWorld(course, { shadowSize: renderer.q.shadowSize, quality: renderer.qname });
   renderer.setScene(state.world.scene, camera, course.theme.bloom);
   return course;
 }
@@ -286,29 +406,41 @@ function loadCourse(idx) {
 // run fn (building a course) once the loading screen has had a chance to show. Inside a VR session the page's
 // own animation frames stop (only the headset's run), so this must not wait on requestAnimationFrame alone —
 // it did, and the next race only loaded once you took the headset off. A newer call cancels an older one.
-function afterLoadingShown(fn) {
+// needs: the asset paths (under assets/) fn uses; they are loaded first, with a progress bar.
+function afterLoadingShown(fn, needs = []) {
   const token = ++state.loadToken;
   let done = false;
-  const run = () => { if (done || token !== state.loadToken) return; done = true; fn(); };
+  const run = async () => {
+    if (done || token !== state.loadToken) return;
+    done = true;
+    try {
+      await preload(needs, (n, total) => { if (token === state.loadToken) loadProgress(total ? n / total : 1); });
+      if (token === state.loadToken) fn();
+    } catch (e) { reportError(e); $('load-text').textContent = 'よみこめませんでした。ページを 開きなおしてね'; }
+  };
   if (inVR()) setTimeout(run, 150); // a few headset frames show the "loading" message first
   else { requestAnimationFrame(() => setTimeout(run, 30)); setTimeout(run, 400); }
 }
+
+function loadProgress(f) { const b = $('load-bar'); if (b) b.style.width = `${Math.round(f * 100)}%`; }
+// everything a race on this course needs: the course's own files, the shared kits and all racers
+const raceAssets = (course, chars) => [...WORLD_ASSETS, ...FX_ASSETS, ...ITEM_ASSETS, ...(course.assets || []), ...chars.flatMap((c) => racerAssets(c))];
 
 function goTitle() {
   if (inVR()) xr.exit();
   cockpit?.closeMenu();
   state.inRace = false; state.gp = null; state.paused = false; state.goingTitle = true;
   state.testDrive = false; tuner?.close();
-  hud?.show(false);
+  hud?.show(false); endCeremony(); fx2d.clear();
   $('touch').classList.remove('show');
   showScreen('s-loading');
+  const idx = state.attractIdx++ % COURSES.length;
   afterLoadingShown(() => {
     state.goingTitle = false;
-    const idx = state.attractIdx++ % COURSES.length;
     const course = loadCourse(idx);
     const rng = makeRng(raceSeed++);
     const chars = [...CHARACTERS].sort(() => rng.next() - 0.5);
-    state.race = new Race({ scene: state.world.scene, course, track: state.world.track, hazards: state.world.hazards, entrants: chars.map((c) => ({ char: c })), cls: SPEED_CLASSES.normal, laps: 99, seed: raceSeed, attract: true });
+    state.race = new Race({ scene: state.world.scene, course, track: state.world.track, hazards: state.world.hazards, entrants: chars.map((c) => ({ char: c })), cls: SPEED_CLASSES.normal, laps: 99, seed: raceSeed, attract: true, quality: renderer.qname });
     state.me = null;
     raceCam.cut.t = 0;
     audio.playMusic(TITLE_MUSIC);
@@ -316,7 +448,7 @@ function goTitle() {
     audio.engine(false);
     showScreen('s-title');
     DD.ready = true;
-  });
+  }, raceAssets(COURSES[idx], CHARACTERS));
 }
 
 function entrantsFor(courseIdx) {
@@ -338,6 +470,7 @@ function entrantsFor(courseIdx) {
 function startRace(idx, restart = false) {
   state.courseIdx = idx;
   state.inRace = false;
+  endCeremony(); fx2d.clear();
   // VR: the headset session has to be requested inside this click
   if (state.control === 'vr' && xr.supported && !inVR()) {
     xr.enter().catch((e) => {
@@ -359,14 +492,14 @@ function startRace(idx, restart = false) {
     const race = state.race = new Race({
       scene: state.world.scene, course, track: state.world.track, hazards: state.world.hazards, entrants,
       cls: SPEED_CLASSES[settings.cls] || SPEED_CLASSES.normal, laps: state.testDrive ? 99 : settings.laps, seed: raceSeed,
-      autoplay: params.has('autoplay'),
+      autoplay: params.has('autoplay'), quality: renderer.qname,
     });
     state.me = race.karts.find((k) => k.isHuman);
     race.on(onRaceEvent);
     raceCam.snap(state.me);
     raceCam.t = 0;
     hud.setup(race, state.me, course, state.control === 'hands' && hands.ready);
-    hud.showBanner(courseLabel(idx), course.name, true);
+    if (!state.testDrive) hud.showBanner(courseLabel(idx), course.name, true, course.tagline, cupOf(idx)?.id);
     hud.show(state.control !== 'vr');
     if (state.control === 'vr') {
       cockpit.attach(state.world.scene);
@@ -377,13 +510,14 @@ function startRace(idx, restart = false) {
     }
     $('touch').classList.toggle('show', state.control === 'pad' && matchMedia('(pointer: coarse)').matches);
     document.body.classList.toggle('touch-mode', $('touch').classList.contains('show'));
-    audio.playMusic(course.music);
+    audio.playMusic(course.id);
     audio.setTempo(1);
     state.inRace = true; state.paused = false; state.resultsTimer = 0;
     showScreen(null);
+    rumble.t = {};
     if (params.has('skipintro') || state.testDrive) race.skipIntro();
     if (state.testDrive || params.has('tune')) tuner?.open(idx);
-  });
+  }, raceAssets(COURSES[idx], CHARACTERS));
 }
 
 function startGP() {
@@ -399,7 +533,7 @@ function nextGPRace() {
 
 function pause(on, silent = false) {
   if (!state.inRace) return;
-  state.paused = on;
+  state.paused = on; audio.pause(on);
   if (on) {
     audio.engine(false); audio.play('back'); showScreen('s-pause');
     if (inVR()) vrPauseMenu();
@@ -423,30 +557,68 @@ $('h-pause').addEventListener('click', (e) => { e.stopPropagation(); if (state.i
 
 // ---------------------------------------------------------------------------------------------
 // race events → HUD and sound
+// how strongly something at pos concerns the player: 1 right here … 0 at `reach` metres
+const nearMe = (pos, reach) => (pos && state.me ? clamp(1 - pos.distanceTo(state.me.pos) / reach, 0, 1) : 0);
+// the controller shakes, but not again and again for the same thing
+function rumble(power, ms, key = '', gap = 0) { const t = rumble.t[key] || 0; if (gap && elapsed - t < gap) return; rumble.t[key] = elapsed; input.rumble(power, ms); }
+rumble.t = {};
 function onRaceEvent(type, d) {
   const me = state.me;
   const mine = d.kart === me;
   if (inVR()) vrEvent(type, d, me, mine);
+  audio.event(type, d, me); // (what the others do, where it happens, and the voices)
+  if (d.hurt && d.by && d.by !== d.kart) d.by.rig?.act?.('gotcha'); // whoever landed the hit enjoys it
   switch (type) {
-    case 'count': hud.flash(String(d.n), '', 0.95); audio.play('count'); if (d.n === 3) hud.showBanner('', '', false); break;
-    case 'go': hud.flash('GO!', 'go', 1.1); audio.play('go'); if (me.rocket) { audio.play('boost'); hud.flash('ロケットスタート！', 'go small', 1.3); } break;
-    case 'lap':
-      if (d.final) { hud.flash('ファイナルラップ！', 'small', 1.6); audio.play('finallap'); audio.setTempo(1.1); }
-      else { hud.flash(`LAP ${d.lap}`, 'small', 1.2); audio.play('lap'); }
+    case 'count': hud.word(d.n, { dur: 0.95 }); audio.play('count'); rumble(0.25, 60); if (d.n === 3) hud.showBanner('', '', false); break;
+    case 'go':
+      hud.word(me.rocket ? 'rocket' : 'go', { cls: me.rocket ? 'wide' : '', dur: 1.15 }); audio.play('go');
+      if (me.rocket) { audio.play('boost'); rumble(0.7, 260); }
       break;
-    case 'finish':
-      hud.flash(`GOAL!  ${d.place}位`, 'go', 2.4);
-      audio.play('finish', d.place);
-      audio.engine(false);
+    case 'lap': {
+      const t = hud.lapDone(state.race.raceTime), best = !state.testDrive && record('lap', COURSES[state.courseIdx].id, t);
+      const sub = fmtTime(t) + (best ? '　しんきろく！' : '');
+      if (d.final) { hud.word('final', { cls: 'wide', sub, dur: 2.1 }); audio.play('finallap'); audio.setTempo(1.1); }
+      else { hud.word(`${d.lap}周め`, { cls: 'mid', sub, dur: 1.7 }); audio.play('lap'); }
       break;
+    }
+    case 'finish': {
+      const id = COURSES[state.courseIdx].id;
+      hud.word('goal', { cls: 'goal', sub: fmtTime(state.race.raceTime), dur: 2.6 });
+      if (!state.testDrive) { record('lap', id, hud.lapDone(state.race.raceTime)); state.newRecord = record('race', `${id}.${state.race.laps}`, me.finishTime || state.race.raceTime); }
+      if (d.place <= 3 && !inVR()) fx2d.confetti(d.place === 1 ? 170 : 90);
+      audio.play('finish', d.place); audio.engine(false); rumble(0.6, 400);
+      break;
+    }
     case 'done': state.resultsTimer = 2.2; break;
     case 'itemget': if (mine) audio.play('itemget'); break;
     case 'itemready': if (mine) audio.play('itemready'); break;
-    case 'use': if (mine) audio.play(d.item === 'triple' || d.item === 'boost' ? 'boost' : 'use_' + d.item); break;
-    case 'shothit': case 'trap':
-      if (mine && d.hurt) { audio.play('hit'); raceCam.addShake(0.9); input.rumble(1, 260); }
-      else if (d.by === me && d.hurt) { hud.flash('ヒット！', 'small', 0.9); audio.play('trick'); }
+    case 'use':
+      if (mine) sfx('use_' + d.item, ({ boost: 'boost', triple: 'boost', triplebubble: 'use_bubble', firework: 'use_homing', cream: 'use_pudding', ghost: 'use_shield', bell: 'itemget', giant: 'use_shield', meteor: 'use_comet', express: 'use_comet' })[d.item] || 'use_' + d.item);
       break;
+    case 'hold': if (mine) sfx('hold', 'select'); break;
+    case 'guard': if (mine) { audio.play('shieldpop'); hud.word('ガード！', { cls: 'mid', dur: 0.9 }); rumble(0.5, 140); } break;
+    case 'steal':
+      if (d.from) hud.feed(d.kart, 'ghost', d.from);
+      if (d.from === me) { hud.announce('ghost', `${d.kart.char.name}に ${ITEMS[d.item]?.name || 'アイテム'}を とられた！`, { mine: true }); audio.play('back'); }
+      else if (mine) hud.announce('ghost', `${ITEMS[d.item]?.name || 'アイテム'}を いただいた！`, { mine: true });
+      break;
+    case 'shothit': case 'trap':
+      if (d.hurt && (type === 'shothit' || d.by || mine)) hud.feed(d.by, d.kind || (type === 'trap' ? 'pudding' : ''), d.kart);
+      if (mine && d.hurt) { audio.play('hit'); raceCam.addShake(0.9); rumble(1, 280); renderer.post.hit = 1; }
+      else if (d.by === me && d.hurt) { hud.word('ヒット！', { cls: 'mid gold', dur: 0.95 }); sfx('hitother', 'trick'); rumble(0.3, 80); }
+      break;
+    case 'shard': if (mine) sfx('shard', 'tick', d.n || 0); break;
+    case 'warn': if (mine) { sfx('warn', 'wrong'); rumble(0.35, 90, 'warn', 1); } break;
+    case 'cream': if (mine && d.hurt !== false) { sfx('cream', 'use_pudding'); rumble(0.4, 160); } break; // (the cream itself: fx2d, from k.cream)
+    case 'bell':
+      if (mine && d.hurt) { hud.announce('bell', 'ちびちび ベル！ 小さく なった', { mine: true }); renderer.post.hit = 0.6; rumble(0.6, 300); sfx('tiny', 'bell', 1); }
+      else if (d.by === me && onRaceEvent.bell !== elapsed) { onRaceEvent.bell = elapsed; hud.announce('bell', 'みんな 小さく なった！', { mine: true }); }
+      break;
+    case 'meteor': // launch → lock (it circles over somebody) → fall → land
+      if (d.phase === 'launch' || !d.phase) { sfx('meteor', 'use_comet'); hud.announce('meteor', mine ? 'ながれぼしに ねらわれた！ ブーストで よけて' : `ながれぼしが ${d.kart ? d.kart.char.name + 'を ' : ''}ねらってる`, { mine, dur: mine ? 4 : 2.6 }); if (mine) rumble(0.5, 200); }
+      else if (d.phase === 'fall' && mine) { sfx('meteorfall', 'count'); rumble(0.8, 300); }
+      break;
+    case 'explode': { const n = nearMe(d.pos, 45); if (n > 0) { sfx('explode', 'bump', n); raceCam.addShake(1.1 * n * n); rumble(n, 120 + 220 * n); } break; }
     case 'bump':
       if (d.a === me || d.b === me) {
         const j = Math.min(1, d.power / 9);
@@ -455,20 +627,26 @@ function onRaceEvent(type, d) {
       break;
     case 'trainbell': audio.play('bell', d.vol); break;
     case 'trainhorn': audio.play('horn', d.vol); break;
-    case 'pad': if (mine) audio.play('pad'); break;
+    case 'pad': if (mine) { audio.play('pad'); rumble(0.4, 160, 'pad', 0.4); } break;
     case 'jump': if (mine) audio.play('jump'); break;
     default:
-      if (type.startsWith('kart:') && mine) {
-        const e = type.slice(5);
-        if (e === 'hop') audio.play('hop');
-        else if (e.startsWith('miniturbo')) audio.play('miniturbo', Number(e.slice(-1)));
-        else if (e.startsWith('driftlevel')) audio.play('driftlevel', Number(e.slice(-1)));
-        else if (e === 'wall') { audio.play('wall'); raceCam.addShake(0.6); input.rumble(0.8, 140); }
-        else if (e === 'shieldpop') audio.play('shieldpop');
-        else if (e === 'trick') { audio.play('trick'); hud.flash('トリック！', 'small', 0.8); }
-        else if (e === 'respawn') audio.play('respawn');
-      }
+      if (type.startsWith('kart:') && mine) kartEvent(type.slice(5));
   }
+}
+// what your own kart does
+function kartEvent(e) {
+  if (e === 'hop') audio.play('hop');
+  else if (e === 'land') sfx('land', 'none');
+  else if (e === 'driftstart') sfx('driftstart', 'none');
+  else if (e.startsWith('miniturbo')) { const n = Number(e.slice(-1)); audio.play('miniturbo', n); rumble(0.3 + 0.15 * n, 100 + 60 * n); }
+  else if (e.startsWith('driftlevel')) { audio.play('driftlevel', Number(e.slice(-1))); rumble(0.2, 40); }
+  else if (e === 'wall') { audio.play('wall'); raceCam.addShake(0.6); rumble(0.8, 140, 'wall', 0.25); }
+  else if (e === 'scrape') { sfx('scrape', 'none'); rumble(0.25, 60, 'scrape', 0.15); }
+  else if (e === 'shieldpop') { audio.play('shieldpop'); rumble(0.4, 120); }
+  else if (e === 'trick') { audio.play('trick'); hud.word('トリック！', { cls: 'mid gold', dur: 0.9 }); rumble(0.3, 90); }
+  else if (e === 'chargejump') sfx('chargejump', 'jump');
+  else if (e === 'slipboost') { sfx('slipboost', 'boost'); rumble(0.35, 160); }
+  else if (e === 'respawn') audio.play('respawn');
 }
 
 // the same events inside the headset: big messages and controller rumble
@@ -483,6 +661,12 @@ function vrEvent(type, d, me, mine) {
       if (mine && d.hurt) rum(1, 350);
       else if (d.by === me && d.hurt) cockpit.message('ヒット！', { size: 130, dur: 0.9 });
       break;
+    case 'guard': if (mine) { cockpit.message('ガード！', { size: 130, dur: 0.9 }); rum(0.5, 140); } break;
+    case 'meteor': if (mine && (d.phase === 'launch' || !d.phase)) { cockpit.message('ながれぼしに ねらわれた！', { size: 100, dur: 2, sub: 'ブーストで よけて' }); rum(0.5, 200); } break;
+    case 'bell': if (mine && d.hurt) { cockpit.message('小さく なった！', { size: 110, dur: 1.4 }); rum(0.6, 300); } break;
+    case 'cream': if (mine && d.hurt !== false) rum(0.4, 160); break;
+    case 'warn': if (mine) rum(0.3, 80); break;
+    case 'explode': { const n = nearMe(d.pos, 40); if (n > 0) rum(n, 100 + 200 * n); break; }
     case 'bump': if (d.a === me || d.b === me) rum(0.5 + 0.5 * Math.min(1, d.power / 9), 110); break;
     case 'pad': case 'jump': if (mine) rum(0.35, 120); break;
     case 'itemready': if (mine) rum(0.2, 40); break;
@@ -499,38 +683,52 @@ function vrEvent(type, d, me, mine) {
 
 // ---------------------------------------------------------------------------------------------
 // results
-// your racer on the results screen: all smiles on the podium, a shrug in the middle, sulking at the back
-const moodShots = new Map();
-function resultShot(me) {
-  const mood = me.place <= 3 ? EXPR.happy : me.place <= 5 ? EXPR.normal : EXPR.sad, key = me.char.id + mood;
-  if (mood === EXPR.happy || inVR()) return kartShots.get(me.char.id) || portraits.get(me.char.id); // (no extra WebGL context inside a VR session)
-  if (!moodShots.has(key)) moodShots.set(key, renderKartShots(384, mood, [me.char.id]).get(me.char.id));
-  return moodShots.get(key) || kartShots.get(me.char.id);
+const faceImg = (id) => `<img alt="" src="${portraits.get(id) || ''}" style="--c:${charById(id).kart}">`;
+// numbers that count up; done() at the end
+function countUp(list, ms, done) {
+  const t0 = performance.now(), own = countUp.id = (countUp.id || 0) + 1;
+  const step = () => {
+    if (own !== countUp.id) return;
+    const u = clamp((performance.now() - t0) / ms, 0, 1);
+    for (const [el, from, to, fmt] of list) el.textContent = fmt(Math.round(from + (to - from) * u));
+    if (u < 1) { audio.play('tick'); setTimeout(step, 45); } else done?.();
+  };
+  step();
 }
 function showResults() {
   const race = state.race, me = state.me;
   state.inRace = false;
-  audio.engine(false);
+  audio.engine(false); hud.show(false);
+  $('touch').classList.remove('show');
   const order = race.standings();
-  const gp = state.gp;
+  const gp = state.gp, before = gp && new Map(gp.totals);
   if (gp) {
     order.forEach((k, i) => gp.totals.set(k.char.id, (gp.totals.get(k.char.id) || 0) + (POINTS[i] || 0)));
     gp.results.push(order.map((k) => k.char.id));
   }
-  $('res-title').textContent = `${me.place}位 ${me.place === 1 ? '— 優勝！' : me.place <= 3 ? '— 表彰台！' : ''}`;
-  $('res-hero').style.setProperty('--c', me.char.kart);
-  $('res-hero').innerHTML = `<div class="rplace ${me.place <= 3 ? 'p' + me.place : ''}"><span class="n">${me.place}</span><span class="u">位</span></div>
-    <img alt="${me.char.name}" src="${resultShot(me) || ''}"><div class="nm outline">${me.char.name}</div>`;
-  $('res-table').innerHTML = order.map((k, i) => `<div class="rrow ${k === me ? 'me' : ''}" style="animation-delay:${0.05 * i}s">
-    <span class="pl outline" style="color:${['#ffd93b', '#e6ecff', '#ffb070'][i] || '#fff'}">${i + 1}</span>
-    <img alt="" src="${portraits.get(k.char.id) || ''}" style="--c:${k.char.kart}"><span>${k.char.name}</span>
-    <span class="tm">${k.estimated ? '— —' : fmtTime(k.finishTime)}</span>
-    <span class="pt">${gp ? `+${POINTS[i] || 0}　計 ${gp.totals.get(k.char.id)}` : ''}</span></div>`).join('');
-  const btns = gp
-    ? (gp.index < gp.cup.courses.length - 1 ? '<button class="btn primary big" data-nav data-act="next">つぎの レースへ</button>' : '<button class="btn primary big" data-nav data-act="gp-final">総合結果へ</button>') + '<button class="btn" data-nav data-act="quit">タイトルへ</button>'
-    : '<button class="btn primary big" data-nav data-act="again">もう一度</button><button class="btn" data-nav data-act="courses">コースを えらぶ</button><button class="btn" data-nav data-act="quit">タイトルへ</button>';
-  $('res-btns').innerHTML = btns;
+  // the live race stays on the left (your racer celebrates or sulks there), the table comes in on the right
+  const q = me.char.quotes, line = q && (me.place <= 3 ? q.win : me.place >= 6 ? q.lose : me.char.line);
+  $('res-title').textContent = gp ? `${gp.cup.name} 第${gp.index + 1}レース` : COURSES[state.courseIdx].name;
+  $('res-hero').innerHTML = `<img alt="${me.place}位" src="assets/ui/place-${me.place}.webp">${line ? `<div class="q">「${line}」</div>` : ''}${state.newRecord ? '<div class="rec">しんきろく！</div>' : ''}`;
+  state.newRecord = false;
+  $('res-table').innerHTML = order.map((k, i) => `<div class="rrow ${k === me ? 'me' : 'ot'}" data-id="${k.char.id}" style="animation-delay:${0.15 + 0.06 * i}s">
+    <span class="pl">${i + 1}</span>${faceImg(k.char.id)}<span>${k.char.name}</span>
+    <span class="tm">${k.estimated ? '— —' : fmtTime(k.finishTime)}</span>${gp ? `<span class="pt"><i>+${POINTS[i] || 0}</i><b>${before.get(k.char.id) || 0}</b></span>` : ''}</div>`).join('');
+  $('res-btns').innerHTML = gp
+    ? (gp.index < gp.cup.courses.length - 1 ? '<button class="btn primary big" data-nav data-act="next">つぎの レースへ</button>' : '<button class="btn primary big" data-nav data-act="gp-final">ひょうしょうしきへ</button>') + '<button class="btn" data-nav data-act="quit">やめる</button>'
+    : '<button class="btn primary big" data-nav data-act="again">もう いちど</button><button class="btn" data-nav data-act="courses">コースへ</button><button class="btn" data-nav data-act="quit">タイトルへ</button>';
   showScreen('s-results');
+  if (gp) {
+    // the points run up, then the rows slide into the order of the cup so far
+    const rows = [...$('res-table').children], total = (r) => gp.totals.get(r.dataset.id) || 0;
+    setTimeout(() => {
+      if (state.screen !== 's-results') return;
+      countUp(rows.map((r) => [r.querySelector('.pt b'), before.get(r.dataset.id) || 0, total(r), String]), 900, () => {
+        const h = rows[1] ? rows[1].offsetTop - rows[0].offsetTop : 0, sorted = [...rows].sort((a, b) => total(b) - total(a));
+        rows.forEach((r, i) => { const j = sorted.indexOf(r); r.style.transform = `translateY(${(j - i) * h}px)`; r.querySelector('.pl').textContent = j + 1; });
+      });
+    }, 1100);
+  }
   if (inVR()) {
     cockpit.openMenu({
       title: `${me.place}位 ${me.place === 1 ? '— 優勝！' : me.place <= 3 ? '— 表彰台！' : ''}`,
@@ -547,15 +745,16 @@ function showGPFinal() {
   const ids = [...gp.totals.keys()].sort((a, b) => gp.totals.get(b) - gp.totals.get(a));
   const myId = settings.char;
   const myPlace = ids.indexOf(myId) + 1;
-  $('gp-title').textContent = myPlace === 1 ? `${gp.cup.name} 優勝！ おめでとう！` : `${gp.cup.name} 総合 ${myPlace}位`;
-  const pod = [ids[1], ids[0], ids[2]].map((id, j) => {
-    if (!id) return '<div></div>';
-    const pl = [2, 1, 3][j], h = [90, 130, 64][j], col = ['#c9d2ff', '#ffd93b', '#ffb070'][j];
-    return `<div><img alt="" src="${kartShots.get(id) || portraits.get(id) || ''}" style="animation-delay:${[0.25, 0.5, 0][j]}s"><div class="outline">${charById(id).name}</div><div class="blk outline" style="height:${h}px;background:${col};color:#fff">${pl}</div></div>`;
-  }).join('');
-  $('gp-podium').innerHTML = pod;
-  $('gp-table').innerHTML = ids.map((id, i) => `<div class="rrow ${id === myId ? 'me' : ''}" style="animation-delay:${0.05 * i}s"><span class="pl outline">${i + 1}</span><img alt="" src="${portraits.get(id) || ''}" style="--c:${charById(id).kart}"><span>${charById(id).name}</span><span class="tm">${gp.results.map((r) => r.indexOf(id) + 1 + '位').join(' ・ ')}</span><span class="pt">${gp.totals.get(id)} pt</span></div>`).join('');
+  const key = `${gp.cup.id}.${settings.cls}`;
+  if (myPlace && myPlace < (records.cup[key] || 9)) { records.cup[key] = myPlace; saveRecords(); refreshSetup(); }
+  $('gp-title').textContent = myPlace === 1 ? `${gp.cup.name} ゆうしょう！` : `${gp.cup.name} ${myPlace}位`;
+  $('gp-title').classList.toggle('gold', myPlace === 1);
+  $('gp-podium').innerHTML = myPlace <= 3 ? `<img alt="${gp.cup.name}の トロフィー" src="assets/ui/cup-${gp.cup.id}-${METALS[myPlace - 1]}.webp">` : '';
+  if (myPlace <= 3) $('gp-podium').firstChild.animate([{ opacity: 0, transform: 'translateY(-60%) scale(.6) rotate(-12deg)' }, { opacity: 1, transform: 'translateY(4%) scale(1.06)', offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 900, delay: 700, fill: 'backwards', easing: 'cubic-bezier(.3,1,.4,1)' });
+  $('gp-table').innerHTML = ids.map((id, i) => `<div class="rrow ${id === myId ? 'me' : 'ot'}" style="animation:rowIn .4s ${0.4 + 0.07 * i}s backwards"><span class="pl">${i + 1}</span>${faceImg(id)}<span>${charById(id).name}</span><span class="pt">${gp.totals.get(id)}</span></div>`).join('');
   audio.play('finish', myPlace);
+  hud?.show(false);
+  if (!inVR()) startCeremony(ids);
   showScreen('s-gp');
   if (inVR()) {
     cockpit.openMenu({
@@ -564,6 +763,58 @@ function showGPFinal() {
       buttons: [{ id: 'quit', label: 'おわる', primary: true }],
     }, (id) => act(id));
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// the ceremony: the three best karts of the cup on a podium across the start line of the last course
+const PODIUM = [[0, 1.25], [1, 0.8], [-1, 0.45]]; // place 1 2 3 → which side (+ is the kart's left, the viewer's left… seen from in front the right), height
+function startCeremony(ids) {
+  const race = state.race, tr = state.world?.track; if (!race || !tr) return;
+  endCeremony();
+  const g = new THREE.Group(); g.name = 'podium';
+  const p = mod(Math.min(tr.N * 0.02, 26 / tr.step), tr.N), at = tr.pointAt(p, 0), ahead = tr.pointAt(p + 6 / tr.step, 0), yaw = Math.atan2(ahead.x - at.x, ahead.z - at.z);
+  g.position.copy(at); g.rotation.y = yaw;
+  const cream = new THREE.MeshStandardMaterial({ color: '#fff2dc', roughness: 0.45 }), gold = new THREE.MeshStandardMaterial({ color: '#ffc02a', roughness: 0.28, metalness: 0.55 }), ink = new THREE.MeshStandardMaterial({ color: '#2c1d73', roughness: 0.4 });
+  const karts = ids.slice(0, 3).map((id) => race.karts.find((k) => k.char.id === id)).filter(Boolean);
+  for (const k of race.karts) k.rig.root.visible = karts.includes(k);
+  const W = 3.9;
+  karts.forEach((k, i) => {
+    const [side, h] = PODIUM[i], b = new THREE.Group(); b.position.set(side * W, 0, i ? -0.25 : 0);
+    const prof = [[0, h], [1.72, h], [1.86, h - 0.05], [1.9, h - 0.16], [1.9, 0.06], [2.0, -0.4], [0, -0.4]].map(([x, y]) => new THREE.Vector2(x, y)).reverse();
+    const drum = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), i ? cream : cream); drum.castShadow = drum.receiveShadow = true; b.add(drum);
+    for (const [y, r, m] of [[h - 0.1, 1.9, gold], [0.1, 1.94, ink]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.055, 10, 64), m); t.rotation.x = Math.PI / 2; t.position.y = y; b.add(t); }
+    const tex = new THREE.TextureLoader().load(`assets/ui/place-${i + 1}.webp`); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const s = Math.min(1.5, h * 0.98), pl = new THREE.Mesh(new THREE.PlaneGeometry(s * 1.34, s), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+    pl.position.set(0, h * 0.5 + 0.02, 2.02); b.add(pl);
+    g.add(b);
+    k.rig.setLod?.(0); k.rig.look?.({ rainbow: 0, ghost: 0, flash: 0 });
+  });
+  state.world.scene.add(g);
+  const R = new THREE.Matrix4().makeRotationY(yaw), v = new THREE.Vector3();
+  state.ceremony = {
+    t: 0, g, karts, yaw, at, burst: 0,
+    update(dt) {
+      this.t += dt;
+      karts.forEach((k, i) => {
+        const [side, h] = PODIUM[i], t = this.t - 0.35 * (2 - i), drop = t < 0 ? 3 : Math.max(0, 3 * (1 - t / 0.35) ** 3); // third, second, first drop onto their steps
+        v.set(side * W, h + drop + (t > 0.35 ? Math.max(0, Math.sin((t - 0.35) * 5.2 + i * 1.3)) * 0.10 : 0), i ? -0.25 : 0).applyMatrix4(R).add(at);
+        k.pos.copy(v); const r = k.rig.root; r.visible = t > -0.05; r.position.copy(v); r.rotation.set(0, yaw + side * -0.16 + Math.sin(this.t * 0.6 + i) * 0.05, 0);
+        k.rig.visual.position.set(0, 0, 0); k.rig.visual.rotation.set(0, 0, 0); k.rig.visual.scale.set(1, 1, 1); k.rig.visual.visible = true; if (k.rig.blob) k.rig.blob.visible = t > 0.35;
+        const f = k.podium || (k.podium = Object.create(k, { finished: { value: true, writable: true }, place: { value: i + 1, writable: true }, speed: { value: 0, writable: true }, steer: { value: 0, writable: true }, spin: { value: 0, writable: true } }));
+        animateDriver(k.rig, f, dt);
+      });
+      if (this.t > 1.4 && (this.burst -= dt) <= 0) { this.burst = 1.5; v.set((Math.random() - 0.5) * 12, 4 + Math.random() * 2, 0).applyMatrix4(R).add(at); race.fx.burst('confetti', v, {}); }
+      // the camera comes down from the side and settles in front
+      const e = 1 - Math.exp(-this.t * 0.9), a = yaw + (1 - e) * 1.1 + Math.sin(this.t * 0.22) * 0.12, D = 13.2 - 1.2 * e, asp = camera.aspect < 1.5 ? 1.3 : 1;
+      camera.position.set(at.x + Math.sin(a) * D * asp, at.y + 5.4 - 2.7 * e, at.z + Math.cos(a) * D * asp); camera.lookAt(at.x, at.y + 1.75, at.z);
+      if (Math.abs(camera.fov - 40) > 0.01) { camera.fov = 40; camera.updateProjectionMatrix(); }
+    },
+  };
+  setTimeout(() => { if (state.ceremony) fx2d.confetti(200); }, 1300);
+}
+function endCeremony() {
+  const c = state.ceremony; if (!c) return; state.ceremony = null;
+  c.g.removeFromParent(); disposeTree(c.g); for (const k of state.race?.karts || []) k.podium = null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -599,8 +850,11 @@ function tick(dt, raw = dt) {
     if (vrInput.recenterEdge) cockpit.recenter();
     if (cockpit.needCenter > 0 && --cockpit.needCenter === 0) cockpit.recenter();
   }
-  const race = state.race;
-  if (race && !state.paused) {
+  const race = state.race, cer = state.ceremony;
+  // a menu with its own sky covers the race completely: nothing to simulate or draw behind it
+  if (state.covered && !vr) { nav.updateHand(dt, hands); updateHandSetup(); measure(Math.min(raw, 2)); return; }
+  if (cer && race) { cer.update(dt); race.fx.update(dt); }
+  else if (race && !state.paused && !state.frozen) {
     humanCtl.clear();
     if (state.me) humanCtl.set(state.me, ctl);
     stepRace(race, dt, humanCtl);
@@ -611,20 +865,28 @@ function tick(dt, raw = dt) {
     let mode = 'attract';
     if (me) mode = race.phase === 'intro' ? 'intro' : me.finished ? 'finish' : 'chase';
     let camPos = camera.position;
-    if (vr && me && cockpit.kart === me) {
+    if (cer) { /* (it has moved the camera already) */ }
+    else if (vr && me && cockpit.kart === me) {
       cockpit.update(dt, race, ctl);
       camPos = cockpit.worldPosition(vrWorldPos);
     } else if (state.freeCam) { camera.position.copy(state.freeCam.pos); camera.lookAt(state.freeCam.look); camera.fov = state.freeCam.fov; camera.updateProjectionMatrix(); }
     else if (!state.paused && !vr) raceCam.update(dt, race, me || race.karts[0], mode);
-    if (!state.freeCam) race.cameraCull(camPos);
-    const focus = state.freeCam ? state.freeCam.look : me ? me.pos : race.karts[raceCam.cut.kart]?.pos;
+    if (!state.freeCam && !cer) race.cameraCull(camPos);
+    shiftView(vr || innerWidth < innerHeight ? 0 : state.screen === 's-results' ? 0.21 : state.screen === 's-gp' ? 0.1 : 0, dt);
+    const focus = cer ? cer.at : state.freeCam ? state.freeCam.look : me ? me.pos : race.karts[raceCam.cut.kart]?.pos;
     state.world.update(dt, elapsed, vr ? { position: camPos } : camera, focus);
     const sh = vr ? 1800 : renderer.r.getDrawingBufferSize(new THREE.Vector2()).y;
-    race.parts.add.setScale(sh, vr ? 100 : camera.fov); race.parts.soft.setScale(sh, vr ? 100 : camera.fov);
+    race.fx.setView(sh, vr ? 100 : camera.fov);
+    // the picture answers to what happens to you: the rush of a boost, a knock
+    const P = renderer.post;
+    P.time = elapsed;
+    P.speed = damp(P.speed, me && !me.finished && !state.paused && (me.boost > 0 || me.comet > 0) ? 1 : 0, 7, dt);
+    P.hit = damp(P.hit, 0, 5, dt);
     if (me && state.inRace && !state.paused) tuner?.update(me, dt);
     if (me && state.inRace && !state.paused) {
       audio.engine(race.phase !== 'intro' && !me.finished, Math.max(0, me.speed) / me.maxSpeed, me.boost > 0, me.drift.active);
-      if (!vr) hud.update(dt, race, me, state.control === 'hands' ? hands : null, audio);
+      audio.frame(dt, race, me, { vr });
+      if (!vr) hud.update(dt, race, me, state.control === 'hands' ? hands : null, audio, camera);
       else if (me.roulette > 0) { cockpit.tickT = (cockpit.tickT || 0) - dt; if (cockpit.tickT <= 0) { cockpit.tickT = 0.07; audio.play('tick'); } }
       if (race.phase === 'intro' && (ctl.item || ctl.drift) && race.phaseT > 0.6) race.skipIntro();
     }
@@ -633,11 +895,24 @@ function tick(dt, raw = dt) {
       if (state.resultsTimer <= 0) showResults();
     }
   }
+  const me2 = state.me;
+  if (!vr) fx2d.update(state.paused ? 0 : dt, me2 && state.inRace ? me2.cream || 0 : 0, me2 && me2.boost > 0 ? 1 : 0);
   if (state.screen !== 'race') nav.updateHand(dt, hands);
   updateHandSetup();
   renderer.render();
   measure(Math.min(raw, 2));
 }
+
+// slide the whole picture sideways (the results table covers the right half: the kart moves over to the left)
+function shiftView(to, dt) {
+  const v = damp(state.shift, to, 4, dt), s = Math.abs(v - to) < 0.0005 ? to : v;
+  if (s === state.shift && (s === 0 || camera.view?.fullWidth === innerWidth)) return;
+  state.shift = s;
+  if (s) camera.setViewOffset(innerWidth, innerHeight, innerWidth * s, 0, innerWidth, innerHeight); else if (camera.view?.enabled) camera.clearViewOffset();
+}
+
+// the renderer, the scenery and the effects all follow the quality setting
+function setGameQuality(q) { renderer.setQuality(q); state.world?.setQuality(renderer.qname); state.race?.setQuality(renderer.qname); }
 
 function measure(dt) {
   state.fpsAcc += dt; state.fpsN++;
@@ -647,7 +922,7 @@ function measure(dt) {
       state.lowT = state.fps < 40 ? state.lowT + 1 : 0;
       if (state.lowT >= 5 && renderer.qname !== 'low') {
         const next = renderer.qname === 'high' ? 'mid' : 'low';
-        renderer.setQuality(next); settings.quality = next; saveSettings();
+        setGameQuality(next); settings.quality = next; saveSettings();
         toast(`動きが 重いので 画質を「${next === 'mid' ? '中' : '低'}」に 下げました`);
         state.lowT = 0;
       }
@@ -665,13 +940,14 @@ function reportError(e) {
 // boot
 async function boot() {
   showScreen('s-loading');
-  $('load-text').textContent = 'キャラクターを 準備中…';
   await new Promise((r) => setTimeout(r, 20));
+  await preload(CHARACTERS.flatMap((c) => racerAssets(c)), (n, total) => loadProgress(total ? n / total : 1));
   portraits = renderPortraits(256);
   kartShots = renderKartShots(384);
   charPreview = new CharPreview($('chprev'));
-  $('cast').innerHTML = CHARACTERS.map((c, i) => `<img alt="${c.name}" title="${c.name}" src="${portraits.get(c.id) || ''}" style="--c:${c.kart};animation-delay:${-i * 0.32}s">`).join('');
-  nav.onFocus = charFocus;
+  // the whole cast along the bottom of the title, the ones in front lower and larger
+  $('cast').innerHTML = CHARACTERS.map((c, i) => { const n = CHARACTERS.length, u = (i + 0.5) / n, back = i % 2; return `<img alt="${c.name}" src="${kartShots.get(c.id) || ''}" style="left:calc(${(u * 100).toFixed(1)}% - ${back ? 7.5 : 9} * var(--u));width:calc(${back ? 15 : 18} * var(--u));bottom:calc(${back ? 3.2 : -1.6} * var(--u));z-index:${back ? 0 : 1}">`; }).join('');
+  nav.onFocus = menuFocus;
   hud = new Hud(portraits);
   tuner = new Tuner({ courses: COURSES, onCourse: (i) => startRace(i), onRestart: () => startRace(state.courseIdx, true) });
   buildCharGrid();
@@ -708,7 +984,7 @@ async function boot() {
   xr.ready.then((ok) => {
     const card = $('ctl-vr-card');
     card.classList.toggle('na', !ok);
-    $('vr-status').textContent = ok ? 'VR ヘッドセット：使えます' : 'この ブラウザでは 使えません（Meta Quest の ブラウザで 開いてね）';
+    $('vr-status').textContent = ok ? 'この 端末で つかえます' : 'この ブラウザでは つかえません';
     $('vr-status').classList.toggle('ok', ok);
   });
   for (const b of document.querySelectorAll('[data-group="vrView"] [data-val], [data-group="vrVignette"] [data-val]')) {
@@ -725,7 +1001,7 @@ async function boot() {
   } else {
     goTitle();
     const sc = params.get('screen');
-    if (sc) setTimeout(() => { if (sc === 's-course') buildCourseGrid(); go(sc); }, 200);
+    if (sc) { const open = () => (state.screen === 's-title' ? go(sc) : setTimeout(open, 100)); open(); }
   }
 }
 
@@ -755,9 +1031,21 @@ DD.debug = {
       if (r.phase === 'done') break;
     }
     r.frame(0.016);
+    if (state.me && raceCam.mode === 'chase') raceCam.snap(state.me); // (the camera did not see the way there)
     return this.state();
   },
   skipIntro() { state.race?.skipIntro(); },
+  // tests and design work: put an item in your slot (or the second), set any kart state, hold the race still
+  give(id, slot = 1, count) {
+    const k = state.me; if (!k || !ITEMS[id]) return false;
+    const n = count ?? (id.startsWith('triple') ? 3 : 1);
+    if (slot === 2) { k.item2 = id; k.item2Count = n; } else { k.roulette = 0; k.item = id; k.itemCount = n; }
+    return true;
+  },
+  setKart(st, k = state.me) { if (k) for (const [key, v] of Object.entries(st)) { if (v && typeof v === 'object' && !Array.isArray(v) && k[key]) Object.assign(k[key], v); else k[key] = v; } return !!k; },
+  freeze(on = true) { state.frozen = on; },
+  emit(type, d = {}) { onRaceEvent(type, { kart: state.me, ...d }); },
+  gpFinal(totals) { const cup = CUPS.find((c) => c.courses.includes(state.courseIdx)) || CUPS[0]; state.gp = { cup, index: 3, totals: new Map(Object.entries({ ...Object.fromEntries(state.race.standings().map((k, i) => [k.char.id, 53 - i * 7])), ...totals })), results: [], roster: null }; state.inRace = false; showGPFinal(); },
   hud(on) { hud?.show(on); },
   // fast-forward the cameras (title cuts, course intro, chase) and record frames where the lens is inside a
   // scenery object (bounding spheres of every mesh / instance outside the road and the race)
@@ -916,6 +1204,7 @@ DD.debug = {
   get race() { return state.race; },
   get raceCam() { return raceCam; },
   get charPreview() { return charPreview; },
+  get hudObj() { return hud; }, fx2d, settings, records,
   tune: { TUNE, setTune, tuneText, applyTuneText, resetTune, get panel() { return tuner; } },
   setControl(c) { state.control = c; },
 };

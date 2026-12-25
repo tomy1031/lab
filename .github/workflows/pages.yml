@@ -47,6 +47,7 @@ on:
       - 'dream-drift/sw.js'
       - 'dream-drift/js/**'
       - 'dream-drift/img/**'
+      - 'dream-drift/assets/**'
       - 'dream-drift/docs/preview.jpg'
       - 'dream-drift/tools/bundle.mjs'
       - 'rally-court/index.html'

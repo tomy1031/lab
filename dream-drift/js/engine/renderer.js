@@ -1,33 +1,34 @@
-// engine/renderer.js — WebGL renderer with optional bloom (EffectComposer) and three quality levels
+// engine/renderer.js — the WebGL renderer: quality levels, light from the course's own sky, post-processing
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Post, setGrade } from './post.js';
 
+// pixel: how many pixels per CSS pixel at most · post: the passes of engine/post.js (null = draw straight to the screen)
 export const QUALITY = {
   // vr: Quest-class headsets render two eyes at 72 Hz, so no post-processing and no shadow maps
-  vr: { pixel: 1, bloom: false, shadows: false, shadowSize: 512 },
-  high: { pixel: 1.5, bloom: true, shadows: true, shadowSize: 2048 },
-  mid: { pixel: 1.0, bloom: true, shadows: true, shadowSize: 1024 },
-  low: { pixel: 0.75, bloom: false, shadows: false, shadowSize: 512 },
+  vr: { pixel: 1, shadows: false, shadowSize: 512, post: null },
+  high: { pixel: 1.5, shadows: true, shadowSize: 2048, post: { samples: 4, levels: 6, shafts: true, ao: true, sharpen: 0.55 } },
+  mid: { pixel: 1.0, shadows: true, shadowSize: 1024, post: { samples: 4, levels: 5, shafts: false, ao: false, sharpen: 0.45 } },
+  low: { pixel: 0.75, shadows: false, shadowSize: 512, post: null },
 };
 
 export class Renderer {
   constructor(canvas, quality = 'high') {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
     r.outputColorSpace = THREE.SRGBColorSpace;
-    r.toneMapping = THREE.NeutralToneMapping;
+    r.toneMapping = THREE.CustomToneMapping; // our own curve and grade: engine/post.js
     r.toneMappingExposure = 1;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap; // with our own filter: engine/post.js
     r.xr.enabled = true;
-    const pmrem = new THREE.PMREMGenerator(r);
-    this.envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
-    this.scene = null; this.camera = null;
-    this.bloomCfg = { strength: 0.6, radius: 0.5, threshold: 0.85 };
+    r.info.autoReset = false; // count draw calls over the whole frame, post-processing passes included (render() resets)
+    this.pmrem = new THREE.PMREMGenerator(r);
+    this.roomEnv = null; // for scenes without a sky of their own
+    this.skyEnv = null;
+    this.scene = null; this.camera = null; this.postFx = null;
+    // what the race asks the picture to do, 0..1 each frame (set by main.js): speed = rush of a boost, hit = a knock,
+    // dark = lights out for a moment
+    this.post = { speed: 0, hit: 0, dark: 0, time: 0 };
     this.setQuality(quality);
     addEventListener('resize', () => this.resize());
   }
@@ -37,7 +38,9 @@ export class Renderer {
     this.qname = QUALITY[q] ? q : 'high';
     this.q = QUALITY[this.qname];
     this.r.shadowMap.enabled = this.q.shadows;
-    this.buildComposer();
+    this.postFx?.dispose();
+    this.postFx = this.q.post ? new Post(this.r, this.q.post) : null;
+    this.applyLook();
     this.resize();
     // recompiling every shader stalls the screen for a moment: only do it when shadows are switched
     if (this.scene && hadShadows !== null && hadShadows !== this.q.shadows) {
@@ -46,47 +49,60 @@ export class Renderer {
     this.onQuality?.(this.q);
   }
 
-  buildComposer() {
-    if (this.composer) { this.composer.dispose?.(); this.composer = null; }
-    if (!this.q.bloom) return;
-    const size = this.r.getDrawingBufferSize(new THREE.Vector2());
-    const rt = new THREE.WebGLRenderTarget(Math.max(1, size.x), Math.max(1, size.y), { type: THREE.HalfFloatType, samples: 4 });
-    const c = this.composer = new EffectComposer(this.r, rt);
-    this.renderPass = new RenderPass(this.scene || new THREE.Scene(), this.camera || new THREE.PerspectiveCamera());
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), this.bloomCfg.strength, this.bloomCfg.radius, this.bloomCfg.threshold);
-    c.addPass(this.renderPass);
-    c.addPass(this.bloom);
-    c.addPass(new OutputPass());
+  // scene.userData.look / .sky come from track/world.js; `bloom` (the old theme.bloom) only counts for scenes without a look
+  setScene(scene, camera, bloom = null) {
+    this.scene = scene; this.camera = camera;
+    this.look = scene.userData.look?.picture || { bloom: bloom || undefined };
+    this.applyLook();
+    this.buildEnvironment();
+    scene.userData.onSky = () => { if (this.scene === scene) this.buildEnvironment(); };
+    this.resize();
   }
 
-  setScene(scene, camera, bloom = {}) {
-    this.scene = scene; this.camera = camera;
-    scene.environment = this.envMap;
-    this.bloomCfg = { strength: 0.6, radius: 0.5, threshold: 0.85, ...bloom };
-    if (this.composer) {
-      this.renderPass.scene = scene; this.renderPass.camera = camera;
-      this.bloom.strength = this.bloomCfg.strength; this.bloom.radius = this.bloomCfg.radius; this.bloom.threshold = this.bloomCfg.threshold;
+  applyLook() {
+    if (!this.scene) return;
+    const L = this.scene.userData.look;
+    if (!L) setGrade();
+    this.postFx?.setLook(this.look, L ? new THREE.Vector3(...L.sun.dir).normalize() : null);
+  }
+
+  // reflections and soft light all round come from the very sky you see (with a hotter sun, and ground below)
+  buildEnvironment() {
+    const sky = this.scene.userData.sky, r = this.r;
+    let env;
+    if (sky) {
+      const s = new THREE.Scene(), mat = sky.userData.envMaterial();
+      s.add(new THREE.Mesh(sky.geometry, mat));
+      const tm = r.toneMapping, xr = r.xr.enabled;
+      r.xr.enabled = false;
+      const rt = this.pmrem.fromScene(s, 0, 1, 3000);
+      r.xr.enabled = xr; r.toneMapping = tm;
+      mat.dispose();
+      this.skyEnv?.dispose();
+      this.skyEnv = rt; env = rt.texture;
+    } else {
+      this.roomEnv ||= this.pmrem.fromScene(new RoomEnvironment(), 0.04);
+      env = this.roomEnv.texture;
     }
-    this.resize();
+    this.scene.environment = env;
   }
 
   resize() {
     if (this.r.xr.isPresenting) return; // the headset decides the size
-    const w = innerWidth, h = innerHeight;
-    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.q.pixel));
+    const w = innerWidth, h = innerHeight, px = Math.min(devicePixelRatio || 1, this.q.pixel);
+    this.r.setPixelRatio(px);
     this.r.setSize(w, h, false);
     if (this.camera) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
-    if (this.composer) {
-      this.composer.setPixelRatio(Math.min(devicePixelRatio || 1, this.q.pixel));
-      this.composer.setSize(w, h);
-    }
-    this.onResize?.(h * Math.min(devicePixelRatio || 1, this.q.pixel));
+    this.postFx?.setSize(Math.max(1, Math.floor(w * px)), Math.max(1, Math.floor(h * px)));
+    this.onResize?.(h * px);
   }
 
   render() {
     if (!this.scene || !this.camera) return;
-    if (this.r.xr.isPresenting) this.r.render(this.scene, this.camera);
-    else if (this.composer) this.composer.render();
+    this.r.info.reset();
+    const viaPost = !!this.postFx && !this.r.xr.isPresenting;
+    this.scene.userData.sky?.userData.output(!viaPost);
+    if (viaPost) this.postFx.render(this.scene, this.camera, this.post);
     else this.r.render(this.scene, this.camera);
   }
 }

@@ -122,7 +122,7 @@ export function disposeTree(root) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
         if (m.userData && m.userData.shared) continue;
-        for (const k of Object.keys(m)) { const v = m[k]; if (v && v.isTexture) v.dispose(); }
+        for (const k of Object.keys(m)) { const v = m[k]; if (v && v.isTexture && !v.userData.shared) v.dispose(); }
         m.dispose();
       }
     }

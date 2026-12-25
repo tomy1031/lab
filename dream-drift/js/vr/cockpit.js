@@ -1,26 +1,25 @@
 // vr/cockpit.js — everything you see in VR besides the course:
 //   the rig that seats you in your kart (1st person) or follows it (3rd person), yaw only so the horizon
 //   never tilts; a steering wheel that sits where your controllers are and turns exactly as your hands do;
-//   two panels at the top of the view, clear of the wheel and your hands: the item (up left) and your place,
-//   lap and time (up right); a controls card before the start;
+//   two panels at the top of the view, clear of the wheel and your hands: both item slots and your shards (up left)
+//   and your place, lap and time (up right); a small badge at the side something is coming up from behind;
+//   a controls card before the start;
 //   big messages (3-2-1, LAP, GOAL); menu panels with laser pointers; and a comfort vignette that narrows
 //   the view while the kart turns hard.
 import * as THREE from 'three';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { VRPanel, roundRect, text } from './panel.js';
+import { VRPanel, roundRect, text, FONT, DISP, INK, CREAM, GOLD } from './panel.js';
 import { WHEEL_X, WHEEL_Y } from './vrinput.js';
 import { ITEM_IDS, ITEMS, itemIconURL } from '../race/items.js';
 import { clamp, damp, dampAngle, wrapAngle } from '../engine/util.js';
-import { fmtTime } from '../ui/hud.js';
+import { fmtTime, threatBehind } from '../ui/hud.js';
 
 const SEAT_Y = 1.55, SEAT_Z = -0.25; // eye point in kart space (+z forward)
 const UP = new THREE.Vector3(0, 1, 0);
-const RANK_COLORS = [['#fff6b0', '#ffc61a'], ['#ffffff', '#b9c6e8'], ['#ffd8b0', '#e0803a']];
 // the two HUD panels, in the seat frame (eyes at the origin, -z ahead): up left and up right, facing you
 const POD_ITEM = new THREE.Vector3(-0.5, 0.2, -1.12), POD_STATUS = new THREE.Vector3(0.5, 0.2, -1.12);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _e = new THREE.Euler(), _m = new THREE.Matrix4();
-const FONT = '"M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
 const WHEEL_R = 0.19; // radius of the wheel model
 // where the wheel waits (seat frame, eyes at the origin) until you first take hold of it
 const WHEEL_HOME = new THREE.Vector3(0, -0.42, -0.42), WHEEL_HOME_R = 0.2;
@@ -57,16 +56,22 @@ export class VRCockpit {
     this.rig.add(this.hint);
 
     // HUD panels: the item, and place / lap / time. Drawn over everything (never hidden by the kart or the wheel)
-    this.itemPod = makePod(0.27, 512, 600);
+    this.itemPod = makePod(0.32, 640, 600);
     this.statusPod = makePod(0.36, 640, 420);
+    this.warnPod = makePod(0.13, 256, 256); this.warnPod.mesh.visible = false; this.warnA = 0; this.warnSrc = '';
     placePod(this.itemPod.mesh, POD_ITEM); placePod(this.statusPod.mesh, POD_STATUS);
-    this.rig.add(this.itemPod.mesh, this.statusPod.mesh);
+    this.rig.add(this.itemPod.mesh, this.statusPod.mesh, this.warnPod.mesh);
     this.podT = 0; this.itemSig = ''; this.pop = 0; this.lastItem = null;
     this.icons = {};
     for (const id of ITEM_IDS) {
       const im = new Image(); im.src = itemIconURL(id); this.icons[id] = im;
       im.onload = () => { this.itemSig = ''; }; // redraw once it has loaded
     }
+    // the same pictures as on the flat screen: the places, the flag, the shard; and the racers' faces for the warning
+    const pic = (src) => { const im = new Image(); im.src = src; return im; };
+    this.places = Array.from({ length: 8 }, (_, i) => pic(`assets/ui/place-${i + 1}.webp`));
+    this.flagIm = pic('assets/ui/flag.webp'); this.shardIm = pic('assets/ui/shard.webp');
+    this.faces = new Map([...portraits].map(([id, src]) => [id, pic(src)]));
 
     // big messages, 2.6 m ahead
     this.msgPanel = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.8), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false }));
@@ -181,6 +186,7 @@ export class VRCockpit {
     const pv = this.itemPod.mesh.visible;
     this.itemPod.mesh.visible = this.statusPod.mesh.visible = !this.menuOpen && !!race;
     if (!pv) this.itemSig = '';
+    this.updateWarning(race, k, dt);
     // message fade
     if (this.msgPanel.visible) {
       this.msgT += dt;
@@ -215,11 +221,12 @@ export class VRCockpit {
     spin.rotation.z = w.two ? target : damp(spin.rotation.z, target, 16, dt);
   }
 
-  message(textStr, { color = '#ffffff', sub = '', dur = 1.2, size = 210 } = {}) {
+  message(textStr, { color = CREAM, sub = '', dur = 1.2, size = 210 } = {}) {
     const c = this.msgCv.getContext('2d'), W = this.msgCv.width, H = this.msgCv.height;
     c.clearRect(0, 0, W, H);
-    text(c, textStr, W / 2, sub ? H * 0.42 : H / 2, size, color);
-    if (sub) text(c, sub, W / 2, H * 0.82, 64, '#ffffff', 800);
+    c.font = `400 ${size}px ${DISP}`; size = Math.min(size, (size * (W - 60)) / Math.max(1, c.measureText(textStr).width));
+    text(c, textStr, W / 2, sub ? H * 0.42 : H / 2, size, color, 400, 'center', DISP);
+    if (sub) text(c, sub, W / 2, H * 0.82, 64, CREAM, 900);
     this.msgTex.needsUpdate = true;
     this.msgT = 0; this.msgDur = dur;
     this.msgPanel.visible = true;
@@ -234,75 +241,64 @@ export class VRCockpit {
       const p = this.pop, s = 1 + 0.32 * Math.sin(p * Math.PI) * p;
       this.itemPod.mesh.scale.setScalar(s);
     } else this.itemPod.mesh.scale.setScalar(1);
-    const spinFrame = k.roulette > 0 ? Math.floor(performance.now() / 70) % ITEM_IDS.length : -1;
-    const sig = `${holding}|${k.itemCount}|${spinFrame}|${this.pop > 0.5}`;
+    // the roulette brakes before it lands, as on the flat screen
+    if (k.roulette > 0) { const u = clamp(1 - k.roulette / 1.5, 0, 1); this.reel = (this.reel || 0) + dt * (13 - 10 * u * u); }
+    const spinFrame = k.roulette > 0 ? Math.floor(this.reel) % ITEM_IDS.length : -1;
+    const sig = `${holding}|${k.itemCount}|${spinFrame}|${k.item2}|${k.item2Count}|${k.shards}`;
     if (sig !== this.itemSig) { this.itemSig = sig; this.drawItemPod(k, spinFrame); }
     this.podT -= dt;
     if (this.podT <= 0) { this.podT = 1 / 12; this.drawStatusPod(k, race); }
   }
 
   drawItemPod(k, spinFrame) {
-    const { cv, tex } = this.itemPod, c = cv.getContext('2d'), W = cv.width, s = 440, x0 = (W - s) / 2, y0 = 14;
+    const { cv, tex } = this.itemPod, c = cv.getContext('2d'), W = cv.width, x = W / 2, y = 222, r = 200;
     c.clearRect(0, 0, W, cv.height); c.textBaseline = 'middle';
     const id = spinFrame >= 0 ? ITEM_IDS[spinFrame] : k.item;
-    const live = !!id;
-    // frame: a white ring around a deep glass square, brighter while you hold something
-    c.save();
-    c.shadowColor = live ? 'rgba(120, 230, 255, 0.9)' : 'rgba(0,0,0,0)'; c.shadowBlur = live ? 36 : 0;
-    roundRect(c, x0, y0, s, s, 96); c.fillStyle = live ? '#ffffff' : 'rgba(255,255,255,0.45)'; c.fill();
-    c.restore();
-    roundRect(c, x0 + 16, y0 + 16, s - 32, s - 32, 82);
-    const g = c.createLinearGradient(0, y0, 0, y0 + s); g.addColorStop(0, live ? '#6a4fe0' : 'rgba(60,40,140,0.55)'); g.addColorStop(1, live ? '#22105e' : 'rgba(30,16,80,0.55)');
-    c.fillStyle = g; c.fill();
-    roundRect(c, x0 + 34, y0 + 30, s - 68, (s - 60) * 0.42, 70); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
+    porthole(c, x, y, r, !!id);
     const im = id && this.icons[id];
-    if (im && im.complete && im.naturalWidth) {
-      c.save(); c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowOffsetY = 10; c.shadowBlur = 10;
-      const m = spinFrame >= 0 ? 0.88 : 1, d = (s - 110) * m;
-      c.drawImage(im, x0 + (s - d) / 2, y0 + (s - d) / 2, d, d);
-      c.restore();
-    } else if (!live) text(c, 'ITEM', W / 2, y0 + s / 2, 64, 'rgba(255,255,255,0.35)', 900);
-    if (k.itemCount > 1 && spinFrame < 0) {
-      c.beginPath(); c.arc(x0 + s - 34, y0 + s - 34, 62, 0, Math.PI * 2); c.fillStyle = '#ff4fa8'; c.fill(); c.lineWidth = 12; c.strokeStyle = '#ffffff'; c.stroke();
-      text(c, `×${k.itemCount}`, x0 + s - 34, y0 + s - 30, 62, '#ffffff', 900);
+    if (im && im.complete && im.naturalWidth) { const d = spinFrame >= 0 ? 280 : 330; c.drawImage(im, x - d / 2, y - d / 2, d, d); }
+    if (id && k.itemCount > 1 && spinFrame < 0) text(c, `×${k.itemCount}`, x + 138, y + 150, 104, GOLD, 400, 'center', DISP);
+    if (k.item2) { // the second slot: a small moon at the upper right
+      porthole(c, 556, 86, 78, true);
+      const i2 = this.icons[k.item2]; if (i2?.complete && i2.naturalWidth) c.drawImage(i2, 556 - 62, 86 - 62, 124, 124);
+      if (k.item2Count > 1) text(c, String(k.item2Count), 610, 140, 60, GOLD, 400, 'center', DISP);
     }
-    if (id && spinFrame < 0) {
-      const name = ITEMS[id].name;
-      c.font = `900 50px ${FONT}`; const tw = Math.min(W - 20, c.measureText(name).width + 70);
-      roundRect(c, (W - tw) / 2, y0 + s + 22, tw, 82, 41); c.fillStyle = 'rgba(20, 10, 56, 0.85)'; c.fill();
-      c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,0.6)'; c.stroke();
-      text(c, name, W / 2, y0 + s + 64, 46, '#ffffff', 900);
-    }
+    if (id && spinFrame < 0) text(c, ITEMS[id].name, x, 470, 50, CREAM, 900);
+    if (k.shards > 0) { if (this.shardIm.naturalWidth) c.drawImage(this.shardIm, x - 92, 512, 76, 76); text(c, String(k.shards), x + 34, 554, 68, k.shards >= 10 ? GOLD : CREAM, 400, 'center', DISP); }
     tex.needsUpdate = true;
   }
 
   drawStatusPod(k, race) {
-    const { cv, tex } = this.statusPod, c = cv.getContext('2d'), W = cv.width, H = cv.height;
-    c.clearRect(0, 0, W, H); c.textBaseline = 'middle';
-    roundRect(c, 8, 8, W - 16, H - 16, 64);
-    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(46, 28, 110, 0.86)'); g.addColorStop(1, 'rgba(18, 10, 48, 0.86)');
-    c.fillStyle = g; c.fill(); c.lineWidth = 6; c.strokeStyle = 'rgba(255,255,255,0.55)'; c.stroke();
-    // place, big, with a metal gradient for the podium
-    const pl = k.place || 1, cols = RANK_COLORS[pl - 1] || ['#bff4ff', '#4fd2ff'];
-    c.save();
-    c.font = `italic 900 230px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    const pg = c.createLinearGradient(0, 60, 0, 270); pg.addColorStop(0, cols[0]); pg.addColorStop(1, cols[1]);
-    c.lineJoin = 'round'; c.lineWidth = 22; c.strokeStyle = '#1a0e40'; c.strokeText(String(pl), 160, 262);
-    c.fillStyle = pg; c.fillText(String(pl), 160, 262);
-    c.font = `900 76px ${FONT}`; c.lineWidth = 14; c.strokeText('位', 268, 258); c.fillStyle = '#ffffff'; c.fillText('位', 268, 258);
-    c.restore();
-    // lap and time
-    const laps = race ? race.laps : 3;
-    text(c, 'LAP', 470, 92, 46, 'rgba(255,255,255,0.75)', 900);
-    text(c, `${Math.min(laps, k.lap || 1)}/${laps}`, 470, 168, 92, '#ffffff', 900);
+    const laps = race ? race.laps : 3, lap = Math.min(laps, Math.max(1, k.lap || 1)), pl = k.place || 1;
     const t = race ? (k.finished && !k.estimated ? k.finishTime : race.started ? race.raceTime : 0) : 0;
-    text(c, fmtTime(t), 470, 250, 54, '#ffffff', 800);
-    // speed
-    const sp = clamp(Math.max(0, k.speed) / (k.maxSpeed * 1.3), 0, 1);
-    roundRect(c, 60, 312, W - 120, 30, 15); c.fillStyle = 'rgba(255,255,255,0.15)'; c.fill();
-    if (sp > 0.01) { roundRect(c, 60, 312, Math.max(30, (W - 120) * sp), 30, 15); c.fillStyle = k.boost > 0 ? '#ff8a1f' : '#4fe3ff'; c.fill(); }
-    if (k.wrongWay > 1.2 && !k.finished) { roundRect(c, 60, 352, W - 120, 50, 25); c.fillStyle = '#ff3c50'; c.fill(); text(c, '逆走中！', W / 2, 378, 40, '#ffffff', 900); }
+    const wrong = k.wrongWay > 1.2 && !k.finished, im = this.places[pl - 1];
+    const { cv, tex } = this.statusPod, c = cv.getContext('2d'), W = cv.width;
+    c.clearRect(0, 0, W, cv.height); c.textBaseline = 'middle';
+    if (im?.complete && im.naturalWidth) { const h = 250, w = (h * im.naturalWidth) / im.naturalHeight; c.drawImage(im, W - 14 - w, 8, w, h); } else text(c, `${pl}位`, 470, 140, 170, GOLD, 400, 'center', DISP);
+    if (this.flagIm.naturalWidth) c.drawImage(this.flagIm, 10, 34, 96, 96);
+    text(c, `${lap}/${laps}`, 118, 88, 88, race && laps > 1 && lap >= laps ? GOLD : CREAM, 400, 'left', DISP);
+    text(c, fmtTime(t), W - 20, 318, 84, CREAM, 900, 'right');
+    if (wrong) { roundRect(c, 20, 362, W - 40, 56, 28); c.fillStyle = '#d61f48'; c.fill(); text(c, 'ぎゃくそう！', W / 2, 392, 42, CREAM, 900); }
     tex.needsUpdate = true;
+  }
+
+  // something is coming: its picture in a red badge, low on the side it comes from; it fades in and out (never flashes)
+  // and grows as it gets nearer
+  updateWarning(race, k, dt) {
+    this.warnT = (this.warnT || 0) - dt;
+    if (this.warnT <= 0) { this.warnT = 0.1; this.threat = race && !this.menuOpen ? threatBehind(race, k) : null; }
+    const t = this.threat, m = this.warnPod.mesh;
+    this.warnA = damp(this.warnA, t ? 1 : 0, 9, dt);
+    m.visible = this.warnA > 0.02 && !this.menuOpen; m.material.opacity = this.warnA;
+    if (!t) return;
+    if (t.src !== this.warnSrc) {
+      const im = t.item ? this.icons[t.item] : this.faces.get(t.kart.char.id), { cv, tex } = this.warnPod, c = cv.getContext('2d');
+      c.clearRect(0, 0, 256, 256); c.beginPath(); c.arc(128, 128, 118, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(128, 128, 110, 0, 7); c.fillStyle = CREAM; c.fill(); c.beginPath(); c.arc(128, 128, 98, 0, 7); c.fillStyle = '#e0304f'; c.fill();
+      if (im?.complete && im.naturalWidth) { c.save(); c.clip(); c.drawImage(im, 46, 46, 164, 164); c.restore(); this.warnSrc = t.src; }
+      tex.needsUpdate = true;
+    }
+    const x = damp(m.position.x, (t.side < 0 ? -0.44 : 0.44), 7, dt);
+    placePod(m, _v.set(x, -0.08, -1.12)); m.scale.setScalar(0.75 + 0.55 * t.near);
   }
 
   // ---- menus
@@ -365,8 +361,8 @@ function makeHint() {
 
 function drawHint(c, W, H) {
   c.clearRect(0, 0, W, H);
-  roundRect(c, 6, 6, W - 12, H - 12, 50); c.fillStyle = 'rgba(24, 16, 60, 0.82)'; c.fill();
-  c.lineWidth = 6; c.strokeStyle = 'rgba(255,255,255,0.5)'; c.stroke();
+  roundRect(c, 6, 6, W - 12, H - 12, 56); c.fillStyle = 'rgba(22, 12, 56, 0.86)'; c.fill();
+  c.lineWidth = 8; c.strokeStyle = CREAM; c.stroke();
   const rows = [
     ['ハンドル', '両手の グリップ（中指）を にぎって 回す'],
     ['アクセル', '右トリガー'], ['ブレーキ', '左トリガー'],
@@ -374,9 +370,9 @@ function drawHint(c, W, H) {
   ];
   rows.forEach(([k, v], i) => {
     const y = 62 + i * 70;
-    c.font = `800 46px ${FONT}`; c.textAlign = 'right'; c.textBaseline = 'middle';
-    c.fillStyle = '#ffd93b'; c.fillText(k, 300, y);
-    c.font = `700 44px ${FONT}`; c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.fillText(v, 340, y);
+    c.font = `900 46px ${FONT}`; c.textAlign = 'right'; c.textBaseline = 'middle';
+    c.fillStyle = GOLD; c.fillText(k, 300, y);
+    c.font = `800 44px ${FONT}`; c.textAlign = 'left'; c.fillStyle = CREAM; c.fillText(v, 340, y);
   });
 }
 
@@ -424,6 +420,12 @@ function makeVignette() {
   return m;
 }
 
+// a round pane of dark glass with a cream rim: the item slot, as on the flat screen
+function porthole(c, x, y, r, live) {
+  c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = live ? 'rgba(22,12,56,.8)' : 'rgba(22,12,56,.35)'; c.fill();
+  const g = c.createRadialGradient(x, y + r * 1.1, r * 0.1, x, y, r * 1.05); g.addColorStop(0, live ? 'rgba(125,92,240,.95)' : 'rgba(125,92,240,.4)'); g.addColorStop(1, 'rgba(30,17,80,.35)');
+  c.beginPath(); c.arc(x, y, r * 0.94, 0, 7); c.fillStyle = g; c.fill(); c.lineWidth = r * 0.075; c.strokeStyle = live ? CREAM : 'rgba(255,246,226,.5)'; c.stroke();
+}
 // a HUD panel: a canvas on a plane `w` metres wide, drawn over the scene
 function makePod(w, cw, ch) {
   const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;

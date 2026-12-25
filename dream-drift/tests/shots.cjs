@@ -9,7 +9,7 @@ const fs = require('fs');
 const root = path.resolve(__dirname, '..');
 const IDS = ['candy', 'forest', 'coral', 'galaxy', 'angkor', 'phnompenh', 'bokor', 'battambang'];
 // lap seconds to fast-forward before the shot, per course (karts spread out, scenery in view)
-const AT = { 1: 7, 2: 9, 3: 10, 4: 7, 5: 33, 6: 6, 7: 5, 8: 6 };
+const AT = { 1: 2.6, 2: 33, 3: 39, 4: 39, 5: 1.6, 6: 1.6, 7: 39, 8: 2 };
 
 (async () => {
   const which = process.argv.slice(2).map(Number).filter(Boolean);
@@ -20,7 +20,7 @@ const AT = { 1: 7, 2: 9, 3: 10, 4: 7, 5: 33, 6: 6, 7: 5, 8: 6 };
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
   for (const c of list) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-    await page.goto(`${base}?course=${c}&autoplay&nosound&quality=high&seed=5&skipintro`, { waitUntil: 'load' });
+    await page.goto(`${base}?course=${c}&autoplay&nosound&quality=high&seed=5&skipintro${c === 7 ? '&cpu=0' : ''}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.DD && window.DD.ready && window.DD.debug.state().phase === 'countdown', null, { timeout: 120000 });
     await page.evaluate((t) => { window.DD.debug.simulate(3.2 + t); window.DD.debug.hud(false); }, AT[c]);
     await page.waitForTimeout(6000);

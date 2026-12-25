@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // tools/bundle.mjs — the publishable copy of DREAM DRIFT: copies what ships (page, manifest, ES modules incl. the
-// vendored three.js / MediaPipe / fonts / VR controller models, images, icons), writes the build id into index.html
+// vendored three.js / MediaPipe / fonts / VR controller models, images, icons, 3D models and textures), writes the build id into index.html
 // and fills sw.js with the build id and the file list, so the game works offline once opened.
 // site/build.mjs (the lab site) imports bundle() from here.
 //   node tools/bundle.mjs [outDir=dist]
@@ -9,11 +9,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const INCLUDE = ['index.html', 'manifest.webmanifest', 'js', 'img'];
+const INCLUDE = ['index.html', 'manifest.webmanifest', 'js', 'img', 'assets'];
 const SKIP_NAMES = new Set(['.DS_Store', 'Thumbs.db']);
 const MAIN_TAG = '<script type="module" src="js/main.js"></script>';
 // shipped with the vendored files but never needed at run time: not precached
-const isDoc = (f) => /(^|\/)(LICENSE(\.md)?|OFL\.txt|README\.md)$/.test(f);
+const isDoc = (f) => /(^|\/)(LICENSE(\.md)?|OFL\.txt|README\.md|CREDITS\.md)$/.test(f);
 
 function walk(dir, base, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
