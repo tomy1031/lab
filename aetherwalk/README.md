@@ -324,7 +324,7 @@ npm test
 - `tests/shots.cjs`：各地点と絶景のスクリーンショットを `docs/shots/` に書き出す（実行のたびに上書きされます）
 - `tests/xr.cjs`：Meta の WebXR エミュレーター（Quest 3 の設定）で VR を開始し、フレームが描かれ、頭の上下が歩きとして数えられ、コントローラーの振りでエラーが出ない
 
-単独で実行するもの：`node tests/story.cjs towers`・`king`・`gifts`（物語を、鐘から結末まで通しで進める。描画は止めて、進み方だけを確かめる）、`npm run test:pwa`（`tests/pwa.cjs`。オンラインで開いた後に、オフラインでも起動し、新しい版への更新ができること）。`tests/serve.cjs` は、テストが使う静的サーバーです。
+単独で実行するもの：`node tests/start.cjs`（はじめて・つづきから・はじめからの始まり方）、`node tests/story.cjs towers`・`king`・`gifts`（物語を、鐘から結末まで通しで進める。描画は止めて、進み方だけを確かめる）、`npm run test:pwa`（`tests/pwa.cjs`。オンラインで開いた後に、オフラインでも起動し、新しい版への更新ができること）。`tests/serve.cjs` は、テストが使う静的サーバーです。
 
 ## 自分で公開する
 

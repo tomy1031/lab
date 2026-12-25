@@ -244,6 +244,7 @@ export async function createGame(ctx) {
   }
   G.reset = function () {
     G.saver.clear();
+    G.loaded = false;                     // はじめての旅にもどる（導入の場面から始まる）
     // put the world's mechanisms back the way they were
     for (const l of G.checkpoints.lights) { if (l.lit) { setPropState(l.prop, 'lit', false); try { l.zone && ctx.zones.remove(l.zone); l.cook && ctx.zones.remove(l.cook); } catch (e) { /* ignore */ } l.zone = l.cook = null; l.lit = false; } }
     for (const b of G.checkpoints.braziers) G.checkpoints.douseBrazier(b);

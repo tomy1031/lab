@@ -8,6 +8,7 @@
     "test:smoke": "node tests/smoke.cjs",
     "test:shots": "node tests/shots.cjs",
     "test:xr": "node tests/xr.cjs",
+    "test:story": "node tests/start.cjs && node tests/story.cjs",
     "test:pwa": "node tests/pwa.cjs",
     "test:offline": "node tests/offline.mjs",
     "build": "node tools/build.mjs dist"

@@ -125,6 +125,9 @@ export function setupLanding(ctx) {
     if (ctx.paused && ctx.pauseReason === 'title') ctx.setPaused(false, 'title');
   }
 
+  /** はじめての旅（保存が無い・はじめからを選んだ）で、まだ導入を見ていない */
+  const firstJourney = () => !!(ready && ctx.game?.prologue && !ctx.game.loaded && !ctx.game.quest?.flags?.prologueSeen);
+
   async function enterVRSession(forcePrologue = false) {
     if (!ready || !xrOk || confirming) return;
     if (vrBtn) vrBtn.disabled = true;
@@ -140,9 +143,7 @@ export function setupLanding(ctx) {
       ctx.player?.setEnabled?.(true);
       ctx.player?.desktop?.enable?.(false);
       // Enter 6-space VR Opening Prologue immediately when requested OR on a brand-new adventure!
-      const fl = ctx.game?.quest?.flags;
-      const shouldPrologue = forcePrologue || (!ctx.game?.loaded && !(fl && fl.prologueSeen));
-      if (ctx.game?.prologue && shouldPrologue) {
+      if (ctx.game?.prologue && (forcePrologue || firstJourney())) {
         setTimeout(() => { ctx.game.prologue.start({ idx: 0 }); }, 300);
       }
     } catch (e) {
@@ -173,7 +174,12 @@ export function setupLanding(ctx) {
     ctx.player?.desktop?.enable?.(true);
     ctx.audio?.resume?.();
   }
-  pcBtn?.addEventListener('click', startDesktop);
+  // PC も、はじめての旅は導入の場面から。終わる（とばす）と、もう一度ここを通って島へ出る
+  pcBtn?.addEventListener('click', () => {
+    if (confirming) return;
+    if (firstJourney()) { leaveTitle(); if (ctx.game.prologue.start({ idx: 0 })) return; }
+    startDesktop();
+  });
   $('aw-back')?.addEventListener('click', () => {
     mode = 'landing';
     ctx.player?.desktop?.enable?.(false);
