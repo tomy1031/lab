@@ -231,3 +231,12 @@ export const BARKS = [
   { id: 'b_after2', when: 'after', ja: 'つぎは、どこへ行く？ はじめての場所でも、なつかしい場所でも、いいよ。', en: "Where to next? Somewhere new, somewhere old, I don't mind." },
   { id: 'b_after3', when: 'after', ja: '今朝のパン、どうだった？ ……その顔！ また、うそついてるでしょ！', en: "How was this morning's bread? ...That face! You're lying again, aren't you!" },
 ];
+
+// ── 影の王が、剣をまじえながらもらすひとこと（king.js）。[日本語, 英語] ──
+export const KING_BARKS = {
+  near: ['その構え……。あの日の、わたしに似ている。', 'That stance... You remind me of who I was.'],
+  p1: ['よい風だ。だが――まだ、軽い！', 'A good wind. But still -- too light!'],
+  p2: ['なぜ、倒れぬ。なぜ、おまえの風は……消えぬ！', "Why won't you fall? Why won't your wind... die!"],
+  parry: ['……見事。', '...Well struck.'],
+  down: ['ああ……。この、風は……。', 'Ah... This wind...'],
+};

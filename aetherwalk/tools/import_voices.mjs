@@ -36,20 +36,21 @@ for (const line of manifest.lines) {
     missing++;
     continue;
   }
+  if (meta.hash !== line.hash) { mismatched++; continue; }   // 台本を直したあと、まだ録り直していない声
   const destFile = path.join(destDir, `${key}.mp3`);
   fs.mkdirSync(path.dirname(destFile), { recursive: true });
   fs.copyFileSync(srcFile, destFile);
-  if (meta.hash && meta.hash !== line.hash) mismatched++;
   outIndex[key] = {
     file: `${key}.mp3`,
     who: line.who,
     voice: line.voice,
     seconds: meta.seconds ? Number(meta.seconds.toFixed(2)) : null,
     ratio: meta.ratio ?? null,
+    text: line.displayText,
     transcript: meta.transcript || null,
   };
   copied++;
 }
 
 fs.writeFileSync(path.join(destDir, 'index.json'), JSON.stringify(outIndex, null, 2) + '\n');
-console.log(`Imported ${copied} voices -> ${destDir} (missing: ${missing}, hash-mismatch: ${mismatched})`);
+console.log(`Imported ${copied} voices -> ${destDir} (まだ無い: ${missing}, 台本と合わない: ${mismatched})`);

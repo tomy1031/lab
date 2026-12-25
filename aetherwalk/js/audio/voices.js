@@ -77,8 +77,9 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
     const entry = cachedManifest[key] || (lang === 'en' ? null : cachedManifest[fallbackKey]);
     if (!entry || !entry.file) return null;
     // 書き直したせりふに、古い声をのせない（文がほとんど同じ時だけ鳴らす）
-    if (expectedLine && entry.transcript) {
-      const a = norm(expectedLine), b = norm(entry.transcript);
+    const recorded = entry.text || entry.transcript;
+    if (expectedLine && recorded) {
+      const a = norm(expectedLine), b = norm(recorded);
       if (a !== b) {
         const grams = new Set(); for (let i = 0; i < b.length - 1; i++) grams.add(b.slice(i, i + 2));
         let hit = 0; for (let i = 0; i < a.length - 1; i++) if (grams.has(a.slice(i, i + 2))) hit++;
