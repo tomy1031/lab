@@ -242,6 +242,7 @@ function polishJaSpeech(s) {
 
 // 聞いて確かめて直した読み（行ごと）。文頭の「……」は、最初の音が消えることがあるので外す
 const SPEECH_OVERRIDES = {
+  'ww/en/v5_marco_after_0': 'Listen to this! Mina saw her tab in my ledger and went white. "I bought THIS much?"',
   'ww/ja/pro_3_2': 'くそっ、ここは俺がくいとめる！ みんなを連れて、みずうみの橋へ逃げろ！ 振り返るな！',
   'ww/ja/st_wake_2': 'ミナ、だよ。体は、まだお城の中。でもね、声だけ……風にのって、逃げてきちゃった。',
   'ww/ja/fire_0_0': 'ひ、って、ふしぎ。見てるだけで、おなかがすいてくるの。……すかないけど。',
@@ -251,8 +252,6 @@ const SPEECH_OVERRIDES = {
   'ww/ja/fire_4_2': '手、離さないで。朝まで。',
   'ww/ja/mem_forest_2': 'え？ わからない。気がついたら、知ってたの。',
   'ww/ja/mem_canyon_5': 'うん。これにする。落ちても、わたしの風が受けとめるの。',
-  'ww/ja/b_tower1': 'あのとう、鳴らしてみて。鐘の音が、風のむすび目をほどくの。',
-  'ww/ja/b_after3': 'けさの、パン、どうだった？ その顔！ また、うそついてるでしょ！',
   'ww/ja/v5_kuro_first_0': '生きて、いたか。……すまない。あの夜、俺は、足がすくんで動けなかった。',
   'ww/ja/v5_ren_first_0': 'うごくな。……よし、逃げた。いや、あんたじゃない。うしろの鹿だ。',
   'ww/ja/v5_ruka_first_0': 'いらっしゃい！ おや。その肩の、青い布。ふうん。そうかい、あんたがねえ。',
