@@ -89,6 +89,7 @@ body.aw-indoor #aw-overlay .strip, body.aw-indoor #aw-overlay .radar, body.aw-in
 #aw-overlay .toast { position:fixed; right:26px; top:26px; max-width:min(400px,36vw); padding:10px 18px 11px 40px; text-align:right; background:linear-gradient(270deg,rgba(9,14,26,.72),rgba(9,14,26,.5) 60%,transparent); border-right:2px solid var(--kc,var(--gold)); transform:translateX(18px); }
 #aw-overlay .toast.on { transform:none; }
 #aw-overlay .toast .m { font-size:15.5px; font-weight:700; line-height:1.55; }
+body.desktop:not(.locked):not(.aw-nohud) #aw-overlay .toast { top:64px; }
 #aw-overlay .toast .s { font-size:11.5px; color:var(--gold); letter-spacing:.06em; margin-top:1px; }
 #aw-overlay .title { position:fixed; left:7vw; top:24vh; text-align:left; pointer-events:none; }
 #aw-overlay .title .m { font-family:var(--min); font-weight:800; font-size:clamp(34px,4.6vw,66px); letter-spacing:.16em; line-height:1.25; white-space:nowrap; text-shadow:0 2px 24px rgba(6,10,20,.7), 0 1px 3px rgba(6,10,20,.8); }
