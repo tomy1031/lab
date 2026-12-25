@@ -6,6 +6,8 @@
 //   4. シロユキの砦町 (Snowcrest Bastion — North Peaks)   around (20, -300), r = 48
 //   5. ミナト町 (Harbor Town — Lake Pier)                around (0, 150),   r = 46
 import * as THREE from 'three';
+import { part, merge, G } from './geo.js';
+import { glyph } from '../ui/glyphs.js';
 
 const DEG = Math.PI / 180;
 const TOWN_VIEW_R = 215;
@@ -15,10 +17,10 @@ export const TOWNS = [
   {
     id: 'town_meadow', name: 'ミドリノ町', en: 'GREENFIELD TOWN', x: -30, z: 470, r: 62,
     signs: [
-      { x: -46.0, z: 486.0, yOff: 6.4, title: '⚔ 冒険者ギルド', sub: "ADVENTURERS' GUILD", color: '#5ceeff' },
-      { x: -16.5, z: 476.5, yOff: 4.3, title: '🛒 道具・武器屋', sub: 'ITEM & GEAR SHOP', color: '#ffe394' },
-      { x: -43.5, z: 468.0, yOff: 5.2, title: '⚒ 鍛冶屋ガンド', sub: 'BLACKSMITH', color: '#ffb347' },
-      { x: -30.0, z: 499.0, yOff: 5.5, title: '♥ 宿屋', sub: 'GREENFIELD INN', color: '#8ef5b4' },
+      { x: -46.0, z: 486.0, yOff: 6.4, kind: 'guild', title: '冒険者ギルド', sub: "ADVENTURERS' GUILD", color: '#5ceeff' },
+      { x: -16.5, z: 476.5, yOff: 4.3, kind: 'shop', title: '道具・武器屋', sub: 'ITEM & GEAR SHOP', color: '#ffe394' },
+      { x: -43.5, z: 468.0, yOff: 5.2, kind: 'smith', title: '鍛冶屋ガンド', sub: 'BLACKSMITH', color: '#ffb347' },
+      { x: -30.0, z: 499.0, yOff: 5.5, kind: 'inn', title: '宿屋', sub: 'GREENFIELD INN', color: '#8ef5b4' },
     ],
     items: [
       // Adventurers' Guild Hall & Plaza (west-north)
@@ -62,8 +64,8 @@ export const TOWNS = [
   {
     id: 'town_forest', name: 'キノハの町', en: 'LEAFWOOD TOWN', x: -300, z: 30, r: 52,
     signs: [
-      { x: -317.0, z: 43.0, yOff: 5.5, title: '⚔ 森のギルド支部', sub: 'FOREST GUILD', color: '#5ceeff' },
-      { x: -298.0, z: 45.0, yOff: 4.2, title: '🛒 森の道具屋', sub: 'FOREST SHOP', color: '#ffe394' },
+      { x: -317.0, z: 43.0, yOff: 5.5, kind: 'guild', title: '森のギルド支部', sub: 'FOREST GUILD', color: '#5ceeff' },
+      { x: -298.0, z: 45.0, yOff: 4.2, kind: 'shop', title: '森の道具屋', sub: 'FOREST SHOP', color: '#ffe394' },
     ],
     items: [
       { key: 'shrine_hall', x: -317.0, z: 43.0, yaw: 140, scale: 1.15, colR: 2.8 },
@@ -91,8 +93,8 @@ export const TOWNS = [
   {
     id: 'town_canyon', name: 'アカネの宿場町', en: 'REDROCK MARKET TOWN', x: 330, z: 20, r: 54,
     signs: [
-      { x: 314.0, z: 36.0, yOff: 6.0, title: '⚔ 峡谷ギルド＆宿', sub: 'CANYON GUILD & INN', color: '#5ceeff' },
-      { x: 334.0, z: 35.0, yOff: 4.3, title: '🛒 大市場', sub: 'REDROCK BAZAAR', color: '#ffe394' },
+      { x: 314.0, z: 36.0, yOff: 6.0, kind: 'guild', title: '峡谷ギルド＆宿', sub: 'CANYON GUILD & INN', color: '#5ceeff' },
+      { x: 334.0, z: 35.0, yOff: 4.3, kind: 'shop', title: '大市場', sub: 'REDROCK BAZAAR', color: '#ffe394' },
     ],
     items: [
       { key: 'tavern', x: 314.0, z: 36.0, yaw: 140, scale: 1.05, colR: 4.1 },
@@ -123,8 +125,8 @@ export const TOWNS = [
   {
     id: 'town_peaks', name: 'シロユキの砦町', en: 'SNOWCREST BASTION', x: 20, z: -300, r: 48,
     signs: [
-      { x: 4.5, z: -312.0, yOff: 5.8, title: '⚔ 北の騎士砦ギルド', sub: 'NORTHERN GUILD', color: '#5ceeff' },
-      { x: 28.0, z: -292.0, yOff: 4.2, title: '🛒 雪山の武具店', sub: 'PEAKS ARMORY', color: '#ffe394' },
+      { x: 4.5, z: -312.0, yOff: 5.8, kind: 'guild', title: '北の騎士砦ギルド', sub: 'NORTHERN GUILD', color: '#5ceeff' },
+      { x: 28.0, z: -292.0, yOff: 4.2, kind: 'shop', title: '雪山の武具店', sub: 'PEAKS ARMORY', color: '#ffe394' },
     ],
     items: [
       { key: 'chapel', x: 4.5, z: -312.0, yaw: 135, scale: 1.12, colR: 3.0 },
@@ -147,7 +149,7 @@ export const TOWNS = [
   {
     id: 'town_pier', name: 'ミナト町', en: 'HARBOR TOWN', x: 0, z: 150, r: 46,
     signs: [
-      { x: 14.5, z: 162.0, yOff: 4.3, title: '🛒 港の市場', sub: 'HARBOR MARKET', color: '#ffe394' },
+      { x: 14.5, z: 162.0, yOff: 4.3, kind: 'shop', title: '港の市場', sub: 'HARBOR MARKET', color: '#ffe394' },
     ],
     items: [
       { key: 'boathouse', x: -16.0, z: 148.0, yaw: 85, scale: 1.06, colR: 2.6 },
@@ -186,35 +188,26 @@ const WILDLIFE = [
   { id: 'sacred_stag', key: 'stag', x: -508.0, z: 118.0, yaw: 135, scale: 1.15, roam: 6.0, sacred: true },
 ];
 
-/** Create a crisp floating RPG signboard above Guild Halls, Shops, Inns & Forges. */
-function makeSignSprite(title, sub, color = '#ffe394') {
-  try {
-    const cv = document.createElement('canvas');
-    cv.width = 512; cv.height = 144;
-    const g = cv.getContext('2d');
-    g.fillStyle = 'rgba(10, 14, 22, 0.88)';
-    g.beginPath();
-    g.roundRect(10, 10, 492, 124, 16);
-    g.fill();
-    g.lineWidth = 4;
-    g.strokeStyle = color;
-    g.stroke();
-    g.fillStyle = color;
-    g.font = '700 44px "Noto Sans JP", system-ui, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(title, 256, 56);
-    g.fillStyle = '#dce6f2';
-    g.font = '600 22px system-ui, sans-serif';
-    g.fillText(sub, 256, 104);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-    sp.scale.set(4.6, 1.3, 1);
-    return sp;
-  } catch {
-    return null;
-  }
+// 店の看板：道ばたの柱から下がる木の板。印と名前を彫ったように描く
+const EMBLEM = { guild: 'guild', shop: 'shop', smith: 'sword', inn: 'moon' };
+let postGeo = null;
+function makeSignBoard(art, s) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 320;
+  const g = cv.getContext('2d'), wood = g.createLinearGradient(0, 0, 0, 320);
+  wood.addColorStop(0, '#8a6238'); wood.addColorStop(1, '#6d4a28'); g.fillStyle = wood; g.fillRect(0, 0, 512, 320);
+  g.globalAlpha = 0.22; g.strokeStyle = '#3e2712'; for (let i = 0; i < 26; i++) { const y = 6 + i * 12.4; g.lineWidth = 1 + (i % 3); g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(150, y + 7 * Math.sin(i * 2.1), 350, y - 7 * Math.cos(i * 1.3), 512, y); g.stroke(); }
+  g.globalAlpha = 1; g.strokeStyle = '#3a2410'; g.lineWidth = 18; g.strokeRect(5, 5, 502, 310); g.strokeStyle = s.color; g.lineWidth = 4; g.strokeRect(20, 20, 472, 280);
+  const paths = [...glyph(EMBLEM[s.kind] || 'mark').matchAll(/ d="([^"]+)"/g)].map((m) => new Path2D(m[1]));
+  for (const [dx, c] of [[2, '#2c1a0a'], [0, s.color]]) { g.save(); g.translate(256 - 66 + dx, 26 + dx); g.scale(5.5, 5.5); g.strokeStyle = c; g.lineWidth = 1.7; g.lineCap = g.lineJoin = 'round'; for (const q of paths) g.stroke(q); g.restore(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const draw = () => { for (const [dx, c] of [[3, '#2c1a0a'], [0, '#fff3d6']]) { g.fillStyle = c; let f = 62; do { g.font = `800 ${f}px "Shippori Mincho", "Noto Serif JP", serif`; f -= 3; } while (g.measureText(s.title).width > 440 && f > 24); g.fillText(s.title, 256 + dx, 216 + dx); g.font = '700 25px "Zen Kaku Gothic New", sans-serif'; g.fillText(s.sub, 256 + dx, 270 + dx); } };
+  draw();
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  if (!postGeo) postGeo = merge([part(G.cyl(0.055, 0.075, 3.15, 7), { pos: [0, 1.5, 0], color: 0x5e4024 }), part(G.box(1.5, 0.08, 0.09), { pos: [0.6, 2.92, 0], color: 0x5e4024 }), part(G.box(0.06, 0.72, 0.07), { pos: [0.27, 2.66, 0], rot: [0, 0, -0.85], color: 0x6d4a28 }), part(G.sphere(0.085, 8, 6), { pos: [0, 3.13, 0], color: 0xd9b35b }), part(G.cyl(0.012, 0.012, 0.2, 5), { pos: [0.36, 2.79, 0], color: 0x2f2a26 }), part(G.cyl(0.012, 0.012, 0.2, 5), { pos: [1.12, 2.79, 0], color: 0x2f2a26 })]);
+  const root = new THREE.Group(), post = new THREE.Mesh(postGeo, art.figure({ vertexColors: true, name: 'sign-post' })), hang = new THREE.Group();
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.73, 0.05), art.figure({ map: tex, name: 'sign-board' })); board.position.y = -0.43; board.castShadow = post.castShadow = true;
+  hang.position.set(0.74, 2.75, 0); hang.add(board); root.add(post, hang); root.userData.hang = hang;
+  return root;
 }
 
 export function createSettlements(env, polyfork) {
@@ -222,7 +215,7 @@ export function createSettlements(env, polyfork) {
   group.name = 'aw-settlements';
   const { hf, col, fx } = env;
   const townGroups = [];
-  const animals = [];
+  const animals = [], signs = [];
 
   for (const t of TOWNS) {
     const tg = new THREE.Group();
@@ -242,14 +235,13 @@ export function createSettlements(env, polyfork) {
       }
       entry.pending.push({ item, y });
     }
-    // Floating landmark signboards for Guild / Shop / Inn / Blacksmith
+    // 看板：建物の手前、町の中心の側に立てる
     for (const s of t.signs || []) {
-      const y = hf.heightAt(s.x, s.z);
-      const sp = makeSignSprite(s.title, s.sub, s.color);
-      if (sp) {
-        sp.position.set(s.x, y + (s.yOff || 5.2), s.z);
-        tg.add(sp);
-      }
+      const dx = t.x - s.x, dz = t.z - s.z, l = Math.hypot(dx, dz) || 1, R = s.out ?? 5.4, sx = s.x + dx / l * R - dz / l * 1.9, sz = s.z + dz / l * R + dx / l * 1.9;
+      try {
+        const m = makeSignBoard(env.art, s); m.position.set(sx, hf.heightAt(sx, sz) - 0.08, sz); m.rotation.y = Math.atan2(dx, dz) ; tg.add(m); signs.push(m.userData.hang);
+        col.addCollider({ x: sx, z: sz, r: 0.16, y0: m.position.y - 1, y1: m.position.y + 3, kind: 'structure' });
+      } catch (e) { console.warn('[sign]', e && e.message); }
     }
   }
 
@@ -311,8 +303,10 @@ export function createSettlements(env, polyfork) {
     });
   }
 
+  let signT = 0;
   function update(view) {
     const { px, pz, dt } = view;
+    signT += dt; for (let i = 0; i < signs.length; i++) signs[i].rotation.x = 0.07 * Math.sin(signT * 1.6 + i * 1.7) + 0.03 * Math.sin(signT * 3.7 + i);
     for (const tg of townGroups) {
       const d = Math.hypot(tg.def.x - px, tg.def.z - pz);
       const vis = d < TOWN_VIEW_R;

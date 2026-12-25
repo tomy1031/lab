@@ -337,7 +337,7 @@ export function createNpcs(ctx, G) {
           // the head bobs while a line is being said
           npc.folk.setTalk(!T.asking && T.t < 1.2 ? 0.5 + 0.5 * Math.abs(Math.sin(T.t * 12)) : 0);
           if (T.asking) { T.askT += dt; if (T.askT > ASK_T) end(true, false); }
-          else if (T.t >= LINE_T) next();
+          else if (T.t >= Math.max(LINE_T, 2 + (T.lines[T.i] || '').length * (isEn(ctx) ? 0.07 : 0.13)) * (ctx.flags.xr ? 1 : 1.5)) next();   // 長い文ほど長く待つ
         }
       }
       inputTick(dt);

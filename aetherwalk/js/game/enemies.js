@@ -385,6 +385,7 @@ export function createEnemies(ctx, G) {
     if (dmg <= 0 || e.state === 'dead') return false;
     e.hp = Math.max(0, e.hp - dmg);
     e.hurtT = 0.08;
+    emit(ctx, 'enemy:damage', { enemy: e, id: e.id, amount: dmg });
     e.model.setHurt(true);
     if (e.state === 'idle' || e.state === 'wander' || e.state === 'sleep' || e.state === 'return') setState(e, 'chase');
     if (e.hp <= 0) { kill(e, by, hit); return true; }

@@ -8,14 +8,12 @@ import { makePanel, card, text, C } from './text.js';
 
 const SHOW = 2.5, SHOW_HINT = 3.5, HINT_TIMES = 3;
 const CSS = `
-#aw-overlay .awui-label { position:fixed; bottom:112px; display:none; max-width:min(360px, 38vw); padding:9px 16px 10px 14px;
-  background:rgba(8,12,20,0.82); backdrop-filter:blur(8px); border:1px solid rgba(232,208,142,0.34); border-left:3px solid #e8d08e;
-  border-radius:4px; color:#f6f1e4; box-shadow:0 8px 24px rgba(0,0,0,0.42); }
-#aw-overlay .awui-label.left { left:18px; } #aw-overlay .awui-label.right { left:18px; }
-#aw-overlay .awui-label.say { left:50%; right:auto; transform:translateX(-50%); bottom:auto; top:30%; text-align:center; border-left-width:1px; }
-#aw-overlay .awui-label.say .n { font-family:"Shippori Mincho","Zen Kaku Gothic New",serif; font-size:28px; color:#e8d08e; } #aw-overlay .awui-label.say .e { display:block; margin:2px 0 0; }
-#aw-overlay .awui-label .n { font-family:"Shippori Mincho","Zen Kaku Gothic New",serif; font-size:17px; font-weight:700; letter-spacing:.06em; } #aw-overlay .awui-label .e { font-size:11px; color:#e8d08e; margin-left:8px; letter-spacing:.12em; }
-#aw-overlay .awui-label .h { font-size:13px; margin-top:3px; color:#fcfaf4; } #aw-overlay .awui-label .he { font-size:10.5px; color:rgba(246,241,228,0.58); letter-spacing:.06em; }
+#aw-overlay .awui-label { position:fixed; left:196px; bottom:104px; display:none; max-width:min(420px, 40vw); color:#f8f4e8; text-shadow:0 1px 3px rgba(6,14,30,.9),0 0 12px rgba(6,14,30,.6); }
+#aw-overlay .awui-label.say { left:50%; transform:translateX(-50%); bottom:auto; top:30%; text-align:center; }
+#aw-overlay .awui-label.say .n { font-size:28px; color:#ffe7ae; } #aw-overlay .awui-label.say .e { display:block; margin:2px 0 0; }
+#aw-overlay .awui-label .n { font-family:"Shippori Mincho","Zen Kaku Gothic New",serif; font-size:19px; font-weight:800; letter-spacing:.08em; } #aw-overlay .awui-label .e { font-size:11px; color:#ecd9a0; margin-left:10px; letter-spacing:.1em; }
+#aw-overlay .awui-label .h { font-size:13.5px; margin-top:4px; color:#fcfaf4; } #aw-overlay .awui-label .he { font-size:11px; color:rgba(248,244,232,0.7); letter-spacing:.04em; }
+body.awui-label-on #aw-overlay .wname { opacity:0 !important; } body.awui-talk-open #aw-overlay .awui-label, body.awui-memory-open #aw-overlay .awui-label { visibility:hidden; }
 `;
 
 export function createLabels(ctx, S, ui) {
@@ -144,7 +142,7 @@ export function createLabels(ctx, S, ui) {
       const show = !!itemId && S.hudVisible !== false;
       const key = show ? `${hand}|${itemId}|${hint ? 1 : 0}` : '';
       if (key !== shownKey) { shownKey = key; if (show) draw(hand, itemId, hint); }
-      if (dom) dom.style.display = show && !vr ? 'block' : 'none';
+      if (dom) { dom.style.display = show && !vr ? 'block' : 'none'; document.body.classList.toggle('awui-label-on', show && !vr); }
       const H = show && vr && ctx.input && ctx.input.hands && ctx.input.hands[hand];
       if (!H || !H.tracked) { panel.mesh.visible = false; return; }
       // 0.12 m above the hand, nudged toward the eyes, facing them

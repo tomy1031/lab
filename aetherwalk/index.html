@@ -9,6 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="fonts/fonts.css">
 <script>
   // window.AW exists before any module runs, so even an import failure is reported (§10.14)
   window.AW = window.AW || { ready: false, errors: [], debug: {} };
@@ -452,7 +453,7 @@
 <div id="aw-stage"></div>
 <div id="aw-overlay"></div>
 <div id="aw-reticle"></div>
-<div id="aw-hint"><strong>クリックで旅をはじめる — CLICK TO PLAY</strong><br><small>W 歩く ・ Shift 走る ・ 1〜4 魔法(ヒール/ファイア/アイス/サンダー) ・ T 音声魔法 ・ E 話す/建物に入る/乗馬(長押し下馬)/登る ・ Tab 装備/ギルド/お店</small></div>
+<div id="aw-hint"><strong>クリックで旅をはじめる — CLICK TO PLAY</strong><br><small>W 歩く ・ Shift 走る ・ 左クリック 斬る（長押しで大技） ・ 右クリック 受ける ・ X よける ・ Z 注目 ・ ホイール 持ちかえ ・ E 話す/乗る</small></div>
 <div id="aw-resume">クリックで視点操作に戻る — CLICK TO RESUME</div>
 <button id="aw-back" type="button">← タイトル TITLE</button>
 <button id="aw-lang-top" type="button" aria-label="Switch language">🌐 日本語 / EN</button>
@@ -511,21 +512,28 @@
         <h3><span data-ja="遊び方と操作" data-en="How to Play &amp; Controls">遊び方と操作</span><small>HOW TO PLAY</small></h3>
         <div class="aw-cols">
           <div>
+            <h4>パソコン（キーボードとマウス）</h4>
             <ul>
-              <li><b>VR（Meta Quest）</b>：その場で足踏み移動。右肩後ろに剣、左肩後ろに盾を装備。<b>Yボタン</b>でレーザー選択メニュー（装備・魔法・ギルド・お店）。</li>
-              <li><b>魔法＆音声認識詠唱</b>：<b>ヒール / ファイア / アイス / サンダー</b>の4魔法。ブラウザ音声認識（<kbd>T</kbd> / マイクボタン）で声で唱えたり、VRは<b>Bボタン</b>で即詠唱！</li>
-              <li><b>高い騎乗視点＆ランス変形</b>：馬のそばで <b>X / A / グリップ</b>（PCは <kbd>E</kbd>）で騎乗。剣が<b>ランス</b>に変形！降りるときは長押し。</li>
-              <li><b>冒険者ギルド・お店・レベルアップ</b>：5つの町は安全地帯（敵は出ません）。ギルド依頼や魔物討伐でレベルとゴールドを稼いで装備を強化！</li>
-              <li><b>満タンHPチャージ斬撃＆フックショット</b>：HP満タンで剣長押し→ビーム発射。木にもフックショット＆木登りOK。</li>
+              <li><kbd>W</kbd> 歩く ・ <kbd>Shift</kbd> 走る ・ <kbd>A</kbd><kbd>D</kbd> 横に歩く ・ マウスで見回す</li>
+              <li><b>左クリック</b> 斬る。続けて押すと連撃。<b>長押し</b>でためて、武器ごとの大技</li>
+              <li><b>右クリック</b> 受ける。当たる直前なら <b>はじき返し</b>。すぐ斬ると <b>一閃</b></li>
+              <li><kbd>X</kbd> よける。ぎりぎりなら時がゆっくりになり <b>乱れ斬り</b></li>
+              <li><kbd>Z</kbd> 注目 ・ <b>ホイール</b> 持ちかえ（連撃の途中でもよい） ・ <kbd>R</kbd> 輪が満ちたら <b>蒼嵐の舞</b></li>
+              <li><kbd>Space</kbd> 跳ぶ・パラセール・空から落下斬り ・ <kbd>1</kbd>〜<kbd>4</kbd> 魔法 ・ <kbd>T</kbd> 声で魔法</li>
+              <li><kbd>E</kbd> 話す・乗る・登る（馬から降りるときは長押し） ・ <kbd>V</kbd> 口笛で馬を呼ぶ</li>
+              <li><kbd>Tab</kbd> 持ち物・お店 ・ <kbd>M</kbd> 地図 ・ <kbd>J</kbd> 物語 ・ <kbd>H</kbd> 画面の表示を消す</li>
             </ul>
           </div>
           <div>
+            <h4>VR（Meta Quest）</h4>
             <ul>
-              <li><b>PC Controls</b>: <kbd>W</kbd> Walk <kbd>Shift</kbd> Sprint <kbd>A</kbd><kbd>D</kbd> Turn <kbd>Mouse</kbd> Look</li>
-              <li><b>Magic (1-Tap &amp; Voice)</b>: <kbd>1</kbd> Heal · <kbd>2</kbd> Fire (AoE) · <kbd>3</kbd> Ice (Freeze) · <kbd>4</kbd> Thunder (Guard Break) · <kbd>T</kbd> <b>Voice Magic Mic</b></li>
-              <li><kbd>Space</kbd> Jump / <b>Paraglider</b> · <kbd>V</kbd> Whistle for Horse · <kbd>E</kbd> Talk / Mount (<b>Hold E</b> Dismount) / Climb Trees &amp; Cliffs</li>
-              <li><kbd>Tab</kbd> / <kbd>I</kbd> <b>Item / Magic / Guild / Shop Box</b> · <kbd>M</kbd> Map · <kbd>J</kbd> Story · Settings for <b>JA/EN &amp; Haptics</b></li>
-              <li><kbd>LMB</kbd> Attack (<b>Hold at Full HP</b> for Sword Beam) / Hookshot · <kbd>RMB</kbd> Shield / Bow</li>
+              <li>その場で<b>足踏み</b>すると歩く。腕を大きく振ると速く走る</li>
+              <li><b>右肩のうしろ</b>から剣、<b>左肩のうしろ</b>から盾をつかんで取る</li>
+              <li>自分の腕で斬る。盾を当たる直前に押し出すと <b>はじき返し</b></li>
+              <li>崖や木は、つかんで登る。高い所から <b>パラセール</b>で滑空</li>
+              <li><b>Y ボタン</b>でメニュー（装備・魔法・依頼・お店・物語）</li>
+              <li>馬のそばで <b>A / X / グリップ</b> で乗る。長押しで降りる</li>
+              <li>町と焚き火のそばは安全。敵は近づけません</li>
             </ul>
           </div>
         </div>

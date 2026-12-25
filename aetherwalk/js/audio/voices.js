@@ -76,15 +76,13 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
     const fallbackKey = `ja/${voiceId}`;
     const entry = cachedManifest[key] || (lang === 'en' ? null : cachedManifest[fallbackKey]);
     if (!entry || !entry.file) return null;
-    // Safety guard: never play an audio file whose transcript does not roughly match the displayed line
+    // 書き直したせりふに、古い声をのせない（文がほとんど同じ時だけ鳴らす）
     if (expectedLine && entry.transcript) {
-      const a = norm(expectedLine);
-      const b = norm(entry.transcript);
-      if (a.length >= 6 && b.length >= 6) {
-        let hit = 0;
-        const probe = a.slice(0, Math.min(10, a.length));
-        for (let i = 0; i < probe.length; i++) if (b.includes(probe[i])) hit++;
-        if (hit / probe.length < 0.4) return null;
+      const a = norm(expectedLine), b = norm(entry.transcript);
+      if (a !== b) {
+        const grams = new Set(); for (let i = 0; i < b.length - 1; i++) grams.add(b.slice(i, i + 2));
+        let hit = 0; for (let i = 0; i < a.length - 1; i++) if (grams.has(a.slice(i, i + 2))) hit++;
+        if (hit / Math.max(1, Math.max(a.length, b.length) - 1) < 0.82) return null;
       }
     }
     return { key: entry === cachedManifest[key] ? key : fallbackKey, entry };

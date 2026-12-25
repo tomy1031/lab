@@ -318,7 +318,7 @@ export function createDesktop(ctx, P, holsters) {
       if (mouse.moved > 6) V.setHandOffset('right', mouse.ox, mouse.oy);
       return;
     }
-    if (locked) V.addLook(e.movementX * 0.12, -e.movementY * 0.12);
+    if (locked && !ctx.talking) V.addLook(e.movementX * 0.12, -e.movementY * 0.12);
   }
   function onMouseDown(e) {
     if (!enabled) return;
@@ -328,6 +328,7 @@ export function createDesktop(ctx, P, holsters) {
       try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed here */ }
       return;
     }
+    if (ctx.talking) { if (e.button === 0) ctx.ui?.talk?.advance?.(); return; }   // 会話中のクリックは「つぎへ」
     if (e.button === 0) {
       mouse.left = true; mouse.moved = 0; mouse.ox = 0; mouse.oy = 0;
       const it = ctx.items?.held, A = arts();

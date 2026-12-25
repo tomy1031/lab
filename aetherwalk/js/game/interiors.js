@@ -18,28 +18,28 @@ export const ENTERABLE_DOORS = [
     id: 'guild_meadow', type: 'guild', town: 'ミドリノ町', townEn: 'Greenfield Town',
     name: '冒険者ギルド', en: "Adventurers' Guild",
     x: -42.0, z: 482.2, exitYaw: 135,
-    npcKey: 'char_knight', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
+    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
     color: 0x5ceeff, badgeColor: '#5ceeff',
   },
   {
     id: 'shop_meadow', type: 'shop', town: 'ミドリノ町', townEn: 'Greenfield Town',
     name: '道具・武器屋', en: 'Item & Gear Shop',
     x: -14.2, z: 483.4, exitYaw: 235,
-    npcKey: 'char_merchant', npcName: 'マルコ', npcEn: 'Marco', voiceId: 'v4_marco_idle_0',
+    npcKey: 'doll_marco', npcName: 'マルコ', npcEn: 'Marco', voiceId: 'v4_marco_idle_0',
     color: 0xffe394, badgeColor: '#ffe394',
   },
   {
     id: 'smithy_meadow', type: 'smithy', town: 'ミドリノ町', townEn: 'Greenfield Town',
     name: '鍛冶屋ガンド', en: "Gando's Blacksmith",
     x: -39.4, z: 468.2, exitYaw: 90,
-    npcKey: 'char_smith', npcName: 'ガンド爺', npcEn: 'Old Gando', voiceId: 'v4_gando_idle_0',
+    npcKey: 'doll_gando', npcName: 'ガンド爺', npcEn: 'Old Gando', voiceId: 'v4_gando_idle_0',
     color: 0xffa64d, badgeColor: '#ffb347',
   },
   {
     id: 'inn_meadow', type: 'inn', town: 'ミドリノ町', townEn: 'Greenfield Town',
     name: 'ミドリノ宿屋', en: 'Greenfield Inn',
     x: -30.0, z: 494.6, exitYaw: 180,
-    npcKey: 'char_townswoman', npcName: 'ハナ', npcEn: 'Hana', voiceId: 'v4_hana_idle_0',
+    npcKey: 'doll_hana', npcName: 'ハナ', npcEn: 'Hana', voiceId: 'v4_hana_idle_0',
     color: 0x8ef5b4, badgeColor: '#8ef5b4',
   },
   // ── キノハの町 (Leafwood Town) ──
@@ -47,14 +47,14 @@ export const ENTERABLE_DOORS = [
     id: 'guild_forest', type: 'guild', town: 'キノハの町', townEn: 'Leafwood Town',
     name: '森のギルド支部', en: 'Forest Guild Hall',
     x: -286.6, z: 31.2, exitYaw: 260,
-    npcKey: 'char_knight', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
+    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
     color: 0x5ceeff, badgeColor: '#5ceeff',
   },
   {
     id: 'inn_forest', type: 'inn', town: 'キノハの町', townEn: 'Leafwood Town',
     name: '木漏れ日の宿屋', en: 'Leafwood Inn',
     x: -302.0, z: 10.2, exitYaw: 5,
-    npcKey: 'char_townswoman', npcName: 'ハナ', npcEn: 'Hana', voiceId: 'v4_hana_idle_0',
+    npcKey: 'doll_hana', npcName: 'ハナ', npcEn: 'Hana', voiceId: 'v4_hana_idle_0',
     color: 0x8ef5b4, badgeColor: '#8ef5b4',
   },
   // ── アカネの宿場町 (Redrock Market Town) ──
@@ -62,14 +62,14 @@ export const ENTERABLE_DOORS = [
     id: 'guild_canyon', type: 'guild', town: 'アカネの宿場町', townEn: 'Redrock Market Town',
     name: '峡谷ギルド酒場', en: 'Canyon Guild Tavern',
     x: 318.8, z: 18.0, exitYaw: 95,
-    npcKey: 'char_knight', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
+    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
     color: 0x5ceeff, badgeColor: '#5ceeff',
   },
   {
     id: 'shop_canyon', type: 'shop', town: 'アカネの宿場町', townEn: 'Redrock Market Town',
     name: '赤岩の道具屋', en: 'Redrock Supply Shop',
     x: 336.4, z: 28.8, exitYaw: 225,
-    npcKey: 'char_merchant', npcName: 'マルコ', npcEn: 'Marco', voiceId: 'v4_marco_idle_0',
+    npcKey: 'doll_marco', npcName: 'マルコ', npcEn: 'Marco', voiceId: 'v4_marco_idle_0',
     color: 0xffe394, badgeColor: '#ffe394',
   },
   // ── シロユキの砦町 (Snowcrest Bastion) ──
@@ -77,7 +77,7 @@ export const ENTERABLE_DOORS = [
     id: 'guild_peaks', type: 'guild', town: 'シロユキの砦町', townEn: 'Snowcrest Bastion',
     name: '雪峰の騎士団詰所', en: 'Snowcrest Bastion Hall',
     x: 20.0, z: -288.6, exitYaw: 180,
-    npcKey: 'char_knight', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
+    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
     color: 0x5ceeff, badgeColor: '#5ceeff',
   },
   // ── ミナト町 (Harbor Town) ──
@@ -85,7 +85,7 @@ export const ENTERABLE_DOORS = [
     id: 'inn_pier', type: 'inn', town: 'ミナト町', townEn: 'Harbor Town',
     name: '湖畔の旅籠', en: 'Harbor Tavern & Inn',
     x: -12.2, z: 168.5, exitYaw: 135,
-    npcKey: 'char_townswoman', npcName: 'ハナ', npcEn: 'Hana', voiceId: 'v4_hana_idle_0',
+    npcKey: 'doll_hana', npcName: 'ハナ', npcEn: 'Hana', voiceId: 'v4_hana_idle_0',
     color: 0x8ef5b4, badgeColor: '#8ef5b4',
   },
 ];
@@ -94,21 +94,13 @@ function makeDoorSign(ja, en, color = '#ffe394') {
   const cv = document.createElement('canvas');
   cv.width = 480; cv.height = 112;
   const g = cv.getContext('2d');
-  g.fillStyle = 'rgba(10, 15, 26, 0.88)';
-  g.beginPath();
-  g.roundRect(8, 8, 464, 96, 16);
-  g.fill();
-  g.strokeStyle = color;
-  g.lineWidth = 4;
-  g.stroke();
-  g.fillStyle = color;
-  g.font = 'bold 31px "Noto Sans JP", system-ui, sans-serif';
+  g.shadowColor = 'rgba(6,14,30,.95)'; g.shadowBlur = 10;
+  g.fillStyle = '#fff8e4';
+  g.font = '800 36px "Shippori Mincho", "Noto Serif JP", serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(`🚪 ${ja}`, 240, 44);
-  g.fillStyle = '#d9e7f8';
-  g.font = '600 18px system-ui, sans-serif';
-  g.fillText(`${en}  [E]`, 240, 82);
+  for (let i = 0; i < 2; i++) g.fillText(ja, 240, 46);
+  g.fillStyle = color; g.fillRect(200, 74, 80, 2);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: true });
@@ -176,7 +168,7 @@ export function createInteriors(ctx, G) {
     holder.add(aura);
 
     // Crisp floating door sign
-    const sign = makeDoorSign(`${d.name}に入る`, `ENTER ${d.en.toUpperCase()}`, d.badgeColor);
+    const sign = makeDoorSign(d.name, `ENTER ${d.en.toUpperCase()}`, d.badgeColor);
     sign.position.set(0, 2.55, 0);
     holder.add(sign);
 
@@ -385,8 +377,8 @@ export function createInteriors(ctx, G) {
     stations.push({
       id: 'exit',
       x: x0, z: dz - 0.8, r: 2.35,
-      label: `🚪 ${door.town}へ出る`,
-      enLabel: `🚪 Exit to ${door.townEn}`,
+      label: `${door.town}へ出る`,
+      enLabel: `Exit to ${door.townEn}`,
       action: () => exit(),
     });
 
@@ -581,7 +573,7 @@ export function createInteriors(ctx, G) {
 
     emit(ctx, 'interior:enter', { id: door.id, type: door.type, name: door.name, en: door.en });
     toast(ctx,
-      t(ctx, `🚪 ${door.name} に入った`, `🚪 Entered ${door.en}`),
+      t(ctx, `${door.name}`, `${door.en}`),
       t(ctx, 'Eキーでカウンター・設備を使う / 後ろの扉で外へ出る', 'Press E at counter or exit door behind you'),
       'info', 2800, 'interior');
     playInteriorGreeting(door);
@@ -667,14 +659,16 @@ export function createInteriors(ctx, G) {
         p.holder.visible = d < 65 && !G.prologue?.active;
         if (!p.holder.visible) continue;
         p.ring.rotation.z = animT * 0.5;
-        p.aura.material.opacity = 0.11 + Math.sin(animT * 2.4 + p.def.x) * 0.04;
+        const nk = Math.max(0, Math.min(1, (13 - d) / 6));     // 近づいたときだけ、名前と入口の光を出す
+        p.sign.visible = nk > 0.02 && d > 1.2; p.sign.material.opacity = nk;
+        p.ring.material.opacity = 0.12 + 0.42 * nk; p.aura.material.opacity = (0.09 + Math.sin(animT * 2.4 + p.def.x) * 0.03) * nk;
         if (d < bd) {
           bd = d;
           best = {
             kind: 'enter',
             door: p.def,
-            label: `🚪 ${p.def.name}に入る`,
-            enLabel: `🚪 Enter ${p.def.en}`,
+            label: `${p.def.name}に入る`,
+            enLabel: `Enter ${p.def.en}`,
           };
         }
       }

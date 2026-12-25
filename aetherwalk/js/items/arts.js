@@ -557,6 +557,7 @@ export function createArts(ctx, I) {
         const g = c.clone(); try { g.y = ctx.world.groundAt(c.x, c.z, pl.pos.y + 0.5) + 0.15; } catch { /* stub */ }
         shock(g, 10, 'wind'); if (fx) { fx.flash = 0.5; } kick(1); emit('explosion:soft', { pos: g });
         I.fx('petal', c, { count: 60, speed: 8, life: 4 });
+        emit('arts:stormEnd', { pos: g });
       }
     });
     return true;

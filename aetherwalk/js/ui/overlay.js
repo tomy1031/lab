@@ -1,300 +1,156 @@
-// js/ui/overlay.js — Breath of the Wild–inspired minimalist PC HUD, circular Stamina Wheel,
-// circular Mini-Map Radar, Left/Right Hand strip, Auto-Pickup feed, Contextual Prompts,
-// Immersive 3D Memory Flashback Cinema, and Time-Stopping Item Box overlay.
-import { hearts, staminaWheel, C } from './text.js';
+// js/ui/overlay.js — PC の画面表示。景色を隠さないために、ふだんは ハート・方位・小さな地図・武器だけを出し、
+// 魔法・風力・お金・経験は「いま使う時」だけ浮かび上がる。目的は変わった時と、立ち止まった時に読める。
+import { hearts, staminaWheel } from './text.js';
 import { drawIcon } from './icons.js';
+import { glyph } from './glyphs.js';
 import { isEn, t } from '../core/i18n.js';
 
 const CSS = `
 body.awui-menu-open #aw-hint, body.awui-menu-open #aw-resume { display:none !important; }
-body.desktop.unlocked #aw-overlay .awui-toast { bottom:calc(22vh + 40px); }
 #aw-overlay .awui {
-  position:absolute; inset:0; width:100vw; height:100vh; overflow:hidden;
-  font-family:"Zen Kaku Gothic New","Noto Sans JP","Hiragino Sans",system-ui,sans-serif;
-  color:#f2ece0; pointer-events:none;
+  --gold:#ecd9a0; --gold2:#ffe9b0; --aqua:#8ff0ff; --ink:#fbf6e9; --rub:#ff6b74; --night:rgba(9,14,26,.62);
+  --min:"Shippori Mincho","Yu Mincho","Hiragino Mincho ProN",serif; --got:"Zen Kaku Gothic New","Noto Sans JP","Hiragino Sans",system-ui,sans-serif;
+  position:absolute; inset:0; width:100vw; height:100vh; overflow:hidden; font-family:var(--got); color:var(--ink); pointer-events:none;
+  text-shadow:0 1px 2px rgba(6,10,20,.85), 0 0 10px rgba(6,10,20,.45);
 }
+#aw-overlay .awui kbd { font:700 .78em/1.5 var(--got); display:inline-block; min-width:1.5em; padding:0 .45em; margin:0 .15em; text-align:center; color:#20242e; text-shadow:none;
+  background:linear-gradient(#fffaf0,#e6dcc2); border-radius:4px; box-shadow:0 1px 0 #8f845f, 0 2px 6px rgba(0,0,0,.4); }
+#aw-overlay .awui .gl { vertical-align:-.25em; filter:drop-shadow(0 1px 2px rgba(6,10,20,.8)); }
+#aw-overlay .awui .fx { opacity:0; visibility:hidden; transition:opacity .45s ease, transform .45s ease, visibility 0s .45s; }
+#aw-overlay .awui .fx.on { opacity:1; visibility:visible; transition:opacity .25s ease, transform .35s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+/* 会話・記憶・メニューのあいだは、ほかの表示を消して場面だけにする */
+body.awui-talk-open #aw-overlay .hudpart, body.awui-memory-open #aw-overlay .hudpart, body.awui-menu-open #aw-overlay .hudpart { opacity:0 !important; visibility:hidden !important; transition:opacity .3s; }
 
-/* ── Top-Left: Floating Ruby Hearts + MP Bar + RPG Level/Gold ── */
-#aw-overlay .awui-tl { position:fixed; left:22px; top:16px; display:flex; flex-direction:column; gap:5px; filter:drop-shadow(0 2px 6px rgba(0,0,0,0.65)); }
-#aw-overlay .awui-tl canvas { display:block; }
-#aw-overlay .awui-mp-row { display:flex; align-items:center; gap:8px; padding-left:2px; }
-#aw-overlay .awui-mp-bar {
-  width:154px; height:9px; border-radius:999px; overflow:hidden;
-  background:rgba(10,14,22,0.82); border:1px solid rgba(106,232,255,0.45);
-}
-#aw-overlay .awui-mp-bar > div {
-  height:100%; width:100%; background:linear-gradient(90deg, #3294ff, #6ae8ff); transition:width .18s ease-out;
-}
-#aw-overlay .awui-mp-txt { font-size:11px; font-weight:800; color:#8ceeff; letter-spacing:.06em; font-variant-numeric:tabular-nums; }
-#aw-overlay .awui-rpg {
-  display:flex; align-items:center; gap:9px; padding-left:2px; font-size:12px; font-weight:700; letter-spacing:.05em;
-}
-#aw-overlay .awui-lv {
-  background:rgba(232,208,142,0.2); border:1px solid rgba(232,208,142,0.65); color:#ffe394;
-  border-radius:4px; padding:1px 7px; font-size:11.5px; font-weight:800;
-}
-#aw-overlay .awui-exp-bar { width:72px; height:5px; border-radius:99px; background:rgba(255,255,255,0.16); overflow:hidden; }
-#aw-overlay .awui-exp-bar > div { height:100%; width:0%; background:#5ceeff; transition:width .25s; }
-#aw-overlay .awui-gold { color:#ffe394; font-weight:800; font-variant-numeric:tabular-nums; }
-#aw-overlay .awui-meta { display:flex; align-items:center; gap:12px; font-size:11.5px; letter-spacing:.08em; color:rgba(242,236,224,0.84); padding-left:2px; }
-#aw-overlay .awui-meta b { color:#5ceeff; font-weight:700; }
-#aw-overlay .awui-meta i { font-style:normal; color:#e8d08e; font-weight:700; }
+/* 左上：ハート・魔力・持ち物の変化 */
+#aw-overlay .tl { position:fixed; left:26px; top:22px; display:flex; flex-direction:column; gap:7px; }
+#aw-overlay .tl canvas { display:block; filter:drop-shadow(0 2px 5px rgba(6,10,20,.6)); }
+#aw-overlay .mpbar { width:190px; height:5px; margin-left:3px; background:rgba(8,14,28,.55); border-radius:3px; box-shadow:0 0 0 1px rgba(236,217,160,.35), 0 2px 8px rgba(0,0,0,.35); overflow:hidden; }
+#aw-overlay .mpbar i { display:block; height:100%; width:100%; background:linear-gradient(90deg,#49b8ff,#9df6ff); box-shadow:0 0 10px #6fe6ff; transition:width .25s; }
+#aw-overlay .gain { display:flex; align-items:center; gap:14px; margin-left:3px; font-size:14px; font-weight:700; letter-spacing:.04em; }
+#aw-overlay .gain .g { color:var(--gold2); }
+#aw-overlay .gain .lv { display:flex; align-items:center; gap:7px; font-family:var(--min); }
+#aw-overlay .gain .lv span { display:block; width:74px; height:3px; background:rgba(8,14,28,.6); border-radius:2px; overflow:hidden; }
+#aw-overlay .gain .lv i { display:block; height:100%; background:linear-gradient(90deg,#c8a85c,#ffe9b0); }
 
-/* ── Bottom-Center: Intuitive 1-Tap Magic Dock + Browser Voice Casting Toggle ── */
-#aw-overlay .awui-magic-dock {
-  position:fixed; left:50%; bottom:16px; transform:translateX(-50%);
-  display:flex; align-items:center; gap:5px; pointer-events:auto;
-  background:rgba(10,14,22,0.82); border:1px solid rgba(232,208,142,0.34); border-radius:8px;
-  padding:4px 6px; backdrop-filter:blur(8px); box-shadow:0 8px 24px rgba(0,0,0,0.45);
-}
-#aw-overlay .awui-spell {
-  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
-  min-width:56px; padding:4px 6px 3px; border-radius:6px; cursor:pointer;
-  background:rgba(18,26,40,0.86); border:1px solid rgba(255,255,255,0.16); color:#f6f1e4;
-  font-family:inherit; transition:transform .12s, border-color .15s, background .15s, opacity .15s;
-}
-#aw-overlay .awui-spell:hover { transform:translateY(-2px); border-color:var(--sc, #5ceeff); background:rgba(28,40,60,0.95); }
-#aw-overlay .awui-spell.is-sel { border-color:var(--sc, #5ceeff); box-shadow:0 0 12px rgba(92,238,255,0.22); }
-#aw-overlay .awui-spell.is-low { opacity:0.46; }
-#aw-overlay .awui-spell .k {
-  position:absolute; left:3px; top:2px; font-size:9px; font-weight:800; color:#080c14;
-  background:var(--sc, #5ceeff); border-radius:3px; padding:0 3.5px; line-height:1.3;
-}
-#aw-overlay .awui-spell .ic { font-size:15px; line-height:1.1; }
-#aw-overlay .awui-spell .nm { font-size:10.5px; font-weight:700; white-space:nowrap; margin-top:1px; }
-#aw-overlay .awui-spell .mp { font-size:9px; color:rgba(160,224,255,0.85); font-variant-numeric:tabular-nums; }
-#aw-overlay .awui-spell .cd {
-  position:absolute; inset:0; display:none; align-items:center; justify-content:center;
-  background:rgba(6,10,18,0.74); border-radius:6px; font-size:12px; font-weight:800; color:#ffe394;
-}
-#aw-overlay .awui-spell.on-cd .cd { display:flex; }
-#aw-overlay .awui-voice-btn {
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  min-width:62px; padding:5px 7px 4px; border-radius:6px; cursor:pointer;
-  background:rgba(22,30,46,0.88); border:1px solid rgba(232,208,142,0.42); color:#f6f1e4;
-  font-family:inherit; transition:all .15s;
-}
-#aw-overlay .awui-voice-btn:hover { border-color:#5ceeff; color:#fff; }
-#aw-overlay .awui-voice-btn.is-on {
-  background:rgba(92,238,255,0.22); border-color:#5ceeff; color:#ffffff;
-  box-shadow:0 0 14px rgba(92,238,255,0.45);
-}
-#aw-overlay .awui-voice-btn .ic { font-size:14px; line-height:1.1; }
-#aw-overlay .awui-voice-btn .nm { font-size:10px; font-weight:700; white-space:nowrap; margin-top:1px; }
-#aw-overlay .awui-voice-btn .sub { font-size:8.5px; color:#5ceeff; letter-spacing:.04em; }
-@media (max-width: 820px) {
-  #aw-overlay .awui-magic-dock { bottom:92px; transform:translateX(-50%) scale(0.9); }
-}
+/* 上：方位の帯と、いまの目的 */
+#aw-overlay .strip { position:fixed; left:50%; top:20px; width:min(440px,44vw); height:26px; transform:translateX(-50%); -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent); mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent); }
+#aw-overlay .strip canvas { width:100%; height:100%; display:block; }
+#aw-overlay .goal { position:fixed; left:50%; top:52px; transform:translate(-50%,-8px); text-align:center; max-width:min(640px,60vw); }
+#aw-overlay .goal.on { transform:translate(-50%,0); }
+#aw-overlay .goal .t { font-family:var(--min); font-weight:600; font-size:18px; letter-spacing:.08em; line-height:1.5; }
+#aw-overlay .goal .k { font-size:11px; letter-spacing:.34em; color:var(--gold); margin-bottom:2px; }
+#aw-overlay .goal .d { font-size:12.5px; color:var(--aqua); letter-spacing:.08em; margin-top:1px; }
 
-/* ── Top-Center: Sleek BotW-inspired Compass & Objective Ribbon ── */
-#aw-overlay .awui-compass-wrap {
-  position:fixed; left:50%; top:14px; transform:translateX(-50%);
-  display:flex; flex-direction:column; align-items:center; gap:4px;
-}
-#aw-overlay .awui-compass {
-  position:relative; width:min(360px, 50vw); height:24px;
-  background:linear-gradient(90deg, rgba(10,14,20,0) 0%, rgba(10,14,20,0.68) 18%, rgba(10,14,20,0.68) 82%, rgba(10,14,20,0) 100%);
-  border-bottom:1px solid rgba(232,208,142,0.32);
-  display:flex; align-items:center; justify-content:center; gap:10px; padding:0 24px;
-  font-size:13px; letter-spacing:.08em;
-}
-#aw-overlay .awui-compass .arr { width:16px; height:16px; transition:transform .16s ease-out; flex:none; }
-#aw-overlay .awui-compass .txt { color:#fcf9f0; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:250px; }
-#aw-overlay .awui-compass .dist { color:#ffe394; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+/* 中ほど：風力の輪・その場の案内 */
+#aw-overlay .wheel { position:fixed; left:calc(50% + 74px); top:calc(50% - 34px); text-align:center; }
+#aw-overlay .wheel div { font-size:11px; letter-spacing:.1em; margin-top:-2px; color:var(--gold2); }
+#aw-overlay .act { position:fixed; left:50%; bottom:23vh; transform:translate(-50%,6px); white-space:nowrap; font-size:16px; font-weight:700; letter-spacing:.05em; padding:7px 46px;
+  background:linear-gradient(90deg,transparent,rgba(9,14,26,.6) 18%,rgba(9,14,26,.6) 82%,transparent); }
+#aw-overlay .act.on { transform:translate(-50%,0); }
 
-/* ── Circular BotW Stamina / Tailwind Wheel ── */
-#aw-overlay .awui-wheel {
-  position:fixed; left:calc(50% + 78px); top:calc(50% - 34px);
-  width:68px; height:68px; transition:opacity .3s ease;
-  filter:drop-shadow(0 2px 8px rgba(0,0,0,0.6));
-}
-#aw-overlay .awui-wheel-lbl {
-  position:absolute; left:50%; top:100%; transform:translateX(-50%); margin-top:2px;
-  font-size:10px; letter-spacing:.14em; color:#ffe394; white-space:nowrap; font-weight:700;
-  text-shadow:0 1px 4px rgba(0,0,0,0.85);
-}
+/* 左下：武器（まわりの輪が「風の舞」）・ひろった物 */
+#aw-overlay .bl { position:fixed; left:26px; bottom:24px; display:flex; align-items:flex-end; gap:12px; }
+#aw-overlay .wpn { position:relative; width:92px; height:92px; pointer-events:auto; cursor:pointer; }
+#aw-overlay .wpn canvas { position:absolute; inset:0; width:92px; height:92px; }
+#aw-overlay .wpn .off { left:66px; top:auto; bottom:-2px; right:auto; width:46px; height:46px; }
+#aw-overlay .wpn .full { position:absolute; left:50%; top:-34px; transform:translateX(-22px); white-space:nowrap; font-family:var(--min); font-weight:800; font-size:16px; letter-spacing:.1em; color:var(--gold2); text-shadow:0 0 12px rgba(120,235,255,.9), 0 1px 3px rgba(6,10,20,.9); animation:awpulse 1.3s ease-in-out infinite alternate; }
+@keyframes awpulse { from { opacity:.72; } to { opacity:1; } }
+#aw-overlay .wname { padding:0 0 18px 26px; }
+#aw-overlay .wname b { display:block; font-family:var(--min); font-weight:800; font-size:20px; letter-spacing:.1em; }
+#aw-overlay .wname span { font-size:12px; color:var(--gold); letter-spacing:.06em; }
+#aw-overlay .feed { position:fixed; left:30px; bottom:134px; display:flex; flex-direction:column; gap:3px; font-size:14.5px; font-weight:700; }
+#aw-overlay .feed div { padding:3px 30px 3px 12px; background:linear-gradient(90deg,rgba(9,14,26,.6),transparent); border-left:2px solid var(--gold); animation:awin .3s ease-out; }
+@keyframes awin { from { opacity:0; transform:translateX(-14px); } }
 
-/* ── Trial / Boss Progress Bar ── */
-#aw-overlay .awui-trial {
-  position:fixed; left:50%; top:50px; transform:translateX(-50%);
-  width:min(380px, 58vw); padding:7px 14px; display:none;
-  background:rgba(10,14,20,0.78); border:1px solid rgba(232,208,142,0.38); border-radius:4px;
-}
-#aw-overlay .awui-trial .row { display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px; }
-#aw-overlay .awui-trial .row b { color:#ffe394; }
-#aw-overlay .awui-tbar { height:6px; background:rgba(242,236,224,0.14); border-radius:3px; overflow:hidden; }
-#aw-overlay .awui-tbar > div { height:100%; width:0; background:linear-gradient(90deg, #5ceeff, #ffe394); transition:width .2s; }
+/* 下：魔法 */
+#aw-overlay .spells { position:fixed; left:50%; bottom:26px; transform:translate(-50%,10px); display:flex; align-items:flex-start; gap:16px; }
+#aw-overlay .spells.on { transform:translate(-50%,0); }
+#aw-overlay .spells button { appearance:none; border:0; background:none; color:var(--ink); font-family:var(--got); padding:0; width:58px; cursor:pointer; pointer-events:auto; position:relative; text-shadow:inherit; }
+#aw-overlay .spells .ic { position:relative; width:42px; height:42px; margin:0 auto 9px; transform:rotate(45deg); background:rgba(9,14,26,.55); border:1px solid rgba(236,217,160,.5); display:grid; place-items:center; overflow:hidden; transition:border-color .2s, box-shadow .2s; }
+#aw-overlay .spells .ic .gl { transform:rotate(-45deg); color:var(--sc); position:relative; }
+#aw-overlay .spells .ic i { position:absolute; inset:0; transform-origin:50% 100%; background:rgba(9,14,26,.82); transform:scaleY(0); }
+#aw-overlay .spells .sel .ic { border-color:var(--gold2); box-shadow:0 0 14px color-mix(in srgb, var(--sc) 60%, transparent), inset 0 0 12px color-mix(in srgb, var(--sc) 35%, transparent); }
+#aw-overlay .spells .low { opacity:.42; }
+#aw-overlay .spells .nm { font-size:11.5px; font-weight:700; letter-spacing:.02em; white-space:nowrap; }
+#aw-overlay .spells .key { position:absolute; left:50%; top:-10px; transform:translateX(-50%); font-size:10.5px; color:var(--gold); }
+#aw-overlay .spells .live .ic { border-color:var(--rub); box-shadow:0 0 16px rgba(255,107,116,.8); }
 
-/* ── Bottom-Left: Left/Right Hand Equip Bar + Pickup Feed + Minimal Fitness Telemetry ── */
-#aw-overlay .awui-bl-wrap {
-  position:fixed; left:16px; bottom:16px; display:flex; flex-direction:column; gap:6px; align-items:flex-start;
-}
-#aw-overlay .awui-feed { display:flex; flex-direction:column; gap:4px; min-height:22px; }
-#aw-overlay .awui-feed-row {
-  background:linear-gradient(90deg, rgba(10,14,20,0.82) 0%, rgba(10,14,20,0.15) 100%);
-  border-left:2px solid #5ceeff; padding:4px 14px 4px 10px;
-  font-size:13px; font-weight:600; color:#fcf9f0; letter-spacing:.04em;
-  animation:awuiSlideIn .22s ease-out;
-}
-@keyframes awuiSlideIn { from { opacity:0; transform:translateX(-10px); } to { opacity:1; transform:translateX(0); } }
+/* 右下：小さな地図 */
+#aw-overlay .radar { position:fixed; right:26px; bottom:24px; width:138px; height:138px; pointer-events:auto; cursor:pointer; opacity:.94; }
+#aw-overlay .radar canvas { width:138px; height:138px; border-radius:50%; display:block; box-shadow:0 3px 16px rgba(6,10,20,.5); }
+#aw-overlay .radar .tm { position:absolute; left:50%; bottom:-7px; transform:translateX(-50%); display:flex; align-items:center; gap:4px; font-size:11.5px; font-weight:700; letter-spacing:.06em; padding:1px 10px; background:var(--night); border-radius:10px; color:var(--gold2); }
+#aw-overlay .pills { position:fixed; right:176px; bottom:24px; display:flex; flex-direction:column; gap:7px; }
+#aw-overlay .pills button { display:flex; align-items:center; gap:8px; justify-content:flex-end; appearance:none; border:0; background:none; color:var(--ink); font:700 12.5px var(--got); letter-spacing:.05em; cursor:pointer; pointer-events:auto; text-shadow:inherit; padding:2px 0; }
+#aw-overlay .pills button:hover { color:var(--gold2); }
 
-#aw-overlay .awui-hands { display:flex; align-items:center; gap:5px; pointer-events:auto; }
-#aw-overlay .awui-hand {
-  display:flex; align-items:center; gap:6px; padding:4px 8px 4px 6px; min-width:94px; max-width:118px;
-  background:rgba(10,14,20,0.78); border:1px solid rgba(232,208,142,0.28); border-radius:4px;
-  backdrop-filter:blur(6px); cursor:pointer; transition:border-color .15s, background .15s;
-}
-#aw-overlay .awui-hand:hover { border-color:#5ceeff; background:rgba(16,24,36,0.88); }
-#aw-overlay .awui-hand .tag {
-  font-size:9.5px; font-weight:800; letter-spacing:.08em; padding:2px 4px; border-radius:2px;
-  color:#080b11; line-height:1;
-}
-#aw-overlay .awui-hand.l .tag { background:#5ceeff; }
-#aw-overlay .awui-hand.r .tag { background:#ffe394; }
-#aw-overlay .awui-hand canvas { width:24px; height:24px; flex:none; }
-#aw-overlay .awui-hand .nm { font-size:11.5px; font-weight:700; color:#fcf9f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:64px; }
-#aw-overlay .awui-hand .sub { font-size:9px; color:rgba(232,224,204,0.62); letter-spacing:.06em; }
-#aw-overlay .awui-boxbtn {
-  padding:6px 8px; background:rgba(10,14,20,0.78); border:1px solid rgba(232,208,142,0.38); border-radius:4px;
-  color:#e8d08e; font-size:11px; font-weight:700; letter-spacing:.04em; cursor:pointer;
-  backdrop-filter:blur(6px); transition:all .15s; white-space:nowrap;
-}
-#aw-overlay .awui-boxbtn:hover { border-color:#5ceeff; color:#fcf9f0; background:rgba(92,238,255,0.14); }
-#aw-overlay .awui-fit {
-  display:flex; align-items:baseline; gap:12px; font-size:11.5px; letter-spacing:.05em;
-  color:rgba(242,236,224,0.78); text-shadow:0 1px 4px rgba(0,0,0,0.85); padding-left:2px;
-}
-#aw-overlay .awui-fit b { font-size:14px; font-weight:800; color:#fcf9f0; font-variant-numeric:tabular-nums; }
-#aw-overlay .awui-fit em { font-style:normal; color:#5ceeff; font-weight:700; }
+/* 知らせ・題字 */
+#aw-overlay .toast { position:fixed; right:26px; top:26px; max-width:min(400px,36vw); padding:10px 18px 11px 40px; text-align:right; background:linear-gradient(270deg,rgba(9,14,26,.72),rgba(9,14,26,.5) 60%,transparent); border-right:2px solid var(--kc,var(--gold)); transform:translateX(18px); }
+#aw-overlay .toast.on { transform:none; }
+#aw-overlay .toast .m { font-size:15.5px; font-weight:700; line-height:1.55; }
+#aw-overlay .toast .s { font-size:11.5px; color:var(--gold); letter-spacing:.06em; margin-top:1px; }
+#aw-overlay .title { position:fixed; left:7vw; top:24vh; text-align:left; pointer-events:none; }
+#aw-overlay .title .m { font-family:var(--min); font-weight:800; font-size:clamp(34px,4.6vw,66px); letter-spacing:.16em; line-height:1.25; white-space:nowrap; text-shadow:0 2px 24px rgba(6,10,20,.7), 0 1px 3px rgba(6,10,20,.8); }
+#aw-overlay .title .rule { height:1px; width:100%; margin:10px 0 9px; background:linear-gradient(90deg,var(--gold2),rgba(255,233,176,.5) 45%,transparent); transform-origin:0 50%; animation:awrule 1s cubic-bezier(.2,.8,.2,1); }
+@keyframes awrule { from { transform:scaleX(0); } }
+#aw-overlay .title .s { font-family:"Cinzel",var(--min); font-size:14px; letter-spacing:.3em; color:var(--gold2); }
+#aw-overlay .title .m b { display:inline-block; font-weight:inherit; animation:awch .7s both cubic-bezier(.2,.8,.2,1); }
+@keyframes awch { from { opacity:0; filter:blur(9px); transform:translateY(12px); } }
 
-/* ── Bottom-Right: BotW Circular Mini-Map Radar + Quick Pills ── */
-#aw-overlay .awui-br-wrap {
-  position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; align-items:flex-end; gap:6px;
-}
-#aw-overlay .awui-radar-box {
-  position:relative; width:126px; height:126px; pointer-events:auto; cursor:pointer;
-  filter:drop-shadow(0 4px 14px rgba(0,0,0,0.6));
-}
-#aw-overlay .awui-radar-box canvas { display:block; width:126px; height:126px; }
-#aw-overlay .awui-radar-time {
-  position:absolute; left:50%; bottom:-6px; transform:translateX(-50%);
-  background:rgba(10,14,20,0.88); border:1px solid rgba(232,208,142,0.42); border-radius:999px;
-  padding:1px 9px; font-size:10px; font-weight:700; color:#e8d08e; letter-spacing:.08em; white-space:nowrap;
-}
-#aw-overlay .awui-pills { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; max-width:215px; pointer-events:auto; }
-#aw-overlay .awui-pill {
-  background:rgba(10,14,20,0.78); border:1px solid rgba(232,208,142,0.3); border-radius:4px;
-  padding:3px 7px; font-size:10.5px; font-weight:700; color:#f2ece0; cursor:pointer;
-  letter-spacing:.04em; backdrop-filter:blur(4px); transition:border-color .15s;
-}
-#aw-overlay .awui-pill:hover { border-color:#5ceeff; color:#5ceeff; }
+/* 試しの進み具合・ボス */
+#aw-overlay .trial { position:fixed; left:50%; top:128px; transform:translateX(-50%); width:min(420px,46vw); text-align:center; }
+#aw-overlay .trial .row { display:flex; justify-content:space-between; font-size:14px; font-weight:700; margin-bottom:5px; }
+#aw-overlay .trial .row b { color:var(--aqua); }
+#aw-overlay .bar { height:5px; background:rgba(8,14,28,.6); box-shadow:0 0 0 1px rgba(236,217,160,.4); overflow:hidden; }
+#aw-overlay .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#c8a85c,#fff0c4); transition:width .2s; }
 
-/* ── Contextual Action Prompt (Cliff Climb / Paraglider / Memory Echo) ── */
-#aw-overlay .awui-ctx {
-  position:fixed; left:50%; bottom:104px; transform:translateX(-50%); display:none;
-  background:linear-gradient(90deg, rgba(10,14,20,0) 0%, rgba(10,14,20,0.84) 16%, rgba(10,14,20,0.84) 84%, rgba(10,14,20,0) 100%);
-  border-top:1px solid rgba(92,238,255,0.45); border-bottom:1px solid rgba(92,238,255,0.45);
-  padding:7px 28px; font-size:14px; font-weight:700; color:#fcf9f0; letter-spacing:.08em; white-space:nowrap;
-}
-#aw-overlay .awui-ctx kbd {
-  display:inline-block; background:rgba(92,238,255,0.18); border:1px solid #5ceeff; color:#5ceeff;
-  border-radius:3px; padding:0 6px; margin:0 4px; font-family:inherit; font-size:12px;
-}
+/* 記憶の場面：上下の黒い帯と字幕 */
+#aw-overlay .bars::before, #aw-overlay .bars::after { content:""; position:fixed; left:0; right:0; height:11vh; background:#05070d; transition:transform .7s cubic-bezier(.3,.7,.2,1); }
+#aw-overlay .bars::before { top:0; transform:translateY(-100%); } #aw-overlay .bars::after { bottom:0; transform:translateY(100%); }
+body.awui-memory-open #aw-overlay .bars::before, body.awui-memory-open #aw-overlay .bars::after, body.awui-talk-open #aw-overlay .bars::before, body.awui-talk-open #aw-overlay .bars::after { transform:none; }
+body.awui-talk-open:not(.awui-memory-open) #aw-overlay .bars::before { height:7vh; } body.awui-talk-open:not(.awui-memory-open) #aw-overlay .bars::after { height:7vh; }
+#aw-overlay .memt { position:fixed; left:5vw; top:calc(11vh + 20px); }
+#aw-overlay .memt .a { font-size:11.5px; letter-spacing:.3em; color:var(--gold2); } #aw-overlay .memt .b { font-family:var(--min); font-weight:800; font-size:26px; letter-spacing:.12em; }
+#aw-overlay .mems { position:fixed; left:50%; bottom:calc(11vh + 26px); transform:translateX(-50%); width:min(900px,84vw); text-align:center; }
+#aw-overlay .mems .sp { font-family:var(--min); font-weight:800; font-size:16px; letter-spacing:.2em; color:var(--gold2); margin-bottom:6px; }
+#aw-overlay .mems .ln { font-family:var(--min); font-weight:600; font-size:clamp(20px,2vw,27px); line-height:1.75; letter-spacing:.04em; text-shadow:0 0 14px rgba(6,10,20,.95), 0 1px 3px rgba(6,10,20,.95); }
+#aw-overlay .memh { position:fixed; right:5vw; bottom:calc(5.5vh - 9px); font-size:12px; color:rgba(251,246,233,.66); }
 
-/* ── Sweeping BotW Area / Quest Banner ── */
-#aw-overlay .awui-title {
-  position:fixed; left:50%; top:14vh; transform:translateX(-50%);
-  width:max-content; max-width:90vw; text-align:center; display:none;
-  text-shadow:0 3px 18px rgba(0,0,0,0.85);
-}
-#aw-overlay .awui-title .m {
-  font-family:"Shippori Mincho","Cinzel",Georgia,serif;
-  font-size:clamp(28px, 4.2vw, 44px); font-weight:700; letter-spacing:.18em; color:#fcf9f0; line-height:1.2;
-}
-#aw-overlay .awui-title .rule {
-  width:min(360px, 60vw); height:1px; margin:6px auto;
-  background:linear-gradient(90deg, transparent, #e8d08e, transparent);
-}
-#aw-overlay .awui-title .s { font-size:12px; color:#e8d08e; letter-spacing:.34em; font-weight:600; }
-
-/* ── Toast Notification ── */
-#aw-overlay .awui-toast {
-  position:fixed; left:50%; bottom:154px; transform:translateX(-50%); display:none;
-  padding:8px 22px 8px 16px; max-width:min(540px, 86vw);
-  background:rgba(10,14,20,0.86); border:1px solid rgba(232,208,142,0.34); border-left:3px solid #ffe394;
-  border-radius:4px; backdrop-filter:blur(6px);
-}
-#aw-overlay .awui-toast .m { font-size:15px; font-weight:700; color:#fcf9f0; }
-#aw-overlay .awui-toast .s { font-size:11px; color:rgba(232,224,204,0.7); margin-top:2px; letter-spacing:.08em; }
-
-/* ── Controls Popover ── */
-#aw-overlay .awui-help {
-  position:fixed; right:22px; bottom:196px; padding:12px 16px; font-size:12px; line-height:1.75;
-  background:rgba(10,14,20,0.9); border:1px solid rgba(232,208,142,0.38); border-radius:6px;
-  backdrop-filter:blur(8px); max-width:320px; pointer-events:auto; display:none;
-}
-#aw-overlay .awui-help.open { display:block; }
-#aw-overlay .awui-help h4 { margin:0 0 6px; font-size:12px; color:#e8d08e; letter-spacing:.14em; }
-#aw-overlay .awui-help ul { margin:0; padding-left:1.1em; }
-#aw-overlay .awui-help kbd { font-family:inherit; border:1px solid rgba(232,208,142,0.4); border-radius:3px; padding:0 4px; font-size:11px; color:#ffe394; }
-
-/* ── Time-Stopping BotW Item Box Overlay ── */
-#aw-overlay .awui-backdrop {
-  position:fixed; inset:0; background:rgba(6,9,14,0.52); backdrop-filter:blur(4px);
-  display:none; pointer-events:auto;
-}
-#aw-overlay .awui-menu {
-  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
-  display:none; pointer-events:auto; z-index:20;
-}
-#aw-overlay .awui-menu canvas {
-  width:min(800px, 94vw, calc(86vh * 1.25));
-  height:min(640px, 86vh, calc(94vw * 0.8));
-  display:block; cursor:pointer; border-radius:8px;
-  box-shadow:0 24px 64px rgba(0,0,0,0.75);
-}
-
-/* ── Immersive 3D Spatial Memory Flashback Cinema ── */
-#aw-overlay .awui-mem-veil {
-  position:fixed; inset:0; display:none; pointer-events:none;
-  background:radial-gradient(ellipse at center, rgba(92,238,255,0) 48%, rgba(16,44,64,0.48) 100%);
-  transition:opacity .6s;
-}
-#aw-overlay .awui-mem-bar-top, #aw-overlay .awui-mem-bar-bot {
-  position:fixed; left:0; right:0; height:42px; background:rgba(6,9,14,0.86); display:none; pointer-events:none;
-}
-#aw-overlay .awui-mem-bar-top { top:0; border-bottom:1px solid rgba(92,238,255,0.28); }
-#aw-overlay .awui-mem-bar-bot { bottom:0; border-top:1px solid rgba(92,238,255,0.28); }
-#aw-overlay .awui-mem-sub {
-  position:fixed; left:50%; bottom:58px; transform:translateX(-50%); display:none; pointer-events:none;
-  text-align:center; max-width:min(680px, 88vw); padding:10px 28px;
-  background:linear-gradient(90deg, rgba(8,12,18,0) 0%, rgba(8,12,18,0.82) 15%, rgba(8,12,18,0.82) 85%, rgba(8,12,18,0) 100%);
-}
-#aw-overlay .awui-mem-sub .tag { font-size:11px; letter-spacing:.26em; color:#5ceeff; font-weight:700; margin-bottom:4px; }
-#aw-overlay .awui-mem-sub .sp { font-size:13px; letter-spacing:.16em; color:#ffe394; font-weight:700; }
-#aw-overlay .awui-mem-sub .ln {
-  font-family:"Shippori Mincho","Zen Kaku Gothic New",serif;
-  font-size:clamp(18px, 2.3vw, 24px); font-weight:700; color:#fcf9f0; margin-top:4px;
-  text-shadow:0 2px 10px rgba(0,0,0,0.9); line-height:1.45;
-}
-#aw-overlay .awui-mem-sub .ht { font-size:11px; color:rgba(232,224,204,0.62); margin-top:6px; letter-spacing:.12em; }
-
-/* ── Screen effects ── */
-#aw-overlay .awui-fade { position:fixed; inset:0; background:#fcf9f0; opacity:0; transition:opacity .6s; display:none; }
-#aw-overlay .awui-hurt { position:fixed; inset:0; opacity:0; transition:opacity .35s; display:none; background:radial-gradient(ellipse at center, rgba(255,255,255,0) 55%, rgba(239,59,74,0.42) 100%); }
-#aw-overlay .awui-still { position:fixed; inset:0; opacity:0; transition:opacity 1s; display:none; background:rgba(107,103,112,0.28); mix-blend-mode:saturation; }
-#aw-overlay .awui-warn { position:fixed; width:0; height:0; border-left:14px solid transparent; border-right:14px solid transparent; border-bottom:24px solid #ff3b5c; display:none; filter:drop-shadow(0 0 6px rgba(255,59,92,0.9)); }
-#aw-overlay .awui-pause {
-  position:fixed; left:50%; top:46%; transform:translate(-50%,-50%);
-  padding:14px 36px; font-size:18px; letter-spacing:.2em; display:none;
-  background:rgba(10,14,20,0.9); border:1px solid #e8d08e; border-radius:4px; color:#fcf9f0;
-}
-#aw-overlay .awui-cool {
-  position:fixed; left:50%; bottom:54px; transform:translateX(-50%);
-  padding:7px 18px; display:none; font-size:14px;
-  background:rgba(10,14,20,0.84); border:1px solid rgba(232,208,142,0.38); border-radius:4px;
-}
+/* そのほか */
+#aw-overlay .help { position:fixed; right:26px; bottom:190px; width:min(560px,60vw); padding:20px 26px; background:rgba(9,14,26,.86); border-top:1px solid var(--gold); border-bottom:1px solid var(--gold); font-size:13.5px; line-height:1.5; }
+#aw-overlay .help h4 { margin:0 0 10px; font:800 18px var(--min); letter-spacing:.14em; color:var(--gold2); }
+#aw-overlay .help dl { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; margin:0; } #aw-overlay .help dt { white-space:nowrap; } #aw-overlay .help dd { margin:0; color:rgba(251,246,233,.88); }
+#aw-overlay .backdrop { position:fixed; inset:0; background:radial-gradient(ellipse at center, rgba(9,14,26,.5), rgba(5,8,16,.82)); backdrop-filter:blur(5px) saturate(.8); pointer-events:auto; }
+#aw-overlay .menu { position:fixed; left:50%; top:50%; transform:translate(-50%,-48%); pointer-events:auto; }
+#aw-overlay .menu.on { transform:translate(-50%,-50%); }
+#aw-overlay .menu canvas { display:block; width:min(960px,92vw,112vh); height:auto; cursor:pointer; filter:drop-shadow(0 24px 60px rgba(0,0,0,.6)); }
+#aw-overlay .still { position:fixed; inset:0; background:rgba(107,103,112,.28); mix-blend-mode:saturation; }
+#aw-overlay .hurt { position:fixed; inset:0; background:radial-gradient(ellipse at center, transparent 52%, rgba(214,24,44,.42) 100%); }
+#aw-overlay .warnm { position:fixed; width:30px; height:30px; color:#ff3b5c; filter:drop-shadow(0 0 7px rgba(255,59,92,.95)); display:none; }
+#aw-overlay .fadew { position:fixed; inset:0; background:#fffbf0; }
+#aw-overlay .fadew.fx { transition-duration:.7s; }
+#aw-overlay .mid { position:fixed; left:50%; top:44%; transform:translate(-50%,-50%); font-family:var(--min); font-weight:800; font-size:26px; letter-spacing:.2em; }
+#aw-overlay .cool { position:fixed; left:50%; bottom:30vh; transform:translateX(-50%); font-size:15px; font-weight:700; }
+@media (max-width:760px) { #aw-overlay .goal { top:48px; max-width:86vw; } #aw-overlay .pills span { display:none; } #aw-overlay .spells { gap:8px; bottom:130px; } #aw-overlay .act { white-space:normal; width:90vw; padding:7px 12px; text-align:center; } }
 `;
+
+const SP = [['heal', '#6ff2ae'], ['fire', '#ff9a5e'], ['ice', '#8fecff'], ['thunder', '#ffe57a']];
+const HELP = [
+  ['<kbd>W</kbd> <kbd>Shift</kbd>', '歩く・走る', 'Walk / run'],
+  ['<kbd>A</kbd> <kbd>D</kbd>', '横に歩く（敵を見たまま回りこむ）', 'Strafe around a foe'],
+  ['左クリック', '斬る。続けて押すと連撃になる', 'Attack; keep clicking for a combo', 'Left click'],
+  ['左クリック長押し', 'ためて、武器ごとの大技', 'Hold to charge the weapon\'s art', 'Hold left'],
+  ['右クリック', '受ける。当たる直前なら、はじき返す', 'Guard; just in time = parry', 'Right click'],
+  ['<kbd>X</kbd>', 'よける。ぎりぎりでよけると時がゆっくりになる', 'Dodge; at the last moment time slows'],
+  ['<kbd>Z</kbd>', '敵を注目する', 'Lock on'],
+  ['ホイール', '武器を持ちかえる（連撃の途中でもできる）', 'Swap weapons, even mid-combo', 'Wheel'],
+  ['<kbd>R</kbd>', '武器の輪が満ちたら「蒼嵐の舞」', 'Azure Storm when the ring is full'],
+  ['<kbd>1</kbd>〜<kbd>4</kbd>', '魔法', 'Magic'],
+  ['<kbd>Space</kbd>', '跳ぶ。空でもう一度押すとパラセール。空で斬ると落下斬り', 'Jump → paraglider / plunge attack'],
+  ['<kbd>E</kbd>', '話す・調べる・乗る・登る', 'Talk / look / ride / climb'],
+  ['<kbd>V</kbd>', '口笛で馬を呼ぶ', 'Whistle for your horse'],
+  ['<kbd>Tab</kbd> <kbd>M</kbd> <kbd>J</kbd>', '持ち物・地図・物語', 'Bag / map / story'],
+];
+const KIND = { warn: '#ff9f43', quest: '#8ff0ff', item: '#ffe9b0', info: '#ecd9a0' };
 
 export function createOverlay(ctx, S, ui) {
   const host = document.getElementById('aw-overlay');
@@ -305,422 +161,262 @@ export function createOverlay(ctx, S, ui) {
   const root = document.createElement('div');
   root.className = 'awui';
   root.innerHTML = `
-    <div class="awui-still"></div><div class="awui-hurt"></div>
-    <div class="awui-mem-veil"></div><div class="awui-mem-bar-top"></div><div class="awui-mem-bar-bot"></div>
-    <div class="awui-mem-sub"><div class="tag"></div><div class="sp"></div><div class="ln"></div><div class="ht">E / クリック：次へ  ·  Esc：記憶を閉じる</div></div>
-
-    <div class="awui-tl">
-      <canvas class="awui-hearts" width="320" height="36"></canvas>
-      <div class="awui-mp-row">
-        <div class="awui-mp-bar"><div class="mp-fill"></div></div>
-        <span class="awui-mp-txt">MP 100/100</span>
-      </div>
-      <div class="awui-rpg">
-        <span class="awui-lv">Lv.1</span>
-        <div class="awui-exp-bar" title="EXP"><div class="exp-fill"></div></div>
-        <span class="awui-gold">💰 60 G</span>
-      </div>
-      <div class="awui-meta"><span>✦ 思い出 <b class="m-cnt">0/6</b></span><span>▲ 結界塔 <i class="t-cnt">0/4</i></span></div>
-    </div>
-
-    <div class="awui-compass-wrap">
-      <div class="awui-compass">
-        <svg class="arr" viewBox="-12 -12 24 24"><path d="M0,-10 L7,7 L0,3 L-7,7 Z" fill="#ffe394" stroke="#080b11" stroke-width="1.8"/></svg>
-        <span class="txt"></span>
-        <span class="dist"></span>
-      </div>
-    </div>
-
-    <div class="awui-wheel"><canvas width="68" height="68"></canvas><div class="awui-wheel-lbl"></div></div>
-    <div class="awui-trial"><div class="row"><span class="n"></span><b class="v"></b></div><div class="awui-tbar"><div></div></div></div>
-
-    <div class="awui-bl-wrap">
-      <div class="awui-feed"></div>
-      <div class="awui-hands">
-        <div class="awui-hand l" title="クリックで装備BOXを開く"><span class="tag">L</span><canvas width="56" height="56"></canvas><div><div class="nm">素手</div><div class="sub">LEFT</div></div></div>
-        <div class="awui-hand r" title="クリックで装備BOXを開く"><span class="tag">R</span><canvas width="56" height="56"></canvas><div><div class="nm">素手</div><div class="sub">RIGHT</div></div></div>
-        <button class="awui-boxbtn" type="button">Tab BOX</button>
-      </div>
-      <div class="awui-fit">
-        <span><b class="f-cad">0</b> spm <em class="f-gait"></em></span>
-        <span><b class="f-steps">0</b> 歩</span>
-        <span><b class="f-km">0.00</b> km</span>
-      </div>
-    </div>
-
-    <div class="awui-magic-dock" aria-label="魔法ドック">
-      <button class="awui-spell" type="button" data-spell="heal" style="--sc:#4ef29c" title="[1] ヒール (MP 25) — HP回復"><span class="k">1</span><span class="ic">✦</span><span class="nm">ヒール</span><span class="mp">MP 25</span><span class="cd"></span></button>
-      <button class="awui-spell is-sel" type="button" data-spell="fire" style="--sc:#ff6e3a" title="[2] ファイア (MP 22) — 範囲爆発＋炎上"><span class="k">2</span><span class="ic">🔥</span><span class="nm">ファイア</span><span class="mp">MP 22</span><span class="cd"></span></button>
-      <button class="awui-spell" type="button" data-spell="ice" style="--sc:#6ae8ff" title="[3] アイス (MP 20) — 敵を4.5秒凍結"><span class="k">3</span><span class="ic">❄</span><span class="nm">アイス</span><span class="mp">MP 20</span><span class="cd"></span></button>
-      <button class="awui-spell" type="button" data-spell="thunder" style="--sc:#ffe364" title="[4] サンダー (MP 28) — 即着落雷＋防御破壊＋連鎖"><span class="k">4</span><span class="ic">⚡</span><span class="nm">サンダー</span><span class="mp">MP 28</span><span class="cd"></span></button>
-      <button class="awui-voice-btn" type="button" title="[T] ブラウザ音声認識で魔法詠唱 (Web Speech API)"><span class="ic">🎤</span><span class="nm">音声魔法</span><span class="sub">OFF [T]</span></button>
-    </div>
-
-    <div class="awui-br-wrap">
-      <div class="awui-radar-box" title="クリックで地図を開く (M)">
-        <canvas width="138" height="138"></canvas>
-        <div class="awui-radar-time">☀ 07:00</div>
-      </div>
-      <div class="awui-pills">
-        <button class="awui-pill p-guild" type="button">⚔ ギルド</button>
-        <button class="awui-pill p-shop" type="button">🛒 お店</button>
-        <button class="awui-pill p-map" type="button">M 地図</button>
-        <button class="awui-pill p-story" type="button">J 物語</button>
-        <button class="awui-pill p-help" type="button">? 操作</button>
-      </div>
-    </div>
-
-    <div class="awui-ctx"></div>
-    <div class="awui-toast"><div class="m"></div><div class="s"></div></div>
-    <div class="awui-title"><div class="m"></div><div class="rule"></div><div class="s"></div></div>
-    <div class="awui-cool"></div>
-    <div class="awui-pause">⏸ PAUSED — 一時停止</div>
-
-    <div class="awui-help"><h4>操作ガイド  CONTROLS</h4><ul>
-      <li><kbd>W</kbd> 歩く · <kbd>Shift</kbd>+<kbd>W</kbd> 走る · <kbd>A</kbd>/<kbd>D</kbd> 旋回 · マウスで見回す</li>
-      <li><kbd>1</kbd> ヒール · <kbd>2</kbd> ファイア · <kbd>3</kbd> アイス · <kbd>4</kbd> サンダー · <kbd>T</kbd> <b>音声魔法 ON/OFF</b></li>
-      <li><kbd>Space</kbd> ジャンプ → 空中で <kbd>Space</kbd> / <kbd>G</kbd> <b>パラセール滑空</b></li>
-      <li>馬のそばで <kbd>E</kbd> <b>騎乗</b>（降りる時は <kbd>E</kbd> 長押し） · <kbd>V</kbd> <b>口笛で馬を呼ぶ</b></li>
-      <li><kbd>Tab</kbd> / <kbd>I</kbd> <b>装備・魔法・ギルド・お店BOX</b>（時間停止してじっくり操作）</li>
-      <li><kbd>E</kbd> 話す・思い出に触れる・木/崖登り · 左/右クリック 剣(満タンHP長押しビーム)・盾・弓</li>
-      <li><kbd>M</kbd> 地図 · <kbd>J</kbd> 物語 · <kbd>H</kbd> HUD切替 · <kbd>P</kbd> 一時停止</li>
-    </ul></div>
-
-    <div class="awui-backdrop"></div>
-    <div class="awui-menu"><canvas width="800" height="640"></canvas></div>
-    <div class="awui-warn"></div>
-    <div class="awui-fade"></div>`;
+    <div class="still fx"></div><div class="hurt fx"></div><div class="bars"></div>
+    <div class="hudpart tl"><canvas class="hearts" width="640" height="72"></canvas>
+      <div class="mpbar fx"><i></i></div>
+      <div class="gain"><span class="g fx">${glyph('coin', 17)} <b></b></span><span class="lv fx"><b></b><span><i></i></span></span></div></div>
+    <div class="hudpart strip"><canvas width="880" height="52"></canvas></div>
+    <div class="hudpart"><div class="goal fx"><div class="k"></div><div class="t"></div><div class="d"></div></div></div>
+    <div class="hudpart"><div class="wheel fx"><canvas width="136" height="136" style="width:68px;height:68px"></canvas><div></div></div></div>
+    <div class="hudpart"><div class="trial fx"><div class="row"><span></span><b></b></div><div class="bar"><i></i></div></div></div>
+    <div class="hudpart feed"></div>
+    <div class="hudpart bl"><div class="wpn"><canvas width="184" height="184"></canvas><canvas class="off" width="92" height="92"></canvas><div class="full fx"></div></div><div class="wname fx"><b></b><span></span></div></div>
+    <div class="hudpart"><div class="spells fx">${SP.map(([id, c], i) => `<button type="button" data-spell="${id}" style="--sc:${c}"><span class="key">${i + 1}</span><span class="ic"><i></i>${glyph(id, 24)}</span><span class="nm"></span></button>`).join('')}<button type="button" class="voice" style="--sc:#fff"><span class="key">T</span><span class="ic">${glyph('mic', 22)}</span><span class="nm"></span></button></div></div>
+    <div class="hudpart radar"><canvas width="276" height="276"></canvas><div class="tm"></div></div>
+    <div class="hudpart"><div class="pills fx">${[['guild', 'ギルド', 'Guild'], ['shop', 'お店', 'Shop'], ['bag', '持ち物', 'Bag'], ['map', '地図', 'Map'], ['story', '物語', 'Story'], ['help', '操作', 'Controls']].map(([id, ja, en]) => `<button type="button" data-p="${id}" data-ja="${ja}" data-en="${en}"><span>${ja}</span>${glyph(id, 20)}</button>`).join('')}</div></div>
+    <div class="hudpart"><div class="act fx"></div></div>
+    <div class="hudpart"><div class="toast fx"><div class="m"></div><div class="s"></div></div></div>
+    <div class="title fx"><div class="m"></div><div class="rule"></div><div class="s"></div></div>
+    <div class="cool fx"></div><div class="mid fx"></div>
+    <div class="memt fx"><div class="a"></div><div class="b"></div></div><div class="mems fx"><div class="sp"></div><div class="ln"></div></div><div class="memh fx"></div>
+    <div class="help fx"></div>
+    <div class="backdrop fx"></div><div class="menu fx"><canvas width="800" height="640"></canvas></div>
+    <div class="warnm"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 2l9 18-9-5-9 5z" fill="currentColor"/></svg></div>
+    <div class="fadew fx"></div>`;
   host.appendChild(root);
-
   const $ = (s) => root.querySelector(s);
-  const heartsCv = $('.awui-hearts'), hg = heartsCv.getContext('2d');
-  const mpFillEl = $('.mp-fill'), mpTxtEl = $('.awui-mp-txt');
-  const lvEl = $('.awui-lv'), expFillEl = $('.exp-fill'), goldEl = $('.awui-gold');
-  const memCntEl = $('.m-cnt'), towCntEl = $('.t-cnt');
-  const compassEl = $('.awui-compass'), objTxt = $('.awui-compass .txt'), objDist = $('.awui-compass .dist'), objArr = $('.awui-compass .arr');
-  const wheelEl = $('.awui-wheel'), wheelCv = $('.awui-wheel canvas'), wg = wheelCv.getContext('2d'), wheelLbl = $('.awui-wheel-lbl');
-  const trialEl = $('.awui-trial'), trialN = $('.awui-trial .n'), trialV = $('.awui-trial .v'), trialFill = $('.awui-tbar > div');
-  const handLEl = $('.awui-hand.l'), handREl = $('.awui-hand.r');
-  const handLCv = $('.awui-hand.l canvas'), handLG = handLCv.getContext('2d'), handLNm = $('.awui-hand.l .nm');
-  const handRCv = $('.awui-hand.r canvas'), handRG = handRCv.getContext('2d'), handRNm = $('.awui-hand.r .nm');
-  const spellBtns = [...root.querySelectorAll('.awui-spell')];
-  const voiceBtn = $('.awui-voice-btn'), voiceBtnNm = $('.awui-voice-btn .nm'), voiceBtnSub = $('.awui-voice-btn .sub');
-  const feedEl = $('.awui-feed');
-  const fCad = $('.f-cad'), fGait = $('.f-gait'), fSteps = $('.f-steps'), fKm = $('.f-km');
-  const radarCv = $('.awui-radar-box canvas'), radarG = radarCv.getContext('2d'), radarTime = $('.awui-radar-time');
-  const ctxEl = $('.awui-ctx');
-  const toastEl = $('.awui-toast'), toastM = $('.awui-toast .m'), toastS = $('.awui-toast .s');
-  const titleEl = $('.awui-title'), titleM = $('.awui-title .m'), titleS = $('.awui-title .s');
-  const helpEl = $('.awui-help'), backdropEl = $('.awui-backdrop'), menuEl = $('.awui-menu'), menuCv = $('.awui-menu canvas'), menuG = menuCv.getContext('2d');
-  const memVeil = $('.awui-mem-veil'), memTop = $('.awui-mem-bar-top'), memBot = $('.awui-mem-bar-bot');
-  const memSub = $('.awui-mem-sub'), memTag = $('.awui-mem-sub .tag'), memSp = $('.awui-mem-sub .sp'), memLn = $('.awui-mem-sub .ln');
-  const fadeEl = $('.awui-fade'), hurtEl = $('.awui-hurt'), stillEl = $('.awui-still'), warnEl = $('.awui-warn'), pauseEl = $('.awui-pause'), coolEl = $('.awui-cool');
-
-  // Interactive HUD clicks
-  handLEl.addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('bag'); });
-  handREl.addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('bag'); });
-  $('.awui-boxbtn').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('bag'); });
-  $('.awui-radar-box').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('map'); });
-  $('.p-guild').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('guild'); });
-  $('.p-shop').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('shop'); });
-  $('.p-map').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('map'); });
-  $('.p-story').addEventListener('click', (e) => { e.stopPropagation(); ui.openMenu('story'); });
-  $('.p-help').addEventListener('click', (e) => { e.stopPropagation(); helpEl.classList.toggle('open'); });
-  spellBtns.forEach((b) => {
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const id = b.dataset.spell;
-      ctx.game?.magic?.cast?.(id);
-    });
-    b.addEventListener('mousedown', (e) => e.stopPropagation());
-  });
-  voiceBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    ctx.game?.magic?.toggleVoice?.();
-  });
-  voiceBtn.addEventListener('mousedown', (e) => e.stopPropagation());
-  backdropEl.addEventListener('click', (e) => { e.stopPropagation(); ui.closeMenu(); });
-  menuCv.addEventListener('click', (e) => {
-    const r = menuCv.getBoundingClientRect();
-    ui.wrist.click((e.clientX - r.left) / r.width * 800, (e.clientY - r.top) / r.height * 640);
-  });
-  menuCv.addEventListener('mousedown', (e) => e.stopPropagation());
+  const el = {
+    hearts: $('.hearts'), mp: $('.mpbar'), mpf: $('.mpbar i'), gold: $('.gain .g'), goldB: $('.gain .g b'), lv: $('.gain .lv'), lvB: $('.gain .lv b'), lvF: $('.gain .lv i'),
+    strip: $('.strip canvas'), goal: $('.goal'), goalK: $('.goal .k'), goalT: $('.goal .t'), goalD: $('.goal .d'), wheel: $('.wheel'), wheelC: $('.wheel canvas'), wheelL: $('.wheel div'),
+    trial: $('.trial'), trialN: $('.trial span'), trialV: $('.trial b'), trialF: $('.trial i'), feed: $('.feed'), wpn: $('.wpn'), wpnC: $('.wpn canvas'), offC: $('.wpn .off'), full: $('.wpn .full'), wname: $('.wname'), wnameB: $('.wname b'), wnameS: $('.wname span'),
+    spells: $('.spells'), voice: $('.voice'), radar: $('.radar canvas'), tm: $('.radar .tm'), pills: $('.pills'), act: $('.act'), toast: $('.toast'), toastM: $('.toast .m'), toastS: $('.toast .s'),
+    title: $('.title'), titleM: $('.title .m'), titleS: $('.title .s'), cool: $('.cool'), mid: $('.mid'), memt: $('.memt'), memA: $('.memt .a'), memB: $('.memt .b'), mems: $('.mems'), memSp: $('.mems .sp'), memLn: $('.mems .ln'), memH: $('.memh'),
+    help: $('.help'), back: $('.backdrop'), menu: $('.menu'), menuC: $('.menu canvas'), warn: $('.warnm'), fade: $('.fadew'), hurt: $('.hurt'), still: $('.still'),
+  };
+  const spellB = SP.map(([id]) => { const b = root.querySelector(`[data-spell="${id}"]`); return { id, b, cd: b.querySelector('.ic i'), nm: b.querySelector('.nm'), max: 1 }; });
+  const G2 = (c) => c.getContext('2d');
+  const hg = G2(el.hearts), sg = G2(el.strip), wg = G2(el.wheelC), pg = G2(el.wpnC), og = G2(el.offC), rg = G2(el.radar), mg = G2(el.menuC);
+  const click = (n, f) => { n.addEventListener('click', (e) => { e.stopPropagation(); f(e); }); n.addEventListener('mousedown', (e) => e.stopPropagation()); };
+  let helpOn = false;
+  click(el.wpn, () => ui.openMenu('bag'));
+  click($('.radar'), () => ui.openMenu('map'));
+  root.querySelectorAll('.pills button').forEach((b) => click(b, () => { if (b.dataset.p === 'help') helpOn = !helpOn; else ui.openMenu(b.dataset.p); }));
+  spellB.forEach((s) => click(s.b, () => ctx.game?.magic?.cast?.(s.id)));
+  click(el.voice, () => ctx.game?.magic?.toggleVoice?.());
+  click(el.back, () => ui.closeMenu());
+  click(el.menuC, (e) => { const r = el.menuC.getBoundingClientRect(); ui.wrist.click((e.clientX - r.left) / r.width * 800, (e.clientY - r.top) / r.height * 640); });
   S.domMenu = { dirty: true };
 
-  // Auto-pickup side feed
-  const feedItems = [];
-  function pushFeed(text) {
-    feedItems.push({ text, left: 2.8 });
-    while (feedItems.length > 4) feedItems.shift();
-    renderFeed();
-  }
-  function renderFeed() {
-    feedEl.innerHTML = feedItems.map((f) => `<div class="awui-feed-row">+ ${f.text}</div>`).join('');
-  }
+  const set = (n, v) => { if (n._v !== v) { n._v = v; n.textContent = v; } };
+  const html = (n, v) => { if (n._h !== v) { n._h = v; n.innerHTML = v; } };
+  const on = (n, b) => { b = !!b; if (n._on !== b) { n._on = b; n.classList.toggle('on', b); } };
+  const css = (n, k, v) => { const key = '_s' + k; if (n[key] !== v) { n[key] = v; n.style[k] = v; } };
+  const clamp = (k) => Math.max(0, Math.min(1, k));
+  const pct = (k) => Math.round(100 * clamp(k)) + '%';
+  const itemName = (id) => { const d = ctx.game?.itemInfo?.(id) || ctx.items?.defs?.[id]; return d ? (isEn(ctx) ? d.en || d.name : d.name) : id; };
 
-  const set = (el, v) => { if (el._v !== v) { el._v = v; el.textContent = v; } };
-  const css = (el, k, v) => { const key = '_s' + k; if (el[key] !== v) { el[key] = v; el.style[k] = v; } };
-  const pct = (k) => Math.round(100 * Math.max(0, Math.min(1, k)));
-  compassEl.dataset.disp = 'flex';
-  const show = (el, b) => { const d = b ? (el.dataset.disp || 'block') : 'none'; if (el._d !== d) { el._d = d; el.style.display = d; } };
-  let sigH = '', sigW = '', sigL = '', sigR = '', radarT = 0, ctxT = 0;
-  let hurtT = 0, warnT = 0, fadeOn = false, lastToast = null, lastTitle = null, fadeTimer = 0, stillOn = false;
+  // ひろった物
+  const feed = [];
+  function pushFeed(text) { feed.push({ text, left: 3 }); while (feed.length > 5) feed.shift(); drawFeed(); }
+  function drawFeed() { el.feed.innerHTML = feed.map((f) => `<div>${f.text}</div>`).join(''); }
 
-  function drawHandSlot(cv, g, nmEl, id) {
-    g.clearRect(0, 0, cv.width, cv.height);
-    if (id) {
-      drawIcon(g, id, 28, 28, 44);
-      const d = ctx.game?.itemInfo?.(id) || ctx.items?.defs?.[id];
-      set(nmEl, d ? d.name : id);
-    } else {
-      set(nmEl, '素手');
+  // 方位の帯：北東南西と、目的・塔の印が流れる
+  const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function drawStrip(yaw) {
+    const W = 880, H = 52, span = 2.1, X = (a) => W / 2 + (a / span) * W;
+    sg.clearRect(0, 0, W, H);
+    sg.shadowColor = 'rgba(6,10,20,.8)'; sg.shadowBlur = 6; sg.textAlign = 'center';
+    sg.fillStyle = 'rgba(251,246,233,.55)'; sg.fillRect(0, 38, W, 1.5);
+    const N = isEn(ctx) ? ['N', 'E', 'S', 'W'] : ['北', '東', '南', '西'];
+    for (let i = 0; i < 24; i++) {
+      const a = wrap(i / 24 * TAU - yaw); if (Math.abs(a) > span * 0.5) continue;
+      const x = X(a);
+      if (i % 6 === 0) { sg.font = '800 25px "Shippori Mincho",serif'; sg.fillStyle = i === 0 ? '#ffe9b0' : '#fbf6e9'; sg.fillText(N[i / 6], x, 30); }
+      sg.fillStyle = 'rgba(251,246,233,.7)'; sg.fillRect(x - 1, i % 6 === 0 ? 35 : 34, 2, i % 6 === 0 ? 8 : 5);
     }
+    const p = ctx.player?.pos; if (!p) { sg.shadowBlur = 0; return; }
+    const dia = (x, r, c) => { sg.fillStyle = c; sg.beginPath(); sg.moveTo(x, 39 - r); sg.lineTo(x + r * 0.72, 39); sg.lineTo(x, 39 + r); sg.lineTo(x - r * 0.72, 39); sg.fill(); };
+    const tw = ctx.game?.quest?.towers || {};
+    for (const k of ctx.world?.towers || []) { const a = wrap(Math.atan2(k.x - p.x, -(k.z - p.z)) - yaw); if (Math.abs(a) < span * 0.5) dia(X(a), 6, tw[k.id] ? '#8ff0ff' : 'rgba(251,246,233,.8)'); }
+    if (S.objective && S.objDist != null) dia(X(Math.max(-0.86, Math.min(0.86, S.objBearing || 0))), 12, '#ffd76a');
+    sg.shadowBlur = 0;
+  }
+
+  // 武器の輪：風の舞がたまる
+  function drawWeapon(id, off, k, full, tt) {
+    pg.clearRect(0, 0, 184, 184);
+    const gr = pg.createRadialGradient(92, 92, 20, 92, 92, 84); gr.addColorStop(0, 'rgba(9,14,26,.62)'); gr.addColorStop(0.8, 'rgba(9,14,26,.42)'); gr.addColorStop(1, 'rgba(9,14,26,0)');
+    pg.fillStyle = gr; pg.beginPath(); pg.arc(92, 92, 84, 0, TAU); pg.fill();
+    pg.lineCap = 'round'; pg.lineWidth = 3; pg.strokeStyle = 'rgba(251,246,233,.28)'; pg.beginPath(); pg.arc(92, 92, 76, 0, TAU); pg.stroke();
+    if (k > 0.01) {
+      pg.save(); pg.lineWidth = full ? 8 : 6; pg.strokeStyle = full ? '#fff0c4' : '#8ff0ff'; pg.shadowColor = full ? '#ffd76a' : '#4fd8ff'; pg.shadowBlur = full ? 16 + 8 * Math.sin(tt * 5) : 9;
+      pg.beginPath(); pg.arc(92, 92, 76, -Math.PI / 2, -Math.PI / 2 + TAU * k); pg.stroke(); pg.restore();
+    }
+    if (id) drawIcon(pg, id, 92, 92, 104);
+    og.clearRect(0, 0, 92, 92);
+    if (off) { og.fillStyle = 'rgba(9,14,26,.6)'; og.beginPath(); og.arc(46, 46, 42, 0, TAU); og.fill(); og.strokeStyle = 'rgba(251,246,233,.35)'; og.lineWidth = 2; og.stroke(); drawIcon(og, off, 46, 46, 52); }
+  }
+
+  let stamP = -1, stamT = 0;
+  let sigH = '', sigW = '', sigP = '', radarT = 0, stripT = 0, ctxT = 0, hurtT = 0, warnT = 0, clock = 0;
+  let mpT = 0, goldT = 0, lvT = 0, spellT = 0, nameT = 0, goalT = 9, stillT = 0, lastMp = -1, lastGold = -1, lastExp = -1, lastSel = '', lastGoal = '', lastWpn = null, lastToast = null, lastTitle = null, gaugeSig = '';
+
+  /** その場の案内（いちばん大事な1つだけ） */
+  function prompt() {
+    const pl = ctx.player, en = isEn(ctx), G = ctx.game;
+    const hk = ctx.items?.hookshot?.aimTarget, dis = pl?.horse_?.dismountProgress || 0;
+    if (dis > 0.02) return `${glyph('horse')} ${t(ctx, '馬をおりる', 'Dismounting')} ${Math.round(dis * 100)}%`;
+    if (S.nearMemory) return `<kbd>E</kbd> ${t(ctx, `記憶にふれる 「${S.nearMemory.title}」`, `Touch the memory — ${S.nearMemory.en || S.nearMemory.title}`)}`;
+    const act = G?.interiors?.nearAction; if (act) return `<kbd>E</kbd> ${en ? act.enLabel : act.label}`;
+    if (pl?.hookshotting) return `<kbd>Space</kbd> ${t(ctx, '鎖をはなして飛ぶ', 'Let go and glide')}`;
+    if (pl?.climbing) return `<kbd>W</kbd><kbd>S</kbd> ${t(ctx, '登る・下りる', 'Climb')}　<kbd>Space</kbd> ${t(ctx, '跳びのぼる', 'Leap')}　<kbd>E</kbd> ${t(ctx, 'はなす', 'Let go')}`;
+    if (pl?.gliding) return pl.inUpdraft ? `${glyph('wind')} ${t(ctx, '上昇の風', 'Updraft')}` : '';
+    if (pl?.riding) return '';
+    if (pl?.airborne && (pl.vel?.y ?? 0) < -1) return `<kbd>Space</kbd> ${t(ctx, 'パラセール', 'Paraglider')}`;
+    if (S.fighting) return '';
+    if (pl?.horse_?.nearHorse?.(4.8)) return `<kbd>E</kbd> ${t(ctx, '馬に乗る', 'Ride')}`;
+    if (hk && hk.kind === 'world') return `<kbd>F</kbd> ${hk.sub === 'tree' ? t(ctx, '木へ飛びうつる', 'Hook the tree') : t(ctx, '鎖で飛びうつる', 'Hookshot')}　${Math.round(hk.dist)} m`;
+    if (pl?.climbing_?.nearCliff?.()) return `<kbd>E</kbd> ${t(ctx, 'つかまって登る', 'Climb')}`;
+    return '';
   }
 
   return {
-    root,
-    pushFeed,
-    flash() {
-      hurtT = 0.35;
-      hurtEl.style.display = 'block';
-      requestAnimationFrame(() => { hurtEl.style.opacity = '1'; });
-    },
-    fade(on) {
-      fadeOn = on;
-      clearTimeout(fadeTimer);
-      if (on) { fadeEl.style.display = 'block'; requestAnimationFrame(() => { fadeEl.style.opacity = '1'; }); }
-      else { fadeEl.style.opacity = '0'; fadeTimer = setTimeout(() => { if (!fadeOn) fadeEl.style.display = 'none'; }, 700); }
-    },
-    warn(angle, t) {
-      warnT = t;
-      const r = 0.45 * Math.min(window.innerWidth, window.innerHeight);
-      const x = window.innerWidth / 2 + Math.sin(angle) * r, y = window.innerHeight / 2 - Math.cos(angle) * r;
-      warnEl.style.left = `${x - 14}px`; warnEl.style.top = `${y - 12}px`;
-      warnEl.style.transform = `rotate(${angle}rad)`;
-      warnEl.style.display = 'block';
+    root, pushFeed,
+    flash() { hurtT = 0.35; on(el.hurt, true); },
+    fade(b) { on(el.fade, b); },
+    toggleHelp() { helpOn = !helpOn; },
+    warn(angle, tm) {
+      warnT = tm;
+      const r = 0.42 * Math.min(window.innerWidth, window.innerHeight);
+      el.warn.style.left = `${window.innerWidth / 2 + Math.sin(angle) * r - 15}px`; el.warn.style.top = `${window.innerHeight / 2 - Math.cos(angle) * r - 15}px`;
+      el.warn.style.transform = `rotate(${angle}rad)`; el.warn.style.display = 'block';
     },
     update(dt, vr) {
-      root.style.display = vr ? 'none' : '';
-      if (vr) return;
+      css(root, 'display', vr ? 'none' : ''); if (vr) return;
+      clock += dt;
+      const v = S.vitals, pl = ctx.player, G = ctx.game, en = isEn(ctx), I = ctx.items;
+      const free = document.body.classList.contains('unlocked') || document.body.classList.contains('relock');
+      S.fighting = !!G?.enemies?.inCombat?.();
 
-      // Feed expiry
-      if (feedItems.length) {
-        let changed = false;
-        for (let i = feedItems.length - 1; i >= 0; i--) {
-          feedItems[i].left -= dt;
-          if (feedItems[i].left <= 0) { feedItems.splice(i, 1); changed = true; }
-        }
-        if (changed) renderFeed();
-      }
+      if (feed.length) { let ch = false; for (let i = feed.length - 1; i >= 0; i--) if ((feed[i].left -= dt) <= 0) { feed.splice(i, 1); ch = true; } if (ch) drawFeed(); }
 
-      // 1. Ruby Hearts, MP Bar, Level/EXP/Gold & Story counters
-      const v = S.vitals;
+      // ハート・魔力・お金・経験（変わった時だけ）
       const sh = `${v.hp}|${v.maxHp}`;
       if (sh !== sigH) {
-        sigH = sh;
-        const rows = Math.ceil(v.maxHp / 4) > 10 ? 2 : 1;
-        heartsCv.height = rows * 32 + 4; heartsCv.width = 320;
-        hg.clearRect(0, 0, 320, heartsCv.height);
-        hearts(hg, 2, 2, 28, v.hp, v.maxHp, 10);
+        sigH = sh; const rows = Math.ceil(v.maxHp / 4) > 10 ? 2 : 1;
+        el.hearts.width = 640; el.hearts.height = rows * 60 + 8; el.hearts.style.width = '320px'; el.hearts.style.height = `${rows * 30 + 4}px`;
+        hg.scale(2, 2); hearts(hg, 2, 2, 27, v.hp, v.maxHp, 10);
       }
       const mp = Math.round(v.mp ?? 100), maxMp = Math.max(1, Math.round(v.maxMp ?? 100));
-      css(mpFillEl, 'width', `${pct(mp / maxMp)}%`);
-      set(mpTxtEl, `MP ${mp}/${maxMp}`);
-      set(lvEl, `Lv.${v.level ?? 1}`);
-      css(expFillEl, 'width', `${pct((v.exp ?? 0) / Math.max(1, v.expNext ?? 100))}%`);
-      set(goldEl, `💰 ${v.gold ?? 0} G`);
+      if (lastMp >= 0 && mp < lastMp) { mpT = 5; spellT = 5; } lastMp = mp;
+      if (lastGold >= 0 && v.gold !== lastGold) goldT = 4.5; lastGold = v.gold;
+      if (lastExp >= 0 && v.exp !== lastExp) lvT = 4; lastExp = v.exp;
+      mpT -= dt; goldT -= dt; lvT -= dt; spellT -= dt; nameT -= dt;
+      on(el.mp, mpT > 0 || mp < maxMp - 1 || free); css(el.mpf, 'width', pct(mp / maxMp));
+      on(el.gold, goldT > 0 || free); set(el.goldB, String(v.gold ?? 0));
+      on(el.lv, lvT > 0 || free); set(el.lvB, `Lv ${v.level ?? 1}`); css(el.lvF, 'width', pct((v.exp ?? 0) / Math.max(1, v.expNext ?? 100)));
 
-      const G = ctx.game;
-      const memN = G?.memories ? G.memories.foundCount() : 0;
-      const towN = G?.quest ? Object.values(G.quest.towers).filter(Boolean).length : 0;
-      set(memCntEl, `${memN}/6`);
-      set(towCntEl, `${towN}/4`);
-
-      // 1b. Magic Dock live state (cooldowns, MP availability, Voice Magic active)
+      // 魔法
       const M = G?.magic;
-      const enHud = isEn(ctx);
       if (M) {
-        for (const b of spellBtns) {
-          const id = b.dataset.spell;
-          const sp = M.byId?.[id];
-          if (!sp) continue;
-          const cd = M.cooldown ? M.cooldown(id) : 0;
-          b.classList.toggle('is-sel', M.selected === id);
-          b.classList.toggle('is-low', mp < sp.mp);
-          b.classList.toggle('on-cd', cd > 0.05);
-          const nmNode = b.querySelector('.nm');
-          const cdNode = b.querySelector('.cd');
-          if (nmNode) set(nmNode, enHud ? sp.en : sp.name);
-          if (cdNode && cd > 0.05) set(cdNode, `${cd.toFixed(1)}s`);
+        if (M.selected !== lastSel) { if (lastSel) spellT = 4; lastSel = M.selected; }
+        const open = spellT > 0 || S.fighting || free || !!M.voiceActive;
+        on(el.spells, open);
+        if (open) {
+          for (const s of spellB) {
+            const sp = M.byId?.[s.id]; if (!sp) continue;
+            const cd = M.cooldown ? M.cooldown(s.id) : 0; if (cd > s.max || cd <= 0) s.max = Math.max(0.1, cd || sp.cd || 1);
+            s.b.classList.toggle('sel', M.selected === s.id); s.b.classList.toggle('low', mp < sp.mp);
+            css(s.cd, 'transform', `scaleY(${clamp(cd / s.max).toFixed(2)})`); set(s.nm, en ? sp.en : sp.name);
+          }
+          el.voice.classList.toggle('live', !!M.voiceActive); set(el.voice.querySelector('.nm'), M.voiceActive ? t(ctx, '聞いています', 'Listening') : t(ctx, '声で唱える', 'Voice'));
+          css(el.voice, 'display', free || M.voiceActive ? '' : 'none');
         }
-        const vOn = !!M.voiceActive;
-        voiceBtn.classList.toggle('is-on', vOn);
-        set(voiceBtnNm, enHud ? 'Voice' : '音声魔法');
-        set(voiceBtnSub, vOn ? (enHud ? 'ON ●' : '聞き取り中') : 'OFF [T]');
       }
 
-      // 2. BotW Circular Stamina / Tailwind Wheel
-      const pl = ctx.player;
-      const activeStam = !!(pl && (pl.climbing || pl.gliding || pl.moving || v.tier > 0 || v.stamina > 2));
-      css(wheelEl, 'opacity', activeStam ? '1' : '0.28');
+      // 風力の輪
+      if (Math.abs(v.stamina - stamP) > 0.4) { if (v.stamina < stamP) stamT = 1.6; stamP = v.stamina; } stamT -= dt;
+      const stam = !!(pl && (pl.climbing || pl.gliding || v.tier > 0 || stamT > 0));
+      on(el.wheel, stam);
       const sw = `${Math.round(v.stamina)}|${v.maxStamina}|${v.tier}`;
-      if (sw !== sigW) {
-        sigW = sw;
-        wg.clearRect(0, 0, 68, 68);
-        staminaWheel(wg, 34, 34, 24, v.stamina, v.maxStamina, v.tier);
-        set(wheelLbl, v.tier >= 2 ? '追い風 II' : v.tier >= 1 ? '追い風 I' : (pl?.gliding ? '滑空' : pl?.climbing ? '登攀' : ''));
+      if (stam && sw !== sigW) {
+        sigW = sw; wg.clearRect(0, 0, 136, 136); staminaWheel(wg, 68, 68, 46, v.stamina, v.maxStamina, v.tier);
+        set(el.wheelL, v.tier >= 2 ? t(ctx, '追い風 II', 'TAILWIND II') : v.tier >= 1 ? t(ctx, '追い風', 'TAILWIND') : '');
       }
 
-      // 3. Compass / Objective Ribbon
-      const o = S.objective;
-      if (o && o.text) {
-        show(compassEl, true);
-        set(objTxt, o.text);
-        set(objDist, S.objDist == null ? '' : S.objDist >= 1000 ? `${(S.objDist / 1000).toFixed(1)} km` : `${Math.round(S.objDist)} m`);
-        const deg = Math.round((S.objBearing || 0) * 57.3 / 2) * 2;
-        if (objArr._d !== deg) { objArr._d = deg; objArr.style.transform = 'rotate(' + deg + 'deg)'; }
-        css(objArr, 'display', S.objDist == null ? 'none' : '');
-      } else show(compassEl, false);
+      // 方位と目的
+      stripT -= dt;
+      if (stripT <= 0 && !ui.menuOpen) { stripT = 0.05; const y = ctx.input?.head?.yaw; drawStrip(Number.isFinite(y) ? y : (pl?.yaw || 0)); }
+      const o = S.objective, gt = o?.text || '';
+      if (gt !== lastGoal) { lastGoal = gt; goalT = 10; stillT = 0; }
+      goalT -= dt; stillT = pl && !pl.moving && !S.fighting && !pl.gliding && !pl.climbing ? stillT + dt : 0;
+      on(el.goal, gt && !S.trial && !(S.boss) && !S.fighting && !S.currentTitle && (goalT > 0 || stillT > 3.5 || free));
+      if (gt) { set(el.goalK, goalT > 0 ? t(ctx, 'つぎの目的', 'NEXT') : ''); set(el.goalT, gt); set(el.goalD, S.objDist == null ? '' : S.objDist >= 1000 ? `${(S.objDist / 1000).toFixed(1)} km` : `${Math.round(S.objDist)} m`); }
 
-      // 4. Trial / Boss bar
-      if (S.trial) {
-        show(trialEl, true); set(trialN, S.trial.name); set(trialV, S.trial.label);
-        const tp = pct(S.trial.k);
-        if (trialFill._p !== tp) { trialFill._p = tp; trialFill.style.width = tp + '%'; }
-      } else if (S.boss && S.boss.phase === 2) {
-        const bp = pct(S.boss.k);
-        show(trialEl, true); set(trialN, '殻をはがせ — その場で駆け足 140+ spm');
-        if (trialFill._p !== bp) { trialFill._p = bp; trialFill.style.width = bp + '%'; set(trialV, bp + '%'); }
-      } else show(trialEl, false);
+      // 試し・ボス
       const still = !!(S.boss && S.boss.phase === 2);
-      if (still !== stillOn) { stillOn = still; css(stillEl, 'display', still ? 'block' : 'none'); }
-      css(stillEl, 'opacity', still ? '1' : '0');
+      if (S.trial) { on(el.trial, true); set(el.trialN, S.trial.name); set(el.trialV, S.trial.label); css(el.trialF, 'width', pct(S.trial.k)); }
+      else if (still) { on(el.trial, true); set(el.trialN, t(ctx, '走って、闇の殻をはがせ', 'Run to tear off the shell')); set(el.trialV, pct(S.boss.k)); css(el.trialF, 'width', pct(S.boss.k)); }
+      else on(el.trial, false);
+      on(el.still, still);
 
-      // 5. Left & Right Hand Equipped Display (shows Lance while riding!)
-      const heldL = ctx.items?.held?.left?.id || '';
-      const heldR = ctx.items?.held?.right?.id || '';
-      const enMode = isEn(ctx);
-      const rLance = !!(heldR === 'sword' && pl?.riding);
-      const sigLNow = `${heldL}|${enMode ? 'e' : 'j'}`;
-      const sigRNow = `${heldR}|${rLance ? 'L' : 'S'}|${enMode ? 'e' : 'j'}`;
-      if (sigLNow !== sigL) { sigL = sigLNow; drawHandSlot(handLCv, handLG, handLNm, heldL); if (enMode && heldL) set(handLNm, ctx.items?.defs?.[heldL]?.en || heldL); else if (enMode) set(handLNm, 'Empty'); }
-      if (sigRNow !== sigR) {
-        sigR = sigRNow;
-        drawHandSlot(handRCv, handRG, handRNm, heldR);
-        if (rLance) set(handRNm, enMode ? 'Wind Lance' : '蒼風のランス');
-        else if (enMode && heldR) set(handRNm, ctx.items?.defs?.[heldR]?.en || heldR);
-        else if (enMode) set(handRNm, 'Empty');
+      // 武器（馬の上ではランス）
+      const A = I?.arts, hR = I?.held?.right?.id || '', hL = I?.held?.left?.id || '';
+      const isW = (id) => id && !!A?.isWeapon?.(id), main = isW(hR) ? hR : isW(hL) ? hL : hR || hL, off = main === hR ? (hL !== hR ? hL : '') : (hR !== hL ? hR : '');
+      const k = A ? clamp(A.gauge / A.max) : 0, full = k >= 1, sp = `${main}|${off}|${Math.round(k * 60)}`;
+      if (sp !== sigP || full) { sigP = sp; drawWeapon(main, off, k, full, clock); }
+      const wk = `${main}|${pl?.riding ? 1 : 0}|${en}`;
+      if (wk !== lastWpn) {
+        if (lastWpn != null && main) nameT = 2.6; lastWpn = wk;
+        if (main) { set(el.wnameB, pl?.riding && main === 'sword' ? t(ctx, '蒼風のランス', 'Wind Lance') : itemName(main)); const ar = A?.MOVES?.[main]?.charge; set(el.wnameS, ar ? t(ctx, `長押し：${ar.name}`, `Hold: ${ar.en}`) : ''); }
       }
+      on(el.wname, nameT > 0);
+      on(el.full, full && !S.menuOpen); if (full) html(el.full, `<kbd>R</kbd> ${t(ctx, '蒼嵐の舞', 'Azure Storm')}`);
 
-      // 6. Subtle Fitness Strip
-      if (fCad._n !== S.cadence) { fCad._n = S.cadence; fCad.textContent = String(S.cadence); }
-      set(fGait, S.gait === 'idle' ? '' : S.gait === 'walk' ? 'WALK' : S.gait === 'jog' ? 'JOG' : 'SPRINT');
-      if (fSteps._n !== S.stepsToday) { fSteps._n = S.stepsToday; fSteps.textContent = S.stepsToday.toLocaleString(); }
-      const km = Math.round(S.kmToday * 100);
-      if (fKm._n !== km) { fKm._n = km; fKm.textContent = (km / 100).toFixed(2); }
-
-      // 7. Circular BotW Mini-Map Radar (≈ 6 Hz)
+      // 小さな地図・時刻
       radarT -= dt;
       if (radarT <= 0 && !ui.menuOpen) {
-        radarT = 0.16;
-        try { ui.wrist.map && ui.wrist.map.drawMini(radarG, 138); } catch { /* stub */ }
-        const h = ctx.world ? ctx.world.time : 7;
-        const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
-        const icon = (h >= 6 && h < 18) ? '☀' : '☾';
-        set(radarTime, `${icon} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
+        radarT = 0.12;
+        try { rg.save(); rg.scale(2, 2); ui.wrist.map?.drawMini(rg, 138); rg.restore(); } catch { /* stub */ }
+        const h = ctx.world ? ctx.world.time : 7, hh = Math.floor(h), mm = Math.floor((h - hh) * 6) * 10;
+        html(el.tm, `${glyph(h >= 5.5 && h < 18.5 ? 'sun' : 'moon', 13)}${hh}:${String(mm).padStart(2, '0')}`);
       }
+      on(el.pills, free && !ui.menuOpen);
+      if (el.pills._l !== en) { el.pills._l = en; el.pills.querySelectorAll('button').forEach((b) => { b.firstChild.textContent = en ? b.dataset.en : b.dataset.ja; }); el.help.innerHTML = `<h4>${en ? 'Controls' : '操作'}</h4><dl>${HELP.map(([key, ja, e, ke]) => `<dt>${en && ke ? ke : key}</dt><dd>${en ? e : ja}</dd>`).join('')}</dl>`; }
+      on(el.help, helpOn && !ui.menuOpen);
 
-      // 8. Contextual Prompt (Charge / Hold Dismount / Memory / Horse / Hookshot / Tree & Cliff Climb / Paraglider)
       ctxT -= dt;
-      if (ctxT <= 0) {
-        ctxT = 0.10;
-        let promptHtml = '';
-        if (!ui.menuOpen && !S.memoryBeat) {
-          const hkAim = ctx.items?.hookshot?.aimTarget;
-          const disProg = pl?.horse_?.dismountProgress || 0;
-          const chg = ctx.items?.melee?.chargeRatio || 0;
-          const chgReady = !!ctx.items?.melee?.chargeReady;
-          if (disProg > 0.02) {
-            const pPct = Math.round(disProg * 100);
-            promptHtml = t(ctx, `♞ 下馬中（<kbd>E</kbd> 長押し） ${pPct}%`, `♞ Dismounting (Hold <kbd>E</kbd>) ${pPct}%`);
-          } else if (chg > 0.05) {
-            promptHtml = chgReady
-              ? t(ctx, `⚡ チャージ完了！ 離して蒼風の斬撃波を放つ`, `⚡ FULLY CHARGED! Release for Azure Sword Beam`)
-              : t(ctx, `⚡ 蒼風チャージ中… ${Math.round(chg * 100)}%`, `⚡ Charging Azure Beam… ${Math.round(chg * 100)}%`);
-          } else if (S.nearMemory) {
-            promptHtml = t(ctx,
-              `◆ <kbd>E</kbd> 光の記憶に触れる — 記憶 ${S.nearMemory.num}「${S.nearMemory.title}」`,
-              `◆ <kbd>E</kbd> Touch Memory Pillar — Memory ${S.nearMemory.num}: ${S.nearMemory.en || S.nearMemory.title}`);
-          } else if (ctx.game?.interiors?.nearAction) {
-            const act = ctx.game.interiors.nearAction;
-            promptHtml = `<kbd>E</kbd> ${enMode ? act.enLabel : act.label}`;
-          } else if (pl?.riding) {
-            promptHtml = t(ctx,
-              `♞ 騎乗中（ランス形態） · <kbd>W</kbd> 速歩 · <kbd>Shift</kbd>+<kbd>W</kbd> 疾走 · <kbd>Space</kbd> 跳躍 · <kbd>E</kbd> 長押しで下馬`,
-              `♞ Riding (Lance Form) · <kbd>W</kbd> Trot · <kbd>Shift+W</kbd> Gallop · <kbd>Space</kbd> Jump · Hold <kbd>E</kbd> Dismount`);
-          } else if (pl?.hookshotting) {
-            promptHtml = t(ctx, `⊕ フックショット移動中 · <kbd>Space</kbd> で離脱してパラセール`, `⊕ Grappling · <kbd>Space</kbd> Release to Paraglider`);
-          } else if (pl?.climbing) {
-            promptHtml = t(ctx, `▲ 登攀中 · <kbd>W/S</kbd> 上下 · <kbd>A/D</kbd> 横移動 · <kbd>Space</kbd> 跳び登り · <kbd>E</kbd> 離す`, `▲ Climbing · <kbd>W/S</kbd> Up/Down · <kbd>A/D</kbd> Strafe · <kbd>Space</kbd> Leap · <kbd>E</kbd> Let go`);
-          } else if (pl?.gliding) {
-            promptHtml = pl.inUpdraft
-              ? t(ctx, `❖ 上昇気流！ 蒼風のパラセールで上昇中`, `❖ Updraft! Rising on the Azure Paraglider`)
-              : t(ctx, `❖ パラセール滑空中 · <kbd>Space</kbd> / <kbd>G</kbd> で閉じる`, `❖ Gliding · <kbd>Space</kbd> / <kbd>G</kbd> Close`);
-          } else if (pl?.airborne) {
-            promptHtml = t(ctx, `❖ <kbd>Space</kbd> 蒼風のパラセールを開く`, `❖ <kbd>Space</kbd> Open Azure Paraglider`);
-          } else if (pl?.horse_?.nearHorse?.(4.8)) {
-            promptHtml = t(ctx, `♞ <kbd>E</kbd> 馬に乗る — MOUNT HORSE`, `♞ <kbd>E</kbd> Mount Horse`);
-          } else if (hkAim && hkAim.kind === 'world') {
-            const label = hkAim.sub === 'tree' ? t(ctx, '木に飛び移る', 'Hook Tree') : t(ctx, 'フックショットで飛び移る', 'Hookshot Grapple');
-            promptHtml = `⊕ <kbd>${t(ctx, '左クリック', 'LMB')}</kbd> / <kbd>F</kbd> ${label}（${Math.round(hkAim.dist)} m）`;
-          } else if (pl?.climbing_?.nearCliff?.()) {
-            promptHtml = t(ctx, `▲ <kbd>E</kbd> 木・崖を掴んで登る`, `▲ <kbd>E</kbd> Grab Tree / Cliff to Climb`);
-          }
-        }
-        if (promptHtml) {
-          show(ctxEl, true);
-          if (ctxEl._h !== promptHtml) { ctxEl._h = promptHtml; ctxEl.innerHTML = promptHtml; }
-        } else show(ctxEl, false);
-      }
+      if (ctxT <= 0) { ctxT = 0.1; const p = !ui.menuOpen && !S.memoryBeat ? prompt() : ''; if (p) html(el.act, p); on(el.act, !!p); }
 
-      // 9. 3D Spatial Memory Flashback Cinema Overlay
+      // 記憶の場面
       const mb = S.memoryBeat;
-      document.body.classList.toggle('awui-memory-open', !!mb);
-      show(memVeil, !!mb);
-      show(memTop, !!mb);
-      show(memBot, !!mb);
-      show(memSub, !!mb);
+      if (!!mb !== el.mems._b) { el.mems._b = !!mb; document.body.classList.toggle('awui-memory-open', !!mb); }
+      on(el.memt, !!mb); on(el.mems, !!mb); on(el.memH, !!mb);
       if (mb) {
-        const eraTxt = mb.era ? ` — ${mb.era}` : '';
-        set(memTag, `MEMORY ${mb.num} · ${mb.title}${eraTxt}  (${mb.i + 1}/${mb.of})`);
-        set(memSp, `${mb.speaker}`);
-        set(memLn, enMode ? `"${mb.line}"` : `「${mb.line}」`);
+        set(el.memA, `${t(ctx, `記憶 ${mb.num}`, `MEMORY ${mb.num}`)}${mb.era ? '　' + mb.era : ''}`); set(el.memB, en ? mb.en || mb.title : mb.title);
+        set(el.memSp, mb.speaker || ''); set(el.memLn, mb.line || ''); html(el.memH, `<kbd>E</kbd> ${t(ctx, 'つぎへ', 'Next')}　<kbd>Esc</kbd> ${t(ctx, 'とじる', 'Close')}`);
       }
 
-      // 10. Toast & Sweeping Area Banner
-      const toastItem = S.currentToast;
-      if (toastItem !== lastToast) {
-        lastToast = toastItem;
-        if (toastItem) {
-          toastM.textContent = toastItem.text || ''; toastS.textContent = toastItem.sub || '';
-          toastEl.style.borderLeftColor = toastItem.kind === 'warn' ? '#ff9f43' : toastItem.kind === 'quest' ? '#5ceeff' : '#ffe394';
-        }
-        show(toastEl, !!toastItem);
-      }
-      if (toastItem) toastEl.style.opacity = String(Math.min(1, toastItem.left / 300));
+      // 知らせ・題字
+      const ts = S.currentToast;
+      if (ts !== lastToast) { lastToast = ts; if (ts) { el.toastM.textContent = ts.text || ''; el.toastS.textContent = ts.sub || ''; el.toast.style.setProperty('--kc', KIND[ts.kind] || KIND.info); } }
+      on(el.toast, ts && ts.left > 250);
       const ti = S.currentTitle;
-      if (ti !== lastTitle) { lastTitle = ti; if (ti) { titleM.textContent = ti.text || ''; titleS.textContent = ti.sub || ''; } show(titleEl, !!ti); }
-      if (ti) titleEl.style.opacity = String(Math.max(0, Math.min(1, ((ti.ms || 2400) - ti.left) / 300, ti.left / 600)));
+      if (ti !== lastTitle) {
+        lastTitle = ti;
+        if (ti) { el.titleM.innerHTML = ''; [...(ti.text || '')].forEach((c, i) => { const b = document.createElement('b'); b.textContent = c === ' ' ? '\u00a0' : c; b.style.animationDelay = `${i * 0.05}s`; el.titleM.appendChild(b); }); el.titleS.textContent = ti.sub || ''; const r = $('.title .rule'); r.style.animation = 'none'; void r.offsetWidth; r.style.animation = ''; }
+      }
+      on(el.title, ti && ti.left > 450);
 
-      // 11. Time-Stopping Item Box Overlay
+      // メニュー・一時停止・そのほか
       const open = ui.menuOpen;
-      show(backdropEl, open);
-      show(menuEl, open);
-      if (open && S.domMenu.dirty) { S.domMenu.dirty = false; menuG.clearRect(0, 0, 800, 640); menuG.drawImage(ui.wrist.panel.canvas, 0, 0); }
-      show(pauseEl, !!ctx.paused && !open && ctx.pauseReason !== 'hidden' && ctx.pauseReason !== 'title');
-      if (S.cooldown) { show(coolEl, true); set(coolEl, `クールダウン — ゆっくり歩こう ${Math.ceil(S.cooldown.left)} 秒`); } else show(coolEl, false);
-      if (hurtT > 0) { hurtT -= dt; if (hurtT <= 0) { hurtEl.style.opacity = '0'; setTimeout(() => { if (hurtT <= 0) hurtEl.style.display = 'none'; }, 400); } }
-      if (warnT > 0) { warnT -= dt; if (warnT <= 0) warnEl.style.display = 'none'; }
+      on(el.back, open); on(el.menu, open);
+      if (open && S.domMenu.dirty) { S.domMenu.dirty = false; const src = ui.wrist.panel.canvas; if (el.menuC.width !== src.width) { el.menuC.width = src.width; el.menuC.height = src.height; } mg.clearRect(0, 0, src.width, src.height); mg.drawImage(src, 0, 0); }
+      const pa = !!ctx.paused && !open && ctx.pauseReason !== 'hidden' && ctx.pauseReason !== 'title'; on(el.mid, pa); if (pa) set(el.mid, t(ctx, '一時停止', 'PAUSED'));
+      on(el.cool, !!S.cooldown); if (S.cooldown) set(el.cool, t(ctx, `ゆっくり歩いて、息をととのえよう　${Math.ceil(S.cooldown.left)} 秒`, `Cool down — ${Math.ceil(S.cooldown.left)} s`));
+      if (hurtT > 0) { hurtT -= dt; if (hurtT <= 0) on(el.hurt, false); }
+      if (warnT > 0) { warnT -= dt; if (warnT <= 0) el.warn.style.display = 'none'; }
+      const pf = ctx.post?.fx; if (pf) { pf.hurt = hurtT > 0 ? hurtT / 0.35 : 0; pf.low = v.hp > 0 && v.hp / v.maxHp <= 0.26 ? 0.55 + 0.45 * Math.sin(clock * 5.2) : 0; }
     },
   };
 }

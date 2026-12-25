@@ -22,8 +22,8 @@ export const MEMORIES = [
     clue: '丘からミドリノ町へ下る道ばた。最初の記憶の柱。',
     clueEn: 'Along the road from Awakening Hill down into Greenfield Town.',
     actors: [
-      { id: 'aria', model: 'char_mina', color: 0x5ceeff, offset: [-0.9, -1.6], yaw: 140, scale: 1.0 },
-      { id: 'towa', model: 'char_towa', color: 0xffd76a, offset: [1.1, -1.8], yaw: 225, scale: 1.0 },
+      { id: 'aria', model: 'doll_mina', color: 0x5ceeff, offset: [-0.9, -1.6], yaw: 140, scale: 1.0 },
+      { id: 'towa', model: 'doll_towa', color: 0xffd76a, offset: [1.1, -1.8], yaw: 225, scale: 1.0 },
     ],
     beats: [
       {
@@ -63,9 +63,9 @@ export const MEMORIES = [
     clue: 'ミドリノ町の鍛冶屋ガンドのすぐ前。',
     clueEn: 'Right in front of Gando\'s smithy in Greenfield Town.',
     actors: [
-      { id: 'gando', model: 'char_smith', color: 0xffb347, offset: [-1.1, -1.5], yaw: 110, scale: 1.0 },
-      { id: 'aria', model: 'char_mina', color: 0x5ceeff, offset: [0.9, -1.6], yaw: 250, scale: 1.02 },
-      { id: 'kuro', model: 'char_guard', color: 0x9fd0ff, offset: [0.0, -2.7], yaw: 180, scale: 1.0 },
+      { id: 'gando', model: 'doll_gando', color: 0xffb347, offset: [-1.1, -1.5], yaw: 110, scale: 1.0 },
+      { id: 'aria', model: 'doll_mina', color: 0x5ceeff, offset: [0.9, -1.6], yaw: 250, scale: 1.02 },
+      { id: 'kuro', model: 'doll_kuro', color: 0x9fd0ff, offset: [0.0, -2.7], yaw: 180, scale: 1.0 },
     ],
     beats: [
       {
@@ -105,8 +105,8 @@ export const MEMORIES = [
     clue: '西のキノハの町、森のギルド支部の前。',
     clueEn: 'Outside the Forest Guild hall in Leafwood Town.',
     actors: [
-      { id: 'aria', model: 'char_mina', color: 0x5ceeff, offset: [-1.1, -1.8], yaw: 120, scale: 1.02 },
-      { id: 'sera', model: 'char_dryad', color: 0x8fd98a, offset: [1.1, -1.8], yaw: 240, scale: 0.98 },
+      { id: 'aria', model: 'doll_mina', color: 0x5ceeff, offset: [-1.1, -1.8], yaw: 120, scale: 1.02 },
+      { id: 'sera', model: 'doll_sera', color: 0x8fd98a, offset: [1.1, -1.8], yaw: 240, scale: 0.98 },
       { id: 'stag', model: 'stag', color: 0x7fe9ff, offset: [0.0, -3.4], yaw: 180, scale: 1.1 },
     ],
     beats: [
@@ -147,9 +147,9 @@ export const MEMORIES = [
     clue: '東のアカネの宿場町、大市場の広場。',
     clueEn: 'In the bazaar square of Redrock Market Town.',
     actors: [
-      { id: 'ruka', model: 'char_merchant', color: 0xffc46a, offset: [-1.3, -1.7], yaw: 115, scale: 1.0 },
-      { id: 'zaji', model: 'char_climber', color: 0xff8f5a, offset: [1.2, -1.7], yaw: 245, scale: 1.0 },
-      { id: 'aria', model: 'char_mina', color: 0x5ceeff, offset: [0.0, -2.5], yaw: 180, scale: 1.02 },
+      { id: 'ruka', model: 'doll_ruka', color: 0xffc46a, offset: [-1.3, -1.7], yaw: 115, scale: 1.0 },
+      { id: 'zaji', model: 'doll_zaji', color: 0xff8f5a, offset: [1.2, -1.7], yaw: 245, scale: 1.0 },
+      { id: 'aria', model: 'doll_mina', color: 0x5ceeff, offset: [0.0, -2.5], yaw: 180, scale: 1.02 },
     ],
     beats: [
       {
@@ -189,8 +189,8 @@ export const MEMORIES = [
     clue: '北の雪山、シロユキの砦町のギルド前。',
     clueEn: 'Outside the Northern Guild in Snowcrest Bastion.',
     actors: [
-      { id: 'yukime', model: 'char_scout', color: 0xdceeff, offset: [-1.0, -1.8], yaw: 130, scale: 1.0 },
-      { id: 'aria', model: 'char_mina', color: 0x5ceeff, offset: [1.0, -1.8], yaw: 230, scale: 1.02 },
+      { id: 'yukime', model: 'doll_yukime', color: 0xdceeff, offset: [-1.0, -1.8], yaw: 130, scale: 1.0 },
+      { id: 'aria', model: 'doll_mina', color: 0x5ceeff, offset: [1.0, -1.8], yaw: 230, scale: 1.02 },
     ],
     beats: [
       {
@@ -230,8 +230,8 @@ export const MEMORIES = [
     clue: '中央のミナト町、湖の城を見渡す桟橋のたもと。',
     clueEn: 'At the foot of the pier overlooking Lake Castle in Harbor Town.',
     actors: [
-      { id: 'aria', model: 'char_mina', color: 0x5ceeff, offset: [0.0, -2.2], yaw: 0, scale: 1.05 },
-      { id: 'knight', model: 'char_knight', color: 0xffd76a, offset: [-1.4, -2.5], yaw: 45, scale: 1.0 },
+      { id: 'aria', model: 'doll_mina', color: 0x5ceeff, offset: [0.0, -2.2], yaw: 0, scale: 1.05 },
+      { id: 'knight', model: 'doll_knight', color: 0xffd76a, offset: [-1.4, -2.5], yaw: 45, scale: 1.0 },
     ],
     beats: [
       {

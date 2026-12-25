@@ -1,0 +1,5 @@
+/* 書体（SIL Open Font License 1.1。LICENSE-*.txt）。tools/subset_fonts.py が作る */
+@font-face { font-family: 'Shippori Mincho'; font-weight: 500 600; font-display: swap; src: url('mincho-600.woff2') format('woff2'); }
+@font-face { font-family: 'Shippori Mincho'; font-weight: 700 900; font-display: swap; src: url('mincho-800.woff2') format('woff2'); }
+@font-face { font-family: 'Zen Kaku Gothic New'; font-weight: 100 599; font-display: swap; src: url('gothic-500.woff2') format('woff2'); }
+@font-face { font-family: 'Zen Kaku Gothic New'; font-weight: 600 900; font-display: swap; src: url('gothic-700.woff2') format('woff2'); }

@@ -1,10 +1,12 @@
 // js/world/polyfork.js — Polyfork CC BY 4.0 Low-Poly GLB Asset Library (local models/ folder).
-// Preloads & clones static buildings/props and rigged animated characters/animals with SkeletonUtils.
+// Preloads & clones static buildings/props and rigged animals with SkeletonUtils.
+// 人物は外部のモデルを使わず、dolls.js がコードで作る（キーは 'doll_' + 名前）。使い方は同じ spawnAnimated / spawnGhost。
 // Gracefully falls back to empty groups if a model is still loading or unavailable (e.g. ?stub=world).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
-import { CHORAL_VARIANTS, applyChoralStyle, setStyleArt } from './choralStyles.js';
+import { createDoll, setDollArt, setDollDetail } from './dolls.js';
+import { LOOKS } from './dollLooks.js';
 
 export const POLYFORK_MANIFEST = {
   // Buildings
@@ -24,23 +26,6 @@ export const POLYFORK_MANIFEST = {
   bench: 'models/bench.glb',
   ox_cart: 'models/ox_cart.glb',
   boat: 'models/boat.glb',
-  // Rigged characters (Idle / Walk / Run clips) — visually verified gender & role match!
-  char_smith: 'models/char_smith.glb',
-  char_guard: 'models/char_guard.glb',
-  char_merchant: 'models/char_merchant.glb',
-  char_hunter: 'models/char_hunter.glb',
-  char_oracle: 'models/char_oracle.glb',
-  char_elder: 'models/char_elder.glb',
-  char_knight: 'models/char_knight.glb',
-  char_townswoman: 'models/char_townswoman.glb',
-  char_herbalist: 'models/char_herbalist.glb',
-  char_girl: 'models/char_girl.glb',
-  char_boy: 'models/char_boy.glb',
-  char_dryad: 'models/char_dryad.glb',
-  char_mage: 'models/char_mage.glb',
-  char_scout: 'models/char_scout.glb',
-  char_climber: 'models/char_climber.glb',
-  char_fisherman: 'models/char_fisherman.glb',
   // Rigged animals (Idle / Walk / Run clips)
   stag: 'models/stag.glb',
   deer: 'models/deer.glb',
@@ -48,35 +33,9 @@ export const POLYFORK_MANIFEST = {
   horse: 'models/horse.glb',
 };
 
-// Map every named NPC & memory actor to their visually verified Polyfork character archetype
-export const NPC_MODEL_MAP = {
-  // ミドリノ町 (Greenfield Town)
-  gando: 'char_smith',       // 男性・老鍛冶屋（髭・鍛冶エプロン）
-  leon: 'char_knight',       // 男性・冒険者ギルド長（騎士鎧）
-  marco: 'char_merchant',    // 男性・道具＆武器屋（商人マント・革袋）
-  towa: 'char_towa',         // 女性・ミナの妹（Choral Star Girl：栗色髪・蒼色チュニック・スカーフ・サイドリボン）
-  hana: 'char_townswoman',   // 女性・宿屋の女将（青いエプロンドレス・頭巾）
-  lina: 'char_herbalist',    // 女性・薬草と果実売り（籠を持つ女性）
-  kuro: 'char_guard',        // 男性・町の衛兵隊長（兜・剣）
-  mio: 'char_girl',          // 女の子・双子の妹（Choral Star Girl・子どもサイズ）
-  sora: 'char_boy',          // 男の子・双子の兄（短髪・赤いシャツ）
-  // Canopy Hamlet (Forest)
-  sera: 'char_dryad',        // 女性・森の守り手（緑の葉衣・杖）
-  ren: 'char_hunter',        // 男性・森の弓使い（緑マント・弓）
-  // Madder Outpost (Canyon)
-  ruka: 'char_merchant',     // 男性・隊商長（赤いマント・革袋）
-  doran: 'char_elder',       // 男性・語り部の老人（白髪）
-  zaji: 'char_climber',      // 男性・崖登りの名人（バックパック・登山帽）
-  // Frost Watch & Pier Hamlet
-  yukime: 'char_scout',      // 女性・雪山の観測者（防寒フード）
-  toto: 'char_fisherman',    // 男性・港の老釣り人（釣り竿・白ひげ）
-  // Heroine & Memory Flashbacks / defaults
-  mina: 'char_mina',         // 女性・ヒロイン ミナ（Choral Star Girl：金髪・生成り＆薔薇色ドレス・ケープ・花冠）
-  aria: 'char_mina',         // 記憶のミナ（同上・Choral Star Girl ヒロイン衣装）
-  sentinel: 'char_knight',
-  pilgrim: 'char_mage',
-  keeper: 'char_oracle',
-};
+const isDoll = (key) => typeof key === 'string' && key.startsWith('doll_');
+/** 名前の無い人は、体つき（kind）で見た目を決める */
+export const dollKeyOf = (id, kind) => 'doll_' + (LOOKS[id] ? id : kind === 'child' ? 'mio' : kind === 'elder' ? 'doran' : 'villager');
 
 function resolveModelUrl(relPath) {
   // Always load from the app root's models/ folder (works in dev and built v/<hash>/ PWA)
@@ -88,7 +47,7 @@ function resolveModelUrl(relPath) {
 }
 
 export function createPolyforkLibrary(art) {
-  if (art) setStyleArt(art);
+  if (art) setDollArt(art);
   const loader = new GLTFLoader();
   const gltfs = new Map();
   const baseOffsets = new Map(); // cached minY so every asset grounds cleanly at y = 0
@@ -117,13 +76,9 @@ export function createPolyforkLibrary(art) {
     return Number.isFinite(box.min.y) ? box.min.y : 0;
   }
 
-  function resolveVariant(key) {
-    const v = CHORAL_VARIANTS[key];
-    return v ? { baseKey: v.base, variant: v } : { baseKey: key, variant: null };
-  }
-
   function loadOne(key) {
-    const { baseKey } = resolveVariant(key);
+    if (isDoll(key)) return Promise.resolve(true);
+    const baseKey = key;
     if (gltfs.has(baseKey)) return Promise.resolve(gltfs.get(baseKey));
     if (loading.has(baseKey)) return loading.get(baseKey);
     const rel = POLYFORK_MANIFEST[baseKey];
@@ -157,12 +112,13 @@ export function createPolyforkLibrary(art) {
   function preloadAll() {
     if (allStarted) return;
     allStarted = true;
-    const starter = ['cottage', 'thatched_cottage', 'tavern', 'smithy', 'windmill', 'char_girl', 'char_smith', 'char_townswoman', 'horse'];
+    const starter = ['cottage', 'thatched_cottage', 'tavern', 'smithy', 'windmill', 'horse'];
     setTimeout(() => { starter.forEach(loadOne); }, 900);
   }
 
   function whenLoaded(key, cb) {
-    const { baseKey } = resolveVariant(key);
+    if (isDoll(key)) { cb(true); return; }
+    const baseKey = key;
     if (gltfs.has(baseKey)) { cb(gltfs.get(baseKey)); return; }
     let list = waiters.get(baseKey);
     if (!list) { list = []; waiters.set(baseKey, list); }
@@ -195,15 +151,13 @@ export function createPolyforkLibrary(art) {
 
   /** Spawn an animated rigged character or animal with Idle/Walk/Run AnimationMixer. */
   function spawnAnimated(key, { clip = 'Idle', scale = 1, timeOffset = 0, tint = null } = {}) {
-    const { baseKey, variant } = resolveVariant(key);
+    if (isDoll(key)) return createDoll(key.slice(5), { clip, scale, timeOffset });
+    const baseKey = key;
     const gltf = gltfs.get(baseKey);
     if (!gltf) return null;
     let hasSkinned = false;
     gltf.scene.traverse((o) => { if (o.isSkinnedMesh) hasSkinned = true; });
     const model = hasSkinned ? skeletonClone(gltf.scene) : gltf.scene.clone(true);
-    if (variant) {
-      applyChoralStyle(model, variant.style);
-    }
     model.traverse((o) => {
       if (o.isMesh) {
         o.frustumCulled = false;
@@ -213,7 +167,7 @@ export function createPolyforkLibrary(art) {
         }
       }
     });
-    const finalScale = scale * (variant?.baseScale || 1);
+    const finalScale = scale;
     const root = new THREE.Group();
     root.name = `pf-anim-${key}`;
     const minY = baseOffsets.get(baseKey) || 0;
@@ -252,6 +206,7 @@ export function createPolyforkLibrary(art) {
   function spawnGhost(key, { color = 0x5ceeff, opacity = 0.68, clip = 'Idle', scale = 1, timeOffset = 0 } = {}) {
     const inst = spawnAnimated(key, { clip, scale, timeOffset });
     if (!inst) return null;
+    if (inst.ghost) return inst.ghost(color, opacity);
     const c = new THREE.Color(color);
     const mat = new THREE.MeshLambertMaterial({
       color: c,
@@ -270,8 +225,9 @@ export function createPolyforkLibrary(art) {
 
   return {
     manifest: POLYFORK_MANIFEST,
-    npcMap: NPC_MODEL_MAP,
-    has: (k) => gltfs.has(resolveVariant(k).baseKey),
+    keyOf: dollKeyOf,
+    setDetail: setDollDetail,
+    has: (k) => isDoll(k) || gltfs.has(k),
     loadedCount: () => gltfs.size,
     loadOne,
     preloadAll,

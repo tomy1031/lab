@@ -105,7 +105,8 @@ const EMPTY_REST = { p: [0.24, -0.47, -0.46], d: [0.05, 0.72, -0.7], e: [0.12, 0
 // (the cuff sits above the grip: the grip is under the frame at y −0.52, the blade pitched 11° up and the wrist
 //  rolled 45° so the flat (and its rune line) faces the view; no glove shows at 720p)
 const HELD_REST = { p: [0.22, -0.52, -0.55], d: [0.03, 0.2, -1], e: [0.7, 0.71, 0.0] };    // tip low and forward, wrist rolled 45° (the flat shows)
-const SHIELD_REST = { p: [0.34, -0.46, -0.5], d: [0.0, 1, 0.0], e: [0.819, 0, 0.574] };  // face 35° outward (left hand mirrors)
+const DOWN_REST = { p: [0.36, -1.35, -0.05], d: [0.05, -1, -0.15], e: [0.7, 0, 0.71] };          // 会話・記憶の場面：手と武器を画面の外へ下ろす
+const SHIELD_REST = { p: [0.39, -0.55, -0.5], d: [0.0, 1, 0.0], e: [0.819, 0, 0.574] };  // face 35° outward (left hand mirrors)
 SWINGS.rest = { keys: [REST, REST, REST] };
 // held poses for desktop (orientation while reaching / resting)
 const POSES = {
@@ -282,6 +283,8 @@ export function createInput(ctx) {
     /** desktop mouse drag: offset the hand from rest in head space (m) */
     setHandOffset(hand, x, y) { const vh = V.hands[hand]; if (vh) vh.offset.set(x, y); },
     setGuard(hand, b) { const vh = V.hands[hand]; if (vh) vh.guard = !!b; },
+    /** true のあいだ、PC の手と武器を画面の外へ下ろす（会話・記憶の場面） */
+    lowered: false,
     /** orientation/rest preset: 'rest' | 'guard' | 'bow' | 'drink' | 'eat' | 'pour' | 'draw' */
     setHandPose(hand, key = 'rest') { const vh = V.hands[hand]; if (vh) vh.pose = POSES[key] ? key : 'rest'; },
     press(btn, ms = 120) { if (btn in V.until) V.until[btn] = performance.now() + ms; },
@@ -551,6 +554,7 @@ export function createInput(ctx) {
         let key;
         const wg = side === 'right' && V.hands.left.guard && held && !held.def?.block && !ctx.items.held.left?.def?.block;
         if (wg) key = POSES.wguard;
+        else if (V.lowered) key = DOWN_REST;
         else if (vh.guard) key = held && !held.def?.block ? (held.state.companion ? POSES.wguard : HELD_REST) : held ? GUARD : EMPTY_REST;
         else if (vh.pose !== 'rest' && POSES[vh.pose]) key = POSES[vh.pose];
         else if (!held) key = EMPTY_REST;
