@@ -198,7 +198,7 @@ export function createArts(ctx, I) {
     const key = m.id || m.k || hit.type;
     addGauge((key !== lastMove ? 5.5 : 2.5) + (m.finish ? 5 : 0) + (res?.killed ? 6 : 0), 'hit');
     lastMove = key;
-    emit('arts:hit', { combo: A.combo, killed: !!res?.killed, finish: !!m.finish });
+    emit('arts:hit', { combo: A.combo, killed: !!res?.killed, finish: !!m.finish, pos: hit.point });
   }
   A.landed = landed;
 
@@ -516,7 +516,7 @@ export function createArts(ctx, I) {
       I.fx('petal', c, { count: 18, speed: 3.4, color: 0xffe9b0, life: 2.4 });
       lastHitT = now(); A.combo += 3; A.comboT = 2.6; addGauge(22, 'issen');
       emit('arts:issen', { id: e.id, killed: !!res?.killed, pos: c });
-      emit('arts:hit', { combo: A.combo, killed: !!res?.killed, finish: true });
+      emit('arts:hit', { combo: A.combo, killed: !!res?.killed, finish: true, pos: hit.point });
     };
     if (xr()) strike(); else later(0.12, strike);
     return true;

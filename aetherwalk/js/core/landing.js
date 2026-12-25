@@ -2,6 +2,7 @@
 // the settings form (built from SETTING_DEFS), PWA status, the attract view behind the panel, and — when a save
 // exists — the つづきから / はじめから choice (はじめから asks once, then calls game.reset()). toTitle() brings
 // the player back here from the game (leaving XR first); main.js exposes it as ctx.app.toTitle().
+import { pixelRatio } from './gfx.js';
 import { SETTING_DEFS } from './settings.js';
 import { errMsg } from './util.js';
 
@@ -155,7 +156,7 @@ export function setupLanding(ctx) {
     body.classList.remove('xr');
     if (mode === 'xr') { mode = ctx.flags.desktop ? 'desktop' : 'landing'; }
     if (mode === 'landing') body.classList.add('landing'); else body.classList.add('desktop');
-    ctx.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    ctx.renderer.setPixelRatio(pixelRatio());
     window.dispatchEvent(new Event('resize'));
     refreshVR();
   });

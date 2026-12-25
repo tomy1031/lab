@@ -10,6 +10,9 @@ export function createStory(ctx, G) {
   /** 自動で遊ぶデモと、確認用の道具から進めたときは、場面をはさまない */
   const off = () => !!(ctx.flags?.autoplay || ctx.flags?.nostory);
   const free = () => !G.cine.active && !G.vitals.dead && !G.interiors?.active && !ctx.paused;
+  /** すぐそばで戦っているか（塔の下で追ってくるだけの敵は数えない） */
+  const BUSY = new Set(['chase', 'windup', 'attack', 'recover', 'break', 'stagger']);
+  const threatened = () => { playerPos(ctx, _p); return G.enemies.list.some((e) => BUSY.has(e.state) && e.pos.distanceTo(_p) < 11); };
   /** いま流せるようになったら流す */
   function later(sec, fn) { wait = { t: sec, fn }; }
 
@@ -27,7 +30,7 @@ export function createStory(ctx, G) {
     playScene(id) { const S = { pier: PIER, king_meet: KING_MEET, king_rise: KING_RISE, ending: endingScene(ctx, G) }[id] || (/^tower_\d$/.test(id) ? towerScene(+id.slice(6)) : null); return S ? G.cine.play(S) : false; },
     update(dt) {
       if (!(dt > 0)) return;
-      if (wait) { wait.t -= dt; if (wait.t <= 0 && free() && !G.enemies.inCombat()) { const f = wait.fn; wait = null; f(); } return; }
+      if (wait) { wait.t -= dt; if (wait.t <= 0 && free() && !threatened()) { const f = wait.fn; wait = null; f(); } return; }
       if ((checkT -= dt) > 0 || off()) return; checkT = 0.4;
       if (!free()) return;
       const q = G.quest; playerPos(ctx, _p);

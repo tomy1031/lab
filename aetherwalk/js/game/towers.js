@@ -73,6 +73,7 @@ export function createTowers(ctx, G) {
         emit(ctx, 'tower:awake', { id: t.id, count });
         emit(ctx, 'ui:title', { text: `${t.name} — 目覚め`, sub: `${t.en.toUpperCase()} AWAKENED · ${count}/4` });
         G.checkpoints && G.checkpoints.setCheckpoint(t.id);
+        for (const s of [0, 1500, 3000, 4800]) setTimeout(() => purge(t), s);      // 光は数秒のあいだ、よせつけない
       }
       G.quest.afterTower(t.region, silent);
       return true;
@@ -80,6 +81,14 @@ export function createTowers(ctx, G) {
     update,
   };
 
+  /** 鐘の光がひろがり、まわりの影をはらう（強敵と主はのこる） */
+  function purge(t) {
+    for (const e of G.enemies ? G.enemies.list.slice() : []) {
+      if (e.state === 'dead' || e.def.boss || e.def.miniboss || e.def.king || !e.target) continue;
+      const d = Math.hypot(e.pos.x - t.x, e.pos.z - t.z); if (d > 75) continue;
+      setTimeout(() => { if (e.state !== 'dead' && e.target) e.target.onHit({ source: 'player', itemId: 'bell', type: 'magic', damage: 999, bypassGuard: true, point: e.center.clone(), dir: new THREE.Vector3(e.pos.x - t.x, 0, e.pos.z - t.z).normalize(), speed: 5, part: 'body' }); }, 350 + d * 16);
+    }
+  }
   function ringBell(t, h) {
     if (!h) return;
     const strong = h.speed == null || h.speed >= 2.5 || h.type === 'arrow' || h.type === 'thrown' || h.type === 'gust' || h.type === 'blast';

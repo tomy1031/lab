@@ -70,7 +70,7 @@ export function createMina(ctx, G) {
   const streak = (to, color) => { try { ctx.world.fx.ribbon(orb.position.clone(), to.clone(), { color, life: 0.7 }); } catch { /* */ } };
   function blow(e, damage, launch, push) {
     playerPos(ctx, _p); const dir = _w.set(e.pos.x - _p.x, 0.4, e.pos.z - _p.z).normalize().clone(), c = e.center || e.pos;
-    const target = e.target; if (!target) return; target.onHit({ source: 'player', itemId: 'mina', type: 'gust', damage, element: 'wind', point: c.clone(), dir, speed: 6.5, hand: 'right', part: 'body', art: 'mina', finish: true, stun: 0.9, launch, push, bypassGuard: true });
+    const target = e.target; if (!target) return; target.onHit({ source: 'player', itemId: 'mina', type: 'magic', damage, element: 'wind', point: c.clone(), dir, speed: 6.5, hand: 'right', part: 'body', art: 'mina', finish: true, stun: 0.9, launch, push, bypassGuard: true });
   }
   /** 追い風：締めの一撃のあと、ミナの旋風が敵をまきこんで浮かす */
   function whirl(at) {

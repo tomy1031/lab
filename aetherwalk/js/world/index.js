@@ -15,6 +15,7 @@ import { createGrass } from './grass.js';
 import { createFlora } from './flora.js';
 import { createFx } from './fx.js';
 import { createLife } from './life.js';
+import { createWonder } from './wonder.js';
 import { createProps } from './props.js';
 import { createLandmarks } from './landmarks/index.js';
 import { buildSpawnPoints } from './spawns.js';
@@ -135,6 +136,8 @@ export async function createWorld(ctx) {
   t = performance.now();
   const sp = buildSpawnPoints(env);
   world.landmarks = sp.landmarks; world.landmarkList = sp.landmarkList; world.vistas = sp.vistas; world.spawnPoints = sp.spawnPoints;
+  const wonder = createWonder(env, ctx, world);      // 風の鯨・光の魚・浮かぶ小島・目に見える風
+  root.add(wonder.group); world.wonder = wonder;
   const props = createProps(env, sp);
   root.add(props.group);
   world.props = props.api;
@@ -275,7 +278,7 @@ export async function createWorld(ctx) {
     grass.update(view);
     flora.update(view);
     fx.update(view);
-    life.update(view);
+    life.update(view); wonder.update(view);
     props.update(view);
     landmarks.update(view);
     settlements.update(view);
@@ -287,7 +290,7 @@ export async function createWorld(ctx) {
   };
   world.setQuality = (level) => {
     env.quality = level | 0;
-    grass.setQuality(env.quality); flora.setQuality(env.quality); life.setQuality(env.quality); fx.setQuality(env.quality); folk.setQuality(env.quality);
+    grass.setQuality(env.quality); flora.setQuality(env.quality); life.setQuality(env.quality); wonder.setQuality(env.quality); fx.setQuality(env.quality); folk.setQuality(env.quality);
   };
   try { ctx.events && ctx.events.on && ctx.events.on('perf:level', (p) => world.setQuality(p && p.level)); } catch (e) { /* noop */ }
 

@@ -31,6 +31,9 @@ function isSoftware(renderer) {
   } catch { return false; }
 }
 
+/** 画面の細かさ（後処理の道は自分で倍率をかけるので、ここでは 1 倍） */
+export function pixelRatio() { return Math.min(window.devicePixelRatio || 1, 2) * (GFX.post ? 1 : GFX.scale); }
+
 export function decideGfx({ renderer, flags, params, settings }) {
   GFX.software = isSoftware(renderer);
   const ask = params.get('gfx');
@@ -44,5 +47,6 @@ export function decideGfx({ renderer, flags, params, settings }) {
     if (GFX.software) tier = 'low';
   }
   Object.assign(GFX, { shadowEvery: 1, shadowR: 46, scale: 1 }, TIERS[tier], { tier, asked: !!ask });
+  if (GFX.software && !ask) { GFX.scale = 0.62; renderer.setPixelRatio(pixelRatio()); renderer.setSize(window.innerWidth, window.innerHeight); }   // GPU が無い環境では、粗くても動くことを先にする
   return GFX;
 }

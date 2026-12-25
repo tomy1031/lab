@@ -2,7 +2,7 @@
 //  HDR で描く → 物のすきまの陰（SSAO）→ 明るい所のにじみ → 太陽の光の筋 → トーンカーブと色の仕上げ。
 // VR は両目ぶんの描画で手いっぱいなので通らない（素材ごとの仕上げ awGrade をそのまま使う）。
 import * as THREE from 'three';
-import { GFX } from './gfx.js';
+import { GFX, pixelRatio } from './gfx.js';
 import { U } from '../world/art.js';
 
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -275,13 +275,13 @@ export function createPost(ctx) {
     if (!api.governor || GFX.asked || ctx.paused || document.hidden) { acc = cnt = 0; return; }
     const raw = ctx.clock.rawDt;
     warm += raw;
-    if (warm < 6 || raw > 0.2) return;
+    if (warm < 6 || raw > 0.6) return;
     acc += raw; cnt++;
     if (acc < 2.5) return;
     const ms = (acc / cnt) * 1000; acc = cnt = 0;
     if (ms < 21) return;
     step++;
-    if (step <= 2) api.scale = Math.max(0.6, api.scale * (ms > 33 ? 0.72 : 0.85));
+    if (step <= 2) { api.scale = Math.max(0.6, api.scale * (ms > 33 ? 0.72 : 0.85)); if (!api.enabled && !renderer.xr.isPresenting) { GFX.scale = Math.min(GFX.scale, api.scale); renderer.setPixelRatio(pixelRatio()); renderer.setSize(window.innerWidth, window.innerHeight); } }
     else if (step === 3) { api.ssao = false; api.rays = false; }
     else if (step === 4) ctx.loop.setPerfLevel(1, true);
     else if (step === 5) { ctx.loop.setPerfLevel(2, true); api.enabled = false; }
