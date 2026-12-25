@@ -1,10 +1,11 @@
 // js/input/hands.js — DESIGN §5: one "hand state" per hand whatever drives it (WebXR hand tracking, a controller,
-// or the PC stand-in), and the hand you see (a washi-white hand with an ink outline; joints when hand-tracked).
+// or the PC stand-in), and the hand you see (a jointed indigo hand; piece by piece along the real joints when hand-tracked).
 import * as THREE from 'three';
 import { COLORS, CONTROLLER, HANDPOSE, ITEMS } from '../config.js';
 import { ShapeTracker, JOINTS } from './hand-pose.js';
 import { lit, hdr } from '../gfx/materials.js';
 import { fuse } from '../gfx/onedraw.js';
+import { loft } from '../gfx/shape.js';
 
 const V = () => new THREE.Vector3();
 
@@ -132,7 +133,7 @@ export function readXRSource(h, src, frame, ref, dt, { otherHandPos } = {}) {
   const t = pose.transform.position, o = pose.transform.orientation;
   h.quat.set(o.x, o.y, o.z, o.w);
   const ray = src.targetRaySpace && frame.getPose(src.targetRaySpace, ref); h.aimQuat ||= new THREE.Quaternion(); if (ray) { const r = ray.transform.orientation; h.aimQuat.set(r.x, r.y, r.z, r.w); } else h.aimQuat.copy(h.quat);
-  h.pos.set(t.x, t.y, t.z).add(tmpV.set(0, 0, -CONTROLLER.tipFwd).applyQuaternion(h.quat));
+  h.pos.set(t.x, t.y, t.z).add(tmpV.set(0, 0, -CONTROLLER.tipFwd).applyQuaternion(h.aimQuat));   // from the middle of the closed fist toward the knuckles
   const b = src.gamepad?.buttons || [];
   const trig = b[0]?.value ?? 0, grip = b[1]?.value ?? 0;
   h.buttons = { trigger: trig, grip, a: !!b[4]?.pressed, b: !!b[5]?.pressed };
@@ -140,8 +141,8 @@ export function readXRSource(h, src, frame, ref, dt, { otherHandPos } = {}) {
   else if (trig >= CONTROLLER.trigger) { h.shape = 'pinch'; h.grabStrength = 0.5; h.strong = false; }
   else { h.shape = 'open'; h.grabStrength = grip; h.strong = false; }
   h.palmNormal.set(h.idx ? -1 : 1, 0, 0).applyQuaternion(h.quat);
-  h.edgeDir.set(0, -1, 0).applyQuaternion(h.quat);
-  h.fingerDir.set(0, 0, -1).applyQuaternion(h.quat);
+  h.edgeDir.set(0, -1, 0).applyQuaternion(h.aimQuat);
+  h.fingerDir.set(0, 0, -1).applyQuaternion(h.aimQuat);
 }
 
 function lost(h, dt) {
@@ -150,39 +151,40 @@ function lost(h, dt) {
 }
 
 // ---------- the hand you see ----------
+// A jointed hand like the ones it fights, in your own indigo: balls, tapered pieces, a pale ring at the wrist.
+// How it holds: `tilt` leans the fist back from upright so that its tunnel runs along the thing held; `index` is the trigger finger.
+const HOLD = { gun: { tilt: 0.27, index: 0.42 }, blade: { tilt: 0.58 }, bow: { tilt: 0.12 }, ball: { tilt: 0.3, curl: 0.62 }, flat: { tilt: 0.1, curl: 0.78 } };
+const TUNNEL = V().set(0, -0.031, -0.031);   // where a rod runs through the closed fist (hand frame: palm down, fingers toward −Z)
+const FINGER = [[-0.0285, 0.043, 0.027, 0.022, 0.0185], [-0.0095, 0.047, 0.031, 0.024, 0.019], [0.0095, 0.044, 0.029, 0.023, 0.0182], [0.028, 0.036, 0.022, 0.019, 0.0162]];   // across, three lengths, width
+const piece = (l, w, tip = 0.9) => loft([[0.003, 0.72, 0.7], [-0.16 * l, 1, 0.98], [-0.7 * l, 0.94 * tip + 0.05, 0.92 * tip], [-l + 0.002, 0.74 * tip, 0.7 * tip]].map(([z, a, b]) => ({ at: [0, 0, z], w: w * a, h: w * b, c: w * 0.3 })));
 export class HandView {
   constructor(scene, side) {
     this.side = side;
     this.group = new THREE.Group(); scene.add(this.group);
-    this.mat = lit(COLORS.ai, { roughness: 0.6, emissive: 0x000000, facet: true, env: 0.8 });
+    this.mat = lit(0x2a3b6b, { roughness: 0.42, metalness: 0.15, emissive: 0x000000, facet: true, env: 1.15 });
     this.glow = 0;
-    const add = (geo, parent) => { const m = new THREE.Mesh(geo, this.mat); parent.add(m); return m; };
+    const add = (geo, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, this.mat); m.position.set(x, y, z); parent.add(m); return m; }, ball = (r) => new THREE.IcosahedronGeometry(r, 1);
+    const s = side === 'left' ? 1 : -1;   // thumb side
     // the modelled hand (controller / PC): palm down (−Y), fingers toward −Z
     this.model = new THREE.Group(); this.group.add(this.model);
-    this.palm = add(new THREE.IcosahedronGeometry(1, 1), this.model); this.palm.scale.set(0.04, 0.015, 0.047);
-    this.palm.position.set(0, 0, 0.01);
-    this.fingers = [];
-    const s = side === 'left' ? 1 : -1;   // thumb side
-    [-0.027, -0.009, 0.009, 0.026].forEach((x, i) => {
-      const root = new THREE.Group(); root.position.set(x * -s, 0, -0.035); this.model.add(root);
-      const l1 = [0.042, 0.047, 0.044, 0.036][i];
-      const seg1 = add(new THREE.CapsuleGeometry(0.0088, l1 - 0.017, 1, 5), root); seg1.rotation.x = Math.PI / 2; seg1.position.z = -l1 / 2;
-      const j2 = new THREE.Group(); j2.position.z = -l1; root.add(j2);
-      const l2 = l1 * 0.8;
-      const seg2 = add(new THREE.CapsuleGeometry(0.0078, l2 - 0.016, 1, 5), j2); seg2.rotation.x = Math.PI / 2; seg2.position.z = -l2 / 2;
-      this.fingers.push({ root, j2 });
+    add(loft([[0.062, 0.046, 0.034, 0], [0.04, 0.058, 0.036, 0], [0.008, 0.077, 0.033, 0], [-0.024, 0.081, 0.027, 0.0005], [-0.036, 0.074, 0.02, 0.0005]].map(([z, w, h, y]) => ({ at: [0, y, z], w, h, c: h * 0.32 }))), this.model);
+    add(loft([[0.036, 0.034, 0.006, 0.0165], [0.028, 0.044, 0.009, 0.0165], [-0.012, 0.058, 0.009, 0.0145], [-0.022, 0.05, 0.005, 0.0125]].map(([z, w, h, y]) => ({ at: [0, y, z], w, h, c: 0.003 }))), this.model);   // the back of the hand
+    add(loft([[0.05, 0.022, 0.02], [0.03, 0.032, 0.027], [0.006, 0.026, 0.024]].map(([z, w, h]) => ({ at: [0.026 * s, -0.0075, z], w, h, c: h * 0.32 }))), this.model);   // the ball of the thumb
+    this.fingers = FINGER.map(([x, l1, l2, l3, w], i) => {
+      const root = new THREE.Group(), j2 = new THREE.Group(), j3 = new THREE.Group(); root.position.set(x * -s, 0, -0.036 + 0.004 * Math.abs(i - 1.2)); j2.position.z = -l1; j3.position.z = -l2; this.model.add(root); root.add(j2); j2.add(j3);
+      add(ball(w * 0.56), root); add(piece(l1, w), root); add(ball(w * 0.49), j2); add(piece(l2, w * 0.93), j2); add(ball(w * 0.44), j3); add(piece(l3, w * 0.86, 0.78), j3); return { root, j2, j3 };
     });
-    this.thumb = new THREE.Group(); this.thumb.position.set(0.04 * s, -0.005, 0.0); this.model.add(this.thumb);
-    const th = add(new THREE.CapsuleGeometry(0.0105, 0.035, 1, 5), this.thumb); th.rotation.x = Math.PI / 2; th.position.z = -0.025;
-    this.thumb.rotation.y = 0.5 * s;
+    this.thumb = new THREE.Group(); this.thumb.position.set(0.038 * s, -0.008, 0.02); this.model.add(this.thumb); this.thumb2 = new THREE.Group(); this.thumb2.position.z = -0.034; this.thumb.add(this.thumb2);
+    add(ball(0.0118), this.thumb); add(piece(0.034, 0.0215), this.thumb); add(ball(0.0102), this.thumb2); add(piece(0.029, 0.0192, 0.82), this.thumb2);
     // the wrist (the beads hang here)
     this.wrist = new THREE.Group(); this.wrist.position.set(0, 0, 0.065); this.model.add(this.wrist);
     fuse(this.model, 'hand' + side);
-    // joints (hand tracking)
-    this.joints = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.25, 0), this.mat, 25);
+    this.model.add(new THREE.Mesh(CUFF, cuffMat()));
+    // joints (hand tracking): a piece from each joint to the next
+    this.joints = new THREE.InstancedMesh(piece(1, 1), this.mat, BONES.length);
     this.joints.frustumCulled = false; this.joints.visible = false;
     this.group.add(this.joints);
-    this.curl = 0; this.pinch = 0;
+    this.curl = 0; this.index = 0; this.hold = 0; this.tilt = 0;
     this.trackedWrist = new THREE.Group(); this.group.add(this.trackedWrist);
   }
 
@@ -194,33 +196,32 @@ export class HandView {
     if (h.source === 'hand' && h.joints) {
       this.model.visible = false; this.joints.visible = true;
       this.group.position.set(0, 0, 0); this.group.quaternion.identity();
-      let i = 0;
-      for (const name of JOINTS) {
-        const p = h.joints[name];
-        const r = name === 'wrist' ? 0.016 : name.endsWith('tip') ? 0.0075 : 0.0095;
-        tmpM.compose(tmpV.set(p[0], p[1], p[2]).add(V().subVectors(h.disp, h.pos)), tmpQ.identity(), V().setScalar(r));
-        this.joints.setMatrixAt(i++, tmpM);
-      }
+      const off = V().subVectors(h.disp, h.pos), up = V().copy(h.palmNormal).negate();
+      BONES.forEach(([a, b, w, k], i) => {
+        const p = V().fromArray(h.joints[a]), q = V().fromArray(h.joints[b]), L = Math.max(0.004, p.distanceTo(q)); tmpQ.setFromRotationMatrix(tmpM.lookAt(p, q, up));
+        this.joints.setMatrixAt(i, tmpM.compose(p.add(off), tmpQ, V().set(w, k, L)));
+      });
       this.joints.instanceMatrix.needsUpdate = true;
       const w = h.joints.wrist;
       this.trackedWrist.position.set(w[0], w[1], w[2]); this.trackedWrist.quaternion.copy(h.quat);
       return;
     }
     this.model.visible = true; this.joints.visible = false;
-    this.group.position.copy(h.disp);
-    this.group.quaternion.copy(h.quat);
-    // controllers hold the hand palm-inward
-    if (h.source === 'controller') this.model.rotation.set(0, 0, this.side === 'left' ? Math.PI / 2 : -Math.PI / 2);
-    else this.model.rotation.set(0, 0, 0);
-    const wantCurl = h.shape === 'fist' ? 1 : h.shape === 'pinch' ? 0.45 : h.shape === 'none' ? 0.5 : Math.min(0.3, h.grabStrength * 0.4);
-    this.curl += (wantCurl - this.curl) * Math.min(1, dt * 25);
-    this.fingers.forEach((f, i) => {
-      const c = i === 0 && h.shape === 'pinch' ? 0.55 : this.curl;
-      f.root.rotation.x = -c * 1.5; f.j2.rotation.x = -c * 1.7;
-    });
-    this.thumb.rotation.x = -this.curl * 0.8;
+    const it = h.holding, spec = it?.spec, H = !it ? null : spec.gun ? HOLD.gun : it.isBlade ? HOLD.blade : spec.bow ? HOLD.bow : ['star', 'fan'].includes(it.type) ? HOLD.flat : HOLD.ball, ctl = h.source === 'controller', e = Math.min(1, dt * 25), s = this.side === 'left' ? 1 : -1;
+    // it lies along the line you point (WebXR: the grip's own −Z runs out past the thumb, not along the fingers), palm turned in; bare on a PC, half turned in
+    this.group.position.copy(h.disp); this.group.quaternion.copy(ctl && h.aimQuat ? h.aimQuat : h.quat);
+    this.hold += ((H ? 1 : 0) - this.hold) * e; this.tilt += ((H?.tilt || 0) - this.tilt) * e;
+    const roll = ctl || H ? Math.PI / 2 : h.palmUp ? 0 : 1.0; this.roll = this.roll === undefined ? roll : this.roll + (roll - this.roll) * e;
+    this.model.rotation.set(-this.tilt, 0, this.roll * s); this.model.position.copy(TUNNEL).applyEuler(this.model.rotation).multiplyScalar(-this.hold);   // what it holds goes through the fist
+    const want = H ? H.curl ?? 0.8 : h.shape === 'fist' ? 1 : h.shape === 'pinch' ? 0.45 : h.shape === 'none' ? 0.5 : Math.min(0.3, h.grabStrength * 0.4); this.curl += (want - this.curl) * e;
+    const first = H?.index ? H.index + 0.16 * Math.min(1, h.buttons?.trigger || (it.cool > 0 ? 1 : 0)) : !H && h.shape === 'pinch' ? 0.55 : this.curl; this.index += (first - this.index) * e;
+    this.fingers.forEach((f, i) => { const c = i ? this.curl : this.index, g = 1 + 0.05 * (i - 1.5) * (1 - c); f.root.rotation.x = -c * 1.42 * g; f.root.rotation.y = (i - 1.4) * 0.07 * s * (1 - c); f.j2.rotation.x = -c * 1.72; f.j3.rotation.x = -c * 1.0; });
+    this.thumb.rotation.set(-0.18 - this.curl * 0.62, (-0.62 + this.curl * 0.95) * s, 0); this.thumb2.rotation.set(-0.1 - this.curl * 0.35, this.curl * 0.85 * s, 0);
   }
 
   // the wrist group to hang things from (beads)
   wristNode(h) { return h.source === 'hand' ? this.trackedWrist : this.wrist; }
 }
+const CUFF = loft([[0.056, 0.05, 0.038], [0.06, 0.056, 0.043], [0.074, 0.058, 0.045], [0.079, 0.052, 0.04], [0.0785, 0.043, 0.031], [0.07, 0.041, 0.029]].map(([z, w, h]) => ({ at: [0, 0, z], w, h, c: h * 0.32 }))), cuffMat = () => (cuffMat.m ||= lit(0xdbe7f4, { roughness: 0.16, metalness: 0.45, env: 1.4, facet: true }));
+// the bones of a tracked hand: from, to, width, thickness
+const BONES = [['index', 0.0185], ['middle', 0.019], ['ring', 0.0182], ['pinky', 0.0162]].flatMap(([f, w]) => { const j = (n) => `${f}-finger-${n}`; return [['wrist', j('phalanx-proximal'), 0.027, 0.029], [j('phalanx-proximal'), j('phalanx-intermediate'), w, w], [j('phalanx-intermediate'), j('phalanx-distal'), w * 0.93, w * 0.93], [j('phalanx-distal'), j('tip'), w * 0.86, w * 0.8]]; }).concat([['wrist', 'thumb-phalanx-proximal', 0.03, 0.028], ['thumb-phalanx-proximal', 'thumb-phalanx-distal', 0.0215, 0.021], ['thumb-phalanx-distal', 'thumb-tip', 0.019, 0.0175]]);

@@ -52,7 +52,7 @@ export const AUDIO = {
   detuneMax: -1400,
   droneHi: 0.14, droneLo: 0.03, droneRest: 0.022,   // the drone swells as the world stops, then sinks until only your heart is left
   heartBpm: 54, heartVol: 0.25,
-  hitOpen: 0.08,
+  hitOpen: 0.08, room: 0.3,
 };
 
 export const HAPTIC = { grainEvery: 0.10, grain: [0.12, 8], stillPulse: [0.25, 30], quietAfterStrike: 0.2 };
@@ -86,8 +86,6 @@ export const HITSTOP = {   // [stop, ease] real seconds
 export const ITEMS = {
   bokken:  { mass: 0.9, r: 0.03, len: 1.0 },
   teacup:  { mass: 0.25, r: 0.045 },
-  kettle:  { mass: 2.5, r: 0.11 },
-  zabuton: { mass: 0.6, r: 0.25 },
   pebble:  { mass: 0.15, r: 0.03, speed: 9 },
   grabDist: 0.18, grabOn: 0.60, grabOff: 0.35,
   throwBoostHand: 1.15, throwWindowHand: 0.10, throwWindowCtl: 0.07,
@@ -108,7 +106,7 @@ export const HANDPOSE = {
   lenAvg: 0.5,
 };
 
-export const CONTROLLER = { grip: 0.6, gripOff: 0.3, trigger: 0.5, tipFwd: 0.05 };
+export const CONTROLLER = { grip: 0.6, gripOff: 0.3, trigger: 0.5, tipFwd: 0.03 };
 
 // speeds are in GAME time (m/s when you move at full speed). Nothing a figure does is faster than a person.
 export const FOE = {
