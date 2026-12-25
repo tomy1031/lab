@@ -13,17 +13,26 @@ export const LOOKS = {
     build: 'f', skin: 0xf4cfb4, idle: 'clasp',
     face: { iris: 0x2f9fc4, iris2: 0x9ff4e0, tilt: 0.05, w: 21.5, h: 20.6, blush: 1.15 },
     hair: { color: 0xe9bd72, tip: 0x9fe6f0, lite: 0xfff0c2, dark: 0xa8703a, bangs: soft, side: [[62, 0.33, 0.021, 0.012], [78, 0.27, 0.021, 0.02], [96, 0.2, 0.022, 0.018]], back: { len: 0.68, n: 10, layers: 2, spread: 1.5, w: 0.036, wave: 0.015, flare: 1.16, z: 0.115 }, tails: [{ at: [-104, 0.66], len: 0.33, w: 0.0165, out: [-0.012, -0.045], side: 'l', braid: true, tie: 0x7fdcf0, lift: 0 }], ahoge: true },
-    outfit: { top: 0xf8f4ea, trim: 0xe4be66, neckline: 0.004, vneck: 0.03, sleeve: 'puff', sleeveCol: 0xffffff, glove: 0x9adcea, gloveTo: 0.72, belt: 0x4fb4d0, beltH: 0.017, buckle: 0xffdc82, legs: 0xf4cfb4, sock: 0xffffff, sockTo: 0.62, boot: 0xb98356, bootH: 0.74, bootTrim: 0xf4e6c8,
+    outfit: { top: 0xf8f4ea, trim: 0xe4be66, neckline: 0.004, vneck: 0.03, sleeve: 'puff', sleeveCol: 0xffffff, glove: 0x9adcea, gloveTo: 0.72, belt: 0x4fb4d0, beltH: 0.017, buckle: 0xffdc82, legs: 0xf4f1ea, sock: 0xffffff, sockTo: 0.62, boot: 0xb98356, bootH: 0.74, bootTrim: 0xf4e6c8,
       skirts: [{ to: 0.46, r: 0.25, col: 0xffffff, fade: 0x9fe2f2, trim: 0xffffff, folds: 13, amp: 0.09, wave: 0.012 }, { to: 0.6, r: 0.262, col: 0xf8f4ea, fade: 0xdff4f6, trim: 0xe4be66, folds: 9, amp: 0.12, open: 0.5, tail: 0.2, out: 0.006 }],
       cape: { col: 0x6cc7e0, fade: 0x3f9cc8, trim: 0xf0d48a, short: 0.135, r: 0.195, open: 0.62, point: 0.07, n: 8 }, bow: 0x5fc2dc, bowTip: 0xc8f4fa, bowLen: 0.42, bowSize: 1.15, pendant: 0x7ff0ff },
     extra: { flowers: [[-62, 0.74, 0.03, 0xffffff, 0xffd86a], [-80, 0.66, 0.024, 0x9fe4ff, 0xffffff], [-46, 0.82, 0.019, 0xfff0c0]], leaves: [[-92, 0.72, 0.04, 0x7cc48a], [-52, 0.7, 0.035, 0x8ad29a]] },
+  },
+  // おさないミナ（記憶の中）：短い髪、だぶだぶの白い服、花ひとつ
+  mina_kid: {
+    build: 'child', skin: 0xf6d2b8, idle: 'clasp',
+    face: { iris: 0x2f9fc4, iris2: 0x9ff4e0, tilt: 0.02, w: 23, h: 21.5, blush: 1.4 },
+    hair: { color: 0xeec47c, tip: 0xc8ecd8, lite: 0xfff0c2, dark: 0xb07c40, bangs: soft, side: [[64, 0.12, 0.022, 0.016], [82, 0.09, 0.022, 0.022]], back: { len: 0.2, n: 9, layers: 2, spread: 1.4, w: 0.036, wave: 0.01, flare: 1.2, z: 0.11 }, ahoge: true },
+    outfit: { top: 0xfbf7ee, trim: 0x9fdcea, neckline: 0.004, sleeve: 'puff', sleeveCol: 0xffffff, belt: 0x6cc7e0, beltH: 0.014, buckle: 0xffdc82, legs: 0xf4f1ea, sock: 0xffffff, sockTo: 0.5, boot: 0xb98356, bootH: 0.8, bootTrim: 0xf4e6c8,
+      skirts: [{ to: 0.42, r: 0.24, col: 0xffffff, fade: 0xbfe8f2, trim: 0x9fdcea, folds: 10, amp: 0.1 }], bow: 0x7fd0e4, bowTip: 0xc8f4fa, bowLen: 0.24, bowSize: 1.1 },
+    extra: { flowers: [[-62, 0.76, 0.032, 0xffffff, 0xffd86a]] },
   },
   // トワ：ミナの妹。横で結んだ栗色の髪、空色の上着、長いえり巻き。よく動く
   towa: {
     build: 'teen', skin: 0xf2c8a6, idle: 'back',
     face: { iris: 0xd2813a, iris2: 0xffd98a, tilt: 0.1, w: 21.5, h: 20, freckles: true, blush: 1.2 },
     hair: { color: 0x9a5a34, tip: 0xc98850, lite: 0xe0a56a, dark: 0x5a3020, bangs: swept, side: [[66, 0.15, 0.021, 0.014], [84, 0.11, 0.02, 0.018]], low: 0.24, tails: [{ at: [118, 0.86], len: 0.34, w: 0.034, out: [0.085, 0.05], side: 'r', n: 7, tie: 0xffd35a, lift: 0.045 }], ahoge: true },
-    outfit: { top: 0x5bbfdc, trim: 0xfff4d8, neckline: 0.018, sleeve: 'short', glove: 0x8a5a38, gloveTo: 0.78, belt: 0x8a5230, beltH: 0.018, buckle: 0xffd76a, legs: 0xf2c8a6, sock: 0x34425e, sockTo: 0.42, boot: 0x9a6238, bootH: 0.7, bootTrim: 0xfff4d8, placket: 0xfff4d8,
+    outfit: { top: 0x5bbfdc, trim: 0xfff4d8, neckline: 0.018, sleeve: 'short', glove: 0x8a5a38, gloveTo: 0.78, belt: 0x8a5230, beltH: 0.018, buckle: 0xffd76a, legs: 0x34425e, sock: 0x34425e, sockTo: 0.42, boot: 0x9a6238, bootH: 0.7, bootTrim: 0xfff4d8, placket: 0xfff4d8,
       skirts: [{ to: 0.64, r: 0.175, col: 0x3d5276, folds: 7, amp: 0.05, rows: 6 }, { to: 0.7, r: 0.196, col: 0x5bbfdc, trim: 0xfff4d8, folds: 8, amp: 0.09, open: 0.3, out: 0.008, rows: 7 }], scarf: 0xffc94f, scarfTrim: 0xff9a5a, scarfLen: 0.46 },
     extra: { ribbon: [[116, 0.875, 0.055, 0xffc94f, 'r', 0.13]] },
   },
@@ -32,7 +41,7 @@ export const LOOKS = {
     build: 'f', skin: 0xf0c4a0, idle: 'carry',
     face: { iris: 0x5a9a4c, iris2: 0xd8f09a, tilt: -0.02, blush: 1.2 },
     hair: { color: 0xc87848, tip: 0xe2a070, bangs: soft, side: [[70, 0.12, 0.02, 0.012]], low: 0.22, tails: [{ at: [-150, 0.4], len: 0.36, w: 0.022, out: [-0.075, -0.13], side: 'l', braid: true, tie: 0x7cc46a, lift: 0 }, { at: [150, 0.4], len: 0.36, w: 0.022, out: [0.075, -0.13], side: 'r', braid: true, tie: 0x7cc46a, lift: 0 }] },
-    outfit: { top: 0xfff6e2, trim: 0x8cc06a, neckline: 0.012, sleeve: 'puff', sleeveCol: 0xfff6e2, belt: 0x6a9a50, legs: 0xf0c4a0, sock: 0xfff6e2, sockTo: 0.5, boot: 0x8a5a38, bootH: 0.78, skirts: [{ to: 0.34, r: 0.25, col: 0x6fa862, trim: 0xf6e8b8, folds: 11, band: true }], apron: 0xfff8ea, apronTo: 0.48, apronR: 0.21, bow: 0xfff8ea },
+    outfit: { top: 0xfff6e2, trim: 0x8cc06a, neckline: 0.012, sleeve: 'puff', sleeveCol: 0xfff6e2, belt: 0x6a9a50, legs: 0xf4f1ea, sock: 0xfff6e2, sockTo: 0.5, boot: 0x8a5a38, bootH: 0.78, skirts: [{ to: 0.34, r: 0.25, col: 0x6fa862, trim: 0xf6e8b8, folds: 11, band: true }], apron: 0xfff8ea, apronTo: 0.48, apronR: 0.21, bow: 0xfff8ea },
     extra: { kerchief: 0xf2b84c, basket: 0xf6e8c8, flowers: [[58, 0.74, 0.022, 0xffffff]] },
   },
   // ハナ：宿の女主人。まとめ髪、青い服に白い前掛け
@@ -48,7 +57,7 @@ export const LOOKS = {
     build: 'child', skin: 0xf6d0b2, idle: 'back',
     face: { iris: 0xc8588a, iris2: 0xffc8dc, w: 21, h: 20.5, ey: 104, by: 136, blush: 1.7, my: 46 },
     hair: { color: 0x8a5038, tip: 0xb87a54, bangs: blunt, side: [[60, 0.05, 0.02, 0.004]], low: 0.24 },
-    outfit: { top: 0xffc4d4, trim: 0xfff6ea, sleeve: 'long', legs: 0xf6d0b2, sock: 0xfff6ea, sockTo: 0.5, boot: 0xb06a50, bootH: 0.78, skirts: [{ to: 0.5, r: 0.17, col: 0xffa8c2, trim: 0xfff6ea, folds: 8 }], scarf: 0xfff6ea, scarfLen: 0.16 },
+    outfit: { top: 0xffc4d4, trim: 0xfff6ea, sleeve: 'long', legs: 0xf4f1ea, sock: 0xfff6ea, sockTo: 0.5, boot: 0xb06a50, bootH: 0.78, skirts: [{ to: 0.5, r: 0.17, col: 0xffa8c2, trim: 0xfff6ea, folds: 8 }], scarf: 0xfff6ea, scarfLen: 0.16 },
     extra: { hood: [0xff9fbe, 0xfff0f4, true] },
   },
   sora: {
@@ -151,7 +160,7 @@ export const LOOKS = {
     build: 'f', skin: 0xf2d0ba, idle: 'pray', scale: 1.04,
     face: { iris: 0x58c8c0, iris2: 0xeaffe8, tilt: 0.08, h: 18.4, mark: 0x5fd8e8 },
     hair: { color: 0xdfe8ee, tip: 0x8fd8ee, lite: 0xffffff, dark: 0x8aa0c0, bangs: [[-50, 0.44, 0.02, -0.06], [-32, 0.55, 0.021, -0.14], [-14, 0.62, 0.021, -0.16], [14, 0.62, 0.021, 0.16], [32, 0.55, 0.021, 0.14], [50, 0.44, 0.02, 0.06]], side: [[64, 0.5, 0.024, 0.006], [82, 0.44, 0.024, 0.012]], back: { len: 0.94, n: 10, layers: 2, spread: 1.5, w: 0.038, wave: 0.008, flare: 1.12, z: 0.12 } },
-    outfit: { top: 0xffffff, trim: 0xf0cc70, sleeve: 'wide', sleeveCol: 0xffffff, belt: 0x3f9ac0, beltH: 0.03, buckle: 0x9ffcff, legs: 0xf2d0ba, boot: 0xf0e4cc, bootH: 0.85, skirts: [{ to: 0.08, r: 0.26, col: 0xffffff, fade: 0xa8e4f4, trim: 0xf0cc70, folds: 12 }, { to: 0.22, r: 0.265, col: 0xe8fafe, fade: 0x74c8e4, trim: 0xf0cc70, folds: 9, open: 0.8, out: 0.008, tail: 0.1 }], cape: { col: 0xdff6fc, fade: 0x74c8e4, to: 0.1, r: 0.3, open: 1.3, n: 11 }, pendant: 0x7ff0ff },
+    outfit: { top: 0xffffff, trim: 0xf0cc70, sleeve: 'wide', sleeveCol: 0xffffff, belt: 0x3f9ac0, beltH: 0.03, buckle: 0x9ffcff, legs: 0xf4f1ea, boot: 0xf0e4cc, bootH: 0.85, skirts: [{ to: 0.08, r: 0.26, col: 0xffffff, fade: 0xa8e4f4, trim: 0xf0cc70, folds: 12 }, { to: 0.22, r: 0.265, col: 0xe8fafe, fade: 0x74c8e4, trim: 0xf0cc70, folds: 9, open: 0.8, out: 0.008, tail: 0.1 }], cape: { col: 0xdff6fc, fade: 0x74c8e4, to: 0.1, r: 0.3, open: 1.3, n: 11 }, pendant: 0x7ff0ff },
     extra: { band: 0xf0cc70, bandT: 0.72, bandW: 0.006, flowers: [[-64, 0.76, 0.024, 0x9fe4ff], [64, 0.76, 0.024, 0x9fe4ff]] },
   },
   // 風渡りの騎士（影の王になる前）
@@ -162,6 +171,13 @@ export const LOOKS = {
     outfit: { top: 0x3a4a7a, trim: 0xe8cc80, sleeve: 'long', glove: 0xb8c4dc, gloveTo: 0.58, belt: 0x5a4038, buckle: 0xe8cc80, legs: 0x2e3656, boot: 0xb8c4dc, bootH: 0.5, bootTrim: 0xe8cc80, skirts: [{ to: 0.5, r: 0.23, col: 0x3a4a7a, trim: 0xe8cc80, folds: 8, open: 0.26, amp: 0.06 }], pauldron: 0xc8d4ea, thick: 0.014, cape: { col: 0x5fb8dc, fade: 0x2f6aa8, to: 0.08, r: 0.33, open: 1.2, n: 12, trim: 0xe8cc80 }, collar: 0xe8cc80 },
     extra: {},
   },
+  // 影の王：風を止めた騎士のなれのはて。角のかぶと、仮面、さけた長い外套
+  shade: {
+    build: 'm', skin: 0x3a3444, idle: 'plain', scale: 1.06,
+    face: { male: true, iris: 0xff5a70 }, hair: { color: 0x2a2438, tip: 0x5a4a70, bangs: [], low: 0.1, back: { len: 0.7, n: 9, layers: 2, spread: 1.6, w: 0.04, wave: 0.02, flare: 1.3, z: 0.13 } },
+    outfit: { top: 0x3a3650, trim: 0xb89a6a, sleeve: 'long', glove: 0x6a6480, gloveTo: 0.5, belt: 0x2a2234, buckle: 0xb89a6a, legs: 0x2a2638, boot: 0x5a5470, bootH: 0.42, bootTrim: 0xb89a6a, skirts: [{ to: 0.14, r: 0.27, col: 0x2e2a42, fade: 0x0e0c16, folds: 9, open: 0.3, tail: 0.16, amp: 0.13 }], pauldron: 0x7a7492, thick: 0.026, cape: { col: 0x2a2540, fade: 0x08060e, to: -0.02, r: 0.42, open: 1.0, n: 13, trim: 0x5a4a70 }, collar: 0xb89a6a },
+    extra: { helm: [0x5a5470, 0xb89a6a, 0x6a3a5a], horns: 0x8a7e9c, mask: 0x2c283a },
+  },
   pilgrim: {
     build: 'm', skin: 0xe0b090, idle: 'hold',
     face: { male: true, iris: 0x6a5a4a }, hair: { color: 0x6a4a36, bangs: boyish, low: 0.22 },
@@ -171,13 +187,13 @@ export const LOOKS = {
   keeper: {
     build: 'f', skin: 0xe8bc98, idle: 'pray',
     face: { iris: 0x6a9ac0, tilt: 0.04 }, hair: { color: 0x6a4a3a, bangs: blunt, side: [[68, 0.24, 0.022, 0.006]], low: 0.2 },
-    outfit: { top: 0xf6f2e6, trim: 0x7fd8ec, sleeve: 'wide', sleeveCol: 0xf6f2e6, belt: 0xe4be66, legs: 0xe8bc98, boot: 0xa8784a, bootH: 0.85, skirts: [{ to: 0.1, r: 0.25, col: 0xf6f2e6, fade: 0xc8ecf4, trim: 0x7fd8ec, folds: 10 }], cape: { col: 0xf6f2e6, short: 0.2, r: 0.23, open: 0.6 } },
+    outfit: { top: 0xf6f2e6, trim: 0x7fd8ec, sleeve: 'wide', sleeveCol: 0xf6f2e6, belt: 0xe4be66, legs: 0xf4f1ea, boot: 0xa8784a, bootH: 0.85, skirts: [{ to: 0.1, r: 0.25, col: 0xf6f2e6, fade: 0xc8ecf4, trim: 0x7fd8ec, folds: 10 }], cape: { col: 0xf6f2e6, short: 0.2, r: 0.23, open: 0.6 } },
     extra: { hood: [0xf6f2e6, 0x7fd8ec, false] },
   },
   villager: {
     build: 'f', skin: 0xecc09a, idle: 'clasp',
     face: { iris: 0x7a5a3a }, hair: { color: 0x9a6a44, bangs: swept, side: [[70, 0.18, 0.022, 0.012]], back: { len: 0.34, n: 8, layers: 1, w: 0.038 } },
-    outfit: { top: 0xf0dcae, trim: 0xfff6e2, sleeve: 'puff', belt: 0x8a5a38, legs: 0xecc09a, boot: 0x7a4a2c, bootH: 0.78, skirts: [{ to: 0.28, r: 0.25, col: 0xb86a58, trim: 0xf6e2b0, folds: 10 }], apron: 0xfff6e2 },
+    outfit: { top: 0xf0dcae, trim: 0xfff6e2, sleeve: 'puff', belt: 0x8a5a38, legs: 0xf4f1ea, boot: 0x7a4a2c, bootH: 0.78, skirts: [{ to: 0.28, r: 0.25, col: 0xb86a58, trim: 0xf6e2b0, folds: 10 }], apron: 0xfff6e2 },
     extra: {},
   },
 };

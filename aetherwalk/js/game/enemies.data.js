@@ -51,7 +51,7 @@ export const ENEMY_DEFS = {
     drops: [{ itemId: 'shard', min: 10, max: 14 }, { itemId: 'frostberry', min: 1, max: 1 }],
   },
   stillheart: {
-    name: '黒き魔王', en: 'Shadow King', hp: 110, radius: 1.8, height: 3.6, speed: 0, turn: 0,
+    name: '凪の心臓', en: 'Heart of Stillness', hp: 110, radius: 1.8, height: 3.6, speed: 0, turn: 0,
     boss: true, center: 3.2, exp: 500, gold: 500,
     attacks: [
       { id: 'beam', kind: 'high', windup: 1.35, damage: 5, cooldown: 3.2 },

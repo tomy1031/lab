@@ -26,7 +26,7 @@ const CSS = `
 #aw-overlay .awname span { display:inline-block; margin-top:4px; font-size:13.5px; font-weight:700; }
 `;
 // 大事な言葉に色をつける：人と場所は水色、物とすることは金
-const PEOPLE = /ミナ|トワ|リナ|ガンド|ザジ|アリア|影の王|風の子|風の巫女|風渡り|ご神木|天環|結界塔|約束の丘|(?:ミドリノ|キノハ|ユラ|アカネ|シロユキ|ミナト)の?(?:草原|森|湖|渓谷|雪山|海辺|町|村|里|城)?|湖の城|Mina|Towa|Aria|Shadow King|Yura Island|Barrier Towers?/g;
+const PEOPLE = /ミナ|トワ|リナ|ガンド|ザジ|アリア|影の王|風の子|風の巫女|風渡り|ご神木|天環|四つの塔|巫女アリア|約束の丘|(?:ミドリノ|キノハ|ユラ|アカネ|シロユキ|ミナト)の?(?:草原|森|湖|渓谷|雪山|海辺|町|村|里|城)?|湖の城|Mina|Towa|Aria|Shadow King|Yura Island|Barrier Towers?/g;
 const THINGS = /蒼風の剣|約束の剣|大剣|双剣|双つ羽|槍|パラセール|フックショット|ハーブパン|陽りんご|思い出の光|記憶の光|風の舞|蒼嵐の舞|風の笛|Azure Blade|Paraglider|Hookshot|herb bread/g;
 function marked(s) {
   const cls = new Array(s.length).fill('');
@@ -173,7 +173,7 @@ export function createTalk(ctx, S, ui) {
     const V = ctx.input?.virtual, cam = ctx.camera, fx = ctx.post?.fx, want = !!npc;
     if (!want && !camOn) return;
     if (want && !camOn) { camOn = true; camT = 0; fovBase = cam.fov; }
-    if (V) V.lowered = want;
+    if (V && !ctx.game?.cine?.active) V.lowered = want;
     camT = Math.max(0, Math.min(1, camT + (want ? dt / 0.7 : -dt / 0.4)));
     const k = camT * camT * (3 - 2 * camT);
     if (want) {

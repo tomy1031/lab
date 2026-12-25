@@ -17,8 +17,6 @@
 - **ox_cart.glb**: ox-cart-9c857f by Polyfork (https://polyfork.dev/asset/ox-cart-9c857f), CC BY 4.0
 - **boat.glb**: painted-rowing-boat-ca5c1a by Polyfork (https://polyfork.dev/asset/painted-rowing-boat-ca5c1a), CC BY 4.0
 
-## Rigged Characters (Visually Verified Gender & Role Match)
-
 ## Rigged Wildlife
 - **stag.glb**: spectral-stag-d19dc1 by Polyfork (https://polyfork.dev/asset/spectral-stag-d19dc1), CC BY 4.0
 - **deer.glb**: forest-deer-fe648d by Polyfork (https://polyfork.dev/asset/forest-deer-fe648d), CC BY 4.0

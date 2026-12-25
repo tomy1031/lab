@@ -599,16 +599,16 @@ export function createWrist(ctx, S, ui) {
     const foundN = M ? M.foundCount() : 0;
 
     card(g, 16, 104, W - 32, 86, 6, 'rgba(15, 21, 32, 0.88)', C.line, true);
-    text(g, tr('物語 · ユラ島の冒険（さらわれたミナを救い出そう）', 'STORY · QUEST FOR YURA ISLAND (RESCUE MINA)'), 32, 128, { size: 13.5, weight: 700, color: C.gold, serif: true });
-    const objTxt = (Q && Q.objective && Q.objective.text) ? Q.objective.text : tr('4つの結界塔を解放し、湖の城からミナを救い出そう', 'Unlock the 4 Barrier Towers and rescue Mina from Lake Castle');
+    text(g, tr('物語 — ミナに、ただいまを言うための旅', 'STORY — THE JOURNEY TO COME HOME TO MINA'), 32, 128, { size: 13.5, weight: 700, color: C.gold, serif: true });
+    const objTxt = (Q && Q.objective && Q.objective.text) ? Q.objective.text : tr('四つの塔の鐘を鳴らし、湖の城でねむるミナを、むかえに行こう', 'Ring the bells of the four towers and wake Mina in the lake castle');
     text(g, `${tr('現在の目標', 'OBJECTIVE')}: ${objTxt}`, 32, 158, { size: 17, weight: 700, color: C.white, maxW: 410 });
-    text(g, `${tr('結界塔', 'TOWERS')} ${rung}/4 · ${tr('思い出', 'MEM')} ${foundN}/6`, 32, 180, { size: 13, weight: 700, color: C.cyan });
-    btn(W - 224, 120, 194, 52, tr('🎬 3Dプロローグ', '🎬 3D Prologue'), () => {
+    text(g, `${tr('塔', 'TOWERS')} ${rung}/4 · ${tr('思い出', 'MEM')} ${foundN}/6`, 32, 180, { size: 13, weight: 700, color: C.cyan });
+    btn(W - 224, 120, 194, 52, tr('はじまりの物語', 'The Prologue'), () => {
       ui.closeMenu();
       game?.prologue?.start?.({ idx: 0 });
-    }, { size: 15, sub: tr('3D空間で回想を見る', 'WATCH IN 3D'), r: 5, on: true, stroke: C.cyan, corners: true });
+    }, { size: 15, sub: tr('もういちど見る', 'WATCH AGAIN'), r: 5, on: true, stroke: C.cyan, corners: true });
 
-    text(g, tr('島に残る6つの思い出 — 青い光の柱に触れると、1年前の出来事をその場で振り返れます', 'Six memories across the island — touch glowing blue pillars to relive what happened a year ago'), 20, 214, { size: 13.5, color: C.dim });
+    text(g, tr('ミナが落とした、六つの思い出 — 青い光にふれると、その日が目の前によみがえる', 'Six memories Mina let fall — touch the blue light and that day comes back before your eyes'), 20, 214, { size: 13.5, color: C.dim });
 
     const list = (M && M.list) || [];
     const cw = 378, ch = 122, gap = 12;
@@ -619,20 +619,19 @@ export function createWrist(ctx, S, ui) {
       card(g, x, y, cw, ch, 6, found ? 'rgba(18, 30, 44, 0.9)' : 'rgba(14, 18, 26, 0.72)', found ? C.cyan : C.lineDim, found);
       text(g, `${tr('記憶', 'MEM')} ${m.num}`, x + 16, y + 26, { size: 13, weight: 700, color: found ? C.cyan : C.dim });
       const titleStr = en() ? m.en : m.title;
-      text(g, found ? `「${titleStr}」` : tr('「？？？ — 未発見の思い出」', '??? — Undiscovered Memory'), x + 76, y + 28, { size: 16.5, weight: 700, color: found ? C.white : C.dim, maxW: 286, serif: true });
+      text(g, found ? `「${titleStr}」` : tr('「？？？」', '???'), x + 76, y + 28, { size: 16.5, weight: 700, color: found ? C.white : C.dim, maxW: 286, serif: true });
       const placeStr = en() ? (m.placeEn || m.place) : m.place;
       text(g, found ? placeStr : `${tr('手がかり', 'Clue')}: ${placeStr}`, x + 16, y + 54, { size: 12.5, color: found ? C.gold : C.dim, maxW: cw - 32 });
-      const b0 = m.beats[0];
-      const lineStr = found ? (en() ? (b0.lineEn || b0.line) : b0.line) : (en() ? (m.clueEn || m.clue) : m.clue);
+      const lineStr = found ? (en() ? m.eraEn : m.era) : (en() ? (m.clueEn || m.clue) : m.clue);
       const descLines = wrap(g, lineStr, cw - 32, 12.5, 500);
       text(g, descLines[0] || '', x + 16, y + 76, { size: 12.5, color: C.ink, weight: 500 });
       if (found) {
-        btn(x + cw - 154, y + ch - 38, 140, 28, tr('▶ 回想を見る', '▶ Replay Memory'), () => {
+        btn(x + cw - 154, y + ch - 38, 140, 28, tr('▶ ふり返る', '▶ Look back'), () => {
           ui.closeMenu();
           M.play(m.id, { replay: true });
         }, { size: 12.5, on: true, r: 4 });
       } else {
-        text(g, tr('未解放 · 現地で青い光の柱に触れる', 'Locked · Touch the glowing pillar there'), x + 16, y + ch - 14, { size: 11.5, color: C.dim });
+        text(g, tr('まだ拾っていない — 青い光をさがそう', 'Not found yet — look for the blue light'), x + 16, y + ch - 14, { size: 11.5, color: C.dim });
       }
     });
   }
@@ -642,7 +641,7 @@ export function createWrist(ctx, S, ui) {
     map.draw(g, 150, 106, 490, S);
     const o = G() && G().quest && G().quest.objective;
     text(g, o && o.text ? `★ ${o.text}` : tr('★ 目的地なし', '★ No Objective'), 24, 622, { size: 17, color: C.goldBright, maxW: 440 });
-    text(g, tr('⌂ 町   ◆ 思い出   ▲ 結界塔   ● 祠', '⌂ Towns   ◆ Memories   ▲ Towers   ● Shrines'), W - 24, 622, { size: 14, color: C.dim, align: 'right' });
+    text(g, tr('⌂ 町   ◆ 思い出   ▲ 塔   ● 祠', '⌂ Towns   ◆ Memories   ▲ Towers   ● Shrines'), W - 24, 622, { size: 14, color: C.dim, align: 'right' });
   }
 
   // ── PAGE 7: Stats / RPG Status & Adventure Log ──

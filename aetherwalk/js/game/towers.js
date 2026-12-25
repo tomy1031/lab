@@ -85,7 +85,7 @@ export function createTowers(ctx, G) {
     const strong = h.speed == null || h.speed >= 2.5 || h.type === 'arrow' || h.type === 'thrown' || h.type === 'gust' || h.type === 'blast';
     emit(ctx, 'bell:ring', { id: t.id, strong, pos: t.chime });
     if (!strong) { fx(ctx, 'spark', t.chime, { count: 4, color: 0xffd76a }); return; }
-    if (!t.awake) T.awaken(t.id);
+    if (!t.awake) { T.awaken(t.id); G.story?.tower(Object.values(G.quest.towers).filter(Boolean).length); }
     else flash(ctx, t.chime, { color: 0xffd76a, size: 4, life: 0.5 });
   }
 

@@ -288,13 +288,6 @@ export async function createAudio(ctx) {
   on('interior:exit', () => { play('holsterIn'); });
   on('memory:start', () => play('sting:memoryStart', { gain: 0.9 }));
   onAny('memory:start', () => pulseBoth(0.24, 48));
-  onAny('memory:beat', (p) => {
-    A.resume();
-    if (p && p.i > 0 && live()) play('sting:memoryBeat', { gain: 0.45 });
-    if (ctx.settings?.get?.('voiceOver') === false) return;
-    if (p && p.voiceId && voices && voices.play(p.voiceId, p.line)) return;
-    if (p && p.line && live()) play('voice', { pitch: p.who === 'gando' ? 0.72 : p.who === 'towa' ? 1.35 : 1.18, n: 4, pos: p.pos });
-  });
   onAny('memory:end', () => { voices?.stop?.(); if (live()) play('sting:memoryEnd', { gain: 0.75 }); });
   on('ui:click', () => play('click'));
   on('ui:menu', () => play('click'));

@@ -11,43 +11,43 @@ export const GUILD_QUESTS = [
   },
   {
     id: 'q_magic3', goal: 3, kind: 'magic', exp: 95, gold: 65,
-    title: '魔法の実践テスト', en: 'Arcane Field Trial',
+    title: 'だれか魔法を見せてくれ', en: 'Show Us Some Magic',
     desc: 'ヒール・ファイア・アイス・サンダーのいずれかを3回使おう（音声魔法もOK）。',
     descEn: 'Cast Heal, Fire, Ice, or Thunder 3 times (Voice Casting counts!).',
   },
   {
     id: 'q_tower1', goal: 1, kind: 'towers', exp: 200, gold: 150,
-    title: '最初の結界塔を解放せよ', en: 'Break the First Tower',
-    desc: '南の草原にそびえる最初の塔を登って結界を解こう。',
-    descEn: 'Climb and unlock the first Barrier Tower in Greenfield Plains.',
+    title: '最初の鐘を、鳴らしてくれ', en: 'Ring the First Bell',
+    desc: '南の草原の塔にのぼり、ねむった鐘をたたき起こそう。',
+    descEn: 'Climb the tower on the southern meadow and wake its sleeping bell.',
   },
   {
     id: 'q_slay10', goal: 10, kind: 'kills', exp: 320, gold: 240,
-    title: 'ベテラン冒険者への道', en: 'Veteran Hunter',
-    desc: '島の各地で魔物を合計10体倒して腕を磨こう。',
-    descEn: 'Defeat 10 monsters across Yura Island to earn your Guild stripes.',
+    title: '帰り道を、あかるく', en: 'Make the Road Home Safe',
+    desc: '道をふさぐ影を10体はらって、みんなの帰り道を取りもどそう。',
+    descEn: 'Clear 10 shadows from the roads so everyone can walk home again.',
   },
   {
     id: 'q_heavy1', goal: 1, kind: 'heavy', exp: 340, gold: 260,
-    title: '強敵・重装魔物の討伐', en: 'Defeat a Heavy Guardian',
-    desc: '防御を固める強敵（砂潜り・霜の番人など）を魔法やパリィで打ち破ろう。',
+    title: '固いやつを、たのむ', en: 'About That Hard One...',
+    desc: '守りの固い強敵（岩甲の突撃獣・氷鎧の騎士）を、受け流しや魔法でくずして倒そう。',
     descEn: 'Break the defense of a heavy monster (Lurker or Rime Warden) and defeat it.',
   },
   {
     id: 'q_towers4', goal: 4, kind: 'towers', exp: 650, gold: 500,
-    title: '四つの結界塔をすべて解放', en: 'Unlock All Four Towers',
-    desc: '4つの塔をすべて解放し、ミナが囚われている湖の城へ光の橋を架けよう。',
-    descEn: 'Unlock all 4 Barrier Towers to open the bridge to Lake Castle and save Mina.',
+    title: '四つの鐘を、ひとつの風に', en: 'Four Bells, One Wind',
+    desc: '四つの塔の鐘をすべて鳴らし、ミナのねむる城へ、光の橋をかけよう。',
+    descEn: 'Ring all four towers and open the bridge of light to where Mina sleeps.',
   },
 ];
 
 const RANKS = [
-  { need: 0, rank: 'E', title: '見習い冒険者', en: 'Novice' },
-  { need: 1, rank: 'D', title: '駆け出し冒険者', en: 'Scout' },
-  { need: 2, rank: 'C', title: '一人前の剣士', en: 'Vanguard' },
-  { need: 4, rank: 'B', title: 'ベテラン冒険者', en: 'Knight' },
-  { need: 5, rank: 'A', title: 'エリート守護者', en: 'Champion' },
-  { need: 6, rank: 'S', title: 'ユラ島の英雄', en: 'Hero of Yura' },
+  { need: 0, rank: 'E', title: 'そよ風', en: 'Novice' },
+  { need: 1, rank: 'D', title: '野をゆく風', en: 'Scout' },
+  { need: 2, rank: 'C', title: '青き風', en: 'Vanguard' },
+  { need: 4, rank: 'B', title: '疾き風', en: 'Knight' },
+  { need: 5, rank: 'A', title: '嵐の風', en: 'Champion' },
+  { need: 6, rank: 'S', title: '風渡り', en: 'Hero of Yura' },
 ];
 
 export function createGuild(ctx, G) {

@@ -67,11 +67,12 @@ export function createLoop(ctx, report) {
     clock.dt = dt;
     clock.rawDt = Math.min(raw, 0.25);
     clock.frame++;
-    const sim = ctx.paused ? 0 : dt;
+    const cine = !!ctx.game?.cine?.active;      // 物語の場面のあいだは、止まっていても景色が動く
+    const sim = ctx.paused && !cine ? 0 : dt;
     clock.sim = sim;
     // DESIGN_V2 §5.3 slow motion: game, world (particles) and the items' projectiles run at clock.slow;
     // the player, input, ui and audio stay in real time (your own hands move at full speed)
-    const slowK = ctx.paused ? 1 : slowAt(now);
+    const slowK = ctx.paused || cine ? 1 : slowAt(now);
     clock.slow = slowK;
     // real elapsed time for systems tied to the body (stepping speed must follow real cadence even when the
     // frame rate collapses): 0 when paused, at most 0.5 s, callers sub-step it at ≤ 0.05 s
@@ -82,6 +83,7 @@ export function createLoop(ctx, report) {
     guard('player', () => ctx.player?.update(sim));
     guard('items', () => ctx.items?.update(sim));
     guard('game', () => ctx.game?.update(sim * slowK));
+    for (let i = 0; i < mid.length; i++) { const x = mid[i]; guard(x.name, () => x.fn(dt, sim)); }
     guard('world', () => ctx.world?.update(sim * slowK, ctx));
     guard('ui', () => ctx.ui?.update(dt));
     guard('audio', () => ctx.audio?.update(dt));
@@ -103,7 +105,7 @@ export function createLoop(ctx, report) {
     if (firstFrameResolve) { const r = firstFrameResolve; firstFrameResolve = null; r(); }
   }
 
-  const extra = [], pre = [];
+  const extra = [], pre = [], mid = [];      // mid：景色を描く直前（カメラを動かすところ）
   /** ctx.slowmo(scale, seconds): everything but the player runs at `scale` for `seconds` of real time. Calls that
    *  overlap are kept apart: at every moment the smallest one still running counts (a short hit-stop inside a long
    *  slow moment ends on its own). Ignored while paused. → true if it took effect */
@@ -131,6 +133,6 @@ export function createLoop(ctx, report) {
     setAutoPerf(b) { perf.auto = !!b; },
     get perfLevel() { return perf.level; },
     /** extra per-frame hooks (name, fn(dt, sim)), e.g. desktop controls */
-    addHook(name, fn, phase = 'post') { (phase === 'pre' ? pre : extra).push({ name, fn }); },
+    addHook(name, fn, phase = 'post') { (phase === 'pre' ? pre : phase === 'mid' ? mid : extra).push({ name, fn }); },
   };
 }

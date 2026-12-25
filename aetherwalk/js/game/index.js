@@ -20,6 +20,10 @@ import { createDrill } from './drill.js';
 import { createNpcs } from './npcs.js';
 import { createMemories } from './memories.js';
 import { createPrologue } from './prologue.js';
+import { createCine } from './cine.js';
+import { createStory } from './story.js';
+import { createKing } from './king.js';
+import { createMina } from './mina.js';
 import { createInteriors } from './interiors.js';
 import { createMagic } from './magic.js';
 import { createGuild } from './guild.js';
@@ -52,7 +56,11 @@ export async function createGame(ctx) {
   G.encounters = createEncounters(ctx, G);    // the first fight + the encounter director
   G.drill = createDrill(ctx, G);              // Gando's shield drill
   G.memories = createMemories(ctx, G);        // 3D Spatial Memory Flashbacks
-  G.prologue = createPrologue(ctx, G);        // 3D Spatial Opening Prologue (PC & VR)
+  G.cine = createCine(ctx, G);                // 物語の場面（導入・記憶・塔・結末）
+  G.prologue = createPrologue(ctx, G);        // 導入
+  G.story = createStory(ctx, G);              // 塔・桟橋・影の王・結末の場面を流す係
+  G.king = createKing(ctx, G);                // 影の王との一騎打ち
+  G.mina = createMina(ctx, G);                // いつもとなりにいるミナ（ひとこと・風の力）
   G.interiors = createInteriors(ctx, G);      // Enterable 3D Building Interiors (Guild, Shop, Forge, Inn)
   G.npcs = createNpcs(ctx, G);                // Townsfolk, Guild Master & Shopkeeper
   G.magic = createMagic(ctx, G);              // 4-Spell Action Magic + Web Speech Voice Casting
@@ -250,7 +258,7 @@ export async function createGame(ctx) {
     }
     if (G.shrines.active) G.shrines.cancel();
     if (G.memories && G.memories.active) G.memories.stop(false);
-    G.boss.despawn();
+    G.boss.despawn(); G.king.stop();
     G.boss.defeated = false;
     G.enemies.clear();
     G.enemies.killedForever = {};
@@ -353,13 +361,18 @@ export async function createGame(ctx) {
     ['npcs', (dt) => G.npcs.update(dt)],
     ['boss', (dt) => G.boss.update(dt)],
     ['pickups', (dt) => G.pickups.update(dt)],
+    ['story', (dt) => G.story.update(dt)],
+    ['mina', (dt) => G.mina.update(dt)],
     ['bot', (dt) => G.bot.update(dt)],
   ];
+  const DURING_CINE = new Set(['npcs', 'props']);     // 場面のあいだは、敵も目的も止めておく
   G.update = function (dt) {
+    const cine = G.cine && G.cine.active;
     for (const [name, fn] of order) {
+      if (cine && !DURING_CINE.has(name)) continue;
       try { fn(dt); } catch (e) { report('game.' + name, e); }
     }
-    if (dt > 0) {
+    if (dt > 0 && !cine) {
       // the 2 s white fade follows real time (like the body), even at a low frame rate
       const real = ctx.clock && ctx.clock.real > 0 ? Math.min(ctx.clock.real, 0.25) : 0;
       if (deathT > 0) { deathT -= Math.max(dt, real); if (deathT <= 0) respawn(); }
@@ -409,6 +422,8 @@ export async function createGame(ctx) {
     /** DESIGN_V2 §5.3: the people now — [{ id, x, z, visible, pose }] */
     npcs: () => G.npcs.list.map((n) => ({ id: n.id, x: +n.x.toFixed(2), z: +n.z.toFixed(2), visible: n.visible, pose: n.folk.pose })),
     talk: (id) => G.npcs.talk(id),
+    scene: (id) => G.story.playScene(id),
+    king: () => { const p = ctx.player.pos, y = ctx.input.head.yaw || 0; return G.king.start(p.x + Math.sin(y) * 5, p.z - Math.cos(y) * 5, () => emit(ctx, 'ui:title', { text: '…', sub: '' })); },
     playMemory: (id) => G.memories.play(id, { replay: true }),
     memories: () => G.memories.list.map((m) => ({ id: m.id, title: m.title, found: G.memories.isFound(m.id) })),
   };

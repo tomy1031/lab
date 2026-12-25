@@ -391,6 +391,10 @@ function buildExtras(M, L, D, y0) {
   }
   if (X.kerchief != null) { const rows = 7, seg = 22, v0 = M.count, i0 = M.ix.length; for (let i = 0; i <= rows; i++) for (let j = 0; j < seg; j++) { const a = (j / seg) * TAU - Math.PI, t = lerp(lerp(0.5, 0.83, smooth(-0.3, 0.8, C(a))), 1, Math.pow(i / rows, 0.8)), q = P(a * 180 / Math.PI, Math.min(t, 0.998), 0.024); M.vert(q[0], q[1], q[2], i === 0 ? L.outfit.trim : mix(X.kerchief, 0xffffff, 0.06 * (1 + S(a * 7 + i))), W); } for (let i = 0; i < rows; i++) for (let j = 0; j < seg; j++) { const a = v0 + i * seg + j, b = v0 + i * seg + (j + 1) % seg; M.ix.push(a, a + seg, b, b, a + seg, b + seg); } M.smooth(i0, v0, true, () => [0, y0 + 0.13, 0]); }
   if (X.helm) { const [col, tr] = X.helm; M.loft([[0.52, 0.02], [0.56, 0.026], [0.6, 0.026], [0.605, 0.021], [0.72, 0.021], [0.84, 0.021], [0.92, 0.022], [0.97, 0.024]].map(([t, o], i) => { const [w, f, b] = headAt(t); return { c: [0, y0 + (t * HEAD_H + (i > 4 ? (t - 0.6) * 0.05 : 0)) * K, (f + b) / 2 * K], rx: (w + o) * K, rz: ((b - f) / 2 + o) * K, dy: i < 3 ? (th) => 0.03 * Math.max(0, -S(th)) : null, col: i < 3 ? tr : col, w: W }; }), { seg: 22, capB: true }); const c = P(0, 0.99, 0.03); M.lock([[c[0], c[1], -0.05], [0, c[1] + 0.05, 0.02], [0, c[1] + 0.03, 0.11], [0, c[1] - 0.09, 0.17]], { w: 0.022, t: 0.03, col: X.helm[2] ?? tr, weight: W, n: 9, side: [1, 0, 0], taper: (k) => S((0.15 + 0.8 * k) * Math.PI) }); }
+  // 角：額の横から、風に吹かれたように後ろへ流れる
+  if (X.horns != null) for (const s of [-1, 1]) for (const [a, t0, l, up, bk, w] of [[58, 0.84, 0.2, 0.2, 0.1, 0.026], [82, 0.74, 0.13, 0.1, 0.13, 0.02], [34, 0.94, 0.12, 0.16, 0.06, 0.018]]) { const A = P(a * s, t0, 0.018); M.lock([A, [A[0] + l * 0.45 * s, A[1] + up * 0.25, A[2] + bk * 0.2], [A[0] + l * 0.62 * s, A[1] + up * 0.75, A[2] + bk * 0.7], [A[0] + l * 0.4 * s, A[1] + up * 1.35, A[2] + bk * 1.5]], { w, t: w * 0.8, col: (k) => mix(X.horns, 0xffffff, 0.25 * k), weight: W, n: 12, seg: 7, side: [0, 0, 1], taper: (k) => Math.pow(1 - k, 0.75) }); }
+  // 仮面と、光る目
+  if (X.mask != null) { M.loft([[0.02, 0.016], [0.12, 0.02], [0.3, 0.018], [0.46, 0.017], [0.6, 0.02]].map(([t, o]) => { const [w, f, b] = headAt(t); return { c: [0, y0 + t * HEAD_H * K, (f + b) / 2 * K], rx: (w + o) * K, rz: ((b - f) / 2 + o) * K, col: X.mask, w: W }; }), { seg: 22, capA: true }); for (const s of [-1, 1]) M.lock([P(13 * s, 0.4, 0.028), P(27 * s, 0.425, 0.027), P(42 * s, 0.47, 0.024)], { w: 0.0085, t: 0.004, col: () => X.eyes || [3, 0.4, 0.5], weight: W, n: 7, side: [0, 1, 0], taper: (k) => S((0.12 + 0.76 * k) * Math.PI) }); }
   if (X.beard) {   // ひげ [色, 長さ, 幅, 口ひげ]
     const [col, len, wd = 1, mus = 1] = X.beard, lo = mix(col, 0x2a2238, 0.25);
     if (len > 0.04) for (let layer = 0; layer < 2; layer++) for (let i = -5; i <= 5; i++) { const u = i / 5, a = u * 62 * wd, A = P(a, lerp(0.1, 0.42, Math.abs(u)), 0.004), l = len * (1 - 0.55 * u * u) * (layer ? 0.75 : 1); M.lock([A, [A[0] * 0.96, A[1] - l * 0.35, A[2] - 0.014 + layer * 0.01], [A[0] * 0.6, A[1] - l, A[2] - 0.004 + layer * 0.012]], { w: 0.0265, t: 0.017, col: (k) => mix(layer ? lo : col, 0xffffff, 0.18 * k), weight: (k) => [['head', 1 - 0.35 * k], ['neck', 0.35 * k]], n: 6 }); }
@@ -499,6 +503,8 @@ function drawFace(g, L, E, blink, talk) {
 const Z3 = () => { const o = {}; for (const b of BONES) o[b] = [0, 0, 0]; o.y = 0; o.z = 0; return o; };
 const both = (j, a, x, y, z) => { j[a + 'L'][0] += x; j[a + 'L'][1] -= y; j[a + 'L'][2] -= z; j[a + 'R'][0] += x; j[a + 'R'][1] += y; j[a + 'R'][2] += z; };
 const breathe = (j, t, k = 1) => { const b = S(t * 1.7); j.chest[0] += -0.018 * b * k; j.head[0] += 0.012 * b * k; j.y += 0.0024 * b * k; both(j, 'ua', 0, 0, 0.014 * b * k); };
+/** 足を前後にひらく（a 前の足、b 後ろの足） */
+const step = (j, a, b) => { j.thL[0] = a; j.shL[0] = -Math.abs(a) * 1.05; j.thR[0] = b; j.shR[0] = -Math.abs(b) * 0.75; j.thL[2] = -0.06; j.thR[2] = 0.08; j.foR[0] = -0.2; };
 export const DOLL_POSES = {
   plain(j, t) { breathe(j, t); both(j, 'ua', 0.05, 0, 0.1); both(j, 'fa', 0.24, 0, -0.02); j.hips[2] = 0.018 * S(t * 0.6); j.spine[2] = -0.018 * S(t * 0.6); j.head[1] = 0.06 * S(t * 0.43); },
   clasp(j, t) { breathe(j, t); both(j, 'ua', 0.3, 0, 0.07); both(j, 'fa', 0.5, 0, -0.68); j.uaL[0] += 0.05; j.haL = [-0.1, 0.9, -0.5]; j.haR = [-0.1, -0.9, 0.42]; j.head[2] = 0.05 * S(t * 0.5); j.hips[2] = 0.02 * S(t * 0.55); j.spine[2] = -0.02 * S(t * 0.55); },
@@ -514,6 +520,18 @@ export const DOLL_POSES = {
   cower(j, t) { both(j, 'th', 1.35, 0, 0.12); both(j, 'sh', -2.0, 0, 0); both(j, 'fo', 0.6, 0, 0); j.y = -0.34; j.spine[0] = -0.4; j.head[0] = -0.4; both(j, 'ua', 1.5, 0, 0.1); both(j, 'fa', 1.9, 0, -0.3); j.chest[2] = 0.02 * S(t * 22); },
   sit(j, t) { breathe(j, t); both(j, 'th', 1.5, 0, 0.1); both(j, 'sh', -1.45, 0, 0); j.y = -0.4; both(j, 'ua', 0.42, 0, 0.04); both(j, 'fa', 0.85, 0, -0.4); },
   work(j, t) { DOLL_POSES.plain(j, t); const a = S(t * 4.4), k = a > 0 ? a : a * 0.5; j.uaR = [1.35 + 0.72 * k, 0, 0.12]; j.faR = [1.0 + 0.5 * k, 0, 0]; j.uaL = [0.62, 0, -0.05]; j.faL = [0.9, 0, 0.3]; j.spine[0] = -0.16 + 0.05 * a; j.head[0] = -0.24; },
+  // ── 剣のかまえと太刀すじ（影の王）──
+  kata_ready(j, t) { breathe(j, t, 1.4); step(j, 0.42, -0.3); j.uaR = [0.62, 0, 0.02]; j.faR = [0.95, 0, -0.42]; j.haR = [-0.85, 0, 0.1]; j.uaL = [0.18, 0, -0.3]; j.faL = [0.7, 0, 0.35]; j.chest[1] = 0.22; j.spine[0] = -0.1; },
+  kata_walk(j, t, g, T, L) { DOLL_POSES.walk(j, t, g, T, L); j.uaR = [0.62, 0, 0.02]; j.faR = [0.95, 0, -0.42]; j.haR = [-0.85, 0, 0.1]; j.spine[0] -= 0.1; },
+  kata_high(j, t) { step(j, 0.5, -0.35); j.uaR = [2.75, 0, 0.12]; j.faR = [0.85, 0, -0.3]; j.haR = [-0.35, 0, 0]; j.uaL = [2.1, 0, 0.35]; j.faL = [1.5, 0, 0.6]; j.spine[0] = 0.16; j.head[0] = -0.08; j.y = 0.02 + 0.004 * S(t * 40); },
+  kata_cut(j) { step(j, 0.95, -0.6); j.uaR = [0.72, 0, -0.3]; j.faR = [0.25, 0, -0.1]; j.haR = [-1.15, 0, 0]; j.uaL = [0.5, 0, 0.35]; j.faL = [0.7, 0, 0.6]; j.spine[0] = -0.44; j.chest[1] = 0.3; j.head[0] = 0.34; j.y = -0.17; },
+  kata_right(j, t) { step(j, 0.6, -0.4); j.hips[1] = -0.3; j.chest[1] = -0.75; j.head[1] = 0.8; j.uaR = [0.35, 0, 1.25]; j.faR = [0.9, 0, 0.1]; j.haR = [-0.5, 0, 0.3]; j.uaL = [0.9, 0, 0.55]; j.faL = [0.9, 0, 0.7]; j.y = -0.07 + 0.004 * S(t * 40); },
+  kata_left(j, t) { step(j, 0.8, -0.5); j.hips[1] = 0.35; j.chest[1] = 0.85; j.head[1] = -0.9; j.uaR = [1.15, 0, -0.55]; j.faR = [0.5, 0, -0.75]; j.haR = [-1.0, 0, -0.4]; j.uaL = [-0.5, 0, -0.5]; j.faL = [0.7, 0, 0]; j.spine[0] = -0.16; j.y = -0.11 + 0.003 * S(t * 40); },
+  kata_draw(j, t) { step(j, 0.75, -0.75); j.hips[1] = -0.35; j.chest[1] = -0.6; j.head[1] = 0.8; j.uaR = [-0.55, 0, 0.35]; j.faR = [1.95, 0, 0]; j.haR = [-1.35, 0, 0]; j.uaL = [1.35, 0, 0.1]; j.faL = [0.15, 0, 0]; j.spine[0] = -0.2; j.y = -0.2 + 0.004 * S(t * 44); },
+  kata_lunge(j) { step(j, 1.25, -0.85); j.hips[1] = 0.25; j.chest[1] = 0.45; j.head[1] = -0.4; j.uaR = [1.55, 0, -0.1]; j.faR = [0.06, 0, 0]; j.haR = [-1.5, 0, 0]; j.uaL = [-0.7, 0, -0.35]; j.faL = [0.2, 0, 0]; j.spine[0] = -0.4; j.head[0] = 0.4; j.y = -0.26; },
+  kata_guard(j, t) { breathe(j, t); step(j, 0.35, -0.45); j.chest[1] = 0.35; j.uaR = [1.05, 0, -0.1]; j.faR = [1.0, 0, -0.95]; j.haR = [0, 0, -0.6]; j.uaL = [0.9, 0, -0.1]; j.faL = [1.3, 0, 0.7]; j.spine[0] = -0.12; j.y = -0.08; },
+  kata_hit(j) { step(j, -0.2, -0.5); j.spine[0] = 0.32; j.head[0] = 0.3; j.uaR = [-0.2, 0, 0.9]; j.faR = [0.6, 0, 0]; j.uaL = [0.2, 0, -0.9]; j.faL = [0.6, 0, 0]; j.y = -0.05; },
+  kata_kneel(j, t) { breathe(j, t, 2.4); j.thL = [1.5, 0, -0.06]; j.shL = [-1.5, 0, 0]; j.thR = [-0.1, 0, 0.06]; j.shR = [-1.5, 0, 0]; j.foR = [-0.6, 0, 0]; j.y = -0.4; j.spine[0] = -0.34; j.head[0] = -0.3; j.uaR = [1.0, 0, 0.1]; j.faR = [0.55, 0, -0.2]; j.haR = [1.5, 0, 0]; j.uaL = [0.75, 0, 0]; j.faL = [0.6, 0, 0.3]; },
   climb(j, t) { const a = S(t * 3.2); j.uaL = [2.6 + 0.35 * a, 0, -0.2]; j.uaR = [2.6 - 0.35 * a, 0, 0.2]; j.faL = [0.5 - 0.3 * a, 0, 0]; j.faR = [0.5 + 0.3 * a, 0, 0]; j.thL = [0.7 - 0.4 * a, 0, -0.25]; j.thR = [0.7 + 0.4 * a, 0, 0.25]; j.shL = [-1.0, 0, 0]; j.shR = [-1.0, 0, 0]; j.head[0] = 0.4; },
   sleep(j, t) { DOLL_POSES.sit(j, t); j.head[0] = -0.42 + 0.03 * S(t); j.spine[0] = -0.12; },
   dance(j, t) { const a = S(t * 3.2), b = C(t * 3.2); both(j, 'ua', 0.3, 0, 1.5 + 0.3 * a); both(j, 'fa', 0.5, 0, 0.4 * b); j.hips[1] = 0.5 * a; j.spine[2] = 0.12 * b; j.head[2] = -0.12 * b; j.y = 0.03 * Math.abs(b); j.thL[0] = 0.35 * Math.max(0, a); j.shL[0] = -0.6 * Math.max(0, a); j.thR[0] = 0.35 * Math.max(0, -a); j.shR[0] = -0.6 * Math.max(0, -a); },
@@ -576,12 +594,14 @@ export function createDoll(name, { scale = 1, clip = 'Idle', timeOffset = 0 } = 
     lookAt(v) { X.look = v ? (X.look || new THREE.Vector3()).copy(v) : null; return api; },
     set wind(v) { X.wind = v; }, get pose() { return X.to; },
     /** 光の姿：k = 0 はうすい風、1 はふつうの体 */
-    ghost(color = 0x8ff0ff, opacity = 0.7) {
-      if (!api._gm) api._gm = [meshes[0].material, meshes[1].material].map((m, i) => { const n = ghostMat(i ? tex : null); meshes[i].material = n; meshes[i].castShadow = false; meshes[i].renderOrder = 6 + i; return n; });
-      for (const m of api._gm) { m.uniforms.uTint.value.set(color); m.uniforms.uA.value = opacity; }
+    ghost(color = 0x8ff0ff, opacity = 0.7, dark = 0) {
+      if (!api._gm) api._gm = [meshes[0].material, meshes[1].material].map((m, i) => { const n = ghostMat(i ? tex : null); meshes[i].material = n; meshes[i].castShadow = false; meshes[i].renderOrder = 6 + i;
+        // 先に奥行きだけ描き、体の内がわが透けて重ならないようにする
+        const dm = n.clone(); dm.uniforms = n.uniforms; dm.colorWrite = false; const pre = new THREE.SkinnedMesh(meshes[i].geometry, dm); pre.frustumCulled = false; pre.castShadow = false; pre.renderOrder = 5; pre.name = 'glow-depth'; model.add(pre); pre.bind(skel, meshes[i].bindMatrix); n.userData.pre = pre; return n; });
+      for (const m of api._gm) { m.uniforms.uTint.value.set(color); m.uniforms.uA.value = opacity; m.uniforms.uDark.value = dark || 0; }
       api.ghostMat = { set opacity(v) { for (const m of api._gm || []) m.uniforms.uA.value = v; }, get opacity() { return api._gm ? api._gm[0].uniforms.uA.value : 1; } }; return api;
     },
-    solid() { if (api._gm) { meshes[0].material = MAT; meshes[1].material = faceMat; for (const m of meshes) { m.castShadow = true; m.renderOrder = 0; } for (const m of api._gm) m.dispose(); api._gm = null; api.ghostMat = null; } return api; },
+    solid() { if (api._gm) { meshes[0].material = MAT; meshes[1].material = faceMat; for (const m of meshes) { m.castShadow = true; m.renderOrder = 0; } for (const m of api._gm) { m.userData.pre.removeFromParent(); m.userData.pre.material.dispose(); m.dispose(); } api._gm = null; api.ghostMat = null; } return api; },
     dispose() { root.removeFromParent(); tex.dispose(); faceMat.dispose(); skel.dispose(); if (api._gm) for (const m of api._gm) m.dispose(); },
     update(dt) {
       if (!(dt > 0)) { if (first) { first = false; paint(true); } return; }
@@ -634,10 +654,10 @@ export function createDoll(name, { scale = 1, clip = 'Idle', timeOffset = 0 } = 
 function ghostMat(map) {
   const U = art.uniforms;
   return new THREE.ShaderMaterial({
-    uniforms: { uTint: { value: new THREE.Color(0x8ff0ff) }, uA: { value: 0.7 }, uTime: U.uTime, uMap: { value: map }, uSkyCol: U.uSkyCol, uSunCol: U.uSunCol, uSunDir: U.uSunDir, uFeet: { value: 0.35 } },
+    uniforms: { uTint: { value: new THREE.Color(0x8ff0ff) }, uA: { value: 0.7 }, uTime: U.uTime, uMap: { value: map }, uSkyCol: U.uSkyCol, uSunCol: U.uSunCol, uSunDir: U.uSunDir, uFeet: { value: 0.35 }, uDark: { value: 0 } },
     vertexColors: true, transparent: true, depthWrite: true, side: THREE.DoubleSide, defines: map ? { AW_MAP: 1 } : {},
     vertexShader: `#include <common>\n#include <skinning_pars_vertex>\nvarying vec3 vN, vW, vC; varying vec2 vU; varying float vY;\nvoid main(){\n#include <skinbase_vertex>\nvec3 objectNormal = normal;\n#include <skinnormal_vertex>\nvec3 transformed = position;\n#include <skinning_vertex>\nvY = position.y; vU = uv; vC = color; vec4 w = modelMatrix * vec4(transformed, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * objectNormal); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform vec3 uTint, uSkyCol, uSunCol, uSunDir; uniform float uA, uTime, uFeet; uniform sampler2D uMap; varying vec3 vN, vW, vC; varying vec2 vU; varying float vY;
+    fragmentShader: `uniform vec3 uTint, uSkyCol, uSunCol, uSunDir; uniform float uA, uTime, uFeet, uDark; uniform sampler2D uMap; varying vec3 vN, vW, vC; varying vec2 vU; varying float vY;
       void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 v = normalize(cameraPosition - vW); float f = 1.0 - abs(dot(n, v));
       vec3 a = vC;
       #ifdef AW_MAP
@@ -647,6 +667,7 @@ function ghostMat(map) {
       c = mix(c, c * 0.45 + uTint * 0.62, 0.62 * (1.0 - uA * 0.75));
       float wave = sin(vW.y * 26.0 - uTime * 2.2 + sin(vW.x * 9.0 + uTime) * 1.4);
       c += uTint * (pow(f, 2.2) * 1.15 + 0.05 * smoothstep(0.86, 1.0, wave));
+      if (uDark > 0.5) { vec3 e = max(a - 1.0, 0.0); c = a * vec3(0.05, 0.04, 0.075) + uTint * (pow(f, 2.6) * 1.1 + 0.10 * smoothstep(0.8, 1.0, wave) * f) + e * 3.0; }
       float d = smoothstep(0.0, uFeet, vY + 0.05 * sin(vW.x * 40.0 + uTime * 3.0) + 0.05 * sin(vW.z * 33.0 - uTime * 2.4));
       float al = (uA + (1.0 - uA) * pow(f, 1.6) * 0.8) * mix(1.0, d, step(uA, 0.97)); if (al < 0.02) discard;
       gl_FragColor = vec4(c, al);

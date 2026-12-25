@@ -186,9 +186,17 @@ export async function createWorld(ctx) {
   const airW = { meadow: 1, forest: 0, canyon: 0, peaks: 0, lake: 0, coast: 0, sea: 0 };
   let auroraAmt = 0, lastPhase = null;
   const mirror = { on: false, x: 0, y: 24, z: -40, r: 205 };
+  world.room = null;      // 部屋の中の光 { sun, dir, sky, gnd }（物語の場面と、建物の中）
+  world.fill = null;      // 人の顔をおこす光 [r,g,b]（物語の場面が決める。null なら夜だけ弱く）
+  const _rc = new THREE.Color();
   function applyTime() {
     const st = palette.apply(world.time, air);
+    if (world.room) {
+      const R = world.room; U.uSunCol.value.copy(_rc.set(R.sun)).multiplyScalar(R.k ?? 1); U.uSkyCol.value.copy(_rc.set(R.sky)).multiplyScalar(R.amb ?? 1); U.uGndCol.value.copy(_rc.set(R.gnd)).multiplyScalar(R.amb ?? 1);
+      U.uSunDir.value.set(...R.dir).normalize(); U.uFogP.value.x = 0; st.sun.copy(U.uSunCol.value); st.sky.copy(U.uSkyCol.value); st.gnd.copy(U.uGndCol.value); st.lightDir.copy(U.uSunDir.value);
+    }
     world.nightFactor = st.night;
+    if (world.fill) U.uFill.value.setRGB(...world.fill); else U.uFill.value.setRGB(0.1, 0.12, 0.17).multiplyScalar(world.room ? 0 : st.night);
     world.sunDirection.copy(st.lightDir);
     world.sunColor.copy(st.sun); world.skyColor.copy(st.sky); world.groundColor.copy(st.gnd); world.fogColor.copy(U.uFogCol.value);
     // Sync Three.js lights & fog for Polyfork GLB models

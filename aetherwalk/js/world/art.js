@@ -14,6 +14,7 @@ export const U = {
   uGlowDir: { value: new THREE.Vector3(0.3, 0.8, -0.5).normalize() },  // 空でいちばん明るい天体の向き
   uFogP: { value: new THREE.Vector4(1 / (520 * 520), 1 / 90, 0, 0) },  // x: 濃さ(1/D²) y: 高さの減衰 z: 夜 w: 予備
   uTime: { value: 0 },
+  uFill: { value: new THREE.Color(0, 0, 0) },                          // 人の顔をおこす、見る側からの弱い光（夜と、物語の場面）
   uVH: { value: 900 },                                                 // 描画バッファの高さ（px）。点の大きさ用
   uWind: { value: new THREE.Vector4(0.8, 0.6, 0.5, 0) },               // xy: 向き z: 強さ w: 位相
   uNoiseTex: { value: null },                                          // R 雲 G 粒 B/A さざ波
@@ -246,6 +247,7 @@ ${AW_SHADE}
 ${AW_NEAR}
 uniform vec3 uEmissive;
 uniform float uRim, uOpacity, uSpec, uGloss, uTrans, uToon, uATest;
+uniform vec3 uFill;
 varying vec4 vCol;
 varying vec4 vFog;
 varying vec3 vWp;
@@ -267,6 +269,7 @@ vec3 awFigure(vec3 n, vec3 alb, vec3 vd) {
   // 縁の光：日なた側は太陽、陰側は空
   c += (uSunCol * (0.32 * k * awVis) + uSkyCol * 0.3) * (edge * uRim) * mix(vec3(1.0), alb, 0.55);
   // 光の境目に、ほんの少し暖かい色をにじませる
+  c += alb * uFill * (0.3 + 0.7 * max(dot(n, vd), 0.0));
   c += alb * uSunCol * vec3(0.16, 0.05, 0.02) * (smoothstep(-0.25, 0.02, nl) * smoothstep(0.3, 0.05, nl)) * awVis;
   return c;
 }

@@ -339,7 +339,7 @@
   }
   #aw-back:hover { color: var(--gold); border-color: var(--gold); }
   body.desktop #aw-back { display: block; }
-  body.aw-nohud #aw-back { display: none; }
+  body.aw-nohud #aw-back, body.locked #aw-back, body.awui-talk-open #aw-back { display: none; }
   #aw-lang-top {
     position: fixed; right: 16px; top: 14px; z-index: 12;
     font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.1em;
@@ -363,90 +363,6 @@
   }
   .aw-tab-prologue:hover { background: rgba(92, 238, 255, 0.28); border-color: #ffffff; color: #ffffff; }
 
-  /* ── Full-Screen Real-Time 3D Spatial Opening Prologue Cinema Overlay (plays audio/prologue.mp3) ── */
-  body.aw-prologue-open #aw-landing,
-  body.aw-prologue-open #aw-overlay,
-  body.aw-prologue-open #aw-hint,
-  body.aw-prologue-open #aw-resume,
-  body.aw-prologue-open #aw-back,
-  body.aw-prologue-open #aw-lang-top,
-  body.aw-prologue-open #aw-reticle { display: none !important; }
-
-  #aw-prologue {
-    position: fixed; inset: 0; z-index: 40; display: none; pointer-events: none;
-    flex-direction: column; justify-content: space-between;
-  }
-  body.aw-prologue-open #aw-prologue { display: flex; }
-  body.xr #aw-prologue { display: none !important; } /* VR renders floating 3D cinema board instead */
-
-  .aw-pro-topbar {
-    pointer-events: auto;
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 10px 22px;
-    background: linear-gradient(180deg, rgba(6, 10, 18, 0.88) 0%, rgba(6, 10, 18, 0.42) 100%);
-    border-bottom: 1px solid rgba(232, 208, 142, 0.28);
-  }
-  .aw-pro-badge {
-    font-size: 11.5px; font-weight: 700; letter-spacing: 0.18em; color: var(--aqua);
-    background: rgba(8, 12, 20, 0.78); border: 1px solid rgba(92, 238, 255, 0.45);
-    border-radius: 999px; padding: 4px 13px;
-  }
-  .aw-pro-ctrls { display: flex; gap: 8px; }
-  .aw-pro-iconbtn {
-    font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
-    background: rgba(8, 12, 20, 0.84); color: var(--ink);
-    border: 1px solid rgba(232, 208, 142, 0.4); border-radius: 999px; padding: 4px 13px;
-    transition: border-color 0.15s, color 0.15s;
-  }
-  .aw-pro-iconbtn:hover { border-color: var(--aqua); color: var(--aqua); }
-
-  .aw-pro-botbar {
-    pointer-events: auto;
-    width: 100%;
-    background: linear-gradient(180deg, rgba(6, 10, 18, 0) 0%, rgba(6, 10, 18, 0.62) 28%, rgba(6, 10, 18, 0.90) 100%);
-    padding: 8px clamp(14px, 3vw, 36px) 10px;
-  }
-  .aw-pro-inner {
-    max-width: 900px; margin: 0 auto;
-    background: rgba(10, 15, 26, 0.80); backdrop-filter: blur(8px);
-    border: 1px solid rgba(232, 208, 142, 0.38); border-left: 4px solid var(--gold);
-    border-radius: 9px; padding: 9px 16px 8px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-    display: flex; flex-direction: column; gap: 5px;
-  }
-  .aw-pro-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .aw-pro-era { font-size: 10.5px; letter-spacing: 0.16em; color: var(--aqua); font-weight: 700; }
-  .aw-pro-title { margin: 0; font-family: var(--serif-jp); font-size: clamp(16px, 2vw, 20px); color: var(--gold-hi); letter-spacing: 0.05em; }
-  .aw-pro-text { margin: 0; font-size: 12.5px; line-height: 1.5; color: #f2ede2; }
-  .aw-pro-quote {
-    margin: 0; padding: 5px 11px; border-radius: 5px;
-    background: rgba(18, 28, 46, 0.84); border-left: 3px solid var(--aqua);
-    font-size: 12.5px; line-height: 1.48; color: #fff8e6;
-  }
-  .aw-pro-quote b { color: var(--aqua); font-size: 11.5px; margin-right: 7px; letter-spacing: 0.05em; }
-  .aw-pro-foot {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.08);
-  }
-  .aw-pro-dots { display: flex; gap: 8px; align-items: center; }
-  .aw-pro-dot {
-    width: 10px; height: 10px; border-radius: 999px; border: 0; padding: 0; cursor: pointer;
-    background: rgba(246, 241, 228, 0.28); transition: all 0.2s;
-  }
-  .aw-pro-dot.on { width: 28px; background: var(--gold); }
-  .aw-pro-nav { display: flex; gap: 8px; flex-wrap: wrap; }
-  .aw-pro-btn {
-    font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; cursor: pointer;
-    padding: 7px 16px; border-radius: 5px; border: 1px solid var(--gold-line);
-    background: rgba(18, 26, 40, 0.92); color: var(--ink); transition: all 0.15s;
-  }
-  .aw-pro-btn:hover { border-color: var(--aqua); color: #fff; }
-  .aw-pro-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-  .aw-pro-btn.primary {
-    background: linear-gradient(180deg, #f3e0a8 0%, #d4b162 100%);
-    color: #0c121e; border-color: #fff3cf;
-  }
-  .aw-pro-btn.primary:hover { filter: brightness(1.06); }
 </style>
 </head>
 <body>
@@ -465,8 +381,8 @@
       <h1>WINDWALKER</h1>
       <div class="aw-rule"><span></span><i></i><span></span></div>
       <h2 data-ja="風の島と約束の剣" data-en="THE ISLAND OF WIND">風の島と約束の剣</h2>
-      <p data-ja="一年前、影の王の軍勢が島を襲い、幼なじみのミナを湖の城へ連れ去った。<br>ミドリノ町の上で目を覚ましたあなた――仲間と剣と魔法の力で四つの結界塔を解放し、ミナを救い出そう。"
-         data-en="One year ago, the Shadow King's army attacked Yura Island and took your childhood friend Mina to Lake Castle.<br>Waking above Greenfield Town—take up sword and magic, unlock the four Barrier Towers, and bring her home.">一年前、影の王の軍勢が島を襲い、幼なじみのミナを湖の城へ連れ去った。<br>ミドリノ町の上で目を覚ましたあなた――仲間と剣と魔法の力で四つの結界塔を解放し、ミナを救い出そう。</p>
+      <p data-ja="島から、風が消えた。最後の風を、きみのいのちに分けて――ミナは、湖の城でねむっている。<br>四つの塔の鐘を鳴らそう。「ただいま」を、言いに行くために。"
+         data-en="The wind is gone from the island. Mina gave the last of it to keep you alive, and fell asleep in the castle on the lake.<br>Ring the bells of the four towers. Go and tell her: I'm home.">島から、風が消えた。最後の風を、きみのいのちに分けて――ミナは、湖の城でねむっている。<br>四つの塔の鐘を鳴らそう。「ただいま」を、言いに行くために。</p>
     </header>
 
     <div class="aw-deck">
@@ -564,37 +480,6 @@
   </div>
 </main>
 
-<!-- ── Full-Screen Live 3D / VR Conversation Opening Prologue HUD (WebAudio prologue.mp3 + Gemini Live Voices) ── -->
-<div id="aw-prologue" role="dialog" aria-modal="true" aria-labelledby="aw-pro-title">
-  <div class="aw-pro-topbar">
-    <span class="aw-pro-badge" id="aw-pro-badge">3D PROLOGUE · CHAPTER 1 / 4</span>
-    <div class="aw-pro-ctrls">
-      <button type="button" class="aw-pro-iconbtn" id="aw-pro-auto">▶ 自動進行 ON</button>
-      <button type="button" class="aw-pro-iconbtn" id="aw-pro-mute">♪ BGM ON</button>
-      <button type="button" class="aw-pro-iconbtn" id="aw-pro-close">✕ スキップ</button>
-    </div>
-  </div>
-  <div class="aw-pro-botbar">
-    <div class="aw-pro-inner" id="aw-pro-card">
-      <div class="aw-pro-head">
-        <h2 class="aw-pro-title" id="aw-pro-title"></h2>
-        <div class="aw-pro-era" id="aw-pro-era"></div>
-      </div>
-      <blockquote class="aw-pro-quote" id="aw-pro-quotebox">
-        <b id="aw-pro-speaker"></b><span id="aw-pro-quote"></span>
-      </blockquote>
-      <div class="aw-pro-foot">
-        <div class="aw-pro-dots" id="aw-pro-dots"></div>
-        <div class="aw-pro-nav">
-          <button type="button" class="aw-pro-btn" id="aw-pro-prev">← 前のセリフ</button>
-          <button type="button" class="aw-pro-btn primary" id="aw-pro-next">次のセリフへ →</button>
-          <button type="button" class="aw-pro-btn primary" id="aw-pro-play" hidden>⚔ この丘から冒険をはじめる</button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
 <script>
   // Collapsible landing drawers — keeps the 3D island vista completely open by default
   document.addEventListener('click', (ev) => {
@@ -609,7 +494,7 @@
     }
   });
 
-  // Bilingual JA/EN toggle synced with localStorage, in-game settings & live 3D/VR Conversation Prologue HUD
+  // 日本語・英語の切り替えと、導入の再生ボタン
   (function initLandingLangAnd3DPrologue() {
     const btn = document.getElementById('aw-lang-top');
     const storyLink = document.getElementById('aw-story-link');
@@ -623,67 +508,7 @@
     let cur = readLang();
 
     const proBtn = document.getElementById('aw-prologue-btn');
-    const proBadge = document.getElementById('aw-pro-badge');
-    const proCard = document.getElementById('aw-pro-card');
-    const proEra = document.getElementById('aw-pro-era');
-    const proTitle = document.getElementById('aw-pro-title');
-    const proQuoteBox = document.getElementById('aw-pro-quotebox');
-    const proSpeaker = document.getElementById('aw-pro-speaker');
-    const proQuote = document.getElementById('aw-pro-quote');
-    const proDots = document.getElementById('aw-pro-dots');
-    const proPrev = document.getElementById('aw-pro-prev');
-    const proNext = document.getElementById('aw-pro-next');
-    const proPlay = document.getElementById('aw-pro-play');
-    const proClose = document.getElementById('aw-pro-close');
-    const proMute = document.getElementById('aw-pro-mute');
-    const proAuto = document.getElementById('aw-pro-auto');
-
     const P = () => window.AW?.ctx?.game?.prologue || null;
-
-    function syncHud(ev) {
-      const L = cur === 'en' ? 'en' : 'ja';
-      const idx = ev.idx || 0, total = ev.total || 6;
-      const bIdx = ev.beatIdx || 0, bTot = ev.beatTotal || 1;
-      const isLast = !!ev.isLast;
-      proBadge.textContent = L === 'en'
-        ? `VR / 3D PROLOGUE · ${idx + 1}/${total} · LINE ${bIdx + 1}/${bTot}`
-        : `VR / 3Dプロローグ · 場面 ${idx + 1}/${total} · ${bIdx + 1}/${bTot}`;
-      proEra.textContent = ev.era || '';
-      proTitle.textContent = ev.title || '';
-      proSpeaker.textContent = ev.speaker || '';
-      proQuote.textContent = ev.quote || '';
-      if (ev.speakerColor) {
-        proSpeaker.style.color = ev.speakerColor;
-        proQuoteBox.style.borderLeftColor = ev.speakerColor;
-        proCard.style.borderLeftColor = ev.speakerColor;
-      }
-      proPrev.disabled = idx === 0 && bIdx === 0;
-      proPrev.textContent = L === 'en' ? '← Prev' : '← 戻る';
-      proNext.hidden = isLast;
-      proNext.textContent = L === 'en' ? 'Next →' : '次へ →';
-      proPlay.hidden = !isLast;
-      proPlay.textContent = L === 'en' ? '⚔ Begin Your Journey' : '⚔ ユラ島の旅をはじめる';
-      proClose.textContent = L === 'en' ? '✕ Skip' : '✕ スキップ';
-      proMute.textContent = ev.muted ? '🔇 BGM OFF' : '♪ BGM ON';
-      if (proAuto) {
-        proAuto.textContent = ev.autoPlay
-          ? (L === 'en' ? '▶ Auto: ON' : '▶ 自動進行 ON')
-          : (L === 'en' ? '⏸ Auto: OFF' : '⏸ 自動進行 OFF');
-      }
-      proDots.innerHTML = Array.from({ length: total }, (_, i) =>
-        `<button type="button" class="aw-pro-dot${i === idx ? ' on' : ''}" data-i="${i}" aria-label="Act ${i + 1}"></button>`
-      ).join('');
-    }
-
-    // Bind events once AW.ctx is ready
-    let bound = false;
-    function bindEngineEvents() {
-      if (bound || !window.AW?.ctx?.events) return false;
-      bound = true;
-      window.AW.ctx.events.on('prologue:scene', (ev) => syncHud(ev));
-      return true;
-    }
-    const waitBind = setInterval(() => { if (bindEngineEvents()) clearInterval(waitBind); }, 150);
 
     function open3DPrologue() {
       // On a VR headset (Meta Quest), clicking the prologue tab launches directly into VR!
@@ -692,14 +517,12 @@
         vrProBtn.click();
         return;
       }
-      bindEngineEvents();
       try { window.AW?.ctx?.audio?.resume?.(); } catch {}
       const pro = P();
       if (pro) {
         pro.start({ idx: 0 });
       } else {
         const waitReady = setInterval(() => {
-          bindEngineEvents();
           const pr = P();
           if (pr) { clearInterval(waitReady); pr.start({ idx: 0 }); }
         }, 120);
@@ -707,25 +530,7 @@
     }
 
     if (proBtn) proBtn.addEventListener('click', open3DPrologue);
-    if (proClose) proClose.addEventListener('click', () => P()?.stop({ startGame: false }));
-    if (proPrev) proPrev.addEventListener('click', () => P()?.prev());
-    if (proNext) proNext.addEventListener('click', () => P()?.next());
-    if (proPlay) proPlay.addEventListener('click', () => P()?.stop({ startGame: true }));
-    if (proMute) proMute.addEventListener('click', () => P()?.toggleMute());
-    if (proAuto) proAuto.addEventListener('click', () => P()?.toggleAuto());
-    if (proQuoteBox) proQuoteBox.addEventListener('click', () => P()?.next());
-    if (proDots) proDots.addEventListener('click', (e) => {
-      const d = e.target.closest('.aw-pro-dot');
-      if (d) P()?.goTo(Number(d.dataset.i) || 0);
-    });
-    document.addEventListener('keydown', (e) => {
-      const pro = P();
-      if (!pro || !pro.active) return;
-      if (e.key === 'Escape') pro.stop({ startGame: false });
-      else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); pro.next(); }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); pro.prev(); }
-    });
-    window.AW_PROLOGUE = { open: open3DPrologue, close: (s) => P()?.stop({ startGame: !!s }) };
+    window.AW_PROLOGUE = { open: open3DPrologue, close: () => P()?.stop() };
 
     function applyLang(lang) {
       cur = lang;

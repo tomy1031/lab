@@ -280,7 +280,7 @@ export function createDesktop(ctx, P, holsters) {
       case 'BracketLeft': ctx.world?.setTimeOfDay?.((ctx.world.time + 23) % 24); break;
       case 'BracketRight': ctx.world?.setTimeOfDay?.((ctx.world.time + 1) % 24); break;
       case 'Escape':
-        if (ctx.game?.memories?.active) { ctx.game.memories.stop?.(); break; }
+        
         break;
       case 'Tab': case 'KeyI': case 'KeyB': case 'KeyM': case 'KeyJ': {
         e.preventDefault();

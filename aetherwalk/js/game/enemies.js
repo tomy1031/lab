@@ -205,7 +205,7 @@ export function createEnemies(ctx, G) {
 
   // ── creating an enemy ──
   function spawnEnemy(type, x, z, opts = {}) {
-    const def = ENEMY_DEFS[type];
+    const def = opts.def || ENEMY_DEFS[type];      // 影の王は king.js が型を持って来る
     if (!def) return null;
     if (!opts.force && !opts.ctrl && !def.boss && G.safe && G.safe.at(x, z, 6)) return null;
     if (!opts.force && !opts.ctrl && aliveCount() >= MAX_ACTIVE) {
@@ -218,7 +218,7 @@ export function createEnemies(ctx, G) {
       }
       if (far) removeEnemy(far);
     }
-    const model = opts.ctrl && opts.model ? opts.model : kit.build(type);
+    const model = opts.model ? opts.model : kit.build(type);
     const id = `${type}-${nextId++}`;
     const y = heightAt(ctx, x, z);
     const tier = regionTierAt(x, z);
@@ -233,7 +233,7 @@ export function createEnemies(ctx, G) {
       yaw: opts.yaw ?? (opts.group || !ctx.player || !ctx.player.pos ? rnd() * Math.PI * 2 : yawTo(ctx.player.pos.x - x, ctx.player.pos.z - z)),
       hp: scaledHp, maxHp: scaledHp,
       state: 'idle', t: 0, home: { x: opts.home ? opts.home.x : x, z: opts.home ? opts.home.z : z, r: (opts.home && opts.home.radius) || 6 },
-      group: opts.group || null, extraDrops: opts.drops || null, tag: opts.tag || null, noDrops: !!opts.noDrops,
+      onDown: opts.onDown || null, group: opts.group || null, extraDrops: opts.drops || null, tag: opts.tag || null, noDrops: !!opts.noDrops,
       atk: null, atkCd: 0.6 + rnd() * 0.8, token: false, teleSlot: null,
       burnT: 0, burnTick: 0, fireZone: null, firePos: new THREE.Vector3(), meltT: 0, staggerT: 0, flipT: 0, hurtT: 0,
       freezeT: 0, guardT: 0, guardCd: 0, hitsChain: 0, chainResetT: 0,
@@ -264,6 +264,7 @@ export function createEnemies(ctx, G) {
       case 'wisp': e.spheres = [S(0.38, 'body', 0, 0, 0)]; break;
       case 'lurker': e.spheres = [S(0.75, 'body', 0, 0.5, 0), S(0.45, 'body', 0, 0.45, -0.85), S(0.4, 'weak', 0, 0.2, 0)]; break;
       case 'rimeguard': e.spheres = [S(0.95, 'armor', 0, 1.95, 0), S(0.5, 'armor', 0, 0.7, 0), S(0.32, 'armor', 0, 2.8, 0), S(0.36, 'weak', 0, 2.05, 0.78)]; break;
+      case 'shade': e.spheres = [S(0.44, 'body', 0, 0.8, 0), S(0.4, 'body', 0, 1.45, 0), S(0.25, 'body', 0, 2.0, 0)]; break;
       default: e.spheres = [S(e.def.radius || 0.5, 'body', 0, e.def.center || 0.5, 0)];
     }
     const weak = (e.type === 'husk' || e.type === 'rimeguard') ? e.spheres.find((q) => q.part === 'weak') : null;
@@ -388,6 +389,10 @@ export function createEnemies(ctx, G) {
     emit(ctx, 'enemy:damage', { enemy: e, id: e.id, amount: dmg });
     e.model.setHurt(true);
     if (e.state === 'idle' || e.state === 'wander' || e.state === 'sleep' || e.state === 'return') setState(e, 'chase');
+    if (e.hp <= 0 && e.onDown) {          // 影の王：倒れず、ひざをつく（つづきは king.js）
+      if (!e.downed) { e.downed = true; cancelAttack(e); releaseToken(e); removeTarget(e); setFire(e, false); e.guardT = 0; e.breakT = e.breakDur = 99; e.countered = true; setState(e, 'break'); e.onDown(by, hit); }
+      return true;
+    }
     if (e.hp <= 0) { kill(e, by, hit); return true; }
     // Tactical footwork: nimble swordsmen evade / backstep & raise guard after taking 2 rapid hits!
     e.hitsChain = (e.hitsChain || 0) + 1;
@@ -880,7 +885,7 @@ export function createEnemies(ctx, G) {
 
   // ── fire safe zones (safezones.js): world groups and encounters keep out; the boss and its wisps do not ──
   let SZ = null, playerSafe = false;
-  function safeAware(e) { return !e.ctrl && !e.def.boss; }
+  function safeAware(e) { return !e.ctrl && !e.def.boss && !e.def.king; }
   /** may not start a chase now (the player stands in a town/fire safe zone, or it just recoiled) */
   function noChase(e) { return safeAware(e) && (playerSafe || e.recoilT > 0); }
   /** reached a fire's edge: a hiss and a puff, a hop back, and home */
@@ -988,7 +993,7 @@ export function createEnemies(ctx, G) {
       }
       case 'chase': {
         if (G.vitals && G.vitals.dead) { setState(e, 'return'); break; }
-        if (leashD > LEASH || d > notice * 2.2) { releaseToken(e); setState(e, 'return'); break; }
+        if (!def.king && (leashD > LEASH || d > notice * 2.2)) { releaseToken(e); setState(e, 'return'); break; }
         if (e.burrowed === false && def.burrows && e.t > 0.2 && d > def.keep + 3) e.burrowed = true;
         const dyP = (ctx.player && ctx.player.pos ? ctx.player.pos.y : e.pos.y) - e.pos.y;
         const reachY = e.type === 'wisp' ? 12 : e.type === 'rimeguard' ? 3.2 : 2.2;
@@ -1157,7 +1162,7 @@ export function createEnemies(ctx, G) {
       clearTelegraph(e);
       return;
     }
-    if (e.type === 'lurker') {
+    if (e.type === 'lurker' || atk.dash) {
       e.charge = { t: 0, dist: 0, max: Math.hypot(e.shapeLine.x1 - e.shapeLine.x0, e.shapeLine.z1 - e.shapeLine.z0), resolved: false };
       return;
     }
@@ -1208,6 +1213,7 @@ export function createEnemies(ctx, G) {
       const nx = e.pos.x + ux * step, nz = e.pos.z + uz * step;
       const w = ctx.world;
       const blocked = w && typeof w.isBlocked === 'function' && w.isBlocked(nx, nz, 0.5);
+      if (blocked && atk.dash) { e.charge = null; e.atkCd = atk.cooldown; clearTelegraph(e); setState(e, 'recover'); return; }
       if (blocked) {   // slams into a rock: flips over, belly exposed
         fx(ctx, 'spark', e.center, { count: 14, color: 0xfffbe8 });
         clearTelegraph(e);
@@ -1225,13 +1231,14 @@ export function createEnemies(ctx, G) {
           C.resolved = true;
           _from.copy(e.center);
           const r = resolveAttack(e, e.shapeLine, atk, _from, { inReach: Math.abs(pl.pos.y - e.pos.y) <= 2.2 });
-          if (r === 'parry') return;      // flipped already
+          if (r === 'parry' || e.state !== 'attack') return;      // flipped already
         }
       }
       if (C.dist >= C.max) {
         e.charge = null; e.atkCd = atk.cooldown; clearTelegraph(e);
-        e.burrowed = true;
+        if (!atk.dash) e.burrowed = true;
         setState(e, 'recover');
+        if (atk.dash && e.chainPlan) { e.chainNext = e.chainPlan; e.chainGap = e.chainGapPlan; e.chainPlan = null; }
       }
       return;
     }
@@ -1353,6 +1360,7 @@ export function createEnemies(ctx, G) {
         if (m.glow) m.glow.scale.setScalar(m.glowSize * (1 + 0.15 * Math.sin(e.anim * Math.PI * 1.6)));
         break;
       }
+      case 'shade': m.animate(e, dt); break;
       case 'wisp': {
         y += def.float + Math.sin(e.anim * 2.1 + e.yaw) * 0.15;
         if (m.armsPivot) m.armsPivot.rotation.y += dt * 2.2;
@@ -1423,6 +1431,7 @@ export function createEnemies(ctx, G) {
         if (sp) { sp.updateWorldMatrix(true, false); return sp.localToWorld(out.set(0.44, 1.42 - 1.04 * Math.cos(ax), -1.04 * Math.sin(ax))); }
         return out.set(e.pos.x + fx_ * 0.6, e.pos.y + 1.5, e.pos.z + fz * 0.6);
       }
+      case 'shade': if (e.model.sw) return e.model.sw.localToWorld(out.set(0, 0.95, 0)); return out.copy(e.center);
       case 'rimeguard': return out.set(e.pos.x + fx_ * 1.1, e.pos.y + 2.5, e.pos.z + fz * 1.1);
       case 'lurker': return out.set(e.pos.x + fx_ * 1.0, e.pos.y + 0.5, e.pos.z + fz * 1.0);
       case 'wisp': { const b = e.boltIdx >= 0 ? bolts[e.boltIdx] : null; return b && b.active ? out.copy(b.pos) : out.copy(e.center); }

@@ -97,6 +97,9 @@ body.awui-talk-open #aw-overlay .hudpart, body.awui-memory-open #aw-overlay .hud
 @keyframes awch { from { opacity:0; filter:blur(9px); transform:translateY(12px); } }
 
 /* 試しの進み具合・ボス */
+#aw-overlay .kingbar { position:fixed; left:50%; top:74px; transform:translateX(-50%); width:min(620px,54vw); text-align:center; }
+#aw-overlay .kingbar b { font:800 23px "Shippori Mincho",serif; letter-spacing:.26em; margin-left:.26em; text-shadow:0 0 16px rgba(120,10,40,.9), 0 1px 4px rgba(0,0,0,.9); } #aw-overlay .kingbar small { display:block; font:600 12px "Shippori Mincho",serif; letter-spacing:.24em; color:#ffc9d2; margin:1px 0 8px; text-shadow:0 1px 3px rgba(0,0,0,.9); }
+#aw-overlay .kingbar .g { position:relative; height:7px; background:rgba(12,8,14,.62); clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,6px 100%,0 50%); } #aw-overlay .kingbar .g > * { position:absolute; left:50%; top:0; bottom:0; transform:translateX(-50%); } #aw-overlay .kingbar em { background:#ffe6c0; opacity:.8; } #aw-overlay .kingbar i { background:linear-gradient(90deg,#b81f45,#ff6f7f 50%,#b81f45); }
 #aw-overlay .trial { position:fixed; left:50%; top:128px; transform:translateX(-50%); width:min(420px,46vw); text-align:center; }
 #aw-overlay .trial .row { display:flex; justify-content:space-between; font-size:14px; font-weight:700; margin-bottom:5px; }
 #aw-overlay .trial .row b { color:var(--aqua); }
@@ -108,12 +111,6 @@ body.awui-talk-open #aw-overlay .hudpart, body.awui-memory-open #aw-overlay .hud
 #aw-overlay .bars::before { top:0; transform:translateY(-100%); } #aw-overlay .bars::after { bottom:0; transform:translateY(100%); }
 body.awui-memory-open #aw-overlay .bars::before, body.awui-memory-open #aw-overlay .bars::after, body.awui-talk-open #aw-overlay .bars::before, body.awui-talk-open #aw-overlay .bars::after { transform:none; }
 body.awui-talk-open:not(.awui-memory-open) #aw-overlay .bars::before { height:7vh; } body.awui-talk-open:not(.awui-memory-open) #aw-overlay .bars::after { height:7vh; }
-#aw-overlay .memt { position:fixed; left:5vw; top:calc(11vh + 20px); }
-#aw-overlay .memt .a { font-size:11.5px; letter-spacing:.3em; color:var(--gold2); } #aw-overlay .memt .b { font-family:var(--min); font-weight:800; font-size:26px; letter-spacing:.12em; }
-#aw-overlay .mems { position:fixed; left:50%; bottom:calc(11vh + 26px); transform:translateX(-50%); width:min(900px,84vw); text-align:center; }
-#aw-overlay .mems .sp { font-family:var(--min); font-weight:800; font-size:16px; letter-spacing:.2em; color:var(--gold2); margin-bottom:6px; }
-#aw-overlay .mems .ln { font-family:var(--min); font-weight:600; font-size:clamp(20px,2vw,27px); line-height:1.75; letter-spacing:.04em; text-shadow:0 0 14px rgba(6,10,20,.95), 0 1px 3px rgba(6,10,20,.95); }
-#aw-overlay .memh { position:fixed; right:5vw; bottom:calc(5.5vh - 9px); font-size:12px; color:rgba(251,246,233,.66); }
 
 /* そのほか */
 #aw-overlay .help { position:fixed; right:26px; bottom:190px; width:min(560px,60vw); padding:20px 26px; background:rgba(9,14,26,.86); border-top:1px solid var(--gold); border-bottom:1px solid var(--gold); font-size:13.5px; line-height:1.5; }
@@ -168,7 +165,7 @@ export function createOverlay(ctx, S, ui) {
     <div class="hudpart strip"><canvas width="880" height="52"></canvas></div>
     <div class="hudpart"><div class="goal fx"><div class="k"></div><div class="t"></div><div class="d"></div></div></div>
     <div class="hudpart"><div class="wheel fx"><canvas width="136" height="136" style="width:68px;height:68px"></canvas><div></div></div></div>
-    <div class="hudpart"><div class="trial fx"><div class="row"><span></span><b></b></div><div class="bar"><i></i></div></div></div>
+    <div class="hudpart"><div class="hudpart kingbar fx"><b></b><small></small><div class="g"><em></em><i></i></div></div><div class="trial fx"><div class="row"><span></span><b></b></div><div class="bar"><i></i></div></div></div>
     <div class="hudpart feed"></div>
     <div class="hudpart bl"><div class="wpn"><canvas width="184" height="184"></canvas><canvas class="off" width="92" height="92"></canvas><div class="full fx"></div></div><div class="wname fx"><b></b><span></span></div></div>
     <div class="hudpart"><div class="spells fx">${SP.map(([id, c], i) => `<button type="button" data-spell="${id}" style="--sc:${c}"><span class="key">${i + 1}</span><span class="ic"><i></i>${glyph(id, 24)}</span><span class="nm"></span></button>`).join('')}<button type="button" class="voice" style="--sc:#fff"><span class="key">T</span><span class="ic">${glyph('mic', 22)}</span><span class="nm"></span></button></div></div>
@@ -178,7 +175,7 @@ export function createOverlay(ctx, S, ui) {
     <div class="hudpart"><div class="toast fx"><div class="m"></div><div class="s"></div></div></div>
     <div class="title fx"><div class="m"></div><div class="rule"></div><div class="s"></div></div>
     <div class="cool fx"></div><div class="mid fx"></div>
-    <div class="memt fx"><div class="a"></div><div class="b"></div></div><div class="mems fx"><div class="sp"></div><div class="ln"></div></div><div class="memh fx"></div>
+    
     <div class="help fx"></div>
     <div class="backdrop fx"></div><div class="menu fx"><canvas width="800" height="640"></canvas></div>
     <div class="warnm"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 2l9 18-9-5-9 5z" fill="currentColor"/></svg></div>
@@ -188,9 +185,9 @@ export function createOverlay(ctx, S, ui) {
   const el = {
     hearts: $('.hearts'), mp: $('.mpbar'), mpf: $('.mpbar i'), gold: $('.gain .g'), goldB: $('.gain .g b'), lv: $('.gain .lv'), lvB: $('.gain .lv b'), lvF: $('.gain .lv i'),
     strip: $('.strip canvas'), goal: $('.goal'), goalK: $('.goal .k'), goalT: $('.goal .t'), goalD: $('.goal .d'), wheel: $('.wheel'), wheelC: $('.wheel canvas'), wheelL: $('.wheel div'),
-    trial: $('.trial'), trialN: $('.trial span'), trialV: $('.trial b'), trialF: $('.trial i'), feed: $('.feed'), wpn: $('.wpn'), wpnC: $('.wpn canvas'), offC: $('.wpn .off'), full: $('.wpn .full'), wname: $('.wname'), wnameB: $('.wname b'), wnameS: $('.wname span'),
+    king: $('.kingbar'), kingN: $('.kingbar b'), kingS: $('.kingbar small'), kingF: $('.kingbar i'), kingL: $('.kingbar em'), trial: $('.trial'), trialN: $('.trial span'), trialV: $('.trial b'), trialF: $('.trial i'), feed: $('.feed'), wpn: $('.wpn'), wpnC: $('.wpn canvas'), offC: $('.wpn .off'), full: $('.wpn .full'), wname: $('.wname'), wnameB: $('.wname b'), wnameS: $('.wname span'),
     spells: $('.spells'), voice: $('.voice'), radar: $('.radar canvas'), tm: $('.radar .tm'), pills: $('.pills'), act: $('.act'), toast: $('.toast'), toastM: $('.toast .m'), toastS: $('.toast .s'),
-    title: $('.title'), titleM: $('.title .m'), titleS: $('.title .s'), cool: $('.cool'), mid: $('.mid'), memt: $('.memt'), memA: $('.memt .a'), memB: $('.memt .b'), mems: $('.mems'), memSp: $('.mems .sp'), memLn: $('.mems .ln'), memH: $('.memh'),
+    title: $('.title'), titleM: $('.title .m'), titleS: $('.title .s'), cool: $('.cool'), mid: $('.mid'),
     help: $('.help'), back: $('.backdrop'), menu: $('.menu'), menuC: $('.menu canvas'), warn: $('.warnm'), fade: $('.fadew'), hurt: $('.hurt'), still: $('.still'),
   };
   const spellB = SP.map(([id]) => { const b = root.querySelector(`[data-spell="${id}"]`); return { id, b, cd: b.querySelector('.ic i'), nm: b.querySelector('.nm'), max: 1 }; });
@@ -259,7 +256,7 @@ export function createOverlay(ctx, S, ui) {
 
   let stamP = -1, stamT = 0;
   let sigH = '', sigW = '', sigP = '', radarT = 0, stripT = 0, ctxT = 0, hurtT = 0, warnT = 0, clock = 0;
-  let mpT = 0, goldT = 0, lvT = 0, spellT = 0, nameT = 0, goalT = 9, stillT = 0, lastMp = -1, lastGold = -1, lastExp = -1, lastSel = '', lastGoal = '', lastWpn = null, lastToast = null, lastTitle = null, gaugeSig = '';
+  let kLag = 1, mpT = 0, goldT = 0, lvT = 0, spellT = 0, nameT = 0, goalT = 9, stillT = 0, lastMp = -1, lastGold = -1, lastExp = -1, lastSel = '', lastGoal = '', lastWpn = null, lastToast = null, lastTitle = null, gaugeSig = '';
 
   /** その場の案内（いちばん大事な1つだけ） */
   function prompt() {
@@ -358,6 +355,7 @@ export function createOverlay(ctx, S, ui) {
       if (S.trial) { on(el.trial, true); set(el.trialN, S.trial.name); set(el.trialV, S.trial.label); css(el.trialF, 'width', pct(S.trial.k)); }
       else if (still) { on(el.trial, true); set(el.trialN, t(ctx, '走って、闇の殻をはがせ', 'Run to tear off the shell')); set(el.trialV, pct(S.boss.k)); css(el.trialF, 'width', pct(S.boss.k)); }
       else on(el.trial, false);
+      const kg = S.king; on(el.king, !!kg && !ui.menuOpen); if (kg) { set(el.kingN, kg.name); set(el.kingS, kg.sub); css(el.kingF, 'width', pct(kg.k)); kLag = kLag < kg.k ? kg.k : kLag + (kg.k - kLag) * Math.min(1, dt * 2.2); css(el.kingL, 'width', `${(kLag * 100).toFixed(1)}%`); } else kLag = 1;
       on(el.still, still);
 
       // 武器（馬の上ではランス）
@@ -386,16 +384,8 @@ export function createOverlay(ctx, S, ui) {
       on(el.help, helpOn && !ui.menuOpen);
 
       ctxT -= dt;
-      if (ctxT <= 0) { ctxT = 0.1; const p = !ui.menuOpen && !S.memoryBeat ? prompt() : ''; if (p) html(el.act, p); on(el.act, !!p); }
+      if (ctxT <= 0) { ctxT = 0.1; const p = !ui.menuOpen ? prompt() : ''; if (p) html(el.act, p); on(el.act, !!p); }
 
-      // 記憶の場面
-      const mb = S.memoryBeat;
-      if (!!mb !== el.mems._b) { el.mems._b = !!mb; document.body.classList.toggle('awui-memory-open', !!mb); }
-      on(el.memt, !!mb); on(el.mems, !!mb); on(el.memH, !!mb);
-      if (mb) {
-        set(el.memA, `${t(ctx, `記憶 ${mb.num}`, `MEMORY ${mb.num}`)}${mb.era ? '　' + mb.era : ''}`); set(el.memB, en ? mb.en || mb.title : mb.title);
-        set(el.memSp, mb.speaker || ''); set(el.memLn, mb.line || ''); html(el.memH, `<kbd>E</kbd> ${t(ctx, 'つぎへ', 'Next')}　<kbd>Esc</kbd> ${t(ctx, 'とじる', 'Close')}`);
-      }
 
       // 知らせ・題字
       const ts = S.currentToast;

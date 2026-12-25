@@ -284,7 +284,9 @@ export function createInput(ctx) {
     setHandOffset(hand, x, y) { const vh = V.hands[hand]; if (vh) vh.offset.set(x, y); },
     setGuard(hand, b) { const vh = V.hands[hand]; if (vh) vh.guard = !!b; },
     /** true のあいだ、PC の手と武器を画面の外へ下ろす（会話・記憶の場面） */
-    lowered: false,
+    get lowered() { return !!V.lowered; }, set lowered(v) { V.lowered = !!v; },
+    /** true のあいだ、手と武器を描かない（PC の物語の場面。カメラが体からはなれるため） */
+    get hidden() { return !!V.hidden; }, set hidden(v) { V.hidden = !!v; },
     /** orientation/rest preset: 'rest' | 'guard' | 'bow' | 'drink' | 'eat' | 'pour' | 'draw' */
     setHandPose(hand, key = 'rest') { const vh = V.hands[hand]; if (vh) vh.pose = POSES[key] ? key : 'rest'; },
     press(btn, ms = 120) { if (btn in V.until) V.until[btn] = performance.now() + ms; },
@@ -325,7 +327,7 @@ export function createInput(ctx) {
     h.prevLocalPos.copy(h.localPos); h.prevLocalQuat.copy(h.localQuat); h.hasPrev = true;
     h.object3D.position.copy(h.localPos);
     h.object3D.quaternion.copy(h.localQuat);
-    h.object3D.visible = h.tracked;
+    h.object3D.visible = h.tracked && !V.hidden;
     pushHist(h, now);
   }
 

@@ -14,6 +14,8 @@ export function createBoss(ctx, G) {
     stones: [], center: new THREE.Vector3(), hp: def.hp, maxHp: def.hp,
     update, despawn, reset: () => resetPhase(),
   };
+  const story = () => G.story, F = () => G.quest.flags;
+  let waiting = false, calm = 0;       // 場面がおわるのを待っているあいだ
   let model = null, beam = null, beamMat = null;
   let atkT = 4, summonT = 6, quakeT = 4, beamState = null, t = 0;
   const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
@@ -156,7 +158,16 @@ export function createBoss(ctx, G) {
     despawnModel();
     B.active = false;
     emit(ctx, 'boss:defeated', {});
-    G.quest && G.quest.onBossDefeated && G.quest.onBossDefeated();
+    const end = () => { waiting = false; G.quest && G.quest.onBossDefeated && G.quest.onBossDefeated(); };
+    if (!story() || story().off || !G.king) { end(); return; }
+    waiting = true; if (F()) F().kingDuel = 1; calm = 1.6; next = () => story().kingRises(duel); finish = end;
+  }
+  let next = null, finish = null;
+  /** 心臓がくだけたあと：影の王が、ひとりの騎士として剣をとる */
+  function duel() {
+    const a = arenaPos(), pl = ctx.player, yaw = ctx.input?.head?.yaw || 0; if (!a) { finish(); return; }
+    const x = pl.pos.x + Math.sin(yaw) * 5.5, z = pl.pos.z - Math.cos(yaw) * 5.5;
+    if (!G.king.start(x, z, () => { if (F()) F().kingDuel = 2; story().ending(finish); })) story().ending(finish);
   }
 
   function despawnModel() {
@@ -247,11 +258,20 @@ export function createBoss(ctx, G) {
     if (!pl || !pl.pos) return;
     const stage = G.quest ? G.quest.stage : 0;
     const a = B.active ? null : arenaPos();
+    if (calm > 0) { calm -= dt; if (calm <= 0 && next) { const f = next; next = null; f(); } return; }
+    if (G.king && G.king.active) { G.king.update(dt); return; } else if (G.king) G.king.update(dt);
+    // 一騎打ちの途中で倒れた・中断したときは、島にもどると、影の王が待っている
+    if (F() && F().kingDuel && stage < 6 && !B.active && !waiting && story() && !story().off && a && !(G.vitals && G.vitals.dead)) {
+      if (!finish) finish = () => { waiting = false; G.quest.onBossDefeated(); };
+      if (Math.hypot(pl.pos.x - a.x, pl.pos.z - a.z) < 16) { waiting = true; if (F().kingDuel === 2) story().ending(finish); else duel(); } return;
+    }
     if (!B.active) {
+      if (waiting) return;
       if (B.defeated || stage < 4 || !a) return;
       const d = Math.hypot(pl.pos.x - a.x, pl.pos.z - a.z);
       if (d < 38) {
         if (stage === 4 && G.quest) G.quest.setStage(5);
+        if (story() && !(ctx.flags && ctx.flags.autoplay) && story().meetKing(() => { waiting = false; })) { waiting = true; return; }
         spawn();
       }
       return;
@@ -344,7 +364,9 @@ export function createBoss(ctx, G) {
     if (model.glow) model.glow.scale.setScalar(B.phase === 3 ? 1.4 : still ? 0.7 : 1);
   }
 
-  ctx.events?.on?.('player:respawn', () => { if (B.active) { endBeam(); quake = null; E.telegraphHide(quakeOwner); resetPhase(); } });
+  // 見切り・受け流しでも、凪の殻がはがれる
+  for (const n of ['parry:perfect', 'dodge:just']) ctx.events?.on?.(n, () => { if (B.active && B.phase === 2) B.gauge = Math.min(GAUGE_GOAL, B.gauge + 4); });
+  ctx.events?.on?.('player:respawn', () => { waiting = false; if (B.active) { endBeam(); quake = null; E.telegraphHide(quakeOwner); resetPhase(); } });
   return B;
 }
 

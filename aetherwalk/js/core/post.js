@@ -155,7 +155,7 @@ export function createPost(ctx) {
         c = mix(c, mix(texture2D(tB1, vUv).rgb, texture2D(tB2, vUv).rgb, smoothstep(0.4, 1.0, k)), smoothstep(0.0, 0.35, k));
       }
       vec3 bl = texture2D(tBloom, vUv).rgb;
-      c = mix(c, bl, 0.075 + 0.16 * uFx.z);
+      c = mix(c, bl, 0.075 + 0.09 * uFx.z);
       c += max(bl - 0.95, 0.0) * 0.35;
       c += texture2D(tRay, vUv).rgb * uRayCol * uK.y;
       c *= uK.z;
@@ -166,10 +166,10 @@ export function createPost(ctx) {
       float g = dot(c, vec3(0.3, 0.55, 0.15));
       c = mix(vec3(g), c, uK.w * (1.0 - 0.45 * uFx.y));
       // 記憶：淡い金の光につつまれる
-      c = mix(c, vec3(g) * vec3(1.12, 1.0, 0.82) + vec3(0.05, 0.035, 0.01), uFx.z * 0.55);
+      c = mix(c, vec3(g) * vec3(1.12, 1.0, 0.82) + vec3(0.05, 0.035, 0.01), uFx.z * 0.26);
       vec2 q = (vUv - 0.5) * vec2(mix(1.0, uAsp, 0.35), 1.0);
       float v = dot(q, q);
-      c *= 1.0 - v * (0.34 + 0.5 * uFx.z);
+      c *= 1.0 - v * (0.34 + 0.3 * uFx.z);
       // 被弾・瀕死：画面の縁だけに赤をにじませる
       float ed = smoothstep(0.16, 0.62, v * 1.7);
       c = mix(c, vec3(0.62, 0.03, 0.06), ed * clamp(uFx.x * 0.85 + uFx.y * (0.34 + 0.12 * sin(uTime * 5.2)), 0.0, 0.9));
