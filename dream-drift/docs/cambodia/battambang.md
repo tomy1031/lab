@@ -30,8 +30,8 @@ Must be visible **on the starting grid**: 2, 3, 5 and 10. The present first fram
 ### 2.1 Ta Dambong statue [01][02] (+03 04 05)
 The heart of the course. The town is named after the lost stick of this legendary cowherd king ("bat dambang" = lost stick) [S].
 
-- **Pose**: sits upright, legs folded, knees very wide and flat, facing straight ahead. Strict left-right symmetry except the stick.
-- **Size**: written sources say 10 m and 11 m in all [S]; from the man standing by the pedestal in [02] I get about 8 m [M, rough]. Build 11 m [D]: rock base 0.5, pedestal 3.2, figure 7.3.
+- **Pose**: kneels, sitting back on his heels, knees spread very wide; no shins or feet visible in front, the soles visible from behind; faces straight ahead. Strict left-right symmetry except the stick.
+- **Size**: written sources say 10 m and 11 m in all [S]; from the man standing by the pedestal in [02] I get about 8 m [M, rough]. A Khmer paper gives the statue 6.5 m; with pedestal and rock about 10 m. Build 11 m [D]: rock base 0.5, pedestal 3.2, figure 7.3.
 - **Proportions** (figure height with crown = 1.00) [M on 02]:
 
 | Part | Size | Part | Size |
@@ -63,7 +63,7 @@ The heart of the course. The town is named after the lost stick of this legendar
   3. **thin flat concrete slab, 12 cm thick, sticking out 1.2 to 1.5 m** and running round the corners.
   Tier widths, bottom to top, about 1.00 / 0.84 / 0.68 / 0.50 / 0.26 of the hall width [E]. The top box is taller and has one 4-part window.
 - **Long side**: the top box runs the full length as a clerestory with 25 to 30 louvre groups; below it a wide, shallow roof (15 to 18 degrees) of grey-brown corrugated sheets, then one more yellow band, then a grey sheet-metal fascia over the stalls. The far end steps down as the near end does.
-- **Tower**: free white square shaft on the axis at one end. Shaft 3 x 3 m; from ridge to cap 2.8 times its width; flat cap slab sticking out 0.6 m, with a small stepped box on it; **clock: 12 short black strokes in a ring, no numerals**, hands not visible in any photo; under it 3 tall black slots; lower down groups of 3 short slots; on the cap a tapering mast 1.8 times the shaft width with a small flag. Total 28 to 30 m [E].
+- **Tower**: free white square shaft on the axis at the east (river) end of the eastern hall. Foot about 5 x 5 m, stepping in at the ridge; from ridge to cap 2.8 times its width; flat cap slab sticking out 0.6 m, with a small stepped box on it; **clock: 12 short black strokes in a ring, no numerals**, no hands (confirmed); under it 3 tall black slots; lower down groups of 3 short slots; on the cap a tapering mast 1.8 times the shaft width with a small flag. Total 28 to 30 m [E].
 - **Other end**: instead of a tower, a flat yellow pylon standing out from the middle of the gable with a square white clock panel [47].
 - **Skirt of stalls**, 3 to 5 m deep all round, hides the ground floor completely: rusty and blue sheet roofs at mixed heights, patched tarpaulins, striped red/green/white fascia, bamboo mats.
 - **Colours**: yellow seen in sun `#F2D691` to `#EDC789`, use `#E3BE5A`; slab edges `#C9B68C` with black streaks below; louvres `#4E3A2C`; long roof `#A89A84`; metal fascia `#8C959E`; tower `#F2ECE1` with grey streaks `#ABA096`.
@@ -127,7 +127,7 @@ Six loose parts. It is taken to pieces in under a minute, and that must be visib
 - It faces east, straight onto the Old Stone Bridge: keep this axis.
 
 ### 2.7 Old Stone Bridge, Spean Thmor Chas [46] (+12)
-- Built in 1916, the town's first concrete bridge [S: walking map], now closed to cars. Length 70 to 80 m [E], deck 6 m, slight rise in the middle.
+- Built in 1916, the town's first concrete bridge [S: walking map], now closed to cars. Length about 98 m [map]; shorter in the game, deck 6 m, slight rise in the middle.
 - **Three open arches**, pale blue-white `#C9D3D6`, each a thin curved rib with vertical posts and slanting struts up to the deck, so you see through it; brown timber fenders round the piers.
 - Rail: **square cream-yellow posts** with a cap, 1.1 m high, every 3 m, two thin steel pipes between. Deck edge ochre.
 - On the west bank by its head: a kilometre-zero stone and a pair of traditional lions [S: walking map].
@@ -172,7 +172,7 @@ Six loose parts. It is taken to pieces in under a minute, and that must be visib
 ### 2.12 Not in the lap, only on signs
 - **Wat Ek Phnom** `វត្តឯកភ្នំ` (11 km north): 11th-century sandstone ruin beside a modern temple and a large white Buddha [S].
 - **Phnom Banan** `ភ្នំបាណន់` [38]: 358 steps up a wooded hill between naga rails, lions at the foot, five stone towers on top [S].
-- **Independence Monument of Battambang** (opened August 2023, 22 m, dark red lotus tower, on the riverside) [S]: may stand small on the far skyline; no gameplay near it.
+- **Independence Monument of Battambang** (opened August 2023, 22 m, dark red lotus tower, on the riverside) [S]: stands on the west bank about 440 m north of the residence, between the old bridge and the station street; may be shown small; no gameplay near it.
 
 ---
 
@@ -249,7 +249,7 @@ Clear distance = shortest from any part to the centre line (props start at 14.4 
 |---|---|---|
 | Motorbikes | see spec-life 2.6; here also: two pupils and a bag, basket of oranges, bundle of rice straw wider than the road lane | everywhere; 60 % of all vehicles |
 | Remork | spec-life 2.1; canopies plain dark blue, green, grey | station, promenade, bamboo train |
-| Three-wheel rickshaw | white and yellow ones wait at the station [viewed, 9] | 2 only |
+| Three-wheel rickshaw | white and yellow ones wait at the station [viewed, 9] | 4 to 6, plain, no brand |
 | **Hand tractor + trailer** [23] | long handlebars, red engine box, trailer with blue rails `#2F5E9E`, striped sacks, 3 people on top; 5.5 m | 29-38, 67-74 % |
 | **Home-made truck** [25] | flat front of green sheet with yellow flash, no cab, brick-red chassis with white hand-painted hearts and leaf scrolls, four jeep wheels, a rice mill (blue box, red drum, tin hopper) on the back; 4.2 x 1.6 m | 20 %. Paint it with love: it is folk art |
 | Pot cart / ox cart | spec-life 2.5; pair of white zebu | 33 % |
@@ -320,7 +320,7 @@ Rules for drawing (canvas after the font has loaded, no Blender text, line heigh
 | 2 | សូមស្វាគមន៍ | welcome | read on photos, spec-life no. 16 | **yes**: start gate |
 | 3 | ខេត្តបាត់ដំបង | Battambang Province | Khmer Wikipedia article title | **yes**: entry board |
 | 4 | ក្រុងបាត់ដំបង | Battambang city | Khmer Wikipedia article title | yes |
-| 5 | ស្ថានីយ៍រថភ្លើងបាត់ដំបង | Battambang railway station | Khmer Wikipedia article title; agrees with what can be read on the present sign | yes, medium (only with today's paint, 2.3) |
+| 5 | ស្ថានីយរថភ្លើងបាត់ដំបង | Battambang railway station | the real board, December 2024; Wikipedia writes ស្ថានីយ៍ | yes, medium |
 | 6 | ណូរី | norry, bamboo train | Wikipedia "Norry" and its Khmer version | **yes**: bamboo-train halt, instead of the English/Japanese board |
 | 7 | ស្ទឹងសង្កែ | Sangker river | OpenStreetMap; Khmer Wikipedia | yes: plate at the bridge |
 | 8 | ផ្សារ | market | spec-life no. 20 (photo, Wiktionary) | **yes**: over the market entrance |
@@ -337,8 +337,8 @@ Rules for drawing (canvas after the font has loaded, no Blender text, line heigh
 | 19 | មាន់ដុតទឹកឃ្មុំ | honey grilled chicken | spec-life no. 30, photographed at the Battambang market | yes, on one cart |
 | 20 | ក្រូចថ្លុង | pomelo | Khmer Wikipedia | small price board |
 | 21 | ស្ករត្នោត | palm sugar | spec-life no. 39 | small board at 70 % |
-| 22 | តាដំបងក្រញូង | Ta Dambong Kranhoung | OSM name of the statue; other spellings exist (ក្រញ៉ូង) | **no**: ask a local reader first |
-| 23 | ផ្សាណាត់ | Phsar Nat | OSM only; ផ្សារណាត់ would be the regular spelling but I found no page for it | **no**: use no. 8 |
+| 22 | តាដំបងក្រញូង | Ta Dambong Kranhoung | confirmed: kampucheathmey.com 868906 and 1195881; respectful form លោកតាដំបងក្រញូង | yes, small |
+| 23 | ផ្សារណាត់ | Phsar Nat | confirmed: Sabay, CEN, Thmey Thmey, Troryorng | yes, large |
 | 24 | ហ្វារពន្លឺសិល្បៈ | Phare Ponleu Selpak | Wikipedia; OSM writes it without the last sign | no (an organisation's name) |
 | 25 | ក្រឡាន | kralan, rice cooked in bamboo | Wikipedia "Sticky rice in bamboo" (three times) | **yes**: kralan stall |
 
@@ -383,7 +383,7 @@ Rules for drawing (canvas after the font has loaded, no Blender text, line heigh
 **Not verified**
 - Statue: true height (8 to 11 m) and which way it faces.
 - Station: exact wording and spelling of today's board (low resolution); whether the clock has come back since December 2024; year of opening (1933 or 1953, sources differ).
-- Phsar Nat: which end carries the tower (river side or Street 3 side); all heights; whether its clock has hands; its official Khmer spelling.
+- Phsar Nat: all heights.
 - Residence: heights; whether the museum is open now.
 - Phnom Sampov height; old bridge length.
 - Railcar lengths; which train runs to Battambang at the moment (services changed often in 2024 to 2026).

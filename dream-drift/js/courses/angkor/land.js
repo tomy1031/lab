@@ -9,8 +9,8 @@ const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
 export const LAYERS = [
   { tex: 'grass', colors: ['#56762f', '#86984a'], size: 2.8 },
   { tex: 'gravel', colors: ['#a8683f', '#c08758'], size: 3.4, contrast: 0.5 },         // orange laterite dust
-  { tex: 'litter', colors: ['#6b4f34', '#80603d'], size: 2.6 },                          // swept forest floor
-  { tex: 'mud', colors: ['#6e5236', '#8a6a45'], size: 3.6, gloss: 0.3 },
+  { tex: 'litter', colors: ['#4e4a30', '#6b5a3a'], size: 2.6 },                          // swept forest floor
+  { tex: 'mud', colors: ['#4d4a2e', '#6d6140'], size: 3.6, gloss: 0.3 },
 ];
 export const forest = (x, z) => { // 0 open lawn … 1 forest floor
   const m = Math.max(Math.abs(x), Math.abs(z));
@@ -79,7 +79,7 @@ export function dust(K, { track }, stretches) {
         diffuseColor.a *= smoothstep(0.0, 0.34, vD.x * 1.25 - a * 0.78) * vD.y;`);
   };
   m.customProgramCacheKey = () => 'angkor-dust';
-  const T = track, N = T.N, pos = [], nor = [], ad = [], idx = [], v = new THREE.Vector3(), W = 4.6;
+  const T = track, N = T.N, pos = [], nor = [], ad = [], idx = [], v = new THREE.Vector3(), W = 5.8;
   for (const [from, to, width = 1] of stretches) for (const s of [-1, 1]) {
     const k0 = Math.round(from * N), k1 = Math.round(to * N);
     for (let k = k0; k <= k1; k++) {

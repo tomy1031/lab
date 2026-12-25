@@ -47,7 +47,7 @@ def barge(a, p, q, c=GOLD2, w=.16, h=.34, scales=True):  # a raking gable edge w
         for i in range(n): o = p.lerp(q, (i + .5) / n); a.stack([(.09, 0), (.12, .08), (0, .34)], GOLD, AU, 4, o.x, o.y, o.z + h * .8, smooth=False)
 
 
-@model('chanchhaya', ao=5.0)
+@model('chanchhaya', ao=5.0, cut=2.1)
 def chanchhaya(a):
     F, BK, X = -7.2, 7.2, 18.9                       # front, back, side of the colonnade
     bays = [5.6, 8.5, 11.4, 14.3, 17.2, 18.9]
@@ -57,11 +57,11 @@ def chanchhaya(a):
     for i in range(3): a.box(-3.0, 3.0, -14.6 + i * .35, -13.6, 0, .3 * (3 - i) if i == 0 else .3 * (3 - i), CREAM, skip='kb')
     a.box(-19.8, 19.8, F - .1, BK + .1, .9, 5, WALL, skip='tb'); a.box(-20, 20, F - .3, BK + .3, .9, 1.5, YEL); a.box(-20.1, 20.1, F - .4, BK + .4, 4.78, 5.06, CREAM); a.box(-19.95, 19.95, F - .22, BK + .22, 4.2, 4.78, TEAL, TEALM)
     if a.near:  # the running ornament in the frieze
-        n = 84
-        for i in range(n): x = -19.6 + 39.2 * (i + .5) / n; leaf(a, x, F - .22, 4.27, .36, .44, TEAL2 if i % 2 else '#bfe3d8', TEALM, .05)
+        n = 62
+        for i in range(n): x = -19.6 + 39.2 * (i + .5) / n; leaf(a, x, F - .22, 4.27, .5, .5, TEAL2 if i % 2 else '#bfe3d8', TEALM, .05)
         for sx in (-1, 1):
             with a.at((sx * 19.95, 0, 0), sx * math.pi / 2):
-                for i in range(30): leaf(a, -7 + 14 * (i + .5) / 30, 0, 4.27, .36, .44, TEAL2 if i % 2 else '#bfe3d8', TEALM, .05)
+                for i in range(22): leaf(a, -7 + 14 * (i + .5) / 22, 0, 4.27, .5, .5, TEAL2 if i % 2 else '#bfe3d8', TEALM, .05)
     def lower():
         for i, x in enumerate([7.05, 9.95, 12.85, 15.75, 18.3]):
             w = .62 if i < 4 else .5; y = F - .1
@@ -81,8 +81,8 @@ def chanchhaya(a):
         for x in bays: column(a, x, F, 5.12, 10.5); column(a, x, BK, 5.12, 10.5)
         for y in (-5.4, -1.8, 1.8, 5.4): column(a, X, y, 5.12, 10.4)
         for x in (5.6, 11.4, 15.6): column(a, x, -3.4, 5.12, 12.4, .5); column(a, x, 3.4, 5.12, 12.4, .5)
-        for i in range(len(bays) - 1): a.rail((bays[i] + .4, F, 5.12), (bays[i + 1] - .4, F, 5.12), .92, WHITE_, TEAL2 if i % 2 else WHITE_, .36, 9)
-        for y0, y1 in ((-7, -5.7), (-5.1, -2.1), (-1.5, 1.5), (2.1, 5.1), (5.7, 7)): a.rail((X, y0, 5.12), (X, y1, 5.12), .92, WHITE_, None, .42, 9)
+        for i in range(len(bays) - 1): a.rail((bays[i] + .4, F, 5.12), (bays[i + 1] - .4, F, 5.12), .92, WHITE_, TEAL2 if i % 2 else WHITE_, .46, 9)
+        for y0, y1 in ((-7, -5.7), (-5.1, -2.1), (-1.5, 1.5), (2.1, 5.1), (5.7, 7)): a.rail((X, y0, 5.12), (X, y1, 5.12), .92, WHITE_, None, .52, 9)
     a.both(hall)
     a.box(10.2, 16.4, -2.6, 3.6, 5.12, 12.2, '#eec97e', skip='tb'); a.box(-16.4, -13.2, -2.6, 3.6, 5.12, 12.2, '#eec97e', skip='tb')  # the closed rooms inside
     for x in (11.8, 14.8):
@@ -98,8 +98,8 @@ def chanchhaya(a):
             a.quad(*(((A[0], A[1], A[2] - TH), (B[0], B[1], B[2] - TH), B, A) if sy > 0 else ((B[0], B[1], B[2] - TH), (A[0], A[1], A[2] - TH), A, B)), GOLD, AU)                        # eave board
             a.quad(*(((A[0], A[1], A[2] - TH), (D[0], D[1], D[2] - TH), (C[0], C[1], C[2] - TH), (B[0], B[1], B[2] - TH)) if sy > 0 else ((B[0], B[1], B[2] - TH), (C[0], C[1], C[2] - TH), (D[0], D[1], D[2] - TH), (A[0], A[1], A[2] - TH))), '#f0dfb8')  # soffit
             if a.near:
-                n = int(abs(x1 + hip0 - x0) / .34)
-                for i in range(n): x = x0 + (x1 + hip0 - x0) * (i + .5) / n; a.poly([(x - .13, -y0 * sy, z0 - TH), (x, -y0 * sy, z0 - TH - .24), (x + .13, -y0 * sy, z0 - TH)][::1 if sy < 0 else -1], GOLD2, AU)  # the gold fringe
+                n = int(abs(x1 + hip0 - x0) / .44)
+                for i in range(n): x = x0 + (x1 + hip0 - x0) * (i + .5) / n; a.poly([(x - .17, -y0 * sy, z0 - TH), (x, -y0 * sy, z0 - TH - .28), (x + .17, -y0 * sy, z0 - TH)][::1 if sy < 0 else -1], GOLD2, AU)  # the gold fringe
     def side(xa, za, ya, xb, zb, yb):                                                                  # the hipped end of a skirt
         A, B, C, D = (xa, -ya, za), (xa, ya, za), (xb, yb, zb), (xb, -yb, zb); a.panel(A, B, C, D, rim=.36); a.quad((xa, -ya, za - TH), (xa, ya, za - TH), B, A, GOLD, AU)
         a.quad((xa, ya, za - TH), (xa, -ya, za - TH), (xb, -yb, zb - TH), (xb, yb, zb - TH), '#f0dfb8'); a.beam((xa, -ya, za), (xb, -yb, zb), .2, .16, GOLD, AU); a.beam((xa, ya, za), (xb, yb, zb), .2, .16, GOLD, AU)
@@ -130,7 +130,7 @@ def chanchhaya(a):
         # the apron roof below the gable
         A, B, C, D = (sx * 4.3, G - .5, 11.55), (sx * 4.3, F, 11.55), (sx * 3.2, F, 12.7), (sx * 3.2, G, 12.7); a.panel(*((A, B, C, D) if sx > 0 else (B, A, D, C)), rim=.3); a.flame(sx * 4.35, G - .55, 11.5, .8)
     a.beam((0, G - .1, zt), (0, 0, zt), .3, .34, GOLD, AU); a.horn(0, G - .1, zt + .3, 0, -1, 1.7)
-    a.carve([(-3.35, zb + .1), (3.35, zb + .1), (0, zt - .5)], y=G + .05, cell=.4); a.stack([(.55, 0), (.75, .5), (.5, 1.3), (0, 1.9)], GOLD2, AU, 8, 0, G, zb + 1.0)
+    a.carve([(-3.35, zb + .1), (3.35, zb + .1), (0, zt - .5)], y=G + .05, cell=.46); a.stack([(.55, 0), (.75, .5), (.5, 1.3), (0, 1.9)], GOLD2, AU, 8, 0, G, zb + 1.0)
     a.carve([(-3.1, 11.85), (3.1, 11.85), (3.1, 12.7), (-3.1, 12.7)], y=G, cell=.36); a.box(-3.5, 3.5, G - .15, G + .5, 12.7, 13.05, GOLD, AU); a.panel((-4.3, G - .5, 11.5), (4.3, G - .5, 11.5), (3.3, G, 11.95), (-3.3, G, 11.95), rim=.12, line=.06)
     for sx in (-1, 1):
         x = sx * 2.75; a.cbox(x, -8.6, 5.12, .95, .8, 6.3, TEAL, TEALM); a.cbox(x, -8.6, 5.12, 1.2, 1.05, .5, WHITE_); a.cbox(x, -8.6, 11.1, 1.25, 1.1, .4, TEAL2, TEALM)
@@ -194,7 +194,7 @@ def wall(a):
         if a.near: leaf(a, x, -.09, 3.25, .3, .6, '#e6ddca', g(), .02)
 
 
-def gabled(a, x0, x1, hw, zw, h, field, over=.8, white='#efe8d8', skirt=1.7, horns=True, axis='x', rim=.45):
+def gabled(a, x0, x1, hw, zw, h, field, over=.8, white='#efe8d8', skirt=1.7, horns=True, axis='x', rim=.45, bulb=0):
     """a hall roof along x: steep upper roof with a carved gable at x1, one flat skirt under it"""
     zs = zw + skirt * .75
     for sy in (1, -1):
@@ -202,11 +202,14 @@ def gabled(a, x0, x1, hw, zw, h, field, over=.8, white='#efe8d8', skirt=1.7, hor
         A, B, C, D = (x0, -(hw + skirt) * sy, zw), (x1 + over, -(hw + skirt) * sy, zw), (x1 + over, -(hw - .2) * sy, zs + .1), (x0, -(hw - .2) * sy, zs + .1); a.panel(*((A, B, C, D) if sy > 0 else (B, A, D, C)), field=field, rim=rim * .8)
         a.quad(*((A, D, C, B) if sy > 0 else (B, C, D, A)), '#e8d4a4'); barge(a, (x1 + .1, -(hw + .1) * sy, zs), (x1 + .1, 0, zw + h + .1), w=.2, h=.4); a.flame(x1 + .1, -(hw + .15) * sy, zs, 1.0); a.flame(x1 + over, -(hw + skirt) * sy, zw, .9)
     a.beam((x0, 0, zw + h - .1), (x1, 0, zw + h - .1), .36, .4, GOLD, AU)
-    with a.at((x1, 0, 0), math.pi / 2): a.carve([(-hw + .3, zs + .1), (hw - .3, zs + .1), (0, zw + h - .5)], y=0, cell=.6); a.box(-hw, hw, -.25, 0, zs - .3, zs + .1, GOLD, AU)
+    with a.at((x1, 0, 0), math.pi / 2): a.carve([(-hw + .3, zs + .1), (hw - .3, zs + .1), (0, zw + h - .5)], y=0, cell=.8); a.box(-hw, hw, -.25, 0, zs - .3, zs + .1, GOLD, AU)
     if horns: a.horn(x1 + .1, 0, zw + h + .2, 1, 0, 2.6, .17)
+    if bulb:
+        a.bulbs([(x0 + 1, 0, zw + h + .4), (x1, 0, zw + h + .4)], bulb)
+        for sy in (1, -1): a.bulbs([(x1 + .2, -(hw + .2) * sy, zs + .3), (x1 + .2, 0, zw + h + .5)], bulb); a.bulbs([(x0 + 1, -(hw + skirt) * sy, zw), (x1 + over, -(hw + skirt) * sy, zw)], bulb)
 
 
-@model('throne', ao=6.0, cut=2.6)
+@model('throne', ao=6.0, cut=3.6)
 def throne(a):
     """the Throne Hall (2.3), as it is seen over the wall: the long nave points at the river (-y here), a cross wing, the spire with the white head"""
     F = '#d08f4a'; W = '#f1ebdc'
@@ -215,13 +218,13 @@ def throne(a):
     a.box(-6.4, 6.4, -14, 13, 3, 11.5, W, skip='tb'); a.box(-12, 12, -3, 5, 3, 11.5, W, skip='tb')
     for sx in (-1, 1): a.beam((sx * 6.4, -20.8, .4), (sx * 6.4, -16.6, 3.6), .7, .7, '#8fa0ab')
     with a.at(rz=-math.pi / 2):  # along the nave
-        gabled(a, 0, 15.6, 6.0, 11.4, 10.4, F, over=1.6, skirt=2.6); gabled(a, 0, 11.6, 6.0, 12.3, 10.6, F, over=.6, skirt=2.2)
+        gabled(a, 0, 15.6, 6.0, 11.4, 10.4, F, over=1.6, skirt=2.6, bulb=.9); gabled(a, 0, 11.6, 6.0, 12.3, 10.6, F, over=.6, skirt=2.2)
     with a.at(rz=math.pi / 2): gabled(a, 0, 13.6, 6.0, 11.4, 10.0, F, over=1.4, skirt=2.6)
     def wing():
-        gabled(a, 0, 12.6, 4.4, 11.4, 8.0, F, over=1.4, skirt=2.4)
+        gabled(a, 0, 12.6, 4.4, 11.4, 8.0, F, over=1.4, skirt=2.4, bulb=.9)
         for y in [-15.6 + i * 2.5 for i in range(12 if a.near else 0)]:
-            if y < -4.5 or y > 6: a.stack([(.28, 0), (.24, .3), (.2, 7.9), (.42, 8.4)], '#ffffff', g(.15), 8, 8.4, y, 3, cap=False)
-        for x in (2.0, 5.2, 8.0): a.stack([(.28, 0), (.24, .3), (.2, 7.9), (.42, 8.4)], '#ffffff', g(.15), 8 if a.near else 4, x, -16.2, 3, cap=False)
+            if y < -4.5 or y > 6: a.stack([(.28, 0), (.24, .3), (.2, 7.9), (.42, 8.4)], '#ffffff', g(.15), 6, 8.4, y, 3, cap=False)
+        for x in (2.0, 5.2, 8.0): a.stack([(.28, 0), (.24, .3), (.2, 7.9), (.42, 8.4)], '#ffffff', g(.15), 6 if a.near else 4, x, -16.2, 3, cap=False)
         for x in (2.0, 5.2): a.box(x - .7, x + .7, -14.1, -14, 3.2, 8.4, '#5a4632', g(.2), 'k')
         for y in (-11, -7, 9): a.box(6.4, 6.5, y - .6, y + .6, 4.2, 8.2, '#5a4632', g(.2), 'l')
     a.both(wing)
@@ -229,11 +232,11 @@ def throne(a):
     for y in (-9.5, 9.5): spire(a, 0, y, 21.6, 10, 2.6, 4, '#e2b45c', fine=False)
 
 
-@model('silver', ao=6.0, cut=2.6)
+@model('silver', ao=6.0, cut=3.6)
 def silver(a):
     """the Silver Pagoda roof and the white bell stupas round it (2.4)"""
     W = '#f1ebdc'; a.box(-7, 7, -13, 13, 0, 2, '#efe3c4', skip='b'); a.box(-5.2, 5.2, -11, 11, 2, 8.6, W, skip='tb')
-    with a.at(rz=-math.pi / 2): gabled(a, 0, 12.4, 5.2, 8.5, 8.6, '#d9932f', over=1.4, skirt=2.4); gabled(a, 0, 8.8, 5.2, 9.3, 8.8, '#d9932f', over=.6, skirt=2.0)
+    with a.at(rz=-math.pi / 2): gabled(a, 0, 12.4, 5.2, 8.5, 8.6, '#d9932f', over=1.4, skirt=2.4, bulb=.9); gabled(a, 0, 8.8, 5.2, 9.3, 8.8, '#d9932f', over=.6, skirt=2.0)
     with a.at(rz=math.pi / 2): gabled(a, 0, 12.4, 5.2, 8.5, 8.6, '#d9932f', over=1.4, skirt=2.4)
     for x in (-6.6, -3.3, 0, 3.3, 6.6): a.stack([(.26, 0), (.2, .3), (.2, 6.2), (.36, 6.5)], '#ffffff', g(.15), 8 if a.near else 4, x, -12.4, 2, cap=False)
     def pair(): stupa(a, 13, -16, 0, 20); stupa(a, 13, 17, 0, 24)
@@ -241,7 +244,7 @@ def silver(a):
 
 def stupa(a, x, y, z, h, c='#e3e0d6', c2='#d2cdbf'):
     """a bell stupa: stepped square foot, bell, square box, ringed needle"""
-    r = h * .19; n = 10 if a.near else 6
+    r = h * .19; n = 8 if a.near else 6
     a.stack([(r, 0), (r, h * .06), (r * .9, h * .06), (r * .9, h * .14), (r * .95, h * .15), (r * .74, h * .15), (r * .74, h * .22), (r * .8, h * .23), (r * .6, h * .23)], c, g(), 'redent' if a.near else 'square', x, y, z, smooth=False)
     a.stack([(r * .62, h * .23), (r * .64, h * .26), (r * .5, h * .29), (r * .46, h * .38), (r * .36, h * .45), (r * .22, h * .47)], c, g(), n, x, y, z); a.stack([(r * .26, 0), (r * .26, h * .05), (r * .32, h * .06), (r * .18, h * .065)], c2, g(), 'square', x, y, z + h * .465)
     k = 7 if a.near else 3; prof = [(r * .2 * (1 - i / k) + .02, h * .4 * i / k * 1.0) if j else (r * .27 * (1 - i / k) + .03, h * .4 * i / k) for i in range(k) for j in (0, 1)]; a.stack([(p, q + (h * .02 if i % 2 else 0)) for i, (p, q) in enumerate(prof)] + [(0, h * .47)], c2, g(), n if n < 9 else 8, x, y, z + h * .53)

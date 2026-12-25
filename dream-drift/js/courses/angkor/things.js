@@ -38,12 +38,36 @@ const bicycle = (b, q, c, spin) => {
   for (let i = 0; i < 4; i++) { const y = 0.72 + i * 0.075; b.slab(0.32 - (3 - i) * 0.015, 0.012, 0.012, { at: [0, y, 0.62], ...STEEL }); b.slab(0.32 - (3 - i) * 0.015, 0.012, 0.012, { at: [0, y, 0.41], ...STEEL }); for (const k of [-1, 1]) b.slab(0.012, 0.012, 0.21, { at: [k * (0.16 - (3 - i) * 0.0075), y, 0.515], ...STEEL }); }
   b.slab(0.28, 0.012, 0.2, { at: [0, 0.71, 0.515], c: '#8d9296' }); b.box(0.12, 0.025, 0.34, { at: [0, 0.68, -0.52], ...STEEL, bevel: 0.005 }); b.box(0.06, 0.02, 0.42, { at: [0, 0.665, 0.54], c, bevel: 0.008, gloss: 0.5 }); b.bar([0.02, 0.02, -0.2], [0.12, 0.3, -0.1], 0.01, STEEL);
 };
-part('bicycle', { variants: 3, blob: [0.5, 1.5], to: [30, 110], cell: 0.05, build: (b, v, q) => b.at([0, 0, 0], [0, 0, -0.1], 1, () => bicycle(b, q, ['#2c3b52', '#7fb7a8', '#c8b9a0'][v], false)) });
 /** riding: 0 schoolgirl, 1 schoolboy (white shirt, dark blue), 2 a visitor, 3 a gardener of the park */
 part('bicycleRide', { variants: 4, blob: [0.6, 1.6], to: [36, 130], cell: 0.05, build: (b, v, q) => {
   bicycle(b, q, ['#c06a78', '#2c3b52', '#7fb7a8', '#5d6a3c'][v], true);
   const w = [outfit('pupil', 0), outfit('pupil', 1), outfit('visitor', 1), { ...outfit('man', 2), shirt: '#6d7a4c', pants: '#4a5238', sleeves: 'long' }][v], s = v < 2 ? 0.88 : 1;
   figure(b, { q, ...w, s, hip: [0, 0.97, -0.2], lean: 0.18, hands: { l: [0.27, 1.0, 0.12], r: [-0.27, 1.0, 0.12] }, feet: { l: [0.11, 0.42, 0.06], r: [-0.11, 0.2, -0.04] }, knees: { l: [0.2, 0.4, 1], r: [-0.2, 0.4, 1] } });
+} });
+
+/** an arrow board of dark red planks on two short posts. 0 points left, 1 right (for who stands in front of it) */
+part('bendBoard', { variants: 2, blob: [1.4, 0.4], to: [40, 190], cell: 0.05, build: (b, v, q) => {
+  const wood = { c: '#5e2f28', surf: 'wood', gloss: 0.25 }, d = v ? 1 : -1; for (const x of [-0.42, 0.42]) b.box(0.09, 0.62, 0.09, { at: [x, 0.3, -0.05], ...wood, c: '#4a3527', bevel: 0.015 });
+  for (const y of [0.66, 0.93]) b.box(1.42, 0.255, 0.05, { at: [0, y, 0], ...wood, bevel: 0.015 });
+  for (const x of [-0.36, 0.02]) for (const s of [-1, 1]) b.box(0.42, 0.105, 0.03, { at: [d * (x + 0.17), 0.795 + s * 0.125, 0.035], rot: [0, 0, -d * s * 0.72], c: '#fff0d8', bevel: q ? 0 : 0.01 });
+} });
+
+/** a platform for looking out, built round a trunk beside the timber deck: planks, rope rail, a small leaf roof, two visitors. y 0 = its floor */
+part('lookout', { variants: 2, to: [46, 200], cell: 0.07, build: (b, v, q) => {
+  const wood = { c: '#8a6848', surf: 'wood', gloss: 0.15 }, dark = { ...wood, c: '#5f4631' };
+  for (let i = 0; i < (q ? 4 : 9); i++) b.box(3.4, 0.07, q ? 0.8 : 0.36, { at: [0, -0.07, -1.5 + i * (q ? 1 : 0.376)], ...wood, c: ['#8a6848', '#7c5c3f', '#94724f'][i % 3], bevel: q ? 0 : 0.012 });
+  for (const x of [-1.6, 1.6]) for (const z of [-1.6, 1.6]) { b.bar([x, -9, z], [x, z < 0 ? 2.6 : 2.25, z], 0.085, dark); b.bar([x, -1.5, z], [x * 0.35, -0.12, z], 0.055, dark); }
+  for (const y of [0.55, 0.98]) { for (const x of [-1.6, 1.6]) b.bar([x, y, -1.6], [x, y, 1.6], 0.035, wood); b.bar([-1.6, y, 1.6], [1.6, y, 1.6], 0.035, wood); }
+  for (const s of [-1, 1]) b.box(4.4, 0.13, 2.35, { at: [0, 2.83, s * 1.0], rot: [s * 0.42, 0, 0], c: '#a08a58', surf: 'thatch', bevel: 0.05 }); b.bar([-2.2, 3.32, 0], [2.2, 3.32, 0], 0.09, { c: '#83704a', surf: 'thatch' });
+  b.at([-0.7, 0, 0.95], [0, 0.25, 0], 1, () => standing(b, { q, ...outfit('visitor', v), hands: v ? { l: [0.42, 1.75, 0.2], r: [-0.2, 1.05, 0.3] } : { l: [0.12, 1.42, 0.34], r: [-0.12, 1.42, 0.34] } })); b.at([0.65, 0, 0.9], [0, -0.3, 0], 0.98, () => standing(b, { q, ...outfit('woman', v + 1), hands: { l: [0.2, 1.05, 0.34], r: [-0.4, 1.7, 0.2] } }));
+} });
+
+/** the yellow gas balloon west of the temple, high on its cable. y 0 = the ground */
+part('gasBalloon', { variants: 1, to: [260, 1600], cell: 0.4, build: (b, v, q) => {
+  const Y = 58, n = q ? 14 : 24, R = 8.2; b.lathe([[0, -8.2], [2.4, -7.85], [4.9, -6.6], [6.9, -4.4], [8.0, -1.8], [R, 0.4], [7.8, 2.9], [6.5, 5.2], [4.3, 7.0], [1.9, 7.95], [0, 8.2]], { at: [0, Y + 10, 0], seg: n, c: '#f2c21c', gloss: 0.35, surf: 'cloth' });
+  b.at([0, Y + 9.8, 0], [Math.PI / 2, 0, 0], 1, () => b.ring(R + 0.03, 0.12, { c: '#d9a412', rows: n }));
+  for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, c = Math.cos(a), s = Math.sin(a); b.bar([c * 5.4, Y + 3.9, s * 5.4], [c * 2.0, Y - 1.6, s * 2.0], 0.05, { c: '#e8e2d0' }); }
+  b.at([0, Y - 2.2, 0], [Math.PI / 2, 0, 0], 1, () => { b.ring(2.0, 0.3, { c: '#4a5a66', rows: 12 }); }); b.cyl(1.9, 1.9, 0.14, { at: [0, Y - 2.9, 0], c: '#3f4c56', seg: 12 }); b.bar([0, 0, 0], [0, Y - 2.8, 0], 0.045, { c: '#3a3f44' });
 } });
 
 /** the long wooden boat. 0 a cleaner of the moat with a net, 1 a man at the pole with two guests. Water at y 0 */

@@ -38,15 +38,16 @@ If time is short, build 1, 2, 3, 6 and 9 first. They change the first impression
 
 Guardian spirit of the coast and of travellers. Drivers stop and pay respects on the way up. Treat as a sacred place (section 7).
 
-**Size.** The operator states 29 m high, 8 m wide, face 3.6 m, cement, three-platform altar, built 27 February 2010 to 3 May 2012 (S). Figure : base height measures 1.85 : 1 (M, side view [16]). The photos do not support 29 m: a 3.6 m face gives a figure of 12 to 15 m, and people standing at the base in [17] give about 20 to 23 m in total (E). **Build to the ratios below as one model with a single scale value.** Start at the published 29 m (figure 18.8, base 10.2); beside a 16 m road the extra size reads as "huge", which is the real feeling. Drop toward 23 m if visitors and urns look like toys next to her.
+**Size.** The operator states 29 m high, 8 m wide, face 3.6 m, cement, three-platform altar, built 27 February 2010 to 3 May 2012 (S). Figure : base height measures 1.85 : 1 (M, side view [16]). The true height is not settled: measuring the photos gives contradictory results. Keep the published 29 m. From the satellite picture: knee to knee 13–14 m, lowest step 21–22 m. **Build to the ratios below as one model with a single scale value.** Start at the published 29 m (figure 18.8, base 10.2); beside a 16 m road the extra size reads as "huge", which is the real feeling.
 
 **Figure.**
-- Cross-legged, upright, facing straight ahead. Let H = figure height from seat to top of the topknot. **Knee to knee 1.2 H** (she is wider than tall), across the upper arms 0.57 H, front to back about 0.8 H (M, corrected for perspective, E).
+- She faces the sea, south-south-west (Khmer source: បែរមុខសំដៅទៅសមុទ្រ). In the game aim at about lap 0.87.
+- Cross-legged, upright, facing straight ahead. Let H = figure height from seat to top of the topknot. **Knee to knee 0.75–0.85 H** (she is taller than wide), across the upper arms 0.57 H, front to back about 0.8 H (M, corrected for perspective, E).
 - **Both hands rest palm-down on the knees**, arms long and slightly bent. This is not the earth-touching or lap-meditation pose of a Buddha image.
 - **Large head: crown to chin 0.29 H**, face from hairline to chin 0.24 H, topknot another 0.05 H, shoulder line at 0.62 H above the seat (M). Smooth black hair pulled back, **small round topknot with a thin gold band**. Large ears with round dark studs. Thin arched brows, open eyes, red lips, calm half smile.
 - White long-sleeved fitted blouse. **Golden-yellow sash (sbai)** over her left shoulder (right side as you look at her), crossing the chest and going under her right arm, with one straight flat tail hanging down in front to the lap.
 - Two strands of large grey-gold beads. Bracelets on both wrists.
-- Dark indigo wrapped skirt with broad soft folds. Bare shins and feet cross in front, pink-beige.
+- Royal blue-violet wrapped skirt with broad soft folds. Bare shins and feet cross in front, pink-beige.
 
 **Base.**
 - Three stacked platforms. Top platform 1.25 x the knee width; platform widths about 1 : 1.25 : 1.55 (M). Each platform: thin flared top lip, a waist with two rounded horizontal mouldings, then a wide sloping apron.
@@ -61,10 +62,10 @@ Guardian spirit of the coast and of travellers. Drivers stop and pay respects on
 |---|---|
 | Blouse | #E5E1D4 / #F2F0E7 / #FBFAF5 |
 | Sash | #DA9D04 / #E4A704 / #EEB307 |
-| Skirt | #14223E / #394666 / #5D6A8C |
+| Skirt | #1E2A6E / #2C3C94 / #5A66B8 |
 | Skin | #E8D3BD, slightly pink |
 | Hair | #2A2A2E |
-| Base, sun | #2F5F8E / #4F88B5 / #8FB4CC. It reads as clear sky blue |
+| Base, sun | #2F86B8 / #5FB2DC / #A6DCF2. It reads as clear sky blue |
 | Base, in the wet or in cloud | #133251 / #22568A |
 | Gold band | #C9A24A |
 | Urns | #D98A1E |
@@ -83,7 +84,7 @@ Opened 14 February 1925 (S). Today it is a working hotel, restored and reopened 
 **Which state to build.** The building has had three looks:
 | State | Look | Roofline |
 |---|---|---|
-| A. Today, since 2018 | Grey-green walls, white trim, pale pink-white shutters, lawn and white balustrade | Wings have a closed fourth row of windows under a **shallow curved vault roof** |
+| A. Today, since 2018 | Light cool grey walls, near-white roofs, white trim, pale pink-white shutters, lawn and white balustrade | Wings have a closed fourth row of windows under a **shallow curved vault roof** |
 | B. Bare concrete, 2012 to about 2016 [02][04][05] | Pale grey, no windows | As C |
 | C. Ruin, until about 2011 [01][03][06] | Dark grey with vivid orange lichen, empty windows | Flat roof terraces, small open corner belvederes |
 
@@ -118,9 +119,9 @@ The other wing mirrors this. Between them is a **recess 13 m wide**:
 **Colours.**
 | Part | A, today | C, ruin |
 |---|---|---|
-| Wall | #9BA294 (E: the only clear photo is at dusk, measured #5B615F) | #756E70 render, #563A33 under lichen |
-| Trim, rails | #E9E9E2 | #8A8780 |
-| Shutters | #E2CFCB, frames dark red-brown #5E2F2C (E) | none, openings #1A1614 |
+| Wall | #B4B5B7, lit #C6CCD4, shade #8891A2 (daylight photos of the hotel, slight blue cast) | #756E70 render, #563A33 under lichen |
+| Trim, rails | #EEF0F2 | #8A8780 |
+| Shutters | #E2CFCB, frames thin dark plum #4A2A3C | none, openings #1A1614 |
 | Glass | green #2F7A5C (E) | none |
 | Roof | #A9B4BA | #6C6A64 |
 | Lichen | none | #BB6730 / #CA753C / #D38D5D, in sheets on the weather side |
@@ -134,10 +135,10 @@ The other wing mirrors this. Between them is a **recess 13 m wide**:
 
 Built in 1928, probably (S; some sources give the early 1920s). Returned to the Catholic Church in 2017; restoration for worship is under way, aimed at the 2028 centenary (S). A real place of worship, not a haunted ruin.
 
-- **Plan (OSM, M):** nave about 20 x 8.5 m; square tower about 5.5 m at one end; low flat-roofed annex at the far end on one long side. All together about 25 x 15 m.
+- **Plan (OSM, M):** nave about 20 x 8.5 m; square tower about 5.5 m at one end; low flat-roofed annex at the far end on one long side; seen from the tower front, the door with its steps and the annex are both on the LEFT. All together about 25 x 15 m.
 - **Heights (M from people):** tower cornice about 11.5 m; spire 4.3 m; cross 1.3 m; total about 17 m. Nave eaves about 7.5 m.
 - **Tower:** plain, string course at half height, one **small round window** near the top of each face, projecting cornice, then a **four-sided pyramid spire with slightly flared foot**, stone block, plain cross. The front face has a large raised cross and no door. **The arched door (3 m) with 4 steps is on the side of the tower.**
-- **Nave:** under the eaves a row of about **8 blind round arches**; below, tall narrow round-arched windows. The roof is low-pitched and almost hidden behind the wall top.
+- **Nave:** under the eaves a row of about **8 blind round arches**; below, tall narrow round-arched windows. The roof is a round concrete barrel vault under rust-brown moss, clearly visible from above; the far end wall has a semicircular top.
 - **Wall:** irregular polygonal rubble, stones 0.3 to 0.6 m, with **thick raised mortar ribs** between them [10]. Not cut blocks in rows.
 - **Colours:** stone #432514 / #9B5B31 / #B07C52; lichen #963516 to #D56C34; white lichen spots #C9C2B4; spire #553720 to #8A4A2C; mortar #6F6258. In sun the whole church looks **orange-brown**, in cloud nearly black-brown.
 - **Setting:** alone on a low scrub knoll. Pale gravel path #DBBD9C from the road. Visitors sit on the plinth. The big yellow hotel shows small in the distance behind it.
@@ -215,9 +216,9 @@ Only as small or distant items; the course is the mountain.
 ### 3.1 The true arrangement
 
 Coming up from Kampot: straight foot road with flower hedges, then forest hairpins (7 sharp bends on the main climb), then **Lok Yeay Mao on the right**, **the Black Palace on the left**, then the open plateau.
-On the plateau, with the **sea and cliff on your left**, the order is palace (left, on the edge), water tower (right, inland), church (right, inland), Wat Sampov Pram (left, on the edge). The yellow hotel is inland beyond the church. Popokvil is inland, to the right. (OSM; a local travel guide gives the same sides.)
+On the plateau, with the **sea and cliff on your left**, the order is palace (left, on the edge), water tower (right, inland), church (left, 65 m from the cliff), Wat Sampov Pram (left, on the edge). The yellow hotel is also left of the main road, farther from the edge. Popokvil is inland, to the right. (OSM; a local travel guide gives the same sides.)
 
-From the palace: water tower 340 m, church 710 m, Wat Sampov Pram 1.3 km, yellow hotel 1.8 km, Popokvil 4.9 km, statue and Black Palace 5.5 km.
+From the palace: water tower 340 m, church 710 m, Wat Sampov Pram 1.4 km, yellow hotel 1.8 km, Popokvil 4.9 km, statue and Black Palace 5.5 km.
 
 **The present loop fits this well.** It runs with the outside on the left and the inside on the right, so "sea left, plateau right" is right for more than half the lap. Keep all 20 road points, the width and the bank.
 
@@ -248,7 +249,7 @@ From the palace: water tower 340 m, church 710 m, Wat Sampov Pram 1.3 km, yellow
 | **0%** start, y 40 | **Bokor Palace**, front to the road, facade at d -28, stem and lawn behind, white balustrade at the edge, cloud sea beyond | Parking: white pickup, white saloon, motorbikes, 4 to 6 visitors with phones, bin | Gate with ភ្នំបូកគោ. Clear air, long view |
 | 1 to 5% | End of the palace lawn, gazebo, cliff edge, steel rail starts | Open heath, golden grass, boulders | Thin mist wisps |
 | 5% | Rail, sky | **Water tower** on its boulder hill, d +48 | |
-| 12% | Rail, sea of cloud | **Church** on its knoll, d +34, tower toward the road, gravel path | Marker posts on the bend |
+| 12% | Rail, sea of cloud | **Church** on its knoll, d -40 (true side; +34 only as a layout liberty), tower toward the road, gravel path | Marker posts on the bend |
 | 15 to 22% | Drop, forest far below | **Yellow hotel** small and far, near the loop centre, model at 0.4 scale. Boulder knoll at 22%, d +30 | Best sun of the lap |
 | 25 to 38% | **The big view**: forest, coast, sea, island. Viewpoint at 30%, d -20: concrete edge, 3 people, one stall umbrella | Low rock cut, dwarf trees, pitcher plants in wet grass | Rail, then concrete parapet |
 | 40 to 44% | Cloud bank level with the road | Pennant strings begin, red and orange flags | First thick mist, 1 to 2 s |
@@ -265,7 +266,7 @@ Notes
 - Face the statue toward the climb, about 80 to 84%, so drivers meet her front and three-quarter view. Which way she really faces is not verified.
 - Move the jump from 86% to about 77 to 79%, so nobody flies past her plaza.
 - The mist at 94 to 99% is doing layout work: palace and statue are 5.5 km apart in reality and must not be in one frame.
-- The sides at 12% and at 50% must not be swapped: church inland, temple on the edge.
+- In reality church and temple both stand on the sea side; only the water tower is inland.
 - Kampot items, optional: a small brown durian and pepper columns near the stalls at 63 to 66%; salt pans and the old bridge as flat distant pieces on the lowland below 25 to 38%.
 
 ---
@@ -432,10 +433,10 @@ Numbers on signs: "20" in ordinary digits is what the real sign shows.
 
 **Not verified**
 1. Which look of the palace local people think of. Ask students (section 2.2).
-2. The palace's present paint. The clear photo is from about 2018 and at dusk. Booking sites announced renovation work, exterior included, for 15 January to 31 May 2026; I found no photo from after that.
+2. The palace's present paint. Booking sites announced renovation work, exterior included, for 15 January to 31 May 2026; I found no photo from after that.
 3. Which way the palace front and the statue face. Map geometry suggests the palace front looks inland (north-east); photo captions call the same front "south".
 4. Heights of the water tower, church, temple and durian: my estimates from photos.
-5. The statue's true height. The published 29 m does not fit the published 3.6 m face or the photos (20 to 23 m). Use the ratios.
+5. The statue's true height: not settled. Keep 29 m.
 6. Which five rocks are "the five boats". Any five boat-shaped rocks beside the hall are my arrangement.
 7. How the church looks today, as restoration has begun. The photos are from 2006 to 2019.
 8. Recent changes on the plateau from 2024 to 2026 in general.

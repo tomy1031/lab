@@ -55,10 +55,21 @@ def baphuon():
     m.loft([(redent(4.4, 1.05, False), y), (redent(4.2, 1.05, False), y + 2.0), (redent(3.4, 1.05, False), y + 2.3), (redent(3.1, 1.05, False), y + 3.6)], BLOCK, .5); return m
 
 
+def kravan():
+    """Prasat Kravan: five brick towers in one row on one low platform, only the middle one still high"""
+    m = M(); terrace(m, 13.4, 3.6, 0, 1.0, .5, 0, 0); stairs(m, 0, 4.0, 0, 1.0, 2.0, 1.4, 0, 4)
+    for x, w, n, broken in ((0, 2.25, 5, .92), (-5.3, 1.85, 5, .34), (5.3, 1.85, 5, .42), (-10.2, 1.75, 5, .22), (10.2, 1.75, 5, .30)):
+        o = np.array([x, 0], f32); h = 3.9 if x == 0 else 3.3; m.loft([(redent(w * f, 1.08, False) + o, 1.0 + v) for f, v in ((1.12, 0), (1.12, .35), (1, .55), (1, h - .5), (1.12, h - .3), (1.14, h))], LATERITE, .56)
+        tower(m, x, 1.0 + h, 0, w * 1.0, 7.2 if x == 0 else 6.0, n, 1.04, 1.7, seed=int(20 + x), broken=broken, knob=False, tone=.55, few=True)
+        opening(m, x, 1.25, w * 1.10, 1.0, 2.1, 0, 0, .3, .62, door=True); pediment(m, x, 3.5, w * 1.14, 1.05, 1.5, 0, .6)
+        for q in (-1, 1): m.box((x + q * w * .74, 1.5, w * 1.05), (.5, 1.9, .16), LATERITE, .64)
+    return m
+
+
 def landing():
     """the platform of Srah Srang: two terraces going down to the water. z = 0 at the road side, the water at +z"""
     m = M(); m.box((0, -4, 5.0), (15, 4.5, 10), BLOCK, .56); m.sweep([(.0, -.6), (.3, -.4), (.3, -.1), (.12, 0), (.12, .3), (.32, .42), (.32, .56), (0, .56)], rect(7.5, 5, 0, 5), CARVED, .55, closed=True); m.box((0, -4, 11.2), (10, 4.05, 3.4), BLOCK, .54); m.box((0, -4, 13.4), (8.5, 3.4, 2.4), BLOCK, .52); stairs(m, 0, 14.4, -2.6, 2.2, 6, 3.0, 0, 6, .7); return m
 
 
 if __name__ == '__main__':
-    finish('ruins', {'suorprat': suorprat(), 'thommanon': prasat(), 'baksei': baksei(), 'takeo': takeo(), 'landing': landing()}, dist=4, samples=48, wear=.05, boost=.65); finish('baphuon', {'half': baphuon()}, dist=4, samples=48, wear=.04, boost=.65, half=True)
+    finish('ruins', {'suorprat': suorprat(), 'thommanon': prasat(), 'baksei': baksei(), 'takeo': takeo(), 'landing': landing(), 'kravan': kravan()}, dist=4, samples=48, wear=.05, boost=.65); finish('baphuon', {'half': baphuon()}, dist=4, samples=48, wear=.04, boost=.65, half=True)

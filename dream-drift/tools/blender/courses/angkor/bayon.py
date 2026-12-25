@@ -24,12 +24,12 @@ def build(lod):
     m = M(); r = random.Random(4); A, B = 30.0, 35.0
     # outer gallery: a low terrace, two rows of pillars, a few lintels left, the wall with the reliefs
     terrace(m, A + 1.4, B + 1.4, 0, 1.3, .8, lod=lod)
-    R = rect(A, B); step = 2.0 if lod else 4.0
+    R = rect(A, B); step = 2.3 if lod else 4.6
     for i in range(4):
         for j, (x, z, ry) in enumerate(along(R[i], R[(i + 1) % 4], step, .5)):
-            o = np.array([math.sin(ry), math.cos(ry)]); h = r.choice([3.0, 3.0, 3.0, 2.7, 3.1, 1.6]); post(m, x, 1.3, z, h, .46, .55)
-            if lod: post(m, x - o[0] * 1.9, 1.3, z - o[1] * 1.9, r.choice([3.1, 3.1, 2.4]), .42, .5)
-            if h > 2.9 and r.random() < .62: m.box((x + math.cos(ry) * step / 2, 4.3, z - math.sin(ry) * step / 2), (step + .3, .5, .55), CARVED, .53, ry)
+            o = np.array([math.sin(ry), math.cos(ry)]); whole = r.random() < .86; h = 3.0 if whole else r.choice([1.2, 2.1]); post(m, x, 1.3, z, h, .62, .55)
+            if lod: post(m, x - o[0] * 1.9, 1.3, z - o[1] * 1.9, 3.0, .56, .5)
+            if whole and r.random() < .88: m.box((x + math.cos(ry) * step * .12, 4.3, z - math.sin(ry) * step * .12), (step * (1.25 if r.random() < .8 else .7), .55, .72), CARVED, .53, ry)
     m.sweep([(-4.2, 1.3), (-4.2, 5.0), (-4.0, 5.0), (-4.0, 5.4), (-4.9, 5.4), (-4.9, 1.3)], R, BLOCK, .42, closed=True)
     for an, d in ((0, B), (pi, B), (pi / 2, A), (-pi / 2, A)):
         c, s = math.sin(an), math.cos(an); m.box((c * (d - 1), 1.3, s * (d - 1)), (6.5 if c == 0 else 6, 4.2, 6 if c == 0 else 6.5), CARVED, .47); stairs(m, c * (d + 2.0), s * (d + 2.0), 0, 1.3, 4.0, 2.2, an, 4, lod=lod); opening(m, c * (d + 2.02), 1.4, s * (d + 2.02), 1.7, 3.1, an, 0, .3, door=True); pediment(m, c * (d + 2), 5.5, s * (d + 2), 2.6, 3.2, an, lod=lod)

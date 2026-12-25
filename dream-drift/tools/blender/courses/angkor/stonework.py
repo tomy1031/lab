@@ -99,7 +99,7 @@ class M:
 
     def plate(self, outline, z0, z1, kind=CARVED, tone=0.5, at=(0, 0, 0), ry=0.0):
         """an outline [(x, y)] standing upright, between z0 (back) and z1 (front)"""
-        o = np.asarray(outline, f32); n = len(o); V = np.concatenate([np.c_[o, np.full(n, z0)], np.c_[o, np.full(n, z1)]]); e = ear(o * (1, -1), 0)[:, ::1]
+        o = np.asarray(outline, f32); o = o if area(o) > 0 else o[::-1]; n = len(o); V = np.concatenate([np.c_[o, np.full(n, z0)], np.c_[o, np.full(n, z1)]]); e = ear(o * (1, -1), 0)[:, ::1]
         a = np.arange(n); b = (a + 1) % n; F = np.concatenate([np.stack([a, b, n + a], 1), np.stack([b, n + b, n + a], 1), e + n, e[:, ::-1]])
         m = M().add(V, F, kind, tone); return self.put(m, at, ry)
 

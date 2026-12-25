@@ -15,11 +15,15 @@ export function life(K, ctx, w, sun) {
 
   // ---- people: the morning crowd along the start and at the corner by the water, phones up; families further round
   const line = (from, to, side, off, every, o = {}) => K.along({ from, to, side, off, every, jitter: 0.5, face: 'road', ...o });
-  K.crowd([...line(0.966, 0.034, 1, 1.5, 1.15), ...line(0.972, 0.03, 1, 2.9, 1.3), ...line(0.975, 0.012, -1, 1.7, 1.7)], { palette: 'khmer', excited: 0.75, kids: 0.25 });
-  const cam = line(0.052, 0.098, 1, 1.5, 0.95), cam2 = line(0.055, 0.094, 1, 2.7, 1.1); K.crowd([...cam, ...cam2].map((s) => ({ ...s, ry: Math.atan2(P.TEMPLE.x - s.x, -s.z) })), { palette: 'khmer', act: 5, kids: 0.12, seed: 4 });
+  K.crowd([...line(0.968, 0.032, 1, 1.5, 1.6), ...line(0.976, 0.024, 1, 2.9, 2.4), ...line(0.977, 0.012, -1, 1.7, 2.6)], { palette: 'khmer', excited: 0.75, kids: 0.25 });
+  const cam = line(0.052, 0.098, 1, 1.5, 1.1), cam2 = line(0.057, 0.092, 1, 2.7, 1.5); K.crowd([...cam, ...cam2].map((s) => ({ ...s, ry: Math.atan2(P.TEMPLE.x - s.x, -s.z) })), { palette: 'khmer', act: 5, kids: 0.12, seed: 4 });
   K.crowd([...line(0.255, 0.285, 1, 2.2, 2.4), ...line(0.345, 0.372, 1, 2.0, 1.8), ...line(0.655, 0.72, 1, 3.0, 2.6), ...line(0.668, 0.7, -1, 2.4, 2.2), ...line(0.905, 0.925, 1, 2.0, 1.9)], { palette: 'khmer', excited: 0.8, kids: 0.4, seed: 21 });
   put('folk', [at(0.105, 1, 6, 0.4), at(0.108, 1, 6.6, -0.3), at(0.168, 1, 7, 0), at(0.386, 1, 5, 0.6), at(0.421, 1, 5, 1), at(0.692, 1, 6, 3), at(0.735, -1, 6, 2.6), at(0.95, 1, 9, 0.2)]);
   put('sweeper', [at(0.128, 1, 2.4, 0.9, { variant: 0 }), at(0.244, 1, 2.6, -0.8, { variant: 0 }), at(0.25, 1, 4.5, 0.5, { variant: 1 }), at(0.413, 1, 3.4, 1.2, { variant: 0 }), at(0.712, 1, 3.6, -1, { variant: 0 }), at(0.77, 1, 2.6, 0.7, { variant: 0 })]);
+  // visitors at the monuments: at the gate and the great tree of Ta Prohm, along the Elephant Terrace, by the Bayon's pool, among the giants
+  const party = (x, z, n, r, look, seed) => K.crowd(Array.from({ length: n }, (_, i) => { const a = i * 2.4, q = r * Math.sqrt((i + 0.6) / n), px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; return { x: px, z: pz, ry: Math.atan2(look[0] - px, look[1] - pz) }; }), { palette: 'khmer', act: 5, kids: 0.15, seed });
+  party(126.4, -57, 9, 2.8, [133, -62], 31); party(126.6, -23, 7, 2.4, [132, -25], 32); party(-70, -245.5, 8, 2.6, [-75, -252], 33); party(-101, -245.2, 9, 3.0, [-108, -252], 34); party(-126, -209.5, 8, 2.6, [-138, -150], 35); party(-30, -209, 6, 2.2, [-40, -203], 36);
+  khmer.drive(ctx, 'walker', [[-44, -246.5], [-122, -246]], { n: 6, speed: 1.0, closed: false }); khmer.drive(ctx, 'walker', khmer.roadside(ctx, { from: 0.905, to: 0.935, side: 1, off: 4.5 }), { n: 3, speed: 1.0, closed: false });
   put('monks', [{ x: -30, z: -50, ry: 0.6, variant: 0 }, { x: -112, z: -200, ry: -0.5, variant: 1 }]); // calm and far from the road
 
   // ---- wheels: bicycles along the moat, remorks waiting for their guests, one asleep in his hammock
@@ -31,6 +35,10 @@ export function life(K, ctx, w, sun) {
   put('motorbike', [at(0.113, 1, 9, 0.6, { variant: 0 }), at(0.178, 1, 8.4, -0.4, { variant: 1 }), at(0.452, 1, 6, 0.8, { variant: 0 }), at(0.93, 1, 8, 1.2, { variant: 1 })]);
   put('potTruck', at(0.803, 1, 2.6, Q));
 
+  khmer.drive(ctx, 'pupilsDrive', khmer.roadside(ctx, { from: 0.245, to: 0.40, side: 1, off: 3.8 }), { n: 6, speed: 3.4, closed: false });
+  put('lookout', [[0.482, 1, 7.5, 0], [0.516, -1, 7.5, 1], [0.533, 1, 8, 0]].map(([f, s, off, variant]) => ({ ...at(f, s, off, 0, { variant }), y: track.P[Math.round(f * N)].y - 0.25 })));
+  put('gasBalloon', { x: -345, z: 128, y: 0 });
+
   // ---- sellers: in small groups, set back from the road
   put('stall', [at(0.006, 1, 7.5, 0, { variant: 1 }), at(0.016, 1, 7.8, 0.1, { variant: 8 }), at(0.11, 1, 8.2, 0, { variant: 0 }), at(0.12, 1, 8.4, -0.1, { variant: 1 }), at(0.172, 1, 8, 0, { variant: 9 }), at(0.18, 1, 7.6, 0.1, { variant: 4 }),
     at(0.262, 1, 7, 0, { variant: 1 }), at(0.379, 1, 6, 0, { variant: 5 }), at(0.418, 1, 7, 0.1, { variant: 2 }), at(0.676, -1, 7, 0, { variant: 6 }), at(0.449, 1, 6.5, 0, { variant: 3 }), at(0.913, 1, 8, 0, { variant: 7 })]);
@@ -38,6 +46,9 @@ export function life(K, ctx, w, sun) {
   put('coolbox', [at(0.009, 1, 6, 0.4), at(0.266, 1, 6, 0), at(0.42, 1, 5.4, 0.2)]); put('hammock', [at(0.19, 1, 9, 0.3), at(0.445, 1, 9, 0.2)]); put('hammockCafe', at(0.928, 1, 12.5, 0.1)); put('petrolRack', [at(0.455, 1, 5, 0, { variant: 0 }), at(0.796, 1, 3.4, 0, { variant: 0 })]);
   put('jar', [at(0.451, 1, 8.6, 0, { variant: 2 }), at(0.932, 1, 9, 0, { variant: 1 })]); put('spiritHouse', at(0.462, 1, 9, 0, { variant: 5 }));
 
+  // ---- low wooden arrow boards outside the bends; at the first one, in front of the temple, they stay below the view
+  const bends = [], half = Math.round(7 / track.step); for (let k = 0; k < N; k += Math.round(8 / track.step)) { const a = track.T[(k + N - half) % N], b = track.T[(k + half) % N], turn = a.x * b.z - a.z * b.x; if (Math.abs(turn) > 0.24 && track.P[k].y < 1.5) bends.push(at(k / N, turn > 0 ? -1 : 1, 0.45, turn > 0 ? -0.95 : 0.95, { variant: turn > 0 ? 1 : 0, y: track.P[k].y + 0.42, s: 1.3 })); }
+  put('bendBoard', bends);
   // ---- signs, in the park's brown, and the round blue one
   sign('banteaykdei', 0.332, 1, 2.6); sign('srahsrang', 0.352, 1, 2.8, { arrow: 'right' }); sign('taprohm', 0.392, 1, 2.6); sign('takeo', 0.449, -1, 2.4); sign('victoryGate', 0.585, 1, 2.2, { arrow: 'up' }); sign('elephantTerrace', 0.645, 1, 3.4); sign('bayon', 0.722, -1, 2.6); sign('baksei', 0.899, 1, 2.4);
   khmer.sign(ctx, { style: 'brown', rows: [{ km: 'angkorwat', arrow: 'left' }, { km: 'smallCircuit', arrow: 'up' }, { km: 'angkorThom', arrow: 'up' }], ...at(0.092, 1, 5, -1.1) });

@@ -37,7 +37,7 @@ def lion(a, x, y, z, s, c, m=STONE, rz=0.0):
 
 @model('monument', ao=5.0, cut=2.4, dark=.34)
 def monument(a):
-    C, D, T = '#93625a', '#80544b', '#a2736a'; P = 'redent' if a.near else 'redent1'; R = g(0.05, 'blocks')
+    C, D, T = '#80584d', '#6a473e', '#8d665a'; P = 'redent' if a.near else 'redent1'; R = g(0.05, 'blocks')
     a.stack([(13.2, 0), (13.2, .5), (12.8, .6), (12.6, 1.5), (13.0, 1.6), (13.0, 1.85)], C, R, P, smooth=False); a.stack([(10.8, 1.85), (10.6, 2.9), (11.0, 3.0), (11.0, 3.25)], D, R, P, smooth=False); a.stack([(8.4, 3.25), (8.2, 4.1), (8.6, 4.2), (8.6, 4.4)], C, R, P, smooth=False)
     def quarter():
         n = 11 if a.near else 4
@@ -49,20 +49,20 @@ def monument(a):
         if a.near: a.extrude([(-1.6, 12.3), (1.6, 12.3), (1.0, 13.3), (0, 14.4), (-1.0, 13.3)], -6.1, -5.95, D, R); hood(a, -2.4, -5.9, 12.1, 1.3, 1.5, T); hood(a, 2.4, -5.9, 12.1, 1.3, 1.5, T)
         a.poly([(-5.5, -5.5, 12.62), (5.5, -5.5, 12.62), (0, 0, 12.62)][::-1], '#5e3931')
         for i, (r, z) in enumerate(((7.3, 18.9), (6.4, 24.2), (5.4, 28.3), (4.35, 31.4), (3.2, 33.2))):  # a naga at every step of every corner
-            h = 1.75 - i * .14; w = h * .92
+            h = 1.62 - i * .15; w = h * .9
             for u, v in (((-.28, 1), (.28, 1), (0, 1)) if a.near else ((0, 1),)): hood(a, u * r, -v * r * .97, z - .05, w, h, T)
             for u, v in ((.56, 1), (.74, .84), (.84, .74), (1, .56)) if a.near else ((.8, .8),): hood(a, u * r * .97, -v * r * .97, z - .05, w, h, T, rz=math.radians(45 if u + v < 1.7 and u + v > 1.5 else 0 if v > u else 90))
     a.turn(4, quarter)
     a.stack([(5.6, 12.5), (5.6, 13.9), (6.0, 14.2), (6.4, 14.7), (6.4, 15.1)], C, R, P, smooth=False)
     a.stack([(5.7, 15.1), (5.6, 16.6), (5.9, 16.8), (5.9, 17.1), (6.5, 17.5, D), (6.5, 17.8, C), (7.3, 18.4), (7.3, 18.9)], C, R, P, smooth=False)
-    for r, z0, r1, z1 in ((5.35, 18.9, 6.4, 24.2), (4.6, 24.2, 5.4, 28.3), (3.75, 28.3, 4.35, 31.4), (2.75, 31.4, 3.2, 33.2)):
+    for r, z0, r1, z1 in ((4.95, 18.9, 6.4, 24.2), (4.1, 24.2, 5.4, 28.3), (3.25, 28.3, 4.35, 31.4), (2.3, 31.4, 3.2, 33.2)):
         h = z1 - z0; a.stack([(r * 1.06, z0), (r * 1.06, z0 + h * .1), (r, z0 + h * .14), (r * .98, z0 + h * .55), (r * 1.06, z0 + h * .6), (r * 1.06, z0 + h * .67), (r1 * .92, z0 + h * .74, D), (r1 * .92, z0 + h * .8, C), (r1, z0 + h * .9), (r1, z1)], C, R, P, smooth=False)
         if a.near:
             def dentil(r=r1 * .955, z=z0 + h * .75, h=h):
                 for i in range(9): u = (-.5 + i / 8) * 1.04; a.cbox(u * r, -r, z, r * .06, r * .06, h * .07, T, R, 'b')
             a.turn(4, dentil)
     n = 16 if a.near else 8
-    a.stack([(1.9, 33.2), (2.3, 33.6), (1.7, 34.2), (1.3, 34.5), (1.75, 34.9), (1.35, 35.5), (.8, 35.8), (1.0, 36.1), (.5, 36.6), (0, 37.3)], C, R, n)
+    a.stack([(1.7, 33.2), (2.25, 33.55), (1.95, 34.0), (1.3, 34.3), (1.65, 34.65), (1.4, 35.15), (.9, 35.4), (1.15, 35.75), (.95, 36.2), (.55, 36.45), (.7, 36.8), (.5, 37.3), (.2, 37.6), (0, 38.7)], C, R, n)  # the lotus bud: ever smaller rings
     if a.near:
         def ribs():
             for i in range(4): t = math.radians(22.5 * i); a.beam((math.cos(t) * 2.2, math.sin(t) * 2.2, 33.5), (math.cos(t) * 1.5, math.sin(t) * 1.5, 34.4), .3, .3, T, R)
@@ -115,16 +115,16 @@ def watphnom(a):
 @model('market', ao=5.0, cut=2.4)
 def market(a):
     """the Central Market at 0.6 of its size: a stepped dome on eight ribs, four arms set as an X, the entrance between two of them"""
-    B, S, D, W = '#efe4c6', '#eceae0', '#51575a', g(.08)
+    B, S, D, W = '#f3dfa4', '#f1ead2', '#51575a', g(.08)
     def slats(x0, x1, y, z0, z1, n):  # lattice windows: dark slits
         if a.near:
             for i in range(n): x = x0 + (x1 - x0) * (i + .5) / n; w = (x1 - x0) / n * .3; a.box(x - w, x + w, y - .02, y, z0, z1, D, g(.2), 'lrtbk')
         else: a.box(x0, x1, y - .02, y, z0, z1, '#a19d8e', W, 'lrtbk')
     O = 8; a.stack([(14.2, 0), (14.2, 6.0), (14.8, 6.2), (14.8, 6.7), (13.2, 6.7), (13.0, 7.4)], B, W, 'oct', smooth=False)
-    a.stack([(12.6, 7.2), (12.1, 8.8), (11.0, 10.6), (9.2, 12.4), (6.9, 13.9), (4.2, 14.9)], S, W, 'oct', smooth=False); a.stack([(4.4, 14.8), (4.4, 15.6), (4.7, 15.7), (4.7, 16.0), (3.2, 16.5), (0, 16.8)], B, W, 20 if a.near else 8); a.tube([(0, 0, 16.6), (0, 0, 20.5)], .08, '#d9dad6', W, 4)
+    a.stack([(12.6, 7.2), (12.1, 9.6), (11.0, 12.1), (9.4, 14.3), (7.4, 16.2), (5.4, 17.6), (4.2, 18.2)], S, W, 'oct', smooth=False); a.stack([(4.4, 18.0), (4.4, 19.0), (4.7, 19.1), (4.7, 19.5), (3.2, 20.1), (0, 20.5)], B, W, 20 if a.near else 8); a.tube([(0, 0, 20.3), (0, 0, 24.5)], .08, '#d9dad6', W, 4)
     def rib():
-        R = [(13.6, 7.0, 3.6), (12.3, 8.9, 3.2), (10.7, 10.6, 2.8), (8.8, 12.1, 2.4), (6.6, 13.4, 2.0)]
-        for r, z, w in R: a.box(-w / 2, w / 2, -r, -r + 3.2, z - 1.9, z + .1, B, W, 'kb'); a.box(-w / 2 - .12, w / 2 + .12, -r - .12, -r + 3.2, z + .1, z + .32, '#ffffff', W, 'kb'); slats(-w * .4, w * .4, -r, z - 1.5, z - .25, 5)
+        R = [(13.7, 7.3, 3.6), (12.5, 9.7, 3.2), (11.1, 12.0, 2.8), (9.4, 14.0, 2.4), (7.5, 15.8, 2.1), (5.7, 17.3, 1.8)]  # higher than it is, so that the dome shows over the front from the street
+        for r, z, w in R: a.box(-w / 2, w / 2, -r, -r + 3.2, z - 2.3, z + .1, B, W, 'kb'); a.box(-w / 2 - .12, w / 2 + .12, -r - .12, -r + 3.2, z + .1, z + .32, '#ffffff', W, 'kb'); slats(-w * .4, w * .4, -r, z - 1.7, z - .25, 5)
     def two():
         with a.at(rz=math.pi / 8): rib()
         with a.at(rz=-math.pi / 8): rib()

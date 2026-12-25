@@ -13,18 +13,19 @@ export const FILES = [STONE, ...['temple', 'temple_far', 'gopura', 'gate', 'wall
 export function landmarks(K, { track }) {
   const N = track.N, rng = makeRng(12), R = (a, b) => a + (b - a) * rng.next();
   const M = {
-    wat: stone(K, { base: '#a79a88', black: 0.55, ochre: 0.3, moss: 0.25, lichen: 0.45 }), gate: stone(K, { base: '#9c9080', black: 0.8, ochre: 0.75, moss: 0.3, lichen: 0.8 }), victory: stone(K, { base: '#857c6d', black: 0.8, ochre: 0.25, moss: 0.9, lichen: 0.6 }),
-    bayon: stone(K, { base: '#98938a', black: 0.75, ochre: 0.3, moss: 0.4, lichen: 0.9 }), giants: stone(K, { base: '#b0937a', black: 0.6, ochre: 0.45, moss: 0.2, lichen: 0.7 }), laterite: stone(K, { base: '#a39684', laterite: '#9a6247', black: 0.55, ochre: 0.2, moss: 0.45, lichen: 0.35 }),
-    prohm: stone(K, { base: '#6f6b60', laterite: '#7c5443', black: 0.75, ochre: 0.05, moss: 1.0, lichen: 0.6 }), bark: stone(K, { base: '#bdb1a2', black: 0.35, ochre: 0.1, moss: 0.25, lichen: 0.25, size: 5 }), steps: stone(K, { base: '#ab9a85', laterite: '#a56f50', black: 0.5, ochre: 0.3, moss: 0.55, lichen: 0.4 }),
+    wat: stone(K, { base: '#968c7e', black: 0.55, ochre: 0.3, moss: 0.25, lichen: 0.45 }), gate: stone(K, { base: '#969082', black: 0.8, ochre: 0.55, moss: 0.3, lichen: 0.8 }), victory: stone(K, { base: '#857c6d', black: 0.8, ochre: 0.25, moss: 0.9, lichen: 0.6 }),
+    bayon: stone(K, { base: '#98938a', black: 0.75, ochre: 0.3, moss: 0.4, lichen: 0.9 }), giants: stone(K, { base: '#93887a', black: 0.65, ochre: 0.35, moss: 0.25, lichen: 0.75 }), laterite: stone(K, { base: '#97907f', laterite: '#766152', black: 0.85, ochre: 0.08, moss: 0.7, lichen: 0.6 }),
+    prohm: stone(K, { base: '#6f6b60', laterite: '#7c5443', black: 0.75, ochre: 0.05, moss: 1.0, lichen: 0.6 }), brick: stone(K, { base: '#97907f', laterite: '#a5654a', black: 0.45, ochre: 0.2, moss: 0.35, lichen: 0.3 }), bark: stone(K, { base: '#bdb1a2', black: 0.35, ochre: 0.1, moss: 0.25, lichen: 0.25, size: 5 }), steps: stone(K, { base: '#ab9a85', laterite: '#8d6a55', black: 0.5, ochre: 0.3, moss: 0.55, lichen: 0.4 }),
   };
   const put = (file, node, at, { to = 1e9, far = null, farFile = file, mat = M.wat, tint = false, gone = Infinity, ...o } = {}) =>
     K.place([geometry(`${D}${file}.glb`, node), ...(far ? [geometry(`${D}${farFile}.glb`, far)] : [])], [].concat(at), { to: far ? [to, gone] : [gone], mat, name: node || file, tint, ...o });
   const still = (list, mat, name, o) => { const m = new THREE.Mesh(joinGeometry(list), mat); m.castShadow = m.receiveShadow = true; m.name = name; Object.assign(m, o); m.matrixAutoUpdate = false; m.updateMatrix(); return K.add(m); };
   const road = (f, d) => { const v = track.pointAt(f * N, d, new THREE.Vector3()), k = ((Math.round(f * N) % N) + N) % N; return { x: v.x, y: v.y, z: v.z, k, T: track.T[k], R: track.R[k] }; };
 
+  const TS = [P.TEMPLE.s, P.TEMPLE.s * 1.2, P.TEMPLE.s];                                        // a little taller: a wide lens makes everything far away look low
   // ---- Angkor Wat, its western entrance, the causeway (nobody drives on it), the stone steps of the moat
-  put('temple', 'half', { x: P.TEMPLE.x + 4.4, y: 0, z: 0, ry: W, s: P.TEMPLE.s }, { far: 'half', farFile: 'temple_far', to: 250, keep: 500 });
-  put('gopura', 'half', { x: P.GOPURA.x, y: 0, z: 0, ry: W, s: [1.07, 1.12, 1.05] }, { far: 'far_half', to: 130, keep: 200 });
+  put('temple', 'half', { x: P.TEMPLE.x + 4.4, y: 0, z: 0, ry: W, s: TS }, { far: 'half', farFile: 'temple_far', to: 150, keep: 90 });
+  put('gopura', 'half', { x: P.GOPURA.x, y: 0, z: 0, ry: W, s: [1.07, 1.12, 1.05] }, { far: 'far_half', to: 125, keep: 90 });
   const { out, inn, ring, inner } = P.banks(track), lv = P.WATER;
   const stair = (n, w, rise, y0) => { const p = [[1.3, y0 - 0.5, 0.7], [1.3, y0], [0, y0]]; for (let i = 1; i <= n; i++) p.push([-(i - 1) * w, y0 - i * rise, 0.62], [-i * w, y0 - i * rise, 1]); return p; };
   const inward = (prof) => prof.map(([o, y, s]) => [-o, y, s]).reverse();                        // the same steps for a bank that looks outwards
@@ -37,7 +38,7 @@ export function landmarks(K, { track }) {
   put('figures', 'fan', [[-98.4, 4.2], [-98.4, -4.2]].map(([x, z]) => ({ x, y: 0.5, z, ry: W, s: 0.62 })), { mat: M.giants, far: 'fan_far', to: 55, gone: 300 });
   const rails = []; for (const x of [-95.6, -92.2]) for (const z of [-4.5, 4.5]) rails.push({ x, y: 0.5, z }); for (const [x, z] of [[134.6, 21.4], [134.6, 34.6]]) rails.push({ x, y: 0.55, z, ry: 0 }); for (let x = -130; x <= -36; x += 4) if (Math.min(...P.STAIRS.map((s) => Math.abs(s - x))) > 7) rails.push({ x, y: 3.5, z: P.TERRACE.z + 0.5 }); put('figures', 'rail', rails, { mat: M.giants, far: 'rail_far', to: 50, gone: 240 });
 
-  const wat = { geo: geometry(`${D}temple_far.glb`, 'half'), mat: M.wat, at: [{ x: P.TEMPLE.x + 4.4, z: 0, ry: W, s: P.TEMPLE.s }] }, front = { geo: geometry(`${D}gopura.glb`, 'far_half'), mat: M.wat, at: [{ x: P.GOPURA.x, z: 0, ry: W, s: [1.07, 1.12, 1.05] }] };
+  const wat = { geo: geometry(`${D}temple_far.glb`, 'half'), mat: M.wat, at: [{ x: P.TEMPLE.x + 4.4, z: 0, ry: W, s: TS }] }, front = { geo: geometry(`${D}gopura.glb`, 'far_half'), mat: M.wat, at: [{ x: P.GOPURA.x, z: 0, ry: W, s: [1.07, 1.12, 1.05] }] };
   mirror(K, { level: lv, rect: [0, 0, 190, 190] }, [wat, front]); mirror(K, { level: P.WATER + 0.3, rect: P.SEH.rect }, [wat, front]);
 
   // ---- the two city gates: the public road really runs through them
@@ -86,9 +87,10 @@ export function landmarks(K, { track }) {
   put('baphuon', 'half', { x: -172, y: -0.3, z: -278, ry: 0.35 }, { mat: M.bayon });
 
   // ---- the small ones
-  put('ruins', 'takeo', { x: P.TA_KEO.x, y: -0.4, z: P.TA_KEO.z, ry: E, s: [1, 0.72, 1] }, { mat: M.laterite });
-  put('ruins', 'thommanon', [{ x: 10, y: -0.2, z: -241, ry: 0.25, s: 0.92 }, { x: 5, y: -0.2, z: -181, ry: PI + 0.2, s: 0.88 }], { mat: M.wat });
-  put('ruins', 'baksei', { x: -266, y: -0.2, z: -70, ry: E, s: [1, 0.86, 1] }, { mat: M.laterite });
+  put('ruins', 'takeo', { x: P.TA_KEO.x, y: -0.4, z: P.TA_KEO.z, ry: E, s: [1.05, 0.98, 1.05] }, { mat: M.laterite, gone: 230 });
+  put('ruins', 'thommanon', [{ x: 10, y: -0.2, z: -241, ry: 0.25, s: 0.92 }, { x: 5, y: -0.2, z: -181, ry: PI + 0.2, s: 0.88 }], { mat: M.wat, gone: 170 });
+  put('ruins', 'baksei', { x: -266, y: -0.2, z: -70, ry: E, s: [1, 0.86, 1] }, { mat: M.laterite, gone: 190 });
+  { const k = Math.round(P.KRAVAN.f * N), q = road(P.KRAVAN.f, track.wallD(k) + P.KRAVAN.off); put('ruins', 'kravan', { x: q.x, y: K.height(q.x, q.z) - 0.35, z: q.z, ry: Math.atan2(-q.R.x, -q.R.z) }, { mat: M.brick, gone: 210 }); }
   put('ruins', 'landing', { x: 124.2, y: 0, z: 28, ry: E }, { mat: M.steps }); put('figures', 'lion', [[-4.6, 125.8], [4.6, 125.8], [-4.4, 135.6], [4.4, 135.6]].map(([z, x]) => ({ x, y: 0.56, z: 28 + z, ry: E })), { mat: M.giants, far: 'lion_far', to: 45, gone: 220 });
   put('figures', 'fan', [[-6.6, 136.4], [6.6, 136.4]].map(([z, x]) => ({ x, y: 0.5, z: 28 + z, ry: E, s: 0.6 })), { mat: M.giants, far: 'fan_far', to: 55, gone: 220 });
   // Ta Prohm: a long laterite wall, the gate with four faces, the broken gallery under the great tree

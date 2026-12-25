@@ -2,8 +2,8 @@
 // Order and sides of the places are those of the real Small Circuit (docs/cambodia/angkor.md, section 3), distances about 1:10.
 
 export const POINTS = [[-176, 0, 0], [-140, 0, 0], [-117, 0, 8], [-107, 0, 30], [-106, 0, 64], [-94, 0, 94], [-64, 0, 107], [-20, 0, 110], [22, 0, 105], [64, 0, 106], [94, 0, 94],
-  [106, 0, 64], [108, 0, 0], [106, 0.4, -60], [98, 3.4, -108, 0.9], [76, 6.3, -154, 0.86], [40, 5.5, -192, 0.9], [13, 2.7, -208, 1], [-7, 0.9, -216, 0.38], [-24, 0.2, -221, 0.38], [-46, 0, -226, 1.05], [-78, 0, -229, 1.1], [-140, 0, -222, 1.05],
-  [-190, 1.6, -202], [-217, 1, -170, 0.95], [-226.5, 0, -147, 0.38], [-229.5, 0, -128, 0.38], [-233, 0, -108, 0.95], [-236, 0, -84], [-236, 0, -44], [-227, 0, -18], [-206, 0, -1.5]];
+  [106, 0, 64], [108, 0, 0], [106, 0.4, -60], [98, 3.4, -108, 0.9], [76, 6.3, -154, 0.86], [40, 5.5, -192, 0.9], [13, 2.7, -208, 1], [-7, 0.9, -216, 0.33], [-24, 0.2, -221, 0.33], [-46, 0, -226, 1.05], [-78, 0, -229, 1.1], [-140, 0, -222, 1.05],
+  [-190, 1.6, -202], [-217, 1, -170, 0.95], [-226.5, 0, -147, 0.33], [-229.5, 0, -128, 0.33], [-233, 0, -108, 0.95], [-236, 0, -84], [-236, 0, -44], [-227, 0, -18], [-206, 0, -1.5]];
 
 export const WATER = -1.5;                       // level of the temple moat and of Srah Srang
 export const MOAT = { out: 91, in: 66 };         // half sides of the square of water; the land inside is the temple island
@@ -15,7 +15,8 @@ export const SRAH_SRANG = { rect: [214, 40, 150, 106] };   // the great basin in
 export const CITY_MOAT = { rect: [-262, -110, 150, 40] };  // moat of Angkor Thom south of its South Gate
 export const BAYON = { x: -138, z: -150, s: 1.06 }, BAYON_POOL = { rect: [-126, -195, 62, 15] };
 export const RIVER = { path: [[150, -330], [104, -262], [84, -222], [57, -180], [34, -163], [-6, -156], [-50, -142]], width: 13 };
-export const TA_KEO = { x: 33, z: -122 }, TA_PROHM = { x: 136, z: -40 };
+export const TA_KEO = { x: 36, z: -126 }, TA_PROHM = { x: 136, z: -40 };
+export const KRAVAN = { f: 0.262, off: 15 };       // beside the road, where the moat turns north
 export const BAKHENG = { x: -345, z: -64, r: 95, h: 27 };
 
 /** distance to the edge of a square round the origin: negative inside */

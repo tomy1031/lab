@@ -13,6 +13,7 @@ export const AT = {
   chanchhaya: [0, -22], gate: [13, 18], throne: [-20, 18], silver: [-22, 54], shrine: [67.2, -38], museum: [-30, -66], ounalom: [14, -104],
   hotel: [238, -44], watphnom: [-40, -226], clock: [-61.5, -203], yeaypenh: [-121, -188], post: [30, -300], market: [-139, -62], monument: [-60, 106], memorial: [-4, 116], garden: [268, -180],
 };
+export const PALACE_ROAD = { x: 19.7, w: 7, z0: -84, z1: 90 }; // Sothearos Boulevard: middle, width, from, to
 export const HILL = { r: 31, h: 14 };
 /** the clock on the south-west slope: a direction, r from the middle of the hill, R its radius, y its middle over the street, tilt */
 export const CLOCK = { a: 2.36, r: 27.5, R: 7.2, y: 4.0, tilt: 0.6 };

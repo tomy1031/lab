@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { patch } from '../../track/kit/core.js';
 import { AT, CITY } from './plan.js';
+import { lite } from './props.js';
 
 function pigeon() { // 0.34 m, front +z; aW: how far out on the wing a point is, its sign is the side
   const p = [], c = [], w = [], idx = [], A = new THREE.Color(), quad = (P, col, W = [0, 0, 0, 0]) => { const o = p.length / 3; P.forEach((q, i) => { p.push(...q); A.set(col); c.push(A.r, A.g, A.b); w.push(W[i]); }); for (let i = 2; i < P.length; i++) idx.push(o, o + i - 1, o + i); };
@@ -61,4 +62,28 @@ export function smoke(K, spots, { n = 7 } = {}) {
       mvPosition.xy += mat2(cos(iPuff.z), -sin(iPuff.z), sin(iPuff.z), cos(iPuff.z)) * position.xy * kS; gl_Position = projectionMatrix * mvPosition;`, true]],
     fragment: [['#include <common>', 'varying vec3 vPuff;'], ['#include <color_fragment>', 'float kR = length(vPuff.xy) * 2.0; diffuseColor.a *= 0.34 * smoothstep(1.0, 0.1, kR) * smoothstep(0.0, 0.12, vPuff.z) * (1.0 - vPuff.z) * (1.0 - vPuff.z);']] });
   M.frustumCulled = false; M.castShadow = M.receiveShadow = false; M.renderOrder = 4; M.name = 'pp-smoke'; return K.add(M);
+}
+
+/** the bulbs that outline the palace, coming on at dusk: wherever a model of arch.py carries one, a small soft light that never gets
+ *  thinner than a pixel, so that the lines stay calm from far away. list: [geometry of arch(), [{ x, y, z, ry }]] */
+export function bulbs(K, list) {
+  if (lite(K)) return null; const pos = [], v = new THREE.Vector3(), m = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), q = new THREE.Quaternion();
+  for (const [g, spots] of list) {
+    if (!g) continue; const s = g.attributes.aSurf, p = g.attributes.position, I = g.index.array, root = new Map(), find = (a) => { while (root.get(a) !== a) a = root.get(a); return a; }, sum = new Map(); // one bulb = one little separate pyramid
+    for (let i = 0; i < I.length; i += 3) { if (s.getW(I[i]) > 0.2) continue; for (let k = 0; k < 3; k++) if (!root.has(I[i + k])) root.set(I[i + k], I[i + k]); const a = find(I[i]); root.set(find(I[i + 1]), a); root.set(find(I[i + 2]), a); }
+    for (const i of root.keys()) { const r = find(i), c = sum.get(r) || [0, 0, 0, 0]; c[0] += p.getX(i); c[1] += p.getY(i); c[2] += p.getZ(i); c[3]++; sum.set(r, c); }
+    for (const o of spots) { m.compose(v.set(o.x, o.y, o.z), q.setFromAxisAngle(up, o.ry || 0), one); for (const [x, y, z, n] of sum.values()) { v.set(x / n, y / n, z / n).applyMatrix4(m); pos.push(v.x, v.y, v.z); } }
+  }
+  return glows(K, pos, { size: 0.5, max: 26, name: 'pp-bulbs' });
+}
+/** the street lamps come on: a soft warm halo round every head that lamps() (props.js) has set up */
+export function halos(K, list) { return lite(K) || !list.length ? null : glows(K, list, { size: 3.4, max: 190, far: [480, 180], gain: 1.25, name: 'pp-halos', color: '#ffcf80' }); }
+
+/** additive points in one draw call. size in metres, max in pixels, far: [gone, full] */
+function glows(K, pos, { size: S, max, far = [260, 90], gain = 1, name, color = '#ffc766' }) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uH: { value: 720 }, uC: { value: new THREE.Color(color) }, uS: { value: new THREE.Vector4(S, max, far[0], far[1]) }, uG: { value: gain } },
+    vertexShader: 'uniform float uH, uG; uniform vec4 uS; varying float vA; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; float s = uS.x * projectionMatrix[1][1] * uH * 0.5 / max(-p.z, 0.1); gl_PointSize = clamp(s, 2.0, uS.y); vA = uG * min(1.0, s / 2.0) * (1.0 - smoothstep(uS.w, uS.z, -p.z)); gl_Position.z -= 0.0006 * gl_Position.w; }',
+    fragmentShader: 'uniform vec3 uC; varying float vA; void main() { float r = length(gl_PointCoord - 0.5) * 2.0, h = exp(-r * r * 26.0), a = (h * 1.6 + 0.42 * pow(max(0.0, 1.0 - r), 2.2)) * vA; gl_FragColor = vec4(mix(uC, vec3(1.0, 0.95, 0.8), h) * a, a); }' });
+  const P = new THREE.Points(g, mat), size = new THREE.Vector2(); P.name = name; P.renderOrder = 3; P.onBeforeRender = (r) => { mat.uniforms.uH.value = r.getRenderTarget()?.height || r.getDrawingBufferSize(size).y; mat.uniformsNeedUpdate = true; }; return K.add(P);
 }

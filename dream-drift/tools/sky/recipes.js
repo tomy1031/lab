@@ -40,13 +40,14 @@ export const RECIPES = {
     sheets: [{ height: 5, scale: 4.2, stretch: 0.6, turn: 15, cover: 0.4, soft: 0.42, strength: 0.42, cells: 0.75, light: ['#b9d2ff', 0.36], away: ['#5f80c4', 0.2], relief: 0.4, haze: 40 }],
   },
   angkor: {
-    // clouds are lit by a sun on the very horizon: gold below it, pink on the far side
-    sunDir: [0.975, 0.06, -0.19], sun: ['#ffb070', 1.0], ambient: ['#a3a9c8', 0.46], below: ['#7a7294', 0.36], haze: 62, hazeLow: 1.3, sigma: 15, silver: 1.2, clear: [20, 1.4],
-    fields: [{ base: 1.3, height: 0.5, cell: 3.6, share: 0.2, width: 0.52, lumps: 1.15, sharp: 2.4, seed: 14, near: 4, far: 55 }],
-    towers: [...massif(170, 30, 8.2, 4.0, 2.2), ...massif(110, 30, 5.8, 3.4, 3.3), ...massif(-118, 30, 7.0, 3.6, 5.1), ...massif(44, 34, 5.2, 3.4, 6.1), ...massif(-56, 36, 5.6, 3.6, 7.9)],
+    // half an hour after sunrise: the wide sky is already blue-grey and cool, thin combed ice catches cream and rose only on the sun's side,
+    // flat morning banks with a lit rim low down, two far rain towers
+    sunDir: [0.985, 0.13, 0.02], sun: ['#ffd2a0', 1.0], ambient: ['#a9bcdc', 0.55], below: ['#8492b2', 0.42], haze: 60, hazeLow: 1.3, sigma: 15, silver: 1.25, clear: [22, 1.6],
+    fields: [{ base: 1.3, height: 0.42, cell: 3.4, share: 0.16, width: 0.5, lumps: 1.15, sharp: 2.4, seed: 14, near: 5, far: 55 }],
+    towers: [...massif(170, 32, 7.0, 3.6, 2.2), ...massif(110, 32, 5.0, 3.2, 3.3), ...massif(-118, 32, 6.4, 3.4, 5.1), ...massif(-56, 38, 4.8, 3.4, 7.9)],
     sheets: [
-      { height: 3.6, scale: 3.3, stretch: 0.42, turn: 68, cover: 0.485, soft: 0.34, strength: 0.86, cells: 0.72, light: ['#ffa65a', 1.12], away: ['#eeb09c', 0.72], relief: 0.75, haze: 60 },
-      { height: 9, scale: 9, stretch: 0.26, turn: 82, cover: 0.47, soft: 0.45, strength: 0.6, light: ['#ffc890', 1.0], away: ['#f6c2ae', 0.8], haze: 130 },
+      { height: 5, scale: 3.6, stretch: 0.34, turn: 68, cover: 0.40, soft: 0.42, strength: 0.62, cells: 0.8, light: ['#ffd9ae', 1.05], away: ['#cbc6dc', 0.66], relief: 0.7, haze: 60 },
+      { height: 9, scale: 9, stretch: 0.22, turn: 82, cover: 0.38, soft: 0.5, strength: 0.42, light: ['#ffe2bd', 0.95], away: ['#d5d2e6', 0.7], haze: 130 },
     ],
   },
   phnompenh: { // a dry cool-season evening: few flat broken clouds, cream on the sun side, grey-blue below, thin combed ice high up

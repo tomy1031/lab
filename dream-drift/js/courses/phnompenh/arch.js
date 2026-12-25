@@ -30,16 +30,3 @@ export function build(K, kit, path, spots, { lods = [['near', 90], ['far', Infin
   const g = lods.map(([n]) => arch(kit, path, n)); if (g.some((q) => !q)) return null;
   return K.place(g, spots, { to: lods.map(([, d]) => d), name: 'pp-' + path.split('/').pop().replace('.glb', ''), keep: 60, ...o });
 }
-/** The kit's solid material declares `uv`, which three.js has already declared, and then its shader does not compile. The second
- *  declaration is taken out here, for this course only, until the kit itself is mended; after that this finds nothing to change. */
-export function mendSolid(K) {
-  const set = K.mats.set.bind(K.mats);
-  K.mats.set = (key, m) => {
-    if (String(key).startsWith('solid|')) {
-      const compile = m.onBeforeCompile, name = m.customProgramCacheKey();
-      m.onBeforeCompile = (sh, r) => { compile.call(m, sh, r); sh.vertexShader = sh.vertexShader.replace('attribute vec4 aSurf; attribute vec2 uv;', 'attribute vec4 aSurf;'); };
-      m.customProgramCacheKey = () => name + '|pp';
-    }
-    return set(key, m);
-  };
-}

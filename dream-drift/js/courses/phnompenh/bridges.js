@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mod, smoothstep } from '../../engine/util.js';
 import { CITY, WATER } from './plan.js';
+import { lamps } from './props.js';
 
 const PIERS = [[84, 0.8], [110, 1], [160, 1], [186, 0.8]]; // x of the piers, and how much the north girder swells there
 const nearPier = (x) => Math.max(...PIERS.map(([px, k]) => k * (1 - smoothstep(0, 23, Math.abs(x - px)))));
@@ -46,6 +47,9 @@ export function bridges(K, { a, b }) { // a, b: [from, to] samples of the south 
     .box(0.28, 0.12, 0.8, { at: [0, 8.22, 2.2], c: '#8d9498', gloss: 0.4, bevel: 0.05 }).box(0.2, 0.05, 0.6, { at: [0, 8.14, 2.25], c: '#ffe6b0', glow: 0.95, bevel: 0.01 }).box(0.04, 1.7, 0.75, { at: [0, 5.2, 0.5], c: '#2c6fb8', bevel: 0.01 }).box(0.05, 0.5, 0.6, { at: [0, 5.5, 0.5], c: '#e8ecf0', bevel: 0.01 });
   const spots = [];
   for (const [[k0, k1], side] of [[a, 1], [b, 1], [a, -1], [b, -1]]) for (let k = k0 + (side > 0 ? 4 : 11); k < k1 - 3; k += 14) { const kk = mod(k, t.N); t.pointAt(k, side * (t.wallD(kk) + 0.55), v); const R = t.R[kk]; spots.push({ x: v.x, y: v.y, z: v.z, ry: Math.atan2(-side * R.x, -side * R.z) }); }
-  K.place(lamp, spots, { far: 320, name: 'pp-bridge-lamp' });
+  lamps(K, 'bridge', spots, { shape: lamp, near: 50, far: 280 });
+  // small flags of the country between the lamps, on both railings, as on holidays
+  const poles = []; for (const [[k0, k1], side] of [[a, 1], [b, 1], [a, -1], [b, -1]]) for (let k = k0 + (side > 0 ? 11 : 4); k < k1 - 3; k += 28) { t.pointAt(k, side * (t.wallD(mod(k, t.N)) + 0.55), v); poles.push({ x: v.x, y: v.y, z: v.z }); }
+  K.flags(poles, { design: 'cambodia', w: 1.7, h: 1.13, pole: 4.6, poleColor: '#d5dade', wave: 0.16, far: 240 });
   void out; void CITY;
 }

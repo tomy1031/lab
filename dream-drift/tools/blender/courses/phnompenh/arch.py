@@ -56,7 +56,7 @@ class Arch:
     def poly(s, pts, c, m=g()):
         o = s.verts(pts); s.face(range(o, o + len(pts)), c, m)
     def quad(s, a, b, c, d, col, m=g(), cut=None):
-        a, b, c, d = V(a), V(b), V(c), V(d); k = cut or s.cut
+        a, b, c, d = V(a), V(b), V(c), V(d); k = (cut or s.cut) if s.near else max(cut or 0, s.cut)
         lu, lv = max((b - a).length, (c - d).length), max((d - a).length, (c - b).length)
         nu = 1 if lu < k * 1.3 else min(24, math.ceil(lu / k)); nv = 1 if lv < k * 1.3 else min(24, math.ceil(lv / k))
         o = s.verts([(a.lerp(b, i / nu)).lerp(d.lerp(c, i / nu), j / nv) for j in range(nv + 1) for i in range(nu + 1)])
@@ -145,7 +145,7 @@ class Arch:
             for i in range(n):
                 p = a.lerp(b, (i + .5) / n); o = s.verts([p + V((r, 0, 0)), p + V((0, r, 0)), p + V((-r, 0, 0)), p + V((0, -r, 0)), p + V((0, 0, r * 1.5))])
                 for j in range(4): k = (j + 1) % 4; s.face((o + j, o + k, o + 4), c, BULB, True)
-    def carve(s, pts, c=GOLD, c2='#a8742a', cell=0.42, y=None, depth=0.09, m=AU):
+    def carve(s, pts, c=GOLD, c2='#a8742a', cell=0.5, y=None, depth=0.09, m=AU):
         """a panel in the plane y = const (points x, z, convex, anticlockwise from the front) filled with small raised leaves"""
         Y = y; s.poly([(px, Y, pz) for px, pz in pts], c2, m)
         if not s.near: return

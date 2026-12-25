@@ -8,17 +8,20 @@ from sculpt import ball, cap, tube, box, cyl
 
 
 def body():
-    s = box((0, .72, -.12), (.44, .40, .34), .18).u(box((0, 1.42, -.10), (.60, .42, .33), .20), .20)
-    s = s.u(cap((0, 1.85, -.08), (0, 2.12, -.04), .20, .19), .08)
+    """broad and heavy, leaning back against the pull: chest out, elbows wide, both arms round the snake in the lap, knees apart below it"""
+    s = box((0, .62, -.16), (.50, .40, .38), .20).u(ball((0, 1.02, -.06), (.50, .42, .40)), .16).u(box((0, 1.50, -.16), (.62, .34, .32), .20), .22)
+    s = s.u(cap((0, 1.80, -.14), (0, 2.12, -.06), .23, .20), .10).u(ball((0, 1.80, -.20), (.56, .16, .24)), .14)                    # neck, shoulders sloping up to it
     for q in (-1, 1):
-        s = s.u(ball((q * .27, 1.50, .14), (.30, .22, .16)), .10)                                              # breast
-        s = s.u(cap((q * .60, 1.70, -.08), (q * .84, 1.24, .10), .245, .20), .10).u(cap((q * .84, 1.24, .10), (q * .50, 1.02, .66), .19, .15), .05).u(ball((q * .42, 1.10, .80), (.20, .13, .15)), .05)
-        s = s.u(cap((q * .26, .58, -.02), (q * .66, .98, .52), .30, .25), .10).u(cap((q * .66, .98, .52), (q * .56, .26, .46), .235, .19), .05).u(box((q * .58, .12, .62), (.19, .13, .33), .08), .05)
-        s = s.u(cyl((q * .76, 1.42, -.02), (q * .80, 1.32, .02), .25, .25, .03), .02)                          # armlet
-    return s.u(box((0, .42, .30), (.24, .44, .16), .08), .06).u(box((0, .20, -.05), (.62, .22, .50), .10), .08)   # loincloth, block below
+        s = s.u(ball((q * .27, 1.52, .10), (.30, .21, .17)), .08)                                             # breast
+        s = s.u(ball((q * .74, 1.62, -.12), (.27, .26, .27)), .10)                                            # round shoulder
+        s = s.u(cap((q * .80, 1.55, -.10), (q * 1.02, 1.10, .14), .225, .19), .08).u(cap((q * 1.02, 1.10, .14), (q * .60, .92, .80), .185, .15), .06).u(ball((q * .46, .92, .92), (.23, .15, .13)), .05)
+        s = s.u(cap((q * .26, .46, .02), (q * .80, .70, .52), .32, .27), .10).u(cap((q * .80, .70, .52), (q * .72, .20, .60), .25, .22), .06).u(box((q * .72, .10, .78), (.21, .12, .34), .08), .05)
+        s = s.u(cyl((q * .88, 1.40, -.04), (q * .95, 1.27, .03), .255, .255, .03), .02).u(cyl((q * .72, .30, .60), (q * .72, .19, .60), .275, .275, .03), .02)     # armlet, anklet
+    s = s.u(tube([(-.46, 1.78, -.02), (-.24, 1.66, .20), (0, 1.60, .27), (.24, 1.66, .20), (.46, 1.78, -.02)], [.055, .075, .09, .075, .055]), .03)              # necklace
+    return s.u(box((0, .34, .34), (.22, .36, .20), .08), .06).u(box((0, .16, -.05), (.74, .20, .56), .10), .08)   # loincloth, block below
 
 
-def snake(r=.255): return cyl((-1.16, 1.00, .66), (1.16, 1.00, .66), r, r, .0)
+def snake(r=.27): return cyl((-1.16, .84, .74), (1.16, .84, .74), r, r, .0)
 
 
 def head(kind, tris, near):
@@ -63,7 +66,7 @@ def rail(lod=1):
 
 if __name__ == '__main__':
     b = body(); P = {}
-    P['body'] = M().put(sculpted(b.u(snake(), .03), .055, 1500, BLOCK, .5)); P['body_far'] = M().put(sculpted(b.u(snake(), .03), .09, 330, BLOCK, .5))
+    P['body'] = M().put(sculpted(b.u(snake(), .03), .05, 1900, BLOCK, .5)); P['body_far'] = M().put(sculpted(b.u(snake(), .03), .09, 330, BLOCK, .5))
     for k in ('deva', 'asura'): P[k] = head(k, 620, True); P[k + '_far'] = head(k, 130, False)
     P.update(fan=fan(2200), fan_far=fan(420, .12), lion=lion(1300), lion_far=lion(260), rail=rail(), rail_far=rail(0))
     finish('figures', P, dist=1.6, samples=64, boost=.8)
