@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { PROLOGUE_ACTS } from './prologue.data.js';
 import { makeRain, makeSetProp, glowPillar, glowRing } from './storyProps.js';
 import { buildRoom } from './rooms.js';
+import { makeFlame } from '../world/landmarks/common.js';
 import { LAKE_LEVEL } from '../world/layout.js';
 
 const PIER_Y = LAKE_LEVEL + 1.15;      // 桟橋の床
@@ -22,11 +23,7 @@ export function storm(S, { rain = 900, flash = 0.5, embers = null } = {}) {
   });
 }
 function fires(S, spots) {
-  for (const [x, y, z, s] of spots) for (let i = 0; i < 6; i++) {
-    const f = new THREE.Mesh(new THREE.ConeGeometry((0.3 - i * 0.03) * s, (1.3 + (i % 3) * 0.35) * s, 7).translate(0, 0.6 * s, 0), new THREE.MeshBasicMaterial({ color: i < 4 ? new THREE.Color(1.8, 0.5, 0.1) : new THREE.Color(2.2, 1.3, 0.4), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    f.name = 'glow-fire'; S.add(f, [x + Math.cos(i * 1.9) * 0.28 * s, y, z + Math.sin(i * 1.9) * 0.28 * s]); const p = i * 1.3 + x;
-    f.userData.own = true; S.tick((dt, t) => { f.scale.set(0.9 + 0.16 * Math.sin(t * 9 + p), 0.75 + 0.4 * Math.abs(Math.sin(t * 6.1 + p)), 1); f.rotation.z = 0.12 * Math.sin(t * 5 + p); });
-  }
+  for (const [x, y, z, s] of spots) for (let i = 0; i < 3; i++) { const f = makeFlame(s * (1.45 - i * 0.3)); f.visible = true; S.add(f, [x + (i - 1) * 0.42 * s, y - 0.05, z + (i % 2) * 0.25 * s]); }
 }
 const petals = (S, at, every = 0.5) => { let t = 0; S.tick((dt) => { t -= dt; if (t <= 0) { t = every; S.fx('petal', [at[0] + (Math.random() - 0.5) * 5, at[1] + Math.random() * 1.6, at[2] + (Math.random() - 0.5) * 4], { count: 3, speed: 1.2, life: 4.5 }); } }); };
 

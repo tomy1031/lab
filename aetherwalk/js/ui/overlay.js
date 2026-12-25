@@ -100,7 +100,7 @@ body.aw-indoor #aw-overlay .strip, body.aw-indoor #aw-overlay .radar, body.aw-in
 
 /* 試しの進み具合・ボス */
 #aw-overlay .kingbar { position:fixed; left:50%; top:74px; transform:translateX(-50%); width:min(620px,54vw); text-align:center; }
-#aw-overlay .kingbar b { font:800 23px "Shippori Mincho",serif; letter-spacing:.26em; margin-left:.26em; text-shadow:0 0 16px rgba(120,10,40,.9), 0 1px 4px rgba(0,0,0,.9); } #aw-overlay .kingbar small { display:block; font:600 12px "Shippori Mincho",serif; letter-spacing:.24em; color:#ffc9d2; margin:1px 0 8px; text-shadow:0 1px 3px rgba(0,0,0,.9); }
+#aw-overlay .kingbar b { font:800 23px "Shippori Mincho",serif; letter-spacing:.26em; margin-left:.26em; text-shadow:0 0 16px rgba(120,10,40,.9), 0 1px 4px rgba(0,0,0,.9); } #aw-overlay .kingbar small { display:block; font:600 12px "Shippori Mincho",serif; letter-spacing:.24em; color:#ffe3ea; margin:1px 0 8px; text-shadow:0 1px 3px rgba(0,0,0,.9); }
 #aw-overlay .kingbar .g { position:relative; height:7px; background:rgba(12,8,14,.62); clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,6px 100%,0 50%); } #aw-overlay .kingbar .g > * { position:absolute; left:50%; top:0; bottom:0; transform:translateX(-50%); } #aw-overlay .kingbar em { background:#ffe6c0; opacity:.8; } #aw-overlay .kingbar i { background:linear-gradient(90deg,#b81f45,#ff6f7f 50%,#b81f45); }
 #aw-overlay .trial { position:fixed; left:50%; top:128px; transform:translateX(-50%); width:min(420px,46vw); text-align:center; }
 #aw-overlay .trial .row { display:flex; justify-content:space-between; font-size:14px; font-weight:700; margin-bottom:5px; }

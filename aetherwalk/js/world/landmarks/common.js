@@ -158,40 +158,50 @@ export function structMaterial({ glow = 0x7fe9ff, amt = 0, night = 0, fogMul = 1
   return m;
 }
 
-// 炎（加算の円すい。頂点シェーダーでゆらめく）
+// 炎：目のほうを向く板に、立ちのぼる炎の舌を描く（ふち 橙 → 中 金 → 芯 白）。空の前でも消えないよう、少しだけ下の色をおさえる
 let flameGeo = null, flameMat = null;
 export function makeFlame(scale = 1) {
   if (!flameGeo) {
-    flameGeo = merge([
-      part(G.cone(0.34, 1.0, 7, true), { pos: [0, 0.5, 0], bottom: 0xff6a2b, top: 0xffd27a }),
-      part(G.cone(0.2, 0.62, 5, true), { pos: [0, 0.34, 0], bottom: 0xffb347, top: 0xfff3c8 }),
-    ]);
+    flameGeo = new THREE.PlaneGeometry(1.5, 1.75).translate(0, 0.8, 0);
+    flameGeo.computeBoundingSphere(); flameGeo.boundingSphere.radius *= 1.2;
     flameMat = new AwMaterial({
-      uniforms: sharedUniforms(FOG_LIGHT_UNIFORMS),
+      uniforms: sharedUniforms([...FOG_LIGHT_UNIFORMS, 'uNoiseTex']),
       vertexShader: /* glsl */`
         ${AW_PARS}
-        varying vec3 vC;
+        varying vec2 vP; varying float vS, vF;
         void main() {
           vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          vec3 p = position;
-          float t = uTime * 7.0 + o.x * 3.1 + o.z * 1.7;
-          float k = p.y * p.y;
-          p.x += (sin(t + p.y * 5.0) * 0.12 + sin(t * 1.7 + 1.3) * 0.06) * k;
-          p.z += (cos(t * 1.3 + p.y * 4.0) * 0.12) * k;
-          p.y *= 1.0 + 0.16 * sin(t * 1.9) + 0.1 * sin(t * 3.3 + 0.7);
-          vec4 wp = modelMatrix * vec4(p, 1.0);
-          vC = color.rgb * (1.25 - 0.55 * position.y) * (1.0 - awFog(wp.xyz).a * 0.7);
-          gl_Position = projectionMatrix * viewMatrix * wp;
+          float sc = length(modelMatrix[1].xyz);
+          vec2 d = normalize(cameraPosition.xz - o.xz + vec2(1e-4));
+          vec3 wp = o.xyz + vec3(d.y * position.x, position.y, -d.x * position.x) * sc + vec3(d.x, 0.0, d.y) * 0.06 * sc;
+          vP = vec2(uv.x * 2.0 - 1.0, uv.y); vS = fract(o.x * 0.37 + o.z * 0.61);
+          vF = 1.0 - awFog(wp).a * 0.8;
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
         }`,
       fragmentShader: /* glsl */`
-        varying vec3 vC;
-        void main() { gl_FragColor = vec4(vC, 1.0);
+        ${AW_PARS}
+        uniform sampler2D uNoiseTex;
+        varying vec2 vP; varying float vS, vF;
+        void main() {
+          float y = vP.y, t = uTime;
+          float n1 = texture2D(uNoiseTex, vec2(vP.x * 0.16 + vS, y * 0.26 - t * 0.42)).r - 0.5;
+          float n2 = texture2D(uNoiseTex, vec2(vP.x * 0.42 - vS, y * 0.5 - t * 0.78)).g - 0.5;
+          float x = vP.x + (n1 * 1.5 + sin(t * 3.1 + y * 5.0 + vS * 6.0) * 0.09) * y;
+          float h = 0.86 + 0.1 * sin(t * 5.3 + vS * 9.0) + 0.06 * sin(t * 8.7);
+          float k = y / h, w = 0.62 * pow(max(1.0 - k, 0.0), 0.8) * smoothstep(-0.12, 0.2, k) + 1e-3;
+          float s = 1.0 - abs(x) / w + n2 * 2.4 * k + n1 * 0.6;
+          if (k >= 1.0 || s <= 0.0) discard;
+          float outer = smoothstep(0.0, 0.14, s) * smoothstep(1.0, 0.8, k), mid = smoothstep(0.34, 0.46, s - k * 0.15), core = smoothstep(0.66, 0.8, s - k * 0.55);
+          vec3 c = mix(vec3(1.35, 0.3, 0.05), vec3(1.7, 0.82, 0.18), mid); c = mix(c, vec3(2.1, 1.75, 0.95), core);
+          gl_FragColor = vec4(c * outer * vF, outer * vF * (0.5 + 0.4 * mid));
           #include <colorspace_fragment>
         }`,
-      vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     });
   }
   const m = new THREE.Mesh(flameGeo, flameMat);
+  m.name = 'glow-flame'; m.userData.noShadow = true;
   m.scale.setScalar(scale);
   m.renderOrder = 22;
   m.visible = false;

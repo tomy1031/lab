@@ -1,6 +1,7 @@
 // js/game/rooms.js — 部屋の中のつくり：木組みと漆喰、格子窓と差しこむ光、暖炉、棚、寝台、かけ布。頂点の色に陰を焼きこむ
 import * as THREE from 'three';
 import { part, merge, G } from '../world/geo.js';
+import { makeFlame } from '../world/landmarks/common.js';
 
 const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -60,12 +61,11 @@ export function buildRoom(ctx, o = {}) {
   // 吊りランプ
   const lamps = o.lamps || [[-W * 0.27, -D * 0.12], [W * 0.27, -D * 0.12]], glows = [];
   for (const [x, z] of lamps) { cyl(0.012, 0.012, 0.7, 5, x, H - 0.55, z, dark); cyl(0.05, 0.14, 0.08, 8, x, H - 0.92, z, [0.75, 0.5, 0.2]); F.push(part(G.cyl(0.095, 0.075, 0.18, 8), { pos: [x, H - 1.05, z], color: night ? [1.5, 0.95, 0.42] : [1.15, 0.86, 0.5] })); cyl(0.09, 0.05, 0.05, 8, x, H - 1.17, z, [0.75, 0.5, 0.2]); glows.push([x, H - 1.05, z, night ? 0.95 : 0.4]); }
-  const flames = [];
   const hearth = (x, z, rot = 0, s = 1) => {
     const M = new THREE.Matrix4().makeRotationY(rot).setPosition(x, 0, z), st = (w, h, d, a, b, c, k = 0.5) => { const q = part(G.box(w * s, h * s, d * s), { pos: [a * s, b * s, c * s], color: [k * 0.96, k * 0.9, k * 0.88], jitter: 0.012 }); q.applyMatrix4(M); P.push(q); };
     for (let r = 0; r < 6; r++) for (const q of [-1, 1]) st(0.42, 0.22, 0.55, q * 0.72, 0.11 + r * 0.225, 0.06, 0.3 + 0.16 * hash(r * 3 + q)); for (let i = 0; i < 6; i++) st(0.34, 0.26, 0.58, -0.85 + i * 0.34, 1.45, 0.06, 0.32 + 0.14 * hash(i * 5.1)); st(2.1, 0.09, 0.72, 0, 1.63, 0.1, 0.2); st(1.3, H - 1.6, 0.4, 0, (H + 1.6) / 2 / s, -0.05, 0.34); st(1.06, 1.3, 0.05, 0, 0.7, -0.16, 0.05); st(1.9, 0.07, 0.9, 0, 0.035, 0.25, 0.28);
     for (let i = 0; i < 4; i++) { const l = part(G.cyl(0.06 * s, 0.065 * s, 0.7 * s, 7), { pos: [(i - 1.5) * 0.1 * s, (0.12 + (i % 2) * 0.09) * s, 0.06 * s], rot: [0, 0.4 * (i - 1.5), Math.PI / 2], color: [0.2, 0.1, 0.05] }); l.applyMatrix4(M); P.push(l); }
-    for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry((0.13 - i * 0.012) * s, (0.5 + 0.16 * hash(i)) * s, 7).translate(0, 0.25 * s, 0), new THREE.MeshBasicMaterial({ color: i < 3 ? new THREE.Color(1.6, 0.55, 0.12) : new THREE.Color(1.9, 1.3, 0.5), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); f.position.set((i - 2) * 0.1 * s, 0.22 * s, 0.08 * s).applyMatrix4(M); f.userData.p = i * 1.7; f.userData.own = true; g.add(f); flames.push(f); }
+    const f = makeFlame(0.62 * s); f.visible = true; f.position.set(0, 0.16 * s, 0.16 * s).applyMatrix4(M); g.add(f);
     const c = new THREE.Vector3(0, 0.5 * s, 0.35 * s).applyMatrix4(M); glows.push([c.x, c.y, c.z, 2.2, 0xff8a3a]);
   };
   const shelf = (x, z, rot, w = 1.7, rows = 4, kind = 'books') => {
@@ -94,7 +94,7 @@ export function buildRoom(ctx, o = {}) {
   for (const [x, y, z, s, c] of glows) { const m = art.glow ? null : null; void m; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: c || 0xffc070, transparent: true, opacity: night || c ? 0.5 : 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); sp.position.set(x, y, z); sp.scale.setScalar(s * 1.6); sp.name = 'glow-halo'; g.add(sp); }
   let t = 0;
   return { group: g, light: ROOM_LIGHT[type === 'smithy' ? 'forge' : night ? 'night' : type === 'bedroom' ? 'morning' : 'day'], W, D, H,
-    tick(dt) { t += dt; dust.material.uniforms.t.value = t; for (const f of flames) { const p = f.userData.p; f.scale.set(0.9 + 0.12 * Math.sin(t * 9 + p), 0.82 + 0.28 * Math.sin(t * 11.3 + p * 2) * Math.sin(t * 5.1 + p), 1); f.rotation.z = 0.08 * Math.sin(t * 7 + p); } },
+    tick(dt) { t += dt; dust.material.uniforms.t.value = t;},
     dispose() { g.traverse((o2) => { if (o2.geometry) o2.geometry.dispose(); }); g.removeFromParent(); } };
 }
 let HALO = null;
