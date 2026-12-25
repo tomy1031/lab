@@ -133,12 +133,14 @@ export const CLIMBS = [
   { id: 'climb_arch', kind: 'pegs', on: 'great_arch', lx: 13, lz: -6.0, width: 3.6, ledges: [7.0, 14.2], region: 'canyon' },
 ];   // ガンド爺の稽古の木人（焚き火から 5.6 m、東＝焚き火の方を向く）
 
-// 宝箱 12（剣は台座）。hiddenBy はしかけの id
+// 宝箱 15（剣は台座）。hiddenBy はしかけの id
 export const CHESTS = [
   { id: 'chest_sword', x: -26.5, z: 465.5, yaw: 120, loot: [{ itemId: 'sword', count: 1 }], hiddenBy: null, pedestal: true },
   { id: 'chest_shield', x: 49, z: 341, yaw: 200, loot: [{ itemId: 'shield', count: 1 }], hiddenBy: null },
   { id: 'chest_bow', x: -508, z: 140, yaw: 130, loot: [{ itemId: 'bow', count: 1 }, { itemId: 'arrow', count: 15 }], hiddenBy: null },
   { id: 'chest_spear', x: 566, z: -160, yaw: 290, loot: [{ itemId: 'spear', count: 1 }], hiddenBy: null },
+  { id: 'chest_twinblade', x: 121, z: 455.4, yaw: 215, loot: [{ itemId: 'twinblade', count: 1 }], hiddenBy: 'thorn_meadow' },
+  { id: 'chest_greatsword', x: 501.5, z: 66.6, yaw: 235, loot: [{ itemId: 'greatsword', count: 1 }], hiddenBy: 'crack_canyon2' },
   { id: 'chest_windfan', x: 486, z: 505, yaw: 300, loot: [{ itemId: 'windfan', count: 1 }], hiddenBy: null },
   { id: 'chest_honey_meadow', x: -122, z: 300, yaw: 160, loot: [{ itemId: 'honeycomb', count: 1 }], hiddenBy: 'crack_meadow' },
   { id: 'chest_honey_forest', x: -605, z: -60, yaw: 90, loot: [{ itemId: 'honeycomb', count: 1 }], hiddenBy: 'thorn_forest' },

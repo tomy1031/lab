@@ -179,7 +179,7 @@ export function createEncounters(ctx, G) {
     const mult = FREQ[setting(ctx, 'combatFreq', 'normal')] ?? 1;
     const zone = G.safe ? G.safe.playerZone : null;
     if (!mult || F.firstFight !== 'done' || zone) return;
-    if (!(G.inventory.has('sword') || G.inventory.has('spear'))) return;
+    if (!['sword', 'spear', 'greatsword', 'twinblade'].some((id) => G.inventory.has(id))) return;
     if ((G.boss && G.boss.active) || (G.shrines && G.shrines.active) || (G.vitals && G.vitals.dead)) return;
     if (nagiNear(px, pz, 45)) { travel = 0; idleT = 0; return; }        // a fight (or a fixed group close by) is on
     travel += moved; idleT += dt;

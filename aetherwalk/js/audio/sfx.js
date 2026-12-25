@@ -34,26 +34,66 @@ export function createSfx(S, buses) {
       S.tone(running ? 95 : 80, { t, decay: 0.07, gain: 0.08 * (0.5 + strength), dest: out, glideTo: 50, glideTime: 0.07 });
       if (surface === 'water') S.burst({ t: t + 0.03, dur: 0.12, type: 'highpass', freq: 3000, q: 0.5, gain: 0.08, dest: out });
     },
-    swing({ speed = 4, dest }) {
-      const k = Math.min(1, Math.max(0, (speed - 3) / 6));
-      S.burst({ dur: 0.16 + 0.08 * k, type: 'bandpass', freq: 500 + 900 * k, sweepTo: 1800 + 2600 * k, q: 1.6, gain: 0.12 + 0.12 * k, dest: dest || buses.sfx, attack: 0.03 });
+    /** 振る音：武器の重さで高さと長さが変わる。鋭い武器は、振りぬきに細い鈴のような余韻が付く */
+    swing({ speed = 4, itemId = 'sword', finish = false, dest }) {
+      const d = dest || buses.sfx, t = ac.currentTime, k = Math.min(1, Math.max(0, (speed - 3) / 6)), j = 0.92 + Math.random() * 0.16;
+      const W = { greatsword: [0.52, 0.34, 1.35], spear: [1.25, 0.15, 0.85], twinblade: [1.5, 0.12, 0.7], torch: [0.7, 0.26, 1.0], lance: [0.8, 0.3, 1.1], boomerang: [0.9, 0.3, 0.8] }[itemId] || [1, 0.21, 1];
+      const f = W[0] * j, len = W[1] * (finish ? 1.3 : 1), g = W[2] * (0.75 + 0.35 * k) * (finish ? 1.15 : 1);
+      S.burst({ t, dur: len, type: 'bandpass', freq: 420 * f, sweepTo: 2300 * f, q: 1.1, gain: 0.2 * g, dest: d, attack: len * 0.35 });
+      S.burst({ t: t + len * 0.25, dur: len * 0.8, type: 'bandpass', freq: 3600 * f, sweepTo: 1300 * f, q: 2.4, gain: 0.1 * g, dest: d, attack: len * 0.2 });
+      if (itemId === 'greatsword') S.burst({ t, dur: len * 1.2, type: 'lowpass', freq: 160, sweepTo: 420, q: 0.8, gain: 0.3, dest: d, attack: len * 0.4, buf: S.brown });
+      if (itemId === 'torch') S.burst({ t, dur: 0.34, type: 'bandpass', freq: 260, sweepTo: 900, q: 0.7, gain: 0.22, dest: d, attack: 0.08, buf: S.brown });
+      if (itemId === 'sword' || itemId === 'twinblade' || itemId === 'greatsword') S.bell(2350 * f, { t: t + len * 0.45, decay: 0.32, gain: 0.012 + 0.012 * k, dest: d, partials: [1, 1.47, 2.09], amps: [1, 0.6, 0.35] });
     },
-    hit({ type = 'slash', strong = false, dest }) {
-      const d = dest || buses.sfx, t = ac.currentTime;
+    /** 当たる音：割れる音・胴に響く音・刃がすべる音を重ねる。続けて当てるほど、上に乗る風鈴の音が一段ずつ上がる */
+    hit({ type = 'slash', strong = false, itemId = '', combo = 0, finish = false, killed = false, dest }) {
+      const d = dest || buses.sfx, t = ac.currentTime, j = 0.94 + Math.random() * 0.12, big = strong || finish || killed;
       if (type === 'armor') {
-        for (const f of [880, 1320, 2011]) S.tone(f, { t, type: 'square', decay: 0.18, gain: 0.05, dest: d });
-        S.burst({ t, dur: 0.05, type: 'highpass', freq: 3000, gain: 0.2, dest: d });
+        S.bell(1180 * j, { t, decay: 0.4, gain: 0.12, dest: d, partials: [1, 1.52, 2.31, 3.4], amps: [1, 0.7, 0.5, 0.3] });
+        S.burst({ t, dur: 0.05, type: 'highpass', freq: 3000, gain: 0.26, dest: d });
+        S.tone(150, { t, decay: 0.1, gain: 0.2, dest: d, glideTo: 80, glideTime: 0.08 });
         return;
       }
-      if (type === 'blunt') {
-        S.tone(140, { t, decay: 0.16, gain: 0.25, dest: d, glideTo: 60, glideTime: 0.15 });
-        S.burst({ t, dur: 0.08, type: 'lowpass', freq: 700, gain: 0.3, dest: d });
-      } else {
-        S.burst({ t, dur: 0.1, type: 'bandpass', freq: 2400, q: 1.2, gain: 0.28, dest: d, sweepTo: 900 });
-        S.tone(strong ? 520 : 660, { t, type: 'triangle', decay: 0.12, gain: 0.08, dest: d });
-      }
-      if (strong) S.tone(1046, { t: t + 0.02, decay: 0.4, gain: 0.07, dest: d });
+      const heavy = itemId === 'greatsword' || type === 'blunt';
+      S.burst({ t, dur: 0.028, type: 'highpass', freq: 2600, gain: big ? 0.42 : 0.3, dest: d });
+      S.tone((heavy ? 118 : 175) * j, { t, decay: heavy ? 0.24 : 0.13, gain: heavy ? 0.5 : 0.3, dest: d, glideTo: heavy ? 38 : 58, glideTime: heavy ? 0.2 : 0.11 });
+      S.burst({ t, dur: heavy ? 0.16 : 0.09, type: 'lowpass', freq: heavy ? 900 : 1500, sweepTo: 200, gain: 0.34, dest: d, buf: S.brown });
+      if (type !== 'blunt') S.burst({ t: t + 0.012, dur: 0.15, type: 'bandpass', freq: 5200 * j, sweepTo: 1100, q: 1.3, gain: 0.26, dest: d });
+      if (big) { S.bell(1760 * j, { t: t + 0.01, decay: 0.55, gain: 0.05, dest: d, partials: [1, 1.5, 2.25, 3.1], amps: [1, 0.6, 0.45, 0.25] }); S.tone(64, { t, decay: 0.42, gain: 0.42, dest: d, glideTo: 30, glideTime: 0.34 }); }
+      if (combo > 1) { const N = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86, 88]; S.pluck(midi(N[Math.min(N.length - 1, combo - 2)] + 12), { t: t + 0.015, decay: 0.7, gain: 0.05 + Math.min(0.04, combo * 0.004), dest: d }); }
+      if (killed) { S.burst({ t: t + 0.05, dur: 0.6, type: 'bandpass', freq: 700, sweepTo: 5200, q: 0.8, gain: 0.12, dest: d, attack: 0.16, buf: S.pink }); [86, 90, 93].forEach((n, i) => S.pluck(midi(n), { t: t + 0.08 + i * 0.07, decay: 1.2, gain: 0.05, dest: d })); }
     },
+    /** 技の音。id ごとに風の形を変える */
+    art({ id = 'spin', dest }) {
+      const d = dest || buses.sfx, t = ac.currentTime;
+      const gust = (t0, dur, f0, f1, g, q = 0.8) => S.burst({ t: t0, dur, type: 'bandpass', freq: f0, sweepTo: f1, q, gain: g, dest: d, attack: dur * 0.3, buf: S.pink });
+      const boom = (t0, g = 0.5) => { S.tone(82, { t: t0, decay: 0.55, gain: g, dest: d, glideTo: 28, glideTime: 0.45 }); S.burst({ t: t0, dur: 0.5, type: 'lowpass', freq: 1100, sweepTo: 120, gain: g * 0.9, dest: d, buf: S.brown }); };
+      const chord = (t0, notes, g = 0.05, step = 0.03) => notes.forEach((n, i) => S.pluck(midi(n), { t: t0 + i * step, decay: 1.4, gain: g, dest: d }));
+      switch (id) {
+        case 'issen':
+          S.bell(2637, { t, decay: 1.8, gain: 0.13, dest: d, partials: [1, 1.5, 2.0, 3.02], amps: [1, 0.5, 0.5, 0.2] });
+          S.burst({ t: t + 0.02, dur: 0.1, type: 'highpass', freq: 5000, gain: 0.3, dest: d }); gust(t + 0.1, 0.7, 5000, 500, 0.24); boom(t + 0.16, 0.4); break;
+        case 'storm':
+          boom(t, 0.55); gust(t, 1.6, 240, 3800, 0.34); gust(t + 0.4, 1.3, 1800, 700, 0.18);
+          chord(t, [62, 66, 69, 74, 78, 81, 86, 90, 93], 0.075, 0.075); S.tone(midi(38), { t, type: 'triangle', attack: 0.2, decay: 1.7, gain: 0.16, dest: d }); break;
+        case 'stormEnd': boom(t, 0.65); gust(t, 0.9, 4200, 260, 0.36); chord(t, [74, 78, 81, 86], 0.08, 0.01); break;
+        case 'quake': boom(t, 0.62); for (let i = 0; i < 6; i++) S.burst({ t: t + 0.08 + i * 0.06 + Math.random() * 0.04, dur: 0.07, type: 'bandpass', freq: 300 + Math.random() * 700, q: 2, gain: 0.22 * (1 - i / 7), dest: d, buf: S.brown }); break;
+        case 'pierce': gust(t, 0.35, 900, 5200, 0.34, 1.6); S.tone(980, { t, decay: 0.3, gain: 0.06, dest: d, glideTo: 2200, glideTime: 0.2 }); chord(t + 0.05, [81, 88], 0.05); break;
+        case 'dance': for (let i = 0; i < 4; i++) gust(t + 0.07 + i * 0.13, 0.22, 900 + i * 260, 3000 + i * 500, 0.2, 1.4); chord(t, [78, 81, 85, 88], 0.04, 0.13); break;
+        case 'plunge': S.tone(1500, { t, decay: 0.4, gain: 0.07, dest: d, glideTo: 500, glideTime: 0.35 }); gust(t, 0.4, 3600, 700, 0.24); break;
+        case 'flurry': gust(t, 0.5, 300, 2600, 0.24); chord(t, [69, 74, 76, 81], 0.07, 0.045); break;
+        case 'swap': S.bell(2093, { t, decay: 0.5, gain: 0.05, dest: d }); gust(t, 0.26, 800, 3000, 0.22); break;
+        case 'dash': gust(t, 0.34, 360, 2200, 0.3); break;
+        default: gust(t, 0.5, 500, 2800, 0.34); gust(t + 0.12, 0.4, 2600, 900, 0.16); chord(t, [74, 81], 0.045);
+      }
+    },
+    charge({ dest }) { const d = dest || buses.sfx, t = ac.currentTime; S.bell(midi(86), { t, decay: 0.7, gain: 0.09, dest: d }); S.pluck(midi(93), { t: t + 0.04, decay: 0.8, gain: 0.07, dest: d }); },
+    artFull({ dest }) { const d = dest || buses.sfx, t = ac.currentTime; [74, 78, 81, 86, 90].forEach((n, i) => S.pluck(midi(n), { t: t + i * 0.06, decay: 1.4, gain: 0.08, dest: d })); S.burst({ t, dur: 0.9, type: 'bandpass', freq: 500, sweepTo: 3600, q: 0.8, gain: 0.12, dest: d, attack: 0.3, buf: S.pink }); },
+    grass({ n = 1, dest }) { const t = ac.currentTime; for (let i = 0; i < Math.min(3, n); i++) S.burst({ t: t + i * 0.03, dur: 0.09, type: 'highpass', freq: 2200 + Math.random() * 1600, q: 0.6, gain: 0.09, dest: dest || buses.sfx, buf: S.pink }); },
+    sidestep({ dest }) { S.burst({ dur: 0.2, type: 'bandpass', freq: 380, sweepTo: 1500, q: 0.9, gain: 0.2, dest: dest || buses.sfx, attack: 0.05, buf: S.pink }); },
+    unsheathe({ itemId = 'sword', dest }) { const d = dest || buses.sfx, t = ac.currentTime, f = { greatsword: 1100, twinblade: 2600, spear: 700 }[itemId] || 1850; S.burst({ t, dur: 0.16, type: 'bandpass', freq: f, sweepTo: f * 2.2, q: 3, gain: 0.14, dest: d, attack: 0.05 }); S.bell(f * 1.5, { t: t + 0.1, decay: 0.6, gain: 0.035, dest: d, partials: [1, 1.47, 2.09], amps: [1, 0.6, 0.35] }); },
+    lockOn({ dest }) { const d = dest || buses.sfx, t = ac.currentTime; S.pluck(midi(81), { t, decay: 0.3, gain: 0.07, dest: d }); S.pluck(midi(86), { t: t + 0.05, decay: 0.35, gain: 0.07, dest: d }); },
+    seam({ dest }) { S.bell(midi(91), { decay: 0.9, gain: 0.1, dest: dest || buses.sfx }); },
     deflect({ dest }) { S.bell(1568, { decay: 0.5, gain: 0.12, dest: dest || buses.sfx }); S.burst({ dur: 0.05, type: 'highpass', freq: 4000, gain: 0.15, dest: dest || buses.sfx }); },
     block({ parry = false, dest }) {
       const d = dest || buses.sfx, t = ac.currentTime;

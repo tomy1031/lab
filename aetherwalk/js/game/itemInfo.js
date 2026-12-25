@@ -3,6 +3,8 @@
 export const ITEM_INFO = {
   sword:            { name: '旅人の剣', en: 'Wayfarer Blade', cat: 'weapon', stack: 1, slots: ['backR', 'backL', 'hipR', 'hipL'], owned: true },
   spear:            { name: '風切りの槍', en: 'Windcutter Spear', cat: 'weapon', stack: 1, slots: ['backR', 'backL'], owned: true },
+  greatsword:       { name: '岩断ちの大剣', en: 'Rockcleaver', cat: 'weapon', stack: 1, slots: ['backR', 'backL'], owned: true },
+  twinblade:        { name: '双つ羽の短剣', en: 'Twin Feathers', cat: 'weapon', stack: 1, slots: ['hipR', 'hipL', 'backR', 'backL'], owned: true },
   torch:            { name: '枝の松明', en: 'Branch Torch', cat: 'weapon', stack: 1, slots: ['hipL', 'hipR', 'backR', 'backL'], owned: true },
   shield:           { name: '木霊の盾', en: 'Echo Shield', cat: 'shield', stack: 1, slots: ['backL', 'backR'], owned: true },
   bow:              { name: '風弓', en: 'Wind Bow', cat: 'bow', stack: 1, slots: ['backL', 'backR'], owned: true },
@@ -43,8 +45,10 @@ export const TIER_BONUS_CATS = new Set(['ammo', 'throwable', 'food']);
 
 // one-line "how to use it" shown on the hand label the first 3 times an item is taken (playtest feedback)
 export const ITEM_HINTS = {
-  sword:            ['振って斬る・強く振ると強打', 'SWING TO SLASH · HARD = STRONG HIT'],
+  sword:            ['続けて振ると連撃・溜めて離すと旋風斬り', 'CHAIN YOUR SWINGS · HOLD AND RELEASE TO SPIN'],
   spear:            ['柄の向きに突く・投げてもよい', 'THRUST ALONG THE SHAFT · OR THROW'],
+  greatsword:       ['重い一撃で守りを崩す・溜めて地面を割る', 'HEAVY BLOWS BREAK GUARDS · CHARGE TO SPLIT THE GROUND'],
+  twinblade:        ['両手で素早くつなぐ・溜めて羽つむじ', 'CHAIN QUICK CUTS WITH BOTH HANDS · CHARGE TO WHIRL'],
   torch:            ['火に近づけると燃える・振って叩く', 'TOUCH FIRE TO LIGHT · SWING TO HIT'],
   shield:           ['構えて受ける・攻撃へ押し出すとパリィ', 'RAISE TO BLOCK · PUSH OUT TO PARRY'],
   bow:              ['もう片手で肩越しに矢を取り、引いて離す', 'TAKE AN ARROW OVER THE SHOULDER, DRAW, RELEASE'],

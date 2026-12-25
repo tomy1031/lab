@@ -154,12 +154,24 @@ export async function createAudio(ctx) {
     play('step', { surface, strength: p.strength ?? 0.6, foot: p.foot || (stepN % 2 ? 'L' : 'R'), running: (p.cadence || 0) >= 110 });
     if (runFor > 30 && !(ctx.settings && ctx.settings.get && ctx.settings.get('runBeat') === false)) play('beat', { strong: (beatN++ % 2) === 0 });
   });
-  on('swing', (p) => play('swing', { speed: p.speed }));
+  on('swing', (p) => play('swing', { speed: p.speed, itemId: p.itemId, finish: !!ctx.items?.arts?.current?.finish }));
+  let stormLast = 0;
+  on('arts:use', (p) => play('art', { id: p.id }));
+  on('arts:issen', () => play('art', { id: 'issen' }));
+  on('arts:quake', () => play('art', { id: 'quake' }));
+  on('arts:stormEnd', () => play('art', { id: 'stormEnd' }));
+  on('arts:full', () => play('artFull'));
+  on('arts:dodge', () => play('sidestep'));
+  on('arts:lock', (p) => { if (p.id) play('lockOn'); });
+  on('arts:seam', () => play('seam'));
+  on('weapon:switch', (p) => play('unsheathe', { itemId: p.itemId }));
+  on('grass:cut', (p) => { const t = performance.now(); if (t - stormLast < 45) return; stormLast = t; play('grass', { n: Math.ceil((p.area || 1)), pos: p.pos }); });
+  on('explosion:soft', (p) => play('explosion', { pos: p.pos, dur: 1.2, gain: 0.45 }));
   on('hit', (p) => {
     if (p.targetKind === 'projectile') { play('deflect', { pos: p.point }); return; }
     const armor = p.part === 'armor' || p.blocked;
     const type = armor ? 'armor' : (p.type === 'blunt' || p.type === 'blast') ? 'blunt' : 'slash';
-    play('hit', { type, strong: (p.damage || 0) >= 7 || p.killed, pos: p.point });
+    play('hit', { type, strong: (p.damage || 0) >= 14, killed: !!p.killed && p.targetKind === 'enemy', finish: !!p.finish, itemId: p.itemId, combo: p.art ? ctx.items?.arts?.combo || 0 : 0, pos: p.point });
   });
   on('block', (p) => play(p.itemId === 'deflect' ? 'deflect' : 'block', { parry: !!p.parry }));
   onAny('block', (p) => { ctx.input?.haptic?.('left', p.parry ? 0.45 : 0.34, p.parry ? 42 : 30); });
@@ -190,7 +202,7 @@ export async function createAudio(ctx) {
     else if (p.kind === 'bolt') play('bolt', { pos: p.pos });
     else if (p.kind === 'gale') play(p.charged ? 'sting:seed' : 'fan', { gain: p.charged ? 0.85 : 1 });
   });
-  on('sword:chargeReady', () => play('bellSmall'));
+  on('sword:chargeReady', () => play('charge'));
   on('weapon:morph', () => play('shard'));
   on('item:grab', (p) => { if (p.from === 'holster') play('holsterOut'); if (p.itemId === 'bow' && p.from === 'holster') play('bowDraw'); });
   on('item:release', (p) => { if (p.to === 'holster' || p.to === 'bag') play('holsterIn'); });

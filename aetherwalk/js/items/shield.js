@@ -8,6 +8,7 @@
 // Returns { blocked, parry, perfect, guardBreak, pushAgo, itemId, hand, point } or null (a reused object).
 import * as THREE from 'three';
 import { clamp } from '../core/util.js';
+import { MOVES } from './moves.js';
 const HANDS = ['left', 'right'];
 
 const _n = new THREE.Vector3(), _c = new THREE.Vector3(), _to = new THREE.Vector3(), _v = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -44,6 +45,7 @@ export function createShield(ctx, I, melee) {
 
   function update() {
     const now = ctx.clock.time;
+    weaponGuard(now);
     for (const hand of HANDS) {
       const inst = I.held[hand];
       const br = broken[hand];
@@ -66,6 +68,23 @@ export function createShield(ctx, I, melee) {
       const outward = v.dot(_n);
       if (outward >= inst.def.block.parrySpeed) { push[hand].t = now; push[hand].dir.copy(v).normalize(); }
     }
+  }
+
+  // 盾を持っていないときは、武器で受ける。PC は右クリック、VR は大剣か槍を体の前で横に構える（面は見ている向き）
+  const wg = { on: false, since: -10, push: -10, hand: 'right' };
+  function weaponGuard(now) {
+    let hand = null;
+    const vs = input.virtual.state;
+    if (I.held.left?.def.block || I.held.right?.def.block) hand = null;
+    else if (!ctx.flags.xr) { if (vs.hands.left.guard) hand = MOVES[I.held.right?.id] ? 'right' : MOVES[I.held.left?.id] ? 'left' : null; }
+    else for (const h of HANDS) {
+      const inst = I.held[h]; if (!inst || (inst.id !== 'greatsword' && inst.id !== 'spear')) continue;
+      const bl = melee.blade(h); if (!bl || bl.speed > 2.4) continue;
+      _d.copy(bl.b).sub(bl.a).normalize(); _v.set(0, 0, -1).applyQuaternion(input.head.quat);
+      if (Math.abs(_d.dot(_v)) < 0.5 && Math.abs(_d.y) < 0.75 && input.hands[h].pos.y > input.head.pos.y - 0.75) { hand = h; if (input.hands[h].vel.dot(_v) > 1.5) wg.push = now; }
+    }
+    if (hand && !wg.on) { wg.since = now; if (!ctx.flags.xr) wg.push = now; }
+    wg.on = !!hand; if (hand) wg.hand = hand;
   }
 
   function breakGuard(hand, inst) {
@@ -142,6 +161,23 @@ export function createShield(ctx, I, melee) {
       return r;
     }
     if (synth) debugKind = null;
+    if (wg.on && now > broken[wg.hand].until) {
+      const inst = I.held[wg.hand];
+      _c.copy(chest); _v.set(0, 0, -1).applyQuaternion(input.head.quat); _v.y = 0; _v.normalize(); _c.addScaledVector(_v, 0.42);
+      _to.copy(src).sub(chest); _to.y = 0; _to.normalize();
+      if (inst && _v.dot(_to) > 0.4) {
+        const r = results[wg.hand], ago = now - wg.push, two = inst.id === 'greatsword' ? 1.25 : 1;
+        r.blocked = true; r.parry = ago <= 0.22 * two; r.perfect = r.parry && ago <= perfectWindow() * two; r.guardBreak = !r.parry && !!shape.heavy && inst.id !== 'greatsword';
+        r.pushAgo = r.parry ? +ago.toFixed(3) : -1; r.itemId = inst.id; r.hand = wg.hand; r.point.copy(_c);
+        if (r.perfect) {
+          I.fx('ring', _c, { color: 0xffd76a, size: 0.6 }); I.flash(_c, { color: 0xfff1c0, size: 0.8, intensity: 1.4, life: 0.22 }); ctx.slowmo?.(0.3, 0.3);
+          input.haptic(wg.hand, 1.0, 60);
+        } else input.haptic(wg.hand, r.guardBreak ? 0.8 : 0.6, r.guardBreak ? 180 : 45);
+        I.fx('spark', _c, { count: r.parry ? 24 : 12, color: r.parry ? 0xffd76a : 0xfff1d6, speed: 4 });
+        if (r.guardBreak) broken[wg.hand].until = now + BREAK_TIME;
+        return r;
+      }
+    }
     // a weapon swatting a shot away
     if (shape.kind === 'sphere' && shape.center) {
       for (const hand of HANDS) {

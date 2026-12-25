@@ -310,7 +310,7 @@ export function createWrist(ctx, S, ui) {
 
     // 3. BotW Item Box Grid (6 cols × 3 rows)
     const rawList = inv.list().filter((e) => e.id !== 'aetherseed' && e.id !== 'pearl' && e.id !== 'shard');
-    const orderRank = { sword: 1, shield: 2, bow: 3, glider: 4, hookshot: 5, boomerang: 6, spear: 7, torch: 8, windfan: 9, flask: 10, bomb: 11, arrow: 12, waybell: 13 };
+    const orderRank = { sword: 1, shield: 2, bow: 3, glider: 4, hookshot: 5, boomerang: 6, spear: 7, greatsword: 7.3, twinblade: 7.6, torch: 8, windfan: 9, flask: 10, bomb: 11, arrow: 12, waybell: 13 };
     rawList.sort((a, b) => (orderRank[a.id] || 50) - (orderRank[b.id] || 50));
 
     const filtered = rawList.filter((e) => {
@@ -819,18 +819,20 @@ export function createWrist(ctx, S, ui) {
       if (fn() === false) return;
       inv.remove('shard', cost); say(tr(okJa, okEn));
     };
-    const row = (y, icon, label, sub, cost, fn, okJa, okEn, disabled) => {
-      card(g, 26, y, W - 52, 64, 6, 'rgba(14, 19, 28, 0.72)', C.lineDim);
-      drawIcon(g, icon, 62, y + 32, 44);
-      text(g, label, 102, y + 30, { size: 19, color: disabled ? C.dim : C.ink });
-      text(g, sub, 102, y + 52, { size: 13, color: C.dim, weight: 500 });
-      if (!disabled) btn(W - 180, y + 8, 140, 48, `◆ ${cost}`, buy(cost, fn, okJa, okEn), { size: 18, color: C.goldBright });
-      else text(g, 'MAX', W - 110, y + 40, { size: 18, align: 'center', color: C.dim });
-    };
-    const ts = inv.temper.sword | 0, tp = inv.temper.spear | 0;
+    // 持っている武器だけを並べる（2 列）
     const cost = (n) => [60, 90, 120][n];
-    row(152, 'sword', tr(`旅人の剣を鍛え直す（+1）  ${ts}/3`, `Temper Wayfarer Blade (+1)  ${ts}/3`), 'TEMPER WAYFARER BLADE', cost(ts), () => { inv.temper.sword++; ctx.events.emit('temper', { itemId: 'sword', level: inv.temper.sword }); }, '剣がさらに鋭くなった！', 'Blade tempered sharper!', ts >= 3 || !inv.has('sword'));
-    row(228, 'spear', tr(`風切りの槍を鍛え直す（+1）  ${tp}/3`, `Temper Windcutter Spear (+1)  ${tp}/3`), 'TEMPER WINDCUTTER SPEAR', cost(tp), () => { inv.temper.spear++; ctx.events.emit('temper', { itemId: 'spear', level: inv.temper.spear }); }, '槍がさらに鋭くなった！', 'Spear tempered sharper!', tp >= 3 || !inv.has('spear'));
+    const NAMES = { sword: ['旅人の剣', 'Wayfarer Blade'], spear: ['風切りの槍', 'Windcutter Spear'], greatsword: ['岩断ちの大剣', 'Rockcleaver'], twinblade: ['双つ羽の短剣', 'Twin Feathers'] };
+    const own = Object.keys(NAMES).filter((id) => inv.has(id)), cw = (W - 62) / 2;
+    own.forEach((id, i) => {
+      const x = 26 + (i % 2) * (cw + 10), y = 152 + (i >> 1) * 84, lv = inv.temper[id] | 0;
+      card(g, x, y, cw, 74, 6, 'rgba(14, 19, 28, 0.72)', C.lineDim);
+      drawIcon(g, id, x + 34, y + 37, 46);
+      text(g, tr(...NAMES[id]), x + 66, y + 31, { size: 18, color: C.ink, maxW: cw - 180 });
+      text(g, `${tr('鋭さ', 'EDGE')} ${'◆'.repeat(lv)}${'◇'.repeat(3 - lv)}`, x + 66, y + 56, { size: 14, color: C.goldBright, weight: 600 });
+      if (lv < 3) btn(x + cw - 106, y + 13, 94, 48, `◆ ${cost(lv)}`, buy(cost(lv), () => { inv.temper[id]++; ctx.events.emit('temper', { itemId: id, level: inv.temper[id] }); }, `${NAMES[id][0]}が鋭くなった！`, `${NAMES[id][1]} is sharper!`), { size: 17, color: C.goldBright });
+      else text(g, 'MAX', x + cw - 58, y + 44, { size: 18, align: 'center', color: C.dim });
+    });
+    if (!own.length) text(g, tr('まずは剣をひと振り、持っておいで。', 'Bring me a blade first.'), 26, 200, { size: 18, color: C.dim });
     const D = game.drill;
     text(g, tr('盾の稽古  SHIELD PARRY DRILL', 'SHIELD PARRY DRILL'), 26, 344, { size: 20, color: C.gold });
     text(g, tr('木人がゆっくり打ってくる。当たる瞬間に盾を押し出してジャスト受けを決めよう。', 'Push your shield forward the instant the dummy strikes for a Perfect Parry.'), 26, 376, { size: 15, color: C.ink, maxW: W - 52 });

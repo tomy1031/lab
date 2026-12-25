@@ -8,11 +8,10 @@
 import * as THREE from 'three';
 import { HAPTIC } from '../core/config.js';
 import { ema, clamp } from '../core/util.js';
+import { MOVES } from './moves.js';
 const HANDS = ['left', 'right'];
 
 const MAXP = 12;
-const SEG = 10, HIST = 12;
-const _tb = new THREE.Vector3(), _tt = new THREE.Vector3(), _td = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion();
 const _tri = new THREE.Triangle();
 const _cp = new THREE.Vector3(), _bp = new THREE.Vector3(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), _ax = new THREE.Vector3();
 const _rq = new THREE.Quaternion(), _hitDir = new THREE.Vector3(), _hitPt = new THREE.Vector3();
@@ -28,35 +27,13 @@ function makeHandState() {
     lastHit: new Map(),
     galeT: -10, sparkT: -10,
     hits: Array.from({ length: 8 }, () => ({ target: null, sphere: null, d: 0, point: new THREE.Vector3() })), nh: 0,
-    trail: null, trailK: 0, _pt: new THREE.Vector3(),
+    strip: null, _pt: new THREE.Vector3(),
   };
 }
 
 export function createMelee(ctx, I) {
   const input = ctx.input;
   const H = { left: makeHandState(), right: makeHandState() };
-
-  // ── A-P2-4 trail: the blade over the last 0.12 s as a thin additive ribbon (10 segments, 20 triangles).
-  // Samples are kept in rig space; the ribbon is resampled evenly in time by interpolating the blade
-  // (base lerp, direction slerp), so it stays a curved band even when frames are far apart.
-  const trailMat = ctx.art.basic({ color: 0xffffff, additive: true, vertexColors: true, side: THREE.DoubleSide });
-  function makeTrail() {
-    const pos = new Float32Array((SEG + 1) * 2 * 3), col = new Float32Array((SEG + 1) * 2 * 3);
-    const idx = [];
-    for (let i = 0; i < SEG; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setIndex(idx);
-    const m = new THREE.Mesh(g, trailMat);
-    m.frustumCulled = false;
-    m.visible = false;
-    m.renderOrder = 6;
-    m.name = 'swing-trail';
-    ctx.scene.add(m);
-    const ring = (n) => Array.from({ length: n }, () => new THREE.Vector3());
-    return { mesh: m, pos, col, t: new Float64Array(HIST), base: ring(HIST), dir: ring(HIST), len: new Float32Array(HIST), head: -1, filled: 0, k: 0 };
-  }
 
   /** grip-space sample points of a weapon (base → tip), returns count */
   function samples(inst, out) {
@@ -158,6 +135,8 @@ export function createMelee(ctx, I) {
     const m = inst.def.melee;
     const last = st.lastHit.get(h.target);
     if (last != null && now - last < m.cooldown) return;
+    const A = I.arts, active = A?.activeMove?.(hand) || null;
+    if (A && A.recently(h.target, active ? 0.2 : 0.08)) return;           // 前の扇や一閃で、もう当てた
     st.lastHit.set(h.target, now);
     // the EMA (§5.1) lags the first frames of a swing: never rate a hit below this frame's own tip speed
     const speed = Math.max(st.speed, st.raw * 0.9);
@@ -175,7 +154,8 @@ export function createMelee(ctx, I) {
       else if (m.type === 'thrust') type = 'slash';     // a spear's sweep (払い)
     }
     const strong = speed >= m.strongSpeed;
-    if (speed >= m.minSpeed) {
+    if (A && A.trySeam(h.target, _hitDir, speed)) { haptic(hand, 'strong'); return; }     // 光の筋にそって斬った → 一閃
+    if (speed >= m.minSpeed || active) {
       // §10.19: tempering at a waylight (0–3) adds to the base and the thrust alike
       damage = (type === 'thrust' ? m.thrust : m.base) + temperOf(inst.id);
       if (strong && type !== 'thrust') damage *= m.strongMul;
@@ -183,18 +163,25 @@ export function createMelee(ctx, I) {
       let element = inst.state.lit ? 'fire' : (inst.def.element === 'wind' ? 'wind' : 'none');
       if (inst.state.lit && m.fireBonus) damage += m.fireBonus;
       damage *= I.damageMul();
+      // PC で型を出しているときは、型の威力と効き目。VR は、つないだ強い斬りが締めの一撃になる
+      const foe = h.target.kind === 'enemy' || h.target.kind === 'dummy';
+      const ex = active ? active.m : (foe && A ? A.onBlade(inst, hand, h.target, _hitDir, speed, strong) : null) || {};
+      if (active) { damage = A.power(inst, active.m); if (active.m.thrust) type = 'thrust'; } else if (ex.mul) damage *= ex.mul;
+      const heavy = !!(ex.heavy || ex.finish);
       const hit = { source: 'player', itemId: inst.id, type: type === 'slash' && m.type === 'blunt' ? 'blunt' : type, damage, element,
-        point: h.point, dir: _hitDir, speed, hand, part: h.sphere.part || 'body' };
+        point: h.point, dir: _hitDir, speed: active ? (heavy ? 6.5 : 4.6) : speed, hand, part: h.sphere.part || 'body', art: ex.id || ex.k || type, finish: !!ex.finish, stun: ex.stun, launch: ex.launch, push: ex.push, bypassGuard: heavy };
+      A?.markHit(h.target);
       const res = I.hitTarget(h.target, hit);
       st.swingHit = true;
       if (hit.part === 'armor' && !res.blocked) { haptic(hand, 'armor'); setTimeout(() => haptic(hand, 'armor'), 60); }
       else haptic(hand, strong ? 'strong' : 'weak');
-      if (I.radiance?.RADIANT.has(inst.id)) {
+      if (A && foe) A.landed(h.target, hit, res, inst, { ...ex, id: hit.art, heavy: heavy || (strong && !active), finish: !!ex.finish });
+      else if (I.radiance?.RADIANT.has(inst.id)) {
         // the enchanted blade: a crisp flash at the impact (gold on a strong hit), the trail turns gold
         I.radiance.hit(inst, h.point, strong);
         if (strong) st.goldSwing = true;
       } else I.fx('spark', h.point, { count: strong ? 16 : 8, color: inst.state.lit ? 0xffb347 : hit.part === 'armor' ? 0xfff1d6 : 0xffd76a, dir: _hitDir, speed: 3 });
-      if (strong) I.fx('ring', h.point, { color: 0xfffbe8, size: 0.6 });
+      if (strong && !foe) I.fx('ring', h.point, { color: 0xfffbe8, size: 0.6 });
     } else {
       // a touch: no damage, just "tok"
       const hit = { source: 'player', itemId: inst.id, type: m.type, damage: 0, element: 'none', point: h.point, dir: _hitDir, speed, hand, part: h.sphere.part || 'body' };
@@ -203,70 +190,23 @@ export function createMelee(ctx, I) {
     }
   }
 
-  function updateTrail(st, inst, show, tier, now) {
-    if (!st.trail) { if (!show) return; st.trail = makeTrail(); }
-    const T = st.trail;
-    const n = st.n;
-    // record this frame's blade (rig space)
-    if (inst && n > 1) {
-      T.head = (T.head + 1) % HIST;
-      T.t[T.head] = now;
-      T.base[T.head].copy(st.curL[0]);
-      T.dir[T.head].copy(st.curL[n - 1]).sub(st.curL[0]);
-      T.len[T.head] = T.dir[T.head].length();
-      T.dir[T.head].multiplyScalar(1 / Math.max(1e-6, T.len[T.head]));
-      if (T.filled < HIST) T.filled++;
+  // ── 斬撃の帯：刃が通った道を slash.js に渡す ──
+  function updateTrail(hand, st, inst, tier) {
+    const S = I.slash; if (!S) return;
+    const vr = !!ctx.flags.xr, mv = inst && MOVES[inst.id];
+    // PC は振りぬいている間だけ、VR は速く振っている間だけ
+    const show = !!inst && st.n > 1 && (vr ? st.speed >= (st.strip ? 2.2 : 3.1) : input.virtual.swingPhase(hand) === 'strike' || (st.speed > 4 && !input.virtual.isSwinging(hand)));
+    if (!show) { if (st.strip) { S.end(st.strip); st.strip = null; } return; }
+    const A = I.arts;
+    if (!st.strip) {
+      const fire = inst.state.lit, gold = (A && A.flurryT > 0) || tier >= 2 || st.goldSwing;
+      const fin = !vr && A?.current?.m.finish, big = inst.id === 'greatsword' ? 1.15 : 1;
+      st.strip = S.begin({ style: fire ? 'fire' : gold ? 'gold' : mv ? mv.style : 'steel', gain: (vr ? 0.7 : 0.85) * (fin ? 1.5 : 1) * big, life: fin ? 0.36 : inst.id === 'twinblade' ? 0.22 : 0.28,
+        inner: vr ? 0.4 : inst.id === 'spear' ? 0.62 : 0.3, ext: vr ? 1.12 : inst.id === 'spear' ? 1.08 : fin ? 1.7 : 1.42 });
+      // はじまりの角も帯に入れる
+      S.add(st.strip, st.prevW[0], st.prevW[st.n - 1]);
     }
-    T.k += ((show ? 1 : 0) - T.k) * (show ? 1 : 0.35);
-    if (T.k < 0.03 || T.filled < 2) { T.mesh.visible = false; return; }
-    // the window: 0.12 s, but at least back to the previous frame
-    const prevT = T.t[(T.head - 1 + HIST) % HIST];
-    const win = Math.max(0.12, Math.min(0.3, now - prevT));
-    const strong = st.speed >= (inst?.def?.melee?.strongSpeed ?? 4.5);
-    if (inst) T.radiant = !!I.radiance?.RADIANT.has(inst.id);
-    let bright = (tier >= 1 ? 0.7 : 0.55) * T.k;
-    let cr = 1, cg = strong ? 0.91 : 0.98, cb = strong ? 0.66 : 0.91;        // #fffbe8, half toward #ffd76a when strong
-    // the enchanted blade: a radiant white-cyan band with a cyan root; gold after a strong hit or with tailwind II
-    let rr = 0, rg = 0, rb = 0;
-    if (T.radiant) {
-      bright = (tier >= 1 ? 1.15 : 1.0) * T.k;
-      const gold = st.goldSwing || tier >= 2;
-      if (gold) { cr = 1; cg = 0.86; cb = 0.5; rr = 0.35; rg = 0.24; rb = 0.08; }
-      else { cr = 0.82; cg = 1; cb = 1; rr = 0.1; rg = 0.32; rb = 0.42; }
-    }
-    const m = ctx.rig.matrixWorld;
-    let j = 0;                                     // newest-first walk through the samples
-    for (let i = 0; i <= SEG; i++) {
-      const ts = now - win * (1 - i / SEG);        // i = 0 oldest … SEG newest
-      // find samples a (older) and b (newer) bracketing ts
-      let bi = T.head, ai = T.head, k = 0;
-      for (k = 0; k < T.filled - 1; k++) {
-        ai = (T.head - k - 1 + HIST) % HIST;
-        bi = (T.head - k + HIST) % HIST;
-        if (T.t[ai] <= ts) break;
-      }
-      const ta = T.t[ai], tb = T.t[bi];
-      const f = tb > ta ? Math.min(1, Math.max(0, (ts - ta) / (tb - ta))) : 1;
-      _tb.copy(T.base[ai]).lerp(T.base[bi], f);
-      _tq.setFromUnitVectors(T.dir[ai], T.dir[bi]);
-      _tq2.identity().slerp(_tq, f);
-      _td.copy(T.dir[ai]).applyQuaternion(_tq2);
-      const L = T.len[ai] + (T.len[bi] - T.len[ai]) * f;
-      _tt.copy(_tb).addScaledVector(_td, L);
-      _tb.addScaledVector(_td, L * 0.4).applyMatrix4(m);    // the ribbon covers the outer 60 % of the blade
-      _tt.applyMatrix4(m);
-      const o = i * 6;
-      T.pos[o] = _tb.x; T.pos[o + 1] = _tb.y; T.pos[o + 2] = _tb.z;
-      T.pos[o + 3] = _tt.x; T.pos[o + 4] = _tt.y; T.pos[o + 5] = _tt.z;
-      const age = i / SEG;                          // 0 oldest → 1 newest
-      const a = bright * age * age;
-      T.col[o] = rr * a; T.col[o + 1] = rg * a; T.col[o + 2] = rb * a;   // root: ×0 (radiant: a cyan glow)
-      T.col[o + 3] = cr * a; T.col[o + 4] = cg * a; T.col[o + 5] = cb * a;   // tip: ×0.55
-      j++;
-    }
-    T.mesh.visible = true;
-    T.mesh.geometry.attributes.position.needsUpdate = true;
-    T.mesh.geometry.attributes.color.needsUpdate = true;
+    S.add(st.strip, st.curW[0], st.curW[st.n - 1]);
   }
 
   function makeHandStateExtra(st) {
@@ -319,7 +259,7 @@ export function createMelee(ctx, I) {
       if (!inst || !inst.def.melee) {
         st.inst = null; st.has = false; st.speed = 0; st.vel.set(0, 0, 0); st.armed = true;
         st.chargeT = 0; st.chargeReady = false;
-        if (st.trail && st.trail.mesh.visible) updateTrail(st, null, false, tier, now);
+        updateTrail(hand, st, null, tier);
         continue;
       }
       // Automatically morph Sword ↔ Mounted Azure Wind Lance!
@@ -398,6 +338,7 @@ export function createMelee(ctx, I) {
             const r = ctx.world.raycastSolid(st.prevW[n - 1], _rayDir, len, _ray);
             if (r && (r.kind === 'rock' || r.kind === 'structure' || r.kind === 'ground')) {
               st.sparkT = now;
+              if (r.kind === 'ground') I.arts?.onGround(inst, hand, st.speed);
               I.fx('spark', r.point, { count: 10, color: 0xfff1d6 });
               input.haptic(hand, 0.35, 20);
             }
@@ -405,9 +346,13 @@ export function createMelee(ctx, I) {
         }
 
         // ── Zelda-Style Full-HP Charge Attack (hold Trigger on Sword / Lance when HP is FULL!) ──
+        // VR：刃の近くの草を刈る
+        if (ctx.flags.xr && st.speed > 3 && m.type !== 'thrust') for (const k of [n >> 1, n - 1]) { const p = st.curW[k]; try { if (p.y - ctx.world.heightAt(p.x, p.z) < 0.75) I.arts?.mow(p.x, p.z, 0.45); } catch { /* stub */ } }
         const trigKey = hand === 'left' ? 'triggerL' : 'triggerR';
         const trigHeld = input.pressed(trigKey) && !ctx.ui?.menuOpen;
-        if (inst.id === 'sword' && isFullHp()) {
+        const beamOk = inst.id === 'sword' && isFullHp();
+        // 技のための溜め：VR はどの武器でもトリガー長押し（PC の徒歩は arts.js が受けもつ）
+        if ((ctx.flags.xr && MOVES[inst.id] && !inst.state.companion) || (isLance && isFullHp())) {
           if (trigHeld) {
             const prevReady = st.chargeReady;
             st.chargeT = Math.min(CHARGE_TIME, st.chargeT + dt);
@@ -430,12 +375,19 @@ export function createMelee(ctx, I) {
             if (st.chargeReady && st.raw > 4.2 && now - st.galeT > 0.45) {
               st.galeT = now;
               st.chargeT = 0; st.chargeReady = false;
-              _beamDir.set(0, 0, -1).applyQuaternion(ctx.flags.xr ? inst.quat : ctx.camera.quaternion).normalize();
-              I.proj.fireSwordBeam(st.curW[n - 1], _beamDir, hand, isLance ? 13 : 11);
+              if (isLance || !I.arts) {
+                _beamDir.set(0, 0, -1).applyQuaternion(ctx.flags.xr ? inst.quat : ctx.camera.quaternion).normalize();
+                I.proj.fireSwordBeam(st.curW[n - 1], _beamDir, hand, 13);
+              } else {
+                // 溜めてから強く振る → 武器ごとの大技（体力が満ちた剣は、斬撃も飛ぶ）
+                const c = MOVES[inst.id].charge;
+                ctx.events.emit('arts:use', { id: c.id, name: c.name, en: c.en }); I.arts.name = { id: c.id, name: c.name, en: c.en, t: now };
+                I.arts.doArt(c.id, hand, inst);
+              }
               input.haptic(hand, 0.50, 50);
             }
           } else {
-            if (st.chargeReady && now - st.galeT > 0.35) {
+            if (st.chargeReady && beamOk && now - st.galeT > 0.35) {
               // Trigger released while fully charged -> unleash Zelda Sword Beam!
               st.galeT = now;
               if (!ctx.flags.xr && ctx.camera) ctx.camera.getWorldDirection(_beamDir);
@@ -449,6 +401,8 @@ export function createMelee(ctx, I) {
         } else {
           st.chargeT = 0;
           st.chargeReady = false;
+        }
+        if (!beamOk && !st.chargeReady) {
           // Standard tailwind wind blade when HP is not full
           if (inst.def.use === 'gale' && st.speed >= 5 && now - st.galeT > 0.6 && trigHeld) {
             const v = ctx.game?.vitals;
@@ -460,7 +414,7 @@ export function createMelee(ctx, I) {
           }
         }
       }
-      updateTrail(st, inst, (st.speed >= 2.5 || st.chargeReady) && dt > 0, st.chargeReady ? 2 : tier, now);
+      if (dt > 0) updateTrail(hand, st, inst, tier);
       for (let i = 0; i < n; i++) st.prevL[i].copy(st.curL[i]);
     }
   }
@@ -469,10 +423,10 @@ export function createMelee(ctx, I) {
     update,
     tipSpeed: (hand) => H[hand]?.speed || 0,
     get chargeRatio() {
-      return Math.max(H.left.chargeT, H.right.chargeT) / CHARGE_TIME;
+      return Math.max(H.left.chargeT / CHARGE_TIME, H.right.chargeT / CHARGE_TIME, I.arts?.charge || 0);
     },
     get chargeReady() {
-      return !!(H.left.chargeReady || H.right.chargeReady);
+      return !!(H.left.chargeReady || H.right.chargeReady || (I.arts?.charge || 0) >= 1);
     },
     /** blade capsule (world) of a hand for blocking projectiles: { a, b, radius, speed } or null */
     blade(hand) {
@@ -481,7 +435,7 @@ export function createMelee(ctx, I) {
       const reachRad = st.inst.state?.lanceMode ? 0.11 : st.inst.def.melee.radius;
       return { a: st.curW[0], b: st.curW[st.n - 1], radius: reachRad, speed: st.speed, inst: st.inst };
     },
-    drawCalls() { let n = 0; for (const h of HANDS) if (H[h].trail?.mesh.visible) n++; return n; },
+    drawCalls: () => (I.slash?.active ? 1 : 0),
     H,
   };
 }

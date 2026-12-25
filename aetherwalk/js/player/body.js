@@ -24,6 +24,7 @@ export function createBody(ctx, P) {
     // jump
     jumped: false, coyoteT: 9, landT: 9, bufT: 0, takeoffY: 0, viewDrop: 0,
     air: new THREE.Vector3(),          // horizontal velocity in a jump
+    dash: { vx: 0, vz: 0, t: 0, T: 1 },  // 踏みこみ・よけ（決めた距離を、決めた時間で動く）
   };
   const _jumpEv = { vy: 0 };
 
@@ -123,6 +124,11 @@ export function createBody(ctx, P) {
       vz = -Math.cos(P.yaw) * glideSpeed + B.imp.z;
     }
     let mx = vx * dt, mz = vz * dt;
+    if (B.dash.t > 0) {
+      // はじめ速く、終わりはゆるむ：∫(2−2s)ds = 1 なので、合計はちょうど決めた距離になる
+      const d = B.dash, s0 = 1 - d.t / d.T, s1 = Math.min(1, s0 + dt / d.T), k = (2 * s1 - s1 * s1) - (2 * s0 - s0 * s0);
+      mx = mx * 0.35 + d.vx * k; mz = mz * 0.35 + d.vz * k; d.t -= dt;
+    }
     B.blocked = '';
     const sp = Math.hypot(mx, mz);
     if (sp > 1e-6) {
@@ -177,7 +183,7 @@ export function createBody(ctx, P) {
         P.pos.y += B.vy * dt;
       } else {
         // exact parabola per step (apex 0.95 m whatever the frame rate), terminal speed 12 m/s
-        const v1 = Math.max(B.vy - 9.8 * dt, -12);
+        const v1 = Math.max(B.vy - 9.8 * dt, B.vy < -12 ? B.vy : -12);
         P.pos.y += (B.vy + v1) * 0.5 * dt;
         B.vy = v1;
       }
@@ -259,5 +265,23 @@ export function createBody(ctx, P) {
     if (L > max) { B.imp.x *= max / L; B.imp.z *= max / L; }
   }
 
-  return { B, update, hitTest, addImpulse, jump, canJump: () => canJumpNow() };
+  /** (dx, dz) m を sec 秒で動く。がけの先へは出ない → 動けたら true */
+  function dash(dx, dz, sec = 0.2) {
+    if (jumpBlocked() || P.riding || ctx.flags.xr) return false;
+    const w = ctx.world;
+    if (!ctx.game?.interiors?.bounds) {
+      try {
+        for (const k of [0.5, 1]) if (w.groundAt(P.pos.x + dx * k, P.pos.z + dz * k, P.pos.y + 0.4) < P.pos.y - 1.3 || w.waterDepthAt(P.pos.x + dx * k, P.pos.z + dz * k) > 0.9) { dx *= 0.3; dz *= 0.3; break; }
+      } catch { /* stub */ }
+    }
+    B.dash.vx = dx; B.dash.vz = dz; B.dash.t = B.dash.T = Math.max(0.05, sec);
+    return true;
+  }
+  /** 小さく跳ねる（よけ・技の踏みきり） */
+  function hop(v = 1.5) {
+    if (!P.grounded || jumpBlocked() || ctx.flags.xr) return;
+    B.vy = v; P.grounded = false; B.jumped = true; B.coyoteT = 9; B.fallStartY = B.takeoffY = P.pos.y; B.air.set(0, 0, 0);
+  }
+
+  return { B, update, hitTest, addImpulse, jump, dash, hop, canJump: () => canJumpNow() };
 }

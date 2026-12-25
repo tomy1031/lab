@@ -1,6 +1,7 @@
 // js/game/enemies.js — Nagi creatures: spawning, AI (§5.4), telegraphed attacks and the player's defenses (§5.3) (OPUS-B)
 // Budget: ≤ 6 active, each ≤ 3 draw calls; shadows = 1 InstancedMesh, bolts = 1 InstancedMesh, ≤ 3 telegraph meshes visible.
 import * as THREE from 'three';
+import { createDeaths } from './deaths.js';
 import { ENEMY_DEFS, LINE_HALF, NOTICE_DAY, NOTICE_NIGHT, LEASH, ACTIVE_R, DESPAWN_R, MAX_ACTIVE, MAX_ATTACKERS,
   BREAK_T, BREAK_T_LURKER, COUNTER_MUL, COUNTER_CAP, COUNTER_SPEED, JUST_DODGE, JUST_STAGGER, SLOW_SCALE, SLOW_T } from './enemies.data.js';
 import { createModelKit, COLORS } from './enemyModels.js';
@@ -72,6 +73,8 @@ export function createEnemies(ctx, G) {
     root.add(shadows);
   } catch (e) { shadows = null; }
 
+  const deaths = createDeaths(ctx, root);                // 斬られて割れる・灰が光にほどける
+
   // ── telegraphs (#ff3b5c, the warning colour is used ONLY here): edge + fill + motion, see telegraph.js ──
   const tg = createTelegraphs(ctx, root, (x, z) => heightAt(ctx, x, z), TELE_SLOTS);
 
@@ -94,10 +97,10 @@ export function createEnemies(ctx, G) {
 
   // ── public API object ──
   const api = {
-    list, groups, attackers, bolts, kit, root,
+    list, groups, attackers, bolts, kit, root, deaths,
     get count() { let n = 0; for (const e of list) if (e.state !== 'dead') n++; return n; },
     spawn(type, x, z, opts = {}) { return spawnEnemy(type, x, z, opts); },
-    clear() { for (const e of list.slice()) removeEnemy(e); for (const g of groups) { g.active = false; g.members.length = 0; } clearBolts(); },
+    clear() { deaths.clear(); for (const e of list.slice()) removeEnemy(e); for (const g of groups) { g.active = false; g.members.length = 0; } clearBolts(); },
     resetNear() { resetAll(); },
     inCombat() { for (const e of list) if (e.state === 'chase' || e.state === 'windup' || e.state === 'attack' || e.state === 'recover' || e.state === 'notice' || e.state === 'break' || e.state === 'stagger') return true; return false; },
     nearestThreat(x, z, maxD = 10) {
@@ -235,6 +238,7 @@ export function createEnemies(ctx, G) {
       burnT: 0, burnTick: 0, fireZone: null, firePos: new THREE.Vector3(), meltT: 0, staggerT: 0, flipT: 0, hurtT: 0,
       freezeT: 0, guardT: 0, guardCd: 0, hitsChain: 0, chainResetT: 0,
       recoilT: 0, hitStopT: 0, zoneWaitT: 0, enc: opts.enc || null,     // safe zones / hit-stop / encounter kind ('first' | 'amb')
+      airY: 0, vy: 0, tumble: 0,                                    // 打ち上げ
       burrowed: !!def.burrows, rise: def.burrows ? 0 : 1, speedNow: 0, side: rnd() < 0.5 ? -1 : 1, wanderT: 0, wx: x, wz: z,
       stuckT: 0, lastX: x, lastZ: z, leap: null, charge: null, blastFrame: -10, dyingT: 0, vel: new THREE.Vector3(),
       aimX: 0, aimZ: 0, alerted: false, boltIdx: -1, anim: 0,
@@ -337,6 +341,7 @@ export function createEnemies(ctx, G) {
     if (part === 'armor' || guarded) fx(ctx, 'spark', point, { count: 10, color: 0xdff6ff, speed: 3 });
     else fx(ctx, 'spark', point, { count: 6, color: 0xfffbe8, speed: 2 });
     const killed = damageEnemy(e, dmg, hit.itemId || hit.type || 'player', hit);
+    if (!killed && dmg > 0 && !guarded) react(e, hit);
     if (!killed && dmg > 0 && hit.speed != null && hit.speed >= STRONG_SPEED && !e.def.boss) e.hitStopT = HIT_STOP;
     if (counter) {
       fx(ctx, 'spark', point, { count: 26, color: 0xffd76a, speed: 4.5 });
@@ -354,17 +359,39 @@ export function createEnemies(ctx, G) {
     return { applied: dmg, killed, blocked: part === 'armor' || guarded };
   }
 
+  /** 技の効き目：よろけ（stun 秒）・吹き飛び（push）・打ち上げ（launch） */
+  function react(e, hit) {
+    if (!hit.art || e.def.boss || e.ctrl) return;
+    const heavy = !!e.def.heavy, dx = e.pos.x - _pp.x, dz = e.pos.z - _pp.z, L = Math.hypot(dx, dz) || 1;
+    const stun = (hit.stun || 0.42) * (heavy ? (hit.finish ? 0.55 : 0) : 1);
+    if (stun > 0.05 && e.state !== 'break' && !(e.type === 'lurker' && e.flipT > 0)) {
+      // 溜め中の重い攻撃は、締め・重い武器でないと止まらない
+      const armored = (e.state === 'windup' || e.state === 'attack') && e.atk?.heavy && !hit.finish && !(hit.stun >= 0.45);
+      if (!armored) { if (e.type === 'lurker' && hit.finish) flip(e); else stagger(e, stun); }
+    }
+    if (hit.push) { const k = hit.push * (heavy ? 0.2 : e.def.light ? 1.15 : 0.8); e.vel.x += dx / L * k; e.vel.z += dz / L * k; }
+    if (heavy || e.type === 'lurker' || e.type === 'wisp') return;
+    if (hit.launch) { e.vy = Math.max(e.vy, hit.launch); if (e.airY <= 0) e.airY = 0.01; stagger(e, 0.9); fx(ctx, 'gust', e.pos, { count: 10, speed: 4, dir: _up, spread: 0.3 }); }
+    else if (e.airY > 0.05) { e.vy = Math.max(e.vy, 2.3); e.staggerT = Math.max(e.staggerT, 0.6); }           // 浮いた敵は、当て続けるかぎり落ちない
+  }
+  function airTick(e, dt) {
+    if (e.airY <= 0) { if (e.tumble) e.tumble = Math.abs(e.tumble) < 0.05 ? 0 : e.tumble * Math.exp(-dt * 9); return; }
+    e.vy -= 9.8 * dt; e.airY += e.vy * dt; e.tumble = Math.max(-0.9, e.tumble - dt * 2.6);
+    e.staggerT = Math.max(e.staggerT, 0.25);
+    if (e.airY <= 0) { e.airY = 0; e.vy = 0; fx(ctx, 'dust', e.pos, { count: 12, speed: 2 }); e.staggerT = Math.max(e.staggerT, 0.55); }
+  }
+
   function damageEnemy(e, dmg, by, hit) {
     if (dmg <= 0 || e.state === 'dead') return false;
     e.hp = Math.max(0, e.hp - dmg);
     e.hurtT = 0.08;
     e.model.setHurt(true);
     if (e.state === 'idle' || e.state === 'wander' || e.state === 'sleep' || e.state === 'return') setState(e, 'chase');
-    if (e.hp <= 0) { kill(e, by); return true; }
+    if (e.hp <= 0) { kill(e, by, hit); return true; }
     // Tactical footwork: nimble swordsmen evade / backstep & raise guard after taking 2 rapid hits!
     e.hitsChain = (e.hitsChain || 0) + 1;
     e.chainResetT = 2.0;
-    if (e.def.nimble && e.freezeT <= 0 && e.state !== 'break' && e.hitsChain >= 2) {
+    if (e.def.nimble && e.freezeT <= 0 && e.state !== 'break' && e.airY <= 0 && !(hit && (hit.finish || hit.stun)) && e.hitsChain >= (hit && hit.art ? 5 : 2)) {
       e.hitsChain = 0;
       const bx = e.pos.x - _pp.x, bz = e.pos.z - _pp.z, L = Math.hypot(bx, bz) || 1;
       e.side = -e.side;
@@ -385,7 +412,7 @@ export function createEnemies(ctx, G) {
     return false;
   }
 
-  function kill(e, by) {
+  function kill(e, by, hit) {
     releaseToken(e);
     clearTelegraph(e);
     removeTarget(e);
@@ -397,6 +424,13 @@ export function createEnemies(ctx, G) {
     const core = e.coreWorld || e.center;
     e.corePos = (e.corePos || new THREE.Vector3()).copy(core);
     fx(ctx, 'poof', e.corePos, FX_POOF);
+    const blade = hit && hit.dir && hit.source === 'player' && hit.type === 'slash' && (hit.finish || hit.speed >= STRONG_SPEED || hit.art);
+    if (blade && !e.ctrl && e.type !== 'wisp') {
+      // 斬った向きに二つに割れる
+      ctx.camera.getWorldPosition(_v2); _v2.sub(e.center).normalize();
+      try { deaths.slice(e.model, _v.copy(e.center), hit.slice || hit.dir, _v2.clone(), hit.finish ? 1.3 : 0.9); e.model.root.visible = false; } catch (err) { reportOnce(err); }
+      flash(ctx, e.center, { color: 0xffe6b0, size: 1.6, life: 0.25 });
+    } else deaths.release(e.corePos, 1);
     // Award RPG EXP & Gold directly on monster defeat!
     if (!e.ctrl && G.vitals) {
       if (e.gold > 0) G.vitals.addGold(e.gold);
@@ -528,10 +562,13 @@ export function createEnemies(ctx, G) {
     if (!pl || !pl.pos || (G.vitals && G.vitals.dead)) return 'none';
     const inReach = opts.inReach !== false;
     lastBlock.result = ''; lastBlock.perfect = false; lastBlock.pushAge = 99; lastBlock.heavy = !!atk.heavy;
-    if (!inReach || (shape.kind === 'high' && pl.ducking) || !hitTestPlayer(shape)) {
+    // よけの踏みこみ（X キーなど）のあいだは当たらない。相手の間合いの中で、ぎりぎりによければ見切り
+    const slip = rt() - (pl.dodgeAt || -9) < 0.32;
+    const slipNear = slip && src && src.pos && pl.dodgeFrom && Math.hypot(src.pos.x - pl.dodgeFrom.x, src.pos.z - pl.dodgeFrom.z) < ((atk.range && atk.range[1]) || atk.length || 3) + 0.7;
+    if (slip || !inReach || (shape.kind === 'high' && pl.ducking) || !hitTestPlayer(shape)) {
       emit(ctx, 'player:dodge', { kind: shape.kind === 'high' ? 'duck' : 'side', enemyId: src.id, attack: atk.id });
       // 見切り: the duck / the step began within the last 0.2 s
-      if (inReach && src && src.def && !src.ctrl && justDodged(shape)) justDodge(src, atk);
+      if (src && src.def && !src.ctrl && (slipNear || (!slip && inReach && justDodged(shape)))) justDodge(src, atk);
       lastBlock.result = 'dodge';
       return 'dodge';
     }
@@ -803,8 +840,10 @@ export function createEnemies(ctx, G) {
         e.dyingT -= dt;
         // the shell shrinks over 0.35 s while sinking 0.2 m
         const k = clamp(e.dyingT / DIE_T, 0, 1);
-        e.model.root.scale.setScalar(Math.max(0.01, k));
-        e.model.root.position.y = e.dieY - 0.2 * (1 - k);
+        // 殻が一度ふくらみ、細く上へのびて光にほどける
+        const w = k > 0.75 ? 1 + (1 - k) * 0.6 : 1.15 * k / 0.75;
+        e.model.root.scale.set(Math.max(0.01, w), Math.max(0.01, 1 + (1 - k) * 0.5), Math.max(0.01, w));
+        e.model.root.position.y = e.dieY + 0.35 * (1 - k) * (1 - k);
         if (e.deathFx > 0) {
           e.deathFx -= dt;
           if (e.deathFx <= 0) {
@@ -825,10 +864,12 @@ export function createEnemies(ctx, G) {
       if (SZ && safeAware(e) && SZ.at(e.pos.x, e.pos.z, -1.5)) { banish(e); continue; }
       // a strong blow freezes it for a moment (hit-stop: no extra draw calls)
       if (e.hitStopT > 0) { e.hitStopT -= dt; continue; }
+      airTick(e, dt);
       think(e, dt, d, dx, dz, notice);
       moveEnemy(e, dt);
       placeModel(e, dt);
     }
+    deaths.update(dt);
     separate();
     boltsTick(dt);
     teleTick(dt);
@@ -1272,7 +1313,7 @@ export function createEnemies(ctx, G) {
     e.anim += dt;
     const ground = heightAt(ctx, e.pos.x, e.pos.z);
     e.pos.y = ground;
-    let y = ground;
+    let y = ground + (e.airY || 0);
     const r = m.root, spin = m.spin;
     const windK = e.state === 'windup' && e.atk ? clamp(e.t / (e.wu || e.atk.windup), 0, 1) : 0;
     switch (e.type) {
@@ -1284,7 +1325,7 @@ export function createEnemies(ctx, G) {
         const sq = e.state === 'windup' ? 1 - 0.4 * windK : 1;
         spin.scale.set(1 + (1 - sq) * 0.6, sq, 1 + (1 - sq) * 0.6);
         if (e.state === 'windup') { spin.position.x = Math.sin(e.anim * 60) * 0.015; } else spin.position.x = 0;
-        spin.position.y = 0.24 + (1 - sq) * -0.08;   // the ball rolls around its own center
+        spin.position.y = 0.29 + (1 - sq) * -0.08;   // the ball rolls around its own center
         break;
       }
       case 'husk': {
@@ -1354,9 +1395,12 @@ export function createEnemies(ctx, G) {
       else if (e.type === 'thornling') { spin.scale.set(1.25, 0.7, 1.25); }
       else { y -= (e.type === 'rimeguard' ? 0.7 : 0.38) * k; spin.rotation.x = 0.32 * k; if (m.setArms) m.setArms(0.15); }
     }
+    if (e.tumble) { spin.rotation.x = e.tumble * -1.1; y += Math.abs(e.tumble) * 0.35; }
+    // 当たった直後は、体がびくっと縮んでのびる
+    const hk = e.hurtT > 0 ? e.hurtT / 0.08 : 0;
     r.position.set(e.pos.x, y, e.pos.z);
     r.rotation.y = -e.yaw;
-    r.scale.setScalar(1);
+    r.scale.set(1 + 0.12 * hk, 1 - 0.1 * hk, 1 + 0.12 * hk);
     // hit spheres follow the model (local offsets rotated by yaw)
     const cy = Math.cos(e.yaw), sy = Math.sin(e.yaw);
     for (const s of e.spheres) {

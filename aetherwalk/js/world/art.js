@@ -179,6 +179,9 @@ ${AW_SHADE}
 #include <common>
 #include <skinning_pars_vertex>
 #endif
+#ifdef AW_CLOTH
+uniform vec3 uCloth;    // x: ゆれ始める高さ y: すその高さ z: ゆれ幅
+#endif
 uniform vec3 uColor;
 uniform float uFogMul;
 varying vec4 vCol;      // rgb: 色 a: AO（頂点色の 4 成分目。なければ 1）
@@ -201,6 +204,17 @@ void main() {
     vec4 lp = vec4(transformed, 1.0);
   #else
     vec4 lp = vec4(position, 1.0);
+  #endif
+  #ifdef AW_CLOTH
+  {
+    // 布：上は体にとめられ、すそへ行くほど風になびく
+    float cw = clamp((uCloth.x - position.y) / (uCloth.x - uCloth.y), 0.0, 1.3); cw *= cw;
+    vec3 cb = vec3(modelMatrix[3][0], 0.0, modelMatrix[3][2]);
+    float ct = uTime * 2.6 + position.y * 3.4 + cb.x * 0.7 + cb.z * 0.9;
+    vec3 co = vec3(sin(ct + position.z * 3.0) + 0.5 * sin(ct * 2.3 + position.x * 5.0), 0.35 * sin(ct * 1.7 + position.x * 4.0), 0.7 + cos(ct * 0.9 + position.x * 3.0) + 0.4 * sin(ct * 2.9 + position.z * 6.0));
+    lp.xyz += co * cw * uCloth.z;
+    n = normalize(n + vec3(cos(ct + position.z * 3.0), 0.0, -sin(ct * 0.9 + position.x * 3.0)) * cw * 0.35);
+  }
   #endif
   #ifdef USE_INSTANCING
     lp = instanceMatrix * lp;
@@ -362,18 +376,20 @@ export function createArt() {
   // flat: 面で陰影（既定はなめらか）  spec/gloss: 鏡面の強さ 0..1 と鋭さ  translucency: 逆光で透ける量 0..1
   // 頂点色が 4 成分（RGBA）なら a を AO（1 = 明るい）として使う
   function material({ color = 0xffffff, vertexColors = false, flat = false, emissive = 0x000000, rim = 0.25, map = null, side = THREE.FrontSide, fogMul = 1,
-    spec = 0, gloss = 24, translucency = 0 } = {}) {
-    const key = `m|${hex(color)}|${vertexColors}|${flat}|${hex(emissive)}|${rim}|${map ? map.uuid : 0}|${side}|${fogMul}|${spec}|${gloss}|${translucency}`;
+    spec = 0, gloss = 24, translucency = 0, cloth = null } = {}) {
+    const key = `m|${hex(color)}|${vertexColors}|${flat}|${hex(emissive)}|${rim}|${map ? map.uuid : 0}|${side}|${fogMul}|${spec}|${gloss}|${translucency}|${cloth || ''}`;
     let m = cache.get(key);
     if (m) return m;
     const defines = {};
     if (flat) defines.AW_FLAT = 1;
     if (map) defines.AW_MAP = 1;
+    if (cloth) defines.AW_CLOTH = 1;
     m = new AwMaterial({
       uniforms: sharedUniforms(FOG_LIGHT_UNIFORMS, {
         uColor: { value: new THREE.Color(color) }, uEmissive: { value: new THREE.Color(emissive) },
         uRim: { value: rim }, uOpacity: { value: 1 }, uFogMul: { value: fogMul }, uMap: { value: map },
         uSpec: { value: spec }, uGloss: { value: gloss }, uTrans: { value: translucency }, uToon: { value: 0 }, uATest: { value: 0 },
+        uCloth: { value: new THREE.Vector3().fromArray(cloth || [1, 0, 0]) },
       }),
       defines, vertexShader: LIT_VERT, fragmentShader: LIT_FRAG, vertexColors, side,
     });

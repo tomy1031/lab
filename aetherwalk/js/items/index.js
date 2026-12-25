@@ -20,6 +20,8 @@ import { createWaybell } from './waybell.js';
 import { createBoomerang } from './boomerang.js';
 import { createHookshot } from './hookshot.js';
 import { createRadiance, RADIANT } from './radiance.js';
+import { createSlash } from './slash.js';
+import { createArts } from './arts.js';
 import { PROJECTILE_MAX } from '../core/config.js';
 import { getGems, getSprites } from '../core/gems.js';
 const HANDS = ['left', 'right'];
@@ -149,6 +151,7 @@ export async function createItems(ctx) {
     inst.mesh.visible = true;
     if (from === 'world' && inst.def.stack === 1) inst.owned = true;
     updateHeldPose(inst);
+    if (from === 'companion') return true;               // 双剣のもう一方：持ち物としては数えない
     ctx.events.emit('item:grab', { uid: inst.uid, itemId: inst.id, hand, from, slot });
     return true;
   }
@@ -228,6 +231,7 @@ export async function createItems(ctx) {
   // ── subsystems ──
   const proj = createProjectiles(ctx, I);
   I.proj = proj;
+  I.slash = createSlash(ctx);
   const melee = createMelee(ctx, I);
   const shield = createShield(ctx, I, melee);
   const bow = createBow(ctx, I);
@@ -242,6 +246,29 @@ export async function createItems(ctx) {
   I.torch = torch; I.bomb = bomb; I.melee = melee; I.boomerang = boomerang; I.hookshot = hookshot;
   const radiance = createRadiance(ctx, I);         // the enchanted sword's glow (held and in the world)
   I.radiance = radiance;
+  const arts = createArts(ctx, I);                 // 連撃・見切り・一閃・溜め技・必殺
+  I.arts = arts;
+
+  // ── 双剣：片方を持つと、空いているもう片方の手にも現れる ──
+  const twinWait = { left: 0, right: 0 };
+  function syncTwin(dt) {
+    for (const h of HANDS) {
+      const o = I.otherHand(h), inst = held[h];
+      if (inst?.state.companion) {
+        const main = held[o];
+        if (!main || main.id !== 'twinblade' || main.state.companion) despawn(inst);
+        continue;
+      }
+      if (inst?.id !== 'twinblade' || held[o] || pulling[o]) { twinWait[o] = 0; continue; }
+      if (input.pressed(o === 'left' ? 'gripL' : 'gripR')) { twinWait[o] = -0.6; continue; }
+      twinWait[o] += dt;
+      if (twinWait[o] < 0.12) continue;
+      const c = makeInstance('twinblade', { state: { companion: true } });
+      scene.add(c.object3D);
+      attach(c, o, 'companion');
+      I.fx('spark', c.pos, { count: 8, color: 0xffc4dc, speed: 1.6 });
+    }
+  }
 
   function collect(inst) {
     // a counted bundle or a material: straight into the bag
@@ -261,6 +288,10 @@ export async function createItems(ctx) {
     melee,
     boomerang,
     hookshot,
+    arts,
+    slash: I.slash,
+    /** 双剣のもう一方をしまって、その手をあける（物をつかむ前に呼ぶ） */
+    freeCompanion(hand) { if (held[hand]?.state.companion) { despawn(held[hand]); twinWait[hand] = -0.6; return true; } return false; },
     get radiance() { return I.radiance; },   // the enchanted sword's glow (tests / tuning)
     held,
     pulling,
@@ -287,6 +318,7 @@ export async function createItems(ctx) {
     despawn,
     equip(itemId, hand = 'right') {
       if (!defs[itemId] || (hand !== 'left' && hand !== 'right')) return null;
+      items.freeCompanion(hand); items.freeCompanion(I.otherHand(hand));
       const cur = held[hand];
       if (cur && cur.id === itemId) return cur;
       if (cur) items.stow(hand, null);
@@ -300,6 +332,7 @@ export async function createItems(ctx) {
       if (hand !== 'left' && hand !== 'right') return false;
       const cur = held[hand];
       if (!cur) return false;
+      if (cur.state.companion) return items.freeCompanion(hand);
       if (!items.stow(hand, null)) despawn(cur);
       return true;
     },
@@ -387,6 +420,7 @@ export async function createItems(ctx) {
     drop(hand, vel) {
       const inst = held[hand];
       if (!inst) return null;
+      if (inst.state.companion) { items.freeCompanion(hand); return null; }
       const h = input.hands[hand];
       detachToWorld(inst);
       inst.vel.copy(vel);
@@ -408,6 +442,7 @@ export async function createItems(ctx) {
     stow(hand, slot) {
       const inst = held[hand];
       if (!inst) return false;
+      if (inst.state.companion) return items.freeCompanion(hand);
       const inv = I.inv;
       let ok = true;
       if (inv) {
@@ -445,6 +480,7 @@ export async function createItems(ctx) {
     update(dt) {
       // real elapsed time (0 when paused): fuses, bites and flight follow the clock even at a low frame rate
       if (dt > 0) dt = Math.max(dt, ctx.clock.real || dt);
+      if (dt > 0) syncTwin(dt);
       // poses of held things first (everyone reads inst.pos / inst.quat)
       for (const h of HANDS) if (held[h]) updateHeldPose(held[h]);
       if (dt > 0) {
@@ -462,6 +498,7 @@ export async function createItems(ctx) {
           if (k >= 1) { pulling[h] = null; items.grabWorld(inst, h); }
         }
         melee.update(dt);
+        arts.update(dt);
         shield.update(dt);
         bow.update(dt);
         torch.update(dt);
@@ -568,6 +605,7 @@ export async function createItems(ctx) {
         if (inst) inst.mesh.scale.setScalar(inst.state.bites > 0 ? 0.8 : 1);
       }
       radiance.update(dt);
+      I.slash.update();
     },
   };
   I.items = items;

@@ -44,6 +44,58 @@ const SWINGS = {
     { p: [0.2, -0.1, -0.45], d: [0.0, -0.3, -1], e: [0.15, -0.5, 0.85] },
   ] },
 };
+// ── 武器の型（js/items/moves.js）。ease 'cut' = すっと振りだして、振りぬいてから止まる。hold = 振りぬいた姿で残る時間 ──
+const EL = [0.18, -0.6, 0.8], EX = [0.6, -0.5, 0.6];
+Object.assign(SWINGS, {
+  cutR: { wind: 0.09, strike: 0.2, recover: 0.3, hold: 0.07, ease: 'cut', keys: [
+    { p: [0.46, 0.12, -0.42], d: [0.62, 0.78, 0.06], e: [0.1, -0.5, 0.86] }, { p: [0.36, 0.04, -0.54], d: [0.62, 0.52, -0.58], e: EL },
+    { p: [0.08, -0.08, -0.62], d: [-0.12, 0.3, -0.94], e: EL }, { p: [-0.24, -0.2, -0.56], d: [-0.8, 0.02, -0.6], e: EX }, { p: [-0.36, -0.27, -0.5], d: [-0.95, -0.2, -0.22], e: EX } ] },
+  cutL: { wind: 0.08, strike: 0.2, recover: 0.3, hold: 0.07, ease: 'cut', keys: [
+    { p: [-0.36, -0.02, -0.46], d: [-0.8, 0.58, -0.1], e: EX }, { p: [-0.24, -0.04, -0.56], d: [-0.68, 0.42, -0.6], e: EX },
+    { p: [0.06, -0.12, -0.62], d: [0.12, 0.26, -0.95], e: EL }, { p: [0.32, -0.2, -0.56], d: [0.8, 0.06, -0.6], e: EL }, { p: [0.44, -0.25, -0.5], d: [0.96, -0.12, -0.24], e: EL } ] },
+  rise: { wind: 0.1, strike: 0.21, recover: 0.3, hold: 0.09, ease: 'cut', keys: [
+    { p: [0.42, -0.36, -0.46], d: [0.86, -0.46, -0.2], e: [0.2, 0.1, 0.96] }, { p: [0.3, -0.3, -0.56], d: [0.66, -0.3, -0.7], e: EL },
+    { p: [0.08, -0.12, -0.62], d: [0.1, 0.24, -0.96], e: EL }, { p: [-0.12, 0.06, -0.58], d: [-0.42, 0.66, -0.62], e: EL }, { p: [-0.2, 0.16, -0.52], d: [-0.56, 0.82, -0.12], e: [0.4, -0.5, 0.7] } ] },
+  cleave: { wind: 0.18, strike: 0.17, recover: 0.34, hold: 0.15, ease: 'cut', keys: [
+    { p: [0.2, 0.24, -0.4], d: [0.2, 0.9, 0.38], e: [0.1, -0.6, 0.8] }, { p: [0.17, 0.2, -0.52], d: [0.12, 0.92, -0.36], e: [0.12, -0.5, 0.8] },
+    { p: [0.11, 0.0, -0.66], d: [-0.02, 0.3, -0.95], e: EL }, { p: [0.05, -0.24, -0.62], d: [-0.12, -0.42, -0.9], e: EL }, { p: [0.0, -0.34, -0.56], d: [-0.2, -0.7, -0.68], e: [0.1, 0.3, 0.95] } ] },
+  lungeCut: { wind: 0.12, strike: 0.22, recover: 0.32, hold: 0.1, ease: 'cut', keys: [
+    { p: [0.46, -0.1, -0.42], d: [0.94, 0.3, 0.14], e: EL }, { p: [0.38, -0.12, -0.54], d: [0.84, 0.22, -0.5], e: EL },
+    { p: [0.08, -0.14, -0.7], d: [-0.05, 0.16, -0.98], e: EL }, { p: [-0.28, -0.16, -0.56], d: [-0.84, 0.12, -0.54], e: EX }, { p: [-0.4, -0.14, -0.48], d: [-0.96, 0.18, -0.2], e: EX } ] },
+  jab: { wind: 0.08, strike: 0.11, recover: 0.26, hold: 0.04, ease: 'cut', keys: [
+    { p: [0.24, -0.2, -0.06], d: [-0.05, 0.05, -1], e: [0.15, -0.5, 0.85] }, { p: [0.16, -0.14, -0.5], d: [-0.02, 0.03, -1], e: [0.15, -0.5, 0.85] }, { p: [0.12, -0.12, -0.86], d: [0, 0.02, -1], e: [0.15, -0.5, 0.85] } ] },
+  jab2: { wind: 0.08, strike: 0.11, recover: 0.26, hold: 0.04, ease: 'cut', keys: [
+    { p: [0.3, -0.06, -0.08], d: [-0.12, 0.0, -1], e: [0.15, -0.5, 0.85] }, { p: [0.18, -0.06, -0.5], d: [-0.06, 0.0, -1], e: [0.15, -0.5, 0.85] }, { p: [0.1, -0.05, -0.86], d: [0, 0.0, -1], e: [0.15, -0.5, 0.85] } ] },
+  sweep: { wind: 0.14, strike: 0.26, recover: 0.32, hold: 0.08, ease: 'cut', keys: [
+    { p: [0.44, -0.08, -0.42], d: [0.95, 0.28, 0.1], e: EL }, { p: [0.36, -0.12, -0.52], d: [0.78, 0.2, -0.6], e: EL },
+    { p: [0.06, -0.16, -0.6], d: [0, 0.12, -1], e: EL }, { p: [-0.26, -0.18, -0.52], d: [-0.78, 0.08, -0.6], e: EX }, { p: [-0.38, -0.18, -0.44], d: [-0.97, 0.05, -0.1], e: EX } ] },
+  lunge: { wind: 0.16, strike: 0.14, recover: 0.36, hold: 0.16, ease: 'cut', keys: [
+    { p: [0.3, -0.2, 0.1], d: [-0.06, 0.05, -1], e: [0.15, -0.5, 0.85] }, { p: [0.18, -0.14, -0.46], d: [-0.02, 0.02, -1], e: [0.15, -0.5, 0.85] }, { p: [0.08, -0.1, -0.98], d: [0, 0.0, -1], e: [0.15, -0.5, 0.85] } ] },
+  heavyR: { wind: 0.26, strike: 0.25, recover: 0.4, hold: 0.15, ease: 'heavy', keys: [
+    { p: [0.44, 0.08, -0.38], d: [0.66, 0.72, 0.22], e: [0.1, -0.6, 0.8] }, { p: [0.38, 0.02, -0.5], d: [0.8, 0.44, -0.42], e: EL },
+    { p: [0.1, -0.12, -0.6], d: [-0.06, 0.2, -0.98], e: EL }, { p: [-0.24, -0.22, -0.54], d: [-0.84, 0.0, -0.54], e: EX }, { p: [-0.38, -0.28, -0.44], d: [-0.96, -0.2, -0.18], e: EX } ] },
+  heavyL: { wind: 0.24, strike: 0.25, recover: 0.4, hold: 0.15, ease: 'heavy', keys: [
+    { p: [-0.32, -0.04, -0.4], d: [-0.8, 0.58, 0.14], e: EX }, { p: [-0.24, -0.08, -0.5], d: [-0.82, 0.32, -0.5], e: EX },
+    { p: [0.06, -0.14, -0.6], d: [0.06, 0.18, -0.98], e: EL }, { p: [0.34, -0.18, -0.54], d: [0.84, 0.1, -0.54], e: EL }, { p: [0.46, -0.18, -0.44], d: [0.96, 0.16, -0.2], e: EL } ] },
+  slam: { wind: 0.36, strike: 0.17, recover: 0.5, hold: 0.28, ease: 'heavy', keys: [
+    { p: [0.14, 0.24, -0.36], d: [0.16, 0.86, 0.48], e: [0.1, -0.6, 0.8] }, { p: [0.12, 0.2, -0.5], d: [0.06, 0.96, -0.26], e: [0.12, -0.5, 0.8] },
+    { p: [0.09, 0.0, -0.68], d: [0, 0.24, -0.97], e: EL }, { p: [0.07, -0.24, -0.66], d: [-0.05, -0.42, -0.9], e: EL }, { p: [0.05, -0.36, -0.62], d: [-0.08, -0.62, -0.78], e: [0.1, 0.3, 0.95] } ] },
+  quickR: { wind: 0.05, strike: 0.13, recover: 0.24, hold: 0.03, ease: 'cut', keys: [
+    { p: [0.42, 0.04, -0.44], d: [0.7, 0.68, -0.1], e: EL }, { p: [0.12, -0.08, -0.62], d: [0.05, 0.3, -0.95], e: EL }, { p: [-0.26, -0.18, -0.52], d: [-0.9, -0.1, -0.4], e: EX } ] },
+  quickUp: { wind: 0.05, strike: 0.13, recover: 0.24, hold: 0.03, ease: 'cut', keys: [
+    { p: [0.38, -0.3, -0.46], d: [0.84, -0.4, -0.3], e: EL }, { p: [0.1, -0.1, -0.62], d: [0.05, 0.28, -0.95], e: EL }, { p: [-0.14, 0.1, -0.54], d: [-0.55, 0.8, -0.24], e: EL } ] },
+  cross: { wind: 0.16, strike: 0.16, recover: 0.34, hold: 0.14, ease: 'cut', keys: [
+    { p: [0.4, 0.2, -0.42], d: [0.5, 0.85, 0.15], e: [0.1, -0.7, 0.6] }, { p: [0.3, 0.12, -0.54], d: [0.55, 0.66, -0.5], e: EL },
+    { p: [0.08, -0.04, -0.64], d: [0.05, 0.28, -0.95], e: EL }, { p: [-0.18, -0.24, -0.56], d: [-0.6, -0.35, -0.7], e: EX }, { p: [-0.28, -0.32, -0.5], d: [-0.8, -0.5, -0.3], e: EX } ] },
+  spinCut: { wind: 0.1, strike: 0.42, recover: 0.34, hold: 0.08, ease: 'cut', keys: [
+    { p: [0.5, -0.1, 0.0], d: [0.7, 0.05, 0.7], e: EL }, { p: [0.4, -0.12, -0.42], d: [0.9, 0, -0.4], e: EL }, { p: [0.05, -0.14, -0.62], d: [0, 0, -1], e: EL },
+    { p: [-0.36, -0.14, -0.4], d: [-0.9, 0, -0.4], e: EX }, { p: [-0.42, -0.12, 0.05], d: [-0.6, 0.05, 0.8], e: EX }, { p: [0.4, -0.16, -0.3], d: [0.8, 0, -0.6], e: EL } ] },
+});
+const EASE = {
+  sine: (u) => 0.5 - 0.5 * Math.cos(u * Math.PI),
+  cut: (u) => { const v = 1 - u; return 1 - v * v * (0.35 + 0.65 * v); },
+  heavy: (u) => { const a = u * u * (2.6 - 1.6 * u); return Math.min(1, a * 1.0); },
+};
 const REST = { p: [0.2, -0.3, -0.42], d: [0.05, 0.72, -0.7], e: [0.12, -0.6, 0.8] };
 const GUARD = { p: [0.12, -0.2, -0.44], d: [0.0, 1, 0.05], e: [1, -0.25, 0.2] };   // hand raised in front (shield face forward)
 // PC preview rests (ART_REVIEW A-P1-1/A-P1-2; VR never uses these):
@@ -66,6 +118,8 @@ const POSES = {
   draw: { p: [0.1, -0.05, -0.25], d: [0.0, 0.1, -1], e: [0.6, -0.3, 0.7] },           // string hand, arrow forward
   raise: { p: [0.18, -0.25, -0.6], d: [0.0, 0.75, -0.66], e: [0.0, 0.66, 0.75] },     // torch held up in front, arm's length
   show: { p: [0.2, -0.2, -0.45], d: [-1, -0.15, 0.1], e: [0.0, 0.25, 1] },             // open hand, palm down, fingers forward
+  wguard: { p: [0.2, -0.14, -0.5], d: [-0.86, 0.5, -0.12], e: [0.3, -0.5, 0.8] },      // 武器で受ける：刃を体の前にわたす
+  plunge: { p: [0.07, -0.06, -0.46], d: [0.0, -1, -0.32], e: [0.25, 0.3, 0.92] },      // 兜割り：剣先を真下へ
 };
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
@@ -204,14 +258,21 @@ export function createInput(ctx) {
     get cadence() { return V.cadence; },
     setDuck(b) { V.duck = !!b; },
     setLean(x) { V.lean = clamp(Number(x) || 0, -1, 1); },
-    swing(hand = 'right', kind = 'slashH') {
+    swing(hand = 'right', kind = 'slashH', rate = 1) {
       const vh = V.hands[hand];
       if (!vh || !SWINGS[kind]) return false;
-      vh.anim = SWINGS[kind]; vh.animKind = kind; vh.t = 0; vh.released = false;
+      vh.anim = SWINGS[kind]; vh.animKind = kind; vh.t = 0; vh.released = false; vh.windInit = false; vh.rate = rate > 0 ? rate : 1;
       vh.from = vh.from || { p: new THREE.Vector3(), q: new THREE.Quaternion() };
       return true;
     },
     isSwinging(hand = 'right') { return !!V.hands[hand]?.anim; },
+    /** 当たりの間：仮想の腕を sec 秒だけ、ほとんど止める */
+    freeze(sec) { V.freezeUntil = Math.max(V.freezeUntil || 0, performance.now() + sec * 1000); },
+    /** 振りの段階：'wind' | 'strike' | 'hold' | 'recover' | ''（軌跡を出す間を決めるのに使う） */
+    swingPhase(hand = 'right') {
+      const vh = V.hands[hand], A = vh?.anim; if (!A) return '';
+      return vh.t < A.wind ? 'wind' : vh.t < A.wind + A.strike ? 'strike' : vh.t < A.wind + A.strike + (A.hold || 0) ? 'hold' : 'recover';
+    },
     setHandTarget(hand, worldPos) {
       const vh = V.hands[hand];
       if (!vh) return;
@@ -414,8 +475,11 @@ export function createInput(ctx) {
       let exact = false;
       if (vh.anim) {
         const A = vh.anim;
-        vh.t += dt;
-        const t = vh.t;
+        // 振りぬきは 1 コマで飛びこさない（重い端末でも、刃は必ず前を通る）
+        let step = dt * (vh.rate || 1) * (performance.now() < (V.freezeUntil || 0) ? 0.06 : 1);
+        if (A.ease && vh.t < A.wind + A.strike) step = Math.min(step, vh.t < A.wind ? A.wind - vh.t + 1e-4 : Math.max(0.03, A.strike * 0.42));
+        vh.t += step;
+        const t = vh.t, hold = A.hold || 0;
         if (t < A.wind) {
           // ease from the pose we were in to the first key
           if (!vh.windInit) { vh.from.p.copy(h.localPos); vh.from.q.copy(h.localQuat); vh.windInit = true; }
@@ -433,9 +497,9 @@ export function createInput(ctx) {
             _v.set(w, 0, 0).applyQuaternion(head.localQuat);
             h.localPos.add(_v);
           } else {
-            const e = 0.5 - 0.5 * Math.cos(u * Math.PI);      // ease in-out
-            const seg = e < 0.5 ? 0 : 1;
-            const f = seg === 0 ? e * 2 : (e - 0.5) * 2;
+            const e = (EASE[A.ease] || EASE.sine)(u) * (A.keys.length - 1);      // ease in-out / a cut's own timing
+            const seg = Math.min(A.keys.length - 2, Math.floor(e));
+            const f = e - seg;
             keyPose(A.keys[seg], side, _from, _qa);
             keyPose(A.keys[seg + 1], side, _to, _qb);
             h.localPos.copy(_from).lerp(_to, f);
@@ -447,7 +511,12 @@ export function createInput(ctx) {
             }
           }
           exact = true;
-        } else if (t < A.wind + A.strike + A.recover) {
+        } else if (t < A.wind + A.strike + hold) {
+          // 振りぬいた姿で一瞬残る（少しだけ流れる）
+          keyPose(A.keys[A.keys.length - 1], side, _to, _qb);
+          h.localPos.lerp(_to, ema(0.02, dt)); h.localQuat.slerp(_qb, ema(0.02, dt));
+          exact = true;
+        } else if (t < A.wind + A.strike + hold + A.recover) {
           // fall back toward rest (smoothed below)
           if (A.releaseAt != null && !vh.released) { vh.released = true; V.hold['grip' + S] = false; V.until['grip' + S] = 0; }
         } else {
@@ -480,7 +549,9 @@ export function createInput(ctx) {
       } else {
         const held = ctx.items?.held?.[side];
         let key;
-        if (vh.guard) key = GUARD;
+        const wg = side === 'right' && V.hands.left.guard && held && !held.def?.block && !ctx.items.held.left?.def?.block;
+        if (wg) key = POSES.wguard;
+        else if (vh.guard) key = held && !held.def?.block ? (held.state.companion ? POSES.wguard : HELD_REST) : held ? GUARD : EMPTY_REST;
         else if (vh.pose !== 'rest' && POSES[vh.pose]) key = POSES[vh.pose];
         else if (!held) key = EMPTY_REST;
         else if (held.def?.block) key = SHIELD_REST;
@@ -495,6 +566,12 @@ export function createInput(ctx) {
         h.localPos.lerp(_to, k);
         h.localQuat.slerp(_qb, k);
       }
+    }
+    // 大剣は両手で握る：空いている左手を、柄の下のほうへ添える
+    const R = hands.right, L = hands.left, vl = V.hands.left;
+    if (ctx.items?.held?.right?.id === 'greatsword' && !ctx.items.held.left && !vl.anim && !vl.target && !V.spread) {
+      _v.set(-0.004, 0, 0.19).applyQuaternion(R.localQuat).add(R.localPos);
+      L.localPos.copy(_v); L.localQuat.copy(R.localQuat);
     }
   }
 
