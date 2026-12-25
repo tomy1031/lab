@@ -3,10 +3,11 @@
 // tomy1031/nexmax-academy (kotoba-town/out/voice/ww/) into aetherwalk/audio/voices/.
 //
 // Usage:
-//   node tools/import_voices.mjs <path-to-nexmax-academy-repo>
+//   node tools/import_voices.mjs <path-to-nexmax-academy-repo>   （ffmpeg が要る。声の大きさをはかる）
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
 import { buildWindwalkerManifest } from './voice_manifest.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -51,6 +52,21 @@ for (const line of manifest.lines) {
   };
   copied++;
 }
+
+// 声の大きさをそろえる：音は変えず、鳴らすときの倍率（gain）を目録に書く。ささやきと叫びの差が少し残るよう、差の8割だけ直す
+const TARGET = -18;
+const measure = (file) => new Promise((ok, ng) => execFile('ffmpeg', ['-hide_banner', '-i', file, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { maxBuffer: 1 << 26 }, (err, _o, log) => {
+  if (err) return ng(err);
+  const s = log.slice(log.lastIndexOf('Summary:')), I = +/I:\s+(-?[\d.]+) LUFS/.exec(s)?.[1], peak = +/Peak:\s+(-?[\d.]+) dBFS/.exec(s)?.[1];
+  Number.isFinite(I) && Number.isFinite(peak) ? ok({ I, peak }) : ng(new Error('大きさをはかれない: ' + file));
+}));
+const queue = Object.values(outIndex); let quiet = 0;
+await Promise.all(Array.from({ length: 4 }, async () => { for (let e; (e = queue.pop());) {
+  const { I, peak } = await measure(path.join(destDir, e.file)); let db = Math.max(-8, Math.min(9, (TARGET - I) * 0.8));
+  if (peak + db > -0.5) db = Math.min(db, Math.max(0, -0.5 - peak));   // 大きくしすぎて音を割らない
+  e.gain = +(10 ** (db / 20)).toFixed(3); if (I + db < -23) quiet++;
+} }));
+console.log(`声の大きさをそろえた（それでも小さい声: ${quiet}）`);
 
 fs.writeFileSync(path.join(destDir, 'index.json'), JSON.stringify(outIndex, null, 2) + '\n');
 console.log(`Imported ${copied} voices -> ${destDir} (まだ無い: ${missing}, 台本と合わない: ${mismatched})`);

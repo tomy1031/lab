@@ -29,8 +29,9 @@ export function createKing(ctx, G) {
   const E = G.enemies; let e = null, m = null, phase = 0, then = null, downT = 0, parries = 0, vanishCd = 6, blink = null, emberT = 0;
   const _v = new THREE.Vector3(), _w = new THREE.Vector3(), arcs = [], waves = [];
   const say = (k, sec = 3.4) => {
-    const line = t(ctx, ...KING_BARKS[k]); emit(ctx, 'ui:bark', { id: 'king_' + k, name: t(ctx, '影の王', 'The Shadow King'), line, sec, tone: 'dark' });
-    if (ctx.settings?.get?.('voiceOver') !== false) ctx.audio?.voices?.play?.('king_' + k, line);
+    const line = t(ctx, ...KING_BARKS[k]), V = ctx.settings?.get?.('voiceOver') !== false ? ctx.audio?.voices : null;
+    emit(ctx, 'ui:bark', { id: 'king_' + k, name: t(ctx, '影の王', 'The Shadow King'), line, sec: Math.max(sec, (V?.duration?.('king_' + k, line) || 0) + 0.6), tone: 'dark' });
+    V?.play?.('king_' + k, line);
   };
 
   // 太刀すじの光：扇の帯（赤）

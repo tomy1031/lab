@@ -24,7 +24,7 @@ export function createMina(ctx, G) {
   // 人のすがた
   const holder = new THREE.Group(); holder.name = 'game:mina-body'; root.add(holder); let doll = null, bodyK = 0, bodyWant = false, bodyYaw = 0, solidNow = false;
 
-  let clock = 0, still = 0, orbInit = false, vis = 1, trailT = 0, coolT = 9, talkT = 0, mood = null, comfortT = 0, lineNow = null, dance = 0, liftT = 0, liftCd = 0, holdA = 0, armed = false, whirlCd = 0, healCd = 0, hadFight = 0, idleN = 0, perfectN = 0, startT = 6, airT = 0;
+  let clock = 0, still = 0, orbInit = false, vis = 1, trailT = 0, coolT = 9, talkT = 0, mood = null, comfortT = 0, lineNow = null, dance = 0, liftT = 0, liftCd = 0, holdA = 0, armed = false, whirlCd = 0, healCd = 0, hadFight = 0, idleN = 0, perfectN = 0, startT = 6, airT = 0, waiting = null, waitT = 0;
   const last = new Map(), flags = () => { const f = G.quest.flags; return f.barks || (f.barks = {}); };
   const towers = () => Object.values(G.quest.towers).filter(Boolean).length;
   const here = () => G.quest.flags.prologueSeen || G.quest.stage > 2 || ctx.flags?.desktop || ctx.flags?.xr;
@@ -33,14 +33,16 @@ export function createMina(ctx, G) {
   // ── ひとこと ──
   function say(when, force) {
     if (quiet() || (coolT > 0 && !force) || !here()) return false;
+    const V = ctx.settings?.get?.('voiceOver') !== false ? ctx.audio?.voices : null;
+    if (V?.busy) { if (force) { waiting = when; waitT = 9; } return false; } // ほかの人の声をさえぎらない。だいじなひとことは、終わるまで待って言う
     const n = towers(), done = flags(), now = clock, end = G.quest.stage >= 6;
     const ok = BARKS.filter((b) => b.when === when && (b.n || 0) <= n && !(end && (b.n === 4 || /^b_(idle[4-7]|town|tower1|low2|fight2|glide2)$/.test(b.id)))).filter((b) => (!done[b.id] ? true : AGAIN.has(when) && now - (last.get(b.id) ?? -999) > 420));
     if (!ok.length) return false;
     const fresh = ok.filter((b) => !done[b.id]), B = (fresh.length ? fresh : ok)[fresh.length ? 0 : (Math.random() * ok.length) | 0];
-    done[B.id] = 1; last.set(B.id, now); const en = isEn(ctx), line = en ? B.en : B.ja; talkT = Math.max(2.8, 1.4 + line.length * (en ? 0.055 : 0.115)); coolT = talkT + (force ? 14 : 26);
+    done[B.id] = 1; last.set(B.id, now); const en = isEn(ctx), line = en ? B.en : B.ja; talkT = Math.max(2.8, 1.4 + line.length * (en ? 0.055 : 0.115), (V?.duration?.(B.id, line) || 0) + 0.6); coolT = talkT + (force ? 14 : 26);
     mood = { face: FACE[when] || 'smile', pose: POSE[when] || 'talk', t: talkT }; lineNow = B;
     emit(ctx, 'ui:bark', { id: B.id, name: t(ctx, 'ミナ', 'Mina'), line, sec: talkT });
-    if (ctx.settings?.get?.('voiceOver') !== false) { const V = ctx.audio?.voices; if (!(V && V.play(B.id, line))) try { ctx.audio?.play?.('voice', { pitch: 1.24, n: Math.min(8, Math.max(3, Math.round(line.length / 5))), gain: 0.5 }); } catch { /* 音が無くても進む */ } }
+    if (ctx.settings?.get?.('voiceOver') !== false) { if (!(V && V.play(B.id, line))) try { ctx.audio?.play?.('voice', { pitch: 1.24, n: Math.min(8, Math.max(3, Math.round(line.length / 5))), gain: 0.5 }); } catch { /* 音が無くても進む */ } }
     return true;
   }
 
@@ -157,6 +159,7 @@ export function createMina(ctx, G) {
     root.visible = true; clock += dt; coolT -= dt; talkT = Math.max(0, talkT - dt); whirlCd -= dt; healCd -= dt; dance = Math.max(0, dance - dt); if (mood && (mood.t -= dt) < -0.6) mood = null;
     playerPos(ctx, _p); const P = ctx.player, moving = (P.speed || 0) > 0.7, combat = G.enemies.inCombat();
     rising(dt); spins(dt); look(dt, moving, combat);
+    if (waitT > 0) { waitT -= dt; if (waitT > 0 && !ctx.audio?.voices?.busy) { waitT = 0; say(waiting, true); } }
     // きっかけを見る
     if (startT > 0) { startT -= dt; if (startT <= 0 && G.quest.stage < 6) say('start', true); }
     if ((comfortT -= dt) > 0) return; comfortT = 0.5;

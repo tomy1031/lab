@@ -242,6 +242,7 @@ function polishJaSpeech(s) {
 
 // 聞いて確かめて直した読み（行ごと）。文頭の「……」は、最初の音が消えることがあるので外す
 const SPEECH_OVERRIDES = {
+  // 声は「Listen to this!」を笑い声に変えて読んだ。そのほうが合うので、画面の文を声に合わせた（録音のときの指示は、このまま残す）
   'ww/en/v5_marco_after_0': 'Listen to this! Mina saw her tab in my ledger and went white. "I bought THIS much?"',
   'ww/ja/pro_3_2': 'くそっ、ここは俺がくいとめる！ みんなを連れて、みずうみの橋へ逃げろ！ 振り返るな！',
   'ww/ja/st_wake_2': 'ミナ、だよ。体は、まだお城の中。でもね、声だけ……風にのって、逃げてきちゃった。',
