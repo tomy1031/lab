@@ -82,7 +82,7 @@ export function createCine(ctx, G) {
     if (act.time !== undefined) ctx.world?.setTimeOfDay?.(act.time);
     if (ctx.world) { ctx.world.room = act.room || null; ctx.world.fill = act.fill || (act.time !== undefined && (act.time < 5 || act.time > 19) ? [0.3, 0.34, 0.46] : [0.07, 0.065, 0.06]); }
     // 立つ場所（VR はここで見る。PC は、草や地形がこのまわりに作られる）
-    const st = act.stand || [0, 0, 0], sw = world([st[0], 0, st[1]], _v, true), eye = act.eye || 0; if (act.air) sw.y = heightAt(ctx, sw.x, sw.z);
+    const st = (vrNow() && act.standVr) || act.stand || [0, 0, 0], sw = world([st[0], 0, st[1]], _v, true), eye = act.eye || 0; if (act.air) sw.y = heightAt(ctx, sw.x, sw.z);
     if (S.move !== false) {
       ctx.player?.teleport?.(sw.x, sw.z, yawOut(st[2] || 0), sw.y + eye);
       if (!vrNow()) ctx.input?.virtual?.setLook?.(yawOut(st[2] || 0), 0);
@@ -187,6 +187,7 @@ export function createCine(ctx, G) {
     }
     if (!S) { fadeSphere.visible = vrNow() && fade.k > 0.001; if (fadeSphere.visible) { fadeMat.opacity = fade.k; fadeSphere.position.setFromMatrixPosition(ctx.camera.matrixWorld); } return; }
     S.t += dt; S.at += dt; S.bt += dt; S.shake *= Math.exp(-dt * 3.2);
+    if (vrNow()) showHeld(false);
     const B = S.beat;
     for (const k in S.actors) {
       const A = S.actors[k];
@@ -248,11 +249,14 @@ export function createCine(ctx, G) {
     if (!(scene.cut || opts.cut)) { S.leaving = true; const f = fade.cb; fade.cb = () => { if (S) S.leaving = false; f && f(); }; }
     return true;
   }
+  /** VR では手はそのまま、持っている物だけしまう */
+  function showHeld(on) { const H = ctx.items?.held; for (const h of ['left', 'right']) if (H?.[h]?.object3D) H[h].object3D.visible = on; }
   function finish(skipped, silent) {
     if (!S) return;
     const s = S;
     const done = () => {
       if (S !== s) return;
+      showHeld(true);
       clearStage(); hidePeople(true); S = null;
       ctx.audio?.voices?.stop?.();
       if (ctx.world) { ctx.world.room = s.back.room; ctx.world.fill = null; }

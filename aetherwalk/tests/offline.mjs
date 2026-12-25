@@ -112,15 +112,16 @@ try {
     return out;
   });
   check(hands.every((h) => / 200 \d+ B$/.test(h)), `offline: hand models load (${hands.join(', ')})`);
-  const pro = await page.evaluate(() => new Promise((resolve) => {
-    const a = document.getElementById('aw-pro-audio');
-    if (!a) return resolve('no <audio>');
-    const done = () => resolve(a.error ? 'error ' + a.error.code : `readyState ${a.readyState}, ${a.duration.toFixed(1)} s`);
-    if (a.readyState >= 1 || a.error) return done();
-    a.addEventListener('loadedmetadata', done, { once: true }); a.addEventListener('error', done, { once: true });
-    a.load(); setTimeout(done, 8000);
-  }));
-  check(/^readyState [1-4], \d/.test(pro), `offline: the prologue music (audio/prologue.mp3) loads from the cache (${pro})`);
+  // the music plays through Web Audio (no <audio> element since #70): every track must come from the cache and decode
+  const pro = await page.evaluate(async () => {
+    const out = [], ac = new OfflineAudioContext(2, 48000, 48000), base = document.baseURI;
+    const list = Object.values((await (await fetch(new URL('audio/tracks.json', base))).json()).tracks);
+    for (const f of new Set([...list, 'prologue.mp3'])) {
+      try { const b = await ac.decodeAudioData(await (await fetch(new URL('audio/' + f, base))).arrayBuffer()); out.push(`${f} ${b.duration.toFixed(1)} s`); } catch (e) { out.push(`${f} FAILED ${e.message}`); }
+    }
+    return out;
+  });
+  check(pro.length > 1 && pro.every((x) => / [1-9][\d.]* s$/.test(x)), `offline: the music loads from the cache and decodes (${pro.join(', ')})`);
   check(log.offline.failed.length === 0, `offline: zero failed requests${log.offline.failed.map((s) => '\n       ' + s).join('')}`);
   check(errors.offline.length === 0, `offline: no page errors${errors.offline.map((s) => '\n       ' + s).join('')}`);
   console.log(`info: the worker's network-first tries that fell back to the cache offline: ${log.offline.sw.length}`);

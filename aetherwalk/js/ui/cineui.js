@@ -41,7 +41,7 @@ export function createCineUi(ctx, S, ui) {
     bark = document.createElement('div'); bark.id = 'aw-bark'; bark.innerHTML = '<b></b><span></span>'; document.body.appendChild(bark);
   } catch { dom = null; }
 
-  const panel = makePanel(ctx, 1080, 260, 1.44, { mipmaps: false, renderOrder: 95, depthTest: false });
+  const panel = makePanel(ctx, 1080, 300, 1.62, { mipmaps: false, renderOrder: 95, depthTest: false });
   panel.mesh.name = 'ui:cine-board'; panel.mesh.visible = false; ctx.scene?.add(panel.mesh);
   const _h = new THREE.Vector3(), _t = new THREE.Vector3();
 
@@ -60,9 +60,11 @@ export function createCineUi(ctx, S, ui) {
     const g = panel.g, W = panel.w, H = panel.h; g.clearRect(0, 0, W, H); if (!cur) return;
     if (!cur.line && !cur.wait) { panel.flush(); return; }
     card(g, 8, 8, W - 16, H - 16, 14, 'rgba(6,10,18,0.8)', C.goldLine, false);
-    let y = 58; if (cur.name) { text(g, cur.name, W / 2, y, { size: 26, weight: 800, color: cur.color || C.goldBright, align: 'center', serif: true }); y += 48; } else y = 78;
-    wrap(g, cur.line || '', W - 90, 30, 600).slice(0, 3).forEach((r, i) => text(g, r, W / 2, y + i * 44, { size: 30, weight: 600, color: '#fffbf2', align: 'center' }));
-    if (!cur.bark) text(g, cur.wait ? `${t(ctx, 'トリガー', 'Trigger')}：${cur.wait}` : t(ctx, 'トリガー：つぎへ　　B：とばす', 'Trigger: Next     B: Skip'), W / 2, H - 28, { size: 19, weight: 700, color: cur.wait ? C.goldBright : 'rgba(200,220,240,.7)', align: 'center' });
+    const rows = wrap(g, cur.line || '', W - 80, 41, 600).slice(0, 3), gap = 53, foot = cur.bark ? 0 : 34, top = cur.name ? 44 : 0;
+    let y = (H - foot - top - rows.length * gap) / 2 + (cur.name ? 30 : 0);
+    if (cur.name) { text(g, cur.name, W / 2, y, { size: 30, weight: 800, color: cur.color || C.goldBright, align: 'center', serif: true }); y += 18; }
+    rows.forEach((r, i) => text(g, r, W / 2, y + 40 + i * gap, { size: 41, weight: 600, color: '#fffbf2', align: 'center', serif: true }));
+    if (!cur.bark) text(g, cur.wait ? `${t(ctx, 'トリガー', 'Trigger')}：${cur.wait}` : t(ctx, 'トリガー：つぎへ　　B：とばす', 'Trigger: Next     B: Skip'), W / 2, H - 24, { size: 22, weight: 700, color: cur.wait ? C.goldBright : 'rgba(200,220,240,.7)', align: 'center' });
     panel.flush();
   }
 
@@ -94,9 +96,9 @@ export function createCineUi(ctx, S, ui) {
         }
         if (roll) { roll.t += dt; const H = innerHeight, k = Math.min(1, roll.t / roll.T); roll.d.style.transform = `translateY(${-k * (H + roll.h)}px)`; }
       }
-      const show = vr && ((Cn.active && cur && (cur.line || cur.wait)) || (!Cn.active && barkNow && barkT > 0));
+      const show = vr && ((Cn.active && cur && (cur.line || cur.wait)) || (!Cn.active && barkNow && barkT > 0 && !ctx.ui?.menuOpen && !ctx.game?.npcs?.talking));
       if (!show) { panel.mesh.visible = false; return; }
-      _h.copy(ctx.input.head.pos); const yaw = ctx.input.head.yaw || 0; _t.set(_h.x + Math.sin(yaw) * 1.9, _h.y - 0.56, _h.z - Math.cos(yaw) * 1.9);
+      _h.copy(ctx.input.head.pos); const yaw = ctx.input.head.yaw || 0; _t.set(_h.x + Math.sin(yaw) * 1.9, _h.y - (Cn.active ? 0.56 : 0.74), _h.z - Math.cos(yaw) * 1.9);
       if (!panel.mesh.visible) panel.mesh.position.copy(_t);
       panel.mesh.position.lerp(_t, 1 - Math.exp(-dt / 0.24)); panel.mesh.lookAt(_h); panel.mesh.visible = true;
     },

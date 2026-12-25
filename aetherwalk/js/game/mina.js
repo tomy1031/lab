@@ -143,7 +143,7 @@ export function createMina(ctx, G) {
     }
     vis = Math.max(0, 1 - bodyK * 1.4); orb.visible = vis > 0.02 && here() && !G.cine.active && !ctx.ui?.menuOpen;
     if (orb.visible) {
-      if (!halo && ctx.world?.art?.glow) { halo = ctx.world.art.glow({ color: 0x8eefff, size: 0.3, opacity: GFX.post ? 0.5 : 0.3 }); orb.add(halo); }
+      if (!halo && ctx.world?.art?.glow) { halo = ctx.world.art.glow({ color: 0x8eefff, size: GFX.post ? 0.3 : 0.2, opacity: GFX.post ? 0.5 : 0.35 }); orb.add(halo); }
       const s = vis * (talkT > 0 ? 1.15 + 0.12 * Math.sin(clock * 14) : 1); orb.scale.setScalar(s); _v.setFromMatrixPosition(ctx.camera.matrixWorld); wingsL.lookAt(_v); wingsR.lookAt(_v); const f = Math.sin(clock * (moving ? 22 : 12)) * 0.6; wingsL.rotateY(f); wingsR.rotateY(-f);
       trailT -= dt; if (trailT <= 0) { trailT = moving ? 0.05 : 0.14; fx(ctx, 'spark', orb.position, { count: 1, color: 0x9ff2ff, speed: 0.2, life: moving ? 0.9 : 1.3 }); }
     }

@@ -293,8 +293,10 @@ export async function createUI(ctx) {
     ui.labels.update(dt, vr);
     ui.combat.update(dt, vr);
     ui.talk.update(dt, vr);
+    if (vr && S.cine) { hud.hideAll(); toasts.hideAll(); ui.tutorial.hideAll(); ui.labels.hideAll(); ui.combat.hideAll(); }      // 場面のあいだは、字幕の板だけ
     ui.cine.update(dt, vr);
     ui.wrist.update(dt, vr);
+    if (vr && ui.cine.panel.mesh.visible) hud.hideFloat();      // ひとことの板と重ねない
     ui.overlay.update(dt, isVR() || forceVR);   // ?vrhud shows what the headset shows (no PC overlay)
     // fade
     fade += (fadeTarget - fade) * Math.min(1, dt * (fadeTarget > fade ? 2.5 : 1.5));

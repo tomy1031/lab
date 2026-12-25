@@ -93,7 +93,7 @@ export const MEMORY_ACTS = {
   }],
   mem_pier: [{
     at: { x: 0, z: 134, yaw: 0, y: PIER_Y }, time: 0.4, fade: '#0a1428', fadeIn: 1.6, stand: [0, 0.9, 0], eye: -0.9,
-    actors: [{ id: 'mina', at: [0.05, -1.45, 180], pose: 'pray', face: 'tears', look: 'cam', wind: 1.3 }, { id: 'shade', at: [0.3, -13, 180], y: 1.0, scale: 2.7, ghost: 1, dark: 1, tint: 0xff2f52, float: true, fixed: true, wind: 2, look: 'mina' }],
+    actors: [{ id: 'mina', at: [0.05, -1.45, 180], pose: 'pray', face: 'tears', look: 'cam', wind: 1.3 }, { id: 'shade', at: [0.3, -13, 180], y: 1.0, scale: 2.7, ghost: 1, dark: 1, tint: 0x8a6fe0, float: true, fixed: true, wind: 2, look: 'mina' }],
     build: (S) => { const s = makeSetProp(S.ctx, 'sword'); S.add(s, [-0.95, 0.98, -1.05], 20); s.rotation.set(Math.PI - 0.16, 0.4, 0.12); drift(S, 'spark', [0, 0.8, -2], [4, 1.2, 2], 0.3, WIND); },
     beats: [
       { ...L('mem_pier', 0), shot: { on: 'mina', d: 1.3, yaw: 12, h: -0.28, side: 0.13, fov: 34, push: 0.08 } },
@@ -179,7 +179,7 @@ export const PIER = { id: 'pier_towa', mode: 'story', keepTime: true, acts: [{
 const ISLE = (ctx) => { const p = ctx.player.pos, a = Math.atan2(0 - p.x, -(-40 - p.z)) * 180 / Math.PI; return { x: p.x, z: p.z, yaw: Math.round(a) }; };
 export const KING_MEET = { id: 'king_meet', mode: 'story', keepTime: true, acts: [{
   at: ISLE, time: 19.4, fade: '#08040c', fadeIn: 1.2, stand: [0, 0, 0], fill: [0.22, 0.2, 0.28],
-  actors: [{ id: 'shadow', doll: 'shade', dark: 1, ghost: 1, tint: 0xff2f52, at: [0, -9.5, 180], y: 0.5, scale: 1.9, float: true, wind: 2.2, look: 'cam' }, { id: 'mina', at: [0.95, -1.9, 330], y: 0.08, float: true, pose: 'float', face: 'serious', ghost: 0.95, look: 'shadow', wind: 1.8 }],
+  actors: [{ id: 'shadow', doll: 'shade', dark: 1, ghost: 1, tint: 0x8a6fe0, at: [0, -9.5, 180], y: 0.5, scale: 1.9, float: true, wind: 2.2, look: 'cam' }, { id: 'mina', at: [0.95, -1.9, 330], y: 0.08, float: true, pose: 'float', face: 'serious', ghost: 0.95, look: 'shadow', wind: 1.8 }],
   build: (S) => { S.add(glowPillar(2.2, 40, 0xb0204a, 0.14), [0, 0, -10]); drift(S, 'ember', [0, 0.6, -9], [4, 0.6, 3], 0.12, { count: 3, speed: 1.2, life: 2, color: 0xff3a5c }); drift(S, 'smoke', [0, 0.3, -9.5], [3, 0.2, 2], 0.3, { count: 2, speed: 0.4, life: 3, color: 0x1a1020 }); },
   beats: [
     { ...L('king_meet', 0), sfx: 'explosion', sfxGain: 0.3, shot: { from: [-1.1, 0.7, 0.6], to: [-0.8, 0.85, -0.4], at: 'shadow', fov: 40, dur: 6 } },
@@ -190,7 +190,7 @@ export const KING_MEET = { id: 'king_meet', mode: 'story', keepTime: true, acts:
   ] }] };
 export const KING_RISE = { id: 'king_rise', mode: 'story', keepTime: true, acts: [{
   at: ISLE, time: 19.9, fade: '#ffffff', fadeIn: 1.4, stand: [0, 0, 0], fill: [0.22, 0.2, 0.28],
-  actors: [{ id: 'shadow', doll: 'shade', dark: 1, ghost: 1, tint: 0xff2f52, at: [0, -6.4, 180], scale: 1.3, hold: 'sword', wind: 2, look: 'cam' }, { id: 'mina', at: [1.0, -1.7, 330], y: 0.08, float: true, pose: 'float', face: 'serious', ghost: 0.95, look: 'shadow', wind: 1.8 }],
+  actors: [{ id: 'shadow', doll: 'shade', dark: 1, ghost: 1, tint: 0x8a6fe0, at: [0, -6.4, 180], scale: 1.3, hold: 'sword', wind: 2, look: 'cam' }, { id: 'mina', at: [1.0, -1.7, 330], y: 0.08, float: true, pose: 'float', face: 'serious', ghost: 0.95, look: 'shadow', wind: 1.8 }],
   build: (S) => { drift(S, 'ember', [0, 0.6, -6], [3, 0.6, 2], 0.12, { count: 3, speed: 1.2, life: 2, color: 0xff3a5c }); drift(S, 'petal', [0, 2, -4], [8, 2, 6], 0.5, PETAL); },
   beats: [
     { ...L('king_rise', 0), shot: { from: [-0.9, 0.7, -2.4], to: [-0.6, 0.9, -3], at: 'shadow', fov: 36, dur: 5 } },

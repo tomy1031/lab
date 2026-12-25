@@ -34,7 +34,7 @@ export const PROLOGUE = {
   id: 'prologue', mode: 'prologue', alone: true,
   acts: [
     { // 空から島へ
-      key: 'act_1', at: { x: 0, z: 0, yaw: 0, y: 0 }, air: true, time: 5.75, fade: '#04060d', fadeIn: 2.2, stand: [0, 548, 0],
+      key: 'act_1', at: { x: 0, z: 0, yaw: 0, y: 0 }, air: true, time: 5.75, fade: '#04060d', fadeIn: 2.2, stand: [0, 548, 0], standVr: [0, 512, 0],      // VR では、村と塔と空が見わたせる所に立つ
       beats: [
         v('pro_1_0', { shot: { from: [60, 118, 640], to: [30, 92, 560], at: [0, 40, 180], at2: [0, 52, 60], fov: 46, dur: 11, fly: 1, sway: 0 }, face: {} }),
         v('pro_1_1', { shot: { from: [-140, 74, 520], to: [-92, 58, 494], at: [-20, 40, 440], at2: [-24, 38, 462], fov: 38, dur: 10, fly: 1, sway: 0 } }),
@@ -60,7 +60,7 @@ export const PROLOGUE = {
     { // 嵐の夜
       key: 'act_3', at: { x: -25.2, z: 471.5, yaw: 20 }, time: 23.4, fade: '#0a0408', fadeIn: 0.7, stand: [0, 0.8, 0], sfx: 'explosion',
       actors: [
-        { id: 'shadow', doll: 'shade', dark: 1, at: [0.3, -13.5, 180], scale: 3.1, ghost: 1, tint: 0xff2f52, y: 9, fixed: true, float: true, face: 'serious', wind: 2.4, look: 'cam' },
+        { id: 'shadow', doll: 'shade', dark: 1, at: [0.3, -13.5, 180], scale: 3.1, ghost: 1, tint: 0x8a6fe0, y: 9, fixed: true, float: true, face: 'serious', wind: 2.4, look: 'cam' },
         { id: 'mina', at: [0.2, -2.7, 190], face: 'serious', look: 'shadow', wind: 2.2 }, { id: 'towa', at: [-0.75, -2.3, 185], pose: 'cower', face: 'cry', look: 'mina', wind: 2.2 }, { id: 'gando', at: [1.9, -3.4, 200], pose: 'fists', face: 'angry', look: 'shadow', hold: 'sword', wind: 2 },
       ],
       build: (S) => { fires(S, [[-6.5, 0, -9, 1.7], [6.8, 0, -10.5, 2], [-3.8, 0, -13, 1.3], [9, 0, -5, 1.5]]); storm(S, { embers: [[-6.5, 1, -9], [6.8, 1.2, -10.5], [-3.8, 1, -13], [2, 0.6, -5]] }); const p = glowPillar(3.2, 46, 0xb0204a, 0.16); S.add(p, [0.3, 0, -13.8]); },
@@ -74,7 +74,7 @@ export const PROLOGUE = {
     },
     { // 月の桟橋
       key: 'act_4', at: { x: 0, z: 134, yaw: 0, y: PIER_Y }, time: 0.4, fade: '#05060f', fadeIn: 1.4, stand: [0, 0.9, 0], eye: -0.9, sfx: 'bellSmall',
-      actors: [{ id: 'mina', at: [0.05, -1.5, 176], face: 'cry', look: 'cam', wind: 1.5 }, { id: 'shadow', doll: 'shade', dark: 1, at: [0.6, -11.5, 180], y: 1.4, scale: 2.7, ghost: 1, tint: 0xff2f52, float: true, fixed: true, wind: 2.2, look: 'mina' }],
+      actors: [{ id: 'mina', at: [0.05, -1.5, 176], face: 'cry', look: 'cam', wind: 1.5 }, { id: 'shadow', doll: 'shade', dark: 1, at: [0.6, -11.5, 180], y: 1.4, scale: 2.7, ghost: 1, tint: 0x8a6fe0, float: true, fixed: true, wind: 2.2, look: 'mina' }],
       build: (S) => { const s = makeSetProp(S.ctx, 'sword'); S.add(s, [-0.95, 0.98, -1.05], 20); s.rotation.set(Math.PI - 0.16, 0.4, 0.12); let t = 0; S.tick((dt) => { t -= dt; if (t <= 0) { t = 0.5; S.fx('spark', [(Math.random() - 0.5) * 3, 0.6 + Math.random(), -2.4], { count: 3, color: 0x9fdcff, speed: 0.6, life: 2.4 }); } }); },
       beats: [
         v('pro_4_0', { shot: { from: [-1.7, 0.42, 0.5], to: [-1.35, 0.5, 0.05], at: [0.35, 1.7, -9], fov: 48, dur: 9 } }),

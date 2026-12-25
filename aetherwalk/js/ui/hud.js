@@ -116,6 +116,7 @@ export function createHud(ctx, S) {
     },
     forceDraw() { sigF = sigB = ''; drawT = 0; },
     hideAll() { float.mesh.visible = false; band.mesh.visible = false; },
+    hideFloat() { float.mesh.visible = false; },
   };
 }
 
