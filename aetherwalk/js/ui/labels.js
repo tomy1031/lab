@@ -8,11 +8,11 @@ import { makePanel, card, text, C } from './text.js';
 
 const SHOW = 2.5, SHOW_HINT = 3.5, HINT_TIMES = 3;
 const CSS = `
-#aw-overlay .awui-label { position:fixed; left:196px; bottom:104px; display:none; max-width:min(420px, 40vw); color:#f8f4e8; text-shadow:0 1px 3px rgba(6,14,30,.9),0 0 12px rgba(6,14,30,.6); }
+#aw-overlay .awui-label { position:fixed; left:34px; bottom:158px; display:none; max-width:min(420px, 40vw); color:#f8f4e8; text-shadow:0 1px 3px rgba(6,14,30,.9),0 0 12px rgba(6,14,30,.6); }
 #aw-overlay .awui-label.say { left:50%; transform:translateX(-50%); bottom:auto; top:30%; text-align:center; }
 #aw-overlay .awui-label.say .n { font-size:28px; color:#ffe7ae; } #aw-overlay .awui-label.say .e { display:block; margin:2px 0 0; }
 #aw-overlay .awui-label .n { font-family:"Shippori Mincho","Zen Kaku Gothic New",serif; font-size:19px; font-weight:800; letter-spacing:.08em; } #aw-overlay .awui-label .e { font-size:11px; color:#ecd9a0; margin-left:10px; letter-spacing:.1em; }
-#aw-overlay .awui-label .h { font-size:13.5px; margin-top:4px; color:#fcfaf4; } #aw-overlay .awui-label .he { font-size:11px; color:rgba(248,244,232,0.7); letter-spacing:.04em; }
+#aw-overlay .awui-label .h { font-size:13.5px; margin-top:4px; color:#fcfaf4; } #aw-overlay .awui-label .he { display:none; font-size:11px; color:rgba(248,244,232,0.7); letter-spacing:.04em; }
 body.awui-label-on #aw-overlay .wname { opacity:0 !important; } body.awui-talk-open #aw-overlay .awui-label, body.awui-memory-open #aw-overlay .awui-label { visibility:hidden; }
 `;
 

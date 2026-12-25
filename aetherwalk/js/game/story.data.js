@@ -1,6 +1,37 @@
 // js/game/story.data.js — 物語のせりふ（文だけ）。[だれ, 日本語, 英語, 声の演技]。場面の動きは storyScenes.js、ミナのひとことは mina.js
 // id は `<まとまり>_<番号>`。声を録音するときは tools/voice_manifest.mjs がここを読む。
 export const LINES = {
+  // ── 焚き火のひととき：休むたびに、ひとつ（塔の数で中身が変わる） ──
+  fire_0: [
+    ['mina', '火って、ふしぎ。見てるだけで、おなかがすいてくるの。……すかないけど。', "Fire is strange. Just watching it makes me hungry. ...Well, not really.", 'playful'],
+    ['mina', 'ねえ。こげたパン、すき？ わたしのは、ぜんぶこげてるから。……すきって、言って。', "Hey. Do you like burnt bread? Mine always burns, so... say you do.", 'shy'],
+    ['mina', 'ふふ、言わせちゃった。おやすみ。火の番は、わたしがしてるね。', "Hehe, I made you say it. Good night. I'll keep watch over the fire.", 'gentle'],
+  ],
+  fire_1: [
+    ['mina', '見て。手が、ちょっとだけ見えるの。火にかざすと……ほら。すけて、星みたい。', "Look. You can almost see my hand. If I hold it to the fire... there. It shines through, like stars.", 'wonder'],
+    ['mina', 'あなたの手、豆だらけ。……痛い？ 剣って、ほんとは、重いんだね。', "Your hands are covered in blisters. ...Do they hurt? A sword must be so heavy.", 'soft'],
+    ['mina', '重くなったら、半分もつよ。わたし、けっこう力もちなんだから。', "When it gets too heavy, I'll carry half. I'm stronger than I look.", 'bright'],
+  ],
+  fire_2: [
+    ['mina', 'ねえ、笑わないでね。……わたしたちが、はじめて会った日のこと、話して？', "Promise not to laugh. ...Will you tell me about the day we first met?", 'hesitant'],
+    ['mina', '……わすれたんじゃないよ？ ただ、あなたの声で、ききたいの。', "...It's not that I forgot, okay? I just want to hear it in your voice.", 'hiding something'],
+    ['mina', 'うん。……うん。そっか。いい日だったんだね。', "Mm-hm. ...Mm-hm. I see. It must have been a lovely day.", 'on the edge of tears'],
+  ],
+  fire_3: [
+    ['mina', '……あったかい。火じゃなくて、となりが。', "...It's warm. Not the fire. This side of me.", 'very soft'],
+    ['mina', 'もしね。もし、わたしが「はじめまして」って言ったら。……おこらないで、いてくれる？', "If... if I ever say \"Nice to meet you\" to you... will you try not to be angry?", 'scared, smiling'],
+    ['mina', 'なんて、ね。もう寝なさい、ねぼすけさん。……すきな歌、うたってあげる。', "Just kidding. Go to sleep, sleepyhead. ...I'll sing you the song you like.", 'gentle'],
+  ],
+  fire_4: [
+    ['mina', 'あしたは、お城だね。……ねえ、なにを話そうか。最後みたいで、へんだね。', "Tomorrow is the castle. ...What should we talk about? It feels like a last night. How silly.", 'quiet'],
+    ['mina', 'じゃあ、約束。帰ったら、パンを焼くの、手伝って。こがす役は、わたしね。', "Then a promise. When we get home, help me bake. I'll be in charge of burning it.", 'laughing through tears'],
+    ['mina', '……手、はなさないで。朝まで。', "...Don't let go of my hand. Not until morning.", 'whisper'],
+  ],
+  fire_6: [
+    ['mina', 'ねえ、きいて。きょう、三つも思い出したの。あなたの寝ぐせと、寝ぐせと、寝ぐせ！', "Guess what. I remembered three things today. Your bed hair, your bed hair, and your bed hair!", 'laughing'],
+    ['mina', 'わすれたぶんは、これから作ろう？ 時間は、たっぷりあるんだから。', "We can make new ones for all the ones I lost. We have plenty of time.", 'happy'],
+    ['mina', '……おやすみ。また、あしたね。', "...Good night. See you tomorrow.", 'content'],
+  ],
   // ── 目覚めの朝：風のあかりとの出会い ──
   st_wake: [
     ['light', '……ねえ。きこえる？', '...Hey. Can you hear me?', 'far away, whisper'],

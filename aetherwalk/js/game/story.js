@@ -1,7 +1,7 @@
 // js/game/story.js — 物語の進行役：塔・桟橋・影の王・結末の場面を、しかるべき時に流す
 import { emit, playerPos } from './util.js';
 import { t } from '../core/i18n.js';
-import { towerScene, PIER, KING_MEET, KING_RISE, endingScene } from './storyScenes.js';
+import { towerScene, fireScene, PIER, KING_MEET, KING_RISE, endingScene } from './storyScenes.js';
 import * as THREE from 'three';
 
 export function createStory(ctx, G) {
@@ -23,11 +23,17 @@ export function createStory(ctx, G) {
       if (off() || F()['st_tower_' + count]) return;
       later(2.6, () => { F()['st_tower_' + count] = 1; G.cine.play(towerScene(Math.max(1, Math.min(4, count))), { onEnd: () => { emit(ctx, 'mina:grow', { n: count }); G.requestSave?.(true); gift(count); } }); });
     },
+    /** 焚き火で休んだ：その段階でまだ聞いていない話があれば、流してから then */
+    rest(then) {
+      const n = G.quest.stage >= 6 ? 6 : Math.min(4, Object.values(G.quest.towers).filter(Boolean).length), k = 'st_fire_' + n;
+      if (off() || F()[k] || G.quest.stage < 2 || !free()) { then(); return false; }
+      F()[k] = 1; G.cine.play(fireScene(n), { onEnd: () => { then(); G.requestSave?.(true); } }); return true;
+    },
     /** 影の王との対面。流したら true（終わったら then） */
     meetKing(then) { if (off() || F().st_king) return false; F().st_king = 1; G.cine.play(KING_MEET, { onEnd: then }); return true; },
     kingRises(then) { if (off()) { then(); return; } G.cine.play(KING_RISE, { onEnd: then }); },
     ending(then) { if (off()) { then(); return; } G.cine.play(endingScene(ctx, G), { onEnd: then }); },
-    playScene(id) { const S = { pier: PIER, king_meet: KING_MEET, king_rise: KING_RISE, ending: endingScene(ctx, G) }[id] || (/^tower_\d$/.test(id) ? towerScene(+id.slice(6)) : null); return S ? G.cine.play(S) : false; },
+    playScene(id) { const S = { pier: PIER, king_meet: KING_MEET, king_rise: KING_RISE, ending: endingScene(ctx, G) }[id] || (/^tower_\d$/.test(id) ? towerScene(+id.slice(6)) : /^fire_\d$/.test(id) ? fireScene(+id.slice(5)) : null); return S ? G.cine.play(S) : false; },
     update(dt) {
       if (!(dt > 0)) return;
       if (wait) { wait.t -= dt; if (wait.t <= 0 && free() && !threatened()) { const f = wait.fn; wait = null; f(); } return; }

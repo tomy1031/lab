@@ -12,6 +12,7 @@ const A = {
   lunge: { id: 'lunge', kind: 'line', windup: 0.86, damage: 6, range: [3.4, 9.5], extra: 2.2, chargeSpeed: 17, cooldown: 1.7, recover: 0.9, dash: true, pose: ['kata_draw', 'kata_lunge'] },
   wave: { id: 'wave', kind: 'line', windup: 1.05, damage: 5, range: [4.5, 14], length: 15, cooldown: 2.0, recover: 0.8, pose: ['kata_high', 'kata_cut'], wave: true },
 };
+const CALM = new THREE.Color(0x6f62a8), HOT = new THREE.Color(0x9a4cc8), RED = new THREE.Color(0xff2f52);     // 赤は「くるぞ」の合図だけに使う
 const chain = (a, next, gap) => Object.assign({}, a, { id: a.id + '+' + next.id, chain: next.id, chainGap: gap });
 const SETS = [
   [A.cut, chain(A.cut, A.back, 0.24), A.fall, A.lunge, A.back],
@@ -39,7 +40,7 @@ export function createKing(ctx, G) {
   /** 敵として置く体（人形＋剣）。enemies.js の型にあわせた口だけを持つ */
   function body() {
     const inst = ctx.world.polyfork.spawnAnimated('doll_shade', { scale: 1.3 }); if (!inst) return null;
-    const root = new THREE.Group(), spin = new THREE.Group(); root.name = 'enemy:shade'; root.add(spin); spin.add(inst.root); inst.ghost?.(0xff2f52, 1, 1); inst.wind = 1.6; inst.near = true;
+    const root = new THREE.Group(), spin = new THREE.Group(); root.name = 'enemy:shade'; root.add(spin); spin.add(inst.root); inst.ghost?.(0x6f62a8, 1, 1); inst.wind = 1.6; inst.near = true;
     const sw = makeHeldProp(ctx, 'sword'); if (sw) { sw.scale.set(1.15, 1.35, 1.15); (inst.bones?.haR || spin).add(sw); }
     const edge = ctx.world.art?.glow?.({ color: 0xff3b5c, size: 0.9, opacity: 0 }); if (edge && sw) { edge.position.y = 0.6; sw.add(edge); }
     inst.setPose('kata_ready', 0.01); return { type: 'shade', root, spin, inst, sw, edge, glow: null, setArms() {}, setMelt() {}, setDanger(b) { this.dg = b; }, setHurt(b) { if (b) inst.flash = 1; }, animate };
@@ -53,8 +54,9 @@ export function createKing(ctx, G) {
     else if (en.guardT > 0) { pose = 'kata_guard'; f = 0.2; } else if (Math.abs(en.speedNow) > 1.4) pose = 'kata_walk';
     if (st === 'windup' && en.pst !== 'windup') en.t0 = Math.random(); en.pst = st;
     if (!blink) i.setPose(pose, f); i.lookAt(_v.setFromMatrixPosition(ctx.camera.matrixWorld)); if (dt > 0) i.update(dt);
+    for (const gm of i._gm || []) gm.uniforms.uTint.value.lerp(st === 'windup' || st === 'attack' ? RED : phase >= 2 ? HOT : CALM, Math.min(1, dt * (st === 'windup' ? 9 : 4)));
     const glowTo = st === 'windup' ? 0.9 * Math.min(1, en.t / en.wu * 1.2) : 0; if (m.edge?.material?.uniforms?.uOpacity) m.edge.material.uniforms.uOpacity.value += (glowTo - m.edge.material.uniforms.uOpacity.value) * Math.min(1, dt * 14); if (m.edge) m.edge.visible = glowTo > 0.02 || st === 'attack';
-    if ((emberT -= dt) <= 0) { emberT = phase >= 2 ? 0.07 : 0.16; fx(ctx, 'ember', _v.set(en.pos.x + (Math.random() - 0.5) * 0.7, en.pos.y + 0.3 + Math.random() * 1.5, en.pos.z + (Math.random() - 0.5) * 0.7), { count: 1, color: 0xff3a5c, speed: 0.7, life: 1.3 }); }
+    if ((emberT -= dt) <= 0) { emberT = phase >= 2 ? 0.07 : 0.16; fx(ctx, 'ember', _v.set(en.pos.x + (Math.random() - 0.5) * 0.7, en.pos.y + 0.3 + Math.random() * 1.5, en.pos.z + (Math.random() - 0.5) * 0.7), { count: 1, color: 0x9a6cff, speed: 0.7, life: 1.3 }); }
     if (blink) { blink.t += dt; const k = blink.t / 0.42; m.root.visible = k < 0.12 || k > 0.8; if (!blink.moved && k >= 0.45) { blink.moved = true; en.pos.set(blink.x, heightAt(ctx, blink.x, blink.z), blink.z); fx(ctx, 'smoke', _v.copy(en.pos).setY(en.pos.y + 1), { count: 16, color: 0x2a0a14, speed: 1.6, life: 0.8 }); } if (k >= 1) { blink = null; m.root.visible = true; en.atkCd = Math.min(en.atkCd, 0.25); } }
   }
   /** 風の刃：地をはしる赤い三日月 */

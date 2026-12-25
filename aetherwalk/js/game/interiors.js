@@ -416,8 +416,8 @@ export function createInteriors(ctx, G) {
       stations.push({
         id: 'guild_counter',
         x: x0, z: counterZ + 1.0, r: 2.9,
-        label: `⚔ ${door.npcName}に話す・ギルド受付`,
-        enLabel: `⚔ Talk to ${door.npcEn} · Guild Desk`,
+        label: `${door.npcName}に話す・ギルド受付`,
+        enLabel: `Talk to ${door.npcEn} · Guild Desk`,
         action: () => openService(door, 'guild'),
       });
     } else if (door.type === 'shop') {
@@ -446,8 +446,8 @@ export function createInteriors(ctx, G) {
       stations.push({
         id: 'shop_counter',
         x: x0, z: counterZ + 1.0, r: 2.9,
-        label: `🛒 ${door.npcName}のお店で買い物`,
-        enLabel: `🛒 Shop with ${door.npcEn}`,
+        label: `${door.npcName}のお店で買い物`,
+        enLabel: `Shop with ${door.npcEn}`,
         action: () => openService(door, 'shop'),
       });
     } else if (door.type === 'smithy') {
@@ -466,8 +466,8 @@ export function createInteriors(ctx, G) {
       stations.push({
         id: 'smithy_anvil',
         x: x0 - 0.6, z: z0 - 0.8, r: 3.1,
-        label: `⚒ ${door.npcName}に装備を鍛えてもらう`,
-        enLabel: `⚒ Upgrade Gear with ${door.npcEn}`,
+        label: `${door.npcName}に装備を鍛えてもらう`,
+        enLabel: `Upgrade Gear with ${door.npcEn}`,
         action: () => openService(door, 'smith'),
       });
     } else if (door.type === 'inn') {
@@ -494,8 +494,8 @@ export function createInteriors(ctx, G) {
       stations.push({
         id: 'inn_bed',
         x: x0 + 2.4, z: z0 + 0.9, r: 2.6,
-        label: '🛏 ベッドで休む（HP・MP・スタミナ全回復）',
-        enLabel: '🛏 Rest in Bed (Full HP / MP / Stamina)',
+        label: 'ベッドで休む（HP・MP・スタミナ全回復）',
+        enLabel: 'Rest in Bed (Full HP / MP / Stamina)',
         action: () => restAtInn(door),
       });
     }
@@ -604,7 +604,7 @@ export function createInteriors(ctx, G) {
 
     emit(ctx, 'interior:exit', { id: prev.id, town: prev.town });
     toast(ctx,
-      t(ctx, `🌿 ${prev.town} へ出た`, `🌿 Stepped out into ${prev.townEn}`),
+      t(ctx, `${prev.town} へ出た`, `Stepped out into ${prev.townEn}`),
       '', 'info', 2000, 'interior');
     return true;
   }

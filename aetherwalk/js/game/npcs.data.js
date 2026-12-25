@@ -105,7 +105,7 @@ const DEFS = {
   ruka: {
     name: '商人ルカ', en: 'MERCHANT RUKA', kind: 'adult', pitch: 0.98, idle: 'idle',
     talks: [
-      { id: 'after', when: (s) => s.stage >= 6, action: 'shop', say: [['あの青い布、空を歩いたかい？ ……だろう？ あたしの目は、たしかなのさ。', 'So, did that blue cloth walk the sky? ...Did I not say so? I have an eye for these things.', 'joy', 'hips']] },
+      { id: 'after', when: (s) => s.stage >= 6, action: 'shop', say: [['あの青い布、空を歩いたかい？ ……だろう？ おれの目は、たしかなのさ。', 'So, did that blue cloth walk the sky? ...Did I not say so? I have an eye for these things.', 'joy', 'hips']] },
       { id: 'first', when: (s) => !s.met, action: 'shop', say: [['いらっしゃい！ ……おや。その肩の、青い布。ふうん。そうかい、あんたがねえ。', 'Welcome! ...Oh my. That blue cloth on your shoulder. Well, well. So you are the one.', 'surprised'], ['二年まえ、泣きそうな顔で値切った子がいてね。「どうしても、これがいい」ってさ。', 'Two years ago a girl haggled with me, close to tears. "It has to be this one," she said.', 'gentle'], ['わ、わああ！ ルカさん、それ言わないで！', 'W-waah! Ruka, do not tell that story!', 'shy', null, 'mina'], ['だれにあげるんだいって聞いたら、耳までまっ赤。……ふふ。大事にしなよ？', 'I asked who it was for and she went red to the ears. ...Heh. You take good care of it.', 'smile', 'hips']] },
       { id: 'idle', when: () => true, action: 'shop', say: [['見るだけなら、ただ。さわったら半分買ったようなもの。さあ、手をおだし！', 'Looking is free. Touching is half a sale. Now, hold out your hands!', 'joy', 'hips']] },
     ],

@@ -372,7 +372,7 @@
 <div id="aw-hint"><strong>クリックで旅をはじめる — CLICK TO PLAY</strong><br><small>W 歩く ・ Shift 走る ・ 左クリック 斬る（長押しで大技） ・ 右クリック 受ける ・ X よける ・ Z 注目 ・ ホイール 持ちかえ ・ E 話す/乗る</small></div>
 <div id="aw-resume">クリックで視点操作に戻る — CLICK TO RESUME</div>
 <button id="aw-back" type="button">← タイトル TITLE</button>
-<button id="aw-lang-top" type="button" aria-label="Switch language">🌐 日本語 / EN</button>
+<button id="aw-lang-top" type="button" aria-label="Switch language">日本語 / EN</button>
 
 <main id="aw-landing">
   <div class="aw-hero">
@@ -408,8 +408,8 @@
       <div class="aw-note" id="aw-start-note" role="status"></div>
 
       <div class="aw-actions">
-        <button id="enter-vr-prologue" type="button" disabled><span data-ja="🎬 VRプロローグから始める" data-en="🎬 Start VR Prologue">🎬 VRプロローグから始める</span><small>VR OPENING PROLOGUE</small></button>
-        <button id="enter-vr" type="button" disabled><span data-ja="⚔ VR で旅立つ" data-en="⚔ Enter VR">⚔ VR で旅立つ</span><small>ENTER VR</small></button>
+        <button id="enter-vr-prologue" type="button" disabled><span data-ja="VRプロローグから始める" data-en="Start VR Prologue">VRプロローグから始める</span><small>VR OPENING PROLOGUE</small></button>
+        <button id="enter-vr" type="button" disabled><span data-ja="VR で旅立つ" data-en="Enter VR">VR で旅立つ</span><small>ENTER VR</small></button>
         <button id="pc-preview" type="button"><span data-ja="PC で旅立つ" data-en="Play on PC">PC で旅立つ</span><small>PLAY ON PC</small></button>
       </div>
       <div class="aw-progress"><div id="aw-progress-bar"></div></div>
@@ -417,7 +417,7 @@
       <div class="aw-note" id="aw-vr-note"></div>
 
       <nav class="aw-tabs" aria-label="ガイドと設定">
-        <button class="aw-tab aw-tab-prologue" id="aw-prologue-btn" type="button"><span data-ja="🎬 3Dプロローグを見る（PC / VR）" data-en="🎬 Watch 3D Prologue (PC / VR)">🎬 3Dプロローグを見る（PC / VR）</span><small>3D / VR PROLOGUE</small></button>
+        <button class="aw-tab aw-tab-prologue" id="aw-prologue-btn" type="button"><span data-ja="3Dプロローグを見る（PC / VR）" data-en="Watch 3D Prologue (PC / VR)">3Dプロローグを見る（PC / VR）</span><small>3D / VR PROLOGUE</small></button>
         <a class="aw-tab aw-tab-link" id="aw-story-link" href="story.html"><span data-ja="冒険ガイド" data-en="Adventure Guide">冒険ガイド</span><small>GUIDE</small></a>
         <button class="aw-tab" type="button" data-drawer="controls" aria-expanded="false"><span data-ja="遊び方" data-en="Controls">遊び方</span><small>CONTROLS</small></button>
         <button class="aw-tab" type="button" data-drawer="safety" aria-expanded="false"><span data-ja="安全のために" data-en="Safety">安全のために</span><small>SAFETY</small></button>
@@ -539,7 +539,7 @@
       for (const el of document.querySelectorAll('[data-ja][data-en]')) {
         el.innerHTML = lang === 'en' ? el.dataset.en : el.dataset.ja;
       }
-      if (btn) btn.textContent = lang === 'en' ? '🌐 日本語へ' : '🌐 English';
+      if (btn) btn.textContent = lang === 'en' ? '日本語へ' : 'English';
       if (storyLink) storyLink.href = 'story.html?lang=' + lang;
       try { window.AW?.ctx?.settings?.set?.('lang', lang); } catch {}
     }

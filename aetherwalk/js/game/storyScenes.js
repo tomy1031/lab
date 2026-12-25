@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { L } from './story.data.js';
 import { makeSetProp, glowPillar, glowRing } from './storyProps.js';
+import { makeFlame } from '../world/landmarks/common.js';
 import { LAKE_LEVEL } from '../world/layout.js';
 import { isEn } from '../core/i18n.js';
 
@@ -142,6 +143,24 @@ export function towerScene(n) {
     { ...L('tower_4', 5), pose: { mina: 'plain' }, face: { mina: 'serious' }, turn: { mina: 0 }, look: { mina: [0, 0, -80] }, shot: { from: [0.7, 1.7, 0.5], to: [0.2, 2.2, 1.4], at: [0, 1.2, -8], fov: 46, dur: 6 } },
   ];
   return { id: 'tower_' + n, mode: 'story', acts: [act], move: true, end: { fade: '#fff6dc' }, keepTime: true };
+}
+
+// ── 焚き火のひととき ──
+export function fireScene(n) {
+  const k = 'fire_' + n, ghost = [0.5, 0.7, 0.86, 1, 1][n] ?? 1, solid = n >= 3;
+  const who = (yaw, d, side, o) => ({ on: 'mina', d, yaw, h: 0.02, side, fov: 32, ...o });
+  return { id: k, mode: 'memory', move: false, keepTime: true, acts: [{
+    at: seen, time: 21.2, fade: '#0b0a14', fadeIn: 1.1, stand: [0, 0.7, 0], eye: -0.72, fill: [0.5, 0.31, 0.17],
+    actors: [{ id: 'mina', at: [0.62, -1.42, 216], pose: 'sit', face: 'gentle', look: [-0.35, 0.4, -1.5], wind: 1.1, ghost: solid ? undefined : ghost, solid }],
+    build: (S) => {
+      const f = makeFlame(0.62); f.visible = true; S.add(f, [-0.42, 0.1, -1.55]); S.add(makeSetProp(S.ctx, 'logs'), [-0.42, 0, -1.55]);
+      lanterns(S, [[-0.42, 0.45, -1.55]], 0xff9a4a); drift(S, 'ember', [-0.42, 0.6, -1.55], [0.3, 0.2, 0.3], 0.22, { count: 1, color: 0xffb060, speed: 0.6, life: 2.2 }); drift(S, 'spark', [0, 1.1, -4], [7, 1.6, 4], 0.5, FLY);
+    },
+    beats: [
+      { ...L(k, 0), face: { mina: n === 3 ? 'shy' : n === 4 ? 'gentle' : 'smile' }, shot: { from: [-1.25, 0.95, 0.5], to: [-1.0, 0.9, 0.25], at: [0.2, 0.72, -1.55], fov: 40, dur: 8 } },
+      { ...L(k, 1), look: { mina: 'cam' }, face: { mina: ['shy', 'gentle', 'worry', 'sad', 'tears', 0, 'smile'][n] }, shot: who(14, 1.12, 0.13, { push: 0.08 }) },
+      { ...L(k, 2), look: { mina: n === 2 ? [-0.35, 0.3, -1.5] : 'cam' }, face: { mina: ['joy', 'smile', 'tears', 'smile', 'cry', 0, 'gentle'][n] }, shot: who(-8, 0.98, -0.12, { fov: 28, push: 0.1 }) },
+    ] }], end: { fade: '#0b0a14' } };
 }
 
 // ── 桟橋：トワのパン ──

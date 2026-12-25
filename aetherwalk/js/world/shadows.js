@@ -109,6 +109,9 @@ export function createShadows(env, sunLight) {
     cam.updateProjectionMatrix();
     sunLight.shadow.bias = -0.0006; sunLight.shadow.normalBias = 0.04; sunLight.shadow.radius = 1.5;
     U.uShP.value.set(1, 1, R, 1 / GFX.shadow);
+    // 日没・夜明けから始めると影の絵がまだ無い。絵が無いまま描くと、影を読む物（木・草・武器）が全部消えるので、空の絵を入れておく
+    const blank = new THREE.DepthTexture(1, 1); blank.compareFunction = THREE.LessEqualCompare; blank.minFilter = blank.magFilter = THREE.LinearFilter; blank.needsUpdate = true;
+    U.uShadowMap.value = blank;
   }
   // 影を落とすもの：描く側のマテリアルから決める（モジュールごとの書き忘れをなくす）
   const NO = /^(aw-terrain|aw-water|aw-sky|aw-grass|aw-fx|aw-breeze|gale|swing-trail|sword-aura|vignette|center-ring|hud|ui|panel|item-shadows|holster-|grab-aim|warm-|glow|no-shadow|prologue|memory-dome)/;
@@ -145,8 +148,8 @@ export function createShadows(env, sunLight) {
     const vis = view.st.sunVis * (env.quality > 1 ? 0 : 1);
     strength += ((vis > 0.05 ? 1 : 0) - strength) * Math.min(1, view.dt * 2 + (view.jump ? 1 : 0));
     U.uShP.value.x = strength * 0.98;
-    sunLight.castShadow = strength > 0.02;
-    if (strength <= 0.02) return;
+    sunLight.castShadow = strength > 0.02 || !map;
+    if (strength <= 0.02 && map) return;
     if (GFX.shadowEvery > 1 && frame % GFX.shadowEvery && !view.jump) return;
     // 影の箱の中心：見ている方の少し先。影の絵の 1 画素に合わせて動かす（ちらつき防止）
     sd.copy(dir);
