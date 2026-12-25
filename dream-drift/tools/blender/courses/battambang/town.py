@@ -100,78 +100,89 @@ YEL, SLAB, LOUV, ROOFM, FASC, TOWER = '#E3BE5A', '#C9B68C', '#4E3A2C', '#A89A84'
 
 
 def market(lod):
-    b = Builder(lod, 1.8); near = b.near; W, L = 24.0, 60.0; zf = L / 2 - 3.2
-    TW = [1.0, .84, .68, .50, .26]; y = 3.0; hs = [1.55, 1.75, 1.75, 1.75, 2.4]; back = [0, 1.3, 2.6, 3.9, 5.2]   # tier widths, heights, how far each stands back
-    ylev = []
-    def tier(w, y, h, z, depth, groups, top=False):
+    b = Builder(lod, 1.8); near = b.near; W, zf, BASE = 24.0, 26.8, 4.0
+    TW = [1.0, .84, .68, .50, .26]; hs = [1.55, 1.75, 1.75, 1.75, 2.4]; ylev = [BASE + sum(hs[:i]) for i in range(5)]; top = ylev[4]   # both ends step up like a pyramid
+    GG, GD = '#dbe5d8', '#a9b6ab'      # the lean-to: pale grey-green sheet
+    def tier(w, y, h, z, depth, n, back_end=False):
         """one storey of the end wall: yellow band, louvres in groups of three between posts, thin projecting slab round the corners"""
-        b.box(0, y, z - depth / 2, w, 0.5, depth, YEL, faces='xXZ')
-        n = groups; pw = w / n
+        b.box(0, y, z - depth / 2, w, 0.5, depth, YEL, faces='xXZ'); pw = w / n
         for i in range(n):
             x0 = -w / 2 + i * pw
-            for q in range(3): a = x0 + 0.16 + q * (pw - 0.32) / 3; c = a + (pw - 0.32) / 3 - 0.09; b.louvre(a, c, y + 0.5, y + h - 0.12, z - 0.10, LOUV, pitch=0.2, depth=0.1, back=0.12)
+            for q in range(3): a = x0 + 0.16 + q * (pw - 0.32) / 3; c = a + (pw - 0.32) / 3 - 0.09; b.louvre(a, c, y + 0.5, y + h - 0.12, z - 0.10, LOUV, pitch=0.27 if not back_end else 0.45, depth=0.1, back=0.12)
             b.box(x0, y + 0.5, z - 0.12, 0.34, h - 0.62, 0.24, YEL, faces='xXZ')
-            if near:
+            if near and not back_end:
                 for q in (1, 2): b.box(x0 + 0.115 + q * (pw - 0.32) / 3 , y + 0.5, z - 0.10, 0.10, h - 0.62, 0.12, '#cfa94e', faces='xXZ')
         b.box(w / 2, y + 0.5, z - 0.12, 0.34, h - 0.62, 0.24, YEL, faces='xXZ')
         for s in (-1, 1): b.box(s * (w / 2 - 0.1), y + 0.5, z - depth / 2 - 0.1, 0.2, h - 0.62, depth - 0.1, YEL, faces='xX')
         b.box(0, y + h - 0.12, z - depth / 2 + 0.65, w + 2.6, 0.12, depth + 1.3, SLAB, 'concrete', faces='xXyYZ')
         if near: b.box(0, y + h - 0.17, z + 1.27, w + 2.62, 0.17, 0.05, '#b6a47c', 'concrete', faces='xXYZ')
-    for i in range(5):
-        w = W * TW[i]; z = zf - back[i]; g = [8, 7, 5, 4, 1][i]
-        if i < 4: tier(w, y, hs[i], z, 6 + i, g)
-        else:  # the box on top: taller, one window in four parts
-            b.box(0, y, z - 25, w, 2.5, 50, YEL, faces='xXZ')
+    for turn in (0, np.pi):
+        with b.at((0, 0, 0), ry=turn):
+            for i in range(4): tier(W * TW[i], ylev[i], hs[i], zf - 1.3 * i, 6 + i, [8, 7, 5, 4][i] if near or not turn else 2, turn > 0)
+            w, y, z = W * TW[4], top, zf - 5.2      # the box on top: taller, one window in four parts
+            b.box(0, y, z - z / 2, w, 2.5, z, YEL, faces='xXZ')
             for q in (-1, 1): b.louvre(q * 0.72 - 0.62, q * 0.72 + 0.62, y + 0.55, y + 1.95, z + 0.02, LOUV, pitch=0.2, back=0.01); b.box(q * 1.42, y + .5, z + .03, .12, 1.5, .1, '#f1e2b4', faces='xXZ')
-            b.box(0, y + .5, z + .03, .16, 1.5, .1, '#f1e2b4', faces='xXZ'); b.box(0, y + 1.2, z + .04, 2.7, .1, .1, '#f1e2b4', faces='yYZ'); b.box(0, y + 2.5, z - 25 + .5, w + 1.6, .14, 51, SLAB, 'concrete')
-        ylev.append(y); y += hs[i]
-    # ---- the long body: clerestory, shallow sheet roofs, yellow band, grey fascia
-    top = ylev[4]; z0, z1 = -L / 2 + 3, zf - 8.5
+            b.box(0, y + .5, z + .03, .16, 1.5, .1, '#f1e2b4', faces='xXZ'); b.box(0, y + 1.2, z + .04, 2.7, .1, .1, '#f1e2b4', faces='yYZ'); b.box(0, y + 2.5, z / 2 + .5, w + 1.6, .14, z + 1, SLAB, 'concrete')
+    # ---- the long body: clerestory, shallow sheet roofs, yellow band
+    z1 = zf - 8.5; z0 = -z1
     for s in (-1, 1):
         x = s * W * .26 / 2; n = 26 if near else 9; dz = (z1 - z0) / n
-        with b.at((x, 0, (z0 + z1) / 2), ry=s * np.pi / 2):
-            for i in range(n): a = -(z1 - z0) / 2 + i * dz; b.louvre(a + 0.18, a + dz - 0.18, top + 0.5, top + 2.0, 0.04, LOUV, pitch=0.24, back=0.02)
-        # wide low roof: ridge under the clerestory, eaves far out (corrugated sheet; patches of rust)
-        xe = s * (W / 2 + 0.7); ye = 5.6; yr = top - 0.1; P = [(x, yr, z1 + 1), (xe, ye, z1 + 1), (xe, ye, z0 - 0.5), (x, yr, z0 - 0.5)]; patch = lambda V, N: mixc(ROOFM, '#9b6a4a', 1)[None] * 0 + np.where((hash01(np.round(V[:, 2] / 3.1), np.round(V[:, 0] / 3.4)) > .8)[:, None], rgb('#a5775a')[None], rgb(ROOFM)[None] * (0.9 + 0.2 * hash01(np.round(V[:, 2] / 2.2), 4.0))[:, None])
+        with b.at((x, 0, 0), ry=s * np.pi / 2):
+            for i in range(n): a = z0 + i * dz; b.louvre(a + 0.18, a + dz - 0.18, top + 0.5, top + 2.0, 0.04, LOUV, pitch=0.36, back=0.02)
+        xe = s * (W / 2 + 0.7); ye = BASE + 2.6; yr = top - 0.1; P = [(x, yr, z1 + 1), (xe, ye, z1 + 1), (xe, ye, z0 - 1), (x, yr, z0 - 1)]   # corrugated sheet with patches of rust
+        patch = lambda V, N: np.where((hash01(np.round(V[:, 2] / 3.1), np.round(V[:, 0] / 3.4)) > .8)[:, None], rgb('#a5775a')[None], rgb(ROOFM)[None] * (0.9 + 0.2 * hash01(np.round(V[:, 2] / 2.2), 4.0))[:, None])
         b.quad(*P[::-1], patch, 'sheet', n=np.array([s * np.sin(np.radians(17)), np.cos(np.radians(17)), 0]))
-        b.box(s * W / 2, 4.5, (z0 + z1) / 2, 0.3, 1.1, z1 - z0 + 1, YEL, faces='xX'); b.box(s * (W / 2 + 0.5), 3.3, (z0 + z1) / 2, 0.1, 1.2, z1 - z0 + 4, FASC, 'sheet', faces='xXyY')
-        b.box(s * (W / 2 - .4), 0, (z0 + z1) / 2, 0.2, 3.3, z1 - z0, '#5b5046', faces='xX')
-    b.box(0, 0, z0, W, 5.6, 0.3, YEL, faces='z'); b.poly([(W * .13, top, z0), (W / 2, 5.6, z0), (-W / 2, 5.6, z0), (-W * .13, top, z0)], YEL); b.box(0, top, z0, W * .26, 2.5, .2, YEL, faces='z')
-    # ---- skirt of stalls: posts, sheets at mixed heights, striped fascia, tarpaulins
-    cols = ['#a5553a', '#4f7fa8', '#8d8a82', '#b9b0a0', '#7a4a38', '#5f8fb8', '#9a6a4c']; stripes = [('#c8392f', '#f1ece0'), ('#2f7d4a', '#f1ece0'), ('#2f5fa8', '#f4d35a'), ('#c8392f', '#f4d35a')]
-    def skirt(n, length, r):
-        for i in range(n):
-            w = length / n; a = -length / 2 + i * w; h1 = 2.35 + 0.35 * hash01(i, r); h0 = 3.25 + 0.2 * hash01(i, r, 2); d = 3.4 + 1.2 * hash01(i, r, 3); k = int(hash01(i, r, 5) * len(cols)); m = a + w / 2
-            b.quad((a - .05, h1, d), (a + w + .05, h1, d), (a + w + .05, h0, 0), (a - .05, h0, 0), cols[k], 'sheet', step=2.6); b.quad((a + w + .05, h1 - .03, d), (a - .05, h1 - .03, d), (a - .05, h0 - .03, 0), (a + w + .05, h0 - .03, 0), '#5a5148', 'sheet', step=2.6)
-            c0, c1 = stripes[int(hash01(i, r, 7) * 4)]; ns = 6 if near else 1
-            for q in range(ns): b.quad((a + q * w / ns, h1 - .36, d + .02), (a + (q + 1) * w / ns, h1 - .36, d + .02), (a + (q + 1) * w / ns, h1 + .02, d + .02), (a + q * w / ns, h1 + .02, d + .02), (c0 if q % 2 else c1) if near else mixc(c0, c1, .5), 'cloth', step=9)
-            b.box(a, 0, d - .1, .09, h1, .09, '#7a6a58', 'wood', faces='xXzZ')
-            # the stall under it: a table with heaps, things hanging, shade behind
-            b.quad((a, 0, .3), (a + w, 0, .3), (a + w, 3, .3), (a, 3, .3), '#3b3029', step=9); g = ['#6F8A2C', '#c9803a', '#b8402e', '#d9b24a', '#7a9a4a', '#8a5a3a', '#e0d6c0'][int(hash01(i, r, 9) * 7)]
-            b.box(m, 0, d - 1.2, w * .86, .78, 1.3, ['#8a6a48', '#2A62B8', '#6a7a80'][i % 3], 'wood', faces='xXYZ')
-            if near:
-                for q in range(4): x = a + (q + .6) * w / 4.4; b.lathe([(.36, 0), (.42, .16), (.30, .3), (.12, .42), (0, .45)], g if q % 2 else mixc(g, '#e8d9a0', .35), (x, .78, d - 1.1 + .25 * (q % 2)), 8, 'smooth')
-                for q in range(3): x = a + (q + .7) * w / 3.6; b.box(x, h1 - .95, d - .45, .16, .55, .1, ['#8a3a2a', '#d8a04a', '#c85a7a'][(i + q) % 3], 'cloth')
-    with b.at((0, 0, zf + .2)): skirt(7, W + 2, 1)
-    for s in (-1, 1):
-        with b.at((s * W / 2, 0, (z0 + z1) / 2 + 2), ry=s * np.pi / 2): skirt(15, z1 - z0 + 7, 2 + s)
-    with b.at((0, 0, z0 - .2), ry=np.pi): skirt(6, W, 5)
-    # ---- the tower on the axis: white square shaft, twelve strokes, slots, flat cap, stepped box, mast
-    with b.at((0, 0, zf + 0.5)):
-        T = 3.0; H = 23.4; b.box(0, 0, 0, T, H, T, TOWER, faces='xXzZ')
+        b.box(s * W / 2, BASE, 0, 0.3, 2.6, z1 - z0 + 1, YEL, faces='xX')
+        with b.at((s * (W / 2 + .16), 0, 0), ry=s * np.pi / 2):
+            for i in range(n if near else 0): a = z0 + i * dz; b.louvre(a + 0.2, a + dz - 0.2, BASE + 1.0, BASE + 2.2, 0.02, LOUV, pitch=0.36, back=0.01)
+    # ---- the first ring of stalls: ONE regular lean-to round the whole hall, one height, cut corners, a straight fascia; patched
+    # tarpaulins, rusty sheets and tables stand in front of it
+    X, Z, CH, Y0, Y1 = W / 2 + 5.8, zf + 4.8, 3.2, 3.3, 4.05; ix, iz = W / 2 + .1, zf + .1; dark = '#3b3029'
+    ring = [((-X + CH, Z), (X - CH, Z), (ix, iz), (-ix, iz)), ((X - CH, Z), (X, Z - CH), (ix, iz), None), ((X, Z - CH), (X, -Z + CH), (ix, -iz), (ix, iz)), ((X, -Z + CH), (X - CH, -Z), (ix, -iz), None),
+            ((X - CH, -Z), (-X + CH, -Z), (-ix, -iz), (ix, -iz)), ((-X + CH, -Z), (-X, -Z + CH), (-ix, -iz), None), ((-X, -Z + CH), (-X, Z - CH), (-ix, iz), (-ix, -iz)), ((-X, Z - CH), (-X + CH, Z), (-ix, iz), None)]
+    tarps = ['#2f6fb8', '#3f86c4', '#8d8a82', '#b9b0a0', '#a5553a', '#c9b48a', '#4f8f6a', '#c8452f']
+    for e, (p, q, i1, i0) in enumerate(ring):
+        L = np.hypot(q[0] - p[0], q[1] - p[1]); ry = np.arctan2(-(q[1] - p[1]), q[0] - p[0]); mid = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); up = lambda c: (c[0], Y1, c[1]); lo = lambda c: (c[0], Y0 + .05, c[1])
+        tint = lambda V, N: rgb(GG)[None] * (.93 + .12 * hash01(np.round((V[:, 0] + V[:, 2]) / 2.4), 3.0))[:, None]
+        if i0: b.quad(lo(p), lo(q), up(i1), up(i0), tint, 'sheet', n=np.array([0, 1.0, 0]))
+        else: b.poly([lo(p), lo(q), up(i1)], GG, 'sheet')
+        with b.at((mid[0], 0, mid[1]), ry=ry):   # local x along the edge, +z outwards
+            b.box(0, Y0 - .55, 0, L + .05, .95, .06, GG, 'sheet', faces='zZyY'); b.box(0, Y0 - .57, .03, L + .06, .07, .05, GD, 'sheet', faces='yYZ'); b.box(0, Y0 + .36, .03, L + .06, .06, .05, GD, 'sheet', faces='yYZ')
+            n = max(1, round(L / 3.0)); w = L / n; b.quad((-L / 2 - .6, 0, -3.3), (L / 2 + .6, 0, -3.3), (L / 2 + .6, Y0 + .4, -3.3), (-L / 2 - .6, Y0 + .4, -3.3), dark, step=9)
+            for i in range(n):
+                a = -L / 2 + i * w; m = a + w / 2; h = lambda *k: hash01(e, i, *k); b.box(a, 0, -.12, .12, Y0 - .5, .12, '#8b958c', faces='xXzZ')
+                g = ['#6F8A2C', '#e08a2a', '#b8402e', '#d9b24a', '#7a9a4a', '#e0762a', '#e0d6c0'][int(h(9) * 7)]; b.box(m, 0, -.9, w * .86, .78, 1.3, ['#8a6a48', '#2A62B8', '#6a7a80'][i % 3], 'wood', faces='xXYZ')
+                if near:
+                    for k in range(4): x = a + (k + .6) * w / 4.4; b.lathe([(.36, 0), (.42, .16), (.30, .3), (.12, .42), (0, .45)], g if k % 2 else mixc(g, '#e8d9a0', .35), (x, .78, -.85 + .25 * (k % 2)), 8, 'smooth')
+                    for k in range(3): x = a + (k + .7) * w / 3.6; b.box(x, 1.85, -.4, .16, .6, .1, ['#8a3a2a', '#d8a04a', '#c85a7a'][(i + k) % 3], 'cloth')
+                if h(4) > .34:   # an awning of whatever there was, on crooked poles
+                    d = 1.3 + .7 * h(3); h1 = 2.05 + .25 * h(1); h0 = 2.68; x0, x1 = a + .1 + .3 * h(2), a + w - .1 - .3 * h(6); c = tarps[int(h(5) * 8)]; sf = 'sheet' if c in ('#8d8a82', '#b9b0a0', '#a5553a') else 'cloth'; sag = -.12 if sf == 'cloth' else 0; xm = (x0 + x1) / 2
+                    for u, v, su, sv in ((x0, xm, 0, sag), (xm, x1, sag, 0)):
+                        b.quad((u, h1 + su, d), (v, h1 + sv, d), (v, h0 + sv * .6, .06), (u, h0 + su * .6, .06), c, sf, step=9, n=np.array([0, .9, .4])); b.quad((v, h1 + sv - .03, d), (u, h1 + su - .03, d), (u, h0 + su * .6 - .03, .06), (v, h0 + sv * .6 - .03, .06), mixc(c, '#201810', .5), sf, step=9, n=np.array([0, -.9, -.4]))
+                    for x in (x0 + .05, x1 - .05): b.box(x, 0, d - .06, .07, h1, .07, '#7a6a58', 'wood', faces='xXzZ')
+                    if near and h(7) > .45: b.box(xm, 0, d - .75, w * .55, .5, .8, '#9a7a52', 'wood', faces='xXYZ'); [b.lathe([(.3, 0), (.36, .14), (.22, .3), (0, .36)], ['#e8892c', '#7f9a34', '#d8b23a'][int(h(8) * 3)], (xm + (k - 1) * .62, .5, d - .72), 8, 'smooth') for k in range(3)]
+    # ---- the clock tower: a wide lower half that grows out of the middle of the stepped gable, a step at the ridge, the slim upper half; twelve strokes, no hands
+    T0, T1, YR, H = 3.95, 3.0, top + 2.95, 24.4; zt = zf + .95 - T0 / 2; slot, line = '#26221e', '#ddd6c8'
+    with b.at((0, 0, zt)):
+        b.box(0, 0, 0, T0, YR, T0, TOWER, faces='xXzZ'); b.box(0, YR, 0, T0 + .24, .2, T0 + .24, '#efe9dc', 'concrete', bevel=.02); b.box(0, YR + .2, 0, T0 - .4, .3, T0 - .4, TOWER); b.box(0, YR + .5, 0, T1, H - YR - .5, T1, TOWER, faces='xXzZ')
         for f in range(4):
             with b.at((0, 0, 0), ry=f * np.pi / 2):
-                z = T / 2 + .012
-                for i in range(12): a = i / 12 * 2 * np.pi; r = 1.02; b_h = .30 if i % 3 else .40; 
+                z = T0 / 2 + .012
+                for lv in range(6):
+                    y = BASE + 1.1 + lv * 1.72
+                    if y > YR - 1.3 or (f % 2 and y < top - 1): continue
+                    for q in (-1, 0, 1): b.box(q * .92, y, z - .02, .40, .95, .04, slot, 'smooth', faces='Z')
+                    if near: b.box(0, y - .22, z, T0, .07, .05, line)
+                z = T1 / 2 + .012; ys = YR + 1.0; hh = H - 4.3 - ys
+                for q in (-1, 0, 1): b.box(q * .74, ys, z - .02, .40, hh, .04, slot, 'smooth', faces='Z')
+                for q in (-.37, .37, -1.12, 1.12) if near else (): b.box(q, ys - .3, z + .05, .15, hh + .6, .12, TOWER, faces='xXZY')
                 for i in range(12):
                     a = i / 12 * 2 * np.pi
-                    with b.at((np.sin(a) * 1.0, H - 2.1 + np.cos(a) * 1.0, z), rz=-a): b.box(0, -.19, 0, .11, .38 if i % 3 else .46, .05, '#1c1b1a', 'smooth', faces='xXyYZ')
-                for q in (-1, 0, 1): b.box(q * .72, H - 7.4, z - .02, .34, 3.0, .04, '#26221e', 'smooth', faces='Z')
-                for lv in (13.6, 11.2) if near else (): 
-                    for q in (-1, 0, 1): b.box(q * .72, lv, z - .02, .34, 1.1, .04, '#3a332c', 'smooth', faces='Z')
-                if near: b.box(0, H - 3.75, z, 3.0, .09, .06, '#ddd6c8'); b.box(0, H - 8.0, z, 3.0, .09, .06, '#ddd6c8')
-        b.box(0, H, 0, T + 1.2, .22, T + 1.2, '#efe9dc', 'concrete', bevel=.02); b.box(0, H + .22, 0, 2.0, .55, 2.0, TOWER); b.box(0, H + .77, 0, 1.2, .45, 1.2, TOWER)
-        b.tube([(0, H + 1.2, 0), (0, H + 6.4, 0)], [.09, .035], '#cfcac0', 6)
+                    with b.at((np.sin(a) * 1.02, H - 1.75 + np.cos(a) * 1.02, z), rz=-a): b.box(0, -.20, 0, .13, .38 if i % 3 else .48, .05, '#1c1b1a', 'smooth', faces='xXyYZ')
+                if near: b.box(0, H - 3.35, z, T1, .09, .06, line)
+        b.box(0, H, 0, T1 + 1.5, .2, T1 + 1.5, '#efe9dc', 'concrete', bevel=.02)
+        for r, y, h in ((1.35, .2, .75), (.95, .95, .55), (.5, 1.5, .4)): b.lathe([(r, 0), (r, h), (0, h)], TOWER if h > .5 else '#d9d2c2', (0, H + y, 0), 8, smooth=False)
+        b.tube([(0, H + 1.8, 0), (0, H + 7.0, 0)], [.09, .035], '#cfcac0', 6)
     return b
 
 

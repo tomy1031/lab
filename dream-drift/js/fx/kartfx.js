@@ -264,9 +264,10 @@ export class KartFX {
     const { fx, k } = this, A = fx.parts.add, M = fx.parts.soft, g = this.ground, v = Math.abs(k.speed);
     if (k.air || v < 3 || !(g.dust > 0 || g.water > 0 || g.bits || g.mist > 0)) return;
     const strong = clamp(v / 16, 0.2, 1.2) * (k.drift.active ? 1.7 : 1) * (k.spin > 0 ? 1.5 : 1);
+    const film = g.dust < 0.2 && !k.drift.active && !(k.boost > 0) && !(k.spin > 0); // the thin film on asphalt only rises when the tyres tear at it
     for (let i = 0; i < 2; i++) {
       const w = this.wheel[i], own = i ? -1 : 1, bx = -this.fwx, bz = -this.fwz;
-      if (g.dust > 0) for (let m = this.due(20 + i, 17 * g.dust * strong, dt); m > 0; m--) {
+      if (g.dust > 0 && !film) for (let m = this.due(20 + i, 17 * g.dust * strong, dt); m > 0; m--) {
         const L = fx.smokeTint(g.air, PAL.white.glow, 0), bk = 0.2 + 0.3 * R();
         const o = this.off(M, S.puff, w.x + bx * bk, w.y + 0.2, w.z + bz * bk, bx * 1.5 + this.lx * own * (0.5 + 1.6 * R()), 0.6 + 1.1 * R(), bz * 1.5 + this.lz * own * (0.5 + 1.6 * R()), 0.55, 0.9 + 0.6 * R(), L.shade, L.lit);
         if (o < 0) break; M.D[o + LIFE] *= g.slow; M.D[o + ALPHA] = 0.34 + 0.34 * Math.min(1, g.dust);

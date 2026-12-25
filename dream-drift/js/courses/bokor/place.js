@@ -23,18 +23,19 @@ export function places(track) {
     at, look,
     palace: { ...at(0.003, -30), y: 39.6 },
     tower: { ...at(0.052, 50), y: 48 },
-    church: { ...at(0.122, 37), y: 40.5 },
+    church: (() => { const p = look(at(0.124, -35), 0.113); return { ...p, y: p.y + 2.2 }; })(), // on the sea side, alone against the sky, its tower turned to those who come
+    gate: (() => { const p = at(0.222, 37); return { ...p, y: p.y + 1.3 }; })(), // the towers of black sandstone people walk between
     hotel: { ...at(0.19, 128), y: 46.5 },
     view: { ...at(0.302, -19.5), y: 22 },
     wat: { ...at(0.503, -36), y: 13.4 },
     fall: { ...at(0.689, 38), y: 7.6 },
-    yeay: { ...look(at(0.902, 64), 0.802), y: 29.6 },
+    yeay: { ...look(at(0.905, 45), 0.862), y: 28.4 }, // she looks out over the road to the sea; drivers meet her in three-quarter view
     black: { ...at(0.934, -40), y: 33.2 },
   };
 }
 
 // how far the ground stays level outside the wall (m), and how sheer the drop behind it is (1 a cliff over the gulf, 0 a forest slope)
-const LEDGE = lap([[0.03, 66], [0.085, 9], [0.12, 4], [0.27, 4], [0.29, 10], [0.315, 10], [0.335, 4], [0.44, 4], [0.47, 44], [0.535, 44], [0.565, 16], [0.6, 48], [0.66, 48], [0.7, 14], [0.78, 7], [0.88, 7], [0.91, 46], [0.95, 50], [0.965, 66]]);
+const LEDGE = lap([[0.03, 66], [0.078, 10], [0.098, 58], [0.148, 58], [0.168, 12], [0.255, 12], [0.272, 4], [0.29, 10], [0.315, 10], [0.335, 4], [0.44, 4], [0.47, 44], [0.535, 44], [0.565, 16], [0.6, 48], [0.66, 48], [0.7, 14], [0.78, 7], [0.88, 7], [0.91, 46], [0.95, 50], [0.965, 66]]);
 const CLIFF = lap([[0.03, 1], [0.55, 1], [0.6, 0], [0.9, 0], [0.95, 1]]);
 
 /** the ground at (x, z). i: { edge: metres outside the wall, k: nearest sample, roadY } */
@@ -46,8 +47,10 @@ export function mountain(track, P) {
     let y;
     if (inside) {
       // the table: flat, a little lower towards the climb, ending in a lower tongue on the cape
-      const table = 45.5 + n * 7 - 26 * sm(35, 140, z) - 7 * sm(150, 205, z), up = table - road, w = Math.max(15, Math.abs(up) * 1.12), lawn = 21 * sm(0.565, 0.585, f) * (1 - sm(0.655, 0.672, f)); // the picnic lawn at the foot
-      y = road + 0.3 * sm(1, 6, e) + up * sm(2.5 + lawn, 2.5 + lawn + w, e) + fine * 1.6 * sm(3, 12, e);
+      const table = 45.5 + n * 7 - 26 * sm(35, 140, z) - 7 * sm(150, 205, z), up = (table - road) * (1 - 0.94 * sm(0.194, 0.205, f) * (1 - sm(0.239, 0.25, f)) * (1 - sm(34, 46, e))), w = Math.max(15, Math.abs(up) * 1.12), lawn = 21 * sm(0.565, 0.585, f) * (1 - sm(0.655, 0.672, f)); // the picnic lawn at the foot
+      // the cut beside the road from the heath down to the cape: beds of rock in steps, with plants on the treads
+      let t = sm(2.5 + lawn, 2.5 + lawn + w, e); const cut = sm(0.135, 0.16, f) * (1 - sm(0.36, 0.4, f)); if (cut > 0) { const q = t * 3 + (n + fine * 0.4) * sm(0, 0.2, t) * (1 - t), r = Math.floor(q); t = mix(t, clamp01((r + sm(0.42, 0.95, q - r)) / 3), cut * 0.85); }
+      y = road + 0.3 * sm(1, 6, e) + up * t + fine * 1.6 * sm(3, 12, e);
       // Popokvil: the ground steps back beside the falls, a pool lies at their foot
       const v = P.fall, dx = x - v.x, dz = z - v.z, c = Math.cos(v.ry), s = Math.sin(v.ry), across = dx * c - dz * s, back = -(dx * s + dz * c); // back: metres behind the foot of the falls
       if (Math.abs(across) < 34 && back > -24 && back < 40) { const t = (1 - sm(13, 32, Math.abs(across))) * sm(-24, -18, back) * (1 - sm(26, 40, back)), h = v.y - 1.2 * sm(-19, -13, back) * (1 - sm(2, 5, back)) + 6.6 * sm(4, 6.5, back) + 8.6 * sm(13, 16, back); y = mix(y, h, t); }
@@ -59,8 +62,8 @@ export function mountain(track, P) {
     // the climb up to Lok Yeay Mao: the bank beside the road stays low, so that she is in sight all the way up
     if (inside) { const open = sm(0.775, 0.8, f) * (1 - sm(0.91, 0.925, f)); if (open > 0) y = mix(y, Math.min(y, road + 0.4 + 0.1 * e + fine * 1.2 * sm(3, 12, e) + 40 * sm(34, 80, e) * sm(0.86, 0.79, f)), open); }
     const flat = (q, r0, r1, h) => { const d = Math.hypot(x - q.x, z - q.z); if (d < r1) y = mix(h, y, sm(r0, r1, d)); };
-    flat(P.tower, 7, 30, P.tower.y); flat(P.church, 15, 30, P.church.y); flat(P.hotel, 40, 70, P.hotel.y); flat(P.yeay, 37, 60, P.yeay.y);
-    if (!inside && LEDGE(f) > 30) y = mix(y, f > 0.45 && f < 0.56 ? P.wat.y : f > 0.9 && f < 0.955 ? P.black.y : f > 0.955 || f < 0.05 ? P.palace.y : y, sm(3, 9, e) * (1 - sm(LEDGE(f) - 14, LEDGE(f) - 3, e)));
+    flat(P.tower, 7, 30, P.tower.y); flat(P.church, 13, 30, P.church.y); flat(P.gate, 17, 30, P.gate.y); for (const [f0, d, h] of [[0.073, 25, 1.2], [0.352, 27, 2.6], [0.958, 30, 1]]) { const p = P.at(f0, d); flat(p, 6, 13, p.y + h); } flat(P.hotel, 40, 70, P.hotel.y); flat(P.yeay, 32, 52, P.yeay.y);
+    if (!inside && LEDGE(f) > 30) y = mix(y, f > 0.45 && f < 0.56 ? P.wat.y : f > 0.9 && f < 0.955 ? P.black.y : f > 0.955 || f < 0.05 ? P.palace.y : f > 0.09 && f < 0.16 ? P.church.y - 1.2 + n * 3 : y, sm(3, 9, e) * (1 - sm(LEDGE(f) - 14, LEDGE(f) - 3, e)));
     return y;
   };
 }

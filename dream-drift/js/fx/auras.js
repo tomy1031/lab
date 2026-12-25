@@ -43,7 +43,7 @@ const KIND = {
     shell: 'ghost', fade: 6, height: 1.0,
     start(fx, a) { a.shell.u.cA.value.setRGB(0.75, 0.85, 1.7); a.shell.u.cB.value.setRGB(0.35, 0.25, 1.1); a.shell.u.add.value = 0.6; fx.burst('ghost', _p.copy(a.pos), { kart: a.kart }); a.r1 = fx.ribbons.open(T.ghost); a.r2 = fx.ribbons.open(T.ghost); },
     run(fx, a, dt, on) {
-      const u = a.shell.u, low = a.left < 1 ? 0.7 + 0.3 * Math.cos(a.t * 10) : 1; a.shell.mesh.scale.set(1.45, 1.55, 1.75).multiplyScalar(0.8 + 0.2 * on); u.alpha.value = 0.9 * on * low * a.dim;
+      const u = a.shell.u, low = a.left < 1 ? 0.7 + 0.3 * Math.cos(a.t * 10) : 1; a.shell.mesh.scale.set(1.35, 1.6 + 0.05 * Math.sin(a.t * 6), 1.7).multiplyScalar(0.8 + 0.2 * on); u.alpha.value = on * low * a.dim;
       const bx = -a.fwd.x, bz = -a.fwd.z; for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, r = i ? a.r2 : a.r1, w = Math.sin(a.t * 5 + i * 3) * 0.3; r.add(a.pos.x + bx * 1.3 + a.left3.x * (0.6 * s + w), a.pos.y + 0.8 + 0.25 * Math.cos(a.t * 4 + i), a.pos.z + bz * 1.3 + a.left3.z * (0.6 * s + w)); }
       for (let k = a.due(0, 9, dt); k > 0; k--) { const g = R() * TAU; a.off(R() < 0.3 ? S.moon : S.twinkle, Math.cos(g) * 1.2, 0.2 + 1.6 * R(), Math.sin(g) * 1.3, 0, 1.0, 0, 0.8, 0.85, R() < 0.5 ? PAL.violet : PAL.sky); }
     },
@@ -88,6 +88,17 @@ const KIND = {
     run(fx, a, dt) { for (let k = a.due(0, 7, dt); k > 0; k--) { const g = R() * TAU; a.off(S.twinkle, Math.cos(g) * 1.2, 0.3 + 1.4 * R(), Math.sin(g) * 1.4, 0, 0.8, 0, 0.9, 0.7, PAL.sky); } },
   },
   // ---- on things
+  spirit: { // the little ghost on its way: a cold light, a veil waving behind it, moons; with its loot it glows gold
+    fade: 9, start(fx, a) { a.r1 = fx.ribbons.open(T.ghost); a.r2 = fx.ribbons.open(T.ghost); a.loot = 0; },
+    run(fx, a, dt, on) {
+      a.loot += ((a.obj.userData.loot ? 1 : 0) - a.loot) * (1 - Math.exp(-7 * dt)); const A = fx.parts.add, C = PAL.violet, G = PAL.gold, p = a.pos, w = Math.sin(a.t * 9) * 0.22;
+      a.r1.add(p.x + w, p.y - 0.25, p.z + w); a.r2.add(p.x - w, p.y + 0.15 + w * 0.6, p.z - w);
+      A.quad(fx.F.glow, p.x, p.y, p.z, 4.4, 4.4, C.glow, C.edge, 0.75 * on, 0.85, 0, FACE, 0, 1, 0, -0.6);
+      if (a.loot > 0.02) { A.quad(fx.F.fur + ((a.t * 12) & 3), p.x, p.y - 0.5, p.z, 2.6, 2.6, G.edge, G.core, 0.75 * a.loot * on, 0.7, a.t * 1.5, FACE, 0, 1, 0, -0.2); for (let k = a.due(1, 16, dt); k > 0; k--) a.free(S.starFloat, 0.8, 1.2, G, 1.3); }
+      for (let k = a.due(0, 22, dt); k > 0; k--) a.free(R() < 0.35 ? S.moon : S.twinkle, 0.9, 1.0, R() < 0.5 ? C : PAL.sky, 1.3);
+    },
+    end(fx, a) { a.r1.end(); a.r2.end(); },
+  },
   glow: { fade: 8, start() {}, run(fx, a, dt, on) { const g = 0.9 + 0.1 * Math.sin(a.t * 4); fx.parts.add.quad(fx.F.glow, a.pos.x, a.pos.y, a.pos.z, 1.7 * a.size * g, 1.7 * a.size * g, a.pal.glow, a.pal.edge, 0.55 * on, 0.95, 0, FACE, 0, 1, 0, -0.2); for (let k = a.due(0, 4, dt); k > 0; k--) a.free(S.twinkle, 0.5, 0.5, a.pal, 0.6); } },
   bubble: {
     fade: 14, start(fx, a) { a.r1 = fx.ribbons.open(T.bubble); },

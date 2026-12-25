@@ -6,7 +6,7 @@ import os, sys, json, struct, io, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(HERE + '/../../../..'); sys.path.insert(0, ROOT + '/tools/blender')
 from sculpt import *
 
-WHITE, SASH, SKIRT, SKIN, HAIR = '#F4F2EA', '#E8A90A', '#3b4a6e', '#E8D0BC', '#2A2A2E'
+WHITE, SASH, SKIRT, SKIN, HAIR = '#FDFCF8', '#F2B200', '#2C3C94', '#E8D0BC', '#2A2A2E' # the paint of 2024: clear and strong
 m = Model('yeaymao', tex=1024, normal=1024, ss=2); m.bone('root', None, (0, 0, 0)); m.mat('paint', rough=0.6)
 two = lambda f: f(1) | f(-1)
 
@@ -16,7 +16,7 @@ torso = union(ball((0, .475, -.012), (.172, .150, .112)), ball((0, .325, -.014),
 torso = torso.u(cap((-.172, .556, -.035), (.172, .556, -.035), .054), .07).u(cap((0, .60, -.02), (0, .635, -.018), .075, .058), .05)
 torso = torso.u(two(lambda s: ball((s * .074, .452, .070), (.070, .070, .052))), .05)
 def arm(s):
-    return tube([(s * .200, .548, -.036), (s * .236, .45, -.068), (s * .268, .318, -.092), (s * .306, .245, .02), (s * .346, .196, .150)], [.056, .053, .049, .043, .035], 22)
+    return tube([(s * .200, .548, -.036), (s * .236, .45, -.068), (s * .266, .318, -.092), (s * .284, .245, .02), (s * .296, .196, .150)], [.056, .053, .049, .043, .035], 22)
 arms = two(arm); blouse = torso.u(arms, .028)
 hem = lambda P: .232 - .02 * np.abs(P[:, 0]) / .17
 crease = lambda P: .0016 * np.sin(P[:, 1] * 150 + 7 * np.sin(P[:, 2] * 18)) * sstep(.24, .30, np.abs(P[:, 0])) + .0022 * np.sin(P[:, 0] * 60 + P[:, 1] * 40) * sstep(.36, .27, P[:, 1])
@@ -37,28 +37,28 @@ def sash(P):
 m.part('sash', S(sash, (-.23, .16, -.16), (.23, .68, .17)), SASH, tris=2200, h=.0052, far=.16, keep=lambda C: torso(C) > -.004, bump=lambda P: .0016 * np.sin(seg(P, (-.20, .44), (.13, .61)) * 190) * sstep(.40, .46, P[:, 1]))
 
 # ---- the indigo skirt, legs crossed in front
-knee = lambda s: (s * .488, .088, .235)
-skirt = union(ball((0, .112, -.075), (.215, .125, .150)), two(lambda s: tube([(s * .10, .105, -.05), (s * .30, .112, .10), knee(s)], [.125, .114, .092], 14)), k=.06)
-skirt = skirt.u(two(lambda s: tube([knee(s), (s * .44, .070, .335), (s * .275, .058, .405)], [.088, .068, .057], 14)), .05)
-skirt = skirt.u(ball((0, .045, .13), (.30, .055, .20)), .06) & half((0, .004, 0), (0, -1, 0))
-cuff = two(lambda s: ring((s * .262, .056, .409), .050, .0085, axis=(s * -.95, -.02, .16)))
+knee = lambda s: (s * .388, .092, .245) # knee to knee 0.82 of her height, no more: she is taller than wide
+skirt = union(ball((0, .112, -.075), (.215, .125, .150)), two(lambda s: tube([(s * .10, .105, -.05), (s * .255, .114, .10), knee(s)], [.125, .116, .096], 14)), k=.06)
+skirt = skirt.u(two(lambda s: tube([knee(s), (s * .352, .072, .340), (s * .232, .058, .405)], [.092, .070, .057], 14)), .05)
+skirt = skirt.u(ball((0, .045, .13), (.26, .055, .20)), .06) & half((0, .004, 0), (0, -1, 0))
+cuff = two(lambda s: ring((s * .220, .056, .409), .050, .0085, axis=(s * -.95, -.02, .16)))
 skirt = skirt.u(cuff & half((0, .004, 0), (0, -1, 0)), .012)
 def folds(P):
-    s = np.where(P[:, 0] >= 0, 1, -1); q = P - np.stack([s * .53, np.full(len(P), .02), np.full(len(P), .33)], 1).astype(f32); r = np.linalg.norm(q * v3(1, 1.25, 1), axis=1)
+    s = np.where(P[:, 0] >= 0, 1, -1); q = P - np.stack([s * .43, np.full(len(P), .02), np.full(len(P), .33)], 1).astype(f32); r = np.linalg.norm(q * v3(1, 1.25, 1), axis=1)
     w = np.sin(r * 82 + 1.6 * np.sin(np.arctan2(q[:, 1], np.abs(q[:, 0]) + .02) * 2.2)); return (.0065 * np.abs(w) ** .7 * np.sign(w) + .002 * np.sin(r * 190)) * sstep(.10, .2, r) * sstep(.0, .03, P[:, 1]) * sstep(.245, .33, np.hypot(np.abs(P[:, 0]), np.minimum(P[:, 2] - .41, 0) * .6))
 skirt = skirt.disp(folds, .02)
-def col_skirt(P, N): c = np.broadcast_to(lin(SKIRT), (len(P), 3)); return mixc(c, lin('#66739a'), sstep(.0, .008, folds(P)) * .35 + .12 * fbm(P, 14, 3, 2))
+def col_skirt(P, N): c = np.broadcast_to(lin(SKIRT), (len(P), 3)); return mixc(c, lin('#5A66B8'), sstep(.0, .008, folds(P)) * .42 + .14 * fbm(P, 14, 3, 2))
 m.part('skirt', skirt, col_skirt, tris=5400, h=.0075, far=.15, keep=lambda C: C[:, 1] > .007)
 
 # ---- bare shins and feet
-shin = lambda s, z, y: tube([(s * .30, .058, .400 + z * .2), (s * .12, .056 + y, .435 + z), (-s * .075, .052 + y, .425 + z)], [.047, .039, .029], 14)
-foot = lambda s, z, y: union(ball((-s * .110, .048 + y, .420 + z), (.034, .034, .032)), ball((-s * .165, .043 + y, .432 + z), (.066, .026, .034)), *[ball((-s * (.232 + .003 * (2 - abs(i - 2))), .036 + y, .408 + z + i * .0125), (.0125, .0115 + (.003 if i == 4 else 0), .0075)) for i in range(5)], k=.014)
+shin = lambda s, z, y: tube([(s * .255, .058, .400 + z * .2), (s * .10, .056 + y, .435 + z), (-s * .062, .052 + y, .425 + z)], [.047, .039, .029], 14)
+foot = lambda s, z, y: union(ball((-s * .097, .048 + y, .420 + z), (.034, .034, .032)), ball((-s * .150, .043 + y, .432 + z), (.066, .026, .034)), *[ball((-s * (.216 + .003 * (2 - abs(i - 2))), .036 + y, .408 + z + i * .0125), (.0125, .0115 + (.003 if i == 4 else 0), .0075)) for i in range(5)], k=.014)
 legs = (shin(1, .024, .010).u(foot(1, .024, .010), .02)) | (shin(-1, -.030, .0).u(foot(-1, -.030, 0), .02)); legs = legs & half((0, .004, 0), (0, -1, 0))
 m.part('legs', legs, SKIN, tris=2600, h=.0055, far=.16, keep=lambda C: C[:, 1] > .007)
 
 # ---- hands, palm down on the knees
 def hand(s):
-    R = euler(.36, s * .30, s * -.10); o = v3(s * .372, .182, .215); at = lambda *p: (v3(*p) * v3(s, 1, 1)) @ R.T + o
+    R = euler(.36, s * .30, s * -.10); o = v3(s * .316, .186, .218); at = lambda *p: (v3(*p) * v3(s, 1, 1)) @ R.T + o
     pts = [ball(at(0, 0, 0), .001)]; palm = box(o, (.034, .0145, .042), .013, R); w = cap(at(-.002, .004, -.065), at(0, 0, -.03), .031, .027); f = [palm.u(w, .02)]
     for i, (x, L) in enumerate(((-.0265, .070), (-.009, .082), (.009, .078), (.0262, .062))): f.append(tube([at(x, .002, .030), at(x * 1.12, .001, .030 + L * .55), at(x * 1.2, -.014, .030 + L)], [.0102, .0092, .0070], 8))
     f.append(tube([at(-.030, -.002, -.018), at(-.052, -.004, .012), at(-.056, -.008, .042)], [.0125, .0108, .008], 8)); return union(*f, k=.009)
@@ -108,7 +108,7 @@ def beads(pts, r, n):
 B1 = beads([(-.072, .640, -.02), (-.066, .600, .045), (-.036, .560, .085), (0, .540, .097), (.036, .560, .085), (.066, .600, .045), (.072, .640, -.02)], .0072, 26)
 B2 = beads([(-.076, .636, -.02), (-.074, .580, .055), (-.044, .515, .11), (0, .478, .125), (.044, .515, .11), (.074, .580, .055), (.076, .636, -.02)], .0082, 31)
 m.part('beads', None, '#8d8260', mesh=join(B1, B2), far=0, nmap=False)
-wr = lambda s: ring((s * .3475, .1965, .148), .0365, .0062, axis=(s * .24, -.35, .90))
+wr = lambda s: ring((s * .2965, .1965, .148), .0365, .0062, axis=(s * .10, -.35, .92))
 m.part('bracelets', two(wr), GOLD, tris=360, h=.0045, far=.3)
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -142,6 +142,6 @@ if __name__ == '__main__':
     m._bake()
     # the photographs show her narrower across the knees and a little wider across the shoulders than she was modelled
     for p in m.parts:
-        k = .86 + .18 * sstep(.20, .44, p.V[:, 1]); k = np.where(p.V[:, 1] > .62, 1 + (k - 1) * sstep(.72, .62, p.V[:, 1]), k); p.V = p.V * np.stack([k, np.ones_like(k), np.ones_like(k)], 1); N = p.N / np.stack([k, np.ones_like(k), np.ones_like(k)], 1); p.N = N / np.linalg.norm(N, axis=1, keepdims=True); p.sdf = None # (the far version starts from the moved points)
+        k = .90 + .14 * sstep(.20, .44, p.V[:, 1]); k = np.where(p.V[:, 1] > .62, 1 + (k - 1) * sstep(.72, .62, p.V[:, 1]), k); p.V = p.V * np.stack([k, np.ones_like(k), np.ones_like(k)], 1); N = p.N / np.stack([k, np.ones_like(k), np.ones_like(k)], 1); p.N = N / np.linalg.norm(N, axis=1, keepdims=True); p.sdf = None # (the far version starts from the moved points)
     raw = os.path.join(os.environ.get('RACER_TMP', '/tmp'), 'yeaymao-raw.glb'); static_glb(raw); out = ROOT + '/assets/courses/bokor/yeaymao.glb'
     subprocess.run(['node', ROOT + '/tools/pack-glb.mjs', raw, out, '--tex=1024', '--q=70'], check=True, cwd=ROOT); print(os.path.getsize(out) // 1024, 'KB')

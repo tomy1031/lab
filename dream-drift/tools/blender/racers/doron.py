@@ -69,9 +69,9 @@ shoe = tube([b.A + v3(0, 0.03, -0.02), b.A + v3(0, -0.035, 0.06), b.A + v3(0.004
 m.part('shoe', shoe, col=lambda P, N: mixc(lin(VIO_D), lin(GOLD), (np.linalg.norm(P - b.A - v3(0.004, 0.085, 0.235), axis=1) < 0.024).astype(f32)), mat='shoe', w=rigid('footL'), tris=280, h=0.009, far=0.2, mirror=True, dens=0.4)
 
 m.extras.update(top=[0.1, 1.85, 0], portrait=dict(y=0.42, dist=4.6),
-    face=dict(kind='eyes', eye=dict(x=0.100, y=float(MC[1] + 0.036 - b.head[1]), rx=0.064, ry=0.074, turn=0.10, iris='#ffc02e', iris2='#fff2a8', ring='#ff8a1e', pupil='#3a1a6a', white='#43258c', line='#2f1866', lash=0.0, size=0.62, glow=0.55, shine=0.9, pup=0.85),
+    face=dict(kind='eyes', eye=dict(x=0.100, y=float(MC[1] + 0.036 - b.head[1]), rx=0.064, ry=0.074, turn=0.10, iris='#ffc02e', iris2='#fff2a8', ring='#ff8a1e', pupil='#3a1a6a', white='#43258c', line='#2f1866', lash=0.0, size=0.78, glow=0.45, shine=1.25, pup=1.05),
               brow=dict(y=0.092, len=0.045, w=0.017, color='#4a2a9a', taper=0.7), mouth=dict(y=float(MC[1] - 0.112 - b.head[1]), w=0.082, line='#4a2272', line_w=0.0125, inside='#2a1048', teeth='#fffaf0', tongue='#ee3560'), skin='#fff7ea', lid='#fff3e2',
-              moods=dict(all=dict(b=-0.20, sk=0.1), normal=dict(m=1.05, sk=0.55, bl=0.1, br=0.7), happy=dict(b=-0.30, tl=0.62, tr=0.62), laugh=dict(b=-0.30, tl=0.62, tr=0.62), grin=dict(b=-0.15, tl=1.0, tr=1.0, cut=2, m=0.9, ob=0.75), smug=dict(b=0.1, sk=0.8, m=1.1), sad=dict(b=0.9), sleepy=dict(b=0.9))),
+              moods=dict(all=dict(b=-0.20, sk=0.1), normal=dict(b=0.28, tl=0.9, tr=0.9, m=1.05, sk=0.55, bl=0.1, br=0.7), happy=dict(b=-0.30, tl=0.62, tr=0.62), laugh=dict(b=-0.30, tl=0.62, tr=0.62), grin=dict(b=-0.15, tl=1.0, tr=1.0, cut=2, m=0.9, ob=0.75), smug=dict(b=0.1, sk=0.8, m=1.1), sad=dict(b=0.9), sleepy=dict(b=0.9))),
     chains=[dict(bones=['hat0', 'hat1', 'hat2'], k=75, c=5.0, inertia=0.55, wind=0.12, flutter=0.03, sway=0.05, gain=0.7)], style='doron')
 
 if __name__ == '__main__': finish(m)

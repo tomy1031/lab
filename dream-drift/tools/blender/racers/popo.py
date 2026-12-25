@@ -48,7 +48,7 @@ m.part('sprig', spr, col=lambda P, N: mixc(lin(SEED), lin(FLUFF), sstep(1.27, 1.
 m.extras.update(offset=OFF.tolist(), top=[0, 1.30, 0], portrait=dict(y=0.32, dist=3.9),
     face=dict(kind='eyes', eye=dict(x=0.100, y=float(H[1] - 0.006 - b.head[1]), rx=0.056, ry=0.064, iris='#5a3a22', iris2='#c08a50', ring='#2a180e', pupil='#1c100a', line='#6a4426', lash=0.0, size=0.96, shine=1.2, pup=1.2), brow=dict(y=0.080, len=0.018, w=0.013, color='#dcb45a', taper=0.2),
               mouth=dict(y=float(H[1] - 0.078 - b.head[1]), w=0.026, line='#b0603e', inside='#9a3438', tongue='#ff9a94', teeth='#ffffff'), skin=BODY, lid='#ffe9b4',
-              moods=dict(sleepy=dict(tl=0.95, tr=0.95, cut=0.10, b=0.90, slant=-0.30, bl=0.7, br=1.1, bt=-0.6, m=0.0, ot=0.30, ob=0.55, w=0.70, bu=0.5), normal=dict(tl=0.95, tr=0.95, cut=0.46, slant=-0.30, b=0.95, bl=0.75, br=0.85, bt=-0.7, m=1.0, w=1.25), happy=dict(w=1.25), blink=dict(m=0.7))),
+              moods=dict(sleepy=dict(tl=0.95, tr=0.95, cut=0.10, b=0.90, slant=-0.30, bl=0.7, br=1.1, bt=-0.6, m=0.0, ot=0.30, ob=0.55, w=0.70, bu=0.5), normal=dict(tl=0.95, tr=0.95, cut=0.46, slant=-0.30, b=0.95, bl=0.75, br=0.85, bt=-0.7, m=1.0, w=1.25), focus=dict(slant=-0.12, bl=0.35, br=0.35, bt=-0.45, cut=0.42, m=0.25, w=0.8), happy=dict(w=1.25), blink=dict(m=0.7))),
     chains=[dict(bones=['sprig0', 'sprig1'], k=60, c=2.6, inertia=0.7, wind=0.2, flutter=0.10, sway=0.12)], style='popo')
 
 if __name__ == '__main__': finish(m)

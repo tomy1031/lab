@@ -6,7 +6,7 @@ import { KIT_ASSETS, groundAssets } from '../track/kit/index.js';
 import { roadAssets } from '../track/road/index.js';
 import * as khmer from './khmer.js';
 import { RAIL, buildLand, buildRice } from './battambang/map.js';
-import { mendSolid } from './battambang/hero.js';
+import { mendSolid, gather } from './battambang/hero.js';
 import { buildTown } from './battambang/town.js';
 import { buildRails } from './battambang/rails.js';
 import { buildWork } from './battambang/work.js';
@@ -15,14 +15,14 @@ import { buildCountry } from './battambang/country.js';
 export { RAIL };
 
 const post = { type: 'guardstones', color: '#f3f1ea', accent: '#1f1f22' };        // white marker posts with a black band, as on every national road
-const town = { surface: 'asphalt_worn', roadTint: '#c0b29a', edge: 'pavement', edgeTint: '#a88f86', edgeTint2: '#8c7f72', markings: { side: null, centre: null, wear: 0.8 }, kerb: { type: 'stone', length: 2, where: 'all', colors: ['#cfc8ba', '#b9b2a4'] }, barrier: { type: 'guardstones', color: '#f0e6c8', accent: '#e2b93f' }, edgeDrop: 0.12, edgeSlope: 1.2 };
-const red = { surface: 'laterite', roadTint: '#cf9569', edge: 'laterite', edgeTint: '#c48a60', edgeTint2: '#8f8a4c', markings: false, kerb: 'none' };
+const town = { surface: 'asphalt_worn', roadTint: '#b8ad9c', edge: 'pavement', edgeTint: '#a88f86', edgeTint2: '#8c7f72', markings: { side: null, centre: null, wear: 0.8 }, kerb: { type: 'stone', length: 2, where: 'all', colors: ['#cfc8ba', '#b9b2a4'] }, barrier: { type: 'guardstones', color: '#f0e6c8', accent: '#e2b93f' }, edgeDrop: 0.12, edgeSlope: 1.2 };
+const red = { surface: 'laterite', roadTint: '#c67c52', polish: 0.1, normal: 0.7, macro: 0.85, skids: 0.8, edge: 'grass', edgeTint: '#9a9a4e', edgeTint2: '#b97f55', edgeBare: [0.75, 0.2, 0.5], markings: false, kerb: 'none' }; // a village road: beaten earth between verges of dry grass
 
 const def = {
   id: 'battambang',
   name: 'バッタンバン 田んぼと 鉄道',
   nameEn: 'Battambang Rails',
-  tagline: '8時2分の 時計、金色の 田んぼ、竹の 電車。黒い 棒の おじいさんが 待って いる。',
+  tagline: '8時2分の 時計、金色の 田んぼ、竹の 電車。黒い 棒を 持った 大きな 像が 見える。',
   seed: 81,
   points: [[0, 0, 0], [80, 0, 0], [150, 0, -15], [198, 0, -60], [205, 0, -130], [172, 0, -185], [100, 0, -200], [30, 0, -188], [-15, 0, -158], [-52, 0.8, -162], [-80, 3.5, -153], [-108, 0.5, -142], [-150, 0, -92], [-152, 0, -25], [-120, 0, 25], [-62, 0, 32]],
   itemRows: [0.18, 0.47, 0.82],
@@ -41,7 +41,7 @@ const def = {
   },
   road: {
     width: 17, curb: 0.9, shoulder: 5, bank: 5, bankMax: 0.055, bankLift: true, ground: 'near',
-    surface: 'asphalt_worn', roadTint: '#ada08c', edge: 'laterite', edgeTint: '#C98A62', edgeTint2: '#9a8f56', barrier: post,
+    surface: 'asphalt_worn', roadTint: '#a89f91', edge: 'laterite', edgeTint: '#C98A62', edgeTint2: '#9a8f56', barrier: post,
     markings: { side: null, centre: { color: '#f2f0ea', width: 0.15, dash: 3, gap: 4.5 }, wear: 0.95 },
     kerb: { type: 'painted', length: 2, where: 'corners' }, curbColors: ['#f4f1ea', '#c8392f'],
     corners: { boards: { color: '#f2c51c', arrow: '#1c1c1c' } }, skirt: { style: 'slab', color: '#b9b3a6' },
@@ -52,6 +52,7 @@ const def = {
       { from: 0.568, to: 0.606, ...red, barrier: { type: 'bamboo', color: '#b7955c' } },
       { from: 0.606, to: 0.652, surface: 'concrete', edge: 'concrete', markings: false, kerb: 'none', bridge: true, barrier: { type: 'guardstones', color: '#e9e6dc', accent: '#c8392f' } },
       { from: 0.652, to: 0.832, ...red, barrier: { type: 'bamboo', color: '#b7955c' } },
+      { from: 0.832, to: 0.925, surface: 'asphalt_new', roadTint: '#66676c', markings: { side: { color: '#f2f0ea', width: 0.16 }, centre: { color: '#e9b93a', width: 0.15, dash: 3, gap: 4.5 }, wear: 0.35 } }, // the national road, built anew: smooth, dark, freshly lined
     ],
   },
   flight: { from: 0.835, to: 0.945, h: [6.5, 13], side: [-0.35, -0.5] }, // past Ta Dambong, up over the residence, towards the clock
@@ -62,13 +63,15 @@ const def = {
   planShapes: () => [],
 
   build(ctx) {
-    const K = ctx.kit.open(ctx); mendSolid(K); K.setWind({ dir: [-0.5, -0.85], strength: 0.7, gusts: 0.8 });
+    const K = ctx.kit.open(ctx); mendSolid(K); const plant = gather(K); K.setWind({ dir: [-0.5, -0.85], strength: 0.7, gusts: 0.8 });
+    K.group.userData.kit = K; // for the picture scripts: they sow the grass before they look
     K.waterSheets = buildLand(K);
     buildRails(ctx, K);
-    K.rice = buildRice(K);
+    buildRice(K);
     buildTown(ctx, K);
     buildWork(ctx, K);
     buildCountry(ctx, K);
+    plant();
   },
 };
 def.assets = [...KIT_ASSETS, ...groundAssets('grass', 'gravel', 'meadow', 'dirt'), ...roadAssets(def), ...khmer.KHMER_ASSETS, ...['town', 'statue', 'rails', 'country'].map((n) => `courses/battambang/${n}.glb`)];

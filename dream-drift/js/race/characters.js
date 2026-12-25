@@ -7,7 +7,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CHARACTERS, racerAssets as rosterAssets } from './racers/roster.js';
 import { buildChassis } from './racers/chassis.js';
 import { buildDriver, driverFile } from './racers/driver.js';
-import { animate, play, hold } from './racers/anim.js';
+import { animate, play, hold, leave } from './racers/anim.js';
 import { EXPR } from './racers/face.js';
 export { CHARACTERS, charById, statMultipliers } from './racers/roster.js';
 export { EXPR };
@@ -47,7 +47,7 @@ export function buildKart(c, { noWheel = false } = {}) {
   rig.look = (o = {}) => { D.look(o); car.setLook?.({ ...o, time: performance.now() / 1000 }); };
   rig.setLod = (l) => { D.setLod(l); car.setLod?.(l); };
   rig.act = (event, o) => play(D, event, o);   // react now: 'throwF' 'throwB' 'pass' 'gotcha' 'pick' … (racers/anim.js)
-  rig.dispose = () => { D.dispose(); car.dispose?.(); };
+  rig.dispose = () => { leave(D); D.dispose(); car.dispose?.(); };
   animate(D, STILL, 0, true);
   return rig;
 }
@@ -110,7 +110,7 @@ function shoot(size, place, expr = EXPR.normal, list = CHARACTERS, finish = null
 // the head, the height of the picture in metres, its middle above the middle of the face, the mood, a backing they stand out from (its middle, its rim); 0: no ink line (fluff has no edge).
 const ICON = {
   luna: [0.36, 0.88, 0.22, 'laugh', '#ff5c9c', '#c81e68'], bolt: [0.34, 0.92, 0.10, 'happy', '#3f86ff', '#1637a8'], chili: [-0.36, 0.80, 0.26, 'smug', '#25c8b8', '#0a6f78'], garu: [0.30, 1.02, 0.20, 'normal', '#ffe06a', '#f09a1a'],
-  abuku: [0.30, 0.86, 0.14, 'normal', '#2f8fe8', '#0d2f88'], doron: [0.34, 0.84, 0.20, 'smug', '#ffcf3e', '#ee8a12'], popo: [0.28, 0.86, 0.30, 'sleepy', '#4aa4ff', '#1f4fc8', 0], goro: [0.34, 1.02, 0.20, 'normal', '#ff5a44', '#a81a22'],
+  abuku: [0.30, 0.86, 0.14, 'normal', '#2f8fe8', '#0d2f88'], doron: [0.34, 0.84, 0.20, 'grin', '#ffcf3e', '#ee8a12'], popo: [0.28, 0.86, 0.30, 'sleepy', '#4aa4ff', '#1f4fc8', 0], goro: [0.34, 1.02, 0.20, 'normal', '#ff5a44', '#a81a22'],
 };
 /** the face on its backing, with a dark line round it so that it holds together when it is small */
 function badge(src, c) {
@@ -124,11 +124,11 @@ function badge(src, c) {
 /** face icons, for the HUD, the results and the roster: Map id → dataURL */
 export function renderPortraits(size = 256) {
   return shoot(size, (k, cam, c) => {
-    const D = k.D, F = D.data.face, [yaw, H, up] = ICON[c.id] || [0.35, 1.1, 0.1];
+    const D = k.D, F = D.data.face, [yaw, H0, up] = ICON[c.id] || [0.35, 1.1, 0.1];
     k.car.group.visible = false;
     animate(D, { speed: 6, steer: 0 }, 0, true);
     k.root.rotation.y = yaw; k.root.updateMatrixWorld(true);
-    const at = new THREE.Vector3(0, F?.eye ? (F.eye.y + (F.mouth?.y ?? F.eye.y)) / 2 : F?.screen?.y ?? 0.2, 0.2).applyMatrix4(D.bones.head.matrixWorld); at.y += up * H * 0.5;
+    const H = H0 * D.state.S.headSize, at = new THREE.Vector3(0, F?.eye ? (F.eye.y + (F.mouth?.y ?? F.eye.y)) / 2 : F?.screen?.y ?? 0.2, 0.2).applyMatrix4(D.bones.head.matrixWorld); at.y += up * H * 0.5;
     const d = 4.6; cam.fov = 2 * Math.atan(H / 2 / d) * (180 / Math.PI); cam.updateProjectionMatrix(); cam.position.set(at.x, at.y + 0.30, at.z + d); cam.lookAt(at);
   }, (c) => EXPR[ICON[c.id]?.[3]] ?? EXPR.grin, CHARACTERS, badge);
 }

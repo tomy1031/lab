@@ -64,14 +64,34 @@ class B(lib.Builder):
         """everything added from here on belongs to moving part n"""
         self.parts = getattr(self, 'parts', []); self.parts.append((len(self.V), n)); return self
 
-    def finish(self, **k):
-        if hasattr(self, 'parts'):  # carried through the weld in the metal channel's lowest bits would be lossy: finish piece by piece instead
-            pid = np.zeros(len(self.V), int)
-            for i, n in self.parts: pid[i:] = n
-            full = [self.V, self.N, self.C, self.S, self.F]; ids = np.concatenate([np.full(len(v), p) for v, p in zip(self.V, pid)])
-            super().finish(**k); V, N, C, S, F = self.out; from scipy.spatial import cKDTree
-            self.pid = ids[cKDTree(np.concatenate(full[0])).query(V)[1]]; return self
-        super().finish(**k); return self
+    def finish(self, fine=2.4, **k):
+        """fine: no edge of a near model longer than this (m), so that shade in a corner stays in the corner"""
+        if self.near and fine: self.V, self.N, self.C, self.S, self.F = [[a] for a in split(*(np.concatenate(q) for q in (self.V, self.N, self.C, self.S, self.F)), fine, self)]
+        V, N, C, S = (np.concatenate(q) for q in (self.V, self.N, self.C, self.S)); pid = getattr(self, 'vp', None)
+        if pid is None and hasattr(self, 'parts'): pid = np.zeros(len(V), int); at = np.cumsum([0] + [len(v) for v in self.V]); [pid.__setitem__(slice(at[i], None), n) for i, n in self.parts]
+        super().finish(**k); from scipy.spatial import cKDTree; V1, N1, C1, S1, F1 = self.out; i = cKDTree(np.concatenate([V, N * .05], 1)).query(np.concatenate([V1, N1 * .05], 1))[1]
+        lit = S1[:, 3] < 180; C1[lit] = np.clip(np.round(C[i[lit]] * 255), 0, 255)                                                  # what shines has no shade on it
+        if pid is not None: self.pid = pid[i]
+        return self
+
+
+def split(V, N, C, S, F, L, b):
+    """halve edges longer than L until none is left; neighbours stay joined because the edge alone decides"""
+    pid = None
+    if hasattr(b, 'parts'): pid = np.zeros(len(V), int); at = np.cumsum([0] + [len(v) for v in b.V]); [pid.__setitem__(slice(at[i], None), n) for i, n in b.parts]
+    for _ in range(5):
+        E = np.stack([F, F[:, [1, 2, 0]]], 2); l = np.linalg.norm(V[E[..., 0]] - V[E[..., 1]], axis=2); cut = l > L
+        if not cut.any(): break
+        q = np.sort(E, 2)[cut]; U, inv = np.unique(q, axis=0, return_inverse=True); inv = inv.ravel(); M = np.full(F.shape, -1); M[cut] = inv + len(V); mid = lambda A: (A[U[:, 0]] + A[U[:, 1]]) / 2; n = mid(N); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+        V, N, C, S = np.concatenate([V, mid(V)]), np.concatenate([N, n]), np.concatenate([C, mid(C)]), np.concatenate([S, S[U[:, 0]]]); pid = None if pid is None else np.concatenate([pid, pid[U[:, 0]]]); out = [F[~cut.any(1)]]
+        for r in range(3):
+            f, m = np.roll(F, -r, 1), np.roll(M, -r, 1); a, B, c = m[:, 0] >= 0, m[:, 1] >= 0, m[:, 2] >= 0
+            i = a & ~B & ~c; out += [np.stack([f[i, 0], m[i, 0], f[i, 2]], 1), np.stack([m[i, 0], f[i, 1], f[i, 2]], 1)]
+            i = a & B & ~c; out += [np.stack([m[i, 0], f[i, 1], m[i, 1]], 1), np.stack([f[i, 0], m[i, 0], f[i, 2]], 1), np.stack([m[i, 0], m[i, 1], f[i, 2]], 1)]
+            if r == 0: i = a & B & c; out += [np.stack([f[i, 0], m[i, 0], m[i, 2]], 1), np.stack([m[i, 0], f[i, 1], m[i, 1]], 1), np.stack([m[i, 1], f[i, 2], m[i, 2]], 1), m[i]]
+        F = np.concatenate(out)
+    if pid is not None: b.vp = pid; del b.parts
+    return V, N, C, S, F
 
 
 def write(path, models, ao=None):

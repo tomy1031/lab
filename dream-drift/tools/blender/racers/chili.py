@@ -58,8 +58,8 @@ m.part('trousers', lg, col=DARK, mat='cloth', w=b.leg_w(), tris=260, h=0.011, fa
 up_, so_, BR = boot(b, 0.88, tall=0.08); m.part('boot', up_ | so_, col=lambda P, N: mixc(lin(TAN), lin(CREAM), (((P - b.A) @ BR)[:, 1] < -0.055).astype(f32)), mat='leather', w=rigid('footL'), tris=300, h=0.009, far=0.18, mirror=True, dens=0.4)
 hands(m, b, 'leather', TAN, k=0.86, tris=480, open_tris=320, dens=0.7)
 
-m.extras.update(offset=[0, 0.075, 0.0], top=[0, 1.34, -0.05], portrait=dict(y=0.30, dist=3.2),
-    face=dict(kind='eyes', eye=dict(x=for_x, y=float(EY - b.head[1]), rx=0.066, ry=0.069, iris='#b05a22', iris2='#ffcf6a', ring='#4a1c0c', pupil='#24100c', line='#6a2a22', white='#fffdf8', lash=0.3, size=0.74, shine=1.15, pup=1.05), brow=dict(y=0.106, len=0.056, w=0.028, color='#fff3e4', taper=0.35),
+m.extras.update(offset=[0, 0.075, 0.0], glass=dict(opacity=0.10, env=0.9), top=[0, 1.34, -0.05], portrait=dict(y=0.30, dist=3.2),
+    face=dict(kind='eyes', eye=dict(x=for_x, y=float(EY - b.head[1]), rx=0.071, ry=0.073, iris='#7c3a12', iris2='#f0a040', ring='#36120a', pupil='#1a0a08', line='#54201a', white='#fffaf0', lash=0.35, size=0.80, shine=1.3, pup=1.1), brow=dict(y=0.106, len=0.056, w=0.028, color='#fff3e4', taper=0.35),
               mouth=dict(y=float(Hc[1] - 0.118 - b.head[1]), w=0.070, line='#9a3a2c', inside='#7a1626', teeth='#fff8e4', tooth=1.1, gap=0.0), skin=SKIN, lid='#eeb08e',
               moods=dict(smug=dict(tl=0.92, tr=0.80, b=0.70, cut=0.78, slant=-0.05, bl=0.0, br=0.65, bt=0.30, m=0.75, ot=0.0, ob=0.42, te=1, sk=0.55, w=1.05, bu=0.4), laugh=dict(ob=1.05))),
     chains=[dict(bones=['scarf0', 'scarf1', 'scarf2', 'scarf3'], k=38, c=4.0, inertia=0.45, wind=0.10, flutter=0.16, sway=0.07)], style='chili')

@@ -212,6 +212,10 @@ if (g.bits) for (let i = 0; i < 8 * s; i++) {
     for (let i = 0; i < 18; i++) { const a = R() * TAU, v = 4 + 8 * R(), L = fx.lit(ROCK); put(M, S.chip, x, o.gy + 0.4, z, Math.cos(a) * v, 5 + 8 * R(), Math.sin(a) * v, o, 2.2, L.shade, L.lit); }
     spray(A, S.star, 14, x, o.gy + 1, z, 11, o, { up: 0.6, pal: PAL.gold, scale: 1.7 }); spray(A, S.sparkBig, 30, x, o.gy + 0.8, z, 15, o, { up: 0.45, pal: C, scale: 1.7 }); fx.scorch(x, z, o, 9 * s, 9, C);
   },
+  meteorup(fx, x, y, z, o) { // the falling star sets out: a gold flash over the kart, a ring on the road under it, stars left behind
+    const A = fx.parts.add, C = PAL.gold; flash(fx, x, y, z, o, 3.2, C, 0.7); fx.dome(x, y - 1, z, 0.8, 3.6, 0.32, PAL.coral, o); flat(A, S.shock, x, z, o, 1.5, C.edge, C.core); flat(A, S.pool, x, z, o, 9, PAL.coral.glow, C.glow);
+    spray(A, S.star, 12, x, y, z, 7, o, { up: 0.2, pal: C, scale: 1.5 }); spray(A, S.sparkBig, 18, x, y, z, 9, o, { up: -0.1, pal: PAL.coral, scale: 1.4 }); smoke(fx, 7, x, y - 0.6, z, o, 3, 1.3, WHITE, 0.85, PAL.coral.glow);
+  },
   express(fx, x, y, z, o) { // the star train pulls out: steam, a fan of stars
     const A = fx.parts.add; flash(fx, x, y + 1, z, o, 3, PAL.gold); smoke(fx, 14, x, y + 0.6, z, o, 5, 1.5, WHITE, 0.6, PAL.gold.glow); spray(A, S.star, 16, x, y + 1, z, 8, o, { up: 0.5, pal: 'rainbow', scale: 1.35 }); spray(A, S.twinkle, 12, x, y + 1, z, 6, o, { pal: PAL.gold, scale: 1.3 });
     for (let i = 0; i < 2; i++) { const j = flat(A, S.wave, x, z, o, 1.4, PAL.gold.edge, PAL.gold.core); if (j >= 0) { A.D[j + S1] = 6 + 3 * i; A.D[j + LIFE] = 0.4 + 0.15 * i; } }

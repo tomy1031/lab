@@ -18,6 +18,8 @@ export function buildRails(ctx, K) {
     colors: { ballast: '#958c80', sleeper: '#8b857b' }, // concrete sleepers on grey stone
   });
   add(rail.group); addHazard(rail);
+  // posts, lamps and arms of a crossing are thirty small parts: nobody sees them from the other end of the course
+  const crossings = rail.group.children.filter((c) => c.isGroup && !c.userData.len && c.children.length > 1); K.every((dt, t, cam, v) => { for (const c of crossings) c.visible = (c.position.x - v.x) ** 2 + (c.position.z - v.z) ** 2 < 170 ** 2; });
   const at = (x) => { let k = 0; while (k < rail.S && rail.P[k].x < x) k++; const a = rail.P[Math.max(0, k - 1)], b = rail.P[Math.min(rail.S, k + 1)]; return { x: rail.P[k].x, z: rail.P[k].z, ry: Math.atan2(-(b.z - a.z), b.x - a.x) }; };
 
   // the line over the canal: a short girder bridge

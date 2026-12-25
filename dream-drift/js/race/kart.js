@@ -280,7 +280,7 @@ export class Kart {
     if (this.trick) this.trickT += dt;
 
     if (press) this.driftArm = 0.4;
-    else if (btn && this.air) this.driftArm = Math.max(this.driftArm, 0.3);
+    else if (btn && this.air) this.driftArm = 0.24; // (a moment after the landing still counts)
     else this.driftArm = Math.max(0, this.driftArm - dt);
     if (btn && !D.active && this.driftArm > 0 && Math.abs(steer) > TUNE.driftStart && this.speed > 10 && free && !this.trick) {
       D.active = true; D.dir = Math.sign(steer); D.charge = 0; D.level = 0;

@@ -54,10 +54,6 @@ def jelly(c, c2, fl=10, h=1.0, cap=None):  # a moulded jelly, 1 unit high and ab
     return f
 
 
-def slab(b):  # a flat jelly you could jump on: 1 × 1 × 1, rounded
-    b.blob(sc.box((0, .5, 0), (.5, .5, .5), .16), 700, lambda V, N: rgb('#f05a7e') * (1 - .4 * V[:, 1:2]) + rgb('#ffb0b8') * .4 * V[:, 1:2], h=.05, jelly=1, gloss=.97)
-
-
 def berry(b, x, y, z, r, tilt=0., c='#e0263f'):  # a strawberry
     with b.at((x, y, z), rx=tilt, s=r):
         def fn(u, v): a = u * TAU; w = np.sin(np.clip(v, 0, 1) ** .62 * np.pi) ** .72 * .82; return np.stack([np.cos(-a) * w, v * 2.0 - .1, np.sin(-a) * w], 1)
@@ -67,7 +63,7 @@ def berry(b, x, y, z, r, tilt=0., c='#e0263f'):  # a strawberry
 
 
 def roll(b):  # a swiss roll with its cut towards +z, 5 m across, 7 m long
-    R = 2.5; n = 64 if b.near else 20; b.lathe([(R * .97, -3.5), (R, -3.3), (R, 3.3), (R * .97, 3.5)], '#d9954e', seg=30, surf='sponge', cap=False) if False else None
+    R = 2.5; n = 64 if b.near else 20; 
     with b.at((0, R - .15, 0), rx=np.pi / 2): b.lathe([(R * .96, -3.5), (R, -3.36), (R, 3.36), (R * .96, 3.5)], lambda V, N: mixc('#b9713a', '#d9954e', .5), seg=30, surf='sponge')
     for s in (1, -1):
         with b.at((0, R - .15, 0), ry=0 if s > 0 else np.pi):
@@ -111,18 +107,6 @@ def dollops(b):  # a clump of meringues for the ground
     for x, z, r in ((0, 0, .55), (.8, .2, .38), (-.55, .55, .34), (.15, -.75, .3), (-.75, -.35, .26)): b.kiss(x, -.05, z, r, r * 1.55, '#fff6e8', nv=5)
 
 
-def tuft(b):  # blades of pistachio icing pressed out of a nozzle
-    for i in range(7 if b.near else 4): a = i * 2.4; l = .5 + .35 * hash01(i, 2); r = .10 + .12 * hash01(i, 5); b.tube([(np.cos(a) * r, -.05, np.sin(a) * r), (np.cos(a) * (r + .10), l * .55, np.sin(a) * (r + .10)), (np.cos(a) * (r + .34 * l), l, np.sin(a) * (r + .34 * l))], [.085, .07, .008], lambda V, N: mixc('#5fa873', '#c4e8a8', np.clip(V[:, 1:2] / .75, 0, 1)), 4, gloss=.2, jelly=.4)
-
-
-def bloom(b):  # an icing flower on a mint stalk: white petals, tinted where they are placed
-    b.tube([(0, -.05, 0), (.03, .3, .02), (0, .55, .06)], .025, '#9ccf96', 4)
-    with b.at((0, .56, .07), rx=.7):
-        for i in range(5):
-            with b.at((0, 0, 0), ry=i / 5 * TAU): b.surface(lambda u, v: np.stack([np.sin(v * np.pi) ** .6 * .15 * np.cos(u * TAU), .03 + .05 * np.sin(u * TAU) + .06 * v * v, .05 + v * .27], 1), 7, 3, '#ffffff', gloss=.2, jelly=.4)
-        b.ball((0, .05, 0), (.075, .05, .075), '#ffe08a', 8, gloss=.4)
-
-
 def gumdrop(b): b.lathe([(.5, 0), (.52, .08), (.48, .35), (.38, .62), (.22, .78), (.001, .82)], '#ffffff', seg=18, surf='sugar', jelly=.9, gloss=.3)
 
 
@@ -138,7 +122,7 @@ def heart(b):  # biscuit heart with icing: a milestone
 
 
 MODELS = dict(heap0=heap(3, 15, 11), heap1=heap(8, 21, 9), heap2=heap(21, 13, 14), pudding=pudding, floss0=floss(1, 7.4, 2.9), floss1=floss(5, 6.0, 3.1), floss2=floss(9, 8.8, 2.8),
-              jelly0=jelly('#e0325a', '#ff8fa0', 10, 1.0, 'cream'), jelly1=jelly('#58b46a', '#c4ec9a', 8, .82, 'fruit'), jelly2=jelly('#f2a01c', '#ffd86a', 12, .92, 'cream'), jelly3=jelly('#6a5fc8', '#b8a8f0', 8, 1.08), slab=slab,
-              roll=roll, slice=slice_, baum=baum, mac0=macaron('#f29aaa', CREAM), mac1=macaron('#a6d9b6', CHOC), mac2=macaron('#f6d488', '#c8455e'), mac3=macaron('#b9a5e0', CREAM), berry=lambda b: berry(b, 0, -.05, 0, .5, 0), dollops=dollops, tuft=tuft, bloom=bloom, gumdrop=gumdrop, pier=pier, heart=heart)
-AO = {**{f'heap{i}': dict(ao=.95, reach=9.0, ground=False) for i in range(3)}, 'pudding': dict(ao=.5, reach=14.0, rays=16), **{f'floss{i}': dict(ao=.32, reach=2.5) for i in range(3)}, 'pier': dict(ground=False), **{f'jelly{i}': dict(ao=.45, reach=.4) for i in range(4)}, 'tuft': dict(ao=.6, reach=.5), 'bloom': dict(ao=.4, reach=.4)}
+              jelly0=jelly('#e0325a', '#ff8fa0', 10, 1.0, 'cream'), jelly1=jelly('#58b46a', '#c4ec9a', 8, .82, 'fruit'), jelly2=jelly('#f2a01c', '#ffd86a', 12, .92, 'cream'), jelly3=jelly('#6a5fc8', '#b8a8f0', 8, 1.08),
+              roll=roll, slice=slice_, baum=baum, mac0=macaron('#f29aaa', CREAM), mac1=macaron('#a6d9b6', CHOC), mac2=macaron('#f6d488', '#c8455e'), mac3=macaron('#b9a5e0', CREAM), berry=lambda b: berry(b, 0, -.05, 0, .5, 0), dollops=dollops, gumdrop=gumdrop, pier=pier, heart=heart)
+AO = {**{f'heap{i}': dict(ao=.95, reach=9.0, ground=False) for i in range(3)}, 'pudding': dict(ao=.4, reach=14.0, rays=16, fine=0), **{f'floss{i}': dict(ao=.32, reach=2.5) for i in range(3)}, 'pier': dict(ao=.5, ground=False, fine=0), **{f'jelly{i}': dict(ao=.45, reach=.4) for i in range(4)}}
 if __name__ == '__main__': run(MODELS, AO)

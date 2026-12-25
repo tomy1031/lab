@@ -1,6 +1,6 @@
 // ui/fx2d.js — flat effects between the 3D picture and the HUD: whipped cream on the "lens" and confetti.
-// Cream lands thick round the edges and thin in the middle (you can still drive), slides down slowly, and a boost blows
-// it off from the middle outwards. The canvas is hidden, and costs nothing, while neither is on.
+// Cream lands as a rim round the picture with a few splats further in, and slides off over the edges (a boost blows it off
+// sooner): the road is covered for half a second only. The canvas is hidden, and costs nothing, while neither is on.
 const SPLATS = 5;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -23,11 +23,10 @@ export class Fx2D {
 
   splash() {
     this.blobs.length = 0;
-    const N = 17;
-    for (let i = 0; i < N; i++) {
-      // on an oval round the middle; a few small ones further in
-      const a = (i / N) * Math.PI * 2 + rnd(-0.15, 0.15), inner = i % 6 === 5, r = inner ? rnd(0.30, 0.38) : rnd(0.43, 0.56);
-      this.blobs.push({ x: 0.5 + Math.cos(a) * r, y: 0.47 + Math.sin(a) * r * 0.98, s: inner ? rnd(0.13, 0.19) : rnd(0.30, 0.46), rot: rnd(0, 6.28), im: i % SPLATS, t: -rnd(0, 0.3), v: rnd(0.010, 0.03), ox: Math.cos(a), oy: Math.sin(a), out: 0, dead: 0 });
+    // a rim of thick cream along the edges of the picture, and a few splats further in that are blown off at once
+    for (let i = 0; i < 18; i++) {
+      const inner = i > 13, a = inner ? -0.5 + (i - 14) * 1.35 + rnd(-0.2, 0.2) : (i / 14) * Math.PI * 2 + rnd(-0.12, 0.12), r = inner ? rnd(0.24, 0.33) : rnd(0.52, 0.57), ox = Math.cos(a), oy = Math.sin(a);
+      this.blobs.push({ x: 0.5 + ox * r, y: 0.48 + oy * r, ox, oy, s: inner ? rnd(0.16, 0.23) : rnd(0.27, 0.40), rot: rnd(0, 6.28), im: i % SPLATS, t: -rnd(0, 0.16), at: inner ? rnd(0.16, 0.4) : rnd(0.55, 1.05), secs: inner ? 0.5 : rnd(1.5, 2.0) });
     }
   }
   confetti(n = 130) { if (calm()) return; for (let i = 0; i < n; i++) this.bits.push({ x: rnd(0, 1), y: rnd(-0.9, -0.02), vx: rnd(-0.03, 0.03), vy: rnd(0.13, 0.27), w: rnd(0.006, 0.012), a: rnd(0, 6.28), va: rnd(-5, 5), p: rnd(0, 6.28), c: CONFETTI[i % CONFETTI.length], star: i % 7 === 0 }); }
@@ -40,17 +39,15 @@ export class Fx2D {
     this.begin();
     const c = this.c, W = this.cv.width, H = this.cv.height, S = Math.min(W * 0.72, H * 1.25);
     c.clearRect(0, 0, W, H);
+    // it lands with a slap, hangs on for a moment and slides off over the edges, faster and faster: the wind of driving does
+    // that, a boost four times as fast; the road is free again after half a second
     for (const b of this.blobs) {
-      b.t += dt; if (b.t < 0) continue;
-      const land = Math.min(1, b.t / 0.16), pop = land < 1 ? 1.5 - 0.5 * land : 1 + 0.07 * Math.exp(-(b.t - 0.16) * 9) * Math.sin((b.t - 0.16) * 34);
-      b.y += b.v * dt * (1 + b.t * 0.6);
-      if (blow > 0.05) b.out += dt * 1.7 * blow;
-      if (cream <= 0) b.dead += dt * 2.4; // what is left slips off the glass
-      const a = Math.min(1, land * 1.6) * Math.max(0, 1 - b.out * 1.1) * Math.max(0, 1 - b.dead);
-      if (a <= 0) { b.gone = true; continue; }
-      const im = this.imgs[b.im], s = b.s * S * pop * (1 - 0.35 * Math.min(1, b.out)), stretch = 1 + Math.min(0.28, b.t * 0.06);
-      c.globalAlpha = a;
-      c.setTransform(1, 0, 0, stretch, (b.x + b.ox * b.out * 0.5) * W, (b.y + b.oy * b.out * 0.5 + b.dead * 0.25) * H); c.rotate(b.rot);
+      b.t += dt * (cream <= 0 ? 5 : 1 + 3 * blow); if (b.t < 0) continue;
+      const land = Math.min(1, b.t / 0.13), pop = land < 1 ? 1.6 - 0.6 * land : 1 + 0.08 * Math.exp(-(b.t - 0.13) * 9) * Math.sin((b.t - 0.13) * 34), u = Math.max(0, (b.t - b.at) / b.secs);
+      if (u >= 1) { b.gone = true; continue; }
+      const im = this.imgs[b.im], s = b.s * S * pop * (1 - 0.35 * u), out = 0.42 * u * u, long = 1 + 0.75 * u, dir = Math.atan2(b.oy * H, b.ox * W);
+      c.globalAlpha = Math.min(1, land * 1.6);
+      c.setTransform(1, 0, 0, 1, (b.x + b.ox * out) * W, (b.y + b.oy * out + 0.035 * b.t * b.s) * H); c.rotate(dir); c.scale(long, 1 / Math.sqrt(long)); c.rotate(b.rot - dir);
       if (im.complete && im.naturalWidth) c.drawImage(im, -s / 2, -s / 2, s, s);
       else { c.beginPath(); c.arc(0, 0, s * 0.4, 0, 7); c.fillStyle = '#fff6e2'; c.fill(); }
     }

@@ -54,7 +54,7 @@ export class RaceFX {
     this.setQuality(quality);
   }
 
-  setQuality(q) { this.quality = q; const L = LEVEL[q] || LEVEL.high; this.density = L.density; this.parts.add.limit = Math.min(L.add, this.parts.add.max); this.parts.soft.limit = Math.min(L.soft, this.parts.soft.max); }
+  setQuality(q) { this.shells.near.value = q === 'vr' ? 1.6 : 4; /* (in the headset you sit inside your own) */ this.quality = q; const L = LEVEL[q] || LEVEL.high; this.density = L.density; this.parts.add.limit = Math.min(L.add, this.parts.add.max); this.parts.soft.limit = Math.min(L.soft, this.parts.soft.max); }
   setView(px, fov) { this.parts.add.setScale(px, fov); }
   look(camera) { const e = camera.matrixWorld.elements; this.cam.set(e[12], e[13], e[14]); this.camDir.set(-e[8], -e[9], -e[10]); this.camKnown = true; }
 

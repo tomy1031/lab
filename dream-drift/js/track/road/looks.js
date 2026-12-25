@@ -77,6 +77,7 @@ export const COURSE_LOOKS = {
     barrier: { type: 'candy', color: '#ff9ccb', accent: '#ff3d6e' },
     corners: { boards: { color: '#ff5fa2', arrow: '#ffffff' } }, skirt: { style: 'wafer' },
     pad: { a: '#ff3f8e', b: '#ffd34a' },
+    ramp: { frame: '#ffe9d2', colors: ['#ff5f86', '#ff7a98', '#ff94a8', '#ffadb6', '#ffc5c4', '#ffe0d2'], fin: '#fff2df' }, // a slab of strawberry jelly
   },
   forest: {
     surface: 'cobbles', roadTint: '#6d6f92', edge: 'grass', edgeTint: '#2f5a3c', edgeTint2: '#4a4a3c',

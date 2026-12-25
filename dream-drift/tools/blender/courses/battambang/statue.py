@@ -19,9 +19,13 @@ def figure(b):
 
     def mesh(s, h, t):
         V, F = sc.mesh_sdf(s, h if b.near else h * 1.6, t); return V, sc._vnorm(V, F), F
-    # ---- the lap: thighs spread wide and flat, shins folded in; cloth over all but the knees
-    thigh = lambda s: sc.cap((s * .09, .160, -.02), (s * .345, .112, .095), .136, .112).u(sc.ball((s * .405, .098, .125), (.118, .098, .112)), .05).u(sc.cap((s * .40, .066, .15), (s * .10, .055, .21), .064, .05), .05)
-    lap = sc.union(sc.ball((0, .150, -.045), (.235, .150, .175)), thigh(1), thigh(-1), sc.ball((0, .070, .150), (.17, .075, .085)), k=.085)
+    # ---- the lap: he kneels and sits back on his heels, knees spread very wide; cloth over all but the knees. No shin or foot in front:
+    # they lie folded under the thighs, and from behind both soles show
+    thigh = lambda s: sc.cap((s * .09, .190, -.03), (s * .350, .118, .115), .126, .108).u(sc.ball((s * .408, .100, .140), (.112, .100, .106)), .05)
+    lap = sc.union(sc.ball((0, .195, -.050), (.225, .125, .155)), thigh(1), thigh(-1), sc.ball((0, .080, .085), (.20, .092, .100)), k=.085)
+    shin = lambda s: sc.cap((s * .392, .062, .095), (s * .120, .058, -.185), .062, .046).u(sc.cap((s * .108, .112, -.222), (s * .104, .036, -.238), .038, .036), .02).u(sc.ball((s * .104, .060, -.236), (.050, .056, .030)), .015)
+    toes = lambda s: sc.union(*[sc.ball((s * (.066 + i * .0195), .012 + .003 * (i == 0), -.262 + .004 * i), (.0118 - .0009 * i + .003 * (i == 0), .0125, .017)) for i in range(5)], k=.004)
+    add(two(lambda s: shin(s).u(toes(s), .008)), .0065, 2200, BLACK, **SKIN)
     edge = lambda P: np.abs(P[:, 0]) - (.335 + .05 * np.clip((P[:, 2] - .02) * 3, -1, 1) - (P[:, 1] - .1) * .12)      # where the cloth ends above the knee
     bare = sc.S(lambda P: np.maximum(lap(P), -edge(P)), lap.lo, lap.hi)
     def pleat(P): return .0016 * np.sin(np.arctan2(P[:, 1] - .0, np.abs(P[:, 0]) * .25 + .06 + np.abs(P[:, 2]) * .15) * 95) * (np.abs(P[:, 0]) > .07)
@@ -94,7 +98,9 @@ def figure(b):
         for i in range(10 if b.near else 0): a = i / 10 * 2 * np.pi; b.ball((np.sin(a) * .022, .010, np.cos(a) * .022), (.0062, .004, .0062), GOLD, 6, **GILT)
     fan = [(np.sin(a) * .058 * (1 + .12 * (i % 2)), .318 + np.cos(a) * .050 * (1 + .12 * (i % 2))) for i, a in enumerate(np.linspace(-1.75, 1.75, 15))]
     b.prism([(p[0], p[1]) for p in fan[::-1]], .062, .074, RED, **CLOTH)      # the stiff fan of cloth above the belt
-    front = lambda y: .088 + (.285 - y) * .62 + (max(0, .17 - y) * .22)        # how far out the lap stands at this height (the middle panel lies on it)
+    zs = np.linspace(.0, .34, 341); yy = np.linspace(0, .29, 30)
+    reach = lambda y: max(zs[lap(np.stack([np.full(341, x), np.full(341, y), zs], 1)) < 0].max(initial=.07) for x in (0, .04, .075)); rz = np.minimum.accumulate([max(reach(y), .088) for y in yy]) + .004
+    front = lambda y: float(np.interp(y, yy, rz))        # how far out the lap stands at this height (the middle panel lies on it)
     def strip(pts, col, z=.0, **k):
         for (p0, p1), (q0, q1) in zip(pts, pts[1:]): b.quad(*[(p[0], p[1], front(p[1]) + z) for p in (q0, q1, p1, p0)], col, step=9, **k)
     ys = np.linspace(.268, .008, 12); strip([((-.052 - .02 * (1 - y / .268), y), (.052 + .02 * (1 - y / .268), y)) for y in ys], '#a02626', .012, **CLOTH)

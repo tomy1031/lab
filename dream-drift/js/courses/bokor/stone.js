@@ -1,5 +1,6 @@
 // courses/bokor/stone.js — one material for everything built of stone, plaster, concrete and tiles. The models (tools/blender/
-// courses/bokor/build.py) carry a tint with baked shade per corner and the number of a surface; the picture is laid on by position.
+// courses/bokor/build.py) carry a tint with baked shade per corner and the number of a surface; the picture is laid on by position,
+// measured from the foot of the building: a face's direction comes from differences between pixels, and far from the origin that is noise.
 import * as THREE from 'three';
 import { arrayTexture } from '../../track/kit/core.js';
 import { patch } from '../../track/kit/index.js';
@@ -18,7 +19,7 @@ export function stoneMaterial(K, { side = THREE.FrontSide, wet = 0, world = true
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side, envMapIntensity: 1 });
   patch(m, `bokor-stone|${fine}|${side}|${wet}|${world}`, {
     uniforms: { sC: { value: arrayTexture('bokor-c', cells('c'), px, true) }, sN: { value: arrayTexture('bokor-n', cells('n'), px, false) }, sS: { value: SIZE.concat([1, 1]) }, sG: { value: GAIN } },
-    vertex: [['#include <common>', 'varying vec3 vSp;'], ['#include <begin_vertex>', world ? 'vSp = (modelMatrix * vec4(position, 1.0)).xyz;' : 'vSp = position;']],
+    vertex: [['#include <common>', 'varying vec3 vSp;'], ['#include <begin_vertex>', world ? 'vSp = mat3(modelMatrix) * position;' : 'vSp = position;']],
     fragment: [
       ['#include <common>', `precision highp sampler2DArray; uniform sampler2DArray sC, sN; uniform float sS[14], sG[12]; varying vec3 vSp; vec3 sT, sB; vec3 sBump = vec3(0.0, 0.0, 1.0); float sRough = 0.92;`],
       ['#include <color_fragment>', /* glsl */`

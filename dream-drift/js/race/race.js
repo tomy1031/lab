@@ -385,10 +385,11 @@ export class Race {
   cameraCull(cam) {
     for (const k of this.karts) {
       if (k.isHuman) { k.camHide = false; continue; }
-      const d = Math.hypot(k.pos.x - cam.x, k.pos.y + 0.9 - cam.y, k.pos.z - cam.z);
-      k.camHide = k.camHide ? d < 1.8 : d < 1.3;
+      const dx = k.pos.x - cam.x, dz = k.pos.z - cam.z, d = Math.hypot(dx, k.pos.y + 0.9 - cam.y, dz);
+      const at = Math.hypot(dx, Math.max(0, cam.y - k.pos.y - 2.4), dz); // (up to the hat: the chase camera flies at that height)
+      k.camHide = at < (k.camHide ? 1.9 : 1.5);
       k.rig.visual.visible = (k.blinkOn ?? true) && !k.camHide;
-      const L = { mid: 26, low: 18, vr: 16 }[this.quality] || 35, far = d > (k.lodFar ? L - 3 : L + 2); // the simpler model from there on (not switching to and fro at the edge)
+      const L = { mid: 13, low: 10, vr: 10 }[this.quality] || 18, far = d > (k.lodFar ? L - 2 : L + 1); // the simpler model from there on (not switching to and fro at the edge; a quarter of the triangles, and no difference to be seen)
       if (far !== k.lodFar) { k.lodFar = far; k.rig.setLod?.(far ? 1 : 0); }
     }
   }

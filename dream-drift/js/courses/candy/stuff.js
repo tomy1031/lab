@@ -15,7 +15,7 @@ export const wake = { value: Array.from({ length: 8 }, () => new THREE.Vector4(1
 export function watchKarts(ctx, K) {
   let karts = null;
   K.every((dt) => {
-    if (!karts?.length) { const g = ctx.scene.children.find((o) => o.name === 'race'); karts = g ? g.children.filter((o) => o.name === 'kart-root' || o.userData.kart || /^kart/.test(o.name) || o.children.some((c) => c.name === 'visual')) : null; if (!karts?.length) return; }
+    if (!karts?.length) { const g = ctx.scene.children.find((o) => o.name === 'race'); karts = g ? g.children.filter((o) => /^kart-/.test(o.name)) : null; if (!karts?.length) return; }
     const k = 1 - Math.exp(-dt * 0.9);
     wake.value.forEach((w, i) => { const o = karts[i]; if (!o) return; const p = o.position; if (Math.hypot(p.x - w.z, p.z - w.w) > 90) { w.z = p.x; w.w = p.z; } w.x = p.x; w.y = p.z; w.z += (p.x - w.z) * k; w.w += (p.z - w.w) * k; });
   });
@@ -34,13 +34,26 @@ const FLESH = /* glsl */`
     float fr = pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 2.5);
     reflectedLight.indirectDiffuse *= 1.0 + jl * 0.5; reflectedLight.indirectDiffuse += ambientLightColor * C * jl * fr * 0.8; }
 #endif`;
-/** wobble: metres round a kart in which things shake (0: never) */
-export function sweet(K, { wobble = 0, side = THREE.FrontSide, glow = 1, tri = false, sway = false } = {}) {
-  const key = `sweet|${wobble}|${side}|${glow}|${tri}|${sway}`; if (K.mats.has(key)) return K.mats.get(key);
+/** the people of candy/folk.js: parts 1, 2 the arms, 3 the body; shoulders at (±0.44, 0.78). They sway, wave, jump and duck */
+const FOLK = /* glsl */`vSurf = aSurf;
+      #ifdef USE_INSTANCING
+      { vec3 o = instanceMatrix[3].xyz; float h = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453), a = min(1.0, kPassed(o.xz, 15.0) * 1.6), t = kTime + h * 40.0, shy = step(0.86, h);
+        float up = clamp(max(a, smoothstep(0.55, 0.8, sin(t * 0.5))), 0.0, 1.0), s = aPart > 1.5 ? 1.0 : -1.0;
+        if (aPart > 0.5 && aPart < 2.5) { vec2 q = transformed.xy - vec2(s * 0.40, 0.78); float w = s * ((s > 0.0 ? up : a) * 2.0 + (0.12 + 0.38 * up) * sin(t * (3.0 + 6.0 * up) + s)), c = cos(w), n = sin(w); transformed.xy = vec2(q.x * c - q.y * n, q.x * n + q.y * c) + vec2(s * 0.40, 0.78); }
+        float hop = abs(sin(t * 6.5)) * a * (1.0 - shy), y = transformed.y; transformed.xz *= 1.0 + 0.10 * a * (0.5 - hop); transformed.y = y * (1.0 - 0.10 * a * (0.5 - hop)) + hop * 0.55;
+        transformed.x += y * 0.07 * sin(t * 1.7) + y * 0.05 * a * sin(t * 13.0); transformed.z += y * 0.03 * sin(t * 1.3);
+        float tw = 0.45 * sin(t * 0.7) * (1.0 - a), c2 = cos(tw), s2 = sin(tw); transformed.xz = mat2(c2, -s2, s2, c2) * transformed.xz;
+        transformed.y -= shy * 0.72 * (1.0 - smoothstep(0.03, 0.35, a)); }
+      #endif`;
+
+/** wobble: metres round a kart in which things shake (0: never); folk: people */
+export function sweet(K, { wobble = 0, folk = false, side = THREE.FrontSide, glow = 1, tri = false, sway = false } = {}) {
+  const key = `sweet|${wobble}|${folk}|${side}|${glow}|${tri}|${sway}`; if (K.mats.has(key)) return K.mats.get(key);
   const m = solidMaterial(K, { side, glow, tri, sway, detail: 1.0001 + wobble * 1e-5 }), was = m.onBeforeCompile, name = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => {
-    was.call(m, sh, r); sh.uniforms.kSurf = { value: sweets() }; sh.uniforms.kWake = wake; sh.uniforms.kWob = { value: wobble };
+    was.call(m, sh, r); sh.uniforms.kSurf = { value: sweets() }; sh.uniforms.kWake = wake; sh.uniforms.kWob = { value: wobble }; sh.uniforms.kTime = K.U.time;
     sh.fragmentShader = sh.fragmentShader.replace('float metalnessFactor = vSurf.z;', 'float metalnessFactor = max(0.0, vSurf.z * 2.0 - 1.0);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + FLESH);
+    if (folk) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float kTime; attribute float aPart;' + WAKE_GLSL).replace('vSurf = aSurf;', FOLK);
     if (wobble) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float kWob, kTime;' + WAKE_GLSL).replace('vSurf = aSurf;', /* glsl */`vSurf = aSurf;
       { vec3 o = vec3(0.0);
         #ifdef USE_INSTANCING
@@ -50,7 +63,7 @@ export function sweet(K, { wobble = 0, side = THREE.FrontSide, glow = 1, tri = f
         transformed.x += h * (a * 0.13 * sin(t - h * 0.5) + 0.010 * sin(kTime * 1.9 + o.z)); transformed.z += h * (a * 0.10 * cos(t * 0.93 - h * 0.6) + 0.008 * cos(kTime * 1.6 + o.x));
         transformed.y *= 1.0 + a * 0.10 * sin(t * 1.21); transformed.xz *= 1.0 - a * 0.05 * sin(t * 1.21); }`);
   };
-  m.customProgramCacheKey = () => name + `|sweet|${wobble > 0}`; K.mats.set(key, m); return m;
+  m.customProgramCacheKey = () => name + `|sweet|${wobble > 0}|${folk}`; K.mats.set(key, m); return m;
 }
 
 /** the kit's Shape with our surfaces; jelly 0…1: light goes through it */
@@ -73,7 +86,7 @@ export function geo(file, node) {
 }
 export const joined = (file, nodes) => nodes.map((n) => geo(file, n));
 /** a model with its far version (<node>_far) at some places */
-export function put(K, file, node, spots, { near = 70, far = Infinity, wobble = 0, ...o } = {}) { return spots.length ? K.place([geo(file, node), geo(file, node + '_far')], spots, { to: [near, far], name: node, mat: sweet(K, { wobble }), ...o }) : null; }
+export function put(K, file, node, spots, { near = 70, far = Infinity, wobble = 0, folk = false, ...o } = {}) { return spots.length ? K.place([geo(file, node), geo(file, node + '_far')], spots, { to: [near, far], name: node, mat: sweet(K, { wobble, folk }), ...o }) : null; }
 /** one that moves by itself */
 export function mesh(K, file, node, o) { const m = new THREE.Mesh(typeof file === 'string' ? geo(file, node) : file.geometry(), sweet(K, o)); m.castShadow = m.receiveShadow = true; m.name = 'candy-' + (node || 'form'); return m; }
 export const rngOf = makeRng;

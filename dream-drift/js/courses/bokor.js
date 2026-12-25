@@ -5,7 +5,7 @@
 import { KIT_ASSETS } from '../track/kit/index.js';
 import { roadAssets } from '../track/road/index.js';
 import { places } from './bokor/place.js';
-import { weather } from './bokor/air.js';
+import { weather, sunPatches } from './bokor/air.js';
 import { LAND_ASSETS, ground, flanks, lowland, clouds } from './bokor/land.js';
 import { landmarks, LANDMARK_ASSETS } from './bokor/landmarks.js';
 import { popokvil } from './bokor/falls.js';
@@ -33,7 +33,7 @@ const def = {
     look: {
       sun: { dir: [0.08, 0.62, 0.92] },
       sky: { zenith: '#2f70c4', mid: '#86bdec', horizon: '#d8e9f5', horizonSun: '#fdf1dc', ground: '#c9dbe8' },
-      air: { near: 70, far: 2500, power: 0.95, max: 0.84, mist: { y: -58, fall: 15, density: 0.0016, patches: 0.95, color: ['#eef5fb', 0.95] } },
+      air: { near: 70, far: 2500, power: 1.22, max: 0.84, mist: { y: -58, fall: 15, density: 0.0016, patches: 0.95, color: ['#eef5fb', 0.95] } },
       light: { key: ['#ffefd4', 3.6], fill: ['#c9defa', '#8a9468', 0.62], bounce: '#8a8d62' },
     },
     dust: '#b8ab94', mapColor: '#5fc08a',
@@ -46,14 +46,16 @@ const def = {
     barrier: 'rail', corners: { barrier: 'rail', boards: { color: '#f0bd18', arrow: '#1c1c1c' } }, skirt: { style: 'beam' }, ground: 'near',
     sections: [
       { from: 0.955, to: 1.045, barrier: { left: { type: 'balustrade', color: '#eceae2' }, right: POSTS } },
-      { from: 0.1, to: 0.15, barrier: { left: 'rail', right: POSTS } },
-      { from: 0.27, to: 0.385, barrier: { left: PARAPET, right: 'rail' } },
+      { from: 0.096, to: 0.15, barrier: { left: { type: 'drystone', color: '#8a6d55' }, right: POSTS } },
+      { from: 0.15, to: 0.27, roadTint: '#857c74', barrier: { left: 'rail', right: { type: 'drystone', color: '#6f675d' } } },
+      { from: 0.27, to: 0.385, roadTint: '#8a847c', barrier: { left: PARAPET, right: 'rail' } },
+      { from: 0.408, to: 0.455, wet: 0.45, roadTint: '#7a7877' },
       { from: 0.455, to: 0.548, barrier: { left: { type: 'drystone', color: '#6d655a' }, right: POSTS } },
       { from: 0.56, to: 0.668, markings: lines({ dash: 3, gap: 4.5 }), kerb: { type: 'race', length: 3, height: 0.09, colors: ['#e9b91c', '#24231f'] }, barrier: POSTS, edgeTint: '#6f8a44' },
-      { from: 0.668, to: 0.72, wet: 0.62, markings: lines({ width: 0.13, double: 0.15 }), barrier: { left: 'rail', right: { type: 'drystone', color: '#7b7266' } }, edgeTint: '#5f7a3c' },
-      { from: 0.72, to: 0.805, wet: 0.3, markings: lines({ width: 0.13, double: 0.15 }), barrier: { left: PARAPET, right: 'rail' }, edgeTint: '#627a3e' },
-      { from: 0.805, to: 0.862, markings: lines({ width: 0.13, double: 0.15 }), edgeTint: '#74843f' },
-      { from: 0.862, to: 0.955, markings: lines({ width: 0.13, double: 0.15 }), barrier: POSTS },
+      { from: 0.668, to: 0.72, wet: 0.5, roadTint: '#6c6e70', markings: lines({ width: 0.13, double: 0.15 }), barrier: { left: 'rail', right: { type: 'drystone', color: '#7b7266' } }, edgeTint: '#5f7a3c' },
+      { from: 0.72, to: 0.776, wet: 0.5, roadTint: '#6c6e70', markings: lines({ width: 0.13, double: 0.15 }), barrier: { left: PARAPET, right: 'rail' }, edgeTint: '#627a3e' },
+      { from: 0.776, to: 0.862, markings: lines({ width: 0.13, double: 0.15 }), edgeTint: '#74843f' },
+      { from: 0.862, to: 0.955, roadTint: '#868079', markings: lines({ width: 0.13, double: 0.15 }), barrier: POSTS },
     ],
   },
   music: {
@@ -68,6 +70,7 @@ const def = {
     const M = landmarks(ctx, P), falls = popokvil(ctx, P, M.mat); clouds(ctx, G, [...falls.spray, ...M.smoke]);
     dressing(ctx, P, G, M);
     ctx.add(ctx.props.startGate(ctx.track, { pillar: '#cfc7b4', accent: '#8a5a34', banner: '#f3efe4', lights: '#ffe08a', text: '' }));
+    sunPatches(ctx.scene);
     const g = ctx.track.P[0], T = ctx.track.T[0]; khmer.sign(ctx, { style: 'gate', km: 'bokorMountain', en: null, w: 11, h: 2.2, y0: 7.35, thick: 0.6, both: true, x: g.x, y: g.y, z: g.z, ry: Math.atan2(-T.x, -T.z), rx: Math.asin(T.y) }); // the name of the mountain on the board of the gate
   },
 };

@@ -22,8 +22,8 @@ export function landmarks(ctx, P) {
   // rows of small things around them
   const bits = (node, list, o = {}) => K.place(modelParts('courses/bokor/bits.glb', { node })[0].geo, list, { mat, name: 'bokor-' + node, far: 110, ...o });
   bits('gazebo', [[-30, -30], [-17, -40], [17, -40], [30, -30]].map(([x, z]) => by(P.palace, x, z)));
-  const f = 0.905 * H; // the altar wall in front of her base
-  bits('urn', [-17, -12, -7, 7, 12, 17].map((x) => by(y, x, f + 5.2)).concat([-19, 19].map((x) => by(y, x, f + 11))));
+  const f = 0.627 * H; // (6 m before) the altar wall in front of her base
+  bits('urn', [-14.5, -10.4, -6, 6, 10.4, 14.5].map((x) => by(y, x, f + 5.2)).concat([-16, 16].map((x) => by(y, x, f + 11))));
   const row = Array.from({ length: 16 }, (_, i) => by(y, -9.4 + i * 1.25, f + 6.1, { ry: y.ry + (i % 3 - 1) * 0.25, c: ['#ffffff', '#2a2624', '#8a5a34', '#ffffff', '#d8cfc0'][(i * 7) % 5] }));
   bits('horse', row.filter((_, i) => i % 5 !== 3), { tint: true }); bits('ox', row.filter((_, i) => i % 5 === 3), { tint: true });
   bits('deer', [[14, 9.5, 0.6], [16.5, 11, 2.2], [-19, 11, 1]].map(([x, z, r]) => by(w, x, z, { ry: w.ry + r })));

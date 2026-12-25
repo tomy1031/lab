@@ -25,7 +25,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 const frag = /* glsl */`
-uniform float look, t, open, alpha, flash, add, day;
+uniform float look, t, open, alpha, flash, add, day, near;
 uniform vec3 cA, cB, sun;
 varying vec3 vN, vV, vP, vB, vT;
 varying float vZ;
@@ -35,7 +35,7 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 void main() {
   vec3 V = normalize(vV), N = normalize(vN); float side = gl_FrontFacing ? 1.0 : -1.0; N *= side;
   float nv = clamp(dot(N, V), 0.0, 1.0), f = 1.0 - nv, a = 0.0, ad = add; vec3 c = cA;
-  float lens = smoothstep(0.5, 1.6, vZ);
+  float lens = smoothstep(near * 0.3, near, vZ); // clears away close to the eye: a rival's shield must not fill the picture
   if (look < 0.5) {
     // honeycomb: each vertex of the ball owns the hexagon round it; between two owners runs a seam
     float m = max(vB.x, max(vB.y, vB.z)), lo = min(vB.x, min(vB.y, vB.z)), mid = 1.0 - m - lo;
@@ -58,7 +58,9 @@ void main() {
     c = r * 1.35 + vec3(1.0) * pow(f, 6.0) + cA * smoothstep(0.62, 0.9, n) * 0.9;
   } else if (look < 2.5) {
     float ang = atan(vP.z, vP.x), n = vn(vec2(ang * 2.4, vP.y * 2.4 - t * 1.6)) * 0.65 + vn(vec2(ang * 5.0, vP.y * 5.0 - t * 2.7)) * 0.35;
-    a = (pow(f, 1.7) * 0.75 + smoothstep(0.55, 0.8, n) * 0.18) * smoothstep(-1.02, -0.35, vP.y + n * 0.35);
+    // a hood with a torn, waving hem: it must not look like the shield's ball
+    float hem = smoothstep(0.0, 0.55, vP.y + 0.35 + (n - 0.5) * 1.5 + 0.10 * sin(ang * 7.0 + t * 5.0));
+    a = (pow(f, 1.5) * 0.85 + smoothstep(0.5, 0.8, n) * 0.22 + hem * (1.0 - hem) * 1.1) * hem;
     c = mix(cB, cA, clamp(f + n * 0.4, 0.0, 1.0));
   } else if (look < 3.5) {
     float n = vn(vec2(atan(vP.z, vP.x) * 5.0, vP.y * 6.0)); a = pow(f, 3.5 - 2.0 * open) * (0.75 + 0.5 * n) * step(0.0, side); c = mix(cA, cB, pow(f, 5.0));
@@ -112,14 +114,14 @@ function tubeGeometry() {
 
 export class Shells {
   constructor(group, sun) {
-    this.group = group; this.free = []; this.live = []; this.sun = sun; this.warmed = 0;
+    this.group = group; this.free = []; this.live = []; this.sun = sun; this.warmed = 0; this.near = { value: 4 };
     for (let i = 0; i < 3; i++) this.free.push(this.make());
     // draw one of them, invisibly small, in the first frames: the program is compiled before anybody needs it
     const w = this.warm = this.free[0]; w.mesh.scale.setScalar(1e-4); w.mesh.frustumCulled = false; w.mesh.visible = true;
     w.mesh.onAfterRender = () => { if (++this.warmed > 1) { w.mesh.visible = this.live.includes(w); w.mesh.frustumCulled = true; w.mesh.onAfterRender = () => {}; } };
   }
   make() {
-    const u = { look: { value: 0 }, t: { value: 0 }, open: { value: 1 }, alpha: { value: 1 }, flash: { value: 0 }, add: { value: 0.8 }, cA: { value: new THREE.Color(1, 1, 1) }, cB: { value: new THREE.Color(1, 1, 1) }, sun: { value: this.sun }, day: shared.day };
+    const u = { look: { value: 0 }, t: { value: 0 }, open: { value: 1 }, alpha: { value: 1 }, near: this.near, flash: { value: 0 }, add: { value: 0.8 }, cA: { value: new THREE.Color(1, 1, 1) }, cB: { value: new THREE.Color(1, 1, 1) }, sun: { value: this.sun }, day: shared.day };
     const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide, ...premultiplied });
     m.userData.linearOut = true;
     const mesh = new THREE.Mesh(ballGeometry(), m); mesh.visible = false; mesh.renderOrder = 4.2; mesh.name = 'fx-shell';

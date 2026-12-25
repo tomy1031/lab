@@ -247,11 +247,11 @@ export class KartVisual {
     this.flash = damp(this.flash, 0, 11, dt);
     const lk = this.look, was = lk.rainbow + lk.ghost + lk.flash;
     lk.rainbow = damp(lk.rainbow, k.comet > 0 ? 1 : 0, k.comet > 0 ? 14 : 5, dt);
-    lk.ghost = damp(lk.ghost, k.ghost > 0 ? 1 : 0, 8, dt);
+    lk.ghost = damp(lk.ghost, k.ghost > 0 ? 0.8 : 0, 8, dt);
     const safe = k.invuln > 0 && k.spin <= 0 && k.flat <= 0 && k.shield <= 0 && !k.untouchable && !k.vrSeat;
     this.safe = damp(this.safe || 0, safe ? Math.min(1, k.invuln / 0.5) : 0, 8, dt);
     // (white on a dark course is far brighter than what is round it: less of it there)
-    lk.flash = Math.max(this.flash * (k.vrSeat ? 0.2 : 0.5), this.safe * (0.11 + 0.11 * Math.sin(this.t * 9))) * (0.4 + 0.6 * shared.day.value);
+    lk.flash = Math.max(this.flash * (k.vrSeat ? 0.2 : 0.5), this.safe * 0.17 * Math.max(0, Math.sin(this.t * 8)) ** 3) * (0.4 + 0.6 * shared.day.value);
     if (lk.flash < 0.01) lk.flash = 0;
     if (lk.rainbow < 0.004) lk.rainbow = 0;
     if (lk.ghost < 0.004) lk.ghost = 0;

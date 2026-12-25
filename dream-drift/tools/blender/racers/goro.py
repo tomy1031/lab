@@ -70,7 +70,7 @@ up_, so_, BR = boot(b, 1.55, tall=0.02); m.part('foot', up_.disp(rough_(0.6, 31)
 hands(m, b, 'stone', lambda P, N: stone_col(P, N * v3(1, 0.72, 1)), k=1.72, finger=0.030, fingers=3, thick=1.05, cuff=0.056, tris=560, open_tris=380, h=0.009, dens=0.6, bump=bump, ao=0.55, ao_tint='#4a4636')
 
 m.extras.update(top=[0, 1.50, 0], portrait=dict(y=0.26, dist=4.4),
-    face=dict(kind='eyes', eye=dict(x=0.108, y=float(HC[1] + 0.002 - b.head[1]), rx=0.050, ry=0.036, iris=JADE, iris2='#d8fff0', ring='#1f9a78', pupil='#eafff6', white='#0c2a24', line='#2c2a22', lash=0.0, size=0.95, glow=0.8, shine=0.0), brow=dict(y=0.08, len=0.05, w=0.0),
+    face=dict(kind='eyes', eye=dict(x=0.108, y=float(HC[1] + 0.002 - b.head[1]), rx=0.050, ry=0.036, iris=JADE, iris2='#d8fff0', ring='#1f9a78', pupil='#0a3a33', white='#0c2a24', line='#2c2a22', lash=0.0, size=1.0, glow=0.75, shine=0.8, pup=0.75), brow=dict(y=0.08, len=0.05, w=0.0),
               mouth=dict(y=float(HC[1] - 0.128 - b.head[1]), w=0.105, line='#2c2a22', inside='#1c3a30', teeth='#d8d0b8', tongue='#5cbf9a', tooth=0.8), skin=STONE, lid='#8f8876', moods=dict(normal=dict(m=-0.05), happy=dict(ob=0.4, ot=0.0, m=0.7), laugh=dict(ob=0.7), all=dict(bu=0))),
     chains=[dict(bones=['bird'], k=90, c=3.5, inertia=0.7, wind=0.12, flutter=0.10, sway=0.08), dict(bones=['wingL'], k=120, c=3, inertia=1.0, wind=0, flutter=0.55, sway=0.1), dict(bones=['wingR'], k=120, c=3, inertia=1.0, wind=0, flutter=0.55, sway=0.1), dict(bones=['fern'], k=70, c=4, inertia=0.5, wind=0.14, flutter=0.08, sway=0.05)], style='goro')
 

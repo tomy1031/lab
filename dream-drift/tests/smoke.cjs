@@ -303,9 +303,11 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
       out.slip = tow(9); out.noSlip = tow(24);
       // the ramp, with and without a trick; the camera stays smooth over it
       const ramp = race.pads.find((p) => p.kind === 'jump');
+      // hands that keep to the middle of the road: a ramp may stand in a bend
+      const keep = () => { const h = tr.T[me.idx], e = Math.atan2(h.x, h.z) - me.heading; return Math.max(-1, Math.min(1, -Math.atan2(Math.sin(e), Math.cos(e)) * 3 - me.loc.d * 0.12)); };
       for (const trick of [0, 1]) {
         fresh(ramp.prog - 10, 0, 24); let up = 0, air = 0, kind = 0, boost = 0, after = 0; const cam = [];
-        go(150, () => ({ drift: !!trick && me.rampM > 1.5 && me.rampM < 12 }), () => { cam.push(rc.cam.position.toArray()); if (me.air && me.airKind === 'ramp') { air += dt; up = Math.max(up, high()); kind = Math.max(kind, me.trick); } else if (air) { boost = boost || me.boost; return ++after > 24; } });
+        go(150, () => ({ steer: keep(), drift: !!trick && me.rampM > 1.5 && me.rampM < 12 }), () => { cam.push(rc.cam.position.toArray()); if (me.air && me.airKind === 'ramp') { air += dt; up = Math.max(up, high()); kind = Math.max(kind, me.trick); } else if (air) { boost = boost || me.boost; return ++after > 24; } });
         let j = 0; for (let i = 2; i < cam.length; i++) j = Math.max(j, Math.hypot(...[0, 1, 2].map((a) => cam[i][a] - 2 * cam[i - 1][a] + cam[i - 2][a])));
         out[trick ? 'trick' : 'ramp'] = { up, air, kind, boost, cam: j };
       }

@@ -218,7 +218,7 @@ const cream = {
     s.trail = sys.fx.trail('cream');
   },
   step(sys, s, dt) {
-    if (s.wait > 0) { s.wait -= dt; s.age = 0; s.r0 = s.owner.raceDist + 1.2; s.d0 = s.owner.loc.d; return false; }
+    if (s.wait > 0) { s.wait -= dt; s.age = 0; s.r0 = s.owner.raceDist + 1.2; s.d0 = s.owner.loc.d; sys.track.pointAt(mod(s.r0, sys.track.N), s.d0, s.pos); s.pos.y += 2.4; return false; } // still in the bag
     const tr = sys.track, t = s.target, u = clamp(s.age / s.T, 0, 1), e = u * u * (3 - 2 * u) * 0.35 + u * 0.65;
     if (t.finished) return true;
     s.prog = mod(lerp(s.r0, t.raceDist, e), tr.N);
@@ -239,7 +239,7 @@ const cream = {
 
 // ---- the ghost: flies out, takes somebody's item, brings it back
 const ghost = {
-  start(sys, s, k, { target }) { s.target = target; s.life = 9; s.pos.copy(k.pos); s.phase = 0; s.t = 0; s.loot = null; s.from = new THREE.Vector3(); s.wn = new THREE.Vector3(); s.fx = sys.fx.attach('ghost', s.obj); },
+  start(sys, s, k, { target }) { s.target = target; s.life = 9; s.pos.copy(k.pos); s.phase = 0; s.t = 0; s.loot = null; s.from = new THREE.Vector3(); s.wn = new THREE.Vector3(); s.fx = sys.fx.attach('spirit', s.obj); },
   step(sys, s, dt) {
     const k = s.owner, t = s.target; if (k.finished) return true;
     s.t += dt;
@@ -248,15 +248,16 @@ const ghost = {
     tr.pointAt(s.prog, lerp(a.loc.d, b.loc.d, e) + 2.2 * Math.sin(u * Math.PI), s.pos); s.gy = s.pos.y; s.pos.y += 2.1 + 1.4 * Math.sin(u * Math.PI);
     s.vel.subVectors(s.pos, _c).multiplyScalar(1 / Math.max(dt, 1e-4));
     if (u < 1) return false;
-    if (!s.phase) { s.phase = 1; s.t = 0; s.loot = sys.stolen(t, k); if (!s.loot) return true; return false; }
+    if (!s.phase) { s.phase = 1; s.t = 0; s.loot = sys.stolen(t, k); s.obj.userData.loot = !!s.loot; return !s.loot; }
     sys.brought(k, t, s.loot);
     return true;
   },
   draw(sys, s, dt, look) {
     const k = smoothstep(0, 0.25, s.age); facing(s.q, _a.set(s.vel.x, 0, s.vel.z + 1e-4));
     s.q.multiply(_q2.setFromAxisAngle(X, 0.35)).multiply(_q2.setFromAxisAngle(Z, Math.sin(s.age * 7) * 0.18));
-    _a.copy(s.pos); _a.y += Math.sin(s.age * 9) * 0.12; look.at('ghost', _a, s.q, 0.95 * k);
-    if (s.loot && s.loot.id) { _b.set(0, -0.28, 0.75).applyQuaternion(s.q).add(s.pos); look.at(MODEL[s.loot.id], _b, s.q, 0.5); }
+    _a.copy(s.pos); _a.y += Math.sin(s.age * 9) * 0.12; look.at('ghost', _a, s.q, 1.3 * k);
+    // the loot hangs under it, where the one behind sees what it is
+    if (s.loot) { _b.set(0, -0.95, 0.15).applyQuaternion(s.q).add(s.pos); look.at(MODEL[s.loot.id], _b, _q.setFromAxisAngle(UP, s.age * 3), 0.85); }
   },
   end(sys, s) { sys.fx.burst('ghost', s.pos, { scale: 0.7, kart: s.owner }); },
 };
@@ -284,18 +285,26 @@ const bell = {
 };
 
 // ---- the falling star: up from whoever sent it, round and round above the leader, then down
-const T_UP = 0.9, T_ROUND = 3.0, T_FALL = 1.25;
+const T_AIM = 0.36, T_UP = 1.05, T_ROUND = 2.85, T_FALL = 1.25;
 const meteor = {
   start(sys, s, k, { target }) {
     s.target = target; s.life = 9; s.phase = 'up'; s.t = 0; s.pos.copy(k.pos); s.pos.y += 2; s.vel.set(0, 1, 0); s.wn = new THREE.Vector3(); s.turn = 0;
-    s.raceDist = target.raceDist; s.d = target.loc.d; s.prog = target.prog; s.lead = target;
+    s.raceDist = target.raceDist; s.d = target.loc.d; s.prog = target.prog; s.lead = target; s.from = new THREE.Vector3();
     s.fx = sys.fx.attach('meteor', s.obj); s.trail = sys.fx.trail('meteor');
     sys.race.emit('meteor', { kart: target, by: k, phase: 'launch', shot: s });
   },
   step(sys, s, dt) {
     const t = s.target, tr = sys.track; s.t += dt; _c.copy(s.pos);
     if (s.phase === 'up') {
-      s.pos.x += s.owner.vel.x * dt * (1 - s.t); s.pos.z += s.owner.vel.z * dt * (1 - s.t); s.pos.y += (4 + 60 * s.t * s.t) * dt;
+      // it swells over the kart that sent it, then streaks across the sky, over the road, to the one in the lead
+      const o = s.owner, top = (o.rig?.top?.y ?? 2.2) + 1.5;
+      if (s.t < T_AIM) s.from.set(o.pos.x + Math.sin(o.heading) * 0.6, o.pos.y + top + 0.9 * smoothstep(0, T_AIM, s.t), o.pos.z + Math.cos(o.heading) * 0.6);
+      else if (!s.sent) { s.sent = true; sys.fx.burst('meteorup', s.from, { kart: o }); }
+      const e = clamp((s.t - T_AIM) / (T_UP - T_AIM), 0, 1) ** 1.5;
+      tr.pointAt(t.prog, t.loc.d, _a); _a.x += 9; _a.y += 24;
+      // (no faster than the eye and the trail can follow: a leader far ahead is out of sight anyway)
+      const far = Math.hypot(_a.x - s.from.x, _a.z - s.from.z), w = far > 170 ? 170 / far : 1;
+      s.pos.set(lerp(s.from.x, lerp(s.from.x, _a.x, w), e), lerp(s.from.y, w < 1 ? s.from.y + 40 : _a.y, e * e), lerp(s.from.z, lerp(s.from.z, _a.z, w), e));
       if (s.t >= T_UP) { s.phase = 'round'; s.t = 0; sys.race.emit('meteor', { kart: t, by: s.owner, phase: 'lock', shot: s }); }
     } else {
       // the ring on the road keeps up with the kart, but only as fast as a kart can go without a boost. So a boost in
@@ -304,8 +313,9 @@ const meteor = {
       if (!t.finished) { s.raceDist += clamp(t.raceDist - s.raceDist, -cap, cap); const side = s.phase === 'fall' ? 7 * dt : 1e9; s.d += clamp(t.loc.d - s.d, -side, side); }
       s.prog = mod(s.raceDist, tr.N); tr.pointAt(s.prog, s.d, _a); s.idx = Math.floor(s.prog); s.gy = _a.y; s.n.copy(tr.U[s.idx]);
       if (s.phase === 'round') {
-        const u = s.t / T_ROUND, r = lerp(9, 5, u), a = s.t * 4.2, h = lerp(24, 10.5, smoothstep(0, 0.55, u));
-        s.pos.set(_a.x + Math.cos(a) * r, _a.y + h + Math.sin(a * 2) * 0.8, _a.z + Math.sin(a) * r);
+        // it circles a little ahead of the kart, low enough for its driver to see it coming
+        const u = s.t / T_ROUND, r = lerp(9, 5.5, u), a = s.t * 4.2, h = lerp(24, 7.5, smoothstep(0, 0.5, u)), T = tr.T[s.idx], f = 12 * smoothstep(0, 0.4, u);
+        s.pos.set(_a.x + T.x * f + Math.cos(a) * r, _a.y + h + T.y * f + Math.sin(a * 2) * 0.6, _a.z + T.z * f + Math.sin(a) * r);
         if (s.t >= T_ROUND) { s.phase = 'fall'; s.t = 0; s.from = _b.subVectors(s.pos, _a).clone(); s.from.y += 4; sys.race.emit('meteor', { kart: t, by: s.owner, phase: 'fall', shot: s }); }
       } else {
         const u = clamp(s.t / T_FALL, 0, 1), e = u * u, up = 6 * Math.sin(u * Math.PI) * (1 - u);
@@ -320,7 +330,7 @@ const meteor = {
     s.turn += dt * 3;
     // its nose (model -y) goes first, the fire trails behind
     _q.setFromUnitVectors(_a.set(0, -1, 0), _b.copy(s.vel).normalize()); _q.multiply(_q2.setFromAxisAngle(UP, s.turn));
-    const k = s.phase === 'up' ? smoothstep(0, 0.3, s.t) * 1.1 : s.phase === 'round' ? 1.5 : 1.5 + s.t * 0.9;
+    const k = s.phase === 'up' ? smoothstep(0, 0.3, s.t) * (1.25 + 0.12 * Math.sin(s.t * 40) * smoothstep(T_AIM, 0.1, s.t)) + 0.5 * smoothstep(T_AIM, T_UP, s.t) : s.phase === 'round' ? 1.5 : 1.5 + s.t * 0.9;
     look.at('meteor', s.pos, _q, k); s.trail.add(s.pos);
     if (s.phase === 'up') return;
     const all = T_ROUND + T_FALL, gone = s.phase === 'round' ? s.t : T_ROUND + s.t;

@@ -69,4 +69,4 @@ blur2 = lambda a, s: nd.gaussian_filter(a, s, mode='wrap')
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); sheet = np.zeros((N * 3, N * 4, 3))
     for i, c in enumerate(CELLS): sheet[i // 4 * N:(i // 4 + 1) * N, i % 4 * N:(i % 4 + 1) * N] = pack(*cell(c))
-    save(sheet, os.path.join(out, 'sweets.webp'), quality=88); save(pack(h := billow(), 14, h, 1), os.path.join(out, 'billow.webp'), quality=84)
+    save(sheet, os.path.join(out, 'sweets.webp'), quality=74); save(pack(h := billow(), 14, h, 1), os.path.join(out, 'billow.webp'), quality=70)

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { light, sunDirOf } from '../../track/sky.js';
 import { kitTexture } from '../../track/kit/index.js';
 import { SEA, rim } from './plan.js';
+import { BOATS } from './harbour.js';
 import { geo } from './stuff.js';
 
 const LIGHT_GLSL = /* glsl */`
@@ -12,7 +13,7 @@ vec3 cloudLight(vec3 n, vec3 v, float hollow) { // n: normal, v: from the eye, h
   float l = dot(n, cSunDir), lit = smoothstep(-0.65, 0.62, l); vec3 c = mix(cShade, cLit, lit * (0.55 + 0.45 * hollow)); c = mix(cDeep, c, 0.35 + 0.65 * smoothstep(0.05, 0.6, hollow));
   float into = pow(clamp(dot(v, cSunDir) * 0.5 + 0.5, 0.0, 1.0), 6.0), edge = pow(1.0 - clamp(-dot(n, v), 0.0, 1.0), 3.0); return c + cSun * into * (0.10 + 0.55 * edge * hollow);
 }`;
-const uniforms = (ctx, K) => { const look = ctx.scene.userData.look, C = (h, k = 1) => new THREE.Color(...light(h, k)); return { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: K.U.time, tB: { value: kitTexture('courses/candy/billow.webp', { srgb: false }) }, cLit: { value: C('#fff1de', 1.22) }, cShade: { value: C('#d9c0e0', 0.95) }, cDeep: { value: C('#c3a4d2', 0.82) }, cSun: { value: C('#ffd59a', 1.0) }, cSunDir: { value: sunDirOf(look) } }; };
+const uniforms = (ctx, K) => { const look = ctx.scene.userData.look, C = (h, k = 1) => new THREE.Color(...light(h, k)); return { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: K.U.time, tB: { value: kitTexture('courses/candy/billow.webp', { srgb: false }) }, cLit: { value: C('#fff5ec', 1.24) }, cShade: { value: C('#d3bfe8', 0.95) }, cDeep: { value: C('#b796d6', 0.84) }, cSun: { value: C('#ffd9b0', 0.9) }, cSunDir: { value: sunDirOf(look) } }; };
 const material = (ctx, K, vertexShader, fragmentShader, o = {}) => { const m = new THREE.ShaderMaterial({ vertexShader, fragmentShader, fog: true, uniforms: uniforms(ctx, K), ...o }); m.userData.linearOut = true; return m; };
 const END = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>';
 
@@ -61,12 +62,13 @@ export function heaps(ctx, K, spots) {
       gl_FragColor = vec4(cloudLight(n, normalize(vP - cameraPosition), clamp(vA + (f.b - 0.5) * 0.25 * near, 0.0, 1.0)), 1.0);
       ${END}
     }`);
-  for (const kind of [0, 1, 2]) K.place([geo('nature', 'heap' + kind), geo('nature', 'heap' + kind + '_far')], spots.filter((_, i) => i % 3 === kind), { to: [90, 1e4], mat: m, cast: false, receive: false, name: 'heap', keep: 60 });
+  for (const kind of [0, 1, 2]) K.place([geo('nature', 'heap' + kind), geo('nature', 'heap' + kind + '_far')], spots.filter((_, i) => i % 3 === kind), { to: [K.q0.fine ? 90 : 60, 1e4], mat: m, cast: false, receive: false, name: 'heap', keep: 60 });
 }
 
 export function buildClouds(ctx, K) {
   sea(ctx, K); const rng = K.rng, track = ctx.track, spots = [], put = (x, z, s, y = SEA - 2 + rng.next() * 3) => { if (rim(x, z) > 3 + s * 9 && track.distanceToCenter(x, z) > 18 + s * 11) spots.push({ x, y, z, s: [s * (0.9 + rng.next() * 0.4), s * (0.8 + rng.next() * 0.5), s], ry: rng.next() * 6.3 }); };
   for (let i = 0; i < 74; i++) { const a = rng.next() * 6.283, r = 210 + rng.next() ** 1.5 * 620; put(80 + Math.cos(a) * r * 1.1, 20 + Math.sin(a) * r, 1.4 + (r / 330) * (0.8 + rng.next() * 1.6)); }   // all round
   for (let k = Math.round(track.N * 0.49); k < track.N * 0.71; k += 6) for (const s of [-1, 1]) { const p = track.pointAt(k, s * (34 + rng.next() * 46)); put(p.x, p.z, 0.8 + rng.next() * 0.9); }                 // along the skyway
-  heaps(ctx, K, spots);
+  for (const b of BOATS) spots.push({ x: b.x, z: b.z, y: b.y - 5.2, s: [0.62, 0.55, 0.62], ry: b.ry });                                                    // what a ship floats on
+  heaps(ctx, K, K.q0.fine ? spots : spots.filter((_, i) => i % 5 < 3));
 }

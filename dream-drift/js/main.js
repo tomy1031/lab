@@ -510,7 +510,7 @@ function startRace(idx, restart = false) {
     }
     $('touch').classList.toggle('show', state.control === 'pad' && matchMedia('(pointer: coarse)').matches);
     document.body.classList.toggle('touch-mode', $('touch').classList.contains('show'));
-    audio.playMusic(course.music);
+    audio.playMusic(course.id);
     audio.setTempo(1);
     state.inRace = true; state.paused = false; state.resultsTimer = 0;
     showScreen(null);
@@ -533,7 +533,7 @@ function nextGPRace() {
 
 function pause(on, silent = false) {
   if (!state.inRace) return;
-  state.paused = on;
+  state.paused = on; audio.pause(on);
   if (on) {
     audio.engine(false); audio.play('back'); showScreen('s-pause');
     if (inVR()) vrPauseMenu();
@@ -566,6 +566,8 @@ function onRaceEvent(type, d) {
   const me = state.me;
   const mine = d.kart === me;
   if (inVR()) vrEvent(type, d, me, mine);
+  audio.event(type, d, me); // (what the others do, where it happens, and the voices)
+  if (d.hurt && d.by && d.by !== d.kart) d.by.rig?.act?.('gotcha'); // whoever landed the hit enjoys it
   switch (type) {
     case 'count': hud.word(d.n, { dur: 0.95 }); audio.play('count'); rumble(0.25, 60); if (d.n === 3) hud.showBanner('', '', false); break;
     case 'go':
@@ -603,13 +605,13 @@ function onRaceEvent(type, d) {
     case 'shothit': case 'trap':
       if (d.hurt && (type === 'shothit' || d.by || mine)) hud.feed(d.by, d.kind || (type === 'trap' ? 'pudding' : ''), d.kart);
       if (mine && d.hurt) { audio.play('hit'); raceCam.addShake(0.9); rumble(1, 280); renderer.post.hit = 1; }
-      else if (d.by === me && d.hurt) { hud.word('ヒット！', { cls: 'mid gold', dur: 0.95 }); audio.play('trick'); rumble(0.3, 80); }
+      else if (d.by === me && d.hurt) { hud.word('ヒット！', { cls: 'mid gold', dur: 0.95 }); sfx('hitother', 'trick'); rumble(0.3, 80); }
       break;
     case 'shard': if (mine) sfx('shard', 'tick', d.n || 0); break;
     case 'warn': if (mine) { sfx('warn', 'wrong'); rumble(0.35, 90, 'warn', 1); } break;
     case 'cream': if (mine && d.hurt !== false) { sfx('cream', 'use_pudding'); rumble(0.4, 160); } break; // (the cream itself: fx2d, from k.cream)
     case 'bell':
-      if (mine && d.hurt) { hud.announce('bell', 'ちびちび ベル！ 小さく なった', { mine: true }); renderer.post.hit = 0.6; rumble(0.6, 300); audio.play('bell', 1); }
+      if (mine && d.hurt) { hud.announce('bell', 'ちびちび ベル！ 小さく なった', { mine: true }); renderer.post.hit = 0.6; rumble(0.6, 300); sfx('tiny', 'bell', 1); }
       else if (d.by === me && onRaceEvent.bell !== elapsed) { onRaceEvent.bell = elapsed; hud.announce('bell', 'みんな 小さく なった！', { mine: true }); }
       break;
     case 'meteor': // launch → lock (it circles over somebody) → fall → land
@@ -883,6 +885,7 @@ function tick(dt, raw = dt) {
     if (me && state.inRace && !state.paused) tuner?.update(me, dt);
     if (me && state.inRace && !state.paused) {
       audio.engine(race.phase !== 'intro' && !me.finished, Math.max(0, me.speed) / me.maxSpeed, me.boost > 0, me.drift.active);
+      audio.frame(dt, race, me, { vr });
       if (!vr) hud.update(dt, race, me, state.control === 'hands' ? hands : null, audio, camera);
       else if (me.roulette > 0) { cockpit.tickT = (cockpit.tickT || 0) - dt; if (cockpit.tickT <= 0) { cockpit.tickT = 0.07; audio.play('tick'); } }
       if (race.phase === 'intro' && (ctl.item || ctl.drift) && race.phaseT > 0.6) race.skipIntro();

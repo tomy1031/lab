@@ -20,7 +20,7 @@ colour does not mesh anything again.
 | `common.py` | the shared seat and skeleton (`Body`), hands, boots, shaggy fur, stitches, `finish()` |
 | `<id>.py` | one racer. `luna.py` (skin, hair, cloth) and `bolt.py` (hard surfaces, screen) are the worked examples |
 | `view.html`, `shot.cjs` | the little photo studio |
-| `js/race/racers/driver.js` | GLB → body in the kart · `mats.js` surfaces · `face.js` faces · `anim.js` movement |
+| `js/race/racers/driver.js` | GLB → body in the kart · `mats.js` surfaces · `face.js` faces · `anim.js` movement · `clips.js` what they do and who does what |
 
 ## Space
 The game's axes: **+x the racer's left, +y up, +z forward**, metres. **The origin is the hip point on the seat.** The wheel and pedals of
@@ -80,9 +80,10 @@ Sculpt a flat enough, smooth area for eyes and mouth: no holes, only shallow soc
 Where the head bone sits is up to you: in Captain Abuku it is the goldfish inside the helmet, so every look and jolt moves the fish.
 
 ## Motion
-`style` names an entry of `STYLES` in `js/race/racers/anim.js`; `m.extras['motion'] = {…}` overrides it from the model script (also own `clips`).
+`style` names an entry of `STYLES` in `js/race/racers/clips.js`; `m.extras['motion'] = {…}` overrides it from the model script (also own `clips`).
 The numbers are explained above the table: springs of body and head, how far they lean, how a boost throws them, which hand holds the wheel,
-which clip each event plays. A clip is a few keys per channel plus hand targets **in arm lengths from the shoulder** (out, up, forward).
+which clip each event plays. A clip is a few keys per channel plus hand targets **in arm lengths from the shoulder** (out, up, forward)
+or at the face (`hL`, `hR`: metres from the point between the eyes); `lift` lets a hat, a bird or a fish leave its place.
 
 ## Pictures
 `spec.json`: `[{ "size": [1280, 720], "eval": "…", "out": "a.png" }]`. In the page `V` is the studio:

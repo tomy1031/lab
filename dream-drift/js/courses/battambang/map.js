@@ -1,9 +1,9 @@
 // courses/battambang/map.js — where everything lies, the land, the water and the rice.
 // The true plan (docs/cambodia/battambang.md §3): +x = north, +z = east. The old town stands on the west bank (left of the start
 // straight), the Sangker flows on the right, the railway runs behind the town, rice beyond it, Phnom Sampov on the western horizon.
-import * as THREE from 'three';
 import { shapeDist } from '../../track/kit/index.js';
 import { fbm2 } from '../../track/kit/land.js';
+import { planLanes, bankTop, ditch, cropMesh, DITCH } from './fields.js';
 
 export const RAIL = [[-620, -55], [-300, -78], [0, -98], [300, -108], [620, -96]];
 export const NORRY = [[25, -235], [175, -228]];
@@ -14,7 +14,7 @@ export const RIVER = { poly: [[620, 34], [320, 40], [-19, 40], [-28, 46], [-31, 
 export const LEVEL = { field: -0.85, town: -0.12, river: -2.7, canal: -1.75, pond: -1.45, rail: -0.15 };
 
 export const SPOTS = {
-  residence: { x: -27, z: -36, ry: 0 }, station: { x: 40, z: -81, ry: 0 }, market: { x: 118, z: -54, ry: 0 }, bridge: { x: -27, z: 64, ry: 0 },
+  residence: { x: -27, z: -36, ry: 0 }, station: { x: 40, z: -81, ry: 0 }, market: { x: 118, z: -55.4, ry: 0 }, bridge: { x: -27, z: 64, ry: 0 },
   statue: { x: -46, z: 59, r: 12 }, school: { x: 252, z: -90, ry: -Math.PI / 2 }, sampov: { x: -480, z: -330 }, shops: { x0: 24, x1: 84, z: -17 },
 };
 /** the built-up part: level ground, paving, no rice */
@@ -28,14 +28,16 @@ const canalDist = (x, z) => shapeDist(CANAL, x, z);
 
 export function buildLand(K) {
   const statue = SPOTS.statue, bankOf = (x, z) => mix(12, 1.6, 1 - smooth(16, 24, Math.hypot(x - statue.x, z - statue.z))); // a quay wall round the statue's terrace, grass elsewhere
+  const track = K.ctx.track; planLanes(K);
   const shape = (x, z, _, info) => {
     const e = info.edge, road = info.roadY - 0.12, town = 1 - smooth(-2, 9, shapeDist(TOWN, x, z)), rough = (fbm2(x * 0.05, z * 0.05, 2) - 0.5) * 0.35;
-    let y = mix(LEVEL.field + rough * smooth(3, 12, e), LEVEL.town, town);
+    let y = mix(mix(LEVEL.field, -0.1, bankTop(K, x, z, e)) + rough * smooth(3, 12, e), LEVEL.town, town);
     const up = Math.max(0, info.roadY); y = mix(road, y, smooth(0.8, 5.5 + up * 3.2, e));                                    // the road's own bank
     const r = railDist(x, z); y = mix(Math.max(y, LEVEL.rail - 0.28), y, smooth(2.6, 6.5, r));                               // … and the railway's
     const n = norryDist(x, z); y = mix(Math.max(y, -0.62), y, smooth(1.6, 4.2, n));
     const c = canalDist(x, z); y = mix(y, LEVEL.canal - 1.5, smooth(6.5, -3.5, c));
     const p = shapeDist(POND, x, z); y = mix(y, LEVEL.pond - 1.6, smooth(6, -5, p));
+    y = mix(y, DITCH.level - 0.75, ditch(track, x, z, info.k, e));
     const w = shapeDist(RIVER, x, z); if (w < 14) { const b = bankOf(x, z), cut = smooth(b, b < 4 ? -0.6 : -5, w); y = mix(y, LEVEL.river - 2, cut); if (e > 0 && w > 0 && w < 12) y += Math.sin(w * 1.1) * 0.05; }
     return y;
   };
@@ -59,36 +61,20 @@ export function buildLand(K) {
   return { river, canal, pond };
 }
 
-/** rice near the road is planted blade by blade (kit), farther out it stands as solid golden blocks with a dike's gap between them */
+/** rice: beside the road it is planted blade by blade (fields.js, last of all), farther out it stands as solid blocks with a dike's gap between them */
+const FAR = { ripe: ['#cfa945', 0.8], ripe2: ['#dcbc5e', 0.8], late: ['#b8a648', 0.8], green: ['#7f9f3c', 0.7], fresh: ['#8dbb40', 0.6], stub: ['#bca673', 0.06], bare: ['#a58a62', 0.02] };
 export function buildRice(K) {
-  const stages = { ripe: 6, tall: 1, young: 2, stubble: 2 };
-  const near = [
-    { poly: [[152, -112], [188, -112], [190, -130], [178, -152], [158, -168], [122, -178], [62, -177], [32, -167], [14, -152], [10, -112]] },   // inside the back straight, down to the railway
-    { poly: [[-20, -252], [120, -249], [236, -243], [250, -300], [120, -318], [-20, -312]] },                                                                             // beyond the bamboo train
-    { poly: [[250, -128], [330, -120], [330, -214], [238, -214], [236, -186]] },                                                                              // right after the first crossing
-    { poly: [[-104, -262], [-104, -172], [-134, -158], [-158, -136], [-172, -106], [-262, -106], [-262, -262]] },                                                          // right of the red road, among the palms
-    { poly: [[-212, -84], [-262, -80], [-262, 10], [-224, 10], [-206, -40]] },
-    { poly: [[-205, 16], [-176, 30], [-140, 52], [-104, 66], [-84, 82], [-112, 104], [-160, 150], [-240, 120]] },                                                             // behind the last bend
-  ];
-  const fields = near.map((s, i) => K.paddies(s, { cell: i ? [25, 17] : [27, 19], rot: [-0.03, 0.04, 0.02, 0.12, 0.06, -0.5][i], stages: i === 2 ? { ripe: 3, stubble: 2, young: 2 } : stages, seed: 11 + i * 5, dike: 0.3, dikeWidth: 0.8, margin: i ? 5 : 4 }));
-  farRice(K, near);
-  return fields;
-}
-
-const FAR = { ripe: ['#cfa945', 0.8], ripe2: ['#dcbc5e', 0.8], late: ['#b8a648', 0.8], green: ['#7f9f3c', 0.7], stub: ['#bca673', 0.06], bare: ['#a58a62', 0.02] };
-function farRice(K, near) {
-  const pick = ['ripe', 'ripe', 'ripe2', 'ripe2', 'late', 'green', 'green', 'stub', 'stub', 'bare'], rng = K.rng, pos = [], nor = [], col = [], mixA = [], idx = [], c = new THREE.Color(), rot = 0.05, cr = Math.cos(rot), sr = Math.sin(rot), cw = 50, cd = 34;
+  const pick = ['ripe', 'ripe', 'ripe2', 'ripe2', 'late', 'late', 'green', 'green', 'fresh', 'fresh', 'stub', 'stub', 'bare'], rng = K.rng, rot = 0.05, cr = Math.cos(rot), sr = Math.sin(rot), cw = 34, cd = 23;
   const jog = (i, j, q) => (fbm2(i * 3.7 + q * 9.1, j * 5.3, 1) - 0.5) * 0.5, at = (i, j) => { const u = (i + jog(i, j, 1)) * cw, v = (j + jog(i, j, 2)) * cd; return [25 + u * cr + v * sr, -90 - u * sr + v * cr]; };
-  const wet = (x, z) => Math.min(shapeDist(RIVER, x, z) - 30, canalDist(x, z) - 9, shapeDist(POND, x, z) - 9, railDist(x, z) - 8, norryDist(x, z) - 14, shapeDist(TOWN, x, z) - 12, K.offRoad(x, z) - 9, ...near.map((s) => shapeDist(s, x, z) + 1));
-  for (let j = -16; j < 14; j++) for (let i = -13; i < 13; i++) {
-    const q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], mx = q.reduce((a, p) => a + p[0] / 4, 0), mz = q.reduce((a, p) => a + p[1] / 4, 0);
-    if (![[mx, mz], ...q].every(([x, z]) => wet(x, z) > 0) || Math.hypot(mx - SPOTS.sampov.x, mz - SPOTS.sampov.z) < 175) continue;
-    const [hex, h] = FAR[pick[Math.floor(rng.next() * pick.length)]]; c.set(hex).multiplyScalar(0.93 + rng.next() * 0.14);
-    const inset = q.map(([x, z]) => { const l = Math.hypot(mx - x, mz - z); return [x + ((mx - x) / l) * 1.6, z + ((mz - z) / l) * 1.6]; }), y = inset.map(([x, z]) => K.height(x, z)), put = (x, yy, z, n, k) => { pos.push(x, yy, z); nor.push(...n); col.push(c.r * k, c.g * k, c.b * k); mixA.push(0, 0, 0); return pos.length / 3 - 1; };
-    const top = inset.map(([x, z], n) => put(x, y[n] + h + 0.05, z, [0, 1, 0], 1)); idx.push(top[0], top[2], top[1], top[0], top[3], top[2]);
-    if (h > 0.3) for (let e = 0; e < 4; e++) { const a = inset[e], b = inset[(e + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / l, 0.35, -(b[0] - a[0]) / l], o = [put(a[0], y[e] - 0.1, a[1], n, 0.5), put(b[0], y[(e + 1) % 4] - 0.1, b[1], n, 0.5), put(b[0], y[(e + 1) % 4] + h + 0.05, b[1], n, 0.95), put(a[0], y[e] + h + 0.05, a[1], n, 0.95)]; idx.push(o[0], o[2], o[1], o[0], o[3], o[2]); }
-  }
-  const g = new THREE.BufferGeometry(), F = (a) => new THREE.Float32BufferAttribute(a, 3); g.setAttribute('position', F(pos)); g.setAttribute('normal', F(nor)); g.setAttribute('color', F(col)); g.setAttribute('aMix', F(mixA)); g.setIndex(idx);
-  const m = K.groundMaterial([{ tex: 'grass', colors: ['#e6e6e6', '#ffffff'], size: 1.7, contrast: 0.75, relief: 0.8 }], { macro: 0.03 }); m.side = THREE.DoubleSide;
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'far-rice'; mesh.receiveShadow = true; K.add(mesh);
+  const wet = (x, z) => K.offRoad(x, z) > 7 && !K.laneAt(x, z).run && Math.min(shapeDist(RIVER, x, z) - 30, canalDist(x, z) - 9, shapeDist(POND, x, z) - 9, railDist(x, z) - 8, norryDist(x, z) - 14, shapeDist(TOWN, x, z) - 12) > 0;
+  cropMesh(K, 'far-rice', (put, idx) => {
+    for (let j = -24; j < 21; j++) for (let i = -19; i < 19; i++) {
+      const q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], mx = q.reduce((a, p) => a + p[0] / 4, 0), mz = q.reduce((a, p) => a + p[1] / 4, 0);
+      if (![[mx, mz], ...q].every(([x, z]) => wet(x, z)) || Math.hypot(mx - SPOTS.sampov.x, mz - SPOTS.sampov.z) < 175) continue;
+      const [hex, h] = FAR[pick[Math.floor(rng.next() * pick.length)]], tone = 0.93 + rng.next() * 0.14;
+      const inset = q.map(([x, z]) => { const l = Math.hypot(mx - x, mz - z); return [x + ((mx - x) / l) * 1.3, z + ((mz - z) / l) * 1.3]; }), y = inset.map(([x, z]) => K.height(x, z));
+      const top = inset.map(([x, z], n) => put(x, y[n] + h + 0.05, z, [0, 1, 0], hex, tone)); idx.push(top[0], top[2], top[1], top[0], top[3], top[2]);
+      if (h > 0.3) for (let e = 0; e < 4; e++) { const f = (e + 1) % 4, a = inset[e], b = inset[f], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / l, 0.35, -(b[0] - a[0]) / l], o = [put(a[0], y[e] - 0.1, a[1], n, hex, 0.5 * tone), put(b[0], y[f] - 0.1, b[1], n, hex, 0.5 * tone), put(b[0], y[f] + h + 0.05, b[1], n, hex, 0.95 * tone), put(a[0], y[e] + h + 0.05, a[1], n, hex, 0.95 * tone)]; idx.push(o[0], o[2], o[1], o[0], o[3], o[2]); }
+    }
+  });
 }

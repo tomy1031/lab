@@ -76,7 +76,7 @@ def moon_w(P, A):
     return W
 m.part('moon', None, **crescent.part, col=moon_col, mat='hair', w=moon_w, far=0.20, ao_tint='#4f35a4', dens=0.8, ao=0.7)
 m.part('hair', None, **top.part, col=top_col, mat='hair', w=lambda P, A: rigid('head')(P), far=0.14, ao_tint='#4f35a4', dens=0.8, ao=0.8)
-m.part('scalp', ball(Sc, (0.303, 0.284, 0.292)).cut(ball(Hc + v3(0, -0.125, 0.27), (0.262, 0.25, 0.30)).u(ball(Hc + v3(0, -0.27, 0.10), (0.31, 0.16, 0.20)), 0.05), 0.02), col=HAIR_D, mat='hair', w=rigid('head'), tris=420, h=0.012, far=0.25, flow=lambda P: norm(P - Sc - rootd * 0.3), dens=0.4, ao_tint='#4f35a4', keep=lambda C: face(C) > -0.016)
+m.part('scalp', ball(Sc, (0.303, 0.284, 0.292)).cut(ball(Hc + v3(0, -0.125, 0.27), (0.262, 0.25, 0.30)).u(ball(Hc + v3(0, -0.27, 0.10), (0.31, 0.16, 0.20)), 0.05), 0.02), col='#8f74e4', mat='hair', w=rigid('head'), tris=420, h=0.012, far=0.25, flow=lambda P: norm(P - Sc - rootd * 0.3), dens=0.4, ao_tint='#4f35a4', keep=lambda C: face(C) > -0.016)
 
 # ---------------------------------------------------------------- goggles pushed up on the forehead
 Gc = v3(0.098, 1.052, 0.232); Gd = norm(v3(0.26, 0.66, 0.70)); GR = frame(Gd)
@@ -90,7 +90,8 @@ def lens_col(P, N):
 m.part('goggle lens', None, mesh=join(lensM, flipped(lensM)), col=lens_col, mat='lens', w=rigid('head'), far=0.3, ao=0.3)
 SA = np.linspace(0.50, math.pi, 15); strapC = [Sc + norm(v3(math.sin(a), 0.80 - 0.42 * (1 - math.cos(a)), math.cos(a))) * v3(0.336, 0.318, 0.326) for a in SA]
 strapM = sweep(strapC, 0.030, 6, None, 0.36, np.stack([norm(p - Sc) for p in strapC]))
-m.part('goggle strap', None, mesh=join(strapM, flipped(strapM)), col=PLUM, mat='cloth', w=rigid('head'), far=0.25, dens=0.6)
+m.part('goggle strap', None, mesh=join(strapM, flipped(strapM)), col=RASP, mat='cloth', w=rigid('head'), far=0.25, dens=0.6)
+sd = norm(v3(-0.06, 0.06, -1.0)); m.part('hair star', plate(star(0.105, 0.52), Sc + sd * v3(0.352, 0.334, 0.342), sd, 0.030, 0.010, dome=0.30), col=GOLD, mat='gold', w=rigid('head'), tris=220, h=0.006, far=0.35, dens=0.8, ao=0.4)   # a star in the crescent moon: what you see of her in every race
 
 # ---------------------------------------------------------------- the bomber jacket: puffy, too big, ribbed hem and cuffs
 mirr = lambda P: np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1)

@@ -10,7 +10,7 @@ import { clamp, damp } from '../../engine/util.js';
 import { ddMaterial } from './mats.js';
 
 // the moods. 0–7 are the ones the rest of the game knows
-export const EXPR = { normal: 0, blink: 1, happy: 2, hurt: 3, focus: 4, surprised: 5, sad: 6, wink: 7, laugh: 8, grin: 9, dizzy: 10, angry: 11, sleepy: 12, smug: 13 };
+export const EXPR = { normal: 0, blink: 1, happy: 2, hurt: 3, focus: 4, surprised: 5, sad: 6, wink: 7, laugh: 8, grin: 9, dizzy: 10, angry: 11, sleepy: 12, smug: 13, joy: 14 };
 const NAMES = Object.keys(EXPR);
 
 // what a mood is made of (1 = as wide as the model says):
@@ -31,6 +31,7 @@ const MOODS = {
   wink: { tl: 0.35, tr: 1, b: 0.9, bl: -0.1, br: 0.45, m: 1, ot: 0.05, ob: 0.55, w: 1.05, te: 1, tg: 1, sk: 0.3, bu: 0.5 },
   laugh: { tl: 0.36, tr: 0.36, b: -0.36, bl: 0.6, br: 0.6, m: 0.85, ot: 0.16, ob: 1.35, w: 1.2, te: 1, tg: 1, bu: 1 },
   grin: { tl: 0.9, tr: 0.9, b: 0.72, cut: 0.72, slant: 0.14, bl: 0.1, br: 0.45, bt: 0.35, m: 1.15, ot: 0.02, ob: 0.52, w: 1.2, te: 1, gr: 0.0, tg: 0.4, sk: 0.25, bu: 0.3 },
+  joy: { tl: 0.42, tr: 0.42, b: -0.36, bl: 0.5, br: 0.5, bt: -0.9, m: 0.85, ot: 0.10, ob: 1.0, w: 1.1, te: 1, tg: 1, bu: 1, ts: 1, wo: 0.2 },
   dizzy: { dz: 1, bl: 0.3, br: 0.1, bt: -0.6, m: -0.1, ot: 0.16, ob: 0.4, w: 0.75, wo: 1, tg: 1 },
   angry: { tl: 0.95, tr: 0.95, b: 0.75, cut: 0.42, slant: 0.42, bl: -0.5, br: -0.5, bt: 1.15, m: -0.55, ot: 0.18, ob: 0.62, w: 1.0, te: 1, tg: 0.6, ps: 0.75 },
   sleepy: { tl: 0.7, tr: 0.7, b: 0.95, cut: 0.12, slant: -0.10, bl: 0.1, br: 0.1, bt: -0.35, m: 0.2, w: 0.6 },
@@ -244,7 +245,7 @@ class ScreenFace {
     else if (e === E.focus) line(C1, 4, [38, my], [58, my]);
     else if (e === E.wink || e === E.smug || e === E.grin) line(C1, 4, [38, my], [46, my + 4], [56, my + 2], [60, my - 5]);
     else { const talk = st.talk ? Math.abs(Math.sin(t * 13)) * 6 : 0; if (talk > 1) rr(C1, 48, my, 16, 3 + talk, 3); else line(C1, 4, [37, my - 3], [43, my + 3], [53, my + 3], [59, my - 3]); }
-    if (st.text) { g.fillStyle = C3; g.font = '900 15px ui-monospace, monospace'; g.textAlign = 'center'; g.fillText(st.text, 48, 13); }
+    if (st.text) { g.fillStyle = C3; g.font = '900 15px ui-monospace, monospace'; g.textAlign = 'center'; g.save(); g.scale(-1, 1); g.fillText(st.text, -48, 13); g.restore(); } // (the shader shows the picture as he sees it: mirrored)
   }
   dispose() { this.tex.dispose(); }
 }

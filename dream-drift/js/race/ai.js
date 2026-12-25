@@ -155,7 +155,9 @@ export class AIDriver {
     if (over > 0 && speed > 15 && !k.air) { thr = Math.min(thr, 0.3); if (over > 0.5 && k.boost <= 0) brk = clamp(over * 0.5, 0, 0.6); }
     // and look a second ahead: a corner that cannot be taken at this speed is braked for in time (which also ends a boost)
     const tight = speed > 15 && !k.air ? speed * this.bend(line, k, speed * 0.25, speed * 0.95) / (D.active ? lock * (TUNE.driftNeutral + TUNE.driftIn) : lock) : 0;
-    if (tight > 1.12) { thr = Math.min(thr, 0.2); if (tight > 1.3 || k.boost > 0.25) brk = Math.max(brk, 0.75); }
+    if (tight > (D.active ? 0.9 : 1.12)) { // (a slide needs room: it answers late and cannot be tightened)
+      thr = Math.min(thr, 0.2); if (tight > 1.3 || k.boost > 0.25) brk = Math.max(brk, 0.75); else if (D.active && tight > 1.02) brk = Math.max(brk, 0.45);
+    }
     // stuck facing a wall → back off a bit
     if (this.reverseT > 0) { this.reverseT -= dt; thr = 0; brk = 1; this.steer = -Math.sign(ang); ctl.drift = false; }
     else if (Math.abs(ang) > 2.0 && speed < 4) this.reverseT = 0.8;

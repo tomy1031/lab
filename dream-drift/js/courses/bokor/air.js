@@ -25,3 +25,25 @@ export function weather(ctx, course) {
   });
   return W;
 }
+
+/** cloud shadows that drift over the table: the direct light of every still thing gets patches of sun and shade.
+ *  vFogRay and ddAir come from track/sky.js (the ray from the camera, and the air of the course with its clock). */
+const SHADE = /* glsl */`#include <lights_fragment_end>
+#ifdef USE_FOG
+  { vec2 q = (cameraPosition.xz + vFogRay.xz) * 0.0135 + ddAir[9].w * vec2(0.036, 0.022);
+    float n = sin(q.x + 1.7 * sin(q.y * 0.9)) * sin(q.y * 1.3 + 1.3 * sin(q.x * 0.7)) + 0.16 * sin(q.x * 3.1 + q.y * 2.3), k = mix(1.0, 0.3, smoothstep(0.12, 0.5, n));
+    reflectedLight.directDiffuse *= k; reflectedLight.directSpecular *= k; reflectedLight.indirectDiffuse *= 0.82 + 0.18 * k; }
+#endif`;
+export function sunPatches(scene) {
+  const seen = new Set();
+  scene.traverse((o) => { for (const m of [].concat(o.material || [])) {
+    if (seen.has(m) || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial) || m.fog === false) continue; seen.add(m);
+    const cut = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', SHADE); };
+    if (Object.getOwnPropertyDescriptor(m, 'onBeforeCompile')?.set) { m.onBeforeCompile = cut; m.customProgramCacheKey = () => '|patches'; } // the road takes additions by itself
+    else {
+      const before = m.onBeforeCompile, own = m.customProgramCacheKey, name = Object.hasOwn(m, 'onBeforeCompile') ? before.toString() : '';
+      m.onBeforeCompile = function (s, r) { before.call(this, s, r); cut(s); }; m.customProgramCacheKey = function () { return own.call(this) + name + '|patches'; };
+    }
+    m.needsUpdate = true;
+  } });
+}

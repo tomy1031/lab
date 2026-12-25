@@ -36,7 +36,9 @@ def tv_col(P, N):
     c = wear(P, c, '#8a6a4a', 0.5, cE(P) * 0.92)
     v = (np.abs(q[:, 2] + 0.02) < 0.13) & (np.abs(q[:, 0]) > 0.33) & (np.abs(q[:, 1] - 0.06) < 0.115); c = mixc(c, lin(DARK), (v & (np.abs(((q[:, 1] / 0.026) % 1) - 0.5) < 0.26)).astype(f32) * 0.92)      # louvres
     bv = (q[:, 2] < -0.33) & (np.abs(q[:, 0]) < 0.15) & (np.abs(q[:, 1] - 0.055) < 0.075); c = mixc(c, lin(DARK), (bv & (np.abs(((q[:, 1] / 0.030) % 1) - 0.5) < 0.27)).astype(f32) * 0.92)
-    return c
+    k = np.stack([q[:, 0], q[:, 1] + 0.098], 1) / 0.072; d = np.hypot(k[:, 0], k[:, 1]); bk = q[:, 2] < -0.30       # a sticker on the back, the thing one sees of him in a race: his sign, a bolt
+    flash = poly2([(-0.10, 0.78), (0.46, 0.78), (0.18, 0.18), (0.52, 0.18), (-0.24, -0.82), (-0.04, -0.12), (-0.44, -0.12)])(k)
+    c = mixc(c, lin(BLUE_D), (bk & (d < 1.0)).astype(f32)); c = mixc(c, lin(TAPE), (bk & (d < 0.88)).astype(f32)); return mixc(c, lin(BLUE_D), (bk & (flash < 0)).astype(f32))
 def tv_bump(P): q = P - TV; v = ((np.abs(q[:, 0]) > 0.33) & (np.abs(q[:, 2] + 0.02) < 0.13) & (np.abs(q[:, 1] - 0.06) < 0.115)); return -0.003 * v * (np.abs(((q[:, 1] / 0.026) % 1) - 0.5) < 0.26)
 m.part('tv', None, mesh=caseM, col=tv_col, mat='enamel', w=rigid('head'), far=0.22, bump=tv_bump, ao_tint='#8a6a45', dens=0.85, neps=0.002)
 bezM = loft([rrect(w, h, 0.066 - i * 0.004, 5, 1) for i, (w, h, _) in enumerate(((0.266, 0.220, 0), (0.258, 0.212, 0), (0.246, 0.200, 0), (0.238, 0.192, 0)))], [0.238, 0.2435, 0.236, 0.196], v3(SC[0], SC[1], 0), cap0=False, cap1=False)

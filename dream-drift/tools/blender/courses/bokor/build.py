@@ -14,7 +14,7 @@ def pack(name, nodes, **k):
 
 # ---- the old palace hotel -------------------------------------------------------------------------------------------
 LOOK = {
-    'A': dict(wall=('#b4baab', 'plaster'), trim=('#f0f0ea', 'plaster'), base=('#8c9386', 'plaster'), roof=('#aab4ba', 'concrete'), glass=('#2c5f4c', 'glass'), frame='#5E2F2C', shut='#E6D3CE', rail=('#f2f2ec', 'pierced'), stair=('#d9d6cb', 'concrete')),
+    'A': dict(wall=('#bdc0c5', 'plaster'), trim=('#EEF0F2', 'plaster'), base=('#969ca6', 'plaster'), roof=('#dcdee4', 'concrete'), glass=('#1f5e54', 'glass'), frame='#4A2A3C', shut='#ead9d5', rail=('#EEF0F2', 'pierced'), stair=('#d9d6cb', 'concrete')),
     'C': dict(wall=('#cfc6c2', 'ruin'), trim=('#8f8a84', 'ruin'), base=('#a89f9a', 'ruin'), roof=('#6C6A64', 'concrete'), glass=None, frame=None, shut=None, rail=('#6d6862', 'pierced'), stair=('#8d857a', 'concrete')),
 }
 def palace(look, far=False):
@@ -127,8 +127,8 @@ def palace(look, far=False):
     for s in (0, 1):
         with b.at(-8 if s else 8, 0, -13, -PI / 2 if s else PI / 2): u = (-24, 0) if s else (0, 24); b.wall(u[0], u[1], 0, 8.2, wc, wl, [H((-1 if s else 1) * (2.5 + i * 3.2), 1.3, y, y + 2.2) for i in range(7) for y in ((3.2,) if far else (3.2, 5.95))])
     stem = [(-8, -13), (8, -13), (8, -37), (-8, -37)]; b.plan([(8, -13), (8, -37), (11, -40), (11, -44), (6, -48), (-6, -48), (-11, -44), (-11, -40), (-8, -37), (-8, -13)], 7.4, 8.2, wc, wl, top=False, close=False); lowr = [(8, -34), (11, -37), (11, -44), (6, -48), (-6, -48), (-11, -44), (-11, -37), (-8, -34)]; b.plan(lowr, 0, 8.2, wc, wl, top=False, close=False); slab([(8, -13), (8, -34), (11, -37), (11, -44), (6, -48), (-6, -48), (-11, -44), (-11, -37), (-8, -34), (-8, -13)], 8.2, .7)
-    if A: # low glass room with a curved roof at the left end
-        with b.at(-24.5, 0, -6.5, -PI / 2):
+    if A: # low glass room with a curved roof: behind the left wing, on the sea side
+        with b.at(-19.5, 0, -13, PI):
             g = [(3.4 * math.cos(t), 3.4 * math.sin(t)) for t in np.linspace(0, PI, 9)]
             for (xa, za), (xb, zb) in zip(g, g[1:]): b.face([(xb, .6, zb), (xa, .6, za), (xa, 3.0, za), (xb, 3.0, zb)], L['glass'][0], 'glass'); b.face([(xb, 0, zb), (xa, 0, za), (xa, .62, za), (xb, .62, zb)], tc, tl); b.face([(xb, 3.0, zb), (xa, 3.0, za), (xa * .75, 3.8, za * .75), (xb * .75, 3.8, zb * .75)], '#cfd8d6', 'smooth'); b.face([(xb * .75, 3.8, zb * .75), (xa * .75, 3.8, za * .75), (0, 4.2, 0)], '#cfd8d6', 'smooth'); (not far) and b.beam((xa, .6, za), (xa, 3.05, za), .1, .1, tc, tl)
     return b
@@ -136,6 +136,7 @@ def palace(look, far=False):
 # ---- the church -------------------------------------------------------------------------------------------------------
 def church(far=False):
     b = Build(1.7 if not far else 9); c, l = '#ffffff', 'rubble'; dk = '#d9c4b4'; seg = 9 if not far else 4
+    b.m.append(np.diag([-1., 1, 1, 1])) # drawn with the door on the right; the real one has door, steps and annex on the LEFT of the tower front
     win = lambda b, h, c, l: b.quad((h['x0'], h['y0'], .02), (h['x1'], h['y0'], .02), (h['x1'], h['y1'], .02), (h['x0'], h['y1'], .02), '#1c1410', 'smooth') if far else reveal(b, h, .45, c, l, ('#17110d', 'smooth'), arch=True, trim='#8f7a68', tl='concrete', seg=seg, tw=.2, tp=.05)
     blind = lambda b, h, c, l: None if far else reveal(b, h, .16, c, l, ('#c7b0a0', 'rubble'), arch=True, seg=6)
     door = lambda b, h, c, l: reveal(b, h, .7, c, l, ('#120d0a', 'smooth'), arch=True, seg=seg, trim='#8f7a68', tl='concrete', tw=.28, tp=.06)
@@ -158,7 +159,7 @@ def church(far=False):
     pr = [(3.3, 11.55), (2.55, 12.05), (1.95, 13.0), (1.25, 14.35), (.34, 15.9)]
     for (r0, y0), (r1, y1) in zip(pr, pr[1:]):
         for k in range(4):
-            with b.at(0, 0, 0, k * PI / 2): b.quad((-r0, y0, r0), (r0, y0, r0), (r1, y1, r1), (-r1, y1, r1), '#a8664a', 'rubble')
+            with b.at(0, 0, 0, k * PI / 2): b.quad((-r0, y0, r0), (r0, y0, r0), (r1, y1, r1), (-r1, y1, r1), '#94624c', 'rubble')
     b.box(-.26, .26, 15.85, 16.35, -.26, .26, '#7a6a5c', 'concrete'); b.box(-.07, .07, 16.3, 17.75, -.07, .07, '#3b3430', 'smooth'); b.box(-.45, .45, 17.15, 17.3, -.06, .06, '#3b3430', 'smooth')
     for i in range(4): b.box(2.75 + .3, 2.75 + .35 + (4 - i) * .38, 0, .18 * (i + 1), -1.5 + i * .1, 1.5 - i * .1, '#9a8b79', 'concrete', skip='lb')
     # the nave
@@ -166,12 +167,17 @@ def church(far=False):
     for s in (1, -1):
         with b.at(s * 4.25, 0, z0 if s > 0 else z1, s * PI / 2):
             u = lambda i: (i + .5) / n * (Ln - 1.4) + .7
-            b.wall(0, Ln, 0, 5.05, c, l, [hole(u(i), .85, 1.75, 4.35, win) for i in range(n) if not (s < 0 and i < 3)]); b.wall(0, Ln, 5.05, 7.3, c, l, [hole(u(i), 1.65, 5.45, 6.9, blind) for i in range(n)])
+            b.wall(0, Ln, 0, 5.05, c, l, [hole(u(i), .85, 1.75, 4.35, win) for i in range(n) if not (s < 0 and i < 3)]); b.wall(0, Ln, 5.05, 7.3, c, l, [hole(u(i), 1.65, 5.45, 6.9, blind) for i in range(0 if far else n)])
     for z, r in ((z0, 0), (z1, PI)):
-        with b.at(0, 0, z, r): b.wall(-4.25, 4.25, 0, 7.3, c, l); b.face([(-4.25, 7.3, 0), (4.25, 7.3, 0), (0, 8.55, 0)], c, l)
+        with b.at(0, 0, z, r): b.wall(-4.25, 4.25, 0, 7.3, c, l); b.face([(4.25 * math.cos(t), 7.3 + 3.1 * math.sin(t), 0) for t in np.linspace(0, PI, 13 if not far else 7)], c, l)
     nave = rect(-4.25, 4.25, z1, z0); b.sweep(nave, [(.22, 0), (.22, .45), (0, .6)], dk, l, top=False); b.sweep(nave, [(0, 7.05), (.12, 7.15), (.14, 7.3), (.42, 7.42), (.42, 7.56)], '#8d7767', 'concrete', top=False)
-    for s in (1, -1):
-        with b.at(flip=s < 0): b.quad((4.67, 7.55, z0 + .3), (4.67, 7.55, z1 - .3), (0, 8.75, z1 - .3), (0, 8.75, z0 + .3), '#7c5a48', 'scales')
+    # the round barrel vault: bare concrete under rust-brown moss, its edge standing out a little over the end walls
+    nv = 14 if not far else 6; A = np.linspace(0, PI, nv + 1); V = [(4.45 * math.cos(t), 7.5 + 3.15 * math.sin(t)) for t in A]; NN = [np.array((math.cos(t) / 4.45, math.sin(t) / 3.15, 0)) / np.hypot(math.cos(t) / 4.45, math.sin(t) / 3.15) for t in A]; zz = np.linspace(z0 + .22, z1 - .22, 9 if not far else 3)
+    for i in range(nv):
+        for j in range(len(zz) - 1):
+            moss = .5 + .5 * math.sin(i * 2.3 + j * 1.7 + 1.3 * math.sin(j * 2.9)); b.face([(*V[i], zz[j]), (*V[i], zz[j + 1]), (*V[i + 1], zz[j + 1]), (*V[i + 1], zz[j])], (1 - moss) * lin('#8a5a3c') + moss * lin('#6b3f2a'), 'concrete', [NN[i], NN[i], NN[i + 1], NN[i + 1]])
+        if not far:
+            for z, q in ((z0 + .22, 1), (z1 - .22, -1)): W_ = [(4.05 / 4.45 * V[k][0], 7.5 + (V[k][1] - 7.5) * .9) for k in (i, i + 1)]; f = [(*V[i], z), (*V[i + 1], z), (*W_[1], z), (*W_[0], z)]; b.face(f if q > 0 else f[::-1], '#7a5644', 'concrete')
     # low annex at the far end of the long side, a lean-to beside it
     ax = rect(4.25, 9.4, z1 + .2, z1 + 6.2); b.plan(ax, 0, 3.3, c, l, top=False); b.sweep(ax, [(0, 3.15), (.35, 3.25), (.35, 3.45)], '#6e5f52', 'concrete'); b.box(4.25, 8.2, 3.35, 3.55, z1 + 6.2, z1 + 9.6, '#5a4a40', 'concrete')
     for z in (z1 + 9.3,): b.box(7.8, 8.1, 0, 3.35, z - .15, z + .15, '#6e5f52', 'concrete', skip='tb')
@@ -296,29 +302,29 @@ def black(far=False):
 
 # ---- the big yellow hotel, far away ----------------------------------------------------------------------------------------------
 def hotel():
-    b = Build(40); w, y = '#E4DFC0', '#E3D36A'
+    b = Build(40); w, y = '#EDE6CC', '#E3B23A'
     def block(x0, x1, z, floors, d=16):
         H = floors * 3.4 + 1; b.box(x0, x1, 0, H, z - d, z, w, 'plaster', skip='b', top='#b5b2a4'); n = max(1, int((x1 - x0) / 4.4)); p = (x1 - x0) / n
-        for f in range(floors): b.quad((x0 + .5, f * 3.4 + 1.5, z + .05), (x1 - .5, f * 3.4 + 1.5, z + .05), (x1 - .5, f * 3.4 + 3.3, z + .05), (x0 + .5, f * 3.4 + 3.3, z + .05), '#6d7f86', 'smooth'); b.box(x0, x1, f * 3.4 + .95, f * 3.4 + 1.3, z, z + .5, '#f3efdc', 'smooth', skip='kb')
+        for f in range(floors): b.quad((x0 + .5, f * 3.4 + 2.0, z + .05), (x1 - .5, f * 3.4 + 2.0, z + .05), (x1 - .5, f * 3.4 + 3.1, z + .05), (x0 + .5, f * 3.4 + 3.1, z + .05), '#8f8a7c', 'smooth'); b.box(x0, x1, f * 3.4 + .95, f * 3.4 + 1.3, z, z + .5, '#f3efdc', 'smooth', skip='kb')
         for i in range(n + 1): b.box(x0 + i * p - .55, x0 + i * p + .55, 0, H, z, z + .7, y, 'smooth', skip='kbt')
         b.box(x0 - .6, x1 + .6, H, H + .7, z - d - .6, z + 1.0, '#f3efdc', 'smooth', skip='b')
     block(-78, -14, 0, 5); block(14, 78, 0, 5); block(-14, 14, 3, 6, 20); block(-7, 7, 4.5, 7, 12); block(-92, -78, 6, 4, 30); block(78, 92, 6, 4, 30); return b
 
 # ---- the blue base of Lok Yeay Mao, in units of the figure's height ---------------------------------------------------------------
 def base(far=False):
-    b = Build(.12 if not far else 2); c, l = '#4f9bd2', 'smooth'; k = .043; hz0 = .5; TOP = .75 # half of 1.25 x the knee width
-    y = 0; per = .543 / 3; W = [(TOP, .60), (TOP * 1.25, .60 + TOP * .25), (TOP * 1.55, .60 + TOP * .55)]
+    b = Build(.12 if not far else 2); c, l = '#79c0f8', 'smooth'; KNEE = .41; b.m.append(T(0, 0, .10)) # half her width across the knees; she sits a little behind the middle
+    per = .543 / 3; W = [(KNEE * 1.2, .47), (KNEE * 1.4, .47 + KNEE * .2), (KNEE * 1.6, .47 + KNEE * .4)] # the steps: 1.2, 1.4 and 1.6 times as wide as her knees (measured from above)
     for i, (hx, hz) in enumerate(W):
-        nxt = (W[i + 1][0] - hx) if i < 2 else .17; P = redent(hx, hz, .055, 2); t = lambda f: -(i + f) * per; hi, sh, dk = '#6fb4e2', '#3f8bc6', '#2f74ae'
+        nxt = (W[i + 1][0] - hx) if i < 2 else .17; P = redent(hx, hz, .055, 2); t = lambda f: -(i + f) * per; hi, sh, dk = '#c4e8ff', '#5aa8ee', '#3a89d8'
         prof = [(nxt - .012, t(1.0), sh), (nxt * .55, t(.86), sh), (.01, t(.74), c), (-.052, t(.655), c), (-.056, t(.62), sh), (-.030, t(.60), c), (-.024, t(.55), hi), (-.030, t(.50), c), (-.056, t(.48), dk), (-.056, t(.44), dk), (-.032, t(.42), c), (-.026, t(.37), hi), (-.032, t(.32), c), (-.058, t(.30), dk), (-.052, t(.24), sh), (-.018, t(.15), c), (0, t(.10), c), (0, t(.0), hi)]
         b.sweep(P, prof if not far else prof[::3] + [prof[-1]], c, l, top=True)
     y0 = -.543; low = redent(W[2][0] + .165, W[2][1] + .165, .055, 2); b.sweep(low, [(.012, y0 - .055), (0, y0 + .004)], '#6e6455', 'paving', top=True)
     # the gold band with its raised rim (no writing: we cannot read the original), the white altar in front
     f = W[2][1]; za, zb = f + .165, f + .062; ya, yb = -.543 + .006, -.4995
     with b.at(0, 0, 0):
-        w = .62; n = np.array([0, zb - za, 0]); q = lambda x0, x1, u0, u1, d, cc: b.quad(*[(x, ya + (yb - ya) * u, za + (zb - za) * u + d) for x, u in ((x0, u0), (x1, u0), (x1, u1), (x0, u1))], cc, 'smooth')
+        w = .44; n = np.array([0, zb - za, 0]); q = lambda x0, x1, u0, u1, d, cc: b.quad(*[(x, ya + (yb - ya) * u, za + (zb - za) * u + d) for x, u in ((x0, u0), (x1, u0), (x1, u1), (x0, u1))], cc, 'smooth')
         q(-w, w, .0, 1.0, .012, '#C9A24A'); [q(*r, .017, '#e6c670') for r in ((-w, w, 0, .1), (-w, w, .9, 1), (-w, -w + .008, 0, 1), (w - .008, w, 0, 1))]
-    b.box(-.70, .70, y0 - .055, y0 + .002, f + .20, f + .225, '#f1efe8', 'smooth', skip='b'); b.box(-.715, .715, y0 + .002, y0 + .009, f + .193, f + .232, '#ffffff', 'smooth', skip='b')
+    b.box(-.60, .60, y0 - .055, y0 + .002, f + .20, f + .225, '#f1efe8', 'smooth', skip='b'); b.box(-.615, .615, y0 + .002, y0 + .009, f + .193, f + .232, '#ffffff', 'smooth', skip='b')
     return b
 
 # ---- rock: Popokvil's two ledges, the five boats of the temple, balanced blocks by the road, boulders of the heath -------------------
@@ -362,7 +368,20 @@ def rocks():
     out['boat0'], out['boat1'] = boat(9, 3.8, 3.1, 1, .5), boat(6.6, 3.4, 2.5, 2, .35)
     out['shroom'] = S.ball((0, .8, 0), (1.9, 1.5, 1.6)).u(S.cap((0, .6, 0), (.1, 3.0, 0), 1.0, .8), .5).u(S.ball((.25, 3.75, 0), (3.1, .95, 2.4)), .35).disp(beds(.11, 4.2, 5), .5)
     out['boulder0'] = S.box((0, .55, 0), (1.25, .95, 1.0), .6, (.1, .3, .08)).disp(beds(.1, 2.2, 6), .4); out['boulder1'] = S.ball((0, .5, 0), (1.5, 1.05, 1.15)).disp(beds(.12, 2.6, 7), .4); out['boulder2'] = S.box((0, .3, 0), (1.9, .55, 1.3), .4, (0, .2, .05)).disp(beds(.1, 3.4, 8), .4)
-    T = dict(boat0=1100, boat1=900, shroom=1000, boulder0=240, boulder1=240, boulder2=240); return {k: sculpted(v, T[k], dk if 'boul' not in k else '#a09a92', .16 if 'boul' not in k else .14, i + 1) for i, (k, v) in enumerate(out.items())}
+    # the table's own rock: flat beds with deep joints, dark with age. ledge: the cut beside the road; crag: the towers people walk between ("Heaven Gate")
+    def layers(a, f, s, j=.55): # beds that stand out and step back, split by a few upright joints
+        def g(P):
+            w = S.fbm(P, .4, 2, s); y = P[:, 1] * f + 1.6 * w; n = np.floor(y / PI); bed = (np.sin(n * 12.9898 + s) * 43758.5 % 1) - .5
+            up = np.abs(np.sin(P[:, 0] * j + 3 * S.fbm(P * np.float32([1, .1, 1]), .3, 2, s + 9) + n * 1.9)) ** 12 + np.abs(np.sin(P[:, 2] * j * 1.2 + n * 2.3)) ** 14
+            return a * (bed * 1.1 - np.abs(np.cos(y)) ** 10 * .9 - up * .55 + (S.fbm(P, .7, 3, s) - .5) * 1.5 + (S.fbm(P, 2.4, 2, s + 3) - .5) * .5)
+        return g
+    out['ledge0'] = S.box((0, 1.5, 0), (5.6, 2.3, 1.7), .35).u(S.box((-1.7, 4.0, -.6), (3.4, .9, 1.4), .3), .3).u(S.box((3.0, .4, 1.5), (2.0, .9, 1.0), .3), .3).disp(layers(.42, 3.4, 11), 1.0)
+    out['ledge1'] = S.box((0, 1.1, 0), (4.4, 1.9, 1.6), .35).u(S.box((1.6, 2.9, -.5), (2.7, .8, 1.3), .3), .3).u(S.box((-2.9, .2, 1.3), (1.6, .8, 1.1), .3), .3).disp(layers(.40, 3.9, 23), 1.0)
+    out['crag0'] = S.cap((0, 0, 0), (.3, 4.6, .1), 1.35, 1.0).u(S.box((.3, 4.9, 0), (1.7, .75, 1.3), .35), .3).u(S.box((-.4, 2.6, .2), (1.6, .5, 1.4), .3), .25).disp(layers(.36, 3.6, 31, .8), 1.0)
+    out['crag1'] = S.cap((-1.1, 0, 0), (-1.3, 3.4, .2), 1.2, 1.0).u(S.cap((1.5, 0, -.3), (1.2, 5.4, -.2), 1.1, .8), .3).u(S.box((-1.3, 3.8, .1), (1.5, .6, 1.2), .3), .25).u(S.box((1.1, 5.6, -.2), (1.45, .55, 1.15), .3), .25).disp(layers(.34, 3.9, 47, .8), 1.0)
+    out['crag2'] = S.box((0, .9, 0), (2.4, 1.3, 1.7), .4).u(S.box((-.5, 2.5, -.2), (1.7, .7, 1.4), .3), .3).u(S.box((.1, 3.6, -.1), (2.0, .5, 1.5), .3), .25).disp(layers(.34, 4.2, 59, .8), 1.0)
+    T = dict(boat0=800, boat1=700, shroom=750, boulder0=240, boulder1=240, boulder2=240, ledge0=1050, ledge1=800, crag0=850, crag1=1050, crag2=750); C = dict(boul='#a09a92', ledg='#a39a8e', crag='#968f86')
+    return {k: sculpted(v, T[k], C.get(k[:4], dk), .16 if 'boul' not in k else .14, i + 1) for i, (k, v) in enumerate(out.items())}
 
 # ---- small things that come more than once --------------------------------------------------------------------------------------------
 def gazebo():
@@ -370,6 +389,22 @@ def gazebo():
     for i in range(6): b.lathe([(.19, .1), (.16, 2.7)], '#f0f0ea', 'plaster', 8, x=2.9 * math.sin(i * PI / 3), z=2.9 * math.cos(i * PI / 3))
     b.lathe([(.5, .16), (.12, .22), (.1, .8), (1.2, .84), (1.2, .92), (0, .94)], '#5a3a28', 'planks', 12)
     for i in range(6): a = i * PI / 3 + .5; x, z = 1.75 * math.sin(a), 1.75 * math.cos(a); b.box(x - .24, x + .24, .16, .62, z - .24, z + .24, '#4a2f20', 'planks', skip='b')
+    return b
+def villa(seed=7):
+    """one of the small French houses of the 1920s: roofless concrete walls with empty square windows, broken along the top"""
+    b = Build(1.6); c, l = '#cdbb9f', 'plaster'; r = np.random.default_rng(seed); W, D, t = 8.6, 6.2, .34; none = lambda *a: None
+    for side, (L, x, z, turn, H, holes) in enumerate(((W, 0, D / 2, 0, (3.5, 3.6, 2.9, 1.7), ((-2.9, 1.1, .95, 2.5), (-.2, 1.2, 0, 2.55), (2.7, .1, .95, 1.0))), (D, W / 2, 0, PI / 2, (1.7, 2.6, 3.9, 3.4), ((-.3, 1.1, .95, 2.4),)), (W, 0, -D / 2, PI, (3.4, 3.5, 3.5, 3.5), ((-2.6, 1.1, .95, 2.5), (0, 1.1, .95, 2.5), (2.6, 1.1, .95, 2.5))), (D, -W / 2, 0, -PI / 2, (3.5, 4.9, 4.7, 3.5), ((.2, 1.3, 1.1, 2.6),)))):
+        n = len(H); w = L / n
+        with b.at(x, 0, z, turn):
+            for i, h in enumerate(H):
+                a, e = -L / 2 + i * w, -L / 2 + (i + 1) * w; hs = [hole(cx, ww, y0, min(y1, h - .25), lambda b, q, c, l: reveal(b, q, t, c, l)) for cx, ww, y0, y1 in holes if a + .1 < cx - ww / 2 and cx + ww / 2 < e - .1 or a <= cx < e]; hs = [q for q in hs if q['y1'] > q['y0'] + .3]
+                hs = [{**q, 'x0': max(q['x0'], a + .06), 'x1': min(q['x1'], e - .06)} for q in hs]; b.wall(a, e, 0, h, c, l, hs); b.quad((a, h, 0), (e, h, 0), (e, h, -t), (a, h, -t), '#c2b8ac', 'concrete')
+                with b.at((a + e) / 2, 0, -t, PI): b.wall(-w / 2, w / 2, 0, h, '#b9a88e', l, [{**q, 'x0': (a + e) / 2 - q['x1'], 'x1': (a + e) / 2 - q['x0'], 'make': none} for q in hs])
+                for q, o in ((a, H[i - 1] if i else 0), (e, H[i + 1] if i < n - 1 else 0)):
+                    if o < h: P = [(q, o, 0), (q, o, -t), (q, h, -t), (q, h, 0)]; b.face(P if q == e else P[::-1], '#c2b8ac', 'concrete')
+    b.box(-W / 2 - .3, W / 2 + .3, -.5, .12, -D / 2 - .3, D / 2 + .3, '#8f8a84', 'concrete', skip='b'); b.box(-1.1, .7, -.4, .06, D / 2 + .3, D / 2 + 1.0, '#8f8a84', 'concrete', skip='b')
+    for x, z, h, q in ((2.6, .8, .5, .4), (1.4, -1.2, .35, 1.2), (3.2, 2.6, .4, 2.0), (4.9, 3.6, .35, .7)):
+        with b.at(x, .05, z, q, rx=.15, rz=.1): b.slab(1.2, .8, h, '#c4b59c', 'plaster', r, 7, .05)
     return b
 def urn():
     b = Build(3); b.lathe([(.34, 0), (.36, .08), (.2, .16), (.15, .32), (.2, .42), (.44, .62), (.52, .9), (.5, 1.02), (.62, 1.12), (.62, 1.18), (.5, 1.16), (0, 1.12)], '#E0951f', 'smooth', 14); b.lathe([(.44, 1.12), (.5, 1.3), (.36, 1.5), (0, 1.6)], '#56772f', 'smooth', 9)
@@ -397,7 +432,7 @@ WHAT = {
     'wat': lambda: pack('wat', {'hall': wat(), 'hall_far': wat(True), 'stupa': stupa(), 'stupa_far': stupa(True), 'court': court()}),
     'black': lambda: pack('black', {'near': black(), 'far': black(True)}), 'hotel': lambda: pack('hotel', {'far': hotel()}),
     'falls': lambda: pack('falls', {'near': falls()}, dist=4, floor=-1.0), 'rocks': lambda: pack('rocks', {**rocks(), 'stack': stack()}, dist=3), 
-    'base': lambda: pack('base', {'near': base(), 'far': base(True)}, dist=.25, floor=-.6), 'bits': lambda: pack('bits', {'gazebo': gazebo(), 'urn': urn(), 'horse': animal('horse'), 'ox': animal('ox'), 'deer': deer()}, dist=1.5),
+    'base': lambda: pack('base', {'near': base(), 'far': base(True)}, dist=.25, floor=-.6), 'bits': lambda: pack('bits', {'gazebo': gazebo(), 'urn': urn(), 'horse': animal('horse'), 'ox': animal('ox'), 'deer': deer(), 'villa': villa()}, dist=1.5),
 }
 if __name__ == '__main__':
     for w in [a for a in sys.argv[1:] if not a.startswith('--')] or WHAT: WHAT[w]()

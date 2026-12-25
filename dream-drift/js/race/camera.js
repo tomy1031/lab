@@ -138,7 +138,7 @@ export class RaceCamera {
     this.rollF.step(-clamp(k.speed * k.yawRate / 34, -1, 1) * 0.026 * calm - (D.active ? D.dir * 0.016 : 0), 5, dt); this.roll = this.rollF.x;
 
     // in a drift the lens also looks a little into the corner: the kart slides towards the outside of the picture
-    this.panF.step(-(D.active ? D.dir * (0.075 + 0.035 * k.driftSteer) * k.driftBlend : clamp(this.lead, -1, 1) * 0.03), 3.4, dt);
+    this.panF.step(-(D.active ? D.dir * (0.055 + 0.03 * k.driftSteer) * k.driftBlend : clamp(this.lead, -1, 1) * 0.03), 3.4, dt);
 
     this.lift.step(this.overKarts(race, k), this.lift.x < this.liftT ? 5 : 2.4, dt);
     _a.set(this.ax.x, this.gy.x + this.drop.x, this.az.x);

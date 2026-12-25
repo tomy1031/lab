@@ -2,7 +2,7 @@
 // and the gulf far below, the sea of clouds under the edge and the banks that drift across the road.
 import * as THREE from 'three';
 import { texture } from '../../engine/assets.js';
-import { open, patch, kitTexture, roadFinder, groundAssets } from '../../track/kit/index.js';
+import { open, patch, kitTexture, roadFinder, groundAssets, shapeDist } from '../../track/kit/index.js';
 import { fbm2 } from '../../track/kit/land.js';
 import { sunDirOf, light } from '../../track/sky.js';
 import { makeRng, mod } from '../../engine/util.js';
@@ -19,13 +19,15 @@ export function ground(ctx, P) {
   const side = (x, z, k) => (x - track.P[k].x) * track.R[k].x + (z - track.P[k].z) * track.R[k].z;
   // the wet forest of the foot and the climb: the west side of the mountain (by place, not by lap: no seam in the middle of the table)
   const wood = (x, z) => { const n = (fbm2(x * 0.02 + 3, z * 0.02, 3) - 0.5) * 50; return (1 - sm(-88, -48, x + n)) * sm(-132, -92, z + n * 0.6); };
+  const Y = P.yeay, court = [Y.x + Math.sin(Y.ry) * 11, Y.z + Math.cos(Y.ry) * 11], xz = (f, d) => { const p = P.at(f, d); return [p.x, p.z]; };
+  const paths = [{ path: [xz(0.2, 13), xz(0.208, 24), xz(0.2165, 33), xz(0.226, 38), xz(0.235, 31), xz(0.241, 14)], width: 1 }, { path: [xz(0.1115, -13), xz(0.114, -22), [P.church.x + Math.sin(P.church.ry) * 6, P.church.z + Math.cos(P.church.ry) * 6]], width: 1.4 }];
   K.terrain({ size: 760, below: 0.42, shape: mountain(track, P), apron: 0, macro: 0.021,
-    layers: [{ tex: 'meadow', colors: ['#565e33', '#837c4a'], size: 3.2 }, { tex: 'gravel', colors: ['#a79d8b', '#cfc4a8'], size: 3.4, contrast: 0.75 }, { tex: 'rock', colors: ['#4b4540', '#7d756f'], size: 7, relief: 1.2 }, { tex: 'litter', colors: ['#3f4a22', '#5c6330'], size: 2.6 }],
+    layers: [{ tex: 'meadow', colors: ['#465427', '#7d7a40'], size: 3.2 }, { tex: 'gravel', colors: ['#93876f', '#c8bb9a'], size: 3.4, contrast: 0.8 }, { tex: 'rock', colors: ['#38342f', '#857b70'], size: 5.5, relief: 1.5, contrast: 1.2 }, { tex: 'litter', colors: ['#3f4a22', '#5c6330'], size: 2.6 }],
     auto: { road: 1, steep: 2, patch: 0 }, roadBand: 2.6, slope: [0.75, 1.25],
     mix(x, y, z, i) { // sand and flat rock between the plants up on the heath, leaves and fern floor in the wet forest
       const w = wood(x, z), n = fbm2(x * 0.045 + 9, z * 0.045, 3), r = fbm2(x * 0.03 - 31, z * 0.03 + 4, 3);
-      const plaza = Math.max(1 - sm(30, 36, Math.hypot(x - P.yeay.x, z - P.yeay.z)), 0);
-      return [Math.max(sm(0.6, 0.72, n) * 0.85 * (1 - w), plaza), sm(0.62, 0.7, r) * 0.9 * (1 - w * 0.6) * (1 - plaza), Math.max(w * sm(2, 8, i.edge), sm(0.55, 0.75, n) * w)];
+      const plaza = Math.max(1 - sm(21, 24, Math.hypot(x - court[0], z - court[1]) + (n - 0.5) * 5), 0), sand = 1 - sm(1.3, 2.6, Math.min(...paths.map((p) => shapeDist(p, x, z))) + (n - 0.5) * 3); // the white sand paths of the heath
+      return [Math.max(sm(0.6, 0.72, n) * 0.6 * (1 - w), plaza, sand), sm(0.55, 0.68, r) * 0.9 * sm(0.22, 0.55, i.slope) * (1 - plaza), Math.max(w * sm(2, 8, i.edge), sm(0.55, 0.75, n) * w)];
     },
   });
   return { wood, side: (x, z) => { const q = near(x, z); return { edge: q.d - track.wallD(q.k), k: q.k, s: Math.sign(side(x, z, q.k)), f: q.k / N }; } };
@@ -44,7 +46,28 @@ export function flanks(ctx, P, G) {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = id[j * (nx + 1) + i], d = id[j * (nx + 1) + i + 1], e = id[(j + 1) * (nx + 1) + i], f = id[(j + 1) * (nx + 1) + i + 1]; if (a < 0 || d < 0 || e < 0 || f < 0) continue; idx.push(a, e, d, d, e, f); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: texture(T + 'canopy.webp'), normalMap: texture(T + 'canopy_n.webp', { srgb: false }), normalScale: new THREE.Vector2(1.5, 1.5), vertexColors: true, roughness: 0.95 }));
-  m.name = 'bokor-flanks'; K.add(m); return m;
+  m.name = 'bokor-flanks'; K.add(m); spurs(ctx, m.material); return m;
+}
+
+// the next spurs of the mountain: dark forested ridges that run out into the haze, one behind the other. [x, z, height of the crest], half width
+const SPURS = [
+  [[[330, -470, 66], [390, -300, 58], [440, -150, 40], [500, 0, 34], [540, 150, 8], [620, 300, -22], [700, 430, -70]], 150],
+  [[[640, -720, 96], [800, -480, 92], [930, -260, 70], [1060, 0, 52], [1180, 260, 20], [1300, 520, -30], [1380, 680, -72]], 260],
+  [[[-430, 150, 40], [-440, 290, 30], [-430, 400, 4], [-400, 520, -30], [-380, 620, -70]], 140],
+  [[[-560, -420, 84], [-740, -120, 92], [-860, 180, 66], [-960, 460, 24], [-1040, 700, -34], [-1080, 840, -74]], 280],
+];
+function spurs(ctx, mat) {
+  const pos = [], uv = [], cc = [], idx = [], c = col('#fff'), dark = col('#7f9480'), pale = col('#dfe6c0'), step = ctx.quality === 'high' ? 15 : 24;
+  for (const [path, wide] of SPURS) {
+    const crv = new THREE.CatmullRomCurve3(path.map(([x, z, y]) => new THREE.Vector3(x, y, z))), nu = Math.round(crv.getLength() / step), nv = 16, row = pos.length / 3, p = new THREE.Vector3(), t = new THREE.Vector3();
+    for (let i = 0; i <= nu; i++) { crv.getPointAt(i / nu, p); crv.getTangentAt(i / nu, t); const l = Math.hypot(t.x, t.z) || 1; for (let j = 0; j <= nv; j++) {
+      const v = (j / nv) * 2 - 1, w = v * wide * (1 + 0.35 * (fbm2(i * 0.3 + wide, v * 2, 2) - 0.5)), x = p.x - (t.z / l) * w, z = p.z + (t.x / l) * w, gully = fbm2(x * 0.011, z * 0.011, 3), crown = (fbm2(x * 0.09, z * 0.09, 2) - 0.5) * 11;
+      pos.push(x, mix(LOW - 8, p.y, Math.pow(1 - Math.abs(v) ** 1.5, 1.15) * (0.72 + 0.56 * gully)) + crown * (1 - v * v), z); uv.push(x / 105, -z / 105); c.copy(dark).lerp(pale, fbm2(x * 0.012, z * 0.012, 3)); cc.push(c.r, c.g, c.b);
+    } }
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = row + i * (nv + 1) + j, b = a + nv + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat); m.name = 'bokor-spurs'; m.frustumCulled = false; open(ctx).add(m);
 }
 
 /** forest, fields, salt pans, beach and the gulf, 115 m below the edge */

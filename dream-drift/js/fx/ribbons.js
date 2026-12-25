@@ -68,6 +68,7 @@ class Ribbon {
   add(x, y, z) {
     if (!this.open_) return;
     const p = this.p, h = this.head * 4;
+    if (this.n === 1 && Math.hypot(x - p[h], y - p[h + 1], z - p[h + 2]) > 14) this.n = 0;
     // the newest point rides along until it is `gap` away from the one before
     if (this.n > 1) {
       const q = ((this.head + PTS - 1) % PTS) * 4, d = Math.hypot(x - p[q], y - p[q + 1], z - p[q + 2]);

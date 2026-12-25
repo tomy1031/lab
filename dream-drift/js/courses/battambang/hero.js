@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { modelParts, solidMaterial } from '../../track/kit/index.js';
 import { SURF_SIZE } from '../../track/kit/core.js';
+import { makeRng } from '../../engine/util.js';
 
 const cache = new Map(), c = new THREE.Color();
 export function heroGeo(file, node) {
@@ -17,7 +18,21 @@ export function heroGeo(file, node) {
   cache.set(key, g); return g;
 }
 /** a model with its far version at some places */
-export function hero(K, file, node, spots, { near = 70, far = Infinity, ...o } = {}) { return K.place([heroGeo(file, node), heroGeo(file, node + '_far')], spots, { to: [near, far], name: node, ...o }); }
+export function hero(K, file, node, spots, { near = 70, far = Infinity, ...o } = {}) { const k = file + '|' + node, h = K.heroes.get(k); if (h) h.spots.push(...spots); else K.heroes.set(k, { file, node, spots: [...spots], near, far, o }); }
+
+/** Every call of kit trees / crowd / place makes its own six draw calls, and this course plants in the order of the lap, bit by bit. So all calls
+ *  are only noted down while it is built; the function returned plants each kind once. */
+export function gather(K) {
+  const { trees, crowd } = K, woods = new Map(), people = new Map(), rng = makeRng(77); K.heroes = new Map();
+  const LEAN = { coconut: 0.11, sugarPalm: 0.025, broadleaf: 0.02, hedge: 0 }, GREEN = { leaf: ['#3a6f30', '#57903e', '#7cab4a'], bark: '#75614c' };
+  K.trees = (kind, spots, { height, palette, c } = {}) => { if (kind === 'broadleaf') palette = GREEN; const k = kind + JSON.stringify(palette || 0); if (!woods.has(k)) woods.set(k, { kind, palette, spots: [] }); woods.get(k).spots.push(...spots.map((s) => ({ ...s, h: s.h ?? rng.range(...height), c: s.c ?? c }))); };
+  K.crowd = (spots, { palette = 'khmer', excited = 0.5, height, kids } = {}) => { const wild = excited > 0.55, k = palette + wild; if (!people.has(k)) people.set(k, { spots: [], o: { palette, excited: wild ? 0.85 : 0.3, kids: kids ?? 0.1, height, far: 120 } }); people.get(k).spots.push(...spots); };
+  return () => {
+    K.trees = trees; K.crowd = crowd;
+    for (const { kind, palette, spots } of woods.values()) K.trees(kind, spots, { palette, lean: LEAN[kind] ?? 0.05 }); for (const { spots, o } of people.values()) K.crowd(spots, o);
+    for (const h of K.heroes.values()) K.place([heroGeo(h.file, h.node), heroGeo(h.file, h.node + '_far')], h.spots, { to: [h.near, h.far], name: h.node, ...h.o });
+  };
+}
 /** one that moves by itself */
 export function heroMesh(K, file, node) { const m = new THREE.Mesh(heroGeo(file, node), solidMaterial(K)); m.castShadow = m.receiveShadow = true; m.name = node; return m; }
 

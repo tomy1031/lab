@@ -24,14 +24,14 @@ export const RECIPES = {
     towers: [],
     sheets: [{ height: 9, scale: 8, stretch: 0.24, turn: 32, cover: 0.40, soft: 0.5, strength: 0.42, light: ['#fffaf0', 0.9], away: ['#eef4fa', 0.8], haze: 110 }],
   },
-  candy: {
-    sun: ['#fff1e2', 1.0], ambient: ['#ffdcf0', 0.66], below: ['#dcb0ea', 0.52], haze: 46, hazeLow: 1.5, sigma: 17, silver: 0.8,
-    fields: [{ base: 0.9, height: 0.95, cell: 3.1, share: 0.24, width: 0.42, lumps: 0.95, sharp: 2.8, seed: 9, near: 2.0, far: 55 }],
+  candy: { // half past four, late in the year: the sun low over the harbour, cream on its side of the clouds, rose and lilac behind
+    sun: ['#fff1e4', 1.14], ambient: ['#ffd2e0', 0.62], below: ['#cda2e0', 0.6], haze: 40, hazeLow: 1.4, sigma: 17, silver: 1.0,
+    fields: [{ base: 0.9, height: 0.95, cell: 3.1, share: 0.2, width: 0.42, lumps: 0.95, sharp: 2.8, seed: 9, near: 2.0, far: 55 }],
     towers: [
-      ...massif(-104, 22, 7.8, 3.5, 2.6, { lumps: 0.85 }), ...massif(-60, 27, 9.8, 4.4, 8.1, { lumps: 0.85 }), ...massif(-8, 22, 6.4, 3.1, 4.9, { lumps: 0.85 }),
+      ...massif(-104, 22, 8.2, 3.6, 2.6, { lumps: 0.85 }), ...massif(-60, 27, 9.8, 4.4, 8.1, { lumps: 0.85 }), ...massif(-8, 22, 6.4, 3.1, 4.9, { lumps: 0.85 }),
       ...massif(58, 26, 8.6, 3.9, 6.2, { lumps: 0.85 }), ...massif(122, 23, 7.0, 3.4, 3.1, { lumps: 0.85 }), ...massif(-168, 25, 9.0, 3.9, 5.5, { lumps: 0.85 }),
     ],
-    sheets: [{ height: 8, scale: 8, stretch: 0.34, turn: -35, cover: 0.45, soft: 0.5, strength: 0.4, light: ['#fff2f6', 0.9], away: ['#ffd8ec', 0.85] }],
+    sheets: [{ height: 8, scale: 8, stretch: 0.34, turn: -35, cover: 0.45, soft: 0.5, strength: 0.4, light: ['#ffe9d8', 0.95], away: ['#ffd2dc', 0.85] }],
   },
   forest: {
     sun: ['#b9d0ff', 0.36], ambient: ['#4a6fb4', 0.12], below: ['#1c2c62', 0.16], haze: 34, hazeLow: 1.4, sigma: 13, silver: 2.2,

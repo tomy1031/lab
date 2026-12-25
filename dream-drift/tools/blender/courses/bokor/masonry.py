@@ -121,7 +121,7 @@ def reveal(b, h, d, c, l, back=None, arch=False, trim=None, seg=8, tw=0.14, tp=0
         out = [(x0, y0), (x1, y0)] + A
     else: out = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
     n = len(out)
-    for i in range(n): p, q = out[i], out[(i + 1) % n]; (np.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6) and b.face([(p[0], p[1], 0), (p[0], p[1], -d), (q[0], q[1], -d), (q[0], q[1], 0)], c, l)
+    for i in range(n): p, q = out[i], out[(i + 1) % n]; (np.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6) and b.face([(q[0], q[1], 0), (q[0], q[1], -d), (p[0], p[1], -d), (p[0], p[1], 0)], c, l)  # they look INTO the opening
     if back: b.face([(p[0], p[1], -d) for p in out], *back)
     if trim:
         P = np.array(out); m = P.mean(0); O = np.array([p + np.sign(p - m) * tw if not arch else p + (np.array([0, 0]) if i < 2 else (p - [cx, ys]) / r * tw) + (np.array([(-1 if i == 0 else 1) * tw, 0]) if i < 2 else 0) for i, p in enumerate(P)])

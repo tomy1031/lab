@@ -75,7 +75,7 @@ const check = (cond, msg) => { log(cond ? 'ok  ' : 'FAIL', msg); if (!cond) fail
   check(r.on > 8 && !r.hurt && r.pop && r.hurt2 && r.end <= 0, `shield takes one hit, not two, and runs out (${JSON.stringify(r)})`);
   for (const [id, secs, what] of [['comet', 6.5, 'spin'], ['giant', 7, 'flat'], ['express', 5, 'launch']]) {
     r = await page.evaluate(([id, secs]) => { // drive into the back of the one ahead while it runs
-      const lane = id === 'express' ? T.r.line[T.me.idx] * 0.8 : 0; // (the express keeps to the racing line)
+      T.set(); const lane = id === 'express' ? T.r.line[(T.me.idx + 10) % T.r.track.N] * 0.8 : 0; // (the express keeps to the racing line; they meet some 20 m on)
       T.set({ ahead: 9, behind: -60, side: lane }); T.use(id); const on = T.me[id] > 0; let hit = ''; T.go(2.2, { throttle: 1 }, () => { hit = T.V[0].hitKind || (T.V[0].flat > 0 ? 'flat' : ''); return hit; });
       const safe = id === 'giant' || !T.it.hurt(T.me, 'tumble', T.V[0], 'bubble', T.me.pos); T.go(secs); return { on, hit, safe, end: T.me[id], me: T.me.spin > 0 }; }, [id, secs]);
     check(r.on && r.hit && r.safe && r.end <= 0, `${id}: runs into a kart (${r.hit}; wanted something like ${what}), cannot be hurt, ends after ${secs} s`);

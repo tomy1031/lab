@@ -1,11 +1,11 @@
 // ui/charpreview.js — the stage of the character select screen: the chosen racer in their kart, large, on a polished
 // floor that mirrors them, in front of a backdrop in their own colours; a new choice drives in, brakes and shows off.
 import * as THREE from 'three';
-import { CHARACTERS, buildKart, animateDriver, holdExpression, studioEnv, EXPR } from '../race/characters.js';
+import { CHARACTERS, buildKart, animateDriver, studioEnv } from '../race/characters.js';
 import { damp, clamp } from '../engine/util.js';
 
-// how the racers present themselves: which clip they play when picked (race/racers/anim.js) and the camera's extra distance
-const SHOW = { luna: ['pump', 0], bolt: ['calc', 0], chili: ['wave', -0.5], garu: ['wave', 0.4], abuku: ['pump', 0.3], doron: ['bow', 0.9], popo: ['wave', -0.1], goro: ['cheer', 0.7] };
+// the camera's extra distance (tall hats, wide arms). What they do when they are picked is `pick` in race/racers/clips.js
+const ROOM = { chili: -0.4, garu: 0.4, abuku: 0.3, doron: 1.1, goro: 0.8, luna: 0.2 };
 
 const BACK_VS = 'varying vec2 vP; void main() { vP = position.xy; gl_Position = vec4( position.xy, 0.9999, 1.0 ); }';
 const BACK_FS = `varying vec2 vP; uniform vec3 uA, uB; uniform float uT, uAsp, uPop, uHor;
@@ -88,8 +88,7 @@ export class CharPreview {
     } else if (!quiet) { this.greeted = false; this.in = Math.max(this.in, 0.55); }
   }
   greet() {
-    const s = SHOW[this.c.id] || ['wave', 0]; this.greeted = true; this.hop = 1;
-    if (!this.cur.act?.(s[0], { force: true })) holdExpression(this.cur, EXPR.happy, 1.4);
+    this.greeted = true; this.hop = 1; this.cur.act('pick', { force: true });
   }
 
   start() {
@@ -130,7 +129,7 @@ export class CharPreview {
     this.marks.rotation.y = -t * 0.12;
     const P = this.dust.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const a = this.seed[i * 4] * 6.283 + t * 0.12, R = 1.6 + this.seed[i * 4 + 1] * 1.9, yy = (this.seed[i * 4 + 2] * 3.4 + t * (0.10 + this.seed[i * 4 + 3] * 0.16)) % 3.4; P.setXYZ(i, Math.cos(a) * R, yy, Math.sin(a) * R - 0.4); } P.needsUpdate = true;
     // the camera: low, a little closer on a narrow canvas; on a wide one the kart stands right of the name
-    const asp = this.cam.aspect, d = (asp < 1 ? 8.4 : asp > 1.6 ? 6.5 : 7.1) + (SHOW[c.id]?.[1] || 0), ox = asp > 1.2 ? -0.72 : 0;
+    const asp = this.cam.aspect, d = (asp < 1 ? 8.4 : asp > 1.6 ? 6.5 : 7.1) + (ROOM[c.id] || 0), ox = asp > 1.2 ? -0.72 : 0;
     this.cam.position.set(ox + Math.sin(t * 0.23) * 0.12, 1.72, d); this.cam.lookAt(ox, 1.18, 0); this.cam.updateMatrixWorld(); _v.set(ox, 0, -9).project(this.cam); this.bu.uHor.value = clamp(_v.y, -1, 1);
     this.draw();
   }
