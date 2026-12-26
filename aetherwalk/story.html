@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WINDWALKER — 物語と冒険ガイド | Adventure Guide</title>
+<meta name="description" content="WINDWALKER のわかりやすいあらすじ、5つの町、冒険者ギルド、4種類の魔法と音声詠唱、レベルアップと戦闘ガイド。">
+<link rel="icon" type="image/png" href="img/icon-192.png">
+<style>
+  :root {
+    --bg: #0b111c;
+    --bg2: #121c2d;
+    --card: rgba(16, 24, 38, 0.9);
+    --ink: #f5f0e6;
+    --ink-dim: rgba(245, 240, 230, 0.78);
+    --ink-soft: rgba(245, 240, 230, 0.56);
+    --gold: #ebd08c;
+    --gold-hi: #fff3cf;
+    --aqua: #5eeeff;
+    --green: #4ef29c;
+    --fire: #ff7a45;
+    --line: rgba(235, 208, 140, 0.28);
+    --serif: "Shippori Mincho", "Hiragino Mincho ProN", Georgia, serif;
+    --sans: "Zen Kaku Gothic New", "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); line-height: 1.85; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--aqua); }
+
+  /* Sticky Top Bar */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 12px clamp(16px, 4vw, 40px);
+    background: rgba(11, 17, 28, 0.9); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { font-family: var(--serif); font-size: 18px; font-weight: 700; letter-spacing: 0.14em; color: var(--gold-hi); text-decoration: none; }
+  .nav { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; }
+  .nav a { color: var(--ink-dim); text-decoration: none; font-weight: 600; }
+  .nav a:hover { color: var(--gold); }
+  .top-actions { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.06em;
+    padding: 7px 14px; border-radius: 6px; cursor: pointer; text-decoration: none;
+    border: 1px solid var(--line); background: rgba(20, 30, 46, 0.9); color: var(--ink);
+    transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--aqua); color: #fff; }
+  .btn.primary { background: linear-gradient(180deg, #f3e0a8, #d4b162); color: #0c121e; border-color: #fff3cf; }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.bgm-on { background: rgba(94, 238, 255, 0.2); border-color: var(--aqua); color: #fff; }
+
+  /* Hero */
+  .hero {
+    position: relative; overflow: hidden;
+    padding: clamp(48px, 8vh, 88px) clamp(18px, 4vw, 40px) clamp(40px, 6vh, 72px);
+    background:
+      linear-gradient(180deg, rgba(11,17,28,0.68) 0%, rgba(11,17,28,0.88) 72%, var(--bg) 100%),
+      url("img/story-keyart.jpg") center / cover no-repeat;
+    border-bottom: 1px solid var(--line);
+  }
+  .hero-in { max-width: 920px; margin: 0 auto; text-align: center; }
+  .kicker { font-size: 12px; letter-spacing: 0.26em; color: var(--aqua); font-weight: 700; margin-bottom: 10px; }
+  .hero h1 {
+    margin: 0; font-family: var(--serif); font-size: clamp(30px, 5vw, 52px);
+    letter-spacing: 0.08em; color: var(--gold-hi); line-height: 1.25;
+  }
+  .hero-lead {
+    max-width: 700px; margin: 16px auto 24px; font-size: clamp(15px, 1.8vw, 17.5px);
+    color: var(--ink); line-height: 1.9;
+  }
+  .hero-ctas { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+
+  /* Container & Sections */
+  main { max-width: 1040px; margin: 0 auto; padding: 36px clamp(16px, 4vw, 32px) 84px; }
+  section { margin-bottom: 58px; scroll-margin-top: 76px; }
+  .sec-head { margin-bottom: 20px; border-left: 4px solid var(--gold); padding-left: 14px; }
+  .sec-head small { display: block; font-size: 11px; letter-spacing: 0.2em; color: var(--aqua); font-weight: 700; }
+  .sec-head h2 { margin: 2px 0 4px; font-family: var(--serif); font-size: clamp(22px, 3vw, 28px); color: #fff; }
+  .sec-head p { margin: 0; font-size: 14.5px; color: var(--ink-dim); }
+
+  /* Quick Premise Summary Box */
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 18px 20px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 16.5px; color: var(--gold-hi); display: flex; align-items: center; gap: 8px; }
+  .card p { margin: 0; font-size: 14px; color: var(--ink-dim); line-height: 1.75; }
+
+  /* 4-Step Prologue Timeline */
+  .steps { display: grid; gap: 14px; }
+  .step {
+    display: grid; grid-template-columns: 74px 1fr; gap: 16px; align-items: start;
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px;
+  }
+  .step-num {
+    width: 64px; height: 64px; border-radius: 10px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; background: rgba(235, 208, 140, 0.14);
+    border: 1px solid var(--gold); color: var(--gold-hi); font-weight: 800; font-size: 18px;
+  }
+  .step-num small { font-size: 10px; letter-spacing: 0.12em; color: var(--aqua); font-weight: 700; }
+  .step h3 { margin: 0 0 6px; font-size: 17px; color: #fff; }
+  .step p { margin: 0; font-size: 14.5px; color: var(--ink-dim); }
+  .quote {
+    margin: 10px 0 0; padding: 8px 14px; border-left: 3px solid var(--aqua);
+    background: rgba(94, 238, 255, 0.06); border-radius: 4px; font-size: 14px; color: #fff8e6;
+  }
+
+  /* Characters & Towns */
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .tag {
+    display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+    padding: 2px 8px; border-radius: 999px; margin-bottom: 8px;
+    background: rgba(94, 238, 255, 0.14); color: var(--aqua); border: 1px solid rgba(94, 238, 255, 0.35);
+  }
+  .tag.gold { background: rgba(235, 208, 140, 0.14); color: var(--gold-hi); border-color: var(--line); }
+  .tag.safe { background: rgba(78, 242, 156, 0.14); color: var(--green); border-color: rgba(78, 242, 156, 0.4); }
+
+  /* Spell Cards */
+  .spell-card {
+    background: var(--card); border-radius: 10px; padding: 18px;
+    border: 1px solid var(--line); border-top: 3px solid var(--sc, var(--aqua));
+  }
+  .spell-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .spell-top h3 { margin: 0; font-size: 17px; color: #fff; }
+  .spell-mp { font-size: 12px; font-weight: 800; color: var(--sc, var(--aqua)); }
+  .spell-meta { margin-top: 10px; font-size: 12.5px; color: var(--ink-soft); }
+
+  /* Difficulty Table */
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; border: 1px solid var(--line); font-size: 14px; }
+  th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.07); }
+  th { background: rgba(235, 208, 140, 0.1); color: var(--gold-hi); font-weight: 700; }
+  tr:last-child td { border-bottom: 0; }
+
+  footer {
+    text-align: center; padding: 28px 16px 48px; color: var(--ink-soft); font-size: 13px;
+    border-top: 1px solid var(--line);
+  }
+  @media (max-width: 600px) {
+    .step { grid-template-columns: 1fr; }
+    .step-num { width: auto; height: auto; flex-direction: row; gap: 8px; padding: 6px 12px; justify-self: start; }
+  }
+</style>
+</head>
+<body>
+<audio id="story-bgm" src="audio/prologue.mp3" preload="metadata" loop></audio>
+
+<header class="topbar">
+  <a class="brand" href="index.html">WINDWALKER</a>
+  <nav class="nav">
+    <a href="#premise" data-ja="あらすじ" data-en="Story">あらすじ</a>
+    <a href="#prologue" data-ja="プロローグ" data-en="Prologue">プロローグ</a>
+    <a href="#characters" data-ja="仲間たち" data-en="Characters">仲間たち</a>
+    <a href="#towns" data-ja="5つの町" data-en="5 Towns">5つの町</a>
+    <a href="#magic" data-ja="魔法・音声" data-en="Magic &amp; Voice">魔法・音声</a>
+    <a href="#combat" data-ja="戦闘と育成" data-en="Combat &amp; Leveling">戦闘と育成</a>
+  </nav>
+  <div class="top-actions">
+    <button type="button" class="btn" id="bgm-btn">♪ <span data-ja="プロローグ音楽を聴く" data-en="Play Prologue Music">プロローグ音楽を聴く</span></button>
+    <button type="button" class="btn" id="lang-btn">🌐 English</button>
+    <a class="btn primary" id="play-btn" href="index.html" data-ja="▶ ゲームへ戻る" data-en="▶ Play Game">▶ ゲームへ戻る</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-in">
+    <div class="kicker">WINDWALKER · ADVENTURE GUIDE</div>
+    <h1 data-ja="さらわれた幼なじみ・ミナを救う、<br>剣と魔法と冒険の旅。"
+        data-en="A Classic Adventure of Sword &amp; Magic<br>to Rescue Your Friend Mina.">さらわれた幼なじみ・ミナを救う、<br>剣と魔法と冒険の旅。</h1>
+    <p class="hero-lead"
+       data-ja="難しい専門用語はありません。緑の草原、5つのにぎやかな町、冒険者ギルド、道具・武器屋、4つの魔法、そして4つの結界塔。自分の足で歩いてレベルを上げ、湖の城からミナを助け出しましょう。"
+       data-en="No cryptic jargon—just a clear, classic RPG adventure. Explore five safe towns with Adventurers' Guilds and Shops, master four spells (including browser voice casting), level up, unlock four Barrier Towers, and bring Mina home.">難しい専門用語はありません。緑の草原、5つのにぎやかな町、冒険者ギルド、道具・武器屋、4つの魔法、そして4つの結界塔。自分の足で歩いてレベルを上げ、湖の城からミナを助け出しましょう。</p>
+    <div class="hero-ctas">
+      <a class="btn primary" id="hero-play" href="index.html" data-ja="⚔ ゲームをはじめる" data-en="⚔ Launch Game">⚔ ゲームをはじめる</a>
+      <button type="button" class="btn" id="hero-bgm">♪ <span data-ja="プロローグ音楽を再生" data-en="Play Prologue Theme">プロローグ音楽を再生</span></button>
+    </div>
+  </div>
+</section>
+
+<main>
+  <!-- 1. 10-Second Premise -->
+  <section id="premise">
+    <div class="sec-head">
+      <small>01 · OVERVIEW</small>
+      <h2 data-ja="10秒でわかるストーリー" data-en="The Story in 10 Seconds">10秒でわかるストーリー</h2>
+      <p data-ja="誰が・どこで・なぜ旅をするのか、シンプルにまとめました。" data-en="Who you are, what happened, and what your goal is—plain and simple.">誰が・どこで・なぜ旅をするのか、シンプルにまとめました。</p>
+    </div>
+    <div class="summary-grid">
+      <div class="card">
+        <h3 data-ja="🛡 あなたは誰？" data-en="🛡 Who Are You?">🛡 あなたは誰？</h3>
+        <p data-ja="ユラ島の南「ミドリノ町」を守る見習い騎士。1年前、町を襲った魔物からみんなを守って重傷を負い、丘の上で1年間眠り続けていました。"
+           data-en="A young guard of Greenfield Town on Yura Island. One year ago, you protected the townsfolk from invading monsters, fell wounded on the bridge, and recovered for a year on the hill above town.">ユラ島の南「ミドリノ町」を守る見習い騎士。1年前、町を襲った魔物からみんなを守って重傷を負い、丘の上で1年間眠り続けていました。</p>
+      </div>
+      <div class="card">
+        <h3 data-ja="👿 何が起きたの？" data-en="👿 What Happened?">👿 何が起きたの？</h3>
+        <p data-ja="「影の王」が魔物を率いて中央の「湖の城」を占拠し、あなたの幼なじみ・ミナを連れ去りました。城への橋は4つの結界塔で閉ざされています。"
+           data-en="The Shadow King and his monsters seized Lake Castle at the center of the island and captured your childhood friend Mina. Four Barrier Towers keep the castle bridge sealed.">「影の王」が魔物を率いて中央の「湖の城」を占拠し、あなたの幼なじみ・ミナを連れ去りました。城への橋は4つの結界塔で閉ざされています。</p>
+      </div>
+      <div class="card">
+        <h3 data-ja="🎯 冒険の目的" data-en="🎯 Your Goal">🎯 冒険の目的</h3>
+        <p data-ja="ギルド依頼や魔物退治でレベルとゴールドを稼ぎ、お店で装備を強化。島じゅうの4つの結界塔を解放して湖の城へ渡り、ミナを救い出します！"
+           data-en="Take Guild bounties, level up, upgrade your gear at town shops, unlock all 4 Barrier Towers, cross the bridge to Lake Castle, and rescue Mina!">ギルド依頼や魔物退治でレベルとゴールドを稼ぎ、お店で装備を強化。島じゅうの4つの結界塔を解放して湖の城へ渡り、ミナを救い出します！</p>
+      </div>
+      <div class="card">
+        <h3 data-ja="✨ 6つの思い出" data-en="✨ 6 Memories">✨ 6つの思い出</h3>
+        <p data-ja="島の各地にある青い光の柱に触れると、1年前の出来事やミナとの約束をその場で振り返ることができます。"
+           data-en="Touch glowing blue pillars across the island to relive six clear scenes from a year ago and see what led up to today.">島の各地にある青い光の柱に触れると、1年前の出来事やミナとの約束をその場で振り返ることができます。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 4-Step Prologue -->
+  <section id="prologue">
+    <div class="sec-head">
+      <small>02 · PROLOGUE</small>
+      <h2 data-ja="目覚めるまでのプロローグ" data-en="Prologue: How You Got Here">目覚めるまでのプロローグ</h2>
+      <p data-ja="ゲーム冒頭で目を覚ます直前までの流れです（タイトル画面の「ストーリー紹介」からも音楽つきで見られます）。"
+         data-en="What happened before you wake up at the start of the game (also playable with music from the Title Screen's Story Intro button).">ゲーム冒頭で目を覚ます直前までの流れです（タイトル画面の「ストーリー紹介」からも音楽つきで見られます）。</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num"><small>STEP</small>01</div>
+        <div>
+          <h3 data-ja="穏やかだったミドリノ町の日々" data-en="Everyday Life in Greenfield Town">穏やかだったミドリノ町の日々</h3>
+          <p data-ja="1年前、ユラ島は平和でした。あなたは鍛冶屋のガンド爺に剣を教わりながら、幼なじみのミナや宿屋のハナと一緒に、にぎやかなミドリノ町で暮らしていました。"
+             data-en="A year ago, Yura Island was peaceful. You trained under blacksmith Old Gando while spending everyday life with your childhood friend Mina and innkeeper Hana in Greenfield Town.">1年前、ユラ島は平和でした。あなたは鍛冶屋のガンド爺に剣を教わりながら、幼なじみのミナや宿屋のハナと一緒に、にぎやかなミドリノ町で暮らしていました。</p>
+          <div class="quote" data-ja="ミナ：「今日もいい風だね！　稽古が終わったら、町の広場で焼きたてのパンを一緒に食べようね」"
+               data-en="Mina: &quot;What a lovely breeze! When your practice is done, let's share fresh bread in the town square.&quot;">ミナ：「今日もいい風だね！　稽古が終わったら、町の広場で焼きたてのパンを一緒に食べようね」</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num"><small>STEP</small>02</div>
+        <div>
+          <h3 data-ja="影の王の襲撃と、さらわれたミナ" data-en="The Shadow King Attacks &amp; Captures Mina">影の王の襲撃と、さらわれたミナ</h3>
+          <p data-ja="ある嵐の夜、魔物の群れを率いた「影の王」が湖の城を占拠。ミドリノ町にも魔物が押し寄せ、逃げ遅れた子どもたちをかばったミナが湖の城へ連れ去られてしまいました。"
+             data-en="One stormy night, the Shadow King's monsters seized Lake Castle and raided Greenfield. Mina stepped in to shield the townspeople and was carried off to the castle.">ある嵐の夜、魔物の群れを率いた「影の王」が湖の城を占拠。ミドリノ町にも魔物が押し寄せ、逃げ遅れた子どもたちをかばったミナが湖の城へ連れ去られてしまいました。</p>
+          <div class="quote" data-ja="ガンド爺：「みんな町の柵の中へ逃げろ！　……くそっ、ミナが湖の城へ連れ去られたぞ！」"
+               data-en="Old Gando: &quot;Everyone behind the town walls! ...Damn it, they took Mina to Lake Castle!&quot;">ガンド爺：「みんな町の柵の中へ逃げろ！　……くそっ、ミナが湖の城へ連れ去られたぞ！」</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num"><small>STEP</small>03</div>
+        <div>
+          <h3 data-ja="石橋の防衛と、一年の眠り" data-en="The Stand on the Bridge &amp; One Year of Recovery">石橋の防衛と、一年の眠り</h3>
+          <p data-ja="あなたは町のみんなを逃がすため、石橋の上にひとり踏みとどまって魔物の先鋒を撃退。直後に深い傷で倒れ、ガンド爺とハナに運ばれた丘の上で1年間ずっと休養していました。"
+             data-en="You held the stone bridge alone so everyone could escape, drove back the vanguard, and collapsed from your wounds. Gando and Hana carried you to the hill above town, where you recovered for a full year.">あなたは町のみんなを逃がすため、石橋の上にひとり踏みとどまって魔物の先鋒を撃退。直後に深い傷で倒れ、ガンド爺とハナに運ばれた丘の上で1年間ずっと休養していました。</p>
+          <div class="quote" data-ja="ハナ：「……よかった、やっと目が覚めたのね。一年もの間、ずっと心配していたのよ」"
+               data-en="Hana: &quot;...Thank goodness, you finally woke up. We worried about you for an entire year.&quot;">ハナ：「……よかった、やっと目が覚めたのね。一年もの間、ずっと心配していたのよ」</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num"><small>STEP</small>04</div>
+        <div>
+          <h3 data-ja="そして今日、冒険の始まり" data-en="Today: Setting Out to Bring Mina Home">そして今日、冒険の始まり</h3>
+          <p data-ja="丘の下に広がるミドリノ町は、安全な城壁と結界に守られ、冒険者ギルドや道具・武器屋も元気に営業しています。剣を手に、魔法を覚え、愛馬に乗ってユラ島じゅうの旅へ出発しましょう！"
+             data-en="Below the hill, Greenfield Town stands safe behind its wards with an active Adventurers' Guild and Shop. Claim your sword, learn magic, mount your horse, and ride across Yura Island!">丘の下に広がるミドリノ町は、安全な城壁と結界に守られ、冒険者ギルドや道具・武器屋も元気に営業しています。剣を手に、魔法を覚え、愛馬に乗ってユラ島じゅうの旅へ出発しましょう！</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Characters -->
+  <section id="characters">
+    <div class="sec-head">
+      <small>03 · CHARACTERS</small>
+      <h2 data-ja="旅を支えてくれる仲間たち" data-en="Friends &amp; Allies">旅を支えてくれる仲間たち</h2>
+      <p data-ja="町で話しかけると、装備強化・買い物・ギルド依頼・宿屋での全回復などを手伝ってくれます。"
+         data-en="Talk to them in town for quests, shopping, blacksmith upgrades, and full Inn recovery.">町で話しかけると、装備強化・買い物・ギルド依頼・宿屋での全回復などを手伝ってくれます。</p>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <span class="tag">幼なじみ / FRIEND</span>
+        <h3 data-ja="ミナ (Mina)" data-en="Mina">ミナ (Mina)</h3>
+        <p data-ja="ミドリノ町で薬草とパンを作っていた明るい幼なじみ。1年前の襲撃で湖の城へさらわれ、あなたの助けを待っています。"
+           data-en="Your cheerful childhood friend who ran Greenfield's herb garden and bakery. Captured to Lake Castle a year ago—waiting for you to unlock the four towers.">ミドリノ町で薬草とパンを作っていた明るい幼なじみ。1年前の襲撃で湖の城へさらわれ、あなたの助けを待っています。</p>
+      </div>
+      <div class="card">
+        <span class="tag gold">冒険者ギルド団長 / GUILD MASTER</span>
+        <h3 data-ja="レオン (Leon)" data-en="Leon">レオン (Leon)</h3>
+        <p data-ja="ミドリノ町の冒険者ギルドをまとめる頼れる騎士。魔物討伐や魔法テストの依頼を出してくれ、達成すると大量の経験値とゴールドがもらえます。"
+           data-en="Captain of Greenfield's Adventurers' Guild. Offers bounties and field trials that reward big EXP, Gold, and Adventurer Ranks E through S.">ミドリノ町の冒険者ギルドをまとめる頼れる騎士。魔物討伐や魔法テストの依頼を出してくれ、達成すると大量の経験値とゴールドがもらえます。</p>
+      </div>
+      <div class="card">
+        <span class="tag gold">道具・武器屋 / SHOPKEEPER</span>
+        <h3 data-ja="マルコ (Marco)" data-en="Marco">マルコ (Marco)</h3>
+        <p data-ja="ミドリノ町で店を開く明るい商人。回復・MPポーションや矢・爆弾のほか、剣・盾・魔力の指輪・旅人のブーツの永久強化を売っています。"
+           data-en="Greenfield's friendly shopkeeper. Sells Healing &amp; Mana Potions, Arrows, Bombs, and permanent upgrades for your Sword, Shield, Arcane Ring, and Strider Boots.">ミドリノ町で店を開く明るい商人。回復・MPポーションや矢・爆弾のほか、剣・盾・魔力の指輪・旅人のブーツの永久強化を売っています。</p>
+      </div>
+      <div class="card">
+        <span class="tag">鍛冶屋 / BLACKSMITH</span>
+        <h3 data-ja="ガンド爺 (Old Gando)" data-en="Old Gando">ガンド爺 (Old Gando)</h3>
+        <p data-ja="あなたの剣の師匠でもあるベテラン鍛冶屋。武器の鍛え直しや、タイミングよく敵の攻撃を弾く「盾パリィ稽古」をつけてくれます。"
+           data-en="Veteran blacksmith and your sword mentor. Tempers your blade &amp; spear and runs the Shield Parry Drill whenever you want practice.">あなたの剣の師匠でもあるベテラン鍛冶屋。武器の鍛え直しや、タイミングよく敵の攻撃を弾く「盾パリィ稽古」をつけてくれます。</p>
+      </div>
+      <div class="card">
+        <span class="tag safe">宿屋 / INNKEEPER</span>
+        <h3 data-ja="ハナ (Hana)" data-en="Hana">ハナ (Hana)</h3>
+        <p data-ja="ミドリノ町の宿屋のおかみさん。1年間あなたの看病を続けてくれました。話しかけると無料でHP・MPを全回復してくれます。"
+           data-en="Warm-hearted innkeeper who looked after you for a year. Talk to her anytime in Greenfield Town for a free full HP &amp; MP restore.">ミドリノ町の宿屋のおかみさん。1年間あなたの看病を続けてくれました。話しかけると無料でHP・MPを全回復してくれます。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Five Safe Towns -->
+  <section id="towns">
+    <div class="sec-head">
+      <small>04 · FIVE BUSTLING TOWNS</small>
+      <h2 data-ja="5つの町（町の中は完全な安全地帯！）" data-en="Five Bustling Towns (100% Monster-Free Safe Zones)">5つの町（町の中は完全な安全地帯！）</h2>
+      <p data-ja="すべての町には魔物が一切侵入できない結界が張られており、MPも素早く回復します。頭上の大きな看板を目印に施設を探せます。"
+         data-en="Every town is permanently protected from monsters and rapidly regenerates your MP. Floating landmark signs point straight to Guilds, Shops, Inns, and Blacksmiths.">すべての町には魔物が一切侵入できない結界が張られており、MPも素早く回復します。頭上の大きな看板を目印に施設を探せます。</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <span class="tag safe">拠点の城下町 / MAIN HUB</span>
+        <h3 data-ja="ミドリノ町 (Greenfield Town)" data-en="Greenfield Town">ミドリノ町 (Greenfield Town)</h3>
+        <p data-ja="冒険の拠点となる大きな城壁の町。冒険者ギルド、道具・武器屋、鍛冶屋、宿屋、市場、見張り塔、厩舎がそろっています。"
+           data-en="Your main walled hub town with the Adventurers' Guild, Marco's Shop, Old Gando's Smithy, Hana's Inn, market stalls, watchtowers, and tall riding horses.">冒険の拠点となる大きな城壁の町。冒険者ギルド、道具・武器屋、鍛冶屋、宿屋、市場、見張り塔、厩舎がそろっています。</p>
+      </div>
+      <div class="card">
+        <span class="tag">森の町 / WEST FOREST</span>
+        <h3 data-ja="キノハの町 (Leafwood Town)" data-en="Leafwood Town">キノハの町 (Leafwood Town)</h3>
+        <p data-ja="西の深い森に広がる木造の町。森のギルド支部や薬草露店、宿屋があり、森の結界塔へ挑む前の補給に最適です。"
+           data-en="A timber town nestled in the western woods with a Guild branch, herb market, and rest house—ideal before tackling the Forest Barrier Tower.">西の深い森に広がる木造の町。森のギルド支部や薬草露店、宿屋があり、森の結界塔へ挑む前の補給に最適です。</p>
+      </div>
+      <div class="card">
+        <span class="tag">渓谷の宿場町 / EAST CANYON</span>
+        <h3 data-ja="アカネの宿場町 (Redrock Market Town)" data-en="Redrock Market Town">アカネの宿場町 (Redrock Market Town)</h3>
+        <p data-ja="東の赤い岩山にある旅人たちの宿場町。渓谷の鍛冶屋や交易市、宿屋が並び、重装の魔物に備えて装備を整えられます。"
+           data-en="A bustling eastern canyon crossroads with a smithy, caravan market, and inn to prepare for armored desert monsters.">東の赤い岩山にある旅人たちの宿場町。渓谷の鍛冶屋や交易市、宿屋が並び、重装の魔物に備えて装備を整えられます。</p>
+      </div>
+      <div class="card">
+        <span class="tag">雪山の砦町 &amp; 湖畔の港町 / NORTH &amp; LAKE PIER</span>
+        <h3 data-ja="シロユキの砦町 ＆ ミナト町" data-en="Snowcrest Bastion &amp; Harbor Town">シロユキの砦町 ＆ ミナト町</h3>
+        <p data-ja="北の雪山を守る石造りの砦町（シロユキ）と、湖の桟橋に広がる港町（ミナト）。どの町にも高い騎乗用の馬が待機しています。"
+           data-en="Snowcrest Bastion guards the northern peaks with warm hearths, while Harbor Town bustles along the lake pier leading toward Lake Castle. Horses wait at every town.">北の雪山を守る石造りの砦町（シロユキ）と、湖の桟橋に広がる港町（ミナト）。どの町にも高い騎乗用の馬が待機しています。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 4 Spells & Voice Casting -->
+  <section id="magic">
+    <div class="sec-head">
+      <small>05 · MAGIC &amp; VOICE CASTING</small>
+      <h2 data-ja="4種類の魔法 ＆ ブラウザ音声認識詠唱" data-en="Four Distinct Spells &amp; Browser Voice Casting">4種類の魔法 ＆ ブラウザ音声認識詠唱</h2>
+      <p data-ja="PCでは 1〜4 キーや画面下のドックをクリックするだけ！ さらに [T] キーやマイクボタンで「ブラウザ音声認識（Web Speech API）」をONにすると、声で魔法を唱えられます。"
+         data-en="Press 1–4 or click the HUD dock on PC, press B in VR, or turn on Browser Voice Magic (Web Speech API) with [T] / the Mic button to cast by speaking!">PCでは 1〜4 キーや画面下のドックをクリックするだけ！ さらに [T] キーやマイクボタンで「ブラウザ音声認識（Web Speech API）」をONにすると、声で魔法を唱えられます。</p>
+    </div>
+    <div class="grid-2">
+      <div class="spell-card" style="--sc:#4ef29c">
+        <div class="spell-top"><h3 data-ja="[1] ✦ ヒール (Heal)" data-en="[1] ✦ Heal">[1] ✦ ヒール (Heal)</h3><span class="spell-mp">MP 25 · CD 3.0s</span></div>
+        <p data-ja="緑の回復の光をまとい、最大HPの半分（最低+8）を即座に回復し、炎上状態も治します。"
+           data-en="Surrounds you in emerald light, restoring 50% Max HP (min +8) immediately and curing burn.">緑の回復の光をまとい、最大HPの半分（最低+8）を即座に回復し、炎上状態も治します。</p>
+        <div class="spell-meta" data-ja="🎤 音声ワード：「ヒール」「回復」「Heal」" data-en="🎤 Voice keywords: &quot;Heal&quot;, &quot;Cure&quot;, &quot;ヒール&quot;">🎤 音声ワード：「ヒール」「回復」「Heal」</div>
+      </div>
+      <div class="spell-card" style="--sc:#ff6e3a">
+        <div class="spell-top"><h3 data-ja="[2] 🔥 ファイア (Fire)" data-en="[2] 🔥 Fire">[2] 🔥 ファイア (Fire)</h3><span class="spell-mp">MP 22 · CD 1.8s</span></div>
+        <p data-ja="着弾と同時に半径4.5mへ大爆発を起こす高火力火球！ 敵を炎上させ、盾ガードや氷鎧にも大ダメージを与えます。"
+           data-en="High-power exploding fireball (4.5m AoE) that burns enemies and blasts right through shields &amp; frost armor.">着弾と同時に半径4.5mへ大爆発を起こす高火力火球！ 敵を炎上させ、盾ガードや氷鎧にも大ダメージを与えます。</p>
+        <div class="spell-meta" data-ja="🎤 音声ワード：「ファイア」「炎」「Fire」" data-en="🎤 Voice keywords: &quot;Fire&quot;, &quot;Flame&quot;, &quot;ファイア&quot;">🎤 音声ワード：「ファイア」「炎」「Fire」</div>
+      </div>
+      <div class="spell-card" style="--sc:#6ae8ff">
+        <div class="spell-top"><h3 data-ja="[3] ❄ アイス (Ice)" data-en="[3] ❄ Ice">[3] ❄ アイス (Ice)</h3><span class="spell-mp">MP 20 · CD 2.2s</span></div>
+        <p data-ja="中距離へ冷気の波（半径4.2m）を放ち、当たった敵を4.5秒間カチコチに凍結！ 素早い敵や強敵の足止めに抜群です。"
+           data-en="Medium-range 4.2m frost wave that freezes enemies solid for 4.5 seconds—ideal for controlling fast or dangerous foes.">中距離へ冷気の波（半径4.2m）を放ち、当たった敵を4.5秒間カチコチに凍結！ 素早い敵や強敵の足止めに抜群です。</p>
+        <div class="spell-meta" data-ja="🎤 音声ワード：「アイス」「氷」「Ice」「Freeze」" data-en="🎤 Voice keywords: &quot;Ice&quot;, &quot;Freeze&quot;, &quot;Frost&quot;, &quot;アイス&quot;">🎤 音声ワード：「アイス」「氷」「Ice」「Freeze」</div>
+      </div>
+      <div class="spell-card" style="--sc:#ffe364">
+        <div class="spell-top"><h3 data-ja="[4] ⚡ サンダー (Thunder)" data-en="[4] ⚡ Thunder">[4] ⚡ サンダー (Thunder)</h3><span class="spell-mp">MP 28 · CD 2.8s</span></div>
+        <p data-ja="最大38m先の敵へ空から即座に落雷！ 敵のガード態勢を一撃で粉砕し、周囲の敵2体へ電撃が連鎖します。"
+           data-en="Instant 38m sky lightning strike! Shatters enemy guard stances and chains lightning to 2 nearby monsters.">最大38m先の敵へ空から即座に落雷！ 敵のガード態勢を一撃で粉砕し、周囲の敵2体へ電撃が連鎖します。</p>
+        <div class="spell-meta" data-ja="🎤 音声ワード：「サンダー」「雷」「Thunder」「Lightning」" data-en="🎤 Voice keywords: &quot;Thunder&quot;, &quot;Lightning&quot;, &quot;サンダー&quot;">🎤 音声ワード：「サンダー」「雷」「Thunder」「Lightning」</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Tactical Combat, Riding & Level Balance -->
+  <section id="combat">
+    <div class="sec-head">
+      <small>06 · TACTICAL COMBAT &amp; LEVELING</small>
+      <h2 data-ja="駆け引きのある戦闘・レベル成長・高い騎乗視点" data-en="Tactical Combat, Leveling &amp; Horseback Riding">駆け引きのある戦闘・レベル成長・高い騎乗視点</h2>
+      <p data-ja="魔物たちは盾ガードやバックステップで対抗してきます。エリアごとの推奨レベルに合わせて強くなりましょう。"
+         data-en="Monsters actively guard, sidestep, and counterattack. Level up and upgrade gear as you push into tougher regions.">魔物たちは盾ガードやバックステップで対抗してきます。エリアごとの推奨レベルに合わせて強くなりましょう。</p>
+    </div>
+    <div class="summary-grid" style="margin-bottom:20px;">
+      <div class="card">
+        <h3 data-ja="⚔ ガード崩し＆パリィ" data-en="⚔ Guard Breaks &amp; Parries">⚔ ガード崩し＆パリィ</h3>
+        <p data-ja="青い構えの敵は正面の通常斬りを防ぎます。強斬り・満タンHPソードビーム・ファイア・サンダー、または背後に回って崩しましょう！"
+           data-en="Guarding enemies clang frontal light swings. Shatter their stance with heavy swings, Full-HP Sword Beam, Fire/Thunder magic, or flanking!">青い構えの敵は正面の通常斬りを防ぎます。強斬り・満タンHPソードビーム・ファイア・サンダー、または背後に回って崩しましょう！</p>
+      </div>
+      <div class="card">
+        <h3 data-ja="📈 レベルアップ (Lv.1〜20)" data-en="📈 Leveling (Lv.1–20)">📈 レベルアップ (Lv.1〜20)</h3>
+        <p data-ja="魔物討伐やギルド依頼でEXPとゴールドを獲得。レベルが上がると最大HP・最大MP・攻撃力・魔法威力がアップし、HP/MPが全回復します。"
+           data-en="Earn EXP &amp; Gold from combat and Guild bounties. Leveling up boosts Max HP, Max MP, Attack, and Spell Power while fully restoring HP &amp; MP.">魔物討伐やギルド依頼でEXPとゴールドを獲得。レベルが上がると最大HP・最大MP・攻撃力・魔法威力がアップし、HP/MPが全回復します。</p>
+      </div>
+      <div class="card">
+        <h3 data-ja="♞ 高い騎乗視点＆ランス" data-en="♞ Tall Riding View &amp; Lance">♞ 高い騎乗視点＆ランス</h3>
+        <p data-ja="馬に乗ると徒歩より約1m高い大迫力の見晴らしになり、剣が馬上ランスに変形！ 下馬は長押し操作なので誤って降りる心配もありません。"
+           data-en="Mounting gives you a commanding +1 m elevated view while morphing your sword into a Wind Lance! Hold to dismount so you never fall off by accident.">馬に乗ると徒歩より約1m高い大迫力の見晴らしになり、剣が馬上ランスに変形！ 下馬は長押し操作なので誤って降りる心配もありません。</p>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th data-ja="エリア" data-en="Region">エリア</th>
+          <th data-ja="推奨レベル" data-en="Rec. Level">推奨レベル</th>
+          <th data-ja="主な町" data-en="Safe Town">主な町</th>
+          <th data-ja="特徴と攻略ヒント" data-en="Tips">特徴と攻略ヒント</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td data-ja="ミドリノ草原（南）" data-en="Greenfield Plains (South)">ミドリノ草原（南）</td>
+          <td><b>Lv. 1 – 3</b></td>
+          <td data-ja="ミドリノ町 / ミナト町" data-en="Greenfield / Harbor">ミドリノ町 / ミナト町</td>
+          <td data-ja="最初の拠点。ギルド依頼とお店で基礎を整えよう。" data-en="Starter region. Visit the Guild &amp; Shop and try your 4 spells.">最初の拠点。ギルド依頼とお店で基礎を整えよう。</td>
+        </tr>
+        <tr>
+          <td data-ja="キノハの森（西）" data-en="Leafwood Forest (West)">キノハの森（西）</td>
+          <td><b>Lv. 4 – 6</b></td>
+          <td data-ja="キノハの町" data-en="Leafwood Town">キノハの町</td>
+          <td data-ja="素早い敵が多い。アイスで凍らせるかフックショットで木の上から攻めよう。" data-en="Agile foes—freeze them with Ice or grapple up trees with Hookshot.">素早い敵が多い。アイスで凍らせるかフックショットで木の上から攻めよう。</td>
+        </tr>
+        <tr>
+          <td data-ja="アカネの渓谷（東）" data-en="Redrock Canyon (East)">アカネの渓谷（東）</td>
+          <td><b>Lv. 7 – 10</b></td>
+          <td data-ja="アカネの宿場町" data-en="Redrock Market Town">アカネの宿場町</td>
+          <td data-ja="防御が堅い重装敵が出現。サンダーやファイアでガードを砕こう。" data-en="Heavy armored foes appear—shatter guards with Thunder or Fire.">防御が堅い重装敵が出現。サンダーやファイアでガードを砕こう。</td>
+        </tr>
+        <tr>
+          <td data-ja="シロユキの雪山（北）＆ 湖の城" data-en="Snowcrest (North) &amp; Lake Castle">シロユキの雪山（北）＆ 湖の城</td>
+          <td><b>Lv. 10 – 15+</b></td>
+          <td data-ja="シロユキの砦町" data-en="Snowcrest Bastion">シロユキの砦町</td>
+          <td data-ja="最終決戦エリア。剣・盾・魔力の指輪を強化して影の王に挑もう！" data-en="Endgame zones. Upgrade Blade, Shield &amp; Arcane Ring before facing the Shadow King!">最終決戦エリア。剣・盾・魔力の指輪を強化して影の王に挑もう！</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<footer>
+  WINDWALKER — Adventure of Yura Island · WebXR (Meta Quest) &amp; PC Open-World Action RPG
+</footer>
+
+<script>
+  (function () {
+    const langBtn = document.getElementById('lang-btn');
+    const playBtn = document.getElementById('play-btn');
+    const heroPlay = document.getElementById('hero-play');
+    const bgm = document.getElementById('story-bgm');
+    const bgmBtns = [document.getElementById('bgm-btn'), document.getElementById('hero-bgm')];
+    let playing = false;
+
+    function getLang() {
+      try {
+        const q = new URLSearchParams(location.search).get('lang');
+        if (q === 'en' || q === 'ja') return q;
+        return localStorage.getItem('windwalker.lang') === 'en' ? 'en' : 'ja';
+      } catch { return 'ja'; }
+    }
+    let cur = getLang();
+
+    function syncBgmButtons() {
+      for (const b of bgmBtns) {
+        if (!b) continue;
+        b.classList.toggle('bgm-on', playing);
+        const sp = b.querySelector('span');
+        if (sp) {
+          sp.textContent = playing
+            ? (cur === 'en' ? 'Pause Prologue Music' : 'プロローグ音楽を停止')
+            : (cur === 'en' ? 'Play Prologue Music' : 'プロローグ音楽を聴く');
+        }
+      }
+    }
+
+    function toggleBgm() {
+      if (!bgm) return;
+      if (playing) {
+        bgm.pause();
+        playing = false;
+      } else {
+        bgm.volume = 0.6;
+        bgm.play().catch(() => {});
+        playing = true;
+      }
+      syncBgmButtons();
+    }
+    for (const b of bgmBtns) if (b) b.addEventListener('click', toggleBgm);
+
+    function applyLang(lang) {
+      cur = lang;
+      document.documentElement.lang = lang;
+      try { localStorage.setItem('windwalker.lang', lang); } catch {}
+      for (const el of document.querySelectorAll('[data-ja][data-en]')) {
+        el.innerHTML = lang === 'en' ? el.dataset.en : el.dataset.ja;
+      }
+      if (langBtn) langBtn.textContent = lang === 'en' ? '🌐 日本語へ' : '🌐 English';
+      if (playBtn) playBtn.href = 'index.html?lang=' + lang;
+      if (heroPlay) heroPlay.href = 'index.html?lang=' + lang;
+      syncBgmButtons();
+    }
+
+    applyLang(cur);
+    if (langBtn) langBtn.addEventListener('click', () => applyLang(cur === 'en' ? 'ja' : 'en'));
+  })();
+</script>
+</body>
+</html>

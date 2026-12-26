@@ -1,0 +1,3 @@
+three.js r186.1 (npm three@0.186.1), MIT — https://github.com/mrdoob/three.js
+build/: three.module.js + three.core.js; examples/jsm/: only the add-ons the game imports and their own imports.
+Byte-identical to https://cdn.jsdelivr.net/npm/three@0.186.1/…

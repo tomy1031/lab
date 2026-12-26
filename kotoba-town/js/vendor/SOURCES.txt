@@ -1,0 +1,10 @@
+Third-party files served from here (no CDN at run time). Unchanged copies of the npm packages:
+three/                    three@0.186.1 (MIT, three/LICENSE): build/three.module.js, build/three.core.js and the
+                          add-ons examples/jsm/{geometries/RoundedBoxGeometry, utils/BufferGeometryUtils,
+                          utils/SkeletonUtils, webxr/XRControllerModelFactory, loaders/GLTFLoader,
+                          libs/motion-controllers.module}.js (three/addons/ = examples/jsm/)
+webxr-input-profiles/     @webxr-input-profiles/assets@1.0.20 (MIT, webxr-input-profiles/LICENSE.md):
+                          dist/profiles/ of the Quest controllers only (meta-quest-touch-plus, -plus-v2, -pro,
+                          oculus-touch-v3); profilesList.json trimmed to those four. Other controllers get no
+                          model (the ray still shows).
+nexmax.js                 see its header.

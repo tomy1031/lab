@@ -1,0 +1,70 @@
+// courses/angkor.js — CAMBODIA 1 「アンコールの 夜明け」
+// Equinox morning on the Small Circuit (វង់តូច): the start looks due east at Angkor Wat with the sun on its middle tower. Round
+// the outside of the moat with the temple always on the left, past Srah Srang, Ta Prohm and Ta Keo, over a timber deck among the
+// tree tops, through the Victory Gate to the Terrace of the Elephants and the Bayon, down the forest road and out of the narrow
+// South Gate between the two rows of giants. Nobody drives over anything holy. What stands where: angkor/plan.js.
+import { KIT_ASSETS, groundAssets } from '../track/kit/index.js';
+import { roadAssets } from '../track/road/index.js';
+import { worldAssets } from '../track/world.js';
+import * as plan from './angkor/plan.js';
+import { land, dust, LAYERS } from './angkor/land.js';
+import { landmarks, FILES } from './angkor/landmarks.js';
+import { planting } from './angkor/planting.js';
+import { life } from './angkor/life.js';
+import { KHMER_ASSETS } from './khmer.js';
+
+const EARTH = '#c9875c', ROPE = { type: 'rope', color: '#4a3527', accent: '#b9a27c' }, NONE = { type: 'none' };
+
+const course = {
+  id: 'angkor',
+  name: 'アンコールの 夜明け',
+  nameEn: 'Angkor at Dawn',
+  tagline: '夜明けの アンコールワットを スタート。森の 道と せまい 石の 門を ぬけて 遺跡を ひとまわり',
+  seed: 51,
+  points: plan.POINTS,
+  itemRows: [0.2, 0.44, 0.67, 0.925],
+  boosts: [{ at: 0.035, d: 0 }, { at: 0.495, d: -0.3 }, { at: 0.88, d: 0 }],
+  jumps: [{ at: 0.548 }],
+  flight: { from: 0.835, to: 0.905, h: [9, 5], side: [0.1, 0.35] },
+  theme: {
+    dust: EARTH, mapColor: '#ffb469',
+    look: {
+      sun: { dir: [0.9853, 0.171, 0.0], color: ['#ffd9a0', 1], size: 1.5, disc: 9, halo: [0.85, 150] },
+      sky: { zenith: '#5487c6', mid: '#a3bbdc', horizon: '#d6c6c6', horizonSun: '#ffd6a0', ground: '#9c9a90', rise: 3.8, top: 0.85, side: 3.4, glow: ['#ffb26a', 0.5], glowPower: 15 },
+      air: { near: 45, far: 1300, power: 1.15, max: 0.9, mist: { y: -1.8, fall: 2.4, density: 0.0028, patches: 0.8, color: ['#dfe0e6', 0.85] } },
+      light: { key: ['#ffd3a2', 4.5], fill: ['#b3c2dd', '#8c8a62', 1.1], env: 1.05, bounce: '#857d5a', minElevation: 17 },
+      picture: { exposure: 1.02, saturation: 1.07, vibrance: 0.08, contrast: 1.08, shadows: '#e0e4f0', lights: '#fff4e2', bloom: { strength: 0.42, radius: 0.7, threshold: 1.25, sky: 0.2 }, vignette: 0.32, vignetteColor: '#3d4a60', shafts: { color: '#ffcf96', strength: 0.28 } },
+    },
+  },
+  road: {
+    width: 21, curb: 0.25, shoulder: 1.6, bank: 5, bankMax: 0.055, bankLift: true,
+    surface: 'asphalt_worn', roadTint: '#928a7d', wet: 0.12, patches: 0.6, cracks: 0.7,
+    edge: 'laterite', edgeTint: '#c28a62', edgeTint2: '#7d8a48', edgeBare: [0.25, 0.75, 0.5], edgeSlope: 2.2, edgeDrop: 0.9,
+    markings: { side: null, centre: null, wear: 0.85, arrowColor: '#e9e2d2' }, kerb: false, curbLength: 3,
+    barrier: ROPE, corners: { boards: false }, skirt: { style: 'timber', depth: 1.5 }, ground: (x, z) => (plan.offDeck(x, z) ? -0.3 : null),
+    sections: [
+      { from: 0.3, to: 0.455, markings: { side: null, centre: { color: '#d9a23a', width: 0.13, dash: 2.4, gap: 5 }, wear: 0.95 } },
+      { from: 0.455, to: 0.578, surface: 'planks', roadTint: '#a48d6e', wet: 0, edge: 'planks', edgeTint: '#8c7253', edgeTint2: '#6a543c', markings: false, barrier: { type: 'logs', color: '#7a5a3c' } },
+      { from: 0.61, to: 0.641, barrier: NONE },
+      { from: 0.765, to: 0.832, wet: 0.36 },
+      { from: 0.834, to: 0.907, barrier: NONE },
+    ],
+  },
+  music: {
+    bpm: 132, root: 57, scale: 'major', progression: [0, 3, 4, 0], seed: 77,
+    style: { lead: 'triangle', leadVoice: 'bell', drums: 'drive', bass: 'pulse', arpType: 'triangle', arpRate: 1, rhythm: [1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1] },
+  },
+
+  build(ctx) {
+    const K = ctx.kit.open(ctx);
+    K.setWind({ dir: [0.6, 0.8], strength: 0.55, gusts: 0.8 });
+    const waters = land(K, ctx);
+    dust(K, ctx, [[-0.115, 0.452], [0.582, 0.86], [0.858, 0.886]]);
+    const L = landmarks(K, ctx, waters);
+    planting(K, ctx, L);
+    life(K, ctx, waters, course.theme.look.sun.dir);
+    ctx.add(ctx.props.startGate(ctx.track, { theme: 'race', pillar: '#f3efe4', accent: '#c8392f', banner: '#264f9c', lights: '#ffffff', text: 'ANGKOR', height: 12.5 }));
+  },
+};
+course.assets = [...KIT_ASSETS, ...groundAssets(...LAYERS.map((l) => l.tex)), ...roadAssets(course), ...worldAssets(course), 'tex/road/laterite_c.webp', ...KHMER_ASSETS, ...FILES];
+export default course;

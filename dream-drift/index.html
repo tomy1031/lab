@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>DREAM DRIFT — ドリーム・ドリフト グランプリ</title>
+<meta name="description" content="夢の 4 コースと カンボジアの 4 コースを 8 台で 走る カートレース。ゲームパッド・キーボード・タッチ・ハンドジェスチャー・VR で あそべる">
+<meta name="theme-color" content="#2a1b5e">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="stylesheet" href="assets/ui/ui.css">
+<script>
+  // window.DD exists before any module runs, so even an import failure is reported
+  window.DD = window.DD || { ready: false, errors: [], debug: {} };
+  addEventListener('error', (e) => window.DD.errors.push(String(e.message || e)));
+  addEventListener('unhandledrejection', (e) => window.DD.errors.push('promise: ' + String(e.reason && e.reason.message || e.reason)));
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./js/vendor/three/build/three.module.js",
+    "three/addons/": "./js/vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="fx2d"></canvas>
+
+<!-- ======================= over the race ======================= -->
+<div id="hud">
+  <div class="speedfx" id="h-speed"></div>
+  <div class="h-gauge" id="h-gauge"></div>
+  <div class="h-slip" id="h-slip"></div>
+  <div class="h-item empty" id="h-item"><div class="glass"></div><div class="reel"><div id="h-reel"></div></div><img class="ic" id="h-itemic" alt=""><i class="ray"></i><b class="cnt ot" id="h-itemcnt"></b></div>
+  <div class="h-item2 empty" id="h-item2"><div class="glass"></div><img class="ic" alt=""><b class="cnt ot"></b></div>
+  <span class="h-use ot" id="h-itemuse"></span>
+  <div class="h-rank ot" id="h-rank"></div>
+  <div class="h-time ot"><span id="h-time">0:00.00</span></div>
+  <button class="h-pause" id="h-pause" title="ポーズ"><svg viewBox="0 0 20 20"><rect x="3.5" y="2" width="4.6" height="16" rx="2" fill="#fff6e2"/><rect x="11.9" y="2" width="4.6" height="16" rx="2" fill="#fff6e2"/></svg></button>
+  <canvas class="h-map" id="h-map" width="460" height="460"></canvas>
+  <div class="h-feed" id="h-feed"></div>
+  <div class="h-low">
+    <div class="h-lap ot" id="h-lapbox"><img src="assets/ui/flag.webp" alt="ラップ"><span id="h-lap">1/3</span></div>
+    <div class="h-shards ot" id="h-shards"><img src="assets/ui/shard.webp" alt="ほしのかけら"><span id="h-shardn">0</span></div>
+  </div>
+  <div class="h-pos" id="h-pos"></div>
+  <div class="h-word" id="h-msg"></div>
+  <div class="h-ann ot" id="h-ann"></div>
+  <div class="h-banner ot" id="h-banner"><i class="krama" hidden></i><div class="s" id="h-bs"></div><div class="t" id="h-bt"></div><div class="g" id="h-bg"></div></div>
+  <div class="h-warn ot" id="h-warn"><svg viewBox="0 0 48 48"><path d="M14 40V20a10 10 0 0 1 20 0v8" fill="none" stroke="#160c38" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 26l12 15 12-15z" fill="#160c38" stroke="#160c38" stroke-width="6" stroke-linejoin="round"/><path d="M14 40V20a10 10 0 0 1 20 0v8" fill="none" stroke="#ff8fa0" stroke-width="7" stroke-linecap="round"/><path d="M24 27l10 12 10-12z" fill="#ff8fa0"/></svg>ぎゃくそう！</div>
+  <div class="h-behind" id="h-behind"><i></i><img alt=""></div>
+  <div class="h-cam" id="h-cam"><canvas width="320" height="240" id="h-camcv"></canvas><div class="lost">手が 見えません<br>カメラの 前に 手を 出してね</div></div>
+</div>
+
+<div id="touch">
+  <div class="grp"><div class="steerpad" data-steerpad><svg viewBox="0 0 24 24"><path d="M17 3L6 12l11 9z" fill="#fff6e2"/></svg><i class="knob"></i><svg viewBox="0 0 24 24"><path d="M7 3l11 9-11 9z" fill="#fff6e2"/></svg></div></div>
+  <div class="grp"><button data-touch="brake"><svg viewBox="0 0 32 32"><path d="M11 5h10l6 6v10l-6 6H11l-6-6V11z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M11 16h10" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>ブレーキ</button><button data-touch="item"><svg viewBox="0 0 32 32"><path d="M16 4l3.6 7.6 8.4 1-6.200 5.700 1.700 8.200L16 22.400 8.500 26.500l1.700-8.200L4 12.600l8.400-1z" fill="currentColor"/></svg>アイテム</button><button data-touch="drift"><svg viewBox="0 0 32 32"><path d="M5 25c1-11 9-17 20-16" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M20 3l8 6-7 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 27c1-6 5-9 11-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".7"/></svg>ドリフト</button></div>
+</div>
+
+<!-- ======================= menus ======================= -->
+<div id="backdrop"><div class="sky"></div><div class="near"></div><div class="pic" id="bd-pic"></div><div class="tint" id="bd-tint"></div><div class="shade"></div></div>
+<div id="wipe"></div>
+<div id="screens">
+  <section class="screen" id="s-loading">
+    <div class="lkart"><svg viewBox="0 0 100 100"><path d="M62 12a40 40 0 1 0 26 52A33 33 0 0 1 62 12z" fill="#ffc62e" stroke="#fff6e2" stroke-width="4" stroke-linejoin="round"/></svg><svg class="orbit" viewBox="0 0 100 100"><path d="M50 2l3.600 7.200 8 1-5.900 5.500 1.500 7.900L50 19.700l-7.200 3.900 1.500-7.900-5.900-5.500 8-1z" fill="#35e0c8" stroke="#fff6e2" stroke-width="2.500" stroke-linejoin="round"/></svg></div>
+    <div id="load-text">よみこみ中</div>
+    <div class="loadbar"><i id="load-bar"></i></div>
+    <div class="tip" id="load-tip"></div>
+  </section>
+
+  <section class="screen" id="s-title">
+    <div class="logo"><img src="assets/ui/logo.webp" alt="DREAM DRIFT"><div class="shine"></div></div>
+    <div class="cast" id="cast"></div>
+    <div class="tmenu">
+      <button class="btn big primary" data-nav data-default data-act="start">スタート</button>
+      <div class="row"><button class="btn" data-nav data-act="help">あそびかた</button><button class="btn" data-nav data-act="settings">せってい</button></div>
+    </div>
+    <div class="press ot">Enter ・ Aボタン ・ タップ ・ 手で つまむ</div>
+  </section>
+
+  <section class="screen" id="s-control">
+    <div class="cards">
+      <button class="card" data-nav data-default data-act="ctl-pad" style="--a:#7fb4ff;--b:#4a46c8">
+        <div class="ico"><img src="assets/ui/ctl-pad.webp" alt=""></div>
+        <h3>コントローラ ・ キーボード</h3><p>ゲームパッド、キーボード、<br>スマホの タッチで はしる</p>
+        <div class="pill" id="pad-status">コントローラ：未接続</div>
+      </button>
+      <button class="card" data-nav data-act="ctl-hands" style="--a:#ffc48a;--b:#e0508a">
+        <div class="ico"><img src="assets/ui/ctl-hands.webp" alt=""></div>
+        <h3>ハンドジェスチャー</h3><p>カメラの 前で 見えない ハンドルを<br>にぎって はしる</p>
+        <div class="pill">カメラの 映像は 端末の 外に 出ません</div>
+      </button>
+      <button class="card" data-nav data-act="ctl-vr" id="ctl-vr-card" style="--a:#8ff0dc;--b:#2a6fb8">
+        <div class="ico"><img src="assets/ui/ctl-vr.webp" alt=""></div>
+        <h3>VR</h3><p>Meta Quest の ブラウザで ひらいて<br>運転席に すわって はしる</p>
+        <div class="pill" id="vr-status">VR ヘッドセット：確認中</div>
+      </button>
+    </div>
+    <div class="ctlhelp ot" id="ctl-help"></div>
+    <div class="head"><h2>どうやって はしる？</h2></div>
+    <button class="btn small" data-nav data-act="back">もどる</button>
+  </section>
+
+  <section class="screen" id="s-hands">
+    <div class="handsetup">
+      <div>
+        <div class="camwrap"><canvas id="setup-cam" width="640" height="480"></canvas><div class="camstatus ot" id="hand-status">カメラを 起動しています</div></div>
+        <div class="meter"><i id="setup-meter"></i></div>
+      </div>
+      <div class="gestures">
+        <div class="gest" id="g-wheel"><svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="22" fill="none" stroke="#fff6e2" stroke-width="6"/><path d="M10 34h44M32 34v22" stroke="#fff6e2" stroke-width="6"/><ellipse cx="10" cy="26" rx="7" ry="9" fill="#ffd2b0" transform="rotate(-20 32 34)"/><ellipse cx="54" cy="26" rx="7" ry="9" fill="#ffd2b0" transform="rotate(-20 32 34)"/></svg><div><b>ハンドル</b><span>両手を 肩の 前に。右に かたむけると 右へ</span></div></div>
+        <div class="gest" id="g-go"><svg viewBox="0 0 64 64"><path d="M12 40l20-28 20 28H41v14H23V40z" fill="#35e0c8" stroke="#fff6e2" stroke-width="3" stroke-linejoin="round"/></svg><div><b>アクセル（じどう）</b><span>手が 映れば はしる。おろすと ブレーキ</span></div></div>
+        <div class="gest" id="g-peace"><svg viewBox="0 0 64 64"><path d="M22 58c-6-4-8-12-6-20l2-8c1-3 6-3 7 0l1 4V10c0-4 7-4 7 0v20l3-22c1-4 8-3 7 1l-3 24 2-2c3-2 7 1 5 4l-6 12c-3 8-9 12-19 11z" fill="#ffd2b0" stroke="#b5623c" stroke-width="2"/></svg><div><b>アイテム</b><span>ピースサインで つかう</span></div></div>
+        <div class="gest" id="g-pinch"><svg viewBox="0 0 64 64"><circle cx="40" cy="20" r="9" fill="#ffc62e"/><path d="M18 56c-4-8-2-18 4-24l10-8c3-2 7 1 5 4l-6 8 12-4c4-1 6 4 2 6l-10 6 10 2c4 1 3 6-1 6H30" fill="#ffd2b0" stroke="#b5623c" stroke-width="2"/></svg><div><b>メニュー</b><span>人さし指で さして、親指と つまんで 決定</span></div></div>
+      </div>
+    </div>
+    <div class="head"><h2>ハンドジェスチャーの じゅんび</h2></div>
+    <div class="foot">
+      <button class="btn small" data-nav data-act="back">もどる</button>
+      <button class="btn primary" data-nav data-act="hands-ok" id="hands-ok">これで すすむ</button>
+    </div>
+  </section>
+
+  <section class="screen" id="s-setup">
+    <div class="setup">
+      <div class="col">
+        <div class="opt"><h4 class="ot">モード</h4><div class="seg" data-group="mode">
+          <button data-nav data-val="gp">グランプリ<small>4コースの 合計ポイントで 勝負</small></button>
+          <button data-nav data-val="free">フリーレース<small>すきな コースを 1つ えらぶ</small></button>
+        </div></div>
+        <div class="opt" id="opt-cup"><h4 class="ot">カップ</h4><div class="cups" data-group="cup">
+          <button data-nav data-val="dream" style="--a:#6a7bf0;--b:#3a2a9a"><img src="assets/ui/cup-dream-gold.webp" alt=""><b>ドリームカップ</b><small>おかしの雲 ・ ほたるの森<br>海の底 ・ 星の海</small><span class="won" data-won="dream"></span></button>
+          <button data-nav data-val="cambodia" style="--a:#d8405a;--b:#6a1440"><i class="krama"></i><img src="assets/ui/cup-cambodia-gold.webp" alt=""><b>カンボジアカップ</b><small>アンコール ・ プノンペン<br>ボコー山 ・ バッタンバン</small><span class="won" data-won="cambodia"></span></button>
+        </div></div>
+      </div>
+      <div class="col">
+        <div class="opt"><h4 class="ot">スピード</h4><div class="seg" data-group="cls">
+          <button data-nav data-val="easy">やさしい<small>はじめての 人に</small></button>
+          <button data-nav data-val="normal">ふつう<small>ちょうど いい</small></button>
+          <button data-nav data-val="hard">むずかしい<small>はやくて 手ごわい</small></button>
+        </div></div>
+        <div class="opt"><h4 class="ot">なん周 はしる？</h4><div class="seg" data-group="laps">
+          <button data-nav data-val="1">1周</button><button data-nav data-val="2">2周</button><button data-nav data-val="3">3周</button><button data-nav data-val="5">5周</button>
+        </div></div>
+        <div class="opt"><h4 class="ot">ライバルの 数</h4>
+          <div class="stepper"><button data-nav data-act="cpu-" title="へらす">−</button><span class="num ot" id="cpu-num">7</span><button data-nav data-act="cpu+" title="ふやす">＋</button><div class="karts-preview" id="cpu-dots"></div></div>
+        </div>
+        <div class="foot"><button class="btn small" data-nav data-act="back">もどる</button><button class="btn primary big" data-nav data-act="setup-ok">レーサーへ</button></div>
+      </div>
+    </div>
+    <div class="head"><h2>レースの じゅんび</h2><span class="crumb" id="setup-crumb"></span></div>
+  </section>
+
+  <section class="screen" id="s-char">
+    <div class="chshow" id="chshow"><canvas id="chprev"></canvas><div class="chtop ot" id="chtop"></div></div>
+    <div class="chleft">
+      <div class="chargrid" id="chargrid"></div>
+      <div class="chinfo" id="chinfo"></div>
+      <div class="foot"><button class="btn small" data-nav data-act="back">もどる</button><button class="btn primary big" data-nav data-act="char-ok">きめた！</button></div>
+    </div>
+    <div class="head"><h2>だれで はしる？</h2><span class="crumb" id="char-crumb"></span></div>
+  </section>
+
+  <section class="screen" id="s-course">
+    <div class="crs"><div class="coursegrid" id="coursegrid"></div><div class="crsinfo ot" id="crsinfo"></div></div>
+    <div class="head"><h2>どこを はしる？</h2><span class="crumb" id="course-crumb"></span></div>
+    <div class="foot" style="justify-content:flex-start"><button class="btn small" data-nav data-act="back">もどる</button></div>
+  </section>
+
+  <section class="screen" id="s-help">
+    <div class="help">
+      <div><h4>はしりかた</h4><div class="steps" id="help-steps"></div></div>
+      <div><h4>アイテム</h4><div class="items" id="help-items"></div></div>
+    </div>
+    <div class="head"><h2>あそびかた</h2></div>
+    <div class="foot"><button class="btn primary" data-nav data-act="back">わかった</button></div>
+  </section>
+
+  <section class="screen" id="s-pause">
+    <h2 class="ot">ひとやすみ</h2>
+    <button class="btn primary" data-nav data-default data-act="resume">つづける</button>
+    <button class="btn" data-nav data-act="restart">はじめから</button>
+    <button class="btn" data-nav data-act="tune">ドリフトの 調整</button>
+    <button class="btn" data-nav data-act="quit">タイトルへ もどる</button>
+  </section>
+
+  <section class="screen" id="s-results">
+    <div class="reshero ot" id="res-hero"></div>
+    <h2 class="ot" id="res-title"></h2>
+    <div class="resbox"><div class="results" id="res-table"></div></div>
+    <div class="row" id="res-btns"></div>
+  </section>
+
+  <section class="screen" id="s-gp">
+    <h2 class="ot" id="gp-title"></h2>
+    <div class="podium" id="gp-podium"></div>
+    <div class="gplist"><div class="results ot" id="gp-table"></div></div>
+    <div class="row"><button class="btn primary big" data-nav data-act="quit">タイトルへ</button></div>
+  </section>
+
+  <section class="screen" id="s-settings">
+    <div class="settings">
+      <label>おんがく <input type="range" min="0" max="1" step="0.05" id="set-music"></label>
+      <label>こうかおん <input type="range" min="0" max="1" step="0.05" id="set-sfx"></label>
+      <label>ハンドルの 感度 <input type="range" min="0.6" max="1.8" step="0.1" id="set-sens"></label>
+      <label>画質 <span class="seg" data-group="quality"><button data-nav data-val="high">高</button><button data-nav data-val="mid">中</button><button data-nav data-val="low">低</button></span></label>
+      <label>VRの 視点 <span class="seg" data-group="vrView"><button data-nav data-val="first">運転席</button><button data-nav data-val="third">後ろから</button></span></label>
+      <label>VRの 酔いどめ <span class="seg" data-group="vrVignette"><button data-nav data-val="on">つかう</button><button data-nav data-val="off">つかわない</button></span></label>
+    </div>
+    <div class="head"><h2>せってい</h2></div>
+    <div class="foot"><button class="btn" data-nav data-act="tune-drive">ドリフト調整 ・ テスト走行</button><button class="btn primary" data-nav data-act="back">もどる</button></div>
+  </section>
+</div>
+
+<div id="cursor"><svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" id="cursor-ring"/></svg></div>
+<div id="toast"></div>
+<div id="fatal"></div>
+
+<script>window.DREAMDRIFT_BUILD = 'abbe1aee2a45';</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

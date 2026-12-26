@@ -1,0 +1,23 @@
+# 3D Model Credits (CC BY 4.0 — Polyfork)
+
+- **house.glb**: Modern Gable House by Polyfork (https://polyfork.dev/asset/modern-gable-house-ea0247), CC BY 4.0
+- **lighthouse.glb**: Striped River Lighthouse by Polyfork (https://polyfork.dev/asset/striped-river-lighthouse-90d74d), CC BY 4.0
+- **clock_tower.glb**: Clock Tower by Polyfork (https://polyfork.dev/asset/clock-tower-752081), CC BY 4.0
+- **windmill.glb**: Windmill by Polyfork (https://polyfork.dev/asset/windmill-3aad49), CC BY 4.0
+- **apple_tree.glb**: Apple Tree by Polyfork (https://polyfork.dev/asset/apple-tree-ef0ba0), CC BY 4.0
+- **sapling.glb**: Cone Toy Tree by Polyfork (https://polyfork.dev/asset/cone-toy-tree-4a5365), CC BY 4.0
+- **bench.glb**: Shaded Bench by Polyfork (https://polyfork.dev/asset/shaded-bench-1078c2), CC BY 4.0
+- **lamp.glb**: Street Oil Lamp by Polyfork (https://polyfork.dev/asset/street-oil-lamp-d246ea), CC BY 4.0
+- **bus.glb**: Yellow School Bus by Polyfork (https://polyfork.dev/asset/yellow-school-bus-0fd3b6), CC BY 4.0
+- **boat.glb**: Painted Rowing Boat by Polyfork (https://polyfork.dev/asset/painted-rowing-boat-ca5c1a), CC BY 4.0
+- **chest.glb**: Iron-Banded Chest by Polyfork (https://polyfork.dev/asset/iron-banded-chest-64731f), CC BY 4.0
+- **apple.glb**: Golden Apple on a Pedestal by Polyfork (https://polyfork.dev/asset/golden-apple-on-a-4d77f1), CC BY 4.0
+- **harp.glb**: Concert Pedal Harp by Polyfork (https://polyfork.dev/asset/concert-pedal-harp-eb1a21), CC BY 4.0
+- **mirror.glb**: Dressing Mirror by Polyfork (https://polyfork.dev/asset/dressing-mirror-7c0871), CC BY 4.0
+- **table.glb**: Kafeneio Table by Polyfork (https://polyfork.dev/asset/kafeneio-table-6d2b91), CC BY 4.0
+- **cup.glb**: Takeaway Coffee Cup by Polyfork (https://polyfork.dev/asset/takeaway-coffee-cup-1fd6dd), CC BY 4.0
+- **fox.glb**: Red Fox by Polyfork (https://polyfork.dev/asset/red-fox-5c3bc0), CC BY 4.0
+- **owl.glb**: Snowy Owl by Polyfork (https://polyfork.dev/asset/snowy-owl-9e83d6), CC BY 4.0
+- **child.glb**: Neighborhood Child by Polyfork (https://polyfork.dev/asset/neighborhood-child-8cc5ac), CC BY 4.0
+- **adult.glb**: Suburban Resident by Polyfork (https://polyfork.dev/asset/suburban-resident-a9db9c), CC BY 4.0
+- **elder.glb**: Tai chi elder by Polyfork (https://polyfork.dev/asset/tai-chi-elder-base), CC BY 4.0
