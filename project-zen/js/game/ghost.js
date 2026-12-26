@@ -15,7 +15,7 @@ export class Past {
   step(at, head, hands) {
     const f = this.frames; if (f.length && at - f.at(-1).at < 1 / 60) return; f.push({ at, p: head.pos.clone(), f: head.fwd.clone(), h: hands.map((h) => h.tracked ? { p: h.disp.clone(), q: (h.holding ? h.holding.quat : h.quat).clone(), k: h.holding && !h.holding.spec.spring ? h.holding.type : null } : null) }); if (f.length > 460) f.shift();
   }
-  // kind: shot | arrow | throw | blow. p: from where, dir: whither
+  // kind: shot | arrow | throw | push | blow. p: from where, dir: whither
   act(at, kind, o) { this.acts.push({ at, kind, ...o }); if (this.acts.length > 80) this.acts.shift(); }
   // everything after a moment leaves you
   take(from) { const cut = (list) => { const i = list.findIndex((x) => x.at >= from); return i < 0 ? [] : list.splice(i); }; return { frames: cut(this.frames), acts: cut(this.acts) }; }

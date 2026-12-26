@@ -28,7 +28,7 @@ export const WORLDS = {
   // dark: what no light reaches is not to be seen (materials.js). dawn: what it turns into at the end
   night:   { name: '夜',       sky: 0x1d2850, still: 0x1a2656, zenith: 0x080d24, floor: 0x97a2c0, dark: 0x5d6988, light: 0xd3daea, fog: 0.017, drop: 'spark', sun: [10, 16, -14], dark1: 1, dawn: { sky: 0xf3ddd0, zenith: 0x9db7dc } },
   // open: nothing under you but what you stand on
-  sky:     { name: '空',       sky: 0xe6eff8, still: 0xd9e6f6, zenith: 0x6f9fd6, floor: 0xf1efea, dark: 0x8790a6, light: 0xf4f0e8, fog: 0.0062, drop: 'mote', sun: [-12, 16, -12], open: true },
+  sky:     { name: '空',       sky: 0xf3dfd6, still: 0xdfe0f2, zenith: 0x2f6cbd, floor: 0xf1efea, dark: 0x46598a, light: 0xf6efe6, fog: 0.0054, drop: 'mote', sun: [-12, 16, -12], open: true },
   snow:    { name: '雪',       sky: 0xeaf0f8, still: 0xdfe8f5, zenith: 0x9fb4cf, floor: 0xf6f9fd, dark: 0x6f7e95, light: 0xf2f6fb, fog: 0.013, drop: 'snow', sun: [14, 14, -10] },
 };
 

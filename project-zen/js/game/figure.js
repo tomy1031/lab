@@ -40,7 +40,7 @@ class Follower {
 }
 
 // everything about him that changes from one moment to the next
-const STAYS = new Set(['id', 'kind', 'hp', 'dead', 'gone', 'spec', 'ranged', 'rig', 'hands', 'past', 'isGun', 'flip', 'tint', 'lastEdge', 'lastFist']), plain = (v) => v && Object.getPrototypeOf(v) === Object.prototype;
+const STAYS = new Set(['id', 'kind', 'hp', 'dead', 'gone', 'spec', 'ranged', 'rig', 'hands', 'past', 'later', 'isGun', 'flip', 'tint', 'lastEdge', 'lastFist']), plain = (v) => v && Object.getPrototypeOf(v) === Object.prototype;
 const keep = (v) => v?.isVector3 ? v.clone() : plain(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, keep(x)])) : v, keeps = (v) => v === null || ['number', 'string', 'boolean'].includes(typeof v) || v.isVector3 || plain(v);
 const between = (a, b, k) => a?.isVector3 && b?.isVector3 ? a.clone().lerp(b, k) : typeof a === 'number' && typeof b === 'number' && Math.abs(b - a) < 1 ? a + (b - a) * k : plain(a) && plain(b) ? Object.fromEntries(Object.keys(a).map((n) => [n, between(a[n], b[n], k)])) : keep(a);
 
