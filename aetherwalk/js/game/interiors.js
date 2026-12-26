@@ -20,28 +20,28 @@ export const ENTERABLE_DOORS = [
     id: 'guild_meadow', type: 'guild', town: 'ミドリノ町', townEn: 'Greenfield Town',
     name: '冒険者ギルド', en: "Adventurers' Guild",
     x: -42.0, z: 482.2, exitYaw: 135,
-    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
+    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon',
     color: 0x5ceeff, badgeColor: '#5ceeff',
   },
   {
     id: 'shop_meadow', type: 'shop', town: 'ミドリノ町', townEn: 'Greenfield Town',
     name: '道具・武器屋', en: 'Item & Gear Shop',
     x: -14.2, z: 483.4, exitYaw: 235,
-    npcKey: 'doll_marco', npcName: 'マルコ', npcEn: 'Marco', voiceId: 'v4_marco_idle_0',
+    npcKey: 'doll_marco', npcName: 'マルコ', npcEn: 'Marco',
     color: 0xffe394, badgeColor: '#ffe394',
   },
   {
     id: 'smithy_meadow', type: 'smithy', town: 'ミドリノ町', townEn: 'Greenfield Town',
     name: '鍛冶屋ガンド', en: "Gando's Blacksmith",
     x: -39.4, z: 468.2, exitYaw: 90,
-    npcKey: 'doll_gando', npcName: 'ガンド爺', npcEn: 'Old Gando', voiceId: 'v4_gando_idle_0',
+    npcKey: 'doll_gando', npcName: 'ガンド爺', npcEn: 'Old Gando',
     color: 0xffa64d, badgeColor: '#ffb347',
   },
   {
     id: 'inn_meadow', type: 'inn', town: 'ミドリノ町', townEn: 'Greenfield Town',
     name: 'ミドリノ宿屋', en: 'Greenfield Inn',
     x: -30.0, z: 494.6, exitYaw: 180,
-    npcKey: 'doll_hana', npcName: 'ハナ', npcEn: 'Hana', voiceId: 'v4_hana_idle_0',
+    npcKey: 'doll_hana', npcName: 'ハナ', npcEn: 'Hana',
     color: 0x8ef5b4, badgeColor: '#8ef5b4',
   },
   // ── キノハの町 (Leafwood Town) ──
@@ -49,14 +49,14 @@ export const ENTERABLE_DOORS = [
     id: 'guild_forest', type: 'guild', town: 'キノハの町', townEn: 'Leafwood Town',
     name: '森のギルド支部', en: 'Forest Guild Hall',
     x: -286.6, z: 31.2, exitYaw: 260,
-    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
+    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon',
     color: 0x5ceeff, badgeColor: '#5ceeff',
   },
   {
     id: 'inn_forest', type: 'inn', town: 'キノハの町', townEn: 'Leafwood Town',
     name: '木漏れ日の宿屋', en: 'Leafwood Inn',
     x: -302.0, z: 10.2, exitYaw: 5,
-    npcKey: 'doll_hana', npcName: 'ハナ', npcEn: 'Hana', voiceId: 'v4_hana_idle_0',
+    npcKey: 'doll_hana', npcName: 'ハナ', npcEn: 'Hana',
     color: 0x8ef5b4, badgeColor: '#8ef5b4',
   },
   // ── アカネの宿場町 (Redrock Market Town) ──
@@ -64,14 +64,14 @@ export const ENTERABLE_DOORS = [
     id: 'guild_canyon', type: 'guild', town: 'アカネの宿場町', townEn: 'Redrock Market Town',
     name: '峡谷ギルド酒場', en: 'Canyon Guild Tavern',
     x: 318.8, z: 18.0, exitYaw: 95,
-    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
+    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon',
     color: 0x5ceeff, badgeColor: '#5ceeff',
   },
   {
     id: 'shop_canyon', type: 'shop', town: 'アカネの宿場町', townEn: 'Redrock Market Town',
     name: '赤岩の道具屋', en: 'Redrock Supply Shop',
     x: 336.4, z: 28.8, exitYaw: 225,
-    npcKey: 'doll_marco', npcName: 'マルコ', npcEn: 'Marco', voiceId: 'v4_marco_idle_0',
+    npcKey: 'doll_marco', npcName: 'マルコ', npcEn: 'Marco',
     color: 0xffe394, badgeColor: '#ffe394',
   },
   // ── シロユキの砦町 (Snowcrest Bastion) ──
@@ -79,7 +79,7 @@ export const ENTERABLE_DOORS = [
     id: 'guild_peaks', type: 'guild', town: 'シロユキの砦町', townEn: 'Snowcrest Bastion',
     name: '雪峰の騎士団詰所', en: 'Snowcrest Bastion Hall',
     x: 20.0, z: -288.6, exitYaw: 180,
-    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon', voiceId: 'v4_leon_idle_0',
+    npcKey: 'doll_leon', npcName: 'レオン', npcEn: 'Leon',
     color: 0x5ceeff, badgeColor: '#5ceeff',
   },
   // ── ミナト町 (Harbor Town) ──
@@ -87,7 +87,7 @@ export const ENTERABLE_DOORS = [
     id: 'inn_pier', type: 'inn', town: 'ミナト町', townEn: 'Harbor Town',
     name: '湖畔の旅籠', en: 'Harbor Tavern & Inn',
     x: -12.2, z: 168.5, exitYaw: 135,
-    npcKey: 'doll_hana', npcName: 'ハナ', npcEn: 'Hana', voiceId: 'v4_hana_idle_0',
+    npcKey: 'doll_hana', npcName: 'ハナ', npcEn: 'Hana',
     color: 0x8ef5b4, badgeColor: '#8ef5b4',
   },
 ];
@@ -240,7 +240,7 @@ export function createInteriors(ctx, G) {
     if (host?.inst) { host.inst.setPose?.(id === 'gando' ? 'nod' : 'wave', 0.3); host.inst.face?.(e?.say[0][2] || 'smile'); hostT = 3.2; }
     if (!e) return; const [ja, en] = e.say[0], line = t(ctx, ja, en);
     emit(ctx, 'ui:bark', { id: 'host_' + id, name: t(ctx, D.name, D.en), line, sec: Math.max(3, 1.6 + ja.length * 0.1) });
-    if (ctx.settings?.get?.('voiceOver') !== false) ctx.audio?.play?.('voice', { pitch: D.pitch, n: Math.min(8, Math.round(ja.length / 5)), gain: 0.5 });
+    if (ctx.settings?.get?.('voiceOver') !== false && !ctx.audio?.voices?.play?.(`${e.voicePrefix}_0`, line)) ctx.audio?.play?.('voice', { pitch: D.pitch, n: Math.min(8, Math.round(ja.length / 5)), gain: 0.5 });
   }
 
   function openService(door, page) {

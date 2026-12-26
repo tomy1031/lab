@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { emit, fx, flash, heightAt } from './util.js';
 import { t } from '../core/i18n.js';
 import { makeHeldProp } from './storyProps.js';
+import { KING_BARKS } from './story.data.js';
 
 // 太刀すじ：windup の長さはすべて避け・受けの見える時間（0.4 秒以上）を取る
 const A = {
@@ -23,12 +24,15 @@ export const KING_DEF = {
   name: '影の王', en: 'THE SHADOW KING', hp: 150, radius: 0.5, height: 2.3, speed: 2.7, turn: 6.5, keep: 2.5, center: 1.15, exp: 600, gold: 500,
   king: true, heavy: true, nimble: true, canGuard: true, miniboss: true, attacks: SETS[0], drops: [],
 };
-const BARK = { near: ['その構え……。あの日の、わたしに似ている。', 'That stance... You remind me of who I was.'], p1: ['よい風だ。だが――まだ、軽い！', 'A good wind. But still -- too light!'], p2: ['なぜ、倒れぬ。なぜ、おまえの風は……消えぬ！', "Why won't you fall? Why won't your wind... die!"], parry: ['……見事。', '...Well struck.'], down: ['ああ……。この、風は……。', 'Ah... This wind...'] };
 
 export function createKing(ctx, G) {
   const E = G.enemies; let e = null, m = null, phase = 0, then = null, downT = 0, parries = 0, vanishCd = 6, blink = null, emberT = 0;
   const _v = new THREE.Vector3(), _w = new THREE.Vector3(), arcs = [], waves = [];
-  const say = (k, sec = 3.4) => emit(ctx, 'ui:bark', { id: 'king_' + k, name: t(ctx, '影の王', 'The Shadow King'), line: t(ctx, ...BARK[k]), sec, tone: 'dark' });
+  const say = (k, sec = 3.4) => {
+    const line = t(ctx, ...KING_BARKS[k]), V = ctx.settings?.get?.('voiceOver') !== false ? ctx.audio?.voices : null;
+    emit(ctx, 'ui:bark', { id: 'king_' + k, name: t(ctx, '影の王', 'The Shadow King'), line, sec: Math.max(sec, (V?.duration?.('king_' + k, line) || 0) + 0.6), tone: 'dark' });
+    V?.play?.('king_' + k, line);
+  };
 
   // 太刀すじの光：扇の帯（赤）
   const arcG = (() => { const N = 34, p = [], u = [], ix = []; for (let i = 0; i <= N; i++) { const k = i / N, a = (k - 0.5) * 2.5; for (const r of [1.15, 2.75]) { p.push(Math.sin(a) * r, 0, -Math.cos(a) * r); u.push(k, r > 2 ? 1 : 0); } if (i < N) { const b = i * 2; ix.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); return g; })();

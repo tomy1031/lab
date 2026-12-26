@@ -183,7 +183,7 @@ export const BARKS = [
   // 歩きはじめ
   { id: 'b_first', when: 'start', ja: 'ふふ。となりにいるよ。ちいさい光だけど、よーく見ててね。', en: "Hehe. I'm right beside you. Just a little light, so keep an eye out." },
   { id: 'b_town', when: 'town', ja: 'ミドリノ町……。みんな、元気かな。わたしの声、きこえるのは、あなただけみたい。', en: 'Greenfield... I hope everyone is well. It seems only you can hear me.' },
-  { id: 'b_tower1', when: 'near_tower', ja: 'あの塔、鳴らしてみて。鐘の音が、風のむすび目をほどくの。', en: 'Try ringing that tower. The bell unties the knots in the wind.' },
+  { id: 'b_tower1', when: 'near_tower', ja: 'あの塔の鐘を、鳴らしてみて。音が、風のむすび目をほどくの。', en: 'Try ringing that tower. The bell unties the knots in the wind.' },
   { id: 'b_camp', when: 'fire', ja: '焚き火の音、すき。……ねえ、ちょっとだけ、やすんでいこう？', en: 'I love the sound of a campfire. ...Hey, can we rest here a little?' },
   { id: 'b_camp2', when: 'fire', n: 2, ja: 'あなたの横顔、火にてらされると……ううん、なんでもないっ。', en: 'When the fire lights your face, you look... no, nothing!' },
   // 地域
@@ -229,5 +229,14 @@ export const BARKS = [
   // 結末のあと
   { id: 'b_after1', when: 'after', ja: 'ただいまって、いい言葉だね。なんども言いたくなっちゃう。', en: "\"I'm home\" is such a nice thing to say. I want to say it over and over." },
   { id: 'b_after2', when: 'after', ja: 'つぎは、どこへ行く？ はじめての場所でも、なつかしい場所でも、いいよ。', en: "Where to next? Somewhere new, somewhere old, I don't mind." },
-  { id: 'b_after3', when: 'after', ja: '今朝のパン、どうだった？ ……その顔！ また、うそついてるでしょ！', en: "How was this morning's bread? ...That face! You're lying again, aren't you!" },
+  { id: 'b_after3', when: 'after', ja: '今朝わたしが焼いたパン、どうだった？ ……その顔！ また、うそついてるでしょ！', en: "How was this morning's bread? ...That face! You're lying again, aren't you!" },
 ];
+
+// ── 影の王が、剣をまじえながらもらすひとこと（king.js）。[日本語, 英語] ──
+export const KING_BARKS = {
+  near: ['その構え……。あの日の、わたしに似ている。', 'That stance... You remind me of who I was.'],
+  p1: ['よい風だ。だが――まだ、軽い！', 'A good wind. But still -- too light!'],
+  p2: ['なぜ、倒れぬ。なぜ、おまえの風は……消えぬ！', "Why won't you fall? Why won't your wind... die!"],
+  parry: ['……見事。', '...Well struck.'],
+  down: ['ああ……。この、風は……。', 'Ah... This wind...'],
+};

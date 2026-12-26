@@ -44,10 +44,12 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
   let currentGain = null;
   let currentEl = null;
   let playSeq = 0;
+  let busyUntil = 0; // いま鳴っている声が終わるはずの時刻（鳴り終われば 0。音が止められた端末でも、いつまでも待たせない）
 
   preloadVoiceManifest();
 
   function setSpeaking(on) {
+    if (!on) busyUntil = 0;
     try { onActive?.(!!on); } catch {}
   }
 
@@ -77,8 +79,9 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
     const entry = cachedManifest[key] || (lang === 'en' ? null : cachedManifest[fallbackKey]);
     if (!entry || !entry.file) return null;
     // 書き直したせりふに、古い声をのせない（文がほとんど同じ時だけ鳴らす）
-    if (expectedLine && entry.transcript) {
-      const a = norm(expectedLine), b = norm(entry.transcript);
+    const recorded = entry.text || entry.transcript;
+    if (expectedLine && recorded) {
+      const a = norm(expectedLine), b = norm(recorded);
       if (a !== b) {
         const grams = new Set(); for (let i = 0; i < b.length - 1; i++) grams.add(b.slice(i, i + 2));
         let hit = 0; for (let i = 0; i < a.length - 1; i++) if (grams.has(a.slice(i, i + 2))) hit++;
@@ -88,13 +91,13 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
     return { key: entry === cachedManifest[key] ? key : fallbackKey, entry };
   }
 
-  function playHtmlFallback(audioUrl, mySeq, onEnded) {
+  function playHtmlFallback(audioUrl, mySeq, onEnded, gain = 1) {
     if (mySeq !== playSeq || typeof Audio === 'undefined') return;
     try {
       const el = new Audio(audioUrl);
       const master = ctx.settings?.get?.('volMaster') ?? 0.85;
       const vvol = ctx.settings?.get?.('volVoice') ?? 1.0;
-      el.volume = Math.max(0, Math.min(1, master * vvol));
+      el.volume = Math.max(0, Math.min(1, master * vvol * gain));
       currentEl = el;
       setSpeaking(true);
       el.onended = () => {
@@ -119,19 +122,20 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
   function startPlayback(found, mySeq, onEnded) {
     if (mySeq !== playSeq || !found) return;
     const { key, entry } = found;
+    busyUntil = performance.now() + ((Number(entry.seconds) || 4) + 1.5) * 1000;
     const audioUrl = voiceUrl(entry.file);
     const dest = buses?.voice || buses?.sfx;
 
     const startBuffer = (buf) => {
       if (mySeq !== playSeq || !buf) return;
-      if (!ac || !dest) { playHtmlFallback(audioUrl, mySeq, onEnded); return; }
+      if (!ac || !dest) { playHtmlFallback(audioUrl, mySeq, onEnded, entry.gain); return; }
       const go = () => {
         if (mySeq !== playSeq) return;
         try {
           const src = ac.createBufferSource();
           src.buffer = buf;
           const g = ac.createGain();
-          g.gain.value = 1.32; // crisp & clearly audible over music
+          g.gain.value = 1.32 * (Number(entry.gain) || 1); // crisp & clearly audible over music（gain は行ごとの大きさの差をならす倍率）
           src.connect(g);
           g.connect(dest);
           currentSrc = src;
@@ -148,11 +152,11 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
           };
           src.start(0);
         } catch {
-          playHtmlFallback(audioUrl, mySeq, onEnded);
+          playHtmlFallback(audioUrl, mySeq, onEnded, entry.gain);
         }
       };
       if (ac.state !== 'running') {
-        ac.resume().then(go).catch(() => playHtmlFallback(audioUrl, mySeq, onEnded));
+        ac.resume().then(go).catch(() => playHtmlFallback(audioUrl, mySeq, onEnded, entry.gain));
       } else {
         go();
       }
@@ -165,7 +169,7 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
     }
 
     if (!ac || !dest) {
-      playHtmlFallback(audioUrl, mySeq, onEnded);
+      playHtmlFallback(audioUrl, mySeq, onEnded, entry.gain);
       return;
     }
 
@@ -177,10 +181,10 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
           bufferCache.set(key, buf);
           startBuffer(buf);
         } else {
-          playHtmlFallback(audioUrl, mySeq, onEnded);
+          playHtmlFallback(audioUrl, mySeq, onEnded, entry.gain);
         }
       })
-      .catch(() => playHtmlFallback(audioUrl, mySeq, onEnded));
+      .catch(() => playHtmlFallback(audioUrl, mySeq, onEnded, entry.gain));
   }
 
   /** Play a verified Gemini Live voice clip. Returns true if a clip is queued/playing. */
@@ -216,6 +220,8 @@ export function createVoices(ac, buses, ctx, { onActive } = {}) {
     play,
     stop,
     duration,
+    /** だれかの声が鳴っている（または、もう鳴る）ところか。 */
+    get busy() { return performance.now() < busyUntil; },
     get ready() { return !!cachedManifest && Object.keys(cachedManifest).length > 0; },
     get count() { return cachedManifest ? Object.keys(cachedManifest).length : 0; },
   };

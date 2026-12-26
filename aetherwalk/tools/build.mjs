@@ -41,9 +41,15 @@ const list = (dir) => {
 const rel = (from, p) => path.relative(from, p).split(path.sep).join('/');
 const exists = (p) => fs.existsSync(p);
 
+// 声は、目録（audio/voices/index.json）にあるものだけを配る。台本から外れた古い声は、手もとに残っていても入れない
+const voiceDir = path.join(src, 'audio', 'voices');
+const voiceSet = exists(path.join(voiceDir, 'index.json'))
+  ? new Set(['index.json', ...Object.values(JSON.parse(fs.readFileSync(path.join(voiceDir, 'index.json'), 'utf8'))).map((e) => e.file)]) : null;
+const shipsAudio = (p) => { const r = rel(voiceDir, p); return !voiceSet || r.startsWith('..') || r === '' || !/\.\w+$/.test(r) || voiceSet.has(r); };
+
 // content hash of everything that ships
 const hash = crypto.createHash('sha1');
-const shipped = [...list(path.join(src, 'js')), ...list(path.join(src, 'fonts')), ...list(path.join(src, 'img')), ...list(path.join(src, 'models')), ...list(path.join(src, 'audio')),
+const shipped = [...list(path.join(src, 'js')), ...list(path.join(src, 'fonts')), ...list(path.join(src, 'img')), ...list(path.join(src, 'models')), ...list(path.join(src, 'audio')).filter(shipsAudio),
   path.join(src, 'index.html'), path.join(src, 'story.html'), path.join(src, 'sw.js'), path.join(src, 'manifest.webmanifest')].filter(exists);
 for (const f of shipped) { hash.update(rel(src, f)); hash.update(fs.readFileSync(f)); }
 const build = forced || hash.digest('hex').slice(0, 12);
@@ -57,7 +63,7 @@ if (exists(path.join(src, 'fonts'))) fs.cpSync(path.join(src, 'fonts'), path.joi
 if (exists(path.join(src, 'img'))) fs.cpSync(path.join(src, 'img'), path.join(out, 'img'), { recursive: true });
 else warn('img/ folder missing (run tools/icons.py)');
 if (exists(path.join(src, 'models'))) fs.cpSync(path.join(src, 'models'), path.join(out, 'models'), { recursive: true });
-if (exists(path.join(src, 'audio'))) fs.cpSync(path.join(src, 'audio'), path.join(out, 'audio'), { recursive: true });
+if (exists(path.join(src, 'audio'))) fs.cpSync(path.join(src, 'audio'), path.join(out, 'audio'), { recursive: true, filter: shipsAudio });
 if (exists(path.join(src, 'story.html'))) fs.copyFileSync(path.join(src, 'story.html'), path.join(out, 'story.html'));
 if (exists(path.join(src, 'manifest.webmanifest'))) fs.copyFileSync(path.join(src, 'manifest.webmanifest'), path.join(out, 'manifest.webmanifest'));
 
