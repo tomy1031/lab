@@ -1,12 +1,17 @@
-// js/gfx/worlds.js — seven worlds, one rule of light: bright, almost textureless, with one hue each; what matters
+// js/gfx/worlds.js — ten worlds, one rule of light: bright, almost textureless, with one hue each; what matters
 // (jade figures, vermilion needles, your indigo hands) is always the most saturated thing in view.
 // Whatever moves in a world — rain, a train, gears, falling leaves — moves in GAME time, so stopping is visible everywhere.
 import * as THREE from 'three';
-import { COLORS } from '../config.js';
+import { COLORS, GROUND } from '../config.js';
 import { lit, basic, shared } from './materials.js';
 import { SUN } from './shadow.js';
 import { Grove } from './bamboo.js';
 import { Hanging, Gong } from './setpieces.js';
+import { Wave, Ripples } from './wave.js';
+import { Lanterns, Echoes } from './night.js';
+import { Tiles, heights } from './sky.js';
+import { Gates } from './gates.js';
+import { Daruma } from './daruma.js';
 import { geometry } from './models.js';
 import { makeRng } from '../rng.js';
 
@@ -18,7 +23,12 @@ export const WORLDS = {
   station: { name: '駅',       sky: 0xefebe4, still: 0xe2e7ef, zenith: 0xb0c0d2, floor: 0xe2e0db, dark: 0x7b8694, light: 0xeeece8, fog: 0.009, drop: 'mote', sun: [-16, 18, 10] },
   roof:    { name: '雨',       sky: 0xd5dde6, still: 0xc9d5e5, zenith: 0x8ea2ba, floor: 0xd3d9e0, dark: 0x64748a, light: 0xd2dae3, fog: 0.0075, drop: 'rain', sun: [-10, 20, 8] },
   clock:   { name: '時計',     sky: 0xefe8da, still: 0xe2e3e9, zenith: 0xc2b8a6, floor: 0xe6dfd1, dark: 0x877f72, light: 0xebe5d8, fog: 0.013, drop: 'mote', sun: [12, 18, -8] },
+  sea:     { name: '海',       sky: 0xe3eef2, still: 0xd3e4ef, zenith: 0x7fb2d2, floor: 0x2f7f9e, dark: 0x124a78, light: 0xeaf2f2, fog: 0.0065, drop: 'foam', sun: [16, 12, -10] },
   upside:  { name: '折れる街', sky: 0xe9e5ee, still: 0xdee1f0, zenith: 0xa9a7c6, floor: 0xe8e5ee, dark: 0x77748c, light: 0xe7e4ee, fog: 0.0065, drop: 'mote', sun: [-12, 20, 12] },
+  // dark: what no light reaches is not to be seen (materials.js). dawn: what it turns into at the end
+  night:   { name: '夜',       sky: 0x1d2850, still: 0x1a2656, zenith: 0x080d24, floor: 0x97a2c0, dark: 0x5d6988, light: 0xd3daea, fog: 0.017, drop: 'spark', sun: [10, 16, -14], dark1: 1, dawn: { sky: 0xf3ddd0, zenith: 0x9db7dc } },
+  // open: nothing under you but what you stand on
+  sky:     { name: '空',       sky: 0xe6eff8, still: 0xd9e6f6, zenith: 0x6f9fd6, floor: 0xf1efea, dark: 0x8790a6, light: 0xf4f0e8, fog: 0.0062, drop: 'mote', sun: [-12, 16, -12], open: true },
   snow:    { name: '雪',       sky: 0xeaf0f8, still: 0xdfe8f5, zenith: 0x9fb4cf, floor: 0xf6f9fd, dark: 0x6f7e95, light: 0xf2f6fb, fog: 0.013, drop: 'snow', sun: [14, 14, -10] },
 };
 
@@ -147,8 +157,30 @@ const BUILD = {
     const hang = g.userData.hang = new Hanging(g, w);
     g.userData.tick = (t, ev) => { g.userData.loud = hang.at(t, ev); right.rotation.z = (14 + 112 * ez(t / 26)) * D2R; front.rotation.z = (30 + 84 * ez((t - 2) / 24)) * D2R; left.rotation.z = (4 + 58 * ez((t - 5) / 26)) * D2R; };
   },
+  sea(g, r, w) {   // you stand on a flat stone in the open sea; what comes is as high as a house and as wide as the world
+    const u = g.userData, wave = u.wave = new Wave(g, w), rip = u.ripples = new Ripples(g); g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.3, 0.5, 11).translate(0, -0.246, 0), pale(w.light)));
+    // the water: flat where you stand, long swells further out. It moves on your time as well
+    const geo = new THREE.RingGeometry(1, 150, 56, 22).toNonIndexed(), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), d = Math.hypot(x, y), k = d < 1.01 ? 0.2 : 1.1 * Math.pow(150 / 1.1, (d - 1) / 149), a = Math.atan2(y, x) + (d < 1.01 ? 0 : 0.03 * Math.sin(d * 7)); p.setXYZ(i, Math.cos(a) * k, 0, -Math.sin(a) * k); } const at0 = p.array.slice(); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(0.577), 3));
+    const water = new THREE.Mesh(geo, lit(w.floor, { roughness: 0.3, env: 0.7, facet: true })); water.frustumCulled = false; water.renderOrder = -2; g.add(water); u.floorless = true;
+    const flow = (t) => { for (let i = 0; i < p.count; i++) { const x = at0[i * 3], z = at0[i * 3 + 2], d = Math.hypot(x, z), h = 0.012 + 0.55 * Math.min(1, Math.max(0, (d - 7) / 40)); p.array[i * 3 + 1] = -0.02 - h + h * (Math.sin(x * 0.55 + t * 0.9) * 0.5 + Math.sin(z * 0.7 - t * 0.7 + x * 0.21) * 0.5); } p.needsUpdate = true; };
+    // gates standing in the water, islands, and a mountain a day's walk away, in the trough of the wave
+    put(g, w, 'torii', [[0, -0.6, 17, 0, 3.4], [-15, -0.8, -23, 24, 4.2], [30, -0.8, -52, -30, 5]]); g.add(many(new THREE.ConeGeometry(1, 1, 7), pale(w.dark), 9, (i) => { const a = i / 9 * 6.283 + 0.5, d = 90 + r() * 45, s = 10 + r() * 16; return { p: [Math.sin(a) * d, s * 0.2, -Math.cos(a) * d], r: [0, r() * 3, 0], s: [s * 1.5, s * 0.8, s] }; }));
+    const M = [50, -128]; g.add(many(new THREE.CylinderGeometry(0.09, 1, 1, 9), pale(0x6f8fb0), 1, () => ({ p: [M[0], 17, M[1]], s: [62, 36, 62] })), many(new THREE.CylinderGeometry(0.2, 0.98, 1, 9), pale(0xffffff), 1, () => ({ p: [M[0], 30.5, M[1]], s: [24, 10.4, 24] })));
+    let was = null; u.tick = (t, ev) => { wave.at(t, ev); if (t !== was) flow(t); rip.update(was === null ? 0 : t - was); was = t; u.loud = wave.time ? 0.25 + 0.75 * wave.k : 0.12; };
+  },
+  night(g, r, w) {   // a street of low houses without a moon; paper lanterns hang along it
+    const u = g.userData, row = [], roof = [], post = []; for (const s of [-1, 1]) for (let i = 0; i < 11; i++) { const z = 14 - i * 6.4, d = 8.2 + r() * 1.4, h = 3.1 + r() * 1.5, l = 5.7; row.push([s * (d + 2.6), h / 2, z, 5.2, h, l]); roof.push([s * (d + 2.2), h + 0.2, z, 7.0, 0.22, l + 0.5, s * 0.36]); for (let k = 0; k < 4; k++) post.push([s * (d - 0.03), h * 0.46, z - l / 2 + 0.6 + k * 1.5, 0.08, h * 0.92, 0.1]); }
+    const bx = (m, L) => g.add(many(box(1, 1, 1), pale(m), L.length, (i) => ({ p: L[i].slice(0, 3), s: L[i].slice(3, 6), r: [0, 0, L[i][6] || 0] }))); bx(w.light, row); bx(w.dark, [...roof, ...post]);
+    put(g, w, 'torii', [[0, 0, -13, 0, 2.6], [0, 0, 10, 0, 2.6]]); put(g, w, 'belltower', [[0, 0, -44, 0, 2.6]]); city(g, w, r, [-120, 120, -130, -70], 30, 0.7);
+    const spots = []; for (const s of [-1, 1]) for (let i = 0; i < 13; i++) spots.push([s * (6.6 + (i % 2) * 0.7), 2.5 + (i % 3) * 0.22, 9 - i * 3.6, 1.35]); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) spots.push([s * (2.2 + i * 0.75), 5.2 + i * 0.12, -13, 1.5]); for (const [x, z] of [[-3.1, -8.6], [3.1, -8.6], [-4.4, -2.6], [4.4, -2.6], [-3.6, 4], [3.6, 4]]) spots.push([x, 0.42, z, 1.7]);
+    const L = u.lanterns = new Lanterns(g, spots), E = u.echoes = new Echoes(); g.add(many(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xbfd0ff, fog: false }), 220, () => { const a = r() * 6.283, y = 0.16 + r() * 0.84, c = Math.sqrt(1 - y * y), d = 280; return { p: [Math.cos(a) * c * d, y * d, Math.sin(a) * c * d], s: Array(3).fill(0.12 + r() ** 3 * 0.55) }; }));
+    u.stars = g.children.at(-1); L.start(0, 1); u.tick = (t) => { L.at(t); E.at(t); u.share = L.share; };
+  },
+  sky(g, r, w) {   // the top of a hundred-foot pole: nine stones to stand on, and the clouds a long way down
+    const u = g.userData; Object.assign(u, heights(g, w, r)); u.tiles = new Tiles(g, w); u.gates = new Gates(g, w); u.floorless = true; const c = u.clouds; u.tiles.start(0); u.tick = (t, ev) => { c.position.x = Math.sin(t * 0.05) * 9; c.position.y = Math.sin(t * 0.21) * 0.7; u.tiles.at(t, ev); u.gates.at(t, ev); u.wind = 0; };
+  },
   snow(g, r, w) {   // the last gate; two dragons watch, and a bell hangs where a stone can reach it
-    const gong = g.userData.gong = new Gong(g, w); g.userData.tick = (t) => gong.at(t);
+    const bell = new THREE.Group(); g.add(bell); const gong = g.userData.gong = new Gong(bell, w), dar = g.userData.daruma = new Daruma(g, 0, 0, -15.5, 2.5); g.userData.show = (d) => { bell.visible = !d; g.userData.gong = d ? null : gong; dar.on(!!d); }; g.userData.tick = (t) => gong.at(t);
     put(g, w, 'gate', [[0, 0, -30, 0, 2.5]]); g.add(many(new THREE.CylinderGeometry(1, 0.86, 1, 14), pale(w.light), 1, () => ({ p: [0, 9.2, -29.4], s: [2.75, 5.6, 2.75] }))); put(g, w, 'dragon', [[-8.2, 1.4, -13, 32, 2.7], [8.2, 1.4, -13, -32, 2.7]]); g.add(many(box(4.4, 1.4, 9), pale(w.light), 2, (i) => ({ p: [i ? 8.2 : -8.2, 0.7, -13], r: [0, (i ? -32 : 32) * D2R, 0] })));
     put(g, w, 'torii', [[0, 0, 13, 0, 2.8], [0, 0, 21, 0, 2.8], [0, 0, 29, 0, 2.8]]); put(g, w, 'obelisk', [[-19, 0, -24, 0, 1.5], [19, 0, -24, 0, 1.5]]); put(g, w, 'belltower', [[-26, 0, -8, 40, 2.4], [27, 0, -4, -40, 2.4]]);
     g.add(many(new THREE.CylinderGeometry(0.1, 0.3, 13, 5), pale(w.dark), 60, () => { let x, z; do { const a = r() * Math.PI * 2, d = 12 + r() * 30; x = Math.cos(a) * d; z = Math.sin(a) * d; } while (Math.abs(x) < 9); return { p: [x, 6, z], r: [(r() - 0.5) * 0.14, r() * 3, (r() - 0.5) * 0.14] }; }));
@@ -164,7 +196,7 @@ export function buildWorlds(scene, renderer) {
   // the shadows of what is built are drawn once per world, onto the floor only (cheap on the headset)
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.002; const sc = key.shadow.camera; sc.left = sc.bottom = -42; sc.right = sc.top = 42; sc.near = 1; sc.far = 160; sc.updateProjectionMatrix();
   // the sky: from the haze at the horizon to a deeper colour overhead, and a pale sun
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { uA: { value: C(0xffffff) }, uB: { value: C(0xffffff) }, uSun: { value: new THREE.Vector3(0, 1, 0) } }, vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 uA, uB, uSun; varying vec3 vD; void main() { vec3 d = normalize(vD); float s = dot(d, uSun); vec3 c = mix(uA, uB, smoothstep(0.02, 0.85, d.y)); c = mix(c, vec3(1.0), smoothstep(0.93, 1.0, s) * 0.35 + smoothstep(0.9965, 0.9972, s) * 0.6); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' })); dome.renderOrder = -20; dome.frustumCulled = false; scene.add(dome);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { uA: { value: C(0xffffff) }, uB: { value: C(0xffffff) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uHalo: { value: 1 } }, vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 uA, uB, uSun; uniform float uHalo; varying vec3 vD; void main() { vec3 d = normalize(vD); float s = dot(d, uSun); vec3 c = mix(uA, uB, smoothstep(0.02, 0.85, d.y)); c = mix(c, vec3(1.0), smoothstep(0.93, 1.0, s) * 0.35 * uHalo + smoothstep(0.9965, 0.9972, s) * 0.6); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' })); dome.renderOrder = -20; dome.frustumCulled = false; scene.add(dome);
   const floor = new THREE.Mesh(new THREE.RingGeometry(0.01, 150, 64, 16), lit(0xffffff, { roughness: 0.8, env: 0.25 })); floor.receiveShadow = true; floor.rotation.x = -Math.PI / 2; scene.add(floor);
   // where you stand: a thin ring (stay inside it: 1 m)
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 64), basic(COLORS.shade, { transparent: true, opacity: 0.6 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.008; scene.add(ring);
@@ -179,7 +211,8 @@ export function buildWorlds(scene, renderer) {
   const flake = thin(Array.from({ length: 6 }, (_, i) => { const c = Math.cos(i * Math.PI / 3), s = Math.sin(i * Math.PI / 3), p = (r, o) => [c * r - s * o, s * r + c * o, 0], arm = [[0, 0], [0.42, 0.085], [1, 0], [0.42, -0.085]].map((q) => p(...q)); return [[1, arm[0], arm[1], arm[2]], [1, arm[0], arm[2], arm[3]], [0.9, p(0.5, 0), p(0.68, 0), p(0.82, 0.26)], [0.9, p(0.5, 0), p(0.82, -0.26), p(0.68, 0)]]; }).flat());
   const DROP = {
     mote: { s: 0.006, v: 0.05, c: 0x7a86a4, geo: bit }, leaf: { s: 0.056, v: 0.45, c: 0x86b47e, geo: leaf },
-    rain: { s: 1, v: 6.5, c: 0x6f86a6, geo: white(new THREE.OctahedronGeometry(1, 0).scale(0.004, 0.17, 0.004)) }, snow: { s: 0.021, v: 0.55, c: 0x9db3d8, geo: flake },
+    rain: { s: 1, v: 6.5, c: 0x6f86a6, geo: white(new THREE.OctahedronGeometry(1, 0).scale(0.004, 0.17, 0.004)) }, snow: { s: 0.021, v: 0.55, c: 0x9db3d8, geo: flake }, foam: { s: 0.0085, v: 0.32, c: 0xffffff, geo: bit },
+    spark: { s: 0.0075, v: 0.03, c: 0xd9ee8e, geo: bit, n: 150 },   // at night few of them, and they shine by themselves
   };
   const drops = new THREE.InstancedMesh(bit, new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), N); drops.frustumCulled = false; scene.add(drops); for (let i = 0; i < N; i++) drops.setColorAt(i, new THREE.Color().setScalar(0.82 + 0.3 * P[i * 4 + 3]));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
@@ -209,25 +242,27 @@ export function buildWorlds(scene, renderer) {
     }
     drops.instanceMatrix.needsUpdate = true;
   };
-  const events = [];
+  const events = []; let dawn = 0; const DA = new THREE.Color(), DB = new THREE.Color();
   const api = {
     // cut a stalk of bamboo within reach; things the world does to whoever stands in the way; sounds it made since last asked
-    get grove() { return built[cur]?.userData.grove; }, get hazard() { return built[cur]?.userData.hazard; }, get loud() { return built[cur]?.userData.loud || 0; }, get flash() { return built[cur]?.userData.flash || 0; }, get rail() { return built[cur]?.userData.rail; }, get hang() { return built[cur]?.userData.hang; }, get gong() { return built[cur]?.userData.gong; }, strike(side) { built[cur].userData.gong.strike(t, side); },
-    reset(def = {}) { const u = built[cur]?.userData || {}; u.grove?.reset(); u.rail?.start(t, def.train); u.hang?.start(t, def.tower); u.gong?.start(); }, take: () => events.splice(0),
+    get grove() { return built[cur]?.userData.grove; }, get hazard() { return built[cur]?.userData.hazard; }, get loud() { return built[cur]?.userData.loud || 0; }, get flash() { return built[cur]?.userData.flash || 0; }, get rail() { return built[cur]?.userData.rail; }, get hang() { return built[cur]?.userData.hang; }, get gong() { return built[cur]?.userData.gong; }, get wave() { return built[cur]?.userData.wave; }, get lanterns() { return built[cur]?.userData.lanterns; }, get tiles() { return built[cur]?.userData.tiles; }, get gates() { return built[cur]?.userData.gates; }, get daruma() { return built[cur]?.userData.daruma; },
+    // the clock of this place; a sound that shows what it passes (at night); a ring on the water (on the sea); how far the day has broken
+    get now() { return t; }, echo(p, k = 1) { built[cur]?.userData.echoes?.add(t, p, k); }, ripple(p, r) { built[cur]?.userData.ripples?.add(p, r); }, set dawn(k) { dawn = k; }, get dawn() { return dawn; }, strike(side) { built[cur].userData.gong.strike(t, side); },
+    reset(def = {}, eye = 1.6) { const u = built[cur]?.userData || {}; dawn = 0; u.wave?.start(t, def.wave); u.ripples?.clear(); u.echoes?.clear(); u.lanterns?.start(t, def.lit ?? 0); u.tiles?.start(t, def.tiles); u.gates?.start(t, def.gates, eye); u.near?.(!def.gates); u.show?.(def.daruma); u.grove?.reset(); u.rail?.start(t, def.train); u.hang?.start(t, def.tower); u.gong?.start(); }, take: () => events.splice(0),
     get name() { return cur; }, touch, clear(on) { for (const m of built[cur]?.userData.front || []) m.visible = !on; }, stalk: (p) => (built[cur]?.userData.stalks || []).some(([x, , z]) => Math.hypot(p.x - x, p.z - z) < 0.36), isRain: () => kind === DROP.rain, def: () => def, floor,
     set(name) {
       if (cur === name) return; if (cur) built[cur].visible = false; cur = name; def = WORLDS[name];
       if (!built[name]) { const g = built[name] = new THREE.Group(); BUILD[name](g, makeRng(404), def); scene.add(g); }
       built[name].visible = true; for (const m of built[name].userData.front || []) m.visible = true; sky.set(def.sky); still.set(def.still); floor.material.color.set(def.floor); scene.fog.density = def.fog;
       // the rooftop and the hanging city end where the building ends
-      floor.scale.setScalar(name === 'roof' ? 0.075 : name === 'upside' ? 0.062 : 1); O.fill(0); dome.material.uniforms.uB.value.set(def.zenith); const su = new THREE.Vector3(...def.sun); dome.material.uniforms.uSun.value.copy(su).normalize(); SUN.uSunDir.value.copy(su).normalize(); SUN.uEdge.value = 150 * floor.scale.x; SUN.uShade.value.set(def.floor).multiply(E._t ||= C(0xa9b6dc)); key.position.copy(su.normalize().multiplyScalar(80)); built[name].userData.tick?.(0, []); events.length = 0; renderer.shadowMap.needsUpdate = true;
-      kind = DROP[def.drop]; drops.geometry = kind.geo; drops.material.color.set(kind.c); t = 0; api.update(0, 0);
+      floor.scale.setScalar(name === 'roof' ? 0.075 : name === 'upside' ? 0.062 : 1); O.fill(0); dome.material.uniforms.uB.value.set(def.zenith); const su = new THREE.Vector3(...def.sun); dome.material.uniforms.uSun.value.copy(su).normalize(); SUN.uSunDir.value.copy(su).normalize(); SUN.uEdge.value = 150 * floor.scale.x; SUN.uShade.value.set(def.floor).multiply(E._t ||= C(0xa9b6dc)); key.position.copy(su.normalize().multiplyScalar(80)); dome.material.uniforms.uHalo.value = def.dark1 ? 0.07 : 1; dawn = 0; const bu = built[name].userData; floor.visible = !bu.floorless; GROUND.y = def.open ? -16 : 0; if (def.open) SUN.uEdge.value = 0.86; ring.visible = !def.open; if (name !== 'night') shared.uDark.value = 0; bu.lanterns?.start(0, 1); bu.echoes?.clear(); bu.wave?.start(0); bu.tiles?.start(0); bu.gates?.start(0); bu.near?.(true); bu.show?.(false); bu.tick?.(0, []); events.length = 0; renderer.shadowMap.needsUpdate = true;
+      kind = DROP[def.drop]; drops.count = kind.n || N; drops.geometry = kind.geo; drops.material.color.set(kind.c); t = 0; api.update(0, 0);
     },
     // k: 0 running … 1 still; w: 1 while time runs backwards (the sky sinks into indigo)
     update(gdt, k, w = 0) {
       t += gdt; built[cur]?.userData.tick?.(t, events); moveDrops(gdt);
-      scene.fog.color.copy(sky).lerp(still, k); if (w > 0.01) scene.fog.color.lerp(STORM, 0.24 * w); scene.background.copy(scene.fog.color); dome.material.uniforms.uA.value.copy(scene.fog.color);
-      key.color.set(COLORS.dawn).lerp(E._c ||= C(COLORS.aiLight), k); const fl = built[cur]?.userData.flash || 0; key.intensity = 2.1 - 0.4 * k + 0.5 * fl; dome.material.uniforms.uB.value.set(def.zenith).lerp(STORM, Math.max(0.8 * fl, 0.62 * w)); if (fl) dome.material.uniforms.uA.value.lerp(STORM, 0.34 * fl); shared.uStill.value = k; shared.uBack.value = w;
+      scene.fog.color.copy(sky).lerp(still, k); if (dawn > 0 && def.dawn) scene.fog.color.lerp(DA.set(def.dawn.sky), dawn); if (def.dark1) { shared.uDark.value = (1 - dawn) * (1 - 0.5 * (built[cur].userData.share || 0)); built[cur].userData.stars.visible = dawn < 0.6; } if (w > 0.01) scene.fog.color.lerp(STORM, 0.24 * w); scene.background.copy(scene.fog.color); dome.material.uniforms.uA.value.copy(scene.fog.color);
+      key.color.set(COLORS.dawn).lerp(E._c ||= C(COLORS.aiLight), k); const fl = built[cur]?.userData.flash || 0; key.intensity = 2.1 - 0.4 * k + 0.5 * fl; dome.material.uniforms.uB.value.set(def.zenith).lerp(DB.set(def.dawn?.zenith ?? 0), def.dawn ? dawn : 0).lerp(STORM, Math.max(0.8 * fl, 0.62 * w)); if (fl) dome.material.uniforms.uA.value.lerp(STORM, 0.34 * fl); shared.uStill.value = k; shared.uBack.value = w;
     },
   };
   return api;

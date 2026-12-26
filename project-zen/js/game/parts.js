@@ -1,6 +1,6 @@
 // js/game/parts.js — needles, the orbs you touch to choose, and words that hang in the air.
 import * as THREE from 'three';
-import { COLORS } from '../config.js';
+import { COLORS, GROUND } from '../config.js';
 const V = () => new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 const flat = (color, o = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, fog: false, ...o });
 
@@ -16,7 +16,7 @@ export class Needle {
   }
   hold(by, off = null) { this.held = by; this.off = off; this.flown = 0; }
   fire(dir, speed, owner, from = null) { this.held = null; this.curve = null; this.dir.copy(dir).normalize(); this.speed = speed; this.owner = owner; this.from = from; this.flown = 0; this.age = 0; this.nearest = 9; this.prev.copy(this.pos); this.mesh.material = mats[owner]; this.trail.material = tm[owner]; }
-  update(gdt) { this.prev.copy(this.pos); if (!this.held) { this.age += gdt; if (this.curve) { this.dir.addScaledVector(this.curve, gdt).normalize(); if (this.style === 'star') this.mesh.rotation.y += 14 * gdt; } this.pos.addScaledVector(this.dir, this.speed * gdt); this.flown += this.speed * gdt; if (this.age > 9 || this.pos.y < 0) this.gone = true; } this.sync(); }
+  update(gdt) { this.prev.copy(this.pos); if (!this.held) { this.age += gdt; if (this.curve) { this.dir.addScaledVector(this.curve, gdt).normalize(); if (this.style === 'star') this.mesh.rotation.y += 14 * gdt; } this.pos.addScaledVector(this.dir, this.speed * gdt); this.flown += this.speed * gdt; if (this.age > 9 || this.pos.y < GROUND.y) this.gone = true; } this.sync(); }
   // the way it came, to the very point it left; it is yours now, so it has your colour
   unwind(gdt) { this.prev.copy(this.pos); const s = Math.min(this.flown, this.speed * gdt); this.age = Math.max(0, this.age - gdt); this.pos.addScaledVector(this.dir, -s); this.flown -= s; if (this.curve) { this.dir.addScaledVector(this.curve, -gdt).normalize(); if (this.style === 'star') this.mesh.rotation.y -= 14 * gdt; } this.nearest = 9; this.passed = false; this.tint('player'); this.sync(); return this.flown < 1e-4; }
   tint(o = this.owner) { this.mesh.material = mats[o]; this.trail.material = tm[o]; }
@@ -26,12 +26,13 @@ export class Needle {
 
 // footprints in the snow: one draw, the oldest go first. step() looks at both feet and leaves a print where one has come down
 export class Prints {
-  constructor(scene, max = 160) { this.max = max; this.n = 0; const g = new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2).scale(0.05, 1, 0.125); this.mesh = new THREE.InstancedMesh(g, flat(0x8fa9d6), max); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.position.y = 0.007; scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.one = V().setScalar(1); }
+  // marks: do they stay (snow), or is it only told where a foot came down (water, the dark)
+  constructor(scene, max = 160) { this.marks = true; this.max = max; this.n = 0; const g = new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2).scale(0.05, 1, 0.125); this.mesh = new THREE.InstancedMesh(g, flat(0x8fa9d6), max); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.position.y = 0.007; scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.one = V().setScalar(1); }
   // returns where a foot has just come down, or null
   step(f) {
     if (f.flip || f.fall > 0.02 || f.pos.y > 0.1 || f.dead || f.state === 'grow') return null; let hit = null; const last = (f.printed ||= {});
-    for (const s of ['L', 'R']) { if (f.rig.foot[s].y > 0.085) continue; const p = f.world('ft' + s).setY(0); if (last[s] && last[s].distanceTo(p) < 0.24) continue; last[s] = p; this.mesh.setMatrixAt(this.n % this.max, this.m.compose(p, this.q.setFromAxisAngle(Y, f.yaw + (s === 'L' ? -0.12 : 0.12)), this.one)); this.n++; hit = p; }
-    if (hit) { this.mesh.count = Math.min(this.n, this.max); this.mesh.instanceMatrix.needsUpdate = true; } return hit;
+    for (const s of ['L', 'R']) { if (f.rig.foot[s].y > 0.085) continue; const p = f.world('ft' + s).setY(0); if (last[s] && last[s].distanceTo(p) < 0.24) continue; last[s] = p; hit = p; if (!this.marks) continue; this.mesh.setMatrixAt(this.n % this.max, this.m.compose(p, this.q.setFromAxisAngle(Y, f.yaw + (s === 'L' ? -0.12 : 0.12)), this.one)); this.n++; }
+    if (hit && this.marks) { this.mesh.count = Math.min(this.n, this.max); this.mesh.instanceMatrix.needsUpdate = true; } return hit;
   }
   clear() { this.n = 0; this.mesh.count = 0; }
 }
@@ -53,7 +54,8 @@ export class Spray {
 export const MINCHO = '"ZEN Mincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif', GOTHIC = '"ZEN Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif';
 export const typefaces = () => Promise.race([Promise.all([['700 40px "ZEN Mincho"', '止'], ['900 40px "ZEN Mincho"', '禅'], ['500 40px "ZEN Gothic"', '止']].map(([f, t]) => document.fonts.load(f, t))), new Promise((r) => setTimeout(r, 6000))]);
 // how a line is set: face, size (of the word's own), space between the letters, leading, colour
-const INK = '#1c2a4c', SOFT = '#4c5b84', STYLE = {
+// at night the ink is light (Word.night, set by the world you are in)
+const INKS = [['#1c2a4c', '#4c5b84', '236,242,250'], ['#f2f5ff', '#b9c6ea', '14,20,46']], STYLE = {
   title: { first: [700, MINCHO, 1, 0.16], rest: [700, MINCHO, 1, 0.16], over: [500, GOTHIC, 0.42, 0.4], lead: 1.5, mist: 0.66 },
   text: { first: [500, GOTHIC, 1, 0.1], rest: [500, GOTHIC, 1, 0.1], lead: 1.66, mist: 0.6 },
   koan: { first: [700, MINCHO, 1, 0], rest: [700, MINCHO, 1, 0], lead: 1.24, mist: 0.7 },
@@ -64,11 +66,11 @@ export class Word {
   constructor(scene, h = 0.1, style = 'text') { this.c = document.createElement('canvas'); this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4; this.h = h; this.style = STYLE[style]; this.fit = [0.5, 0.5]; this.in = 1; this.o = 1; this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false, fog: false, toneMapped: false })); this.mesh.renderOrder = 5; scene.add(this.mesh); this.mesh.visible = false; this.text = ''; }
   // over: a small line above the first one, with a hair of a rule between them (it does not move the text itself)
   set(text, over = '') {
-    if (text === this.text && over === this.over) return this; this.text = text; this.over = over; this.in = 0; const st = this.style, g = this.c.getContext('2d'), px = 96, lines = String(text).split('\n');
+    if (text === this.text && over === this.over && this.night === Word.night) return this; this.night = Word.night; const [INK, SOFT, MIST] = INKS[Word.night ? 1 : 0]; this.text = text; this.over = over; this.in = 0; const st = this.style, g = this.c.getContext('2d'), px = 96, lines = String(text).split('\n');
     const face = ([w, f, k, sp]) => { g.font = `${w} ${Math.round(px * k)}px ${f}`; g.letterSpacing = `${(px * k * sp).toFixed(1)}px`; return px * k * sp; }, put = (t, how, y, color) => { const sp = face(how); g.fillStyle = color; g.fillText(t, W / 2 + sp / 2, y); };   // the space after the last letter is not part of the line
     const wide = (t, how) => { const sp = face(how); return g.measureText(t).width - sp; }, tw = Math.max(1, ...lines.map((l, i) => wide(l, i ? st.rest : st.first)), over ? wide(over, st.over) : 0), rows = lines.map((_, i) => px * st.lead * (i ? st.rest : st.first)[2]), th = rows.reduce((a, b) => a + b, 0), up = over && st.over ? px * 1.02 : 0;
     const pad = st.mist ? px * 1.25 : 12, W = Math.ceil(tw + pad * 2), H = Math.ceil(th + 2 * (up + (st.mist ? px * 0.5 : 6))); this.c.width = W; this.c.height = H; g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (st.mist && text) { g.save(); g.translate(W / 2, H / 2 - up / 2); g.scale(W / 2, (th + up) / 2 + px * 0.5); const m = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [at, k] of [[0, 1], [0.45, 0.86], [0.72, 0.42], [0.9, 0.1], [1, 0]]) m.addColorStop(at, `rgba(236,242,250,${(st.mist * k).toFixed(3)})`); g.fillStyle = m; g.fillRect(-1, -1, 2, 2); g.restore(); }
+    if (st.mist && text) { g.save(); g.translate(W / 2, H / 2 - up / 2); g.scale(W / 2, (th + up) / 2 + px * 0.5); const m = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [at, k] of [[0, 1], [0.45, 0.86], [0.72, 0.42], [0.9, 0.1], [1, 0]]) m.addColorStop(at, `rgba(${MIST},${(st.mist * k).toFixed(3)})`); g.fillStyle = m; g.fillRect(-1, -1, 2, 2); g.restore(); }
     let y = (H - th) / 2; lines.forEach((l, i) => { put(l, i ? st.rest : st.first, y + rows[i] / 2, i && st.rest !== st.first ? SOFT : INK); y += rows[i]; });
     if (up) { const top = (H - th) / 2; put(over, st.over, top - px * 0.6, SOFT); g.fillStyle = SOFT; g.globalAlpha = 0.55; g.fillRect(W / 2 - px * 0.5, top - px * 0.12, px, 2.5); g.globalAlpha = 1; }
     const u = this.h / (px * 1.5); this.tex.dispose(); this.tex.needsUpdate = true; this.mesh.scale.set(W * u, H * u, 1); this.fit = [tw / W / 2, (th + 2 * up) / H / 2]; this.show(); return this;

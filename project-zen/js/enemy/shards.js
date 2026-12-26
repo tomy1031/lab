@@ -3,6 +3,7 @@
 // later. A blade parts the body along the very plane it moved in; the upper part slides off, and only then do both break.
 // One broken body is one draw (each splinter a bone); a body that has been cut is two, for half a second.
 import * as THREE from 'three';
+import { GROUND } from '../config.js';
 import { shadowMat, shadowOf } from '../gfx/shadow.js';
 
 const V = () => new THREE.Vector3(), I = new THREE.Matrix4(), DOWN = new THREE.Vector3(0, -1, 0);
@@ -47,9 +48,9 @@ function geometry(T, bone = null) {
   return g;
 }
 
-let CUT = null;   // { shells: [triangles of each piece of the body], bits: [{ of, c }], geo }
-export function prepare(meshes) {
-  if (CUT) return CUT; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, shells = meshes.map((m) => new Float32Array(flat(m.geometry))), bits = [], all = [], bone = [];
+const CUTS = {};   // by what it is the body of: { shells: [triangles of each piece of the body], bits: [{ of, c }], geo }
+export function prepare(meshes, of = 'figure') {
+  if (CUTS[of]) return CUTS[of]; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, shells = meshes.map((m) => new Float32Array(flat(m.geometry))), bits = [], all = [], bone = [];
   shells.forEach((T, of) => {
     const L = box(T).length(), want = L > 0.44 ? (L > 0.52 ? 9 : 5) : L > 0.3 ? 6 : L > 0.24 ? 4 : L > 0.16 ? 2 : 1; let list = [T];
     for (let tries = 0; list.length < want && tries < 60; tries++) {
@@ -60,13 +61,13 @@ export function prepare(meshes) {
   });
   // for their shadows eight faces a splinter are enough: the six points where it reaches furthest
   const few = [], fewBone = []; for (let k = 0, i = 0; k < bits.length; k++) { const far = Array.from({ length: 6 }, () => [-9, null]); for (; bone[i] === k; i++) { const q = [all[i * 3], all[i * 3 + 1], all[i * 3 + 2]]; for (let c = 0; c < 6; c++) { const d = q[c >> 1] * (c & 1 ? -1 : 1); if (d > far[c][0]) far[c] = [d, q]; } } for (let c = 0; c < 8; c++) for (const q of [far[c & 1], far[2 + (c >> 1 & 1)], far[4 + (c >> 2)]]) { few.push(...q[1]); fewBone.push(k); } }
-  return (CUT = { shells, bits, geo: geometry(all, bone), few: geometry(few, fewBone) });
+  return (CUTS[of] = { shells, bits, geo: geometry(all, bone), few: geometry(few, fewBone) });
 }
 
 export class Wreck {
   // hit: { at: where, by: 'cut' | …, n: normal of the plane it was cut in, v: how the blade moved, power, done: called when the halves break }
   constructor(scene, mat, meshes, dir, hit = {}, up = 1, end = 0) {
-    const C = prepare(meshes); this.scene = scene; this.mat = mat; this.meshes = meshes; this.t = 0; this.up = up; this.end = end; this.life = 1.7; this.hit = hit; const at = hit.at || V().setFromMatrixPosition(meshes[1].matrixWorld), pw = hit.power || 1, p = V(), q = new THREE.Quaternion(), s = V();
+    const C = prepare(meshes, hit.of); this.scene = scene; this.mat = mat; this.meshes = meshes; this.t = 0; this.up = up; this.end = end = end || GROUND.y; this.life = 1.7; this.hit = hit; const at = hit.at || V().setFromMatrixPosition(meshes[1].matrixWorld), pw = hit.power || 1, p = V(), q = new THREE.Quaternion(), s = V();
     this.list = C.bits.map((b) => {
       const o = new THREE.Object3D(); meshes[b.of].matrixWorld.decompose(p, q, s); o.position.copy(b.c).applyMatrix4(meshes[b.of].matrixWorld); o.quaternion.copy(q); o.scale.copy(s); o.matrixAutoUpdate = false;
       const r = V().subVectors(o.position, at), l = r.length(), near = Math.exp(-l * l / 0.16), rnd = () => Math.random() - 0.5;
@@ -124,8 +125,8 @@ export class Wreck {
     for (const d of this.list) { d.from ||= { p: d.mesh.position.clone(), q: d.mesh.quaternion.clone(), late: Math.random() }; const e = smooth(k * 1.4 - d.from.late * 0.4), M = meshes[d.bit.of].matrixWorld; M.decompose(p, q, s); g.copy(d.bit.c).applyMatrix4(M); d.mesh.position.lerpVectors(d.from.p, g, e); d.mesh.position.y += Math.sin(Math.PI * e) * 0.22; d.mesh.quaternion.slerpQuaternions(d.from.q, q, e); d.mesh.scale.copy(s); }
     this.write();
   }
-  // time runs backwards: they draw together again, almost to a body (what is broken stays broken)
-  unwind(gdt) { if (this.halves) { this.slip(-gdt); return; } this.top ??= Math.max(0.05, this.t); this.t = Math.max(0, this.t - gdt); this.gather(0.8 * (1 - this.t / this.top), this.meshes); }
+  // time runs backwards: they draw together again, almost to a body (what is broken stays broken; to 1: until it is whole)
+  unwind(gdt, to = 0.8) { if (this.halves) { this.slip(-gdt); return; } this.top ??= Math.max(0.05, this.t); this.t = Math.max(0, this.t - gdt); this.gather(to * (1 - this.t / this.top), this.meshes); }
   // … and forwards once more: they fall again
   rewound() { if (this.top === undefined) return; this.top = undefined; for (const d of this.list) { d.from = null; d.wait = 0; d.v.copy(d.v0); d.w.copy(d.w0); } }
   remove() { this.drop(); this.skin.parent?.remove(this.skin); this.skin.skeleton.dispose(); this.dark.dispose(); }

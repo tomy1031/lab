@@ -1,8 +1,8 @@
 // tools/curve.mjs — how hard is each scene? An ordinary player: the bot, but a share of what comes at it is simply not noticed (a burst is
 // noticed, or missed, as one), and its own aim is off now and then. Hits taken and seconds needed per scene = the curve of the game. Not a test: it is there to look at.
-//   node tools/curve.mjs [share missed 0.35] [runs 5] [scenes, e.g. 8,17,22, or "" for all] [share of its own shots that go wide 0.4]
-import fs from 'node:fs'; import { browser, serveApp } from './pw.mjs';
-const { srv, base } = await serveApp(), b = await browser(), miss = +(process.argv[2] || 0.35), runs = +(process.argv[3] || 5), only = process.argv[4] ? process.argv[4].split(',').map(Number) : null;
+//   node tools/curve.mjs [share missed 0.35] [runs 5] [scenes, e.g. 8,wave,22, or "" for all] [share of its own shots that go wide 0.4]
+import fs from 'node:fs'; import { browser, serveApp } from './pw.mjs'; import { LIST } from '../js/game/scenes.js';
+const { srv, base } = await serveApp(), b = await browser(), miss = +(process.argv[2] || 0.35), runs = +(process.argv[3] || 5), only = process.argv[4] ? process.argv[4].split(',').map((x) => /^\d+$/.test(x) ? +x : LIST.findIndex((s) => s.id === x)) : null;
 let src = fs.readFileSync(new URL('./bot.js', import.meta.url), 'utf8'); const rep = (a, c) => { if (src.split(a).length !== 2) throw new Error('bot changed: ' + a); src = src.replace(a, c); };
 rep("const danger = ns[0] && ns[0].t < 0.75", `const nt = (o) => { if (o.__seen === undefined) { const q = o.from || g, at = g.sceneT; if (!q.__b || at < q.__b.at || at - q.__b.at > 1.6 || !o.from) q.__b = { at, seen: Math.random() >= ${miss} }; o.__seen = q.__b.seen; } return o.__seen; }, danger = ns[0] && ns[0].t < 0.75 && nt(ns[0].n)`);
 rep("const blade = near.find((e) => ['cutup', 'cut'].includes(e.f.state) && e.d < 1.7)", `const blade = near.find((e) => { if (!['cutup', 'cut'].includes(e.f.state)) { e.f.__cut = undefined; return false; } if (e.f.__cut === undefined) e.f.__cut = Math.random() >= ${miss}; return e.f.__cut && e.d < 1.7; })`);

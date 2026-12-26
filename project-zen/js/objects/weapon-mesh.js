@@ -6,6 +6,7 @@ import { loft, plate } from '../gfx/shape.js';
 const M = {}, mat = (k) => (M[k] ||= ({
   steel: () => lit(0x44577f, { roughness: 0.26, metalness: 0.4, env: 1.25, facet: true }), dark: () => lit(0x1a2238, { roughness: 0.5, env: 0.8, facet: true }),
   steelPale: () => lit(0x9fb2cf, { roughness: 0.2, metalness: 0.5, env: 1.4, facet: true }), edge: () => lit(0xdbe7f4, { roughness: 0.12, metalness: 0.5, env: 1.5, facet: true }), wood: () => lit(0x9b6d42, { roughness: 0.55, facet: true }), woodDark: () => lit(0x6b4a30, { roughness: 0.6, facet: true }), stone: () => lit(0x77839a, { roughness: 0.75, env: 0.9, facet: true }), glaze: () => lit(0x86b3a4, { roughness: 0.12, env: 1.5, facet: true }), clay: () => lit(0x9a7f68, { roughness: 0.95, facet: true }), tea: () => lit(0x5d7a35, { roughness: 0.08, env: 1.6, side: THREE.DoubleSide }), cord: () => lit(0x3b4a78, { roughness: 0.9, facet: true }),
+  paper: () => new THREE.MeshBasicMaterial({ color: 0xffd58a, toneMapped: false, fog: false }), brass: () => lit(0xd8a848, { roughness: 0.25, metalness: 0.6, env: 1.4, facet: true }),
   jade: () => lit(COLORS.glass, { roughness: 0.1, env: 1.6, facet: true, transparent: true, opacity: 0.86 }),
   shu: () => new THREE.MeshBasicMaterial({ color: COLORS.shu, toneMapped: false }), gold: () => new THREE.MeshBasicMaterial({ color: COLORS.gold, toneMapped: false }), ice: () => lit(0x8fc8f2, { roughness: 0.08, env: 1.5, facet: true, transparent: true, opacity: 0.8 }),
 })[k]());
@@ -97,6 +98,10 @@ export const WEAPONS = {
     limb(0, 1, 1, 'dark', N); for (const t of [0.075, 0.16, 0.25, 0.335, 0.41, 0.62, 0.69, 0.77, 0.86, 0.93]) limb(t, t + 0.014, 1.14, 'edge', 1); limb(0.455, 0.56, 1.32, 'cord', 4);
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([0, 1, 2].map(() => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: 0x1c2a4c })); l.frustumCulled = false; const a = new THREE.Group(); const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.62, 5).rotateX(Math.PI / 2).translate(0, 0, -0.31), mat('wood')), tip = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 4).rotateX(-Math.PI / 2).translate(0, 0, -0.64), mat('gold')); a.add(sh, tip); g.add(l, a);
     g.userData.draw = (z, show = true) => { const p = l.geometry.attributes.position; p.setXYZ(0, 0, 0.5, 0.17); p.setXYZ(1, 0, 0.02, 0.17 + z); p.setXYZ(2, 0, -0.42, 0.17); p.needsUpdate = true; a.position.set(0, 0.02, 0.17 + z); a.visible = show; }; g.userData.draw(0); pips(g, 6, (i) => [0, 0.075 + i * 0.013, -0.005 - i * 0.0022], pipGeo); },
+  // a paper lantern on a short stick: hold it up
+  lamp: (g) => { const p = [[0.001, -0.085], [0.036, -0.083], [0.058, -0.05], [0.063, 0], [0.058, 0.05], [0.036, 0.083], [0.001, 0.085]].map((q) => new THREE.Vector2(...q)), o = add(g, 'paper', new THREE.LatheGeometry(p, 9)); o.position.set(0, -0.085, -0.19); for (const y of [0.004, -0.174]) { const c = add(g, 'dark', new THREE.CylinderGeometry(0.031, 0.031, 0.012, 9)); c.position.set(0, y, -0.19); } add(g, 'wood', bar([[-0.05, 0.0, 1], [0.05, 0.004, 1], [0.19, 0.034, 0.8]], 0.016, 0.016, 0.004)); B(g, 'dark', 0.003, 0.034, 0.003, 0, 0.02, -0.19); },
+  // a small bell on a handle: shake it and you see as far as you hear
+  rin: (g) => { const p = [[0.043, -0.03], [0.04, -0.012], [0.032, 0.012], [0.019, 0.03], [0.001, 0.034]].map((q) => new THREE.Vector2(...q)), o = add(g, 'brass', new THREE.LatheGeometry(p, 12)); o.rotation.x = -Math.PI / 2; o.position.z = -0.095; const i = add(g, 'brass', new THREE.LatheGeometry(p.map((q) => new THREE.Vector2(q.x * 0.93, q.y - 0.001)).reverse(), 12)); i.rotation.x = -Math.PI / 2; i.position.z = -0.095; const c = add(g, 'dark', new THREE.IcosahedronGeometry(0.009, 0)); c.position.z = -0.118; add(g, 'wood', loft([[0.05, 0.9], [0.0, 1.1], [-0.06, 0.8]].map(([z, k]) => ({ at: [0, 0, z], w: 0.02 * k, h: 0.02 * k, c: 0.006 })))); },
 };
 // ammo: how many; aim: held along the pointing direction (a gun) instead of along the fist (a blade)
 export const SPEC = {
@@ -104,5 +109,6 @@ export const SPEC = {
   pistol: { mass: 0.5, r: 0.06, ammo: 4, aim: true, gun: { speed: 24, gap: 0.16, n: 1, spread: 0 } }, smg: { mass: 0.7, r: 0.07, ammo: 16, aim: true, gun: { speed: 22, gap: 0.085, n: 1, spread: 0.035, auto: true } },
   shotgun: { mass: 0.9, r: 0.08, ammo: 2, aim: true, gun: { speed: 20, gap: 0.4, n: 8, spread: 0.11 } }, katana: { mass: 0.5, r: 0.03, blade: 0.8 },
   star: { mass: 0.08, r: 0.07, g: 0.5, min: 9, pierce: 3 }, fan: { mass: 0.2, r: 0.1, g: 0, min: 6, pierce: 9, back: true }, bomb: { mass: 0.3, r: 0.055 }, hush: { mass: 0.3, r: 0.055 }, bow: { mass: 0.4, r: 0.05, ammo: 6, aim: true, bow: true },
-  watch: { mass: 0.2, r: 0.055, ammo: 8, aim: true, spring: 3 },   // spring: game seconds it can take back
+  lamp: { mass: 0.2, r: 0.06, aim: true, light: true, left: true }, rin: { mass: 0.2, r: 0.05, aim: true, ring: true, left: true },   // left (PC): goes into the other hand, whatever you hold
+  watch: { mass: 0.2, r: 0.055, ammo: 8, aim: true, spring: 3, left: true },   // spring: game seconds it can take back
 };

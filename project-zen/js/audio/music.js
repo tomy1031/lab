@@ -2,8 +2,8 @@
 // stop and the note hangs; take time back and it runs the other way. Each world has its own scale and root.
 // It fills up as you get further into a world (level 0 … 3), and every figure you shatter rings the next note of the scale: the
 // last of a scene comes home to the root. All of it stays in key, whatever you do.
-const SCALES = { blank: [0, 3, 5, 7, 10], bamboo: [0, 2, 5, 7, 9], station: [0, 3, 5, 6, 10], roof: [0, 2, 3, 7, 8], clock: [0, 1, 5, 7, 8], upside: [0, 2, 4, 6, 9], snow: [0, 2, 3, 7, 11] };
-const ROOT = { blank: 49, bamboo: 52, station: 46, roof: 45, clock: 41, upside: 49, snow: 44 };
+const SCALES = { blank: [0, 3, 5, 7, 10], bamboo: [0, 2, 5, 7, 9], station: [0, 3, 5, 6, 10], roof: [0, 2, 3, 7, 8], clock: [0, 1, 5, 7, 8], upside: [0, 2, 4, 6, 9], snow: [0, 2, 3, 7, 11], sea: [0, 2, 5, 7, 10], night: [0, 1, 5, 6, 10], sky: [0, 2, 4, 7, 9] };
+const ROOT = { blank: 49, bamboo: 52, station: 46, roof: 45, clock: 41, upside: 49, snow: 44, sea: 43, night: 42, sky: 50 };
 const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
 const TUNE = [[0, 2, 4, 1, 3, 2, 4, 0], [0, 1, 2, 4, 2, 1, 3, 2], [4, 3, 2, 0, 1, 2, 0, 3]];
 export class Music {

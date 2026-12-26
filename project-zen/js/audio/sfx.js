@@ -170,6 +170,14 @@ export class Sfx {
   }
   // big: the shotgun. A crack, the weight of it, and the street answering
   shot(pos, big = 0) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.75 + big * 0.2); this.e.openUp(0.14); this.noise(o, t, 0.012, 1, 5200, 0.5); this.tone(o, 'sine', 230 - big * 70, 40, t, 0.17 + big * 0.12, 1); this.noise(o, t, 0.06 + big * 0.06, 0.95, 1500 - big * 500, 0.6); this.noise(o, t + 0.015, 0.26 + big * 0.2, 0.32, 420, 0.5, 'lowpass'); this.modes(o, t + 0.05, [[1460, 0.05, 0.16], [2730, 0.04, 0.12], [4310, 0.03, 0.08]]); }
+  // a small cat: two tones that rise, open and fall together
+  mew(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.8, true); for (const [k, v] of [[1, 0.55], [2.01, 0.34], [3.02, 0.16]]) { this.tone(o, 'triangle', 560 * k, 880 * k, t, 0.13, v * 0.7, false); this.tone(o, 'triangle', 880 * k, 610 * k, t + 0.11, 0.26, v, false); } }
+  // the sea, the height of a house, about to come down
+  surf(pos, k = 1) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 1); this.noise(o, t, 1.6, 0.7 * k, 260, 0.4, 'lowpass'); this.noise(o, t + 0.1, 1.2, 0.35 * k, 1500, 0.5); }
+  // a hand bell in the dark
+  rin(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.7, true); this.modes(o, t, [[1318, 1.5, 0.3], [1322, 1.4, 0.26], [3520, 0.7, 0.16], [6400, 0.3, 0.08]]); this.noise(o, t, 0.008, 0.4, 6200, 0.8); }
+  // one syllable of the count
+  beat(pos, i, last) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, last ? 1.3 : 0.9, true), k = last ? 0.62 : 1 + (i % 3) * 0.06; this.modes(o, t, [[452 * k, 0.12, 0.6], [1064 * k, 0.06, 0.34], [1730 * k, 0.03, 0.2]]); this.noise(o, t, 0.01, 0.6, 2700, 0.8); if (last) this.tone(o, 'sine', 120, 52, t, 0.3, 0.9, false); }
   // a foot in the snow
   snow(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.5); this.noise(o, t, 0.09, 0.5, 900, 0.8); this.noise(o, t + 0.05, 0.12, 0.34, 2100, 0.9); }
   click(pos) { if (!this.ok) return; const t = this.e.now(), o = this.out(pos, 0.5); this.noise(o, t, 0.01, 0.6, 5200, 0.8); this.modes(o, t, [[1320, 0.05, 0.36], [2260, 0.04, 0.3], [3890, 0.025, 0.2], [6100, 0.015, 0.12]]); }
