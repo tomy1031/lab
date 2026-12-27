@@ -35,7 +35,7 @@ export class Desktop {
     this.thrust = Math.max(0, this.thrust - dt);
     hands.forEach((h, i) => {
       const s = i ? 1 : -1;
-      let p = this.head.clone().addScaledVector(right, 0.2 * s).addScaledVector(flat, 0.34); p.y -= 0.3;
+      let p = this.head.clone().addScaledVector(right, 0.2 * s).addScaledVector(flat, 0.34); p.y -= this.low ? 0.8 : 0.3;
       if (i === 0 && this.palm) { p = this.head.clone().addScaledVector(fwd, 0.44 + (this.thrust > 0 ? 0.26 : 0)).addScaledVector(right, -0.05); p.y -= 0.05; }
       if (this.punchT >= 0 && i === this.arm && u > 0) { const goal = this.target ? this.head.clone().lerp(this.target, Math.min(1, 0.85 / Math.max(0.2, this.head.distanceTo(this.target)))) : this.head.clone().addScaledVector(fwd, 0.72); p.lerp(goal, u); }
       const r = this.rest[i] ||= p.clone(); r.lerp(p, this.punchT >= 0 || this.thrust > 0 ? 1 - Math.exp(-dt / 0.018) : 1 - Math.exp(-dt / 0.06));

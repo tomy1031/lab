@@ -190,7 +190,7 @@ class Game {
     if (this.endless) { this.wave++; this.store.endless = Math.max(this.store.endless || 0, this.wave - 1); save(this.store); this.play(-1, true); return; }
     if (!this.def.last) { this.play(this.no + 1, true); return; }
     // the end of a world: your bout, in miniature, at its true speed
-    this.clearScene(); this.state = 'show'; const end = this.no === LIST.length - 1; if (end) { this.store.done = true; this.store.at = LIST[0].id; } else if (this.no >= 0) this.store.at = LIST[this.no + 1].id; this.unlock(Math.min(CHAPTERS.length - 1, this.def.chapter + 1)); save(this.store);
+    this.clearScene(); this.state = 'show'; if (this.def.dawn) Word.night = false; /* it is day now: dark letters again */ const end = this.no === LIST.length - 1; if (end) { this.store.done = true; this.store.at = LIST[0].id; } else if (this.no >= 0) this.store.at = LIST[this.no + 1].id; this.unlock(Math.min(CHAPTERS.length - 1, this.def.chapter + 1)); save(this.store);
     const deed = this.marks(); if (end) return this.ending(deed);
     const c = this.def.chapter, W = this.def.world, sec = +this.rec.seconds.toFixed(1), was = (this.store.fast ||= {})[W], better = this.whole && was && sec < was; if (this.whole && !(was <= sec)) { this.store.fast[W] = sec; save(this.store); } const best = this.store.fast[W];
     this.rec.startDiorama(this.head.pos.clone().add(new THREE.Vector3(0, -0.36, -0.66))); this.words(this.howLong(), `${deed ? deed + '\n' : better ? 'いちばん短い　' : ''}「${CHAPTERS[c].koan.join(' ')}」 ${CHAPTERS[c].src}`);
@@ -263,7 +263,7 @@ class Game {
       const seen = new Set();
       for (const src of xf.session.inputSources) { const i = src.handedness === 'left' ? 0 : src.handedness === 'right' ? 1 : -1; if (i < 0) continue; seen.add(i); readXRSource(hs[i], src, xf, ref, dt, { otherHandPos: null }); if (hs[i].lost === 0) this.toRig(hs[i]); }
       for (const i of [0, 1]) if (!seen.has(i)) { hs[i].lost += dt; if (hs[i].lost > 0.2) hs[i].tracked = false; }
-    } else if (this.mode === 'pc' || this.manual) { this.desktop.update(dt, hs); this.head.pos.copy(this.desktop.head); this.head.quat.copy(this.desktop.quat); this.camera.position.copy(this.head.pos); this.camera.quaternion.copy(this.head.quat); } else { this.camera.position.set(0, 1.6, 0); this.yaw0 = (this.yaw0 || 0) + ((this.look || 0) * -0.12 - (this.yaw0 || 0)) * (1 - Math.exp(-dt * 3)); this.head.pos.set(0, 1.6, 0); this.head.quat.setFromEuler(new THREE.Euler(0.13, this.yaw0, 0, 'YXZ')); this.camera.quaternion.copy(this.head.quat); for (const h of hs) h.tracked = false; }
+    } else if (this.mode === 'pc' || this.manual) { this.desktop.low = this.state === 'hub'; /* out of the way of the orbs */ this.desktop.update(dt, hs); this.head.pos.copy(this.desktop.head); this.head.quat.copy(this.desktop.quat); this.camera.position.copy(this.head.pos); this.camera.quaternion.copy(this.head.quat); } else { this.camera.position.set(0, 1.6, 0); this.yaw0 = (this.yaw0 || 0) + ((this.look || 0) * -0.12 - (this.yaw0 || 0)) * (1 - Math.exp(-dt * 3)); this.head.pos.set(0, 1.6, 0); this.head.quat.setFromEuler(new THREE.Euler(0.13, this.yaw0, 0, 'YXZ')); this.camera.quaternion.copy(this.head.quat); for (const h of hs) h.tracked = false; }
     this.head.fwd.set(0, 0, -1).applyQuaternion(this.head.quat);
     hs.forEach((h, i) => {
       h.finish(dt, this.clock); this.haptics.setActuator(i, h.actuator);
@@ -354,7 +354,7 @@ class Game {
     for (const f of this.foes) { if (f.open > 0) f.open -= gdt; f.update(gdt * (f.dead ? 1 : this.hushed(f.world('chest'))), f.spec.prey && cat?.alive ? onCat : ctx); } this.foes = this.foes.filter((f) => !f.gone); if (this.items.some((i) => i.spec.spring) || this.film) for (const f of this.foes) if (!f.dead) f.remember(this.sceneT); if (this.glass) this.face(dt, gdt);
     this.moveNeedles(gdt); this.spray.update(gdt, (d) => this.splash(d)); for (const it of this.items) this.moveItem(it, dt, gdt); this.items = this.items.filter((i) => i.alive);
     this.sitting(dt); if (this.state !== 'play') return; this.doPalms(dt, gdt); this.needleHits(); this.fists(); this.strikes(dt); this.worldHits(gdt); this.landings(gdt); this.threats(); this.tied(); if (cat) this.mind(gdt); this.rec.capture(gdt, this);
-    if (this.state === 'play' && gdt > 0 && (this.def.twin || this.cat)) this.wind(gdt * 0.22);   // where you cannot do without it, going forward winds it, slowly
+    if (this.state === 'play' && gdt > 0 && (this.def.twin || this.cat || this.def.wave)) this.wind(gdt * 0.22);   // where you cannot do without it, going forward winds it, slowly
     if (this.state === 'play') this.ground(dt); if (this.state === 'play' && this.over()) this.def.tiles && !this.faith ? this.edge() : this.cleared();
   }
   // ---------- what a place asks of you ----------
