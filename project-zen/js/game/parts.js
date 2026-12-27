@@ -1,6 +1,7 @@
 // js/game/parts.js — needles, the orbs you touch to choose, and words that hang in the air.
 import * as THREE from 'three';
 import { COLORS, GROUND } from '../config.js';
+import { english } from '../i18n.js';
 const V = () => new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 const flat = (color, o = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, fog: false, ...o });
 
@@ -55,9 +56,12 @@ export const MINCHO = '"ZEN Mincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto 
 export const typefaces = () => Promise.race([Promise.all([['700 40px "ZEN Mincho"', '止'], ['900 40px "ZEN Mincho"', '禅'], ['500 40px "ZEN Gothic"', '止']].map(([f, t]) => document.fonts.load(f, t))), new Promise((r) => setTimeout(r, 6000))]);
 // how a line is set: face, size (of the word's own), space between the letters, leading, colour
 // at night the ink is light (Word.night, set by the world you are in)
+// the letters of an alphabet stand close; the characters of ours want air (js/i18n.js)
+const AIR = () => (english() ? 0.08 : 1);
 const INKS = [['#1c2a4c', '#4c5b84', '236,242,250'], ['#f2f5ff', '#b9c6ea', '14,20,46']], STYLE = {
   title: { first: [700, MINCHO, 1, 0.16], rest: [700, MINCHO, 1, 0.16], over: [500, GOTHIC, 0.42, 0.4], lead: 1.5, mist: 0.66 },
   text: { first: [500, GOTHIC, 1, 0.1], rest: [500, GOTHIC, 1, 0.1], lead: 1.66, mist: 0.6 },
+  gloss: { first: [700, MINCHO, 1, 0], rest: [700, MINCHO, 1, 0], lead: 1.4, mist: 0.6 },
   koan: { first: [700, MINCHO, 1, 0], rest: [700, MINCHO, 1, 0], lead: 1.24, mist: 0.7 },
   orb: { first: [700, MINCHO, 1, 0.12], rest: [500, GOTHIC, 0.66, 0.08], lead: 1.4, mist: 0.6 },
 };
@@ -67,11 +71,11 @@ export class Word {
   // over: a small line above the first one, with a hair of a rule between them (it does not move the text itself)
   set(text, over = '') {
     if (text === this.text && over === this.over && this.night === Word.night) return this; this.night = Word.night; const [INK, SOFT, MIST] = INKS[Word.night ? 1 : 0]; this.text = text; this.over = over; this.in = 0; const st = this.style, g = this.c.getContext('2d'), px = 96, lines = String(text).split('\n');
-    const face = ([w, f, k, sp]) => { g.font = `${w} ${Math.round(px * k)}px ${f}`; g.letterSpacing = `${(px * k * sp).toFixed(1)}px`; return px * k * sp; }, put = (t, how, y, color) => { const sp = face(how); g.fillStyle = color; g.fillText(t, W / 2 + sp / 2, y); };   // the space after the last letter is not part of the line
+    const air = AIR(), face = ([w, f, k, sp]) => { sp *= air; g.font = `${w} ${Math.round(px * k)}px ${f}`; g.letterSpacing = `${(px * k * sp).toFixed(1)}px`; return px * k * sp; }, put = (t, how, y, color) => { const sp = face(how); g.fillStyle = color; g.fillText(t, W / 2 + sp / 2, y); };   // the space after the last letter is not part of the line
     const wide = (t, how) => { const sp = face(how); return g.measureText(t).width - sp; }, tw = Math.max(1, ...lines.map((l, i) => wide(l, i ? st.rest : st.first)), over ? wide(over, st.over) : 0), rows = lines.map((_, i) => px * st.lead * (i ? st.rest : st.first)[2]), th = rows.reduce((a, b) => a + b, 0), up = over && st.over ? px * 1.02 : 0;
     const pad = st.mist ? px * 1.25 : 12, W = Math.ceil(tw + pad * 2), H = Math.ceil(th + 2 * (up + (st.mist ? px * 0.5 : 6))); this.c.width = W; this.c.height = H; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (st.mist && text) { g.save(); g.translate(W / 2, H / 2 - up / 2); g.scale(W / 2, (th + up) / 2 + px * 0.5); const m = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [at, k] of [[0, 1], [0.45, 0.86], [0.72, 0.42], [0.9, 0.1], [1, 0]]) m.addColorStop(at, `rgba(${MIST},${(st.mist * k).toFixed(3)})`); g.fillStyle = m; g.fillRect(-1, -1, 2, 2); g.restore(); }
-    let y = (H - th) / 2; lines.forEach((l, i) => { put(l, i ? st.rest : st.first, y + rows[i] / 2, i && st.rest !== st.first ? SOFT : INK); y += rows[i]; });
+    let y = (H - th) / 2; lines.forEach((l, i) => { put(l, i ? st.rest : st.first, y + rows[i] / 2, i && st.rest !== st.first && !(english() && st === STYLE.text) ? SOFT : INK); y += rows[i]; });
     if (up) { const top = (H - th) / 2; put(over, st.over, top - px * 0.6, SOFT); g.fillStyle = SOFT; g.globalAlpha = 0.55; g.fillRect(W / 2 - px * 0.5, top - px * 0.12, px, 2.5); g.globalAlpha = 1; }
     const u = this.h / (px * 1.5); this.tex.dispose(); this.tex.needsUpdate = true; this.mesh.scale.set(W * u, H * u, 1); this.fit = [tw / W / 2, (th + 2 * up) / H / 2]; this.show(); return this;
   }

@@ -1,10 +1,12 @@
 // js/gfx/daruma.js — だるまさんがころんだ. 達磨 sat nine years with his face to a wall (無門関 第四十一則: "Bring me your heart and I will
 // quiet it"). He counts ten beats with his back to you — by HIS clock, not yours — and turns round. While he looks, nobody moves.
+// On his back hang ten beads: with every beat one more is lit, so you see how long you still have.
 // His eyes are white; when a wish has come true, one paints them in.
 import * as THREE from 'three';
 import { lit, glow } from './materials.js';
 import { weld } from './onedraw.js';
 
+const DARK = new THREE.Color(0x5a1713), LIT = new THREE.Color(0xfff3dc);
 const smooth = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 export class Daruma {
   constructor(g, x, y, z, k) {
@@ -18,9 +20,13 @@ export class Daruma {
     put(pale, new THREE.ConeGeometry(0.07, 0.16, 4), [0, 1.36, 0.85], [0.25, 0.78, 0]); put(ink, new THREE.BoxGeometry(0.24, 0.028, 0.05), [0, 1.13, 0.8]); weld(o, 'daruma');
     this.white = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }); this.shu = glow(0xff2a12); this.eyes = [-1, 1].map((s) => { const e = new THREE.Mesh(new THREE.CircleGeometry(0.115, 20), this.white); e.position.set(s * 0.2, 1.43, 0.853); e.rotation.set(-0.02, s * 0.24, 0); o.add(e); return e; });
     this.dots = this.eyes.map((e) => { const d = new THREE.Mesh(new THREE.CircleGeometry(0.066, 16), new THREE.MeshBasicMaterial({ color: 0x14172a, fog: false })); d.position.copy(e.position); d.position.z += 0.012; d.rotation.copy(e.rotation); d.visible = false; o.add(d); return d; });
+    // a string of ten on his back, from his left shoulder round to the right
+    this.beads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.105, 0), new THREE.MeshBasicMaterial({ fog: false }), 10); const M = new THREE.Matrix4(); for (let i = 0; i < 10; i++) { const a = (i - 4.5) / 4.5, y = 0.78 + 0.62 * a * a, rad = 0.99 - 0.17 * Math.max(0, y - 1), w = a * 0.98; M.makeRotationY(i).setPosition(Math.sin(w) * rad, y, -Math.cos(w) * rad); this.beads.setMatrixAt(i, M); } this.beads.frustumCulled = false; o.add(this.beads); this.count(0);
     this.on(false);
   }
-  on(yes) { this.play = yes; this.g.visible = yes; this.t = 0; this.n = 0; this.mode = 'wait'; this.yaw = Math.PI; this.g.rotation.y = Math.PI; for (const d of this.dots) d.visible = false; for (const e of this.eyes) e.material = this.white; this.round = 0; }
+  // so many of the ten are lit
+  count(n) { if (this.lit === n) return; this.lit = n; for (let i = 0; i < 10; i++) this.beads.setColorAt(i, i < n ? LIT : DARK); this.beads.instanceColor.needsUpdate = true; }
+  on(yes) { this.play = yes; this.count(0); this.g.visible = yes; this.t = 0; this.n = 0; this.mode = 'wait'; this.yaw = Math.PI; this.g.rotation.y = Math.PI; for (const d of this.dots) d.visible = false; for (const e of this.eyes) e.material = this.white; this.round = 0; }
   // ten beats, then he looks. Each round the beats fall differently; the longer you take, the quicker he counts. ease: he looks away sooner
   tempo() { const r = this.round, a = [0.34, 0.27, 0.4, 0.22, 0.32][r % 5]; return (i) => a * (r % 3 === 1 ? 1.35 - i * 0.07 : r % 3 === 2 ? 0.72 + i * 0.06 : 1); }
   get watching() { return this.play && this.mode === 'look'; }
@@ -29,9 +35,10 @@ export class Daruma {
   // real time. ev: what he did in this step
   update(dt, ease = 0) {
     const ev = []; if (!this.play) return ev; this.t += dt; const turn = (to, s) => { this.yaw += (to - this.yaw) * (1 - Math.exp(-dt * s)); this.g.rotation.y = this.yaw; };
+    if (this.mode === 'done' || this.mode === 'wait') this.count(0);
     if (this.mode === 'done') { turn(0, 5); this.dots.forEach((d, i) => { d.visible = this.t > 0.5 + i * 0.45; }); return ev; }
     if (this.mode === 'wait') { turn(Math.PI, 9); if (this.t > (this.round ? 0.5 : 1.4)) { this.mode = 'count'; this.t = 0; this.n = -1; this.next = 0; this.beat = this.tempo(); } }
-    else if (this.mode === 'count') { const k = (this.n + 1) / 10; turn(Math.PI - 0.55 * smooth(k * 1.2 - 0.2), 10); if (this.t >= this.next) { this.n++; this.next = this.t + this.beat(this.n) * (1 + 0.15 * ease); if (this.n >= 9) { this.mode = 'look'; this.t = 0; this.over = 0; ev.push('look'); for (const e of this.eyes) e.material = this.shu; } ev.push(this.n); } }
+    else if (this.mode === 'count') { const k = (this.n + 1) / 10; turn(Math.PI - 0.55 * smooth(k * 1.2 - 0.2), 10); if (this.t >= this.next) { this.n++; this.next = this.t + this.beat(this.n) * (1 + 0.15 * ease); if (this.n >= 9) { this.mode = 'look'; this.t = 0; this.over = 0; ev.push('look'); for (const e of this.eyes) e.material = this.shu; } ev.push(this.n); this.count(this.n + 1); } }
     else if (this.mode === 'look') { turn(0, 16); if (this.t > 1.9 - 0.2 * ease) { this.mode = 'wait'; this.t = 0; this.round++; for (const e of this.eyes) e.material = this.white; ev.push('away'); } }
     return ev;
   }

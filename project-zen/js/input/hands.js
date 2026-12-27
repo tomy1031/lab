@@ -207,7 +207,7 @@ export class HandView {
       return;
     }
     this.model.visible = true; this.joints.visible = false;
-    const it = h.holding, spec = it?.spec, H = !it ? null : spec.gun ? HOLD.gun : it.isBlade ? HOLD.blade : spec.bow ? HOLD.bow : ['star', 'fan'].includes(it.type) ? HOLD.flat : HOLD.ball, ctl = h.source === 'controller', e = Math.min(1, dt * 25), s = this.side === 'left' ? 1 : -1;
+    const it = h.holding, spec = it?.spec, H = !it ? null : spec.gun ? HOLD.gun : it.isBlade ? HOLD.blade : spec.bow ? HOLD.bow : ['star', 'fan', 'slug'].includes(it.type) ? HOLD.flat : HOLD.ball, ctl = h.source === 'controller', e = Math.min(1, dt * 25), s = this.side === 'left' ? 1 : -1;
     // it lies along the line you point (WebXR: the grip's own −Z runs out past the thumb, not along the fingers), palm turned in; bare on a PC, half turned in
     this.group.position.copy(h.disp); this.group.quaternion.copy(ctl && h.aimQuat ? h.aimQuat : h.quat);
     this.hold += ((H ? 1 : 0) - this.hold) * e; this.tilt += ((H?.tilt || 0) - this.tilt) * e;
