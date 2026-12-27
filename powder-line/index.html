@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>POWDER LINE — 体で滑る VR スノーボード</title>
-<meta name="description" content="体を傾けて曲がり、しゃがんで加速、伸び上がってジャンプ、空中で体ごと回ってスピン。体の動きと画面の動きが一致する、Meta Quest 向けのアーケード VR スノーボード（PC・スマホでも遊べます・オフライン対応）。">
+<meta name="description" content="エッジで鋭く曲がり、バルーンを割り、キッカーで技をきめる。ライバル戦と、なだれから逃げるコースもある、アーケード スノーボード。Meta Quest では体を傾けて滑ります（PC・スマホでも遊べます・オフライン対応）。">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b1a3a">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
@@ -42,20 +42,37 @@
   .brand .sub { margin: 10px 0 0; font-weight: 800; color: var(--accent); letter-spacing: .06em; font-size: 18px; }
   .lead { margin: 12px 0 0; font-size: 15px; line-height: 1.85; }
   .lead em { font-style: normal; color: var(--ice); font-weight: 800; }
+  .hd { display: flex; justify-content: space-between; align-items: baseline; }
+  #stars { color: var(--accent); font-weight: 900; font-size: 15px; font-variant-numeric: tabular-nums; }
   .play { display: grid; gap: 8px; margin-top: 16px; }
   .play .vr { font-size: 20px; padding: 16px; background: var(--accent); color: #0b1230; border: 0; border-radius: 14px; font-weight: 900; }
   .play .vr:disabled { background: var(--chip); color: var(--muted); cursor: default; }
   .play .sec { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); font-weight: 800; font-size: 16px; }
   .play .sec:hover, .course:hover { background: var(--chip-hover); }
+  .novr .play .vr { order: 2; font-size: 14px; padding: 9px; font-weight: 700; } .novr .play #vr-note { order: 3; }
+  .novr .play #btn-pc { font-size: 20px; padding: 16px; background: var(--accent); color: #0b1230; border: 0; border-radius: 14px; font-weight: 900; }
+  #mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #mode button { padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); text-align: left; display: grid; gap: 2px; }
+  #mode b { font-size: 16px; } #mode small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  #mode .on, .bd.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(255, 210, 63, 0.09); }
+  #boards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .bd { display: grid; gap: 4px; padding: 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); text-align: left; align-content: start; }
+  .bd i { display: block; height: 9px; border-radius: 6px; } .bd b { font-size: 13.5px; } .bd small { font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+  .bd:disabled { cursor: default; } .bd:disabled i { filter: grayscale(1) brightness(.6); } .bd:disabled b { color: var(--muted); }
+  #mode button:hover, .bd:not(:disabled):hover { background-color: var(--chip-hover); }
   #vr-note { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
   h2 { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 22px 0 8px; font-weight: 800; }
   #courses { display: grid; gap: 6px; }
-  .course { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); }
+  .course { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); }
   .course.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(255, 210, 63, 0.09); }
   .course b { font-size: 17px; }
   .course small { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
   .course em { grid-column: 1 / -1; font-style: normal; color: var(--accent); font-size: 12.5px; }
   .course em:empty { display: none; }
+  .st { letter-spacing: 1px; font-size: 16px; } .st i { font-style: normal; color: rgba(255,255,255,.2); } .st i.on { color: var(--accent); }
+  .ms { display: none; grid-column: 1 / -1; margin: 5px 0 1px; padding: 7px 0 0; border-top: 1px solid var(--line); list-style: none; font-size: 12.5px; line-height: 1.75; }
+  .course.on .ms { display: block; }
+  .ms li::before, #r-stars li::before { content: '☆'; margin-right: 7px; color: var(--muted); } .ms li.got::before, #r-stars li.got::before { content: '★'; color: var(--accent); }
   .lv { font-size: 11.5px; font-weight: 900; border-radius: 999px; padding: 2px 9px; color: #0b1230; }
   .lv0 { background: #cfe0ff; } .lv1 { background: #7be08f; } .lv2 { background: #6fd0ff; } .lv3 { background: #c79bff; }
   #settings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
@@ -76,33 +93,70 @@
   #offline.ok i { background: var(--ok); }
 
   /* riding (PC / phone) */
-  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
-  #runbar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); display: grid; gap: 2px; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
-  #h-course { font-size: 13px; color: var(--muted); font-weight: 800; letter-spacing: .08em; }
-  #h-time { font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; }
-  #h-score { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); font-size: 38px; font-weight: 900; color: var(--accent); text-shadow: 0 2px 6px rgba(0,0,0,.6); font-variant-numeric: tabular-nums; margin-top: 40px; }
-  #h-speed { font-size: 20px; font-weight: 800; color: var(--ice); }
-  #h-crystals { font-size: 16px; font-weight: 800; }
-  #pops { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); display: grid; gap: 4px; justify-items: center; }
-  .pop { font-size: 34px; font-weight: 900; text-shadow: 0 2px 0 #0b1230, 0 0 14px rgba(0,0,0,.5); animation: rise 1.6s ease-out forwards; text-align: center; }
-  .pop small { display: block; font-size: 22px; color: #fff; }
-  @keyframes rise { 0% { transform: translateY(14px) scale(.8); opacity: 0; } 12% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(-28px); opacity: 0; } }
-  #big { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; z-index: 13; opacity: 0; transition: opacity .2s; }
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 12; font-variant-numeric: tabular-nums; --sh: 0 2px 0 rgba(10,18,48,.75), 0 0 8px rgba(10,18,48,.55); text-shadow: var(--sh); font-style: italic; }
+  #runbar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); display: grid; gap: 1px; }
+  #h-course { font-size: 13px; font-weight: 800; letter-spacing: .06em; font-style: normal; }
+  #h-time { font-size: 38px; font-weight: 900; line-height: 1.1; }
+  #h-balloons { font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 7px; }
+  #h-balloons::before { content: ''; width: 15px; height: 18px; border-radius: 50% 50% 48% 48%; background: radial-gradient(circle at 35% 30%, #ffb3b8, #ff3d4a 55%, #c91f35); }
+  #h-place { font-size: 17px; font-weight: 800; margin-top: 4px; } #h-place b { font-size: 34px; line-height: 1; margin-right: 1px; } #h-place small { display: block; font-size: 13px; font-weight: 700; }
+  #h-place.first b { color: var(--accent); } #h-place.second b { color: #ffb1e0; } #h-place.danger { color: #ff6a6a; }
+  #scorebox { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); text-align: right; }
+  #h-score { font-size: 44px; font-weight: 900; color: var(--accent); line-height: 1.1; }
+  #h-chain { opacity: 0; transition: opacity .25s; display: grid; justify-items: end; } #h-chain.on { opacity: 1; transition: none; }
+  #h-chain b { font-size: 34px; font-weight: 900; line-height: 1; color: #ff9fd0; } #h-chain span { font-size: 16px; font-weight: 800; }
+  #h-chain i { display: block; width: 130px; height: 6px; border-radius: 4px; background: rgba(10,18,48,.45); overflow: hidden; margin-top: 4px; } #h-chainbar { display: block; height: 100%; background: #ff9fd0; transform-origin: right; }
+  #h-map { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 10px); left: 50%; width: min(380px, 36vw); height: 8px; margin-left: calc(min(380px, 36vw) / -2); border-radius: 6px; background: rgba(10,18,48,.42); box-shadow: 0 0 0 2px rgba(255,255,255,.55); }
+  #h-map::after { content: ''; position: absolute; right: -5px; top: -7px; width: 5px; height: 22px; background: repeating-linear-gradient(0deg, #ff3b5c 0 4px, #fff 4px 8px); }
+  #h-map .mk { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 3px solid #fff; background: #ff6a2e; box-shadow: 0 2px 5px rgba(10,18,48,.5); }
+  #m-foe { background: #5a3fd6 !important; } #m-av { position: absolute; left: 0; top: 0; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ffffff, #ff8a8a); }
+  #h-gauge { position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; grid-template-columns: auto auto; align-items: end; gap: 0 14px; }
+  #h-gauge .sp { font-size: 46px; font-weight: 900; line-height: .9; min-width: 2.1em; text-align: right; } #h-gauge .sp small { font-size: 14px; margin-left: 4px; }
+  #h-gauge .fu { width: min(260px, 40vw); } #h-gauge .fu span { font-size: 13px; font-weight: 900; letter-spacing: .08em; } #h-gauge .fu span kbd { font-style: normal; text-shadow: none; background: rgba(10,18,48,.6); }
+  #h-gauge .fu i { display: block; height: 16px; border-radius: 9px; background: rgba(10,18,48,.5); box-shadow: 0 0 0 2px rgba(255,255,255,.7); overflow: hidden; transform: skewX(-14deg); }
+  #h-fuel { display: block; height: 100%; background: linear-gradient(90deg, #2f8cff, #63e2ff); transform-origin: left; transform: scaleX(0); }
+  #h-gauge.full #h-fuel { background: linear-gradient(90deg, #ff9b2f, #ffe14d); } #h-gauge.on #h-fuel { background: #fff; } #h-gauge.low .fu { opacity: .6; }
+  #pops { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); display: grid; gap: 2px; justify-items: center; width: 92vw; }
+  #pops2 { position: absolute; left: 50%; bottom: 23%; transform: translateX(-50%); display: grid; gap: 0; justify-items: center; }
+  .pop { font-size: clamp(24px, 4.4vw, 40px); font-weight: 900; text-shadow: 0 3px 0 #0b1230, 0 0 14px rgba(10,18,48,.6); animation: rise 1.6s ease-out forwards; text-align: center; line-height: 1.2; }
+  .pop small { display: block; font-size: .62em; color: #fff; }
+  #pops2 .pop { font-size: 19px; animation-duration: 1s; } #pops2 .pop small { display: inline; font-size: 1em; margin-left: 7px; }
+  @keyframes rise { 0% { transform: scale(1.7); opacity: 0; } 10% { transform: scale(.94); opacity: 1; } 16% { transform: none; } 80% { opacity: 1; } 100% { transform: translateY(-22px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { @keyframes rise { 0%, 100% { opacity: 0; } 10%, 80% { opacity: 1; } } }
+  #big { position: fixed; left: 50%; top: 36%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; z-index: 13; opacity: 0; transition: opacity .2s; white-space: nowrap; }
   #big.show { opacity: 1; }
-  #big b { display: block; font-size: clamp(60px, 14vw, 130px); font-weight: 900; color: var(--accent); text-shadow: 0 4px 0 #0b1230, 0 0 30px rgba(0,0,0,.4); font-style: italic; }
-  #big small { display: block; font-size: 22px; font-weight: 800; text-shadow: 0 2px 6px #000; }
-  #topbar { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; z-index: 14; }
+  #big b { display: block; font-size: clamp(56px, 14vw, 140px); font-weight: 900; color: var(--accent); text-shadow: 0 5px 0 #0b1230, 0 0 30px rgba(10,18,48,.5); font-style: italic; line-height: 1.1; }
+  #big small { display: block; font-size: 26px; font-weight: 900; text-shadow: 0 2px 6px #0b1230; }
+  #topbar { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right)); display: flex; gap: 8px; z-index: 14; }
   #topbar button { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: rgba(9,18,42,.75); font-weight: 800; font-size: 14px; }
-  #keyhint { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left)); font-size: 12.5px; color: var(--muted); text-shadow: 0 1px 4px #000; line-height: 1.7; }
-  #touch { position: fixed; inset: auto 0 0 0; z-index: 15; display: flex; justify-content: space-between; padding: 0 12px max(14px, env(safe-area-inset-bottom)); pointer-events: none; }
-  #touch .grp { display: flex; gap: 10px; pointer-events: auto; }
-  #touch button { width: 74px; height: 74px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(9,18,42,.55); font-weight: 900; font-size: 15px; touch-action: none; user-select: none; -webkit-user-select: none; }
-  #touch button.j { width: 92px; height: 92px; background: rgba(255,210,63,.35); }
+  #keyhint { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: max(16px, env(safe-area-inset-left)); font-size: 12px; font-style: normal; font-weight: 700; line-height: 1.75; }
+  .touch #keyhint, .touch #h-gauge kbd { display: none; }
+  #touch { position: fixed; inset: 0; z-index: 13; pointer-events: none; }
+  #pad { position: absolute; left: 0; bottom: 0; width: 46%; height: 58%; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #pad .ring { position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(30px, env(safe-area-inset-bottom)); width: 128px; height: 128px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: rgba(9,18,42,.28); display: grid; place-items: center; }
+  #pad .ring::before { content: '◀'; position: absolute; left: 7px; font-size: 13px; opacity: .85; } #pad .ring::after { content: '▶'; position: absolute; right: 7px; font-size: 13px; opacity: .85; }
+  #knob { width: 58px; height: 58px; border-radius: 50%; background: rgba(255,255,255,.72); box-shadow: 0 3px 8px rgba(10,18,48,.4); } #pad.on #knob { background: var(--accent); }
+  #touch button { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: rgba(9,18,42,.5); font-weight: 900; font-size: 14px; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; padding: 0; }
+  #touch .j { right: max(18px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); width: 98px; height: 98px; background: rgba(255,140,40,.62); font-size: 17px; }
+  #touch .x { right: max(124px, calc(env(safe-area-inset-right) + 106px)); bottom: max(18px, env(safe-area-inset-bottom)); width: 78px; height: 78px; background: rgba(47,140,255,.6); }
+  #touch .b { right: max(20px, env(safe-area-inset-right)); bottom: max(134px, calc(env(safe-area-inset-bottom) + 120px)); width: 66px; height: 66px; font-size: 12.5px; }
+  .touch #topbar { bottom: auto; top: max(12px, env(safe-area-inset-top)); right: calc(max(18px, env(safe-area-inset-right)) + 136px); } .touch #topbar button { padding: 6px 10px; font-size: 12px; }
+  .touch #btn-sound, .touch .k { display: none; }
 
   .sheet { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; z-index: 20; background: var(--sheet); border: 1px solid var(--line); border-radius: 20px; padding: 22px; backdrop-filter: blur(6px); }
-  .sheet h3 { margin: 0; font-size: 24px; font-weight: 900; }
-  #r-rank { font-size: 88px; font-weight: 900; line-height: 1; color: var(--accent); font-style: italic; float: right; margin: -6px 4px 0 10px; }
-  #r-score { margin: 6px 0 12px; font-size: 20px; font-weight: 800; color: var(--ice); }
+  .sheet h3 { margin: 0; font-size: 22px; font-weight: 900; }
+  .rtop { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 14px; }
+  #r-total { font-size: 24px; font-weight: 900; margin: 2px 0 0; font-style: italic; } #r-total b { font-size: 68px; line-height: 1; margin-right: 4px; }
+  #r-rank { grid-row: 1 / 4; grid-column: 2; font-size: 118px; font-weight: 900; line-height: .95; color: #b9c8ea; font-style: italic; padding-right: 8px; }
+  #r-rank[data-rank="S"] { color: var(--accent); text-shadow: 0 0 34px rgba(255,210,63,.55); } #r-rank[data-rank="A"] { color: #ff8f5a; } #r-rank[data-rank="B"] { color: var(--ice); }
+  #r-win { font-weight: 900; font-size: 18px; } #r-win:empty { display: none; } #r-win.win { color: var(--ok); } #r-win.lose { color: #ffb1e0; }
+  #r-score { margin: 2px 0 12px; font-size: 15px; font-weight: 800; color: var(--ice); }
+  #r-marks { display: grid; gap: 7px; } #r-marks div { display: grid; grid-template-columns: 5.4em 1fr 4.4em; align-items: center; gap: 10px; font-size: 14px; font-weight: 800; }
+  #r-marks i { height: 12px; border-radius: 7px; background: rgba(255,255,255,.12); overflow: hidden; } #r-marks u { display: block; height: 100%; border-radius: 7px; background: linear-gradient(90deg, #2f8cff, #63e2ff); }
+  #r-marks b { text-align: right; font-size: 18px; font-variant-numeric: tabular-nums; } #r-marks small { color: var(--muted); font-size: 12px; }
+  #r-stars { list-style: none; margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--chip); font-size: 14.5px; line-height: 1.95; font-weight: 700; } #r-stars li:not(.got):not(.board) { color: var(--muted); }
+  #r-stars em { margin-left: 9px; font-size: 11px; font-weight: 900; font-style: normal; color: #0b1230; background: var(--accent); border-radius: 6px; padding: 2px 6px; } #r-stars li.board { color: var(--ok); } #r-stars li.board::before { content: '＋'; color: var(--ok); }
+  #results details { margin-top: 12px; padding-top: 8px; }
   #r-stats { width: 100%; border-collapse: collapse; font-size: 14px; clear: both; }
   #r-stats th, #r-stats td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
   #r-stats th { color: var(--muted); white-space: nowrap; font-weight: 700; }
@@ -111,12 +165,19 @@
   .row button.primary { background: var(--accent); color: #0b1230; border: 0; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(9,18,42,.95); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; z-index: 40; font-size: 14px; max-width: calc(100% - 32px); }
   #toast button { margin-left: 10px; padding: 4px 10px; border-radius: 8px; border: 0; background: var(--accent); color: #0b1230; font-weight: 800; }
+  @media (max-width: 900px) { #keyhint { display: none; } }
   @media (max-width: 700px) {
     #start { width: 100%; border-right: 0; }
-    #keyhint { display: none; }
-    #h-time { font-size: 26px; }
-    #h-score { font-size: 28px; }
+    #boards { grid-template-columns: 1fr 1fr; }
+    #h-time { font-size: 28px; }
+    #h-score { font-size: 32px; } #h-chain b { font-size: 26px; }
+    #h-map { width: 25vw; margin-left: 0; left: 37vw; }
+    .touch #topbar { top: max(126px, calc(env(safe-area-inset-top) + 114px)); right: 14px; }
+    .touch #h-gauge { bottom: 196px; left: 22px; transform: none; } #h-gauge .sp { font-size: 34px; } #h-gauge .fu { width: 34vw; } #h-gauge .sp small { display: block; margin-top: 2px; }
+    #pops2 { bottom: 40%; }
+    #r-rank { font-size: 92px; } #r-total b { font-size: 54px; }
   }
+  @media (max-height: 480px) { #h-time { font-size: 28px; } #h-score { font-size: 32px; } #h-gauge .sp { font-size: 32px; } #h-place b { font-size: 26px; } .pop { font-size: 26px; } }
 </style>
 </head>
 <body>
@@ -129,19 +190,28 @@
     <h1><b>POWDER LINE</b></h1>
     <p class="sub">体で 滑る VR スノーボード</p>
   </div>
-  <p class="lead">体を <em>傾けて 曲がり</em>、<em>しゃがんで 加速</em>、<em>伸び上がって ジャンプ</em>、空中で <em>体ごと 回って スピン</em>。体の 動きと 画面の 動きが 一致する ように、曲がり方・跳び方・回り方を 物理で つないだ アーケード スノーボードです。クリスタルと リングを 集め、キッカーで 技を きめ、分かれ道を えらんで ゴールへ。</p>
+  <p class="lead"><em>エッジで 鋭く 曲がり</em>、バルーンを 割り、キッカーで <em>技を きめて</em>、コンボを つなぐ。ゲージが たまったら <em>ブースト</em>。ライバルとの 競走、氷の 洞窟、なだれから 逃げる コースも。Meta Quest なら 体を 傾けて すべります。</p>
   <div class="play">
     <button class="vr" id="btn-vr" disabled>VR で すべる</button>
     <p id="vr-note">VR が 使えるか 確かめています…</p>
-    <button class="sec" id="btn-pc">PC・スマホで すべる（えらんだ コース）</button>
+    <button class="sec" id="btn-pc">PC・スマホで すべる</button>
   </div>
 
-  <h2>コース</h2>
+  <h2>あそびかた</h2>
+  <div id="mode">
+    <button data-mode="rival"><b>ライバル戦</b><small>セツと 競走（初級・中級・上級の コース）</small></button>
+    <button data-mode="solo"><b>ひとりで</b><small>最速の 自分が ゴーストに なって 走る</small></button>
+  </div>
+
+  <h2 class="hd"><span>コース</span><span id="stars"></span></h2>
   <div id="courses"></div>
+
+  <h2>スノーボード</h2>
+  <div id="boards"></div>
 
   <h2>設定</h2>
   <div id="settings"></div>
-  <p class="small">「視点の 向き」は 酔いにくさと リアルさの えらび。<b>斜面に 固定</b>（おすすめ）は 景色が 回らず、体の 前は いつも 斜面の 下。<b>進行方向に 回る</b>は 本物の ように 板と 一緒に 景色が 回ります（視野しぼり つき）。</p>
+  <p class="small">「視点の 向き」は 酔いにくさと リアルさの えらび。<b>斜面に 固定</b>（おすすめ）は 景色が 回らず、体の 前は いつも 斜面の 下。<b>進行方向に 回る</b>は 本物の ように 板と 一緒に 景色が 回ります（視野しぼり つき）。どちらも VR の 設定です。</p>
 
   <details open>
     <summary>VR での 遊び方（Meta Quest）</summary>
@@ -159,18 +229,30 @@
       <tr><th>グラブ</th><td>空中で 手を 足もとへ 下ろして グリップを にぎる</td></tr>
       <tr><th>スピン</th><td>空中で 体ごと 回る。板が 同じだけ 回る。着地までに まっすぐ（か 真うしろ）へ</td></tr>
       <tr><th>ソフト着地</th><td>着地の 瞬間に ひざを 曲げる（減速なし・ボーナス）</td></tr>
-      <tr><th>クリスタル</th><td>体で ふれる。手を のばして さわると 1.5 倍</td></tr>
+      <tr><th>バルーン</th><td>体で ふれて 割る。手を のばして さわると 1.5 倍</td></tr>
+      <tr><th>ブースト</th><td>バルーンや 技で ゲージが たまったら、A / X を 押しつづける</td></tr>
     </table>
   </details>
   <details>
     <summary>PC・スマホの 操作</summary>
     <table class="keys">
-      <tr><th>曲がる</th><td><kbd>←</kbd><kbd>→</kbd>（<kbd>A</kbd><kbd>D</kbd>）、<kbd>Shift</kbd> で 深く・ゲームパッドの 左スティック</td></tr>
-      <tr><th>加速・減速</th><td><kbd>↑</kbd>（<kbd>W</kbd>）しゃがむ・<kbd>↓</kbd>（<kbd>S</kbd>）ブレーキ</td></tr>
+      <tr><th>曲がる</th><td><kbd>←</kbd><kbd>→</kbd>（<kbd>A</kbd><kbd>D</kbd>）。<kbd>Shift</kbd> を 足す（か <kbd>Q</kbd><kbd>E</kbd>）と エッジを 立てて 鋭く。板が 光ってから はなすと 前へ おし出される</td></tr>
+      <tr><th>加速・減速</th><td><kbd>↑</kbd>（<kbd>W</kbd>）しゃがむ・<kbd>↓</kbd>（<kbd>S</kbd>）ブレーキ・<kbd>X</kbd> ブースト</td></tr>
       <tr><th>ジャンプ</th><td><kbd>Space</kbd> を 押して ためて、はなす</td></tr>
-      <tr><th>空中</th><td><kbd>←</kbd><kbd>→</kbd> で スピン・<kbd>Z</kbd> <kbd>X</kbd> で グラブ・着地の 瞬間に <kbd>Space</kbd> / <kbd>↑</kbd> で ソフト着地</td></tr>
-      <tr><th>そのほか</th><td><kbd>Esc</kbd> ひと休み・<kbd>R</kbd> はじめから。スマホは 画面の ボタン</td></tr>
+      <tr><th>空中</th><td><kbd>←</kbd><kbd>→</kbd> スピン・<kbd>↑</kbd><kbd>↓</kbd> フリップ・<kbd>Z</kbd> <kbd>X</kbd> グラブ・着地の 瞬間に <kbd>Space</kbd> で ソフト着地</td></tr>
+      <tr><th>スマホ</th><td>左下の パッドを 左右に（はしまで たおすと エッジ）。まっすぐ なら 自動で しゃがむ。空中は 左右で スピン・上下で フリップ</td></tr>
+      <tr><th>ゲームパッド</th><td>左スティック・A ジャンプ・X ブースト（空中は グラブ）・LB / RB エッジ・B ブレーキ</td></tr>
+      <tr><th>そのほか</th><td><kbd>B</kbd> うしろを 見る・<kbd>V</kbd> 画面の 見た目・<kbd>Esc</kbd> ひと休み・<kbd>R</kbd> はじめから</td></tr>
     </table>
+  </details>
+  <details>
+    <summary>得点と ★</summary>
+    <ul class="how">
+      <li>100点 満点。<b>タイム 30・バルーン 30・テクニック 40</b>。90点で ランク S</li>
+      <li>バルーン・技・ニアミスなどを つづけると <b>コンボ</b>。×1.5 → ×2 → ×3 → ×4。3.6 秒 なにも しないと 切れる（空中では 切れない）</li>
+      <li>同じ 技の くり返しは 点が 下がる。いろいろな 技を</li>
+      <li>コースごとに ★ が 3つ。集めると 新しい 板が 使える</li>
+    </ul>
   </details>
   <footer>
     <span id="offline"><i></i><span id="offline-text">オフライン対応を 確認中…</span></span><br>
@@ -180,16 +262,19 @@
 </section>
 
 <div id="hud" class="hidden">
-  <div id="runbar"><span id="h-course"></span><span id="h-time">0:00.00</span><span id="h-speed">0 km/h</span><span id="h-crystals"></span></div>
-  <div id="h-score">0</div>
+  <div id="runbar"><span id="h-course"></span><span id="h-time">0:00.00</span><span id="h-balloons">0</span><div id="h-place"></div></div>
+  <div id="h-map"><div id="m-av" class="hidden"></div><div id="m-foe" class="mk hidden"></div><div id="m-me" class="mk"></div></div>
+  <div id="scorebox"><div id="h-score">0</div><div id="h-chain"><b id="h-mult">×1</b><span id="h-n"></span><i><u id="h-chainbar"></u></i></div></div>
   <div id="pops"></div>
-  <div id="keyhint">← → 曲がる・↑ しゃがむ・↓ ブレーキ・Space ためて ジャンプ・空中 ← → スピン / Z X グラブ・Esc ひと休み</div>
+  <div id="pops2"></div>
+  <div id="h-gauge"><div class="sp"><span id="h-speed">0</span><small>km/h</small></div><div class="fu"><span>ブースト <kbd>X</kbd></span><i><u id="h-fuel"></u></i></div></div>
+  <div id="keyhint">← → 曲がる　Shift エッジ<br>↑ しゃがむ　↓ ブレーキ<br>Space ためて ジャンプ<br>空中：← → ↑ ↓ 回る　Z X グラブ</div>
 </div>
 <div id="big"></div>
 <div id="topbar" class="hidden"><button id="btn-sound">音 ON</button><button id="btn-pause">ひと休み</button></div>
 <div id="touch" class="hidden">
-  <div class="grp"><button data-key="ArrowLeft">◀</button><button data-key="ArrowRight">▶</button></div>
-  <div class="grp"><button data-key="ArrowDown">ブレーキ</button><button data-key="KeyX">グラブ</button><button data-key="ArrowUp">しゃがむ</button><button class="j" data-key="Space">ジャンプ</button></div>
+  <div id="pad" aria-label="曲がる"><div class="ring"><div id="knob"></div></div></div>
+  <button class="b" data-key="ArrowDown">ブレーキ</button><button class="x" data-key="KeyX" id="t-x">ブースト</button><button class="j" data-key="Space">ジャンプ</button>
 </div>
 
 <section id="pause" class="sheet hidden" aria-label="ひと休み">
@@ -198,11 +283,12 @@
 </section>
 
 <section id="results" class="sheet hidden" aria-label="結果">
-  <div id="r-rank">S</div>
-  <h3 id="r-title"></h3>
+  <div class="rtop"><h3 id="r-title"></h3><div id="r-rank">S</div><p id="r-total"></p><div id="r-win"></div></div>
   <p id="r-score"></p>
-  <table id="r-stats"></table>
-  <div class="row"><button id="btn-retry" class="primary">もう一度（R）</button><button id="r-next">つぎ</button><button id="btn-menu">コース選択</button></div>
+  <div id="r-marks"></div>
+  <ul id="r-stars"></ul>
+  <details><summary>くわしい 記録</summary><table id="r-stats"></table></details>
+  <div class="row"><button id="btn-retry" class="primary">もう一度<span class="k">（R）</span></button><button id="r-next">つぎ</button><button id="btn-menu">コース選択</button></div>
 </section>
 <div id="toast" class="hidden"></div>
 
