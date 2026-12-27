@@ -224,7 +224,7 @@ export function buildWorlds(scene, renderer) {
   const touch = (dt, hands) => {
     touched = []; const rain = kind === DROP.rain, damp = Math.exp(-2.6 * dt);
     for (let i = 0; i < N; i++) { const o = i * 6; if (O[o + 3] || O[o + 4] || O[o + 5]) for (let c = 0; c < 3; c++) { O[o + c] += O[o + 3 + c] * dt; O[o + 3 + c] *= damp; } }
-    for (const h of hands) { if (!h.tracked) continue; const a = h.dispPrev, b = h.disp, L2 = ab.subVectors(b, a).lengthSq(), sp = Math.sqrt(L2) / dt; if (sp < 0.12 || sp > 14) continue; const reach = !rain ? 0.12 : sp > 1.5 ? 0.24 : 0.13;   // a blow takes the drops around it along
+    for (const h of hands) { if (!h.tracked) continue; const a = h.dispPrev, b = h.disp, L2 = ab.subVectors(b, a).lengthSq(), sp = Math.sqrt(L2) / dt; if (sp < 0.12 || sp > 14) continue; const reach = !rain ? 0.12 : h.holding?.type === 'drop' ? 0.34 : sp > 1.5 ? 0.24 : 0.13;   // a blow takes the drops around it along
       for (let i = 0; i < N; i++) { const k = i * 4, o = i * 6; cell.set(P[k] + O[o], P[k + 1] + O[o + 1], P[k + 2] + O[o + 2]).sub(a); const u = L2 > 1e-9 ? Math.min(1, Math.max(0, cell.dot(ab) / L2)) : 0; cell.addScaledVector(ab, -u); const d = cell.length(); if (d > reach) continue; const p = new THREE.Vector3(P[k] + O[o], P[k + 1] + O[o + 1], P[k + 2] + O[o + 2]); touched.push({ hand: h.idx, p, v: sp, dir: ab.clone().divideScalar(Math.sqrt(L2) || 1) });
         if (rain) { P[k + 1] += 3 + 3 * P[k + 3]; if (P[k + 1] > 6) P[k + 1] = 6; } else { cell.multiplyScalar(0.5 / (d + 0.02)); O[o + 3] = cell.x + ab.x / dt * 0.45; O[o + 4] = cell.y + ab.y / dt * 0.45; O[o + 5] = cell.z + ab.z / dt * 0.45; } } }
     return touched;
@@ -249,7 +249,9 @@ export function buildWorlds(scene, renderer) {
     // the clock of this place; a sound that shows what it passes (at night); a ring on the water (on the sea); how far the day has broken
     get now() { return t; }, echo(p, k = 1) { built[cur]?.userData.echoes?.add(t, p, k); }, ripple(p, r) { built[cur]?.userData.ripples?.add(p, r); }, set dawn(k) { dawn = k; }, get dawn() { return dawn; }, strike(side) { built[cur].userData.gong.strike(t, side); },
     reset(def = {}, eye = 1.6) { const u = built[cur]?.userData || {}; dawn = 0; u.wave?.start(t, def.wave); u.ripples?.clear(); u.echoes?.clear(); u.lanterns?.start(t, def.lit ?? 0); u.tiles?.start(t, def.tiles); u.gates?.start(t, def.gates, eye); u.near?.(!def.gates); u.show?.(def.daruma); u.grove?.reset(); u.rail?.start(t, def.train); u.hang?.start(t, def.tower); u.gong?.start(); }, take: () => events.splice(0),
-    get name() { return cur; }, touch, clear(on) { for (const m of built[cur]?.userData.front || []) m.visible = !on; }, stalk: (p) => (built[cur]?.userData.stalks || []).some(([x, , z]) => Math.hypot(p.x - x, p.z - z) < 0.36), isRain: () => kind === DROP.rain, def: () => def, floor,
+    get name() { return cur; }, touch,
+    // the drops that hang around a hand that closes: how many, and they are gone from there
+    pluck(p, r) { let n = 0; if (kind !== DROP.rain) return 0; for (let i = 0; i < N; i++) { const k = i * 4, o = i * 6; if (Math.hypot(P[k] + O[o] - p.x, P[k + 1] + O[o + 1] - p.y, P[k + 2] + O[o + 2] - p.z) < r) { n++; P[k + 1] = Math.min(6, P[k + 1] + 3 + 3 * P[k + 3]); } } return n; }, clear(on) { for (const m of built[cur]?.userData.front || []) m.visible = !on; }, stalk: (p) => (built[cur]?.userData.stalks || []).some(([x, , z]) => Math.hypot(p.x - x, p.z - z) < 0.36), isRain: () => kind === DROP.rain, def: () => def, floor,
     set(name) {
       if (cur === name) return; if (cur) built[cur].visible = false; cur = name; def = WORLDS[name];
       if (!built[name]) { const g = built[name] = new THREE.Group(); BUILD[name](g, makeRng(404), def); scene.add(g); }

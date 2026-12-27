@@ -7,6 +7,7 @@ const M = {}, mat = (k) => (M[k] ||= ({
   steel: () => lit(0x44577f, { roughness: 0.26, metalness: 0.4, env: 1.25, facet: true }), dark: () => lit(0x1a2238, { roughness: 0.5, env: 0.8, facet: true }),
   steelPale: () => lit(0x9fb2cf, { roughness: 0.2, metalness: 0.5, env: 1.4, facet: true }), edge: () => lit(0xdbe7f4, { roughness: 0.12, metalness: 0.5, env: 1.5, facet: true }), wood: () => lit(0x9b6d42, { roughness: 0.55, facet: true }), woodDark: () => lit(0x6b4a30, { roughness: 0.6, facet: true }), stone: () => lit(0x77839a, { roughness: 0.75, env: 0.9, facet: true }), glaze: () => lit(0x86b3a4, { roughness: 0.12, env: 1.5, facet: true }), clay: () => lit(0x9a7f68, { roughness: 0.95, facet: true }), tea: () => lit(0x5d7a35, { roughness: 0.08, env: 1.6, side: THREE.DoubleSide }), cord: () => lit(0x3b4a78, { roughness: 0.9, facet: true }),
   paper: () => new THREE.MeshBasicMaterial({ color: 0xffd58a, toneMapped: false, fog: false }), brass: () => lit(0xd8a848, { roughness: 0.25, metalness: 0.6, env: 1.4, facet: true }),
+  water: () => lit(0x5fa4f2, { roughness: 0.03, env: 1.8, facet: true, transparent: true, opacity: 0.74 }), foam: () => new THREE.MeshBasicMaterial({ color: 0xf4faff, toneMapped: false }), spark: () => new THREE.MeshBasicMaterial({ color: 0xffb648, toneMapped: false, fog: false }),
   jade: () => lit(COLORS.glass, { roughness: 0.1, env: 1.6, facet: true, transparent: true, opacity: 0.86 }),
   shu: () => new THREE.MeshBasicMaterial({ color: COLORS.shu, toneMapped: false }), gold: () => new THREE.MeshBasicMaterial({ color: COLORS.gold, toneMapped: false }), ice: () => lit(0x8fc8f2, { roughness: 0.08, env: 1.5, facet: true, transparent: true, opacity: 0.8 }),
 })[k]());
@@ -39,6 +40,11 @@ export const WEAPONS = {
     S.push({ at: [0, up(1) + 0.0055, -0.803], w: 0.0135, h: 0.019, c: 0.0055 }, { at: [0, up(1) + 0.011, -0.818], w: 0.006, h: 0.006, c: 0.002 }); add(g, 'wood', loft(S));
     add(g, 'woodDark', loft([[-0.052, 0.94], [0.02, 0.96], [0.12, 1.0], [0.176, 1.06], [0.187, 0.92]].map(([z, k]) => ({ at: [0, 0, z], w: 0.0255 * k, h: 0.0345 * k, c: 0.0095 * k })))); for (const z of [0.004, 0.012, 0.128, 0.136]) add(g, 'dark', loft([{ at: [0, 0, z], w: 0.0262, h: 0.0352, c: 0.0098 }, { at: [0, 0, z + 0.0028], w: 0.0262, h: 0.0352, c: 0.0098 }]));
     { const o = []; for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * Math.PI * 2; o.push([Math.cos(a) * 0.036, Math.sin(a) * 0.039]); } const t = add(g, 'dark', plate(o, 0.0085, 0.0025)); t.rotation.y = Math.PI / 2; t.position.z = -0.056; } },
+  // shots between your fingers, one to six
+  slug: (g) => { add(g, 'gold', new THREE.OctahedronGeometry(0.004, 0)); pips(g, 6, (i) => { const k = [0, 1, -1, 2, -2, 3][i]; return [k * 0.021, 0.012 - Math.abs(k) * 0.005, -0.075 + Math.abs(k) * 0.01]; }, new THREE.OctahedronGeometry(1, 0).scale(0.0085, 0.0085, 0.04)); },
+  // rain, run together; a spark that still burns
+  drop: (g) => { add(g, 'water', new THREE.IcosahedronGeometry(0.055, 1)); add(g, 'foam', new THREE.OctahedronGeometry(0.014, 0)).position.set(-0.018, 0.022, 0.016); },
+  ember: (g) => { add(g, 'paper', new THREE.OctahedronGeometry(0.03, 0)); for (const r of [[0, 0, 0], [Math.PI / 2, 0, 0], [0, 0, Math.PI / 2], [0.8, 0.6, 0.8], [-0.8, 0.6, -0.8]]) add(g, 'spark', new THREE.OctahedronGeometry(1, 0).scale(0.005, 0.062, 0.005)).rotation.set(...r); },
   // a piece of the one you just shattered
   shard: (g) => { add(g, 'jade', splinter).position.z = -0.03; },
   pistol: (g) => {
@@ -106,6 +112,8 @@ export const WEAPONS = {
 // ammo: how many; aim: held along the pointing direction (a gun) instead of along the fist (a blade)
 export const SPEC = {
   shard: { mass: 0.15, r: 0.055, g: 0.5, min: 8, pierce: 2 },
+  // what you catch (game/catch.js). own: it does not count as a weapon you picked up; pop: bursts where it lands
+  slug: { mass: 0.1, r: 0.05, ammo: 6, aim: true, own: true }, drop: { mass: 0.15, r: 0.055, g: 1.5, min: 8.5, own: true, pop: true }, ember: { mass: 0.1, r: 0.05, g: 0.9, min: 8.5, own: true, pop: true, light: true },
   pistol: { mass: 0.5, r: 0.06, ammo: 4, aim: true, gun: { speed: 24, gap: 0.16, n: 1, spread: 0 } }, smg: { mass: 0.7, r: 0.07, ammo: 16, aim: true, gun: { speed: 22, gap: 0.085, n: 1, spread: 0.035, auto: true } },
   shotgun: { mass: 0.9, r: 0.08, ammo: 2, aim: true, gun: { speed: 20, gap: 0.4, n: 8, spread: 0.11 } }, katana: { mass: 0.5, r: 0.03, blade: 0.8 },
   star: { mass: 0.08, r: 0.07, g: 0.5, min: 9, pierce: 3 }, fan: { mass: 0.2, r: 0.1, g: 0, min: 6, pierce: 9, back: true }, bomb: { mass: 0.3, r: 0.055 }, hush: { mass: 0.3, r: 0.055 }, bow: { mass: 0.4, r: 0.05, ammo: 6, aim: true, bow: true },

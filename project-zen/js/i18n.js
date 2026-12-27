@@ -15,7 +15,12 @@ const EN = {
   '灯を、かざす': 'Hold up the lamp', '音で、見る': 'See by sound', '祭りの、夜': 'Festival night',
   '足もとは、雲': 'Clouds beneath your feet', '門を、くぐる': 'Through the gates', '石が、落ちる': 'The stones fall',
   '静かに': 'Quietly', '止まれば、見える': 'Be still, and you see them', '達磨さんが、転んだ': 'While the daruma looks away', '全部、使え': 'Use everything', '同じ掌を持つ者': 'One who has your palm',
+  '弾を、つかむ': 'Catch the bullet', '雨粒を、つかむ': 'Catch the rain', '花火を、つかむ': 'Catch the fireworks', '落ちる前に': 'Before it falls',
   // what to do
+  '飛んでいる弾を、手を握ってつかむ。投げれば、返る': 'Close your hand on a bullet in flight.\nThrow it, and it goes back', '弾を見て、左クリックでつかむ。もう一度で投げ返す': 'Look at a bullet, left click to catch it.\nClick again to send it back',
+  '手を握って、雨を集める。大きいほど、広く弾ける': 'Make a fist and gather the rain.\nThe bigger the drop, the wider it bursts', '左クリックで雨をつかむ。見まわすと大きくなり、もう一度で投げる': 'Left click takes a handful of rain. Look around\nand it grows. Click again to throw it',
+  '火の粉をつかんで、投げる': 'Take a spark out of the air, and throw it', '火の粉を見て左クリックで取る。もう一度で投げる': 'Look at a spark, left click to take it.\nClick again to throw it',
+  '雲に落ちる前に、つかむ': 'Catch them before they fall into the clouds', '雲に落ちる前に、見て左クリックで取る': 'Look at one and left click,\nbefore it falls into the clouds',
   '動くと、雪にまぎれる。足跡を見て、止まる': 'When you move, they fade into the snow.\nRead the footprints, then stand still',
   '止まった雨を、手で強く払う。粒が、弾になって飛ぶ': 'Sweep the hanging rain hard with your hand:\nthe drops fly like shots', '左クリックで、雨を払う。粒が、弾になって飛ぶ': 'Left click sweeps the rain: the drops fly like shots',
   '時計を握り、トリガーを引いたまま動くと、時が戻る': 'Hold the watch, keep the trigger pulled\nand move: time runs back', '時計を取り、Q を押したまま動くと、時が戻る': 'Take the watch, hold Q and move: time runs back',
