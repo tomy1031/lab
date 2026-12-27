@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-title-ja="Project ZEN — 止める掌" data-title-en="Project ZEN — The Stilling Palm">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,6 +9,16 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<script>
+// which language: ?lang=, what you chose before, or the one you read (js/i18n.js has the words of the game)
+(function () {
+  var q = new URLSearchParams(location.search), l = q.get('lang'), h = document.documentElement; try { l = l || localStorage.getItem('zen.lang'); } catch (e) { /* private mode */ }
+  if (l !== 'ja' && l !== 'en') l = q.get('test') === '1' || (navigator.languages || [navigator.language]).some(function (x) { return /^ja/i.test(x); }) ? 'ja' : 'en';
+  h.lang = l; if (l !== 'en') return; document.title = h.dataset.titleEn;
+  document.querySelector('meta[name=description]').content = 'Time moves on as much as you do. Stop flying needles with your palm, send them back, and pass through ten worlds: a VR action game for Meta Quest (WebXR) that also plays on a PC.';
+  document.querySelector('link[rel=manifest]').href = 'manifest.en.webmanifest';
+})();
+</script>
 <script type="importmap">
 { "imports": { "three": "./js/vendor/three.module.min.js" } }
 </script>
@@ -27,7 +37,10 @@
   html, body { margin: 0; height: 100%; background: #d5dde6; color: var(--ink); font-family: var(--sans); }
   body { overflow: hidden; }
   #stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  .hidden { display: none !important; }
+  .hidden, html[lang=en] .ja, html[lang=ja] .en { display: none !important; }
+  #btn-lang { position: absolute; top: max(28px, env(safe-area-inset-top)); right: clamp(24px, 6vw, 88px); padding: 8px 2px; background: none; border: 0; border-bottom: 1px solid var(--line); font-size: 13px; letter-spacing: .08em; }
+  #btn-lang:hover { color: var(--shu); border-color: var(--shu); }
+  html[lang=en] .koan { letter-spacing: 0; line-height: 1.4; } html[lang=en] .koan span { line-height: 1.9; } html[lang=en] .play button { letter-spacing: .04em; text-indent: 0; } html[lang=en] summary, html[lang=en] h2 { letter-spacing: .03em; }
   button, summary { font: inherit; color: inherit; cursor: pointer; }
   button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--shu); outline-offset: 4px; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #d5dde6; z-index: 50; font-family: var(--mincho); font-size: 15px; letter-spacing: .6em; text-indent: .6em; }
@@ -69,20 +82,23 @@
 <div id="stage"></div>
 <div id="loading">坐</div>
 <div id="help" class="hidden"><div id="reticle"></div>
-  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 体をずらす　<kbd>C</kbd> しゃがむ　左クリック 突く／つかむ／使う　右ボタン 掌で止める　<kbd>Q</kbd> 左手の時計・鈴　<kbd>E</kbd> 投げる　<kbd>Space</kbd> 時を流す　<kbd>R</kbd> やり直す　<kbd>Esc</kbd> 間
+  <span class="ja"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 体をずらす　<kbd>C</kbd> しゃがむ　左クリック 突く／つかむ／使う　右ボタン 掌で止める　<kbd>Q</kbd> 左手の時計・鈴　<kbd>E</kbd> 投げる　<kbd>Space</kbd> 時を流す　<kbd>R</kbd> やり直す　<kbd>Esc</kbd> 間</span>
+  <span class="en"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> step aside &ensp;<kbd>C</kbd> crouch &ensp;Left click: punch, grab, use &ensp;Right button: stop with your palm &ensp;<kbd>Q</kbd> watch, bell &ensp;<kbd>E</kbd> throw &ensp;<kbd>Space</kbd> let time run &ensp;<kbd>R</kbd> retry &ensp;<kbd>Esc</kbd> pause</span>
 </div>
 <main id="start">
   <h1>PROJECT ZEN</h1>
+  <button id="btn-lang"><span class="ja" lang="en">English</span><span class="en" lang="ja">日本語</span></button>
   <div class="mid">
-    <p class="koan"><span>風が動くのか。旗が動くのか。</span>動いているのは、<br>あなたの心だ。</p>
+    <p class="koan ja"><span>風が動くのか。旗が動くのか。</span>動いているのは、<br>あなたの心だ。</p>
+    <p class="koan en"><span>Is it the wind that moves? Is it the flag?</span>What moves<br>is your own mind.</p>
     <div class="play">
-      <button id="btn-vr" class="vr" disabled>VR で坐る</button>
-      <button id="btn-pc" class="sec">PC で坐る</button>
+      <button id="btn-vr" class="vr" disabled><span class="ja">VR で坐る</span><span class="en">Play in VR</span></button>
+      <button id="btn-pc" class="sec"><span class="ja">PC で坐る</span><span class="en">Play on PC</span></button>
     </div>
-    <p id="vr-note">VR の対応を確かめています…</p>
+    <p id="vr-note"><span class="ja">VR の対応を確かめています…</span><span class="en">Looking for VR…</span></p>
   </div>
   <div class="foot">
-    <details><summary><span class="o">遊び方</span><span class="c">閉じる</span></summary><div class="sheet">
+    <details><summary><span class="o"><span class="ja">遊び方</span><span class="en">How to play</span></span><span class="c"><span class="ja">閉じる</span><span class="en">Close</span></span></summary><div class="sheet"><div class="ja">
   <h2>世界の決まり</h2>
   <dl>
     <dt>動く</dt><dd>動いた速さの分だけ、時が進む。止まれば、考える時間は好きなだけある。</dd>
@@ -105,8 +121,32 @@
     <dt>設計書</dt><dd><a href="docs/DESIGN.md">docs/DESIGN.md</a></dd>
     <dt>建物と像</dt><dd><a href="https://polyfork.dev">Polyfork</a>（CC BY 4.0、改変あり・<a href="models/CREDITS.md">一覧</a>）</dd>
   </dl>
-    </div></details>
-    <span>建物: <a href="models/CREDITS.md">Polyfork</a> CC BY 4.0</span>
+    </div><div class="en">
+  <h2>The law of this world</h2>
+  <dl>
+    <dt>Move</dt><dd>Time passes as fast as you move. Stand still, and you have all the time you want to think.</dd>
+    <dt>Break</dt><dd>A fist or a thrown stone: one blow breaks them. One blow breaks you, too.</dd>
+    <dt>Stop</dt><dd>Hold up your palm, and needles and fists stop in the air, until the ring has closed.</dd>
+    <dt>Return</dt><dd>Thrust your palm forward, and the needles you stopped fly back.</dd>
+    <dt>Touch</dt><dd>Your hand breaks the raindrops that hang there. Where it has passed, a trace stays.</dd>
+    <dt>Take</dt><dd>The weapon of whoever you break comes flying to your hand: pistol, submachine gun, shotgun, sword, throwing stars, bow, an iron fan that returns, a bomb, an orb that stops time. When it is empty, throw it.</dd>
+    <dt>Turn back</dt><dd>With the watch in your hand, time runs backwards as you move: save what was cut down, push back the sea, fight beside who you just were.</dd>
+  </dl>
+  <h2>Controls</h2>
+  <dl>
+    <dt>Controllers</dt><dd>Grip to make a fist or to grab, let go to throw. The trigger is your palm when the hand is empty, and the trigger of a gun. Draw a bow with the other hand and let go. A / B / X / Y to pause.</dd>
+    <dt>Hands only</dt><dd>Turn your palm to them to stop what comes. Close your hand to grab, open it to throw. Drop your thumb to fire a gun. Hold your left palm to your face for a second to pause.</dd>
+    <dt>Choosing</dt><dd>Just touch the orbs that hang at your hands.</dd>
+  </dl>
+  <h2>About</h2>
+  <dl>
+    <dt>Story</dt><dd>From the stroke of a bell until its sound has died away. All of it within a single breath.</dd>
+    <dt>Typefaces</dt><dd>Zen Old Mincho (<a href="fonts/OFL-ZenOldMincho.txt">OFL</a>), Zen Kaku Gothic New (<a href="fonts/OFL-ZenKakuGothicNew.txt">OFL</a>)</dd>
+    <dt>Design notes</dt><dd><a href="docs/DESIGN.md">docs/DESIGN.md</a> (in Japanese)</dd>
+    <dt>Buildings and statues</dt><dd><a href="https://polyfork.dev">Polyfork</a> (CC BY 4.0, modified; <a href="models/CREDITS.md">list</a>)</dd>
+  </dl>
+    </div></div></details>
+    <span><span class="ja">建物</span><span class="en">Buildings</span>: <a href="models/CREDITS.md">Polyfork</a> CC BY 4.0</span>
   </div>
 </main>
 <script type="module" src="./js/main.js"></script>
