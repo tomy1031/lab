@@ -40,7 +40,7 @@ async function pcBout(page, label) {
   await page.click('#btn-pc');
   const r = await page.evaluate(() => {
     const app = window.__app, g = app.game;
-    g.god = true; g.play(8); g.desktop.keys.add('Space'); app.run(72 * 6); g.desktop.keys.clear(); app.draw();
+    g.god = true; g.play('train'); g.desktop.keys.add('Space'); app.run(72 * 6); g.desktop.keys.clear(); app.draw();
     return { state: app.state, world: g.world.name, gameTime: g.sceneT, shots: app.log.filter((l) => l.type === 'shoot').length, ...app.info() };
   });
   check(r.state === 'play' && r.gameTime > 2 && r.shots > 0, `${label}: the game runs — ${r.gameTime.toFixed(1)} s of game time, ${r.shots} shots at the player`);

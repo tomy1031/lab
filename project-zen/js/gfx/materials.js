@@ -11,18 +11,27 @@ export const shared = {
   uStill: { value: 0 },        // 0 moving … 1 frozen
   uBack: { value: 0 },         // 1 while time runs backwards
   uClock: { value: 0 },        // real seconds (shimmer)
+  // the night (gfx/night.js): 0 day … 1 what no light reaches is dark. A lamp (x, y, z, how far it reaches); three sounds on their way (x, y, z, radius) and how strong they are; what is left without any light
+  uDark: { value: 0 }, uLamp: { value: new THREE.Vector4(0, 1.4, 0, 1) }, uEcho: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uEchoK: { value: new THREE.Vector3() }, uAmb: { value: new THREE.Color(0.05, 0.066, 0.14) },
 };
 
 const TINT_GLSL = `
   gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.88, 0.93, 1.0), uStill) * mix(vec3(1.0), vec3(0.6, 0.68, 0.98), uBack);
+  if (uDark > 0.001) {
+    float dl = distance(vMv, (viewMatrix * vec4(uLamp.xyz, 1.0)).xyz) / max(0.01, uLamp.w); vec3 k = uAmb + vec3(1.18, 0.98, 0.72) / (1.0 + dl * dl * dl * dl);
+    for (int i = 0; i < 3; i++) if (uEcho[i].w > 0.0) { float e = distance(vMv, (viewMatrix * vec4(uEcho[i].xyz, 1.0)).xyz) - uEcho[i].w; k += vec3(0.62, 0.88, 1.3) * uEchoK[i] * (e > 0.0 ? exp(-e * 9.0) : exp(e * 0.75)); }
+    gl_FragColor.rgb *= mix(vec3(1.0), k, uDark);
+  }
 `;
+const NIGHT_HEAD = 'uniform float uDark; uniform vec4 uLamp; uniform vec4 uEcho[3]; uniform vec3 uEchoK; uniform vec3 uAmb; varying vec3 vMv;\n';
 
 // add the time tint to a built-in material (after its lighting, before tone mapping)
 export function tinted(mat, extra) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
-    sh.uniforms.uStill = shared.uStill; sh.uniforms.uBack = shared.uBack;
-    sh.fragmentShader = 'uniform float uStill; uniform float uBack;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + TINT_GLSL);
+    for (const u of ['uStill', 'uBack', 'uDark', 'uLamp', 'uEcho', 'uEchoK', 'uAmb']) sh.uniforms[u] = shared[u];
+    sh.vertexShader = 'varying vec3 vMv;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvMv = mvPosition.xyz;');
+    sh.fragmentShader = 'uniform float uStill; uniform float uBack;\n' + NIGHT_HEAD + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + TINT_GLSL);
     if (extra) extra(sh, r);
     if (prev) prev(sh, r);
   };
@@ -80,7 +89,7 @@ export function glassBody(seed = 0) {
 const pane = {};
 export function glassPane(w, h) {
   const [box, rim] = pane[w + 'x' + h] ||= (() => { const b = new THREE.BoxGeometry(w, h, 0.02); return [b, new THREE.EdgesGeometry(b)]; })();
-  const m = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ color: 0xbfe9f5, roughness: 0.08, transparent: true, opacity: 0.42, envMapIntensity: 1.4, flatShading: true, depthWrite: false }));
+  const m = new THREE.Mesh(box, tinted(new THREE.MeshStandardMaterial({ color: 0xbfe9f5, roughness: 0.08, transparent: true, opacity: 0.42, envMapIntensity: 1.4, flatShading: true, depthWrite: false })));
   const e = new THREE.LineSegments(rim, new THREE.LineBasicMaterial({ color: 0x3f7fa0 })); m.add(e);
   return m;
 }

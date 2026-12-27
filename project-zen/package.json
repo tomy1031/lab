@@ -9,7 +9,8 @@
     "test:offline": "node tools/offline.mjs",
     "test:sim": "node tools/sim.mjs",
     "test:xr": "node tools/xr.mjs",
-    "test": "node tools/sim.mjs && node tools/play.mjs && node tools/xr.mjs",
+    "test": "node tools/sim.mjs && node tools/rules.mjs && node tools/play.mjs && node tools/xr.mjs",
+    "test:rules": "node tools/rules.mjs",
     "test:play": "node tools/play.mjs",
     "curve": "node tools/curve.mjs"
   },

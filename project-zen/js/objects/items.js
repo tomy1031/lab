@@ -2,7 +2,7 @@
 // gravity in GAME time (a thrown cup hangs in the air when you stop), a floor bounce, and walls.
 // Held things follow the hand on a spring whose lag grows with mass (§6.2): heavy things need a real swing.
 import * as THREE from 'three';
-import { ITEMS } from '../config.js';
+import { ITEMS, GROUND } from '../config.js';
 import { weld, solid } from '../gfx/onedraw.js';
 import { shadowMat, shadowOf } from '../gfx/shadow.js';
 import { makeRng } from '../rng.js';
@@ -115,7 +115,7 @@ export class Item {
       this.pos.addScaledVector(this.vel, gdt);
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.spin.x * gdt, this.spin.y * gdt, this.spin.z * gdt));
       if (this.type === 'star' || this.type === 'fan') this.quat.premultiply(new THREE.Quaternion().setFromAxisAngle(V().set(0, 1, 0), 22 * gdt)); else this.quat.premultiply(q);
-      const floorY = this.isBlade ? 0.03 : this.r;
+      const floorY = (this.isBlade ? 0.03 : this.r) + GROUND.y;
       if (this.pos.y < floorY) {
         this.pos.y = floorY;
         if (this.type === 'teacup') return 'shatter';

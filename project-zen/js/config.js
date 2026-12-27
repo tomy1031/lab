@@ -19,6 +19,9 @@ export const COLORS = {
   geppaku: 0x9fb4c8,
 };
 
+// where things that fall come to rest (0: the floor). In the sky there is none for a long way (js/gfx/worlds.js)
+export const GROUND = { y: 0 };
+
 export const TIME = {
   Tmin: 0.02,
   Tmax: 1.0,

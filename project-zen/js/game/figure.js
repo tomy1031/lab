@@ -40,7 +40,7 @@ class Follower {
 }
 
 // everything about him that changes from one moment to the next
-const STAYS = new Set(['id', 'kind', 'hp', 'dead', 'gone', 'spec', 'ranged', 'rig', 'hands', 'past', 'isGun', 'flip', 'tint', 'lastEdge', 'lastFist']), plain = (v) => v && Object.getPrototypeOf(v) === Object.prototype;
+const STAYS = new Set(['id', 'kind', 'hp', 'dead', 'gone', 'spec', 'ranged', 'rig', 'hands', 'past', 'later', 'isGun', 'flip', 'tint', 'lastEdge', 'lastFist']), plain = (v) => v && Object.getPrototypeOf(v) === Object.prototype;
 const keep = (v) => v?.isVector3 ? v.clone() : plain(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, keep(x)])) : v, keeps = (v) => v === null || ['number', 'string', 'boolean'].includes(typeof v) || v.isVector3 || plain(v);
 const between = (a, b, k) => a?.isVector3 && b?.isVector3 ? a.clone().lerp(b, k) : typeof a === 'number' && typeof b === 'number' && Math.abs(b - a) < 1 ? a + (b - a) * k : plain(a) && plain(b) ? Object.fromEntries(Object.keys(a).map((n) => [n, between(a[n], b[n], k)])) : keep(a);
 
@@ -60,6 +60,7 @@ export class Figure {
     this.push = V();
     this.ranged = RANGED[this.kind] || null; this.isGun = !!this.ranged?.shots; this.home = this.pos.clone(); this.goal = null;
     const arm = this.ranged?.arm || (this.kind === 'blade' ? 'katana' : null); if (arm) { this.weapon = makeMesh(arm); this.rig.carries(this.weapon, arm); scene.add(this.weapon); }
+    if (spec.perch) { this.spot = this.pos.clone(); this.path = (spec.path || []).map((p) => new THREE.Vector3(...p)); }   // stands on a pole over the clouds (gfx/sky.js); path: the poles between him and you
     this.flip = !!spec.ceil;   // stands on what hangs above: the wrong way up, or you are
     this.enter = spec.enter || 'grow'; this.fall = 0;
     if (this.enter === 'drop') { this.state = 'drop'; this.fall = 4.2; } else if (this.enter === 'run') { const o = this.pos.clone().setY(0).normalize().multiplyScalar(5.5); this.pos.add(o); this.state = 'runin'; }
@@ -68,7 +69,7 @@ export class Figure {
     this.place(0);
   }
   get alive() { return !this.dead; }
-  get solid() { return this.alive && this.state !== 'grow' && this.state !== 'gather' && this.state !== 'mirror' && !(this.state === 'drop' && this.fall > 2.6); }
+  get solid() { return this.alive && this.state !== 'grow' && this.state !== 'gather' && this.state !== 'mirror' && this.state !== 'plunge' && !(this.state === 'drop' && this.fall > 2.6); }
   get melee() { return !this.ranged; }
   get loot() { return DROP[this.kind] || (this.kind === 'master' ? null : 'shard'); }
   world(name, out = V()) { return this.rig.toWorld(this.rig.j[name], out); }
@@ -80,7 +81,7 @@ export class Figure {
   whole() { this.wreck?.remove(); this.wreck = null; this.rig.skin.visible = true; }
   gassho() { if (this.dead) return; this.whole(); if (this.ring) this.ring.g.visible = false; this.state = 'gassho'; this.t = 0; this.threat = null; if (this.weapon) { this.weapon.parent?.remove(this.weapon); this.weapon.scale.setScalar(1e-4); this.weapon.updateMatrixWorld(true); } this.pane?.parent?.remove(this.pane); this.weapon = this.pane = null; }
   stagger(dir, dist = 0.5) {
-    if (this.dead) return;
+    if (this.dead || this.state === 'plunge') return;
     this.state = 'stagger'; this.t = 0; this.threat = null; this.roll = 0;
     this.push.copy(dir).setY(0); if (this.push.lengthSq() > 1e-6) this.push.normalize().multiplyScalar(dist * 2 / FOE.stagger);
   }
@@ -93,6 +94,10 @@ export class Figure {
     this.dead = true; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.rig.shatter(dir.clone().normalize(), 1, 0, hit);   // whoever stood overhead falls to your side once he is broken (Game.pour)
     return 'kill';
   }
+  // two who are one (Game.shatterFoe): broken alone he lies there for a moment, and gathers again where he stood …
+  lie(now, open) { this.state = 'gather'; this.t = 0; this.open = open; this.brokeAt = now; this.wait = 0.8; this.threat = null; }
+  // … unless the other one breaks while he lies there
+  finish() { const w = this.wreck; this.wreck = null; this.dead = true; this.t = 0; this.threat = null; this.weapon?.parent?.remove(this.weapon); this.rig.alive = false; this.rig.wreck = w; this.rig.group.visible = false; if (w) w.life = w.t + 1.5; }
   // the last of him: whatever you do, he does, on the other side of a plane between you. g: { p, n (toward you) }, k: how much of him is there
   mirror(dt, me, g, k) {
     const rig = this.rig, over = (v) => v.addScaledVector(g.n, -2 * v.dot(g.n)), at = (p) => over(p.clone().sub(g.p)).add(g.p), h = at(me.pos), far = -V().subVectors(h, g.p).dot(g.n); if (far < 0.32) h.addScaledVector(g.n, far - 0.32);
@@ -157,6 +162,13 @@ export class Figure {
         const k = Math.min(1, this.t / 1.0); this.pos.lerpVectors(this.from, this.to, k); this.fall = Math.sin(Math.PI * k) * 1.05; crouch = 0.5 + 0.9 * k * k; lean = 0.3; L.set(-0.4, 1.7, 0.15); R.set(0.4, 1.7, 0.15);
         if (k >= 1) { this.fall = 0; this.state = 'land'; this.t = 0.15; this.wait = 0.15; this.leapt = true; ctx.event('land', this); } break;
       }
+      case 'hop': {
+        const k = Math.min(1, this.t / (fast ? 0.8 : 1.0)); this.pos.lerpVectors(this.from, this.to, k); this.fall = Math.sin(Math.PI * k) * 0.62 + 1e-6; crouch = 0.5 + 0.7 * k * k; lean = 0.25; L.set(-0.5, 1.45, 0.05); R.set(0.5, 1.45, 0.05);
+        if (k >= 1) { this.fall = 0; this.state = 'move'; this.t = 0; this.wait = fast ? 0.15 : 0.45; ctx.event('perched', this); } break;
+      }
+      case 'plunge': {   // nothing under him
+        this.fallV = (this.fallV || 0) + 5.5 * gdt; this.fall -= this.fallV * gdt; vel.copy(this.push).multiplyScalar(0.45); const w = Math.sin(this.t * 9) * 0.25; L.set(-0.5, 1.75 + w, 0.1); R.set(0.5, 1.75 - w, 0.1); lean = -0.5; if (this.t >= 0.95) ctx.event('fallen', this); break;
+      }
       case 'cutup': {   // blade: raised high (down-cut) or drawn out to the side (cross-cut)
         const k = smooth(this.t / 0.85); this.track(head, gdt, 1.2); if (this.cross) { R.lerp(new THREE.Vector3(0.52, 1.42, -0.12), k); this.bladeGoal.set(0.95, 0.25, -0.35); twist = -0.7 * k; } else { R.lerp(new THREE.Vector3(0.12, 1.85, 0.02), k); this.bladeGoal.set(0.05, 0.8, -0.65); lean = -0.3 * k; } L.set(-0.12, 1.25, 0.3); crouch = 0.1 + 0.3 * k;
         this.threat = { from: this.world('haR'), to: this.aim.clone(), k, kind: 'fist' }; if (this.t >= 0.85) { this.state = 'cut'; this.t = 0; ctx.event('strike', this); } break;
@@ -183,14 +195,16 @@ export class Figure {
         const k = Math.min(1, this.t / 1.05); this.roll = smooth(k); crouch = 1.5 * Math.sin(Math.PI * k); lean = 0.9 * Math.sin(Math.PI * k); L.set(-0.1, 0.9, 0.3); R.set(0.1, 0.9, 0.3); vel.copy(side).multiplyScalar(this.rollDir * 1.7 * Math.sin(Math.PI * k)); if (k >= 1) { this.roll = 0; this.state = 'move'; this.t = 0; } break;
       }
       case 'move': {
-        this.wait -= gdt;
+        this.wait -= gdt; if (this.path?.length) {   // from pole to pole; whoever pushes him now pushes him off
+          const n = this.path[0]; this.poise = this.wait > 0 || ctx.foes.some((f) => f !== this && f.alive && (f.spot || f.pos).distanceTo(n) < 0.5) ? 0 : (this.poise || 0) + gdt; crouch = 0.1 + 1.1 * smooth(this.poise / 0.5); lean = 0.3 * smooth(this.poise / 0.5);
+          if (this.poise > 0.5) { this.path.shift(); this.poise = 0; this.from = this.pos.clone(); this.to = n.clone(); this.spot = n.clone(); this.state = 'hop'; this.t = 0; ctx.event('hop', this); } break; }
         if (melee) {
           const crowd = ctx.foes.some((f) => f !== this && f.alive && f.kind !== 'throw' && f.pos.distanceTo(head.clone().setY(f.pos.y)) < dist - 0.05 && f.pos.distanceTo(this.pos) < 0.85);
-          const stop = crowd ? 1.9 : this.kind === 'blade' ? 1.25 : FOE.reach, pace = fast ? 2.2 : FOE.walk;
+          const stop = crowd ? 1.9 : this.kind === 'blade' ? (ctx.cat ? 1.04 : 1.25) : FOE.reach, pace = fast ? 2.2 : FOE.walk;
           if (this.kind === 'leap' && !this.leapt && dist < 3.6 && dist > 2 && ctx.mayAttack(this)) { this.state = 'crouch'; this.t = 0; ctx.event('windup', this); break; }
           if (Math.abs(dist - stop) < 0.35 && this.wait > 0.12) vel.copy(side).multiplyScalar(this.pace(0.7));
           if (dist > stop + 0.04) { vel.addScaledVector(dir, Math.min(pace, (dist - stop) * 3)); if (fast && dist > 1.5) vel.addScaledVector(side, Math.sin(this.t * 2.6 + this.id) * 1.5); if (fast) lean = 0.45; }
-          else if (dist < stop - 0.15) vel.addScaledVector(dir, -0.5);
+          else if (dist < stop - 0.15) vel.addScaledVector(dir, this.spot ? 0 : -0.5);
           else if (!crowd && this.wait <= 0 && ctx.mayAttack(this)) { this.state = this.kind === 'blade' ? 'cutup' : 'windup'; this.t = 0; this.cross = this.kind === 'blade' && (this.cuts = (this.cuts || 0) + 1) % 2 === 1; this.arm = this.kind === 'blade' ? 'R' : this.side > 0 ? 'R' : 'L'; this.side *= -1; this.aim.copy(head); ctx.event('windup', this); }
           // walking arms
           const sw = Math.sin(this.gait) * (fast ? 0.26 : 0.12) * Math.min(1, this.speed); L.z += sw; R.z -= sw;
@@ -198,7 +212,7 @@ export class Figure {
           if (this.goal) { const h = V().subVectors(this.goal, this.pos).setY(0), l = h.length(); if (l < 0.12) this.goal = null; else vel.copy(h).multiplyScalar(Math.min(FOE.walk * 1.15, l * 3) / l); }
           else vel.copy(side).multiplyScalar(this.pace(this.pos.y > 0.1 ? 0.45 : 0.95));
           if (this.wait <= 0 && ctx.mayAttack(this)) { this.state = this.isGun ? 'shoulder' : 'aim'; this.t = 0; this.arm = 'R'; this.aim.copy(head); ctx.event('aim', this); }
-          else if (this.isGun && !this.flip && this.wait > 0.6) { const n = ctx.dodge(this); if (n && !this.rolls && !this.spec.steady) { this.rolls = 1; this.state = 'roll'; this.t = 0; this.rollDir = n; this.goal = null; } }
+          else if (this.isGun && !this.flip && !this.spot && this.wait > 0.6) { const n = ctx.dodge(this); if (n && !this.rolls && !this.spec.steady) { this.rolls = 1; this.state = 'roll'; this.t = 0; this.rollDir = n; this.goal = null; } }
         }
         // the master raises a palm at what you send back
         if (this.kind === 'master' && this.palmCool <= 0 && this.power > 0.3 && ctx.incoming(this, 1.5).length) { this.state = 'stop'; this.t = 0; this.still = 0; }
@@ -260,6 +274,7 @@ export class Figure {
       case 'stagger': {
         const k = smooth(this.t / FOE.stagger); lean = -0.75 * (1 - k); crouch = 0.35 * (1 - k); vel.copy(this.push).multiplyScalar(1 - k);
         L.set(-0.4, 1.25, 0.05).lerp(new THREE.Vector3(-0.17, 1.14, 0.24), k); R.set(0.4, 1.25, 0.05).lerp(new THREE.Vector3(0.17, 1.14, 0.24), k);
+        if (this.spot && this.t > 0.28) { this.state = 'plunge'; this.t = 0; this.fallV = 0; this.fall = 0; ctx.event('plunge', this); break; }
         if (this.t >= FOE.stagger) { this.state = 'move'; this.t = 0; this.wait = 0.5; }
         break;
       }
@@ -269,6 +284,8 @@ export class Figure {
     // keep apart
     for (const f of ctx.foes) if (f !== this && f.alive && f.flip === this.flip) { const d = V().subVectors(this.pos, f.pos).setY(0), l = d.length(); if (l < 0.7 && l > 1e-3) vel.addScaledVector(d.divideScalar(l), (0.7 - l) * 2); }
     if (ctx.rail && this.state !== 'stagger' && ctx.rail.gate(this.pos, vel)) { vel.z = 0; if (this.vel) this.vel.z *= Math.exp(-12 * gdt); }
+    // on a pole nobody walks about. Who has come to the last one may step onto your stones, straight at you
+    if (this.spot && !['stagger', 'plunge', 'hop', 'leap'].includes(this.state)) { if (this.ranged || this.path.length) vel.subVectors(this.spot, this.pos).setY(0).multiplyScalar(3); else { const k = vel.dot(dir); vel.copy(dir).multiplyScalar(dist > 1.16 && k < 0 ? 0 : k); } }
     // the body cannot change speed at once either
     this.vel ||= V(); const dv = V().subVectors(vel, this.vel), lim = (fast ? 9 : 5) * gdt; if (dv.length() > lim) dv.setLength(lim); this.vel.add(dv);
     this.pos.addScaledVector(this.vel, gdt); this.speed = this.vel.length();
@@ -282,7 +299,7 @@ export class Figure {
   // side to side around where it belongs; turns round at the end of its beat
   pace(v) { this.beat ||= this.side; const a = Math.atan2(this.pos.x, -this.pos.z), h = Math.atan2(this.home.x, -this.home.z), w = (this.pos.y > 0.1 ? 0.3 : this.melee ? 0.5 : 0.95) / Math.max(1, Math.hypot(this.pos.x, this.pos.z)); const off = Math.atan2(Math.sin(a - h), Math.cos(a - h)); if (off > w) this.beat = -1; else if (off < -w) this.beat = 1; return this.beat * v; }
   // after an attack: somewhere else, a step or two to the side, never closer than 3 m
-  newSpot(ctx) { if (this.pos.y > 0.1) return; const a = Math.atan2(this.home.x, -this.home.z) + this.rng.range(-0.26, 0.26), d = Math.max(3.2, this.home.length() * this.rng.range(0.82, 1.05)); this.goal = new THREE.Vector3(Math.sin(a) * d, 0, -Math.cos(a) * d); ctx.rail?.keep(this.goal, this.home); }
+  newSpot(ctx) { if (this.pos.y > 0.1 || this.spot) return; const a = Math.atan2(this.home.x, -this.home.z) + this.rng.range(-0.26, 0.26), d = Math.max(3.2, this.home.length() * this.rng.range(0.82, 1.05)); this.goal = new THREE.Vector3(Math.sin(a) * d, 0, -Math.cos(a) * d); ctx.rail?.keep(this.goal, this.home); }
   muzzle() { const h = this.world('haR'); return h.addScaledVector(V().subVectors(this.aim, h).normalize(), 0.24).add(new THREE.Vector3(0, this.flip ? -0.05 : 0.05, 0)); }
   track(head, gdt, rate) { this.aim.lerp(head, 1 - Math.exp(-rate * gdt)); }
 
@@ -305,7 +322,7 @@ export class Figure {
     rig.group.position.copy(this.pos); rig.group.position.y += this.fall || 0; { const u = rig.shadow.material.userData.u; u.uGround.value = this.pos.y; u.uFoot.value = this.pos.y + (this.fall || 0); u.uUp.value = this.flip ? -1 : 1; } rig.group.rotation.set(0, this.yaw + (rig.twist || 0) * (this.flip ? -0.35 : 0.35), this.flip ? Math.PI : 0);
     rig.pose(gdt); rig.updateWorld();
     if (this.weapon) {
-      const h = this.world('haR'); this.weapon.position.copy(h); this.weapon.visible = this.state !== 'grow' && !(this.kind === 'star' && this.state === 'move' && this.wait > 0.5); this.weapon.scale.setScalar(this.weapon.visible ? 1 : 1e-4);   // not shown: not in his shadow either
+      const h = this.world('haR'); this.weapon.position.copy(h); this.weapon.visible = !['grow', 'gather'].includes(this.state) && !(this.kind === 'star' && this.state === 'move' && this.wait > 0.5); this.weapon.scale.setScalar(this.weapon.visible ? 1 : 1e-4);   // not shown: not in his shadow either
       if (this.kind === 'blade') { this.bladeGoal ||= new THREE.Vector3(0.1, 0.75, 0.6); if (!['cutup', 'cut'].includes(this.state)) this.bladeGoal.set(0.1, 0.75, 0.6); this.bl ||= this.bladeGoal.clone(); this.bl.lerp(this.bladeGoal.clone().normalize(), 1 - Math.exp(-(this.state === 'cut' ? 16 : 6) * gdt)).normalize(); this.bladeDir = this.bl.clone().transformDirection(rig.body.matrixWorld); }
       const d = this.kind === 'blade' ? this.bladeDir : ['shoulder', 'fire'].includes(this.state) ? V().subVectors(this.aim, h).normalize() : new THREE.Vector3(0, -0.35, 1).transformDirection(rig.body.matrixWorld);
       this.weapon.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), d, Math.abs(d.y) > 0.97 ? new THREE.Vector3(1, 0, 0) : this.flip ? DOWN : UP));

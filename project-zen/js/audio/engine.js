@@ -5,7 +5,7 @@ import { AUDIO } from '../config.js';
 import { sat } from '../time.js';
 
 // centre frequency, Q, loudness of each world's air at full speed
-const AIR = { blank: [420, 0.4, 0.05], bamboo: [2900, 0.6, 0.07], station: [210, 0.5, 0.07], roof: [3300, 0.35, 0.15], clock: [150, 0.9, 0.08], upside: [240, 0.5, 0.13], snow: [820, 0.8, 0.07] };
+const AIR = { blank: [420, 0.4, 0.05], bamboo: [2900, 0.6, 0.07], station: [210, 0.5, 0.07], roof: [3300, 0.35, 0.15], clock: [150, 0.9, 0.08], upside: [240, 0.5, 0.13], snow: [820, 0.8, 0.07], sea: [430, 0.35, 0.17], night: [3900, 3, 0.035], sky: [620, 0.5, 0.12] };
 
 export class AudioEngine {
   constructor() {
