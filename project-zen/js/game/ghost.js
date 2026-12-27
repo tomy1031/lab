@@ -1,5 +1,5 @@
 // js/game/ghost.js — 倩女離魂 (無門関 第三十五則): a girl's soul left her, and there were two of her. Which was the real one?
-// Turn time back, and who you were just now is still there, a step beside you. He does once more what you did, with what you held.
+// Turn time back, and who you were just now is still there, a step beside you, where you can see him. He does once more what you did, with what you held.
 // You are free to do something else. What he does belongs to a moment of the world: turn back again, and he does it again.
 import * as THREE from 'three';
 import { Vessel, DIM } from '../enemy/rig.js';
@@ -22,9 +22,9 @@ export class Past {
 }
 
 export class Ghost {
-  // side: where he stands (−1 left, 1 right); all: { frames, acts } up to the moment you turned back
-  constructor(scene, side, all, tall) {
-    this.scene = scene; this.frames = all.frames; this.acts = all.acts; this.off = new THREE.Vector3(side * 0.95, 0, 0.12); this.tall = tall; this.to = this.frames.at(-1).at; this.from = this.to; this.at = this.to; this.gone = false; this.k = 0; this.held = [null, null];
+  // off: where he stands, seen from you; all: { frames, acts } up to the moment you turned back
+  constructor(scene, off, all, tall) {
+    this.scene = scene; this.frames = all.frames; this.acts = all.acts; this.off = off; this.tall = tall; this.to = this.frames.at(-1).at; this.from = this.to; this.at = this.to; this.gone = false; this.k = 0; this.held = [null, null];
     this.rig = new Vessel(scene, { seed: 3 }); this.rig.mat.userData.uniforms.uGlass.value.set(COLORS.ai).lerp(new THREE.Color(0x4f7fe0), 0.45); this.yaw = Math.PI; this.head = V(); this.hands = [V(), V()]; this.q = [new THREE.Quaternion(), new THREE.Quaternion()]; this.pose(this.to, 0);
   }
   frame(at) { const f = this.frames; let lo = 0, hi = f.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (f[m].at <= at) lo = m; else hi = m; } const a = f[lo], b = f[hi]; return [a, b, b.at > a.at ? clamp((at - a.at) / (b.at - a.at), 0, 1) : 0]; }
