@@ -40,10 +40,10 @@ await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.__app && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 60000 });
 check(await page.evaluate(() => !!navigator.serviceWorker.controller), 'offline reload is served by the service worker');
 check(await page.isVisible('#start'), 'start page shows offline');
-for (const id of ['practice', 'hill', 'glacier', 'aurora']) {
+for (const id of ['practice', 'hill', 'glacier', 'aurora', 'slide']) {
   await page.evaluate((id) => window.__app.loadCourse(id), id);
-  await page.evaluate(() => new Promise((r) => { let k = 0; const f = () => (++k > 8 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }));
-  const info = await page.evaluate(() => ({ name: window.__app.course.name, calls: window.__app.renderer.info.render.calls }));
+  // one frame, all its passes counted together
+  const info = await page.evaluate(() => { const a = window.__app, I = a.renderer.info; I.autoReset = false; I.reset(); a.fast(0.1); a.draw(1 / 60); const calls = I.render.calls; I.autoReset = true; return { name: a.course.name, calls }; });
   check(info.calls > 10, `offline: 「${info.name}」 draws (${info.calls} draw calls)`);
 }
 await page.click('#btn-pc');

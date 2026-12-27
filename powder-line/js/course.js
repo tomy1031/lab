@@ -60,7 +60,7 @@ export const STEP = 0.5; // base profile table resolution (m)
 
 export class Course {
   constructor(spec) {
-    Object.assign(this, { id: spec.id, name: spec.name, en: spec.en, level: spec.level, sub: spec.sub, theme: spec.theme, par: spec.par, ranks: spec.ranks });
+    Object.assign(this, { id: spec.id, name: spec.name, en: spec.en, level: spec.level, sub: spec.sub, theme: spec.theme, par: spec.par, goalTech: spec.goalTech || 2500, avalanche: spec.avalanche || null });
     this.spec = spec;
     this.length = spec.length;
     this.sMin = -60;
@@ -73,7 +73,7 @@ export class Course {
     this.islands = [];
     this.rollers = [];
     this.moguls = [];
-    this.crystals = [];
+    this.balloons = [];
     this.rings = [];
     this.obstacles = [];
     this.logs = [];
@@ -82,12 +82,21 @@ export class Course {
     this.arches = [];
     this.lanterns = [];
     this.icewalls = [];
+    this.caves = [];
+    this.iceAreas = [];
+    this.hares = [];
+    this.cabins = [];
+    this.crowd = [];
+    this.arrows = [];
     this.fb = Array.from({ length: Math.ceil((this.sMax - this.sMin) / 10) + 1 }, () => []);
     this.featureList = [];
     // features first (they change the slope), then the profile table, then what sits on the snow
     spec.build(this, BuildHelpers(this));
     this.buildProfile();
     for (const fn of this.after) fn();
+    // 30 marks for balloons: about 70 % of all there are (you cannot take every branch of a fork)
+    const worth = { red: 10, blue: 30, gold: 100 };
+    this.goalBalloons = spec.goalBalloons || Math.max(1, Math.round(0.7 * this.balloons.reduce((a, b) => a + worth[b.kind], 0)));
     this.scatterTrees(spec.seed || 1);
     this.index();
   }
@@ -170,6 +179,17 @@ export class Course {
     return h;
   }
 
+  // blue ice: slippery and quick
+  iceAt(x, s) {
+    for (const a of this.iceAreas) {
+      if (s < a.s0 || s > a.s1) continue;
+      const t = (s - a.s0) / (a.s1 - a.s0), w = a.w * Math.sqrt(Math.sin(Math.PI * clamp(t, 0.001, 0.999)));
+      if (Math.abs(x - this.cx(s) - a.ox) < w) return true;
+    }
+    return false;
+  }
+  caveAt(s) { for (const c of this.caves) if (s >= c.s0 && s <= c.s1) return c; return null; }
+
   // bucket features and obstacles by s for fast lookups
   index() {
     const nb = Math.ceil((this.sMax - this.sMin) / 10) + 1;
@@ -202,6 +222,7 @@ export class Course {
           const x = this.cx(s) + side * (w - WALL_FLAT + e);
           const ss = s + (r() - 0.5) * 2;
           if (this.nearSomething(x, ss, 3)) continue;
+          if (this.caves.some((c) => ss > c.s0 - 12 && ss < c.s1 + 6)) continue;
           trees.push({ kind: 'tree', x, s: ss, r: 0.75, h: 5 + r() * 5, scale: 0.75 + r() * 0.7, collide: e < 16 });
         }
       }
@@ -221,6 +242,8 @@ export class Course {
   }
   nearSomething(x, s, d) {
     for (const o of this.signs) if (Math.abs(o.s - s) < d + 2 && Math.abs(o.x - x) < d + 2) return true;
+    for (const o of this.cabins) if (Math.hypot(o.s - s, o.x - x) < d + 6) return true;
+    for (const o of this.crowd) if (Math.hypot(o.s - s, o.x - x) < d) return true;
     return false;
   }
 
@@ -249,7 +272,7 @@ function BuildHelpers(C) {
   C.after = [];
   const H = {
     // a kicker: a curved ramp that ends in a sharp lip at s; the slope after it steepens into a landing
-    kicker(s, ox = 0, { len = 7, h = 1.4, w = 6, land = 4, landLen = 24, arc = 16, crystals = 'blue', n = 5 } = {}) {
+    kicker(s, ox = 0, { len = 7, h = 1.4, w = 6, land = 4, landLen = 24, arc = 16, balloons = 'red', n = 5 } = {}) {
       const k = { s, ox, len, h, w };
       C.kickers.push(k);
       C.addFeature({
@@ -263,11 +286,11 @@ function BuildHelpers(C) {
       });
       if (land) C.slopeMods.push({ s0: s - 0.2, s1: s + landLen, r0: 1.2, r1: 8, add: land });
       C.flags.push({ x: ox - w / 2 - 0.8, s: s - 0.5, kick: k }, { x: ox + w / 2 + 0.8, s: s - 0.5, kick: k });
-      if (crystals) C.after.push(() => H.arc(k, arc, crystals, n));
+      if (balloons) C.after.push(() => H.arc(k, arc, balloons, n));
       return k;
     },
     // a ledge: the lane rises gently for len metres and ends in a cliff of height h (no upward kick)
-    ledge(s, ox = 0, { len = 45, h = 2.8, w = 10, land = 6, landLen = 26, arc = 17, crystals = 'gold', n = 5 } = {}) {
+    ledge(s, ox = 0, { len = 45, h = 2.8, w = 10, land = 6, landLen = 26, arc = 17, balloons = 'gold', n = 5 } = {}) {
       const k = { s, ox, len, h, w, ledge: true };
       C.kickers.push(k);
       C.addFeature({
@@ -282,12 +305,12 @@ function BuildHelpers(C) {
       if (land) C.slopeMods.push({ s0: s - 0.2, s1: s + landLen, r0: 1.2, r1: 8, add: land });
       C.flags.push({ x: ox - w / 2 - 0.8, s: s - 0.5, kick: k }, { x: ox + w / 2 + 0.8, s: s - 0.5, kick: k });
       C.signs.push({ s: s - len - 12, x: ox, kind: 'warn', text: '! ドロップ' });
-      if (crystals) C.after.push(() => H.arc(k, arc, crystals, n));
+      if (balloons) C.after.push(() => H.arc(k, arc, balloons, n));
       return k;
     },
-    // crystals along the flight path off a kicker at an expected take-off speed (ride it well to collect them);
+    // balloons along the flight path off a kicker at an expected take-off speed (ride it well to collect them);
     // the last one is the special kind
-    arc(k, speed, kind = 'blue', n = 5) {
+    arc(k, speed, kind = 'red', n = 5) {
       const dbase = (C.base(k.s) - C.base(k.s - 0.1)) / 0.1;
       const dyds = dbase + (k.ledge ? 0 : (2 * k.h) / k.len);
       const a = Math.atan(dyds);
@@ -299,7 +322,7 @@ function BuildHelpers(C) {
         const ground = C.heightS(x, s);
         if (y < ground + 1.3) break;
         if (t >= 0.12 + placed * 0.22) {
-          C.crystals.push({ kind: placed === n - 1 ? kind : 'blue', x, s, y: y - ground, air: true });
+          C.balloons.push({ kind: placed === n - 1 ? kind : 'red', x, s, y: y - ground, air: true });
           placed++;
         }
       }
@@ -351,14 +374,25 @@ function BuildHelpers(C) {
       if (after) C.slopeMods.push({ s0: s + len - 1.5, s1: s + len + afterLen, r0: 1.5, r1: 8, set: after });
       C.signs.push({ s: s - 25, x: 0, kind: 'warn', text: '! ドロップ' });
     },
-    // a line of crystals: x as a function of s (relative to the course centre)
-    line(s0, s1, step, xf, kind = 'blue', y = 1.1) {
-      for (let s = s0; s <= s1 + 1e-6; s += step) C.crystals.push({ kind: typeof kind === 'function' ? kind(s) : kind, x: () => C.cx(s) + xf(s), s, y });
+    // a line of balloons: x as a function of s (relative to the course centre)
+    line(s0, s1, step, xf, kind = 'red', y = 1.1) {
+      for (let s = s0; s <= s1 + 1e-6; s += step) C.balloons.push({ kind: typeof kind === 'function' ? kind(s) : kind, x: () => C.cx(s) + xf(s), s, y });
     },
     ring(s, ox = 0, y = 1.5, r = 1.9) { C.rings.push({ s, ox, y, r }); },
     tree(s, ox, sc = 1) { C.after.push(() => C.obstacles.push({ kind: 'tree', x: C.cx(s) + ox, s, r: 0.75, h: 6, scale: sc, collide: true })); },
     rock(s, ox, r = 1.2) { C.after.push(() => C.obstacles.push({ kind: 'rock', x: C.cx(s) + ox, s, r, h: r * 1.1, scale: r })); },
-    ice(s, ox, r = 0.9) { C.after.push(() => C.obstacles.push({ kind: 'ice', x: C.cx(s) + ox, s, r, h: 4.5 + r * 2, scale: r })); },
+    pillar(s, ox, r = 0.9) { C.after.push(() => C.obstacles.push({ kind: 'ice', x: C.cx(s) + ox, s, r, h: 4.5 + r * 2, scale: r })); },
+    // things to smash through, things to startle
+    snowman(s, ox, r = 0.75) { C.after.push(() => C.obstacles.push({ kind: 'snowman', x: C.cx(s) + ox, s, r, h: 2.0, scale: r / 0.75 })); },
+    hare(s, ox) { C.hares.push({ s, ox }); },
+    ice(s0, s1, ox = 0, w = 6) { C.iceAreas.push({ s0, s1, ox, w }); },
+    // a tunnel of blue ice over the whole run
+    cave(s0, s1, h = 11) { C.caves.push({ s0, s1, h }); },
+    // a mountain hut beside the run (side −1 / 1, d metres outside the flat), and snowmen cheering
+    cabin(s, side, d = 9, k = 1) { C.cabins.push({ s, side, d, k }); },
+    crowd(s0, s1, step = 3) { for (let s = s0; s <= s1; s += step) for (const side of [-1, 1]) C.crowd.push({ s, side }); },
+    // blue dye arrows on the snow
+    arrow(s, ox = 0, dir = 0) { C.arrows.push({ s, ox, dir }); },
     log(s, ox0, ox1) { C.logs.push({ s, ox0, ox1, h: 0.42 }); },
     sign(s, side, key, text) { C.signs.push({ s, x: side, kind: 'lesson', key, text }); },
     arch(s, kind = 'ice') { C.arches.push({ s, kind }); },
@@ -368,10 +402,15 @@ function BuildHelpers(C) {
   // logs and lines are relative to the centre until the profile exists
   C.after.push(() => {
     for (const l of C.logs) { const c = C.cx(l.s); l.x0 = c + l.ox0; l.x1 = c + l.ox1; }
-    for (const cr of C.crystals) if (typeof cr.x === 'function') cr.x = cr.x();
+    for (const cr of C.balloons) if (typeof cr.x === 'function') cr.x = cr.x();
     for (const r of C.rings) r.x = C.cx(r.s) + r.ox;
     for (const sg of C.signs) sg.x = C.cx(sg.s) + (sg.x === 'L' ? -(C.hw(sg.s) - 4) : sg.x === 'R' ? C.hw(sg.s) - 4 : sg.x);
     for (const f of C.flags) f.x = C.cx(f.s) + f.x;
+    for (const h of C.hares) h.x = C.cx(h.s) + h.ox;
+    for (const b of C.cabins) b.x = C.cx(b.s) + b.side * (C.hw(b.s) - WALL_FLAT + b.d);
+    for (const b of C.crowd) b.x = C.cx(b.s) + b.side * (C.hw(b.s) - WALL_FLAT + 3.4);
+    // the fork: arrows to both sides
+    for (const i of C.islands) if (i.ox === 0) C.arrows.push({ s: i.s0 - 26, ox: -5, dir: -1 }, { s: i.s0 - 26, ox: 5, dir: 1 });
   });
   return H;
 }

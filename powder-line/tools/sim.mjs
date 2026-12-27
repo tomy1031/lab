@@ -2,11 +2,14 @@
 //   speeds on a slope (standing vs tucked), the lean → centripetal acceleration law at two speeds,
 //   lean direction, kickers and ollies, spins counted from the body's turn, crashes and respawns,
 //   the body tracker (lean angle, crouch, pop from a crouch-and-extend, no pop from slowly standing up,
-//   soft-landing absorb, spin unwrap, grabs), and the autopilot finishing every course.
+//   soft-landing absorb, spin unwrap, grabs), the autopilot finishing every course,
+//   the arcade steering (keys / pad: turn, edge, the stored push of a held edge), the boost gauge, flips, the
+//   chain, near misses, snowmen, blue ice, tumbling, the avalanche, the mark out of 100, the race and the stars.
 //   node tools/sim.mjs
 import { Course, G } from '../js/course.js';
 import { SPECS, getCourse } from '../js/courses.js';
-import { Rider, Run, TUNE, STEP_DT } from '../js/physics.js';
+import { Rider, Run, TUNE, STEP_DT, BOARDS, chainMult, rubberBand } from '../js/physics.js';
+import { MISSIONS, STARS, RIVAL, missions, countStars } from '../js/missions.js';
 import { Body, BODY } from '../js/body.js';
 import { Bot } from '../js/bot.js';
 
@@ -16,7 +19,7 @@ const DEG = Math.PI / 180;
 
 // a plain test slope: constant angle, wide, optional features
 function testCourse(deg, build = () => {}, length = 3000) {
-  return new Course({ id: 't', name: 't', theme: { trees: 0.01 }, par: 100, ranks: [1, 1, 1], length, slope: [[-60, deg], [5000, deg]], cx: [[0, 0]], hw: [[0, 40]], build, seed: 1 });
+  return new Course({ id: 't', name: 't', theme: { trees: 0.01 }, par: 100, length, slope: [[-60, deg], [5000, deg]], cx: [[0, 0]], hw: [[0, 40]], build, seed: 1 });
 }
 const ride = (rider, it, sec) => { const ev = []; for (let t = 0; t < sec; t += STEP_DT) rider.step(STEP_DT, typeof it === 'function' ? it(t) : it, ev); return ev; };
 
@@ -60,7 +63,7 @@ const ride = (rider, it, sec) => { const ev = []; for (let t = 0; t < sec; t += 
 
 // 3. a kicker throws you in the air; an ollie at the lip goes higher; a plain ollie on the flat
 {
-  const mk = () => testCourse(14, (C, H) => H.kicker(80, 0, { len: 7, h: 1.4, w: 6, crystals: null }));
+  const mk = () => testCourse(14, (C, H) => H.kicker(80, 0, { len: 7, h: 1.4, w: 6, balloons: null }));
   const fly = (pop) => {
     const c = mk(); const r = new Rider(c); r.reset(30, 0, 14);
     const ev = [];
@@ -83,7 +86,7 @@ const ride = (rider, it, sec) => { const ev = []; for (let t = 0; t < sec; t += 
 
 // 4. spins: the board turns with the body; land a 360 clean, a 540 as fakie, 90° off is a bail
 {
-  const mk = () => testCourse(14, (C, H) => H.kicker(80, 0, { len: 8, h: 2.0, w: 7, crystals: null }));
+  const mk = () => testCourse(14, (C, H) => H.kicker(80, 0, { len: 8, h: 2.0, w: 7, balloons: null }));
   const spin = (total) => {
     const c = mk(); const run = new Run(c); run.state = 'ride'; run.rider.reset(30, 0, 16);
     let landed = null;
@@ -97,9 +100,9 @@ const ride = (rider, it, sec) => { const ev = []; for (let t = 0; t < sec; t += 
     return landed && { ...landed, switch: run.rider.switch };
   };
   const s360 = spin(2 * Math.PI);
-  check(s360 && /360/.test(s360.name) && s360.quality === 'clean', `turn your body 360° in the air: 「${s360?.name}」 ${s360?.pts} pts, ${s360?.quality}`);
+  check(s360 && /360/.test(s360.name) && s360.quality === 'perfect', `turn your body 360° in the air: 「${s360?.name}」 ${s360?.pts} pts, ${s360?.quality}`);
   const s540 = spin(-3 * Math.PI);
-  check(s540 && /BS 540/.test(s540.name) && s540.switch && s540.quality === 'clean', `turn −540° (clockwise, regular stance): 「${s540?.name}」 ${s540?.pts} pts, now riding switch`);
+  check(s540 && /BS 540/.test(s540.name) && s540.switch && s540.quality === 'perfect', `turn −540° (clockwise, regular stance): 「${s540?.name}」 ${s540?.pts} pts, now riding switch`);
   const s90 = spin(Math.PI / 2);
   check(s90 && s90.quality === 'bail', `land 90° sideways: ${s90?.quality}`);
 }
@@ -197,8 +200,135 @@ for (const spec of SPECS) {
     t += dt;
   }
   const tot = run.totals();
-  check(run.state === 'done', `${spec.name}: autopilot finished in ${run.time.toFixed(1)} s (par ${c.par}), score ${run.score} (rank ${run.rank()}), crystals ${run.stats.crystals}/${tot.crystals}, rings ${run.stats.rings}/${tot.rings}, crashes ${crashes}, max ${(run.stats.maxSpeed * 3.6).toFixed(0)} km/h, tricks ${tricks.length}: ${[...new Set(tricks)].slice(0, 6).join('・')}`);
+  check(run.state === 'done', `${spec.name}: autopilot finished in ${run.time.toFixed(1)} s (par ${c.par}), score ${run.score} (rank ${run.rank()}, ${run.marks().total} / 100), balloons ${run.stats.balloons}/${tot.balloons}, rings ${run.stats.rings}/${tot.rings}, crashes ${crashes}, max ${(run.stats.maxSpeed * 3.6).toFixed(0)} km/h, tricks ${tricks.length}: ${[...new Set(tricks)].slice(0, 6).join('・')}`);
   check(crashes <= 2, `${spec.name}: at most 2 crashes for the autopilot (${crashes})`);
+}
+
+// 8. arcade steering: the same turn in much less room, and more with the edge dug in; blue ice takes grip away
+{
+  const c = testCourse(12);
+  const turn = (it, course = c) => { const r = new Rider(course); r.reset(200, 0, 18); ride(r, it, 0.8); return -r.heading / DEG; };
+  const flat = turn({ steer: 1, edge: 0 }), edge = turn({ steer: 1, edge: 1 }), left = turn({ steer: -1, edge: 0 });
+  check(flat > 25 && edge > flat * 1.35 && Math.abs(left + flat) < 1, `steer right 0.8 s at 65 km/h: ${flat.toFixed(0)}°, with the edge ${edge.toFixed(0)}°, left ${left.toFixed(0)}°`);
+  const icy = testCourse(12, (C, H) => H.ice(150, 400, 0, 30));
+  const slip = turn({ steer: 1, edge: 0 }, icy);
+  check(slip < flat * 0.75, `the same on blue ice: only ${slip.toFixed(0)}°`);
+}
+// 9. hold a deep edge: it stores a push (two levels), given back when you let go
+{
+  const c = testCourse(12);
+  for (const [sec, level] of [[0.3, 0], [0.8, 1], [1.6, 2]]) {
+    const r = new Rider(c); r.reset(100, 0, 16);
+    const ev = [...ride(r, { steer: 1, edge: 1 }, sec), ...ride(r, { steer: 0, edge: 0 }, 0.25)];
+    const got = ev.find((e) => e.type === 'carve');
+    check((got ? got.level : 0) === level, `edge held ${sec} s: push ${level ? 'level ' + level : 'none'}${got ? ` (${r.boost.toFixed(2)} s left)` : ''}`);
+  }
+}
+// 10. the boost gauge: nothing without fuel, a real push with it, and it runs dry
+{
+  const c = testCourse(12);
+  const go = (fuel) => { const r = new Rider(c); r.reset(100, 0, 16); r.fuel = fuel; const ev = ride(r, { steer: 0, crouch: 0.9, boost: true }, 1.2); return { r, ev }; };
+  const a = go(0), b = go(1);
+  check(!a.ev.some((e) => e.type === 'turbo') && b.ev.some((e) => e.type === 'turbo') && b.r.speed > a.r.speed + 5, `boost for 1.2 s: ${(a.r.speed * 3.6).toFixed(0)} → ${(b.r.speed * 3.6).toFixed(0)} km/h, gauge left ${(b.r.fuel * 100).toFixed(0)} %`);
+  ride(b.r, { steer: 0, boost: true }, 3);
+  check(!b.r.turbo && b.r.fuel < 0.01 && b.r.speed <= TUNE.vMaxTurbo + 0.01, 'held on: the gauge runs dry and the boost stops');
+}
+// 11. flips; the same trick again is worth less; an unfinished flip is a fall
+{
+  const c = testCourse(14, (C, H) => { for (const s of [80, 200]) H.kicker(s, 0, { len: 8, h: 2.0, w: 7, balloons: null }); });
+  const jump = (run, s, flip) => {
+    run.state = 'ride'; run.rider.reset(s - 50, 0, 16);
+    for (let t = 0; t < 8; t += STEP_DT) {
+      const r = run.rider;
+      const f = r.air ? Math.sign(flip) * Math.min(Math.abs(flip), r.airTime * 7) : 0;
+      const e = run.update(STEP_DT, { steer: 0, crouch: 0.3, pop: !r.air && r.s > s - 1 && r.s < s + 1 ? 1 : 0, spin: 0, flip: f }).find((x) => x.type === 'trick');
+      if (e) return e;
+    }
+    return null;
+  };
+  const run = new Run(c), a = jump(run, 80, 2 * Math.PI);
+  run.chain = 0;
+  const b = jump(run, 200, 2 * Math.PI);
+  check(/フロントフリップ/.test(a?.name) && a.pts > 300 && b.again === 1 && b.pts < a.pts * 0.8, `「${a?.name}」 ${a?.pts} pts, the same again ${b?.pts}`);
+  const back = jump(new Run(c), 80, -2 * Math.PI), half = jump(new Run(c), 80, Math.PI);
+  check(/バックフリップ/.test(back?.name) && half?.quality === 'bail', `the other way 「${back?.name}」; half a flip: ${half?.quality}`);
+}
+// 12. balloons in a row raise the multiplier; the chain runs out, and a fall ends it
+{
+  check([0, 8, 16, 28, 44].map(chainMult).join() === '1,1.5,2,3,4', 'chain 8 → ×1.5, 16 → ×2, 28 → ×3, 44 → ×4');
+  const c = testCourse(12, (C, H) => H.line(20, 160, 7, () => 0));
+  const run = new Run(c); run.state = 'ride'; run.rider.reset(5, 0, 14);
+  const ev = [];
+  for (let t = 0; t < 30 && run.rider.s < 170; t += 1 / 60) ev.push(...run.update(1 / 60, { steer: 0 }));
+  const first = ev.find((e) => e.type === 'balloon'), last = ev.filter((e) => e.type === 'balloon').pop();
+  check(run.stats.balloons >= 19 && first.pts === 10 && last.pts === 20 && run.mult === 2, `${run.stats.balloons} balloons in a row: ${first.pts} → ${last.pts} points each, gauge ${(run.rider.fuel * 100).toFixed(0)} %`);
+  for (let t = 0; t < 4; t += 1 / 60) ev.push(...run.update(1 / 60, { steer: 0 }));
+  check(run.mult === 1 && ev.some((e) => e.type === 'chainEnd'), 'nothing for 3.6 s: the chain ends');
+}
+// 13. brushing past a tree, a snowman, and a fall on a PC (you roll on and get up riding)
+{
+  const c = testCourse(12, (C, H) => { H.tree(60, 1.9); H.snowman(120, 0); H.tree(200, 0); });
+  const run = new Run(c, { tumble: true }); run.state = 'ride'; run.rider.reset(20, 0, 14);
+  const ev = [];
+  for (let t = 0; t < 30 && run.rider.s < 260; t += 1 / 60) for (const e of run.update(1 / 60, { steer: 0 })) ev.push({ ...e, s: run.rider.s, v: run.rider.speed });
+  const near = ev.find((e) => e.type === 'nearMiss'), man = ev.find((e) => e.type === 'smashed'), fall = ev.find((e) => e.type === 'crash'), up = ev.find((e) => e.type === 'respawn');
+  check(near && Math.abs(near.s - 60) < 2 && man && Math.abs(man.s - 120) < 3, `near miss +${near?.pts} at ${near?.s.toFixed(0)} m, snowman +${man?.pts} at ${man?.s.toFixed(0)} m`);
+  check(fall && up && up.s > fall.s + 1 && up.v >= 7.9, `a tree head-on: tumbles from ${fall?.s.toFixed(0)} m to ${up?.s.toFixed(0)} m and rides on at ${((up?.v || 0) * 3.6).toFixed(0)} km/h`);
+}
+// 14. the avalanche: stand still and it has you; a clean ride gets away
+{
+  const c = getCourse('slide');
+  const run = new Run(c, { tumble: true }); run.countdown(0.01);
+  let t = 0, swallowed = 0;
+  while (run.state !== 'done' && t < 200) { for (const e of run.update(1 / 60, { steer: 0, brake: 1 })) if (e.type === 'swallowed') swallowed = t; t += 1 / 60; }
+  check(run.failed && swallowed > 5 && run.rank() === 'C' && run.marks().time === 0, `braking all the way: swallowed after ${swallowed.toFixed(0)} s, no time points`);
+  const run2 = new Run(c, { tumble: true }), bot = new Bot(c, { arcade: true, seed: 77 }); run2.countdown(0.01);
+  let min = Infinity;
+  for (t = 0; t < 200 && run2.state !== 'done'; t += 1 / 60) { run2.update(1 / 60, bot.update(1 / 60, run2)); min = Math.min(min, run2.av.gap); }
+  check(!run2.failed && min < 40, `ridden well: away in ${run2.finishedAt.toFixed(0)} s, it came as near as ${min.toFixed(0)} m`);
+}
+// 15. the mark: a careless ride and a good one; the race stays close; the stars and boards
+const earned = {};
+const note = (id, me, won) => missions(id).forEach((m, i) => { if (m.done({ failed: me.failed, total: me.marks().total, stats: me.stats, won })) (earned[id] ||= new Set()).add(i); });
+for (const spec of SPECS) {
+  const c = getCourse(spec.id);
+  const go = (o, rival) => {
+    const me = new Run(c, { tumble: true }), he = rival && new Run(c, { tumble: true, rival: true });
+    const b = new Bot(c, { arcade: true, seed: 77, ...o }), h = new Bot(c, { arcade: true, greedy: false, wide: 2.6, seed: 36 });
+    me.countdown(0.01); he && he.countdown(0.01);
+    let far = 0;
+    for (let t = 0; t < 250 && me.state !== 'done'; t += 1 / 60) {
+      me.update(1 / 60, b.update(1 / 60, me));
+      if (he) { rubberBand(me.rider, he.rider, RIVAL.level[spec.id]); he.update(1 / 60, h.update(1 / 60, he)); if (me.state === 'ride') far = Math.max(far, Math.abs(me.rider.s - he.rider.s)); }
+    }
+    return { me, he, far, m: me.marks() };
+  };
+  const race = !!RIVAL.level[spec.id], good = go({}, race), plain = go({ tricks: false, greedy: false, boost: false });
+  check(good.m.total > plain.m.total + 15 && good.m.total <= 100, `${spec.name}: ${good.m.total} / 100 with tricks and balloons (${good.m.time}+${good.m.balloon}+${good.m.tech}), ${plain.m.total} just riding down`);
+  note(spec.id, good.me, race && (!good.he.finishedAt || good.me.finishedAt < good.he.finishedAt));
+  // out for the hares, and for the snowmen
+  const men = c.obstacles.filter((o) => o.kind === 'snowman');
+  for (const seek of [c.hares.map((h) => ({ s: h.s, x: h.x + (h.ox > 0 ? -2 : 2) })), men]) note(spec.id, go({ seek }).me, false);
+  if (good.he) check(Math.abs(good.me.finishedAt - (good.he.finishedAt || good.me.finishedAt + 3)) < 6, `${spec.name}: against ${RIVAL.name} ${good.me.finishedAt.toFixed(1)} s to ${(good.he.finishedAt || NaN).toFixed(1)} s, at most ${good.far.toFixed(0)} m apart`);
+}
+{
+  // a race on the hardest course is won by a leaning rider too (it is not the same line every time)
+  const c = getCourse('aurora'), me = new Run(c), he = new Run(c, { rival: true }), b = new Bot(c, { seed: 77 }), h = new Bot(c, { arcade: true, greedy: false, wide: 2.6, seed: 36 });
+  me.countdown(0.01); he.countdown(0.01);
+  for (let t = 0; t < 250 && me.state !== 'done'; t += 1 / 60) { me.update(1 / 60, b.update(1 / 60, me)); rubberBand(me.rider, he.rider, RIVAL.level.aurora); he.update(1 / 60, h.update(1 / 60, he)); }
+  const won = !he.finishedAt || me.finishedAt < he.finishedAt;
+  note('aurora', me, won);
+  check(won, `${c.name}: leaning, ${me.finishedAt.toFixed(1)} s to ${(he.finishedAt || NaN).toFixed(1)} s`);
+  const list = SPECS.map((s) => `${s.id} ${missions(s.id).map((_, i) => (earned[s.id]?.has(i) ? '★' : '☆')).join('')}`).join(' ');
+  check(SPECS.every((s) => earned[s.id]?.size === 3), `every star was really earned by some rider: ${list}`);
+}
+{
+  check(SPECS.every((s) => missions(s.id).length === 3) && STARS === SPECS.length * 3, `3 stars on each course, ${STARS} in all`);
+  const best = { failed: false, total: 100, won: true, stats: { smash: 9, crashes: 0, hares: 9, bestChain: 50 } }, none = { failed: true, total: 0, won: false, stats: { smash: 0, crashes: 3, hares: 0, bestChain: 0 } };
+  const all = Object.values(MISSIONS).flat();
+  check(all.every((m) => m.done(best)) && !all.some((m) => m.done(none)), 'every star can be earned, and none for a failed run');
+  check(countStars({ hill: { stars: [1, 0, 1] }, slide: { stars: [1, 1, 1] }, old: { stars: [1, 1, 1] } }) === 5, 'stars are counted over the courses');
+  check(BOARDS[0].need === 0 && BOARDS.every((b, i) => !i || b.need > BOARDS[i - 1].need) && BOARDS[BOARDS.length - 1].need < STARS, `boards open at ${BOARDS.map((b) => b.need).join(', ')} stars`);
 }
 
 process.exit(ok ? 0 : 1);

@@ -30,14 +30,13 @@ export class Board3D {
     c.strokeStyle = 'rgba(160,200,255,0.35)'; c.lineWidth = 4; c.stroke();
     let y = 74;
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    if (spec.title) { c.fillStyle = ACC; c.font = `900 60px ${FONT}`; c.fillText(spec.title, 48, y); y += 22; }
-    if (spec.sub) { c.fillStyle = '#a9c4ff'; c.font = `700 30px ${FONT}`; y += 26; c.fillText(spec.sub, 50, y); y += 10; }
+    if (spec.title) { c.fillStyle = ACC; c.font = `900 ${fit(c, spec.title, 60, W - 96, 900)}px ${FONT}`; c.fillText(spec.title, 48, y); y += 22; }
+    if (spec.sub) { c.fillStyle = '#a9c4ff'; c.font = `700 ${fit(c, spec.sub, 30, W - 100, 700)}px ${FONT}`; y += 26; c.fillText(spec.sub, 50, y); y += 10; }
     c.fillStyle = '#eef3ff'; c.font = `500 32px ${FONT}`;
     for (const t of spec.lines || []) for (const l of wrap(c, t, W - 100)) { y += 44; c.fillText(l, 50, y); }
     if (spec.stats) {
       y += 20;
-      c.font = `700 34px ${FONT}`;
-      for (const [k, v] of spec.stats) { y += 48; c.fillStyle = '#a9c4ff'; c.fillText(k, 60, y); c.fillStyle = '#ffffff'; c.textAlign = 'right'; c.fillText(v, W - 60, y); c.textAlign = 'left'; }
+      for (const [k, v] of spec.stats) { y += 48; c.font = `700 32px ${FONT}`; c.fillStyle = k[0] === '★' ? ACC : '#a9c4ff'; c.fillText(k, 60, y); c.fillStyle = '#ffffff'; c.textAlign = 'right'; c.fillText(v, W - 60, y); c.textAlign = 'left'; }
     }
     if (spec.big) { y += 120; c.fillStyle = ACC; c.font = `900 120px ${FONT}`; c.textAlign = 'center'; c.fillText(spec.big, W / 2, y); c.textAlign = 'left'; }
     // buttons in a two-column grid from wherever the text ended
@@ -79,9 +78,9 @@ export class VRHud {
     this.panel.mesh.visible = false;
     app.dolly.add(this.panel.mesh);
     // wrist display on the left controller
-    const w = textCanvas(512, 200);
-    this.wrist = { ...w, mesh: new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.066), new THREE.MeshBasicMaterial({ map: w.tex, transparent: true })) };
-    this.wrist.mesh.position.set(0, 0.045, 0.06);
+    const w = textCanvas(512, 256);
+    this.wrist = { ...w, mesh: new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.085), new THREE.MeshBasicMaterial({ map: w.tex, transparent: true })) };
+    this.wrist.mesh.position.set(0, 0.075, 0.045); // above the cuff of the mitten, not in it
     this.wrist.mesh.rotation.x = -1.0;
     this.wristT = 0;
     // floating messages in front (they ride with you, but are not stuck to your head)
@@ -138,7 +137,9 @@ export class VRHud {
   hidePanel() { this.panel.mesh.visible = false; }
 
   // floating message ahead of you in the calibrated frame
-  pop(text, color = ACC, sub = '') {
+  // `small` = a quieter line lower down (near misses, rings …), and never more than two of those at once
+  pop(text, color = ACC, sub = '', small = false) {
+    if (small && this.pops.filter((x) => x.life > 0.5 && x.small).length > 1) return;
     const p = this.pops.find((x) => x.life <= 0) || this.pops.reduce((a, b) => (a.life < b.life ? a : b));
     const c = p.ctx;
     c.clearRect(0, 0, 1024, 200);
@@ -150,7 +151,9 @@ export class VRHud {
     p.tex.needsUpdate = true;
     p.life = 1.6;
     p.mesh.visible = true;
-    p.rise = this.pops.filter((x) => x !== p && x.life > 1.0).length * 0.42;
+    p.small = small;
+    p.mesh.scale.setScalar(small ? 0.6 : 1);
+    p.rise = small ? -0.75 + this.pops.filter((x) => x !== p && x.small && x.life > 0.5).length * 0.28 : this.pops.filter((x) => x !== p && !x.small && x.life > 1.0).length * 0.42;
   }
   bigText(text, sub = '', color = ACC) {
     const b = this.big, c = b.ctx;
@@ -183,16 +186,22 @@ export class VRHud {
     this.wristT -= dt;
     if (this.wristT <= 0 && run) {
       this.wristT = 0.125;
-      const c = this.wrist.ctx;
-      c.clearRect(0, 0, 512, 200);
-      c.fillStyle = 'rgba(10,18,40,0.88)'; c.beginPath(); c.roundRect(2, 2, 508, 196, 30); c.fill();
+      const c = this.wrist.ctx, foe = this.app.rival, av = run.av;
+      c.clearRect(0, 0, 512, 256);
+      c.fillStyle = 'rgba(10,18,40,0.88)'; c.beginPath(); c.roundRect(2, 2, 508, 252, 30); c.fill();
       c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle';
-      c.font = `900 64px ${FONT}`; c.fillText(fmtTime(run.time), 26, 62);
-      c.textAlign = 'right'; c.fillStyle = ACC; c.fillText(String(run.score), 486, 62);
-      c.font = `800 46px ${FONT}`; c.fillStyle = '#9fe6ff'; c.textAlign = 'left';
-      c.fillText(`${Math.round(rider.speed * 3.6)} km/h`, 26, 150);
-      c.textAlign = 'right'; c.fillStyle = '#cfe0ff';
-      c.fillText(`◆ ${run.stats.crystals}/${run.crystals.length}`, 486, 150);
+      c.font = `900 60px ${FONT}`; c.fillText(fmtTime(run.finishedAt || run.time), 26, 52);
+      c.textAlign = 'right'; c.fillStyle = ACC; c.fillText(String(run.score), 486, 52);
+      c.font = `800 42px ${FONT}`; c.fillStyle = '#9fe6ff'; c.textAlign = 'left';
+      c.fillText(`${Math.round(rider.speed * 3.6)} km/h`, 26, 122);
+      c.textAlign = 'right';
+      if (av) { c.fillStyle = av.gap < 22 ? '#ff6a6a' : '#ffffff'; c.fillText(`なだれ ${Math.max(0, av.gap).toFixed(0)} m`, 486, 122); }
+      else if (foe) { const g = foe.gap || 0; c.fillStyle = g >= 0 ? '#5fd8c8' : '#ffb1e0'; c.fillText(`${g >= 0 ? 1 : 2}位  ${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(0)} m`, 486, 122); }
+      else { c.fillStyle = '#cfe0ff'; c.fillText(`${run.stats.balloons} / ${run.balloons.length}`, 486, 122); }
+      // the boost gauge, and the combo
+      c.fillStyle = 'rgba(255,255,255,0.14)'; c.beginPath(); c.roundRect(26, 176, 330, 40, 20); c.fill();
+      if (rider.fuel > 0.03) { c.fillStyle = rider.turbo ? '#ffffff' : rider.fuel > 0.98 ? ACC : '#4fd0ff'; c.beginPath(); c.roundRect(26, 176, Math.max(40, 330 * rider.fuel), 40, 20); c.fill(); }
+      c.font = `900 56px ${FONT}`; c.fillStyle = run.mult > 1 ? '#ff8fc8' : 'rgba(255,255,255,0.35)'; c.fillText(`×${run.mult}`, 486, 197);
       this.wrist.tex.needsUpdate = true;
     }
     // the ring at your feet: centre, your head over it (lean / brake), crouch depth
@@ -231,6 +240,9 @@ export class VRHud {
     this.feet.tex.needsUpdate = true;
   }
 }
+
+// the largest size up to `max` at which the text fits the width
+function fit(c, text, max, w, weight) { let z = max; do { c.font = `${weight} ${z}px ${FONT}`; z -= 2; } while (c.measureText(text).width > w && z > 16); return z + 2; }
 
 export function fmtTime(t) {
   const m = Math.floor(t / 60), s = t - m * 60;
