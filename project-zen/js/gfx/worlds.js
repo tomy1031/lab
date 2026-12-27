@@ -3,7 +3,7 @@
 // Whatever moves in a world — rain, a train, gears, falling leaves — moves in GAME time, so stopping is visible everywhere.
 import * as THREE from 'three';
 import { COLORS, GROUND } from '../config.js';
-import { lit, basic, shared } from './materials.js';
+import { tinted, lit, basic, shared } from './materials.js';
 import { SUN } from './shadow.js';
 import { Grove } from './bamboo.js';
 import { Hanging, Gong } from './setpieces.js';
@@ -12,24 +12,25 @@ import { Lanterns, Echoes } from './night.js';
 import { Tiles, heights } from './sky.js';
 import { Gates } from './gates.js';
 import { Daruma } from './daruma.js';
+import { pave, paved } from './paving.js';
 import { geometry } from './models.js';
 import { makeRng } from '../rng.js';
 
 const C = (h) => new THREE.Color(h);
 // dark / light: the two quiet colours everything in a world is made of (js/gfx/models.js); zenith: the sky overhead; sun: where the light comes from
 export const WORLDS = {
-  blank:   { name: '白',       sky: 0xf1f2f3, still: 0xe6ebf4, zenith: 0xc9d3e0, floor: 0xf2f2f0, dark: 0xa3abb8, light: 0xf5f5f3, fog: 0.013, drop: 'mote', sun: [-14, 16, -9] },
-  bamboo:  { name: '竹',       sky: 0xe4ece5, still: 0xd9e7e2, zenith: 0xa9c3b8, floor: 0xe3e8df, dark: 0x7d9789, light: 0xe2eae1, fog: 0.017, drop: 'leaf', sun: [12, 20, -12] },
-  station: { name: '駅',       sky: 0xefebe4, still: 0xe2e7ef, zenith: 0xb0c0d2, floor: 0xe2e0db, dark: 0x7b8694, light: 0xeeece8, fog: 0.009, drop: 'mote', sun: [-16, 18, 10] },
-  roof:    { name: '雨',       sky: 0xd5dde6, still: 0xc9d5e5, zenith: 0x8ea2ba, floor: 0xd3d9e0, dark: 0x64748a, light: 0xd2dae3, fog: 0.0075, drop: 'rain', sun: [-10, 20, 8] },
-  clock:   { name: '時計',     sky: 0xefe8da, still: 0xe2e3e9, zenith: 0xc2b8a6, floor: 0xe6dfd1, dark: 0x877f72, light: 0xebe5d8, fog: 0.013, drop: 'mote', sun: [12, 18, -8] },
+  blank:   { name: '白',       sky: 0xf1f2f3, still: 0xe6ebf4, zenith: 0xc9d3e0, floor: 0xf2f2f0, dark: 0xa3abb8, light: 0xf5f5f3, fog: 0.013, pave: ['sand', 0.17, 3.2, 0.42], drop: 'mote', sun: [-14, 16, -9] },
+  bamboo:  { name: '竹',       sky: 0xe4ece5, still: 0xd9e7e2, zenith: 0xa9c3b8, floor: 0xe3e8df, dark: 0x7d9789, light: 0xe2eae1, fog: 0.017, pave: ['path', 1.1, 0.8, 0.26], drop: 'leaf', sun: [12, 20, -12] },
+  station: { name: '駅',       sky: 0xefebe4, still: 0xe2e7ef, zenith: 0xb0c0d2, floor: 0xe2e0db, dark: 0x7b8694, light: 0xeeece8, fog: 0.009, pave: ['slabs', 1.2, 1.2, 0.3, -4.1], drop: 'mote', sun: [-16, 18, 10] },
+  roof:    { name: '雨',       sky: 0xd5dde6, still: 0xc9d5e5, zenith: 0x8ea2ba, floor: 0xd3d9e0, dark: 0x64748a, light: 0xd2dae3, fog: 0.0075, pave: ['slabs', 2.8, 2.8, 0.32], drop: 'rain', sun: [-10, 20, 8] },
+  clock:   { name: '時計',     sky: 0xefe8da, still: 0xe2e3e9, zenith: 0xc2b8a6, floor: 0xe6dfd1, dark: 0x877f72, light: 0xebe5d8, fog: 0.013, pave: ['dial', 1.7, 0, 0.27], drop: 'mote', sun: [12, 18, -8] },
   sea:     { name: '海',       sky: 0xe3eef2, still: 0xd3e4ef, zenith: 0x7fb2d2, floor: 0x2f7f9e, dark: 0x124a78, light: 0xeaf2f2, fog: 0.0065, drop: 'foam', sun: [16, 12, -10] },
-  upside:  { name: '折れる街', sky: 0xe9e5ee, still: 0xdee1f0, zenith: 0xa9a7c6, floor: 0xe8e5ee, dark: 0x77748c, light: 0xe7e4ee, fog: 0.0065, drop: 'mote', sun: [-12, 20, 12] },
+  upside:  { name: '折れる街', sky: 0xe9e5ee, still: 0xdee1f0, zenith: 0xa9a7c6, floor: 0xe8e5ee, dark: 0x77748c, light: 0xe7e4ee, fog: 0.0065, pave: ['slabs', 2.3, 2.3, 0.3], drop: 'mote', sun: [-12, 20, 12] },
   // dark: what no light reaches is not to be seen (materials.js). dawn: what it turns into at the end
-  night:   { name: '夜',       sky: 0x1d2850, still: 0x1a2656, zenith: 0x080d24, floor: 0x97a2c0, dark: 0x5d6988, light: 0xd3daea, fog: 0.017, drop: 'spark', sun: [10, 16, -14], dark1: 1, dawn: { sky: 0xf3ddd0, zenith: 0x9db7dc } },
+  night:   { name: '夜',       sky: 0x1d2850, still: 0x1a2656, zenith: 0x080d24, floor: 0x97a2c0, dark: 0x5d6988, light: 0xd3daea, fog: 0.017, pave: ['path', 1.3, 0.95, 0.1], drop: 'spark', sun: [10, 16, -14], dark1: 1, dawn: { sky: 0xf3ddd0, zenith: 0x9db7dc } },
   // open: nothing under you but what you stand on
   sky:     { name: '空',       sky: 0xf3dfd6, still: 0xdfe0f2, zenith: 0x2f6cbd, floor: 0xf1efea, dark: 0x46598a, light: 0xf6efe6, fog: 0.0054, drop: 'mote', sun: [-12, 16, -12], open: true },
-  snow:    { name: '雪',       sky: 0xeaf0f8, still: 0xdfe8f5, zenith: 0x9fb4cf, floor: 0xf6f9fd, dark: 0x6f7e95, light: 0xf2f6fb, fog: 0.013, drop: 'snow', sun: [14, 14, -10] },
+  snow:    { name: '雪',       sky: 0xeaf0f8, still: 0xdfe8f5, zenith: 0x9fb4cf, floor: 0xf6f9fd, dark: 0x6f7e95, light: 0xf2f6fb, fog: 0.013, pave: ['drift', 2.6, 0, 0.28], drop: 'snow', sun: [14, 14, -10] },
 };
 
 function bakeEnvironment(renderer) {
@@ -197,7 +198,7 @@ export function buildWorlds(scene, renderer) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.002; const sc = key.shadow.camera; sc.left = sc.bottom = -42; sc.right = sc.top = 42; sc.near = 1; sc.far = 160; sc.updateProjectionMatrix();
   // the sky: from the haze at the horizon to a deeper colour overhead, and a pale sun
   const dome = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { uA: { value: C(0xffffff) }, uB: { value: C(0xffffff) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uHalo: { value: 1 } }, vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 uA, uB, uSun; uniform float uHalo; varying vec3 vD; void main() { vec3 d = normalize(vD); float s = dot(d, uSun); vec3 c = mix(uA, uB, smoothstep(0.02, 0.85, d.y)); c = mix(c, vec3(1.0), smoothstep(0.93, 1.0, s) * 0.35 * uHalo + smoothstep(0.9965, 0.9972, s) * 0.6); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' })); dome.renderOrder = -20; dome.frustumCulled = false; scene.add(dome);
-  const floor = new THREE.Mesh(new THREE.RingGeometry(0.01, 150, 64, 16), lit(0xffffff, { roughness: 0.8, env: 0.25 })); floor.receiveShadow = true; floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const floor = new THREE.Mesh(new THREE.RingGeometry(0.01, 150, 64, 16), tinted(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, envMapIntensity: 0.25 }), paved(SUN.uSunDir))); floor.receiveShadow = true; floor.rotation.x = -Math.PI / 2; scene.add(floor);
   // where you stand: a thin ring (stay inside it: 1 m)
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 64), basic(COLORS.shade, { transparent: true, opacity: 0.6 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.008; scene.add(ring);
 
@@ -255,7 +256,7 @@ export function buildWorlds(scene, renderer) {
     set(name) {
       if (cur === name) return; if (cur) built[cur].visible = false; cur = name; def = WORLDS[name];
       if (!built[name]) { const g = built[name] = new THREE.Group(); BUILD[name](g, makeRng(404), def); scene.add(g); }
-      built[name].visible = true; for (const m of built[name].userData.front || []) m.visible = true; sky.set(def.sky); still.set(def.still); floor.material.color.set(def.floor); scene.fog.density = def.fog;
+      built[name].visible = true; for (const m of built[name].userData.front || []) m.visible = true; sky.set(def.sky); still.set(def.still); floor.material.color.set(def.floor); pave(def.pave); scene.fog.density = def.fog;
       // the rooftop and the hanging city end where the building ends
       floor.scale.setScalar(name === 'roof' ? 0.075 : name === 'upside' ? 0.062 : 1); O.fill(0); dome.material.uniforms.uB.value.set(def.zenith); const su = new THREE.Vector3(...def.sun); dome.material.uniforms.uSun.value.copy(su).normalize(); SUN.uSunDir.value.copy(su).normalize(); SUN.uEdge.value = 150 * floor.scale.x; SUN.uShade.value.set(def.floor).multiply(E._t ||= C(0xa9b6dc)); key.position.copy(su.normalize().multiplyScalar(80)); dome.material.uniforms.uHalo.value = def.dark1 ? 0.07 : 1; dawn = 0; const bu = built[name].userData; floor.visible = !bu.floorless; GROUND.y = def.open ? -16 : 0; if (def.open) SUN.uEdge.value = 0.86; ring.visible = !def.open; if (name !== 'night') shared.uDark.value = 0; bu.lanterns?.start(0, 1); bu.echoes?.clear(); bu.wave?.start(0); bu.tiles?.start(0); bu.gates?.start(0); bu.near?.(true); bu.show?.(false); bu.tick?.(0, []); events.length = 0; renderer.shadowMap.needsUpdate = true;
       kind = DROP[def.drop]; drops.count = kind.n || N; drops.geometry = kind.geo; drops.material.color.set(kind.c); t = 0; api.update(0, 0);
