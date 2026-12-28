@@ -7,6 +7,8 @@ export async function open({ w = 960, h = 540, init, out, save, args } = {}) {
     until: (f, a, t = 20000) => page.waitForFunction(f, a, { timeout: t, polling: 40 }),
     /** 話を 読み飛ばし、えらぶ 札か 待ち時間に なったら もどる */
     async talk(t = 30000) { const lines = [], t0 = Date.now(); while (Date.now() - t0 < t) { const r = await page.evaluate(() => { const c = app.ui.cur; if (!c) return !app.game.busy ? { idle: 1 } : null; if (c.opts) return c.opts.some((o) => !o.off) || app.game.aiming ? { opts: c.opts.map((o) => o.id), text: c.text } : null; app.ui.n = 999; app.ui.advance(); return { line: c.text }; }); if (r?.line) lines.push(r.line); if (r?.idle || r?.opts) return { ...r, lines }; await page.waitForTimeout(40); } throw new Error('話が 進みません: ' + JSON.stringify(await page.evaluate(() => ({ cur: app.ui.cur?.text, aim: !!app.game.aiming, busy: app.game.busy, hero: app.game.hero.pos.toArray(), fly: app.game.hero.fly?.t })))); },
+    /** はじめての ときだけ 出る さそい（さいしょの 1か所）は「まずは ながめる」で とじる */
+    async first() { const r = await T.talk(); if (!r.opts?.includes('go')) return r; await T.pick('x'); return { ...(await T.talk()), lines: r.lines, ask: r.text }; },
     async pick(id) { await page.waitForFunction((i) => app.ui.cur?.opts?.some((o) => o.id === i && !o.off) && app.ui.t - app.ui.tOpen > .2, id, { timeout: 15000, polling: 40 }); await page.evaluate((i) => app.ui.pick(app.ui.cur.opts.findIndex((o) => o.id === i)), id); },
     async end() { T.check(!errors.length, 'エラーなし ' + errors.slice(0, 3).join(' | ')); await b.close(); srv.close(); process.exit(bad ? 1 : 0); } };
   return T;

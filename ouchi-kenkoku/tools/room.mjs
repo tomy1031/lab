@@ -1,6 +1,6 @@
 // tools/room.mjs — 画面で あそぶ 道のり：はじまり → 開拓（クリックで 片づけ）→ 町と 住民 → 保存
 import { open } from './lib.mjs'; const T = await open({ out: process.argv[2] }), { ev, check, page } = T;
-await ev(() => app.begin(app.roomEnv)); let r = await T.talk(); check(r.idle && r.lines.length >= 9, `はじまりの 話（${r.lines.length} 行）→ 自由 時間`);
+await ev(() => app.begin(app.roomEnv)); let r = await T.first(); check(r.idle && r.ask && r.lines.length >= 9, `はじまりの 話（${r.lines.length} 行）→「${r.ask}」→ 自由 時間`);
 const tapAt = async (f) => { const p = await ev(f); await page.mouse.move(p[0], p[1]); await page.waitForTimeout(120); await page.mouse.down(); await page.waitForTimeout(60); await page.mouse.up(); await page.waitForTimeout(120); };
 await ev(() => { window.scr = (v) => { const q = v.clone().project(app.camera); return [(q.x * .5 + .5) * innerWidth, (.5 - q.y * .5) * innerHeight]; }; });
 await page.waitForTimeout(500); await tapAt(() => scr(app.game.hero.ch.headWorld(new app.V3()))); r = await T.talk(); check(r.opts?.includes('dig'), 'むくもを クリック → できることの 札');

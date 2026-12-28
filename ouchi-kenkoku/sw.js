@@ -19,7 +19,7 @@
 //
 // The page talks to this worker through js/offline.js (message 'ok-status' in, 'ok-offline' out).
 
-const VERSION = '2026-12-24.1';
+const VERSION = '2026-12-28.1';
 
 const PREFIX = 'ouchi-kenkoku-';
 const CACHE = PREFIX + VERSION;
