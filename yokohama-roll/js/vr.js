@@ -4,7 +4,7 @@
 //   vr.onSupported((ok) => ...);        // once known (and again if it changes)
 //   vr.enter();                         // call inside a click (user gesture); vr.exit() ends the session
 //   while vr.active, every frame:  input += vr.readInput();  ...  vr.update(dt, { pos, r, heading, up, state, stage })
-//   main.js multiplies vr.viewScale into its draw distance.
+//   main.js culls the world from vr.eye() / vr.gaze() while in VR.
 //
 // Third person, like the screen camera: you float behind and above NexMax and the ball. The camera rig (the
 // camera's parent) follows the ball and is scaled with it — one rig metre is r / BALL_R_M world units — so the
@@ -26,8 +26,9 @@ import * as THREE from 'three';
 
 // ---------------------------------------------------------------- view
 const BALL_R_M = 0.4;           // ball radius as seen in the headset (m) → 0.8 m across
-const BACK_M = 3.35;            // eye distance behind the ball centre along the heading (m)
-const UP_M = 1.65;              // eye height above the ball centre (m): ~26° down like the screen camera, ball over NexMax's helmet
+const BACK_M = 3.0;             // eye distance behind the ball centre along the heading (m)
+const UP_M = 1.5;               // eye height above the ball centre (m): ~26° down like the screen camera, ball over NexMax's helmet
+const UP_PLANET_M = 0.95;       // … lower once the ball is big against the planet, so the globe under it stays in view above the panel
 const PULL_BACK = 3.2, PULL_UP = 4.5; // stage transition pull-back (same factors as main.js 'pull')
 const END_PULL = 0.2;           // ending: pull back a little more every second (like main.js)
 // smoothing rates (1/s): yaw and up follow quickly, scale eases, position follows with velocity feed-forward
@@ -54,14 +55,14 @@ const VIG_A1 = 10;              // perceived acceleration (m/s²) for a full vig
 const VIG_YAW1 = 1.2;           // smooth yaw rate (rad/s) for a full vignette
 const NOTICE_TIME = 3;
 // ---------------------------------------------------------------- performance
-const VIEW_SCALE = 0.6;         // draw distance multiplier while in VR
+const VIEW_HALF = 1.07;         // half-angle (rad) of a cone that holds both eyes' view to the corners
 const FB_SCALE = 0.8;           // framebuffer scale (Quest 3: ~1344×1408 per eye)
 const FRAME_RATE = 72;
 // ---------------------------------------------------------------- HUD
 const HUD_PERIOD = 0.2;         // redraw the panel at 5 Hz (only when something changed)
 const HUD_W = 1024, HUD_H = 576;
-const PANEL_W = 0.54, PANEL_H = (PANEL_W * HUD_H) / HUD_W; // ~33° × 19° at PANEL_DIST
-const PANEL_DIST = 0.9, PANEL_PITCH = THREE.MathUtils.degToRad(42); // just below the ball and NexMax: a glance down
+const PANEL_W = 0.5, PANEL_H = (PANEL_W * HUD_H) / HUD_W; // ~31° × 18° at PANEL_DIST
+const PANEL_DIST = 0.9, PANEL_PITCH = THREE.MathUtils.degToRad(49); // just below NexMax's feet: a glance down
 const RESULT_DIST = 1.25, RESULT_PITCH = THREE.MathUtils.degToRad(6), RESULT_SCALE = 1.3; // result: at eye level
 const CARD = { x: 660, y: 24, w: 332 };
 const FONT = '"M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", sans-serif';
@@ -102,13 +103,14 @@ export function setupVR({ renderer, scene, camera, rig, material, getHud }) {
 
   // ---------------------------------------------------------------- rig state
   const st = {
-    init: false, s: 1, pull: 0, endT: 0, transT: 0, transJumped: false, snapReq: false, fade: 0,
+    init: false, s: 1, pull: 0, endT: 0, transT: 0, transJumped: false, snapReq: false, fade: 0, low: 0,
     fp: new THREE.Vector3(), fv: new THREE.Vector3(), lastPos: new THREE.Vector3(), lastR: 0,
     up: new THREE.Vector3(0, 1, 0), fwd: new THREE.Vector3(0, 0, -1), lastFwdT: new THREE.Vector3(0, 0, -1),
     farW: 1000, farSet: NaN, farQ: 0, fogNearW: 0, fogFarW: 0, fogNearSet: NaN, fogFarSet: NaN,
   };
   const head = new THREE.Vector3(0, 1.6, 0); // headset (between the eyes) in rig space, from the XR views
   let headYaw = 0;
+  const headDir = new THREE.Vector3(0, 0, -1); // where the headset looks, in rig space
   const calib = new THREE.Vector3(0, 1.6, 0); // where the head was when we last recentred
   let calibYaw = 0, calibCount = 0, calibNext = 0;
   let sky = null; // main.js's sky dome: re-centred on the eye
@@ -362,6 +364,7 @@ export function setupVR({ renderer, scene, camera, rig, material, getHud }) {
     else head.copy(cams[0].position);
     _e.setFromQuaternion(cams[0].quaternion, 'YXZ');
     headYaw = _e.y;
+    headDir.set(0, 0, -1).applyQuaternion(cams[0].quaternion);
     return true;
   }
 
@@ -484,8 +487,10 @@ export function setupVR({ renderer, scene, camera, rig, material, getHud }) {
 
     // rig: the calibrated head lands at the eye point; rig axes = (right, up, back), never rolled or pitched
     const S = st.s;
+    const low = s.stage === 'world' ? THREE.MathUtils.smoothstep(r, 15, 90) : 0;
+    st.low = jump ? low : st.low + (low - st.low) * (1 - Math.exp(-dt * 1.5));
     const back = BACK_M * (1 + (PULL_BACK - 1) * st.pull) * (1 + st.endT * END_PULL);
-    const upM = UP_M * (1 + (PULL_UP - 1) * st.pull) * (1 + st.endT * END_PULL);
+    const upM = lerp(UP_M, UP_PLANET_M, st.low) * (1 + (PULL_UP - 1) * st.pull) * (1 + st.endT * END_PULL);
     _eye.copy(st.fp).addScaledVector(st.fwd, -back * S).addScaledVector(st.up, upM * S);
     _x.crossVectors(st.fwd, st.up).normalize();
     _z.copy(st.fwd).negate();
@@ -677,8 +682,8 @@ export function setupVR({ renderer, scene, camera, rig, material, getHud }) {
       g.fillStyle = RED; fit(h.banner.main, LW - (sub ? subW + 20 : 0), 44); g.fillText(h.banner.main, L, 306);
       const used = g.measureText(h.banner.main).width;
       if (sub) { g.fillStyle = INK; fit(sub, LW - used - 20, 26); g.fillText(sub, L + used + 20, 306); }
-    } else if (h.toast) {
-      g.fillStyle = RED; fit(h.toast, LW, 32); g.fillText(h.toast, L, 304);
+    } else if (h.toast || h.notice) {
+      g.fillStyle = h.toast ? RED : INK; fit(h.toast || h.notice, LW, 32); g.fillText(h.toast || h.notice, L, 304);
     }
     if (h.message && !notice) {
       g.font = F(25);
@@ -784,7 +789,6 @@ export function setupVR({ renderer, scene, camera, rig, material, getHud }) {
   const api = {
     get active() { return active; },
     get supported() { return supported; },
-    get viewScale() { return active ? VIEW_SCALE : 1; },
     /** main.js multiplies the ball's max speed by this: comfort mode is a bit slower, and the dash eases in */
     get speedScale() {
       if (!active) return 1;
@@ -795,6 +799,22 @@ export function setupVR({ renderer, scene, camera, rig, material, getHud }) {
     get vignette() { return vigMesh.visible ? vig.v : 0; },
     onSupported(cb) { supportCbs.push(cb); if (supported !== null) { try { cb(supported); } catch (e) { console.warn(e); } } },
     enter, exit, readInput, update, recenter,
+    /** where the headset really is, in world units (camera.position only holds the headset pose while rendering) */
+    eye(out) { return out.copy(head).multiplyScalar(rig.scale.x).applyQuaternion(rig.quaternion).add(rig.position); },
+    /** world units per headset metre */
+    get unit() { return st.s; },
+    get farWorld() { return st.farQ * st.s; },
+    /** a short buzz: strength 0…1, ms, pan −1 (left hand) … 1 (right hand) */
+    pulse(strength, ms, pan = 0) {
+      if (!active) return;
+      findPads();
+      for (const k of ['left', 'right']) {
+        const gp = pads[k], h = gp && gp.hapticActuators && gp.hapticActuators[0], side = k === 'left' ? -pan : pan;
+        if (h && h.pulse) { const p = h.pulse(strength * (side < 0 ? 1 + side * 0.75 : 1), ms); if (p && p.catch) p.catch(() => {}); }
+      }
+    },
+    /** where the headset looks, in world space; returns the half-angle that covers both eyes' view, corners included */
+    gaze(out) { out.copy(headDir).applyQuaternion(rig.quaternion); return VIEW_HALF; },
     /** debug / tests: draw a HUD snapshot into the panel canvas now and return the canvas */
     _drawHud(h) { drawHud(h); tex.needsUpdate = true; return cv; },
   };

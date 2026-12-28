@@ -10,21 +10,18 @@ export const LOD = { k: 0 };
 
 const triCount = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 
-// Simplified model by vertex clustering: snap every vertex to a coarse grid (`across` cells along the
-// longest side), merge what falls in one cell and drop triangles that collapse. Colour and glow are
-// averaged per cell, weighted by triangle area, so a far building full of lit windows still glows.
 // Do two models cover (nearly) the same area seen from the front, the side and above?
 // Each is drawn as a coarse silhouette on a res × res grid per axis; overlap / union must be ≥ minIoU.
 function silhouette(geom, ax, ay, mn, mx, res) {
   const pos = geom.attributes.position, idx = geom.index ? geom.index.array : null;
   const nTri = (idx ? idx.length : pos.count) / 3;
   const ox = mn.getComponent(ax), oy = mn.getComponent(ay);
-  const kx = res / Math.max(mx.getComponent(ax) - ox, 1e-6), ky = res / Math.max(mx.getComponent(ay) - oy, 1e-6);
+  const k = res / Math.max(mx.x - mn.x, mx.y - mn.y, mx.z - mn.z, 1e-6); // one scale: a few metres hardly show on a wide, flat block
   const mask = new Uint8Array(res * res), P = [0, 0, 0, 0, 0, 0];
   for (let t = 0; t < nTri; t++) {
     for (let j = 0; j < 3; j++) {
       const v = idx ? idx[t * 3 + j] : t * 3 + j;
-      P[j * 2] = (pos.getComponent(v, ax) - ox) * kx; P[j * 2 + 1] = (pos.getComponent(v, ay) - oy) * ky;
+      P[j * 2] = (pos.getComponent(v, ax) - ox) * k; P[j * 2 + 1] = (pos.getComponent(v, ay) - oy) * k;
     }
     const [x0, y0, x1, y1, x2, y2] = P;
     const den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2);
@@ -40,17 +37,43 @@ function silhouette(geom, ax, ay, mn, mx, res) {
   }
   return mask;
 }
-function sameOutline(a, b, mn, mx, res = 32, minIoU = 0.8) {
-  for (const [ax, ay] of [[0, 1], [2, 1], [0, 2]]) {
-    const A = silhouette(a, ax, ay, mn, mx, res), B = silhouette(b, ax, ay, mn, mx, res);
+const VIEWS = [[0, 1], [2, 1], [0, 2]], OUT_RES = 32;
+function outlines(geom, mn, mx) { return VIEWS.map(([ax, ay]) => silhouette(geom, ax, ay, mn, mx, OUT_RES)); }
+// how much of the outline is shared, in the worst of the views (fromAbove: only the view from above counts)
+function overlap(A, geom, mn, mx, fromAbove) {
+  let worst = 1;
+  for (let v = fromAbove ? 2 : 0; v < 3; v++) {
+    const a = A[v], b = silhouette(geom, VIEWS[v][0], VIEWS[v][1], mn, mx, OUT_RES);
     let both = 0, any = 0;
-    for (let i = 0; i < A.length; i++) { both += A[i] & B[i]; any += A[i] | B[i]; }
-    if (any && both / any < minIoU) return false;
+    for (let i = 0; i < a.length; i++) { both += a[i] & b[i]; any += a[i] | b[i]; }
+    if (any) worst = Math.min(worst, both / any);
   }
-  return true;
+  return worst;
+}
+// The stand-in for far away: worth it only if much lighter and the outline survives (thin cranes, wheels
+// and lattices don't). Coarse grids first, then finer ones. Returns { geom, k } (k: use it k × further out
+// than usual, for the rough ones), or null when nothing fits.
+export function farGeometry(p) {
+  const n = triCount(p.geom), wide = Math.max(p.w, p.d);
+  if (p.maxDim <= 2 || n <= 200) return null;
+  const A = outlines(p.geom, p.bbMin, p.bbMax), flat = p.h * 8 < wide; // a wide field is a line from the side
+  let rough = null;
+  for (const across of flat ? [9, 11, 16] : [5, 7, 9, 11, 16]) for (const outer of [false, true]) {
+    const g = simplifyGeometry(p.geom, across, outer, true);
+    if (!g || triCount(g) > n * 0.6) continue;
+    if (overlap(A, g, p.bbMin, p.bbMax, flat) >= (across < 7 ? 0.88 : 0.8)) return { geom: simplifyGeometry(p.geom, across, outer), k: 1 };
+    if (!rough && across > 7 && p.h < wide * 0.6 && triCount(g) < n * 0.4 && overlap(A, g, p.bbMin, p.bbMax, true) >= 0.8) rough = [across, outer];
+  }
+  return rough && { geom: simplifyGeometry(p.geom, ...rough), k: 1.8 };
 }
 
-export function simplifyGeometry(geom, across = 7) {
+// Simplified model by vertex clustering: snap every vertex to a coarse grid (`across` cells along the
+// longest side), merge what falls in one cell and drop triangles that collapse. Colour and glow are
+// averaged per cell, weighted by triangle area, so a far building full of lit windows still glows.
+// outer: each merged vertex sits on the cell's outermost corner instead of the average, which keeps the
+// edges of boxy and flat models square.
+// draft: only the shape (for judging the outline), without normals, colours and glow.
+export function simplifyGeometry(geom, across = 7, outer = false, draft = false) {
   const pos = geom.attributes.position, col = geom.attributes.color, glow = geom.attributes.glow;
   if (!pos) return null;
   const idx = geom.index ? geom.index.array : null;
@@ -58,21 +81,27 @@ export function simplifyGeometry(geom, across = 7) {
   if (!geom.boundingBox) geom.computeBoundingBox();
   const bb = geom.boundingBox;
   const sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+  // at least 3 cells along every side, so flat blocks of low houses keep their roofs off the ground
   const cs = Math.max(sx, sy, sz, 1e-6) / across;
-  const ny = Math.floor(sy / cs) + 1, nz = Math.floor(sz / cs) + 1;
+  const cx = Math.min(cs, Math.max(sx, 1e-6) / 3), cy = Math.min(cs, Math.max(sy, 1e-6) / 3), cz = Math.min(cs, Math.max(sz, 1e-6) / 3);
+  const ny = Math.floor(sy / cy) + 2, nz = Math.floor(sz / cz) + 2;
   const cellOf = new Int32Array(pos.count);
   const cellIx = new Map();
   const acc = []; // per cell: x, y, z, n, r, g, b, glow, weight
+  const far = []; // per cell: how far out its corner is (outer)
   for (let v = 0; v < pos.count; v++) {
     const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
-    const key = (Math.floor((x - bb.min.x) / cs) * ny + Math.floor((y - bb.min.y) / cs)) * nz + Math.floor((z - bb.min.z) / cs);
+    const key = (Math.floor((x - bb.min.x) / cx) * ny + Math.floor((y - bb.min.y) / cy)) * nz + Math.floor((z - bb.min.z) / cz);
     let c = cellIx.get(key);
     if (c === undefined) { c = acc.length / 9; cellIx.set(key, c); acc.push(0, 0, 0, 0, 0, 0, 0, 0, 0); }
     cellOf[v] = c;
-    acc[c * 9] += x; acc[c * 9 + 1] += y; acc[c * 9 + 2] += z; acc[c * 9 + 3]++;
+    if (!outer) { acc[c * 9] += x; acc[c * 9 + 1] += y; acc[c * 9 + 2] += z; acc[c * 9 + 3]++; continue; }
+    const out = Math.abs((x - bb.min.x) / Math.max(sx, 1e-6) - 0.5) + Math.abs((y - bb.min.y) / Math.max(sy, 1e-6) - 0.5) + Math.abs((z - bb.min.z) / Math.max(sz, 1e-6) - 0.5);
+    if (acc[c * 9 + 3] && out <= far[c]) continue;
+    far[c] = out; acc[c * 9] = x; acc[c * 9 + 1] = y; acc[c * 9 + 2] = z; acc[c * 9 + 3] = 1;
   }
   const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
-  for (let t = 0; t < nTri; t++) {
+  if (!draft) for (let t = 0; t < nTri; t++) {
     const a = idx ? idx[t * 3] : t * 3, b = idx ? idx[t * 3 + 1] : t * 3 + 1, c = idx ? idx[t * 3 + 2] : t * 3 + 2;
     A.fromBufferAttribute(pos, a); B.fromBufferAttribute(pos, b); C.fromBufferAttribute(pos, c);
     const area = B.sub(A).cross(C.sub(A)).length() * 0.5 + 1e-12;
@@ -83,12 +112,12 @@ export function simplifyGeometry(geom, across = 7) {
       acc[k + 8] += area;
     }
   }
-  const out = [], seen = new Set();
+  const out = [], seen = new Set(), nc = acc.length / 9;
   for (let t = 0; t < nTri; t++) {
     const c0 = cellOf[idx ? idx[t * 3] : t * 3], c1 = cellOf[idx ? idx[t * 3 + 1] : t * 3 + 1], c2 = cellOf[idx ? idx[t * 3 + 2] : t * 3 + 2];
     if (c0 === c1 || c1 === c2 || c0 === c2) continue;
     // same three cells with the same winding = the same triangle
-    const key = c0 < c1 && c0 < c2 ? `${c0},${c1},${c2}` : c1 < c2 ? `${c1},${c2},${c0}` : `${c2},${c0},${c1}`;
+    const key = c0 < c1 && c0 < c2 ? (c0 * nc + c1) * nc + c2 : c1 < c2 ? (c1 * nc + c2) * nc + c0 : (c2 * nc + c0) * nc + c1;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(c0, c1, c2);
@@ -104,6 +133,7 @@ export function simplifyGeometry(geom, across = 7) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  if (draft) return g;
   if (Col) g.setAttribute('color', new THREE.BufferAttribute(Col, 3));
   g.computeVertexNormals(); // flat, one normal per face (the geometry is not indexed)
   if (G && Col) {
@@ -183,6 +213,7 @@ const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _q = new THREE.Quaternion();
+const _eye = new THREE.Vector3();
 
 // show the first n instances; upload the matrices only when they changed
 function publish(mesh, n, changed) {
@@ -208,6 +239,7 @@ export class ObjectSet {
     // optional uniform grid on x/z (flat stages with many objects): contacts() then only looks nearby
     this.grid = null; this.cell = 0; this.big = null;
     this.hidden = false;
+    this.away = new Set(); this.awayNext = new Set(); // hidden for a clear view of the ball (clearView)
   }
 
   add(proto, pos, quat, scale = 1, extra = {}) {
@@ -316,16 +348,8 @@ export class ObjectSet {
       g.order = new Int32Array(n).fill(-1); // which object sits in each instance slot
       g.dirty = true;
       // detailed models get a simplified stand-in for when they are far away
-      if (LOD.k > 0 && p.maxDim > 2 && triCount(p.geom) > 200) {
-        if (p.lodGeom === undefined) {
-          // worth it only if much lighter and the outline survives (thin cranes, wheels, lattices don't);
-          // a coarse grid first, then a finer one
-          p.lodGeom = null;
-          for (const across of [7, 11]) {
-            const lg = simplifyGeometry(p.geom, across);
-            if (lg && triCount(lg) < triCount(p.geom) * 0.6 && sameOutline(p.geom, lg, p.bbMin, p.bbMax)) { p.lodGeom = lg; break; }
-          }
-        }
+      if (LOD.k > 0) {
+        if (p.lodGeom === undefined) { const f = farGeometry(p); p.lodGeom = f && f.geom; p.lodK = f ? f.k : 1; }
         if (p.lodGeom) { g.lod = inst(p.lodGeom, n); g.lodOrder = new Int32Array(n).fill(-1); }
       }
     }
@@ -348,7 +372,7 @@ export class ObjectSet {
   // cone (optional): { dir, angle, keep, keepR } — things outside the view cone (camera direction dir,
   // half-angle angle, already widened for turning) are skipped unless within keepR of keep (near the
   // ball, where their shadows can fall into view). A group is re-culled early when the camera has
-  // turned more than ~10° since its last pass.
+  // turned more than ~10° since its last pass (cone.turn: the cosine of another angle).
   // planetR (globe stage): things below the horizon, on the far side of a planet of that radius
   // centred at the origin, are skipped too.
   updateVisibility(camPos, ballR, viewScale = 1, far = 0, cone = null, planetR = 0) {
@@ -359,7 +383,7 @@ export class ObjectSet {
     const turn = this.frame++ & 3;
     const lodK2 = LOD.k * LOD.k;
     const dust = ballR * 0.012, dust2 = ballR * ballR * 36;
-    const useCone = !!cone && cone.angle < 1.45;
+    const useCone = !!cone && cone.angle < 1.55;
     let fx = 0, fy = 0, fz = 0, cosA = -1, kx = 0, ky = 0, kz = 0, keep2 = 0;
     if (useCone) {
       fx = cone.dir.x; fy = cone.dir.y; fz = cone.dir.z; cosA = Math.cos(cone.angle);
@@ -370,15 +394,15 @@ export class ObjectSet {
     for (const g of this.byProto.values()) {
       const mesh = g.mesh;
       if (!mesh) continue;
-      const turned = (g.coned || useCone) && (!useCone || !g.coned || fx * g.fx + fy * g.fy + fz * g.fz < 0.985);
+      const turned = (g.coned || useCone) && (!useCone || !g.coned || fx * g.fx + fy * g.fy + fz * g.fz < (cone.turn || 0.985));
       if (!g.dirty && !turned && (g.slot & 3) !== turn) continue;
       g.dirty = false; g.coned = useCone; g.fx = fx; g.fy = fy; g.fz = fz;
       const arr = mesh.instanceMatrix.array, mats = g.mats, order = g.order, objs = g.objs;
-      const lod = g.lod, lodArr = lod ? lod.instanceMatrix.array : null, lodOrder = g.lodOrder;
+      const lod = g.lod, lodD = lodK2 * g.proto.lodK * g.proto.lodK, lodArr = lod ? lod.instanceMatrix.array : null, lodOrder = g.lodOrder;
       let n = 0, changed = false, nL = 0, changedL = false;
       for (let i = 0; i < objs.length; i++) {
         const o = objs[i];
-        if (o.picked) continue;
+        if (o.picked || o.away) continue;
         let vd = Math.min(Math.max(o.size * 160, 50), 2e6) * viewScale;
         if (far && vd > far + o.boundR) vd = far + o.boundR;
         const dx = o.center.x - camPos.x, dy = o.center.y - camPos.y, dz = o.center.z - camPos.z;
@@ -407,7 +431,7 @@ export class ObjectSet {
           fresh = true;
         }
         // once a slot changes, every later slot of that list is rewritten, so the list stays exact
-        if (lod && d2 > lodK2 * o.size * o.size) {
+        if (lod && d2 > lodD * o.size * o.size * (o.landmark ? 6 : 1)) { // landmarks keep their looks longer
           if (fresh || lodOrder[nL] !== i) changedL = true;
           if (changedL) {
             const a = nL * 16;
@@ -428,6 +452,18 @@ export class ObjectSet {
       publish(mesh, n, changed);
       if (lod) publish(lod, nL, changedL);
     }
+  }
+
+  // Things that stand between the eye and the ball would fill the whole view: leave them out while they do.
+  clearView(eye, ball, r) {
+    const was = this.away, now = this.awayNext;
+    now.clear();
+    for (const t of [0, 0.18, 0.36, 0.54]) {
+      this.contacts(_eye.copy(eye).lerp(ball, t), r * 0.8, (o) => { if (o.size > r) now.add(o); });
+    }
+    for (const o of was) if (!now.has(o)) { o.away = false; this.touch(o); }
+    for (const o of now) if (!o.away) { o.away = true; this.touch(o); }
+    this.away = now; this.awayNext = was;
   }
 
   // Contacts between a sphere (centre c, radius r) and objects.
