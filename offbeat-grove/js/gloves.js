@@ -142,6 +142,17 @@ export class Glove {
     this.trail.mesh.visible = false;
   }
 
+  // a hit: one hard knock, then (tail > 0) the shell breaking under the fist
+  thump(level, tail) {
+    this.haptic(level, 38);
+    this.tail = tail;
+    this.tailIn = 0.05;
+    this.quiet = 0.16;
+  }
+
+  // the beat, tapped softly into the hand; a hit always has priority
+  tick(level) { if (!(this.quiet > 0)) this.haptic(level, 14); }
+
   haptic(intensity, ms) {
     const g = this.source && this.source.gamepad;
     const h = g && g.hapticActuators && g.hapticActuators[0];
@@ -153,6 +164,8 @@ export class Glove {
 
   update(dt) {
     this.glow = Math.max(0, this.glow - dt * 4);
+    this.quiet = Math.max(0, (this.quiet || 0) - dt);
+    if (this.tail > 0 && (this.tailIn -= dt) <= 0) { this.haptic(this.tail, 55); this.tail = 0; }
     this.mesh.userData.mat.emissiveIntensity = 0.12 + this.glow * 0.9;
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.quat);
     this.trail.update(this.pos, up, this.vel.length(), dt, this.mesh.visible);

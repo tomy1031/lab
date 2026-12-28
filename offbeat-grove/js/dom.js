@@ -95,6 +95,7 @@ export class DomUI {
     vol('vol-music', 'music'); vol('vol-guide', 'guide'); vol('vol-sfx', 'sfx');
     $('offset').value = store.data.offsetMs;
     $('offset').oninput = () => { store.set({ offsetMs: Number($('offset').value) }); this.sync(); };
+    $('lesson').onchange = () => app.choose({ lesson: $('lesson').checked });
     $('seated').checked = store.data.seated;
     $('seated').onchange = () => store.set({ seated: $('seated').checked });
     $('labels').checked = store.data.labels;
@@ -142,6 +143,8 @@ export class DomUI {
     if (ys) this.ensureYT(ys);
     this.ytStatus();
     this.dock();
+    $('lesson').checked = !!s.lesson;
+    $('lesson-row').classList.toggle('hidden', !song); // it plays in the sound of the built-in songs
     $('drill').classList.toggle('hidden', !(song && song.drill));
     $('drill-bpm').textContent = `BPM ${s.drillBpm}`;
     const bpmEm = document.querySelector('.song[data-song="drill"] em');

@@ -12,6 +12,7 @@ const DEFAULTS = {
   vol: { music: 0.85, guide: 0.7, sfx: 0.7 },
   seated: false,
   labels: true, // count labels on the beat lane
+  lesson: true, // 40 s of practice before the song; switches itself off once it has been played through
   hints: 'auto', // explanations on the first targets: auto (first 3 plays) | on | off
   ytSync: {}, // YouTube video id -> { t0: first downbeat (video seconds), songBpm } from the tap calibration
   quality: 'high',
@@ -23,7 +24,8 @@ const DEFAULTS = {
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
-    return { ...structuredClone(DEFAULTS), ...raw, vol: { ...DEFAULTS.vol, ...(raw.vol || {}) } };
+    // whoever played before the practice existed doesn't get it unasked
+    return { ...structuredClone(DEFAULTS), lesson: !raw.plays, ...raw, vol: { ...DEFAULTS.vol, ...(raw.vol || {}) } };
   } catch {
     return structuredClone(DEFAULTS);
   }

@@ -86,15 +86,30 @@ export const SONGS = [
 
 export const songById = (id) => SONGS.find((s) => s.id === id) || SONGS[1];
 
+// A short practice in front of the song, in the song's own tempo and sound, for a first play: listen, four bars
+// on the beat, four bars on the ウラ, then both in turns. steps = the punches of each bar.
+const LESSON = [
+  ['listen', []], ['listen', []],
+  ['on', [0, 8]], ['on', [0, 8]], ['on', [0, 4, 8, 12]], ['on', [0, 4, 8, 12]],
+  ['toOff', []],
+  ['off', [2, 10]], ['off', [2, 10]], ['off', [2, 6, 10, 14]], ['off', [2, 6, 10, 14]],
+  ['toMix', []],
+  ['mix', [0, 4, 8]], ['mix', [2, 6, 10]], ['mix', [0, 4, 8]], ['mix', [2, 6, 10, 14]],
+];
+export const LESSON_BARS = LESSON.length;
+
 // one entry per bar: section, energy, position in the section, chord
-export function planBars(song, length = 'full') {
+export function planBars(song, length = 'full', lesson = false) {
   const out = [];
-  const list = song[length] || song.full;
+  let list = song[length] || song.full;
+  if (lesson) list = [{ name: 'lesson', bars: LESSON_BARS, e: 1 }, ...list.filter((s, i) => i > 0)]; // the practice is the intro
   let gi = 0;
   list.forEach((s, si) => {
     for (let bi = 0; bi < s.bars; bi++) {
       const pc = song.prog[(gi) % song.prog.length];
       out.push({ gi, sec: s.name, si, e: s.e, bi, bn: s.bars, root: song.key + pc[0], q: pc[1], first: bi === 0, last: bi === s.bars - 1, nextE: list[si + 1] ? list[si + 1].e : -1 });
+      if (s.name === 'lesson') { const [part, steps] = LESSON[bi]; out[gi].lesson = { part, steps }; }
+      else if (lesson && gi === LESSON_BARS) out[gi].rest = true; // a bar to breathe before the song begins
       gi++;
     }
   });
@@ -106,6 +121,12 @@ const mel = (song, deg, oct = 0) => {
   const o = Math.floor(deg / p.length);
   return fold(song.key, 60, 71) + p[((deg % p.length) + p.length) % p.length] + 12 * (o + oct);
 };
+
+// notes for the punches: the chord's own tones, from low to high (js/game.js climbs them with your combo)
+export function hitNotes(root, q) {
+  const v = voice(root, q, 67, 78);
+  return [...v, ...v.map((m) => m + 12)];
+}
 
 // play this bar's half of the 2-bar melody
 function melody(B, inst, o = {}) {

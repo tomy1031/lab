@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { HAND_COLOR } from './targets.js';
 import { subOf } from './chart.js';
-import { songById } from './songs.js';
+import { songById, hitNotes } from './songs.js';
 import { MODES } from './chart.js';
 
 export const WIN = { easy: { p: 60, g: 110, ok: 170 }, normal: { p: 45, g: 90, ok: 150 }, hard: { p: 35, g: 75, ok: 130 } };
@@ -17,6 +17,14 @@ const POINTS = { perfect: 100, great: 70, good: 40, weak: 25, bad: 10 };
 const ACC = { perfect: 1, great: 0.75, good: 0.45, weak: 0.3, bad: 0.15, miss: 0 };
 const WORD = { perfect: 0, great: 1, good: 2, bad: 3, miss: 4, weak: 5, dodge: 6, ouch: 7 };
 const RT = 0.13, RG = 0.075;
+const PRACTICE = {
+  listen: 'ひざで拍をとって。ドン、ドン、ドン、ドン',
+  on: '数字の拍で、まっすぐパンチ',
+  toOff: 'つぎは裏。拍と拍のあいだ',
+  off: 'ドンで沈んで、草がのびたら打つ',
+  toMix: 'こんどは表と裏、かわりばんこ',
+  mix: '白い線は表、金の線は裏',
+};
 
 export function speedOf(diff) {
   const v0 = { easy: 2.2, normal: 2.6, hard: 3.0 }[diff];
@@ -53,13 +61,20 @@ export class PlaySession {
     this.endT = Math.min(player.duration - 0.5, this.lastT + player.grid.spb * 6);
     this.cat = {};
     for (const k of ['on', 'and', 'six']) this.cat[k] = { n: 0, hit: 0, d: [] };
-    for (const n of notes) if (n.kind !== 'duck') this.cat[n.sub].n++;
+    // the practice before a first song (n.lesson) is not scored
+    this.lessonEnd = player.lessonEnd || 0;
+    const scored = notes.filter((n) => !n.lesson);
+    for (const n of scored) if (n.kind !== 'duck') this.cat[n.sub].n++;
     this.ducks = notes.filter((n) => n.kind === 'duck').length;
     this.dodged = 0;
-    this.punches = notes.length - this.ducks;
+    this.punches = scored.length - this.ducks;
     this.hits = 0;
     this.accSum = 0;
     this.botted = new Set();
+    this.streak = 0; // good offbeats in a row, and slips lately: for the few words of js/vrui.js Coach
+    this.slips = 0;
+    this.saidAt = -99;
+    this.said = {};
   }
 
   dist(tau) { const { v0, k } = this.speed; return tau >= 0 ? v0 * tau + k * tau * tau : v0 * tau; }
@@ -87,7 +102,7 @@ export class PlaySession {
     for (const n of this.notes) {
       if (n.state === 'wait' && n.t < fromT + 0.05) {
         n.state = 'skip';
-        if (n.kind === 'duck') this.ducks--; else { this.cat[n.sub].n--; this.punches--; }
+        if (n.kind === 'duck') this.ducks--; else if (!n.lesson) { this.cat[n.sub].n--; this.punches--; }
       }
     }
     this.next = this.notes.findIndex((n) => n.state === 'wait');
@@ -106,10 +121,15 @@ export class PlaySession {
   }
 
   guideLevel(n) {
+    return n.lesson ? 1 : this.guideAt(n.t);
+  }
+
+  // how much help at song time t: the guide clicks, and the tap of the beat in the controllers
+  guideAt(t) {
     const g = this.opts.guide;
+    if (t < this.lessonEnd || g === 'on') return 1;
     if (g === 'off') return 0;
-    if (g === 'on') return 1;
-    const f = n.t / Math.max(1, this.lastT);
+    const f = (t - this.lessonEnd) / Math.max(1, this.lastT - this.lessonEnd);
     return f < 0.3 ? 1 : f > 0.75 ? 0 : 1 - (f - 0.3) / 0.45;
   }
 
@@ -138,6 +158,7 @@ export class PlaySession {
     }
     // autoplay: move the gloves (PC) so they really hit, through the same collision code
     if (this.auto) this.bot(songT);
+    this.coach(songT);
     // hits
     if (!this.keys) this.collide(prevT, songT);
     // move, judge misses and ducks
@@ -251,31 +272,44 @@ export class PlaySession {
     n.state = 'hit';
     n.ms = ms;
     n.grade = g;
-    this.hits++;
-    const c = this.cat[n.sub];
-    c.hit++;
-    c.d.push(ms);
-    this.accSum += ACC[g];
-    if (g === 'bad') this.combo = 0;
-    else { this.combo++; this.maxCombo = Math.max(this.maxCombo, this.combo); }
-    const mult = this.mult();
-    this.score += Math.round(POINTS[g] * mult * (n.sub === 'on' ? 1 : 1.2));
+    const good = g === 'perfect' || g === 'great';
+    if (n.lesson) this.lessonHits = (this.lessonHits || 0) + 1;
+    else {
+      this.hits++;
+      const c = this.cat[n.sub];
+      c.hit++;
+      c.d.push(ms);
+      this.accSum += ACC[g];
+      if (g === 'bad') this.combo = 0;
+      else { this.combo++; this.maxCombo = Math.max(this.maxCombo, this.combo); }
+      this.score += Math.round(POINTS[g] * this.mult() * (n.sub === 'on' ? 1 : 1.2));
+    }
+    if (good && n.sub !== 'on') this.streak++;
+    else if (!good) this.streak = 0;
+    this.slips = good ? 0 : this.slips + (g === 'bad' ? 1 : 0.5);
     const early = ms < -this.win.p ? 8 : ms > this.win.p ? 9 : -1;
     this.lastTiming = `${ms > 0 ? '+' : ''}${ms}ms ${ms < -this.win.p ? 'はやい' : ms > this.win.p ? 'おそい' : 'ジャスト'}`;
-    // feedback
+    // feedback: the orb gives way under the fist, breaks and flies on; the meadow and the lake answer (js/main.js)
     const col = HAND_COLOR[n.hand];
-    app.fx.burst(cLocal, col, g === 'perfect' ? 18 : 12, g === 'perfect' ? 1.5 : 1.2, [n.dir[0] * 0.5, n.dir[1] * 0.5, n.dir[2] * 0.5]);
-    app.fx.ring(cLocal, g === 'perfect' ? '#fff6c8' : col);
+    app.groove.hit(g, n.sub);
+    app.targets.strike(n.obj, cLocal, n.dir, vAlong, g, (p) => app.fx.shatter(p, n.dir, col, Math.min(8, vAlong), g, n.sub !== 'on'));
+    if (g === 'weak' || g === 'bad') app.fx.ring(cLocal, col, null, 0.4);
     app.fx.pop(cLocal, WORD[g], early);
-    app.targets.release(n.obj);
-    n.obj = null;
     const glove = app.input.gloves[side];
     glove.glow = 1;
-    glove.haptic(g === 'perfect' ? 1 : g === 'weak' ? 0.35 : 0.7, g === 'perfect' ? 45 : 30);
+    glove.thump(g === 'perfect' ? 1 : g === 'weak' ? 0.35 : g === 'bad' ? 0.45 : 0.75, g === 'perfect' ? 0.5 : g === 'great' ? 0.3 : 0);
+    if (this.keys && navigator.vibrate) navigator.vibrate(g === 'perfect' ? 30 : 16); // a phone in the hand
+    // the note: a tone of the chord under you, climbing as the combo grows
     const ch = this.player.chordAt(n.t);
-    const midi = ch ? 72 + ((ch.root % 12) + (n.sub === 'on' ? 0 : n.sub === 'and' ? 7 : 4)) % 12 : 76;
-    app.audio.hitSound(g, midi, n.hand === 'L' ? -1 : 1);
-    if (this.combo > 0 && this.combo % 25 === 0) app.audio.chime();
+    const tones = ch ? hitNotes(ch.root, ch.q) : null;
+    const run = n.lesson ? this.streak : this.combo;
+    const k = Math.min(3, Math.floor(run / 8)) + (n.sub === 'on' ? 0 : 1) + (run % 4 === 3 ? 1 : 0);
+    const midi = tones ? tones[Math.min(tones.length - 1, k)] : null;
+    const pan = n.hand === 'L' ? -1 : 1;
+    const beatT = this.player.seg && ch ? this.player.ctxTime(n.t) : 0;
+    app.audio.hitSound(g, midi, pan, vAlong, beatT);
+    if (good) app.answer(n, cLocal, g, midi);
+    if (!n.lesson && this.combo > 0 && this.combo % 25 === 0) app.audio.chime(tones ? tones[0] + 12 : 79);
     this.judged.push(n);
   }
 
@@ -283,7 +317,10 @@ export class PlaySession {
     n.state = 'miss';
     n.missT = this.prevT;
     n.grade = 'miss';
-    this.combo = 0;
+    if (!n.lesson) this.combo = 0;
+    this.streak = 0;
+    this.slips++;
+    this.app.groove.hit('miss', n.sub);
     this.app.targets.miss(n.obj);
     this.app.fx.pop(n.obj.g.position, WORD.miss);
     this.app.audio.play('whiff', this.app.audio.now(), 0.35);
@@ -311,7 +348,43 @@ export class PlaySession {
       app.audio.play('thunk', app.audio.now(), 0.6);
       for (const s of ['L', 'R']) app.input.gloves[s].haptic(0.8, 120);
     }
+    app.groove.hit(n.grade, 'on');
     this.judged.push(n);
+  }
+
+  // the few words above the scoreboard: through the practice, and in the song when it clicks or slips
+  say(t, text, sec = 3, once = null) {
+    if (once) { if (this.said[once]) return false; this.said[once] = true; }
+    this.saidAt = t;
+    this.app.coach.say(text, sec);
+    return true;
+  }
+
+  coach(t) {
+    const g = this.player.grid;
+    const b = Math.floor((t - g.t0) / (g.spb * 4) + 0.12); // a little before the bar line
+    if (t < this.lessonEnd && b >= 0) {
+      const bar = this.player.bars[Math.min(b, this.player.bars.length - 1)];
+      const part = bar.lesson && bar.lesson.part;
+      if (part !== this.part) {
+        this.part = part;
+        this.app.coach.hold(PRACTICE[part] || '');
+        this.slips = this.streak = 0;
+      }
+      if (part === 'off' || part === 'mix') {
+        if (this.streak >= 1) this.say(t, 'そう、そこが裏！', 2.4, 'first');
+        else if (this.streak === 0 && this.slips >= 2 && t - this.saidAt > 3) {
+          const ms = this.judged.slice(-3).filter((n) => n.sub !== 'on' && n.ms !== undefined).map((n) => n.ms);
+          const m = ms.length ? ms.reduce((x, y) => x + y, 0) / ms.length : 0;
+          this.say(t, m < -40 ? 'ちょっと早い。草がのびるまで待って' : m > 40 ? 'ちょっと遅い。ドンのすぐあと' : 'ドンのあと、草がのびたら打つ', 3);
+        }
+      }
+      return;
+    }
+    if (this.lessonEnd && b >= 0 && this.part !== 'song') { this.part = 'song'; this.app.coach.hold(''); this.slips = 0; this.streak = 0; this.say(t, 'できた！ ここから本番', g.spb * 4); this.app.lessonDone(); }
+    if (this.auto || t - this.saidAt < 14) return;
+    if (this.streak >= 10) this.say(t, '裏に乗れてる。そのまま！', 3, 'click');
+    else if (this.slips >= 3) { this.slips = -4; this.say(t, this.opts.mode === 'on' ? 'だいじょうぶ。ドンを聞いて、いっしょに' : 'だいじょうぶ。草といっしょに沈んで、のびる', 3.6); }
   }
 
   mult() { return this.combo >= 50 ? 4 : this.combo >= 25 ? 3 : this.combo >= 10 ? 2 : 1; }
@@ -330,7 +403,9 @@ export class PlaySession {
     }
     let count = '';
     if (songT < this.resumeFrom) count = `${Math.ceil((this.resumeFrom - songT) / grid.spb)}`;
-    return { score: this.score, combo: this.combo, mult: this.mult(), pos, marks, timing: this.lastTiming, progress: Math.max(0, Math.min(1, songT / this.endT)), count };
+    const bar = songT < this.lessonEnd && this.player.bars[Math.max(0, barI)];
+    const part = bar && bar.lesson ? bar.lesson.part : '';
+    return { part, score: this.score, combo: this.combo, mult: this.mult(), pos, marks, timing: this.lastTiming, progress: Math.max(0, Math.min(1, songT / this.endT)), count };
   }
 
   results() {

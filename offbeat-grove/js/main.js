@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { store } from './store.js';
 import { AudioEngine } from './audio.js';
-import { World } from './world.js';
+import { World, LAKE_Y, heightAt } from './world.js';
+import { Groove } from './groove.js';
 import { Lane } from './lane.js';
 import { Targets } from './targets.js';
 import { FX } from './fx.js';
 import { Input, DeskGloves } from './gloves.js';
-import { MenuPanel, PausePanel, ResultsPanel, Hud, LegendPanel } from './vrui.js';
+import { MenuPanel, PausePanel, ResultsPanel, Hud, Coach, LegendPanel } from './vrui.js';
 import { songById } from './songs.js';
 import { autoSync, micPermission } from './autosync.js';
 import { GenPlayer, TrackPlayer, YTPlayer } from './player.js';
@@ -19,6 +20,7 @@ import { DomUI } from './dom.js';
 import { clamp, smoothstep } from './util.js';
 
 const params = new URLSearchParams(location.search);
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
 
 class App {
   constructor() {
@@ -26,6 +28,7 @@ class App {
     this.params = params;
     for (const k of ['song', 'mode', 'diff', 'guide', 'length']) if (params.get(k)) store.data[k] = params.get(k);
     if (params.get('quality')) store.data.quality = params.get('quality');
+    if (params.has('lesson')) store.data.lesson = params.get('lesson') !== '0';
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('shot') }));
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     r.setSize(innerWidth, innerHeight);
@@ -37,13 +40,16 @@ class App {
     document.getElementById('stage').appendChild(r.domElement);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 4000);
+    this.fitView();
     this.camera.position.set(0, 1.6, 0);
     this.world = new World(r, this.scene, store.data.quality);
     this.playRoot = new THREE.Group();
     this.scene.add(this.playRoot);
     this.lane = new Lane(this.playRoot);
     this.targets = new Targets(this.playRoot);
-    this.fx = new FX(this.playRoot);
+    this.fx = new FX(this.playRoot, this.targets.glowT);
+    this.groove = new Groove();
+    this.fwd = new THREE.Vector2(0, -1);
     this.input = new Input(this.scene);
     this.desk = new DeskGloves(this.input);
     this.audio = new AudioEngine(store);
@@ -53,7 +59,8 @@ class App {
     this.hud = new Hud();
     this.legend = new LegendPanel();
     this.scene.add(this.menu.mesh, this.pausePanel.mesh, this.resultsPanel.mesh, this.legend.mesh);
-    this.playRoot.add(this.hud.mesh);
+    this.coach = new Coach();
+    this.playRoot.add(this.hud.mesh, this.coach.mesh);
     this.state = 'menu';
     this.xr = false;
     this.auto = false;
@@ -74,10 +81,17 @@ class App {
     if (params.has('autoplay')) setTimeout(() => this.startDesk(true), 300);
   }
 
+  // 70° high on a wide screen; an upright phone sees higher, so that both hands' targets still fit side by side
+  fitView() {
+    const c = this.camera;
+    c.aspect = innerWidth / innerHeight;
+    c.fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(27)) / c.aspect)), 70, 96);
+    c.updateProjectionMatrix();
+  }
+
   resize() {
     if (this.renderer.xr.isPresenting) return;
-    this.camera.aspect = innerWidth / innerHeight;
-    this.camera.updateProjectionMatrix();
+    this.fitView();
     this.renderer.setSize(innerWidth, innerHeight);
   }
 
@@ -194,6 +208,9 @@ class App {
     this.menuMsg = '';
     if (this.player) this.player.stop();
     this.targets.clear();
+    this.fx.clear();
+    this.coach.clear();
+    this.groove.reset();
     let player, title;
     if (ys) {
       const sync = this.ytSync(ys);
@@ -206,7 +223,7 @@ class App {
       title = this.track.name;
     } else {
       const song = songById(s.song === 'track' ? 'skank' : s.song);
-      player = new GenPlayer(this.audio, song, { length: s.length, bpm: song.drill ? s.drillBpm : undefined });
+      player = new GenPlayer(this.audio, song, { length: s.length, bpm: song.drill ? s.drillBpm : undefined, lesson: s.lesson && !this.auto });
       title = song.drill ? `${song.title}（BPM ${s.drillBpm}）` : song.title;
     }
     const seed = parseInt(params.get('seed'), 10) || ((Date.now() / 1000) | 0);
@@ -225,6 +242,9 @@ class App {
     }
     // the scoreboard floats above the approach path, where your eyes already are
     this.hud.mesh.position.set(0, eyeY + 0.6, -3.1);
+    this.coach.mesh.position.set(0, eyeY + 0.86, -3.07);
+    this.coach.mesh.rotation.set(0.14, 0, 0);
+    this.fwd.set(-Math.sin(this.playRoot.rotation.y), -Math.cos(this.playRoot.rotation.y));
     this.targets.showZones(eyeY, POS.straight);
     this.hud.mesh.rotation.set(0.12, 0, 0);
     this.session = new PlaySession(this, { notes, player, opts: { ...s }, title, eyeY, auto: this.auto && !this.xr, keys: !this.xr && !this.auto });
@@ -264,6 +284,7 @@ class App {
     if (this.player && this.player.kind === 'youtube') this.player.stop(); // don't leave the video running
     this.lastResults = res;
     this.resultsPanel.res = res;
+    this.coach.clear();
     this.targets.clear();
     this.state = 'results';
     this.audio.ambience('menu');
@@ -275,6 +296,8 @@ class App {
     if (this.player) this.player.stop();
     this.player = null;
     this.session = null;
+    this.coach.clear();
+    this.fx.clear();
     this.targets.clear();
     this.state = 'menu';
     this.auto = false;
@@ -284,6 +307,29 @@ class App {
   }
 
   duck(sec = 0.6) { this.duckT = sec; }
+
+  // the practice was played to its end: from now on the songs start straight away
+  lessonDone() { store.set({ lesson: false }); }
+
+  // the valley's answer to a good hit: a wave of light runs from the fist through the grass, and an offbeat
+  // also sends a seed of light over it that touches the lake exactly one beat later — on the next ウラ — with
+  // rings on the water and a far bell
+  answer(n, at, grade, midi) {
+    const p = this.playRoot.localToWorld(_a.copy(at));
+    const off = n.sub !== 'on', best = grade === 'perfect';
+    this.world.wave(p.x, p.z, (best ? 1 : 0.6) * (off ? 1 : 0.5));
+    if (!off && store.data.mode !== 'on') return;
+    const g = this.player.grid, side = n.hand === 'L' ? -1 : 1;
+    const lake = this.fwd.y < -0.35;
+    if (lake) _b.set(side * (13 + Math.random() * 20), LAKE_Y + 0.1, -64 - Math.random() * 22);
+    else {
+      _b.set(p.x + this.fwd.x * 38 - this.fwd.y * side * 7, 0, p.z + this.fwd.y * 38 + this.fwd.x * side * 7);
+      _b.y = Math.max(LAKE_Y, heightAt(_b.x, _b.z)) + 0.4;
+    }
+    const x = _b.x, z = _b.z;
+    this.fx.seed(at, this.playRoot.worldToLocal(_b), this.songT, n.t + g.spb, lake ? () => this.world.ring(x, z, best ? 1 : 0.65) : null);
+    if (this.player.seg && midi) this.audio.echo(this.player.ctxTime(n.t + g.spb), midi, (best ? 1 : 0.6) * (0.5 + 0.5 * this.groove.you), side * 0.55);
+  }
 
   // which VR panels show, placed in front of you
   panels() {
@@ -331,6 +377,7 @@ class App {
     }
     this.stopPreview();
     this.renderer.xr.setFramebufferScaleFactor(store.data.quality === 'low' ? 0.85 : 1.0);
+    this.renderer.xr.setReferenceSpace(null);
     await this.renderer.xr.setSession(session);
     this.xr = true;
     this.input.bindSession(session);
@@ -344,8 +391,26 @@ class App {
     // (The Meta button itself is reserved by the system and never reaches the page as a button press.)
     session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible') this.pause(); });
     this.needPlace = true;
+    this.faced = false;
     this.toMenu();
     this.dom.onState();
+  }
+
+  // entering VR: whichever way you happen to stand, the lake lies ahead of you. Done once, before the menu
+  // shows; the world never turns after that. Returns true when the view changes with the next frame.
+  faceLake() {
+    const base = this.renderer.xr.getReferenceSpace(), h = this.input.head;
+    const f = _a.set(0, 0, -1).applyQuaternion(this.input.headQuat);
+    const yaw = Math.atan2(-f.x, -f.z);
+    if (this.faced || h.y === 0 || Math.abs(yaw) < 0.12 || Math.hypot(f.x, f.z) < 0.3 || typeof XRRigidTransform === 'undefined') return false;
+    this.faced = true;
+    try {
+      const to = new XRRigidTransform({ x: h.x, y: 0, z: h.z }, { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
+      this.renderer.xr.setReferenceSpace(base.getOffsetReferenceSpace(to));
+      // the headset's own "reset view" already puts straight ahead ahead: then this offset has to go
+      base.addEventListener('reset', () => { if (this.xr) { this.renderer.xr.setReferenceSpace(null); this.needPlace = true; } }, { once: true });
+      return true;
+    } catch { return false; }
   }
 
   onXREnd() {
@@ -414,6 +479,29 @@ class App {
     this.input.headQuat.copy(src.quaternion);
   }
 
+  // things that happen once per beat or ウラ
+  onBeat(sess, beat) {
+    const b = Math.floor(beat), h = Math.floor(beat + 0.5);
+    if (b !== this.lastB) {
+      this.lastB = b;
+      // the beat, tapped into both hands: the body carries 1 2 3 4 while the fists play in between
+      if (this.xr && b >= 0) {
+        const lv = (b % 4 === 0 ? 0.3 : 0.2) * sess.guideAt(this.songT);
+        if (lv > 0.03) { this.input.gloves.L.tick(lv); this.input.gloves.R.tick(lv); }
+      }
+    }
+    if (h !== this.lastH) {
+      this.lastH = h;
+      if (this.groove.open > 0.45) this.world.ring((Math.random() - 0.5) * 70, -66 - Math.random() * 60, this.groove.open * 0.4);
+    }
+    if (this.groove.peak) { // the chorus opens the valley
+      const p = this.playRoot.position;
+      this.world.wave(p.x, p.z, 1.3, 27);
+      this.world.flock();
+      for (let i = 0; i < 3; i++) this.world.ring((i - 1) * 24, -78 + Math.abs(i - 1) * 10, 1);
+    } else if (this.groove.you > 0.86 && !sess.flew && this.songT > sess.lessonEnd) { sess.flew = true; this.world.flock(); }
+  }
+
   // ---- every frame ----
   frame(time, xrFrame) {
     const dt = Math.min(0.05, this.clock.getDelta());
@@ -421,7 +509,7 @@ class App {
     const xr = this.renderer.xr.isPresenting;
     if (xr && xrFrame) {
       this.input.readXR(xrFrame, this.renderer.xr.getReferenceSpace(), dt);
-      if (this.needPlace) { this.needPlace = false; this.menu.visible = false; this.panels(); }
+      if (this.needPlace && !this.faceLake()) { this.needPlace = false; this.menu.visible = false; this.panels(); }
     } else this.deskCamera(dt);
 
     if (this.yt) this.yt.sample();
@@ -457,26 +545,36 @@ class App {
     }
     if (xr) this.xrPointers();
 
-    // lane, HUD, beat pulse
-    let pulse = 0;
-    const g = sess && sess.player.grid;
+    this.targets.update(dt);
+
+    // lane, HUD, and the beat the whole meadow moves to
+    const G = this.groove;
     if (sess && (this.state === 'play' || this.state === 'paused')) {
+      const g = sess.player.grid;
       const beat = (this.songT - g.t0) / g.spb;
+      const bar = beat >= 0 && sess.player.bars[Math.floor(beat / 4)];
       this.lane.set(beat, g.spb, sess.speed, store.data.labels, store.data.mode === 'sync');
       this.lane.fade(1, dt);
       this.hud.set(sess.hud(this.songT));
-      const bar = sess.player.bars[Math.floor(beat / 4)];
-      if (beat >= 0 && bar) pulse = Math.exp(-(beat - Math.floor(beat)) * 5) * (bar.e >= 1 ? 1 : 0.4);
-      this.targets.pulseZones(beat >= 0 ? Math.exp(-(beat - Math.floor(beat)) * 6) : 0);
-    } else this.lane.fade(0, dt);
+      G.update(dt, this.t, beat, bar ? bar.e : 0, true);
+      if (this.state === 'play') this.onBeat(sess, beat);
+      this.targets.pulseZones(G.dip, G.bloom);
+    } else {
+      this.lane.fade(0, dt);
+      const v = this.preview;
+      const beat = v && v.playing && v.grid ? (v.songTime(performance.now() + 12) - v.grid.t0) / v.grid.spb : null;
+      G.update(dt, this.t, beat, 1, false);
+    }
+    this.coach.update(this.state === 'paused' ? 0 : dt);
     for (const s of ['L', 'R']) this.input.gloves[s].update(dt);
 
-    const headQ = this.input.headQuat;
-    const localQ = this.playRoot.quaternion.clone().invert().multiply(headQ);
-    this.fx.update(dt, localQ);
-    const vh = xr ? 1800 : this.renderer.domElement.height;
+    const headPos = xr ? this.input.head : this.camera.position;
+    _qa.copy(this.playRoot.quaternion).invert();
+    this.fx.update(this.state === 'paused' ? 0 : dt, _qb.copy(_qa).multiply(this.input.headQuat), this.songT, _a.copy(headPos).sub(this.playRoot.position).applyQuaternion(_qa));
+    const eye = xr && this.renderer.xr.getCamera().cameras[0]; // sizes of points are in pixels of one eye
+    const vh = xr ? (eye && eye.viewport && eye.viewport.w) || 1800 : this.renderer.domElement.height;
     this.fx.uScale.value = vh;
-    this.world.update(this.t, pulse, xr ? this.input.head : this.camera.position, vh);
+    this.world.update(this.t, dt, G, this.fwd, headPos, vh);
     this.audio.tick(dt);
     this.renderer.render(this.scene, this.camera);
   }

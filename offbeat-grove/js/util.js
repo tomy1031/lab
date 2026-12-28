@@ -97,6 +97,13 @@ export function mergeGeos(list) {
   return m;
 }
 
+// a cherry petal, 2 units long, cupped a little: rounded, with the small notch at its tip (4 triangles)
+export function petalShape(g) {
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 0.62, 0, 0.28, 0.4, 0.86, 0.12, 0, 0.62, 0, -0.4, 0.86, 0.12, -0.62, 0, 0.28], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]);
+  return g;
+}
+
 // a canvas whose texture is ready for three.js (sRGB, mipmapped)
 export function canvasTexture(w, h) {
   const canvas = document.createElement('canvas');

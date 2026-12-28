@@ -52,6 +52,8 @@ function hintAtlas() {
   return tex;
 }
 
+const FWD = new THREE.Vector3(0, 0, 1);
+
 // ---- textures, drawn once on canvases ----
 export function drawIcon(x, kind, cx, cy, s) {
   x.save();
@@ -139,13 +141,13 @@ const trailTex = () => softTex((x, s) => {
 // glossy glowing orb: soft key light from above-left, bright rim (fresnel), colour per hand
 function orbMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color() }, uNear: { value: 0 }, uDim: { value: 0 } },
+    uniforms: { uColor: { value: new THREE.Color() }, uNear: { value: 0 }, uDim: { value: 0 }, uCrack: { value: 0 } },
     vertexShader: /* glsl */ `
-      varying vec3 vN; varying vec3 vV;
-      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      varying vec3 vN; varying vec3 vV; varying vec3 vO;
+      void main() { vO = normal; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uColor; uniform float uNear, uDim;
-      varying vec3 vN; varying vec3 vV;
+      uniform vec3 uColor; uniform float uNear, uDim, uCrack;
+      varying vec3 vN; varying vec3 vV; varying vec3 vO;
       void main() {
         vec3 n = normalize(vN), v = normalize(vV);
         vec3 l = normalize(vec3(-0.45, 0.75, 0.55));
@@ -156,6 +158,15 @@ function orbMaterial() {
         c += mix(uColor, vec3(1.0), 0.45) * fres * (0.75 + 0.9 * uNear);
         c += uColor * uNear * 0.35;
         c = mix(c, vec3(dot(c, vec3(0.33))) * 0.6, uDim);
+        if (uCrack > 0.0) { // light breaks out along the seams of the shell: the edges of an icosahedron, found
+          vec3 a = abs(normalize(vO)); // as the places where the two nearest face centres are equally near
+          const float G = 1.618034;
+          float m[7] = float[7](a.x + a.y + a.z, a.y * G + a.z / G, a.z * G + a.x / G, a.x * G + a.y / G, a.y * G - a.z / G, a.z * G - a.x / G, a.x * G - a.y / G);
+          float hi = -1.0, lo = -1.0;
+          for (int i = 0; i < 7; i++) { if (m[i] > hi) { lo = hi; hi = m[i]; } else lo = max(lo, m[i]); }
+          float seam = 1.0 - smoothstep(0.05, 0.19, (hi - lo) / uCrack);
+          c = mix(c + uColor * uCrack * 0.3, vec3(1.25, 1.12, 0.8), seam);
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -190,6 +201,8 @@ export class Targets {
     this.warnMat = new THREE.MeshBasicMaterial({ color: '#ff5d3a', transparent: true, opacity: 0.4, depthWrite: false });
     this.pool = [];
     this.logPool = [];
+    this.struck = []; // orbs that were hit and are still giving way
+    this._d = new THREE.Vector3();
     this.zones = this._zones();
     this.hintAtlas = hintAtlas();
     this.hintGeo = new THREE.PlaneGeometry(0.48, 0.06);
@@ -254,6 +267,7 @@ export class Targets {
     t.orb.material.uniforms.uColor.value.copy(col);
     t.orb.material.uniforms.uNear.value = 0;
     t.orb.material.uniforms.uDim.value = 0;
+    t.orb.material.uniforms.uCrack.value = 0;
     t.glow.material.color.copy(col);
     t.trail.material.color.copy(col);
     t.rim.material = this.rimMat[note.sub];
@@ -294,6 +308,49 @@ export class Targets {
     for (const m of [t.ring, t.glow, t.trail, t.icon, t.badge]) m.visible = false;
   }
 
+  // a glove landed: the orb gives way for a few frames (squashed onto the fist, light in its cracks), then
+  // onBreak(p) is called and it is gone. A weak push or a badly timed hit doesn't break it: it is only shoved off.
+  strike(t, p, dir, power, grade, onBreak) {
+    this.miss(t);
+    t.orb.material.uniforms.uDim.value = 0;
+    if (t.hint) { t.hint.visible = false; t.hint = null; }
+    t.note.obj = null;
+    t.hit = { age: 0, dir, power: Math.min(9, Math.max(1.5, power)), breaks: grade !== 'weak' && grade !== 'bad', bad: grade === 'bad', onBreak };
+    t.g.position.copy(p);
+    t.g.scale.setScalar(1);
+    t.g.quaternion.setFromUnitVectors(FWD, this._d.fromArray(dir));
+    this.struck.push(t);
+  }
+
+  update(dt) {
+    for (let i = this.struck.length - 1; i >= 0; i--) {
+      const t = this.struck[i], h = t.hit;
+      h.age += dt;
+      const u = t.orb.material.uniforms;
+      this._d.fromArray(h.dir);
+      if (h.breaks) {
+        const s = Math.min(1, h.age / 0.035);
+        t.g.position.addScaledVector(this._d, h.power * 0.4 * dt);
+        t.g.scale.set(1 + 0.34 * s, 1 + 0.34 * s, 1 - 0.5 * s);
+        u.uCrack.value = s;
+        u.uNear.value = s;
+        if (h.age < 0.05) continue;
+        h.onBreak(t.g.position);
+      } else {
+        // it wobbles like a ball and floats away; mistimed ones lose their colour and drop
+        const f = h.age / 0.6, w = Math.sin(h.age * 38) * 0.3 * Math.exp(-h.age * 7);
+        t.g.position.addScaledVector(this._d, h.power * 0.45 * Math.exp(-h.age * 3) * dt);
+        t.g.position.y -= (h.bad ? 2.2 : 0.5) * h.age * dt;
+        const k = Math.max(0.001, 1 - f * f);
+        t.g.scale.set((1 + w) * k, (1 + w) * k, (1 - w) * k);
+        u.uDim.value = h.bad ? Math.min(1, h.age * 7) : 0;
+        if (f < 1) continue;
+      }
+      this.struck.splice(i, 1);
+      this.release(t);
+    }
+  }
+
   _spawnLog(note) {
     let t = this.logPool.find((p) => !p.note);
     if (!t) {
@@ -327,6 +384,7 @@ export class Targets {
   }
 
   clear() {
+    this.struck.length = 0;
     for (const t of [...this.pool, ...this.logPool]) if (t.note) { t.note.obj = null; this.release(t); }
     this.zones.group.visible = false;
   }
@@ -353,11 +411,12 @@ export class Targets {
     this.zones.group.visible = true;
   }
 
-  pulseZones(pulse) {
+  // small on the beat, open and brighter on the ウラ, like everything in the meadow
+  pulseZones(dip, bloom) {
     for (const s of ['L', 'R']) {
       const m = this.zones.rings[s];
-      m.material.opacity = 0.07 + pulse * 0.13;
-      m.scale.setScalar(0.8 + pulse * 0.05);
+      m.material.opacity = 0.07 + dip * 0.05 + bloom * 0.14;
+      m.scale.setScalar(0.82 - dip * 0.06 + bloom * 0.07);
     }
   }
 }

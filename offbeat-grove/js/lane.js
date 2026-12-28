@@ -78,8 +78,8 @@ export class Lane {
             rgb = mix(rgb, onb ? vec3(1.0) : vec3(1.0, 0.8, 0.3), lab); a = max(a, lab * 0.95);
           }
           float hit = (1.0 - smoothstep(0.012, 0.05, abs(d))) * inLane;
-          float pulse = exp(-fract(uBeat) * 7.0);
-          rgb = mix(rgb, vec3(1.0, 0.97, 0.85), hit); a = max(a, hit * (0.55 + 0.45 * pulse));
+          float pulse = exp(-fract(uBeat) * 7.0), ura = exp(-fract(uBeat + 0.5) * 6.0); // white on the beat, gold on the ウラ
+          rgb = mix(rgb, mix(vec3(1.0, 0.98, 0.92), vec3(1.0, 0.72, 0.16), ura), hit); a = max(a, hit * (0.5 + 0.5 * max(pulse, ura)));
           a *= (1.0 - smoothstep(9.0, 14.0, d)) * smoothstep(-0.7, -0.25, d) * uAlpha;
           gl_FragColor = vec4(rgb, a);
           #include <colorspace_fragment>

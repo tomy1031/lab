@@ -5,7 +5,9 @@
 //   start(atCtx, fromT, countIn)  start at AudioContext time atCtx, from song time fromT, after countIn beats of clicks
 //   stop()    cut everything that was scheduled
 //   songTime(perfMs)  song time of the sound that reaches the ear at that moment
-import { planBars, STYLES } from './songs.js';
+import { planBars, STYLES, LESSON_BARS } from './songs.js';
+
+const FOUR_ON_FLOOR = new Set(['house', 'rock', 'drill']);
 
 class BasePlayer {
   constructor(audio) {
@@ -38,14 +40,15 @@ class BasePlayer {
 }
 
 export class GenPlayer extends BasePlayer {
-  constructor(audio, song, { length = 'full', bpm } = {}) {
+  constructor(audio, song, { length = 'full', bpm, lesson = false } = {}) {
     super(audio);
     this.kind = 'gen';
     this.song = song;
     const b = bpm || song.bpm;
     this.grid = { bpm: b, spb: 60 / b, t0: 0 };
     this.barDur = this.grid.spb * 4;
-    this.bars = planBars(song, length);
+    this.bars = planBars(song, length, lesson);
+    this.lessonEnd = lesson ? LESSON_BARS * this.barDur : 0; // song time where the practice ends
     this.duration = this.bars.length * this.barDur + 2.5;
   }
   start(atCtx, fromT = 0, countIn = 0) {
@@ -69,6 +72,8 @@ export class GenPlayer extends BasePlayer {
         at: (s) => { const t = t0 + s * step; return t < minCtx || t < now - 0.01 ? null : t; },
       };
       style(B);
+      // in the practice a kick on every beat, so there is always something to bend the knees to
+      if (bar.lesson && !FOUR_ON_FLOOR.has(this.song.style)) for (const s of [0, 4, 8, 12]) S.drum(this.seg, 'kickSoft', B.at(s), s % 8 ? 0.65 : 0.3);
     }
   }
   // the chord under song time t (hit sounds are tuned to it)
