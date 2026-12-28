@@ -45,7 +45,7 @@ export class Sim {
   handSign() { return this.get('hand') === 'left' ? -1 : 1; }
 
   // ── sessions ───────────────────────────────────────────────────────────
-  start(mode) {
+  start(mode, wait = 0.6) {
     this.mode = mode;
     this.stats = this.freshStats();
     this.cpu.setLevel(this.get('level'));
@@ -57,7 +57,7 @@ export class Sim {
     this.serveCourt = 'deuce'; this.second = false;
     this.emit({ type: 'session', mode });
     this.cpu.place(0, -(COURT.halfLen + 0.8));
-    this.schedule(0.6, () => this.nextBall());
+    this.schedule(wait, () => this.nextBall());
     this.phase = 'between';
   }
   schedule(t, fn) { this.timer = t; this.next = fn; }
@@ -123,7 +123,7 @@ export class Sim {
     const c = { x: this.cpu.s.x - 0.6, y: 0.95, z: this.cpu.s.z + 0.45 };
     const fhX = this.handSign();
     const T = { x: (this.rand() < 0.5 ? fhX : -fhX) * (1.2 + this.rand() * 1.2), z: COURT.halfLen - 2.6 - this.rand() * 1.4 };
-    const sp = 16 + this.get('level') * 2;
+    const sp = 14 + this.get('level') * 2;
     const sol = solveSafe(c, T, sp, 150, this.surf, 0.6);
     this.judge.startRally('c', true);
     this.launch(c, sol, 'c');

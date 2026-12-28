@@ -4,10 +4,11 @@
 // Racket frame (local): +Y along the shaft toward the tip, +Z the string-bed normal, +X across the face.
 // Origin = the middle of the hand on the grip. A standard racket: 68.5 cm long, 100 in² head (33 × 25 cm).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BALL_R, contact, racketACOR, STRING_MU } from './physics.js';
 
 export const RACKET = {
-  length: 0.685, butt: -0.075,      // butt cap below the hand
+  length: 0.685, butt: -0.055,      // butt cap just below the little finger
   headC: 0.45,                       // head centre above the hand
   a: 0.165, b: 0.125,                // string bed half-length / half-width
   rim: 0.022,                        // frame beyond the strings
@@ -33,12 +34,17 @@ function stringTexture() {
   return t;
 }
 
-/** builds the racket mesh (local racket frame) */
+/** builds the racket (local racket frame): the frame, grip and trim in one mesh, and the strings (.strings) */
 export function buildRacketMesh(color = 0x1e2a44, accent = 0xe8b928) {
   const R = RACKET;
   const g = new THREE.Group();
-  const frameMat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.3 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.4, metalness: 0.2 });
+  const parts = [];
+  const add = (geo, col) => {
+    const q = geo.index ? geo.toNonIndexed() : geo, c = new THREE.Color(col), n = q.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+    q.setAttribute('color', new THREE.BufferAttribute(a, 3)); q.deleteAttribute('uv');
+    parts.push(q);
+  };
   // head: an elliptical tube
   const pts = [];
   const ra = R.a + R.rim * 0.5, rb = R.b + R.rim * 0.5;
@@ -50,47 +56,37 @@ export function buildRacketMesh(color = 0x1e2a44, accent = 0xe8b928) {
     pts.push(new THREE.Vector3(x, R.headC + y, 0));
   }
   const curve = new THREE.CatmullRomCurve3(pts, true);
-  const head = new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 0.0105, 8, true), frameMat);
-  head.scale.z = 1.6;   // the frame is deeper (24 mm) than it is wide
-  g.add(head);
+  add(new THREE.TubeGeometry(curve, 72, 0.0105, 8, true).scale(1, 1, 1.6), color);   // the frame is deeper (24 mm) than it is wide
+  // two bright flashes on the shoulders of the head
+  for (const s of [-1, 1]) {
+    const arc = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => curve.getPointAt(((s > 0 ? 0.1 : 0.76) + i * 0.0175) % 1)));
+    add(new THREE.TubeGeometry(arc, 14, 0.0124, 8, false).scale(1, 1, 1.6), accent);
+  }
   // throat: two beams from the bottom of the head to the shaft
   const throatTop = R.headC - ra;
   for (const s of [-1, 1]) {
     const a = new THREE.Vector3(s * 0.055, throatTop + 0.012, 0);
     const b = new THREE.Vector3(0, 0.13, 0);
-    const len = a.distanceTo(b);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, len, 8), frameMat);
-    beam.position.copy(a).add(b).multiplyScalar(0.5);
-    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize());
-    beam.scale.z = 1.5;
-    g.add(beam);
+    const beam = new THREE.CylinderGeometry(0.0095, 0.0095, a.distanceTo(b), 8).scale(1, 1, 1.5);
+    beam.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize()));
+    beam.translate((a.x + b.x) / 2, (a.y + b.y) / 2, 0);
+    add(beam, color);
   }
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.02), frameMat);
-  bridge.position.set(0, throatTop + 0.006, 0);
-  g.add(bridge);
+  add(new THREE.BoxGeometry(0.11, 0.012, 0.02).translate(0, throatTop + 0.006, 0), color);
   // shaft + handle (octagonal grip with a wrap)
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.1, 8), frameMat);
-  shaft.position.y = 0.09;
-  g.add(shaft);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0165, 0.2, 8),
-    new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.9 }));
-  grip.position.y = -0.03 + 0.03;
-  grip.rotation.y = Math.PI / 8;
-  g.add(grip);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.017, 0.016, 8), accentMat);
-  cap.position.y = R.butt + 0.008;
-  g.add(cap);
+  add(new THREE.CylinderGeometry(0.012, 0.014, 0.1, 8).translate(0, 0.09, 0), color);
+  // the grip runs from the butt cap up to the shaft (19 cm); the hand holds it near the butt
+  const gripLen = 0.19;
+  add(new THREE.CylinderGeometry(0.0155, 0.0165, gripLen, 8).rotateY(Math.PI / 8).translate(0, R.butt + 0.012 + gripLen / 2, 0), 0xf2f2ee);
+  add(new THREE.CylinderGeometry(0.019, 0.017, 0.016, 8).translate(0, R.butt + 0.008, 0), accent);
+  add(new THREE.BoxGeometry(0.02, 0.012, 0.008).translate(0, R.headC - R.a + 0.03, 0), accent);   // damper
+  g.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.15 })));
   // strings
-  const sGeo = new THREE.CircleGeometry(1, 48);
-  const strings = new THREE.Mesh(sGeo, new THREE.MeshBasicMaterial({ map: stringTexture(), transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  const strings = g.strings = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ map: stringTexture(), transparent: true, side: THREE.DoubleSide, depthWrite: false }));
   strings.scale.set(R.b, R.a, 1);
   strings.position.y = R.headC;
   g.add(strings);
-  // damper
-  const damp = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.008), accentMat);
-  damp.position.set(0, R.headC - R.a + 0.03, 0);
-  g.add(damp);
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
 
@@ -112,7 +108,9 @@ export class RacketBody {
     this.valid = false;
     this.cooldown = 0;
     this.power = 1;
+    this.forgive = 0;       // m: how far beside the strings a ball still counts as met (with the shot assist)
     this.enabled = true;
+    this.normal = new THREE.Vector3(0, 0, -1);      // the face at the last hit, on the side the ball left
   }
   /** new frame pose (world) */
   setPose(p, q, dt) {
@@ -183,9 +181,12 @@ export class RacketBody {
         const u = (_loc.y - RACKET.headC) / RACKET.a, t = _loc.x / RACKET.b;
         const rho = Math.hypot(u, t);
         const rimRho = 1 + (RACKET.rim + r * 0.6) / RACKET.b;
-        if (rho <= rimRho) {
+        const soft = this.forgive / RACKET.b;
+        if (rho <= rimRho + soft) {
           const side = Math.abs(dPrev) > r ? sideStart : Math.sign(dc) || sideStart;
-          return { s: sc, a: a0 + (a1 - a0) * sc, local: { x: _loc.x, y: _loc.y }, u, t, rho, frame: rho > 1, side };
+          // with the assist, a ball just off the strings is taken as an off-centre hit instead of a frame shot
+          const kIn = rho > 1 && rho <= 1 + soft * 1.6 ? 0.96 / rho : 1;
+          return { s: sc, a: a0 + (a1 - a0) * sc, local: { x: _loc.x * kIn, y: RACKET.headC + (_loc.y - RACKET.headC) * kIn }, u: u * kIn, t: t * kIn, rho: rho * kIn, frame: rho * kIn > 1, side };
         }
         if (Math.sign(d) !== Math.sign(dPrev)) return null;   // passed beside the head
       }
@@ -220,6 +221,7 @@ export class RacketBody {
       const twist = 0.14 * hit.t * Math.min(1, Math.abs(relN) / 40);
       n.addScaledVector(_aw, twist * Math.sign(hit.side || 1) * hit.side).normalize();
     }
+    this.normal.copy(_n);
     contact(ball, n, vr, e, mu);
     this.cooldown = 0.12;
     return {

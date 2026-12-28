@@ -29,8 +29,11 @@ export class Player {
     this.pitch = 0;
     this.time = 0;
     this.prevBody = null;
+    this.touch = false;        // on a phone
   }
   get(k) { return this.settings.get(k); }
+  /** the way you move now (nobody can jog a phone: there you run by yourself) */
+  get moveMode() { const m = this.get('moveMode'); return m === 'step' && this.touch ? 'auto' : m; }
 
   /** world position of the body (under the head in VR; the rig itself on PC, where the camera follows behind) */
   bodyWorld(out = _v) {
@@ -67,7 +70,7 @@ export class Player {
    */
   update(dt, sim, input, xr) {
     this.time += dt;
-    const mode = this.get('moveMode');
+    const mode = this.moveMode;
     const vmax = this.get('maxSpeed'), acc = this.get('accel'), dec = this.get('decel');
     // stepping detector (always fed so the HUD can show the cadence)
     const head = this.camera.position;
@@ -115,6 +118,7 @@ export class Player {
         if (input.key('ArrowRight') || input.key('KeyD')) sx += 1;
         if (input.key('ArrowUp') || input.key('KeyW')) sy -= 1;
         if (input.key('ArrowDown') || input.key('KeyS')) sy += 1;
+        if (Math.hypot(input.touchStick.x, input.touchStick.y) > 0.01) { sx = input.touchStick.x; sy = input.touchStick.y; }
         const gp = input.pad;
         if (gp) {
           if (gp.buttons[14]?.pressed) sx -= 1; if (gp.buttons[15]?.pressed) sx += 1;

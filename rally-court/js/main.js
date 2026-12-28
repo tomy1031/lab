@@ -31,7 +31,14 @@ if (lite) { renderer.shadowMap.enabled = false; renderer.xr.setFramebufferScaleF
 const scene = new THREE.Scene();
 const rig = new THREE.Group();
 scene.add(rig);
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.03, 900);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 900);
+// upright phones: open the view so that the court still fits across
+const fitView = () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = Math.max(62, Math.min(86, 2 * Math.atan(0.5 / camera.aspect) * 180 / Math.PI));
+  camera.updateProjectionMatrix();
+};
+fitView();
 camera.position.set(0, 1.65, 0);
 rig.add(camera);
 rig.position.set(0, 0, 12.6);
@@ -45,8 +52,7 @@ if (lite) { game.world.crowd.visible = false; scene.traverse((o) => { o.castShad
 RC.game = game; RC.settings = settings; RC.THREE = THREE; RC.renderer = renderer;
 
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
+  fitView();
   renderer.setSize(innerWidth, innerHeight);
 });
 
@@ -54,9 +60,17 @@ addEventListener('resize', () => {
 const menuEl = document.getElementById('menu');
 const hud = document.getElementById('pc-hud');
 const menuBtn = document.getElementById('pc-menu-btn');
+const bigTip = document.getElementById('big-tip');
+document.body.classList.toggle('touch', input.touch);
+const noVrHere = () => {
+  document.body.classList.add('no-vr');
+  if (input.touch) document.getElementById('play-pc').textContent = 'スマホで遊ぶ';
+};
 buildMenu(menuEl, settings);
 let playing = false;
+const menuOpen = () => !menuEl.classList.contains('hidden');
 function showMenu(on) {
+  if (on) bigTip.classList.add('hidden'), bigTip.textContent = '';
   menuEl.classList.toggle('hidden', !on);
   hud.classList.toggle('hidden', on || renderer.xr.isPresenting);
   menuBtn.classList.toggle('hidden', on || renderer.xr.isPresenting);
@@ -66,6 +80,10 @@ game.onPcMenu = (on) => showMenu(on);
 game.onHud = (lines) => {
   if (renderer.xr.isPresenting) return;
   const key = lines.join('|');
+  document.body.classList.toggle('stick', input.stickArea && !menuOpen());
+  // the first serves and rallies on a phone or PC: what to do now, large, in the middle
+  const say = game.newcomer && !menuOpen() ? lines[lines.length - 1] : '';
+  if (bigTip.textContent !== say) { bigTip.textContent = say; bigTip.classList.toggle('hidden', !say); }
   if (hud.dataset.key === key) return;
   hud.dataset.key = key;
   hud.innerHTML = lines.map((l, i) => (i === 0 ? `<b>${esc(l)}</b>` : i === lines.length - 1 ? `<span class="tip">${esc(l)}</span>` : esc(l))).join('<br>');
@@ -89,13 +107,16 @@ menuSnapshot = snap();
 const vrBtn = document.getElementById('enter-vr');
 const note = document.getElementById('xr-note');
 let xrSession = null;
+const noVr = `Meta Quest のブラウザで開くと、VR でラケットを振って遊べます。${input.touch ? 'スマホ' : 'ここ'}でもこのまま遊べます。`;
 if (navigator.xr) {
   navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
     vrBtn.disabled = !ok;
-    note.textContent = ok ? '' : 'このブラウザは VR に対応していません。Meta Quest のブラウザで開くと VR で遊べます（PC でも遊べます）。';
+    if (!ok) noVrHere();
+    note.textContent = ok ? '' : noVr;
   }).catch(() => { note.textContent = 'VR の確認に失敗しました。PC で遊べます。'; });
 } else {
-  note.textContent = 'このブラウザは WebXR に対応していません。Meta Quest のブラウザで開くと VR で遊べます（PC でも遊べます）。';
+  noVrHere();
+  note.textContent = noVr;
 }
 vrBtn.onclick = async () => {
   if (xrSession) { xrSession.end(); return; }

@@ -1,7 +1,7 @@
 // js/solver.js — inverse ballistics: the launch velocity that lands a ball with a given speed and spin on a
 // target point, clearing the net. Used by the CPU, the ball machine, the PC swing and the (optional) shot
 // assist. Same physics as the live ball.
-import { step, H, makeBall, netHeight, BALL_R } from './physics.js';
+import { step, H, makeBall, netHeight, BALL_R, COURT, inSingles, inServiceBox } from './physics.js';
 
 const _b = makeBall();
 const _ev = [];
@@ -155,4 +155,71 @@ export function assistShot(ball, target, amount, surf, allowSlow = false) {
   const ux = Math.sin(ph), uz = Math.cos(ph);
   ball.w.x = top * uz; ball.w.z = -top * ux;
   return true;
+}
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** where a launched ball comes down: { x, z, net: hit the net, clear } */
+function landing(ball, surf) {
+  const s = Math.hypot(ball.v.x, ball.v.y, ball.v.z), hs = Math.hypot(ball.v.x, ball.v.z) || 1e-6;
+  const r = flyOnce(ball.p, s, Math.asin(clamp(ball.v.y / s, -1, 1)), ball.v.x / hs, ball.v.z / hs, ball.w, surf);
+  return { x: r.bx, z: r.bz, net: r.range < 0, clear: r.clear };
+}
+
+/**
+ * Shot assist in VR. A ball that is going in is left alone: that is your shot. One that would miss is turned back
+ * by as much as it needs, up to a limit that grows with `amount` (0 = none … 1), so a slightly open face or a late
+ * swing still gives a ball in the court, and a wild one still flies out. What it costs is quality: the more help a
+ * ball needed, the slower and shorter it comes, and the opponent gets an easy one.
+ * Returns { why: null | 'long' | 'net' | 'wide' (what was wrong with the shot), used: 0 … 1 (share of the limit) }.
+ */
+export function helpShot(ball, amount, surf, serve = null) {
+  const v = ball.v, s0 = Math.hypot(v.x, v.y, v.z);
+  const L = COURT.halfLen, S = COURT.singlesHalfW, sign = serve === 'deuce' ? -1 : 1;   // the box is on −x for the deuce court
+  const isIn = (b) => !b.net && (serve ? inServiceBox(b.x, b.z, -1, serve) : inSingles(b.x, b.z, -1));
+  const b0 = landing(ball, surf);
+  if (s0 < 4 || isIn(b0)) return { why: null, used: 0 };
+  const deep = serve ? COURT.serviceZ : L;
+  const xIn = serve ? b0.x * sign > 0 && Math.abs(b0.x) < S : Math.abs(b0.x) < S;
+  const why = b0.net || b0.z > -0.5 ? 'net' : b0.z < -deep ? 'long' : xIn ? 'long' : 'wide';
+  if (amount <= 0 || v.z > -1) return { why, used: 0 };
+  // aim: inside the line it missed, further inside the further it missed
+  const P = ball.p, over = why === 'long' ? -b0.z - deep : 0;
+  const z = why === 'net' ? -(serve ? 5.0 : 8.0) : why === 'long' ? -(deep - Math.min(serve ? 1.8 : 4.6, serve ? 0.5 + 0.3 * over : 1.3 + 0.5 * over)) : clamp(b0.z, -deep + 0.4, serve ? -3.5 : -5);
+  let x = P.x + (v.x / v.z) * (z - P.z);
+  const lim = S - Math.min(1.6, 0.35 + 0.35 * Math.max(0, Math.abs(x) - S));
+  x = serve ? sign * clamp(x * sign, 0.45, lim) : clamp(x, -lim, lim);
+  const dx = x - P.x, dz = z - P.z, dl = Math.hypot(dx, dz) || 1;
+  const top = ball.w.x * (dz / dl) - ball.w.z * (dx / dl);
+  const th0 = Math.asin(clamp(v.y / s0, -1, 1)), ux = dx / dl, uz = dz / dl;
+  const spin = { x: top * uz, y: 0, z: -top * ux };
+  // the launch angle of the drive that lands there at pace f·s0, or null. A quick search in coarse steps (this runs
+  // on the frame of the hit): higher is longer
+  const solve = (f) => {
+    let a = -0.25, b = 0.75, r = null;
+    for (let i = 0; i < 9; i++) {
+      const m = (a + b) / 2, q = flyOnce(P, s0 * f, m, ux, uz, spin, surf, 3, H * 3, dl);
+      if (q.range < dl) a = m; else { b = m; r = q; }
+    }
+    return r && r.range <= dl + 0.6 && r.clear >= 0.08 ? b : null;
+  };
+  // at the ball's own pace, else slower, else (a weak ball) with a little more
+  let k = 1, th1 = solve(1);
+  for (const f of [0.84, 0.7]) if (th1 === null) { k = f; th1 = solve(f); }
+  for (let f = 1.15; th1 === null && f <= 1.001 + 0.7 * amount; f += 0.15) { k = f; th1 = solve(f); }
+  if (th1 === null) return { why, used: 1 };
+  let dph = Math.atan2(ux, uz) - Math.atan2(v.x, v.z);
+  while (dph > Math.PI) dph -= 2 * Math.PI;
+  while (dph < -Math.PI) dph += 2 * Math.PI;
+  // the limit: how far the launch may be turned (rad); less on a serve, which would never miss otherwise
+  const cap = (3 + 23 * amount) * (serve ? 0.75 : 1) * Math.PI / 180;
+  const need = Math.hypot(th1 - th0, dph) / cap;
+  // help costs pace: a shot that needed a lot of it floats over
+  const slow = 1 - 0.34 * Math.min(1, need);
+  if (k <= 1 && slow < k) { const t = solve(slow); if (t !== null) { k = slow; th1 = t; } }
+  const f = Math.min(1, 1 / Math.max(need, 1e-6));
+  const s = s0 * (1 + (k - 1) * f);
+  const th = th0 + (th1 - th0) * f, ph = Math.atan2(v.x, v.z) + dph * f;
+  v.x = s * Math.cos(th) * Math.sin(ph); v.y = s * Math.sin(th); v.z = s * Math.cos(th) * Math.cos(ph);
+  ball.w.x = top * Math.cos(ph); ball.w.y *= 0.5; ball.w.z = -top * Math.sin(ph);
+  return { why, used: Math.min(1, need) };
 }
