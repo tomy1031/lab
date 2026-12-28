@@ -30,8 +30,8 @@ export class VRUI {
     face(this.hud, new THREE.Vector3(0.62, TABLE_H + 0.3, 0.64), head);
     this.modal = new Board('modal', 1024, 1100, 0.72, { renderOrder: 70, depthTest: false });
     face(this.modal, new THREE.Vector3(0, TABLE_H + 0.42, 0.05), head);
-    this.bubble = new Board('bubble', 1024, 460, 0.7);
-    face(this.bubble, new THREE.Vector3(0, TABLE_H + 0.62, -0.42), head);
+    this.bubble = new Board('bubble', 1024, 520, 0.74);
+    face(this.bubble, new THREE.Vector3(0, TABLE_H + 0.71, -0.42), head); // over the enemy's head: his face and his balloon stay free
     for (const b of [this.info, this.hud, this.modal, this.bubble]) { this.group.add(b.mesh); b.ruby = app.settings.ruby; }
     this.modal.visible = false;
     this.bubble.visible = false;
@@ -48,7 +48,7 @@ export class VRUI {
     if (!this.group.visible) return [];
     if (this.modal.visible) return [this.modal.mesh];
     const t = [this.info.mesh, this.hud.mesh];
-    if (this.bubble.visible && this.bubbleOk) t.push(this.bubble.mesh);
+    if (this.bubble.visible && (this.bubbleOk || this.bubble.buttons.length)) t.push(this.bubble.mesh);
     return t;
   }
   get modalOpen() { return this.modal.visible; }
@@ -61,7 +61,7 @@ export class VRUI {
     if (!btn) return true;
     this.app.sound.play('click');
     if (b === this.modal) { const r = this.resolve; this.resolve = null; this.modal.visible = false; r?.(btn.id); }
-    else if (b === this.bubble) { const f = this.bubbleOk; this.bubbleOk = null; f?.(); }
+    else if (b === this.bubble && this.bubbleOk) { const f = this.bubbleOk; this.bubbleOk = null; f?.(); }
     else this.onAction?.(btn.id);
     return true;
   }
@@ -126,7 +126,7 @@ export class VRUI {
           for (let i = 0; i < Math.max(D.R.effortCap, D.effort); i++) { c.save(); c.translate(320 + i * 50, yy - 20); c.rotate(Math.PI / 4); c.fillStyle = i < D.effort ? ACCENT : 'rgba(255,255,255,0.15)'; c.fillRect(-14, -14, 28, 28); c.restore(); }
         });
         const left = D.deadline - D.turn;
-        row('⌛ 納期', D.released ? '✓' : D.deadline >= 50 ? '—' : left >= 0 ? `あと${left}` : `${-left}遅れ`, !D.released && left <= 1 ? '#ff5a4f' : '#7fe3ff');
+        if (!D.ch.tutorial) row('⌛ 納期', D.released ? '✓' : D.deadline >= 50 ? '—' : left >= 0 ? `あと${left}` : `${-left}遅れ`, !D.released && left <= 1 ? '#ff5a4f' : '#7fe3ff');
         if (D.released) row('運用', `あと${D.opsLeft}`, '#2fd08f');
         return y + 20;
       },
@@ -135,7 +135,7 @@ export class VRUI {
 
   // ---------- modal dialog ----------
   dialog(spec) {
-    const btns = (spec.buttons || []).map((b) => ({ id: b.id, label: plain(b.label), primary: b.primary || b.good, disabled: b.disabled, wide: (spec.buttons || []).length <= 3 || plain(b.label).length > 14 }));
+    const btns = (spec.buttons || []).map((b) => ({ id: b.id, label: plain(b.label), primary: b.primary || b.good, disabled: b.disabled, span: b.span, gap: b.gap, left: b.left, wide: !b.span && ((spec.buttons || []).length <= 3 || plain(b.label).length > 14) }));
     const cards = spec.cards || [];
     this.modal.draw({
       tag: spec.tag ? plain(spec.tag) : '',
@@ -166,12 +166,21 @@ export class VRUI {
   // ---------- the guide's bubble ----------
   showBubble({ speaker, say, en, ok, onOk }) {
     const sp = this.app.speaker(speaker);
-    this.bubble.draw({ tag: plain(sp.name), body: say, en: this.app.settings.en ? en : '', buttons: ok ? [{ id: 'ok', label: ok, primary: true, wide: true }] : [], bodySize: 0.04, bg0: 'rgba(255,250,235,0.97)', bg1: 'rgba(245,236,210,0.97)', accent: ACCENT, titleColor: '#1b1f2c', bodyColor: '#1b1f2c', rubyColor: '#6b5a3a', enColor: '#5a6276', boldColor: '#b03a00' });
+    this.bubble.draw({ tag: plain(sp.name), body: say, en: this.app.settings.en ? en : '', buttons: ok ? [{ id: 'ok', label: ok, primary: true, wide: true }] : [], bodySize: 0.056, bg0: 'rgba(255,250,235,0.97)', bg1: 'rgba(245,236,210,0.97)', accent: ACCENT, titleColor: '#1b1f2c', bodyColor: '#1b1f2c', rubyColor: '#6b5a3a', enColor: '#5a6276', boldColor: '#b03a00' });
     // dark text on the light bubble
     this.bubbleOk = ok ? onOk : null;
     this.bubble.visible = true;
   }
-  hideBubble() { this.bubble.visible = false; this.bubbleOk = null; }
+  // chapter 1: the open moves hang under the guide's words, right in front of you (the boards beside you have them too)
+  bubbleMoves(btns) {
+    if (!this.bubble.visible || this.bubbleOk) return;
+    const list = btns.filter((b) => !b.disabled && b.id !== 'none').map((b) => ({ id: b.id, label: plain(b.label) + (b.sub && b.id !== 'end' ? `（${plain(b.sub).split('：')[0]}）` : ''), primary: b.id !== 'end', span: 3 }));
+    const key = JSON.stringify(list);
+    if (key === this.moveKey) return;
+    this.moveKey = key;
+    this.bubble.draw({ ...this.bubble.spec, buttons: list });
+  }
+  hideBubble() { this.bubble.visible = false; this.moveKey = null; this.bubbleOk = null; }
 
   // keep the boards facing the player's head (after the table was fitted to them)
   update() {

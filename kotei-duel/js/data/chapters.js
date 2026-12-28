@@ -24,6 +24,8 @@ export const TRACKS = {
 export const DEFAULT_RULES = {
   trust: 20,          // 信頼（最初の値＝最大値）
   hand: 4,            // 最初の手札（先攻 1 ターン目もカードを 1 枚ひく）
+  firstDraw: 1,       // このターンから毎ターン 1 枚ひく
+  reshuffle: true,    // 山札がなくなったら捨て札をまぜて使う
   handMax: 7,         // 手札の上限（ターンの終わりに超えた分を捨てる）
   effortStart: 3,     // 1 ターン目の工数
   effortGrow: 1,      // 毎ターン増える工数
@@ -49,33 +51,35 @@ const x = (id, n = 1) => Array(n).fill(id);
 export const CHAPTERS = [
   // ------------------------------------------------------------------ 1
   {
-    id: 'ch1', no: 1, track: 'mini', tutorial: true,
+    id: 'ch1', no: 1, track: 'mini', tutorial: true, quiz: 2,
     title: 'はじめての{案件|あんけん}', en: 'Your First Project',
     phase: 'all',
     place: 'ネクストメイク {大阪|おおさか}オフィスの{会議室|かいぎしつ}', placeEn: 'Meeting room, Nextmake Osaka office',
     enemy: {
-      name: 'せっかちな{神|かみ}{社長|しゃちょう}', en: 'President Kami, in a Hurry',
+      name: '{急|いそ}いでいる{神|かみ}{社長|しゃちょう}', en: 'President Kami, in a Hurry',
       art: { icon: 'boss', icon2: 'hourglass', bg: 'purple', pattern: 'rays' },
-      say: '「とにかく{早|はや}く！ チラシのページを{作|つく}ってくれ！」',
-      // チュートリアルは順番を固定（shuffle しない）
-      deck: [['t_fuwa', 't_kakaekomi', 't_nankahen', 't_fuwa', 'e_houchi', 't_nankahen', 'e_houchi', 't_kakaekomi']],
+      say: '「{安売|やすう}りのページがほしいんじゃ！ {早|はや}くな！」',
+      deck: [[]],
     },
-    rules: { deadline: 6, ops: 1, fixedOrder: true, enemyApStart: 1, enemyApCap: 2, enemyDraw2From: 99 },
-    // チュートリアルの山札は上から順番（最初の 4 枚が手札）
-    playerDeck: ['s_review', 'u_newbie', 's_report', 'g_abplan', 's_review', 'u_senpai', 'u_nyam', 's_overtime', 's_report', 's_soudan', 's_review', 's_rush', 's_soudan', 'u_newbie', 'g_abplan', 's_report'],
-    newCards: ['st_des', 'st_pg', 'st_tst', 'st_rel', 's_review', 's_report', 's_soudan', 'u_newbie', 'u_senpai', 'u_nyam', 'g_abplan', 's_overtime', 's_rush'],
+    // V とバグだけの章：相手はカードを出さない。納期は第 3 章まで見せない。手札は 2 ターン目に「セルフレビュー」が 1 枚
+    rules: { deadline: 12, ops: 1, fixedOrder: true, hand: 0, firstDraw: 2, reshuffle: false, enemyHand: 0 },
+    playerDeck: ['s_review'],
+    newCards: ['st_des', 'st_pg', 'st_tst', 'st_rel', 's_review'],
     goal: 'V{字|じ}に{工程|こうてい}を 4 つ{置|お}いてリリースし、1 ターン{運用|うんよう}する。',
     goalEn: 'Place the 4 stages on the V, release, and operate for 1 turn.',
     intro: [
-      '{山田|やまだ}さん「{新|あたら}しい{案件|あんけん}だよ。スーパー『ゴッドマート』のチラシのページを{作|つく}る{小|ちい}さな{仕事|しごと}だ」',
-      'ヘンディ{先輩|せんぱい}「{最初|さいしょ}だから、{一手|いって}ずつ{一緒|いっしょ}にやりましょう。{失敗|しっぱい}しても{大丈夫|だいじょうぶ}です」',
+      '{山田|やまだ}さん「{新|あたら}しい{案件|あんけん}（{仕事|しごと}）だよ。スーパーの{安売|やすう}りのページを{作|つく}るんだ」',
+      'ヘンディ{先輩|せんぱい}「わたしが{横|よこ}にいます。{好|す}きなようにやってみてください」',
     ],
-    introEn: 'A small first job: a flyer page for the supermarket "God Mart". Hendy will guide you move by move.',
+    introEn: 'A small first job: a sale page for a supermarket. Hendy is right beside you — try things your way.',
     win: ['{神|かみ}{社長|しゃちょう}「おお、ちゃんと{動|うご}くじゃないか！」', 'ヘンディ{先輩|せんぱい}「バグを{早|はや}く{見|み}つけましたね。それがプロの{仕事|しごと}です」'],
     winEn: 'It works! You found the bugs early — that is professional work.',
+    // 本番障害を出してクリアしたとき
+    winHurt: ['{神|かみ}{社長|しゃちょう}「{動|うご}いたが、{何度|なんど}も{止|と}まったぞ…」', 'ヘンディ{先輩|せんぱい}「{出|だ}せましたね。でも、バグを{残|のこ}すと、お{客|きゃく}さまが{困|こま}ります。{次|つぎ}は、{小|ちい}さいうちに{直|なお}してみましょう」'],
+    winHurtEn: 'It is out — but it kept stopping. Bugs you leave hurt the client. Next time, fix them while they are small.',
     lose: ['ヘンディ{先輩|せんぱい}「{大丈夫|だいじょうぶ}。{失敗|しっぱい}も{勉強|べんきょう}です。バグが{小|ちい}さいうちに{直|なお}すと、もっと{楽|らく}になりますよ」'],
     loseEn: 'It is OK — failure is study too. Fix bugs while they are small and it gets easier.',
-    lessons: ['L01', 'L02', 'L15', 'L29'],
+    lessons: ['L02', 'L01', 'L15'],
   },
   // ------------------------------------------------------------------ 2
   {
@@ -95,7 +99,7 @@ export const CHAPTERS = [
     },
     rules: { deadline: 9, ops: 1, enemyApStart: 1, enemyApCap: 3, enemyDraw2From: 6 },
     playerDeck: [...x('s_review', 3), ...x('s_hearing', 2), ...x('s_5w1h', 2), ...x('s_stamp', 3), ...x('g_minutes', 2), ...x('d_hearing', 2), ...x('u_tantou', 2), ...x('u_newbie', 2), 'u_senpai', 'u_nyam', ...x('s_report', 2), 's_soudan', 'g_abplan'],
-    newCards: ['st_rd', 'st_at', 's_hearing', 's_5w1h', 's_stamp', 'g_minutes', 'd_hearing', 'u_tantou'],
+    newCards: ['st_rd', 'st_at', 's_report', 's_soudan', 'u_newbie', 'u_senpai', 'u_nyam', 'g_abplan', 's_hearing', 's_5w1h', 's_stamp', 'g_minutes', 'd_hearing', 'u_tantou'],
     goal: '{要件定義|ようけんていぎ}から{始|はじ}めてリリースし、1 ターン{運用|うんよう}する。',
     goalEn: 'Start from Requirements, release, and operate for 1 turn.',
     intro: [
@@ -107,18 +111,18 @@ export const CHAPTERS = [
     winEn: '"This is what I really wanted!" Asking "why" made the difference.',
     lose: ['ヘンディ{先輩|せんぱい}「おしい！ {要件定義|ようけんていぎ}を{置|お}く{前|まえ}に『ふんわり{要望|ようぼう}』を{解決|かいけつ}すると、バグが{減|へ}りますよ」'],
     loseEn: 'Close! Clear the "Vague Request" before placing Requirements and fewer bugs get in.',
-    lessons: ['L03', 'L04', 'L05', 'L06', 'L07'],
+    lessons: ['L03', 'L04', 'L05', 'L06', 'L07', 'L29'],
   },
   // ------------------------------------------------------------------ 3
   {
     id: 'ch3', no: 3, track: 'mid',
-    title: '{値切|ねぎ}りと{無茶|むちゃ}な{納期|のうき}', en: 'Bargains and Impossible Deadlines',
+    title: '「もっと{安|やす}く、もっと{早|はや}く」', en: '"Cheaper and Faster!"',
     phase: 'est',
     place: 'ゴッドマート {社長室|しゃちょうしつ}', placeEn: 'The president\'s office, God Mart',
     enemy: {
-      name: 'ねぎってくる{神|かみ}{社長|しゃちょう}', en: 'President Kami, the Bargainer',
+      name: '{安|やす}くしたい{神|かみ}{社長|しゃちょう}', en: 'President Kami, the Bargainer',
       art: { icon: 'boss', icon2: 'scissors', bg: 'purple', pattern: 'grid' },
-      say: '「うーん、{高|たか}いな…。{半額|はんがく}で、{来月|らいげつ}までにできんか？」',
+      say: '「うーん、{高|たか}いな…。{半分|はんぶん}のねだんで、{来月|らいげつ}までにできんか？」',
       deck: [
         ['t_negiri', 'e_budget', 't_nouki', 't_negiri', 'e_tanshuku'],
         ['t_nouki', 'e_budget', 't_omoitsuki', 't_fuwa', 'e_omottetano', 'e_tanshuku'],
@@ -127,17 +131,17 @@ export const CHAPTERS = [
     },
     rules: { deadline: 9, ops: 1, enemyApCap: 3 },
     playerDeck: [...x('s_review', 3), ...x('s_stamp', 2), 's_hearing', 's_5w1h', ...x('u_yamada', 2), ...x('s_buffer', 2), ...x('d_estimate', 2), ...x('g_basis', 3), ...x('g_phase2', 2), 'g_minutes', 'd_hearing', 'u_tantou', 'u_senpai', 'u_nyam', 's_report', 's_overtime'],
-    newCards: ['u_yamada', 's_buffer', 'd_estimate', 'g_basis', 'g_phase2'],
+    newCards: ['s_overtime', 'u_yamada', 's_buffer', 'd_estimate', 'g_basis', 'g_phase2'],
     goal: '{工数|こうすう}と{納期|のうき}を{守|まも}りながらリリースし、1 ターン{運用|うんよう}する。',
     goalEn: 'Protect your effort and deadline, release, and operate for 1 turn.',
     intro: [
       '{神|かみ}{社長|しゃちょう}「{少|すこ}し{高|たか}いな…。もっと{安|やす}く、もっと{早|はや}くならんか？」',
-      '{山田|やまだ}さん「すぐ{半額|はんがく}にしてはだめだよ。{数字|すうじ}の{理由|りゆう}を{見|み}せて、{機能|きのう}を{相談|そうだん}しよう」',
+      '{山田|やまだ}さん「すぐ{安|やす}くしてはだめだよ。{数字|すうじ}の{理由|りゆう}（{根拠|こんきょ}）を{見|み}せて、{何|なに}を{作|つく}るか{相談|そうだん}しよう」',
     ],
     introEn: '"A bit expensive... cheaper and faster?" Do not halve the price. Show the basis and discuss the scope.',
-    win: ['{神|かみ}{社長|しゃちょう}「なるほど、{理由|りゆう}がわかった。この{値段|ねだん}で{頼|たの}む」', '{山田|やまだ}さん「{根拠|こんきょ}があると、お{互|たが}いに{安心|あんしん}だね」'],
+    win: ['{神|かみ}{社長|しゃちょう}「なるほど、{理由|りゆう}がわかった。この{値段|ねだん}で{頼|たの}む」', '{山田|やまだ}さん「{理由|りゆう}がわかると、どちらも{安心|あんしん}だね」'],
     winEn: '"I see the reason. Go ahead at this price." A clear basis makes both sides feel safe.',
-    lose: ['{山田|やまだ}さん「{工数|こうすう}を{減|へ}らされたままだと{苦|くる}しいね。『{見積|みつ}もりの{根拠|こんきょ}』をふせておこう」'],
+    lose: ['{山田|やまだ}さん「{工数|こうすう}が{減|へ}ったままだと、{大変|たいへん}だね。『{見積|みつ}もりの{根拠|こんきょ}』をふせておこう」'],
     loseEn: 'It is hard with reduced effort. Set "Basis of Estimate" face-down next time.',
     lessons: ['L08', 'L09', 'L10'],
   },
@@ -191,17 +195,17 @@ export const CHAPTERS = [
     },
     rules: { deadline: 11, ops: 1 },
     playerDeck: [...x('s_review', 3), ...x('s_report', 3), ...x('s_soudan', 2), ...x('s_renraku', 2), 's_pairpro', ...x('u_pg', 2), 'u_nyam', 'u_fujiki', 'u_senpai', 'u_se', 'd_kiyaku', 'd_ci', 'd_kadai', 's_peer', 's_stamp', 'g_abplan', 's_overtime', 's_rush'],
-    newCards: ['u_pg', 'u_fujiki', 's_renraku', 's_pairpro', 'd_kiyaku', 'd_ci', 'd_kadai'],
+    newCards: ['s_rush', 'u_pg', 'u_fujiki', 's_renraku', 's_pairpro', 'd_kiyaku', 'd_ci', 'd_kadai'],
     goal: 'トラブルを{小|ちい}さいうちに{解決|かいけつ}しながらリリースし、1 ターン{運用|うんよう}する。',
     goalEn: 'Resolve troubles while they are small, release, and operate for 1 turn.',
     intro: [
       'エンジニア「すみません…{開発|かいはつ}が{少|すこ}し{遅|おく}れています…」',
-      'ヘンディ{先輩|せんぱい}「{言|い}ってくれてありがとう。{悪|わる}い{知|し}らせほど{早|はや}く。『{抱|かか}え{込|こ}み』は{出|で}たターンに{解決|かいけつ}しましょう」',
+      'ヘンディ{先輩|せんぱい}「{言|い}ってくれてありがとう。{悪|わる}い{知|し}らせほど{早|はや}く。『{言|い}えない{遅|おく}れ』は{出|で}たターンに{解決|かいけつ}しましょう」',
     ],
     introEn: '"Sorry, we are a little behind..." Thank you for telling me. Bad news early — resolve "Hidden Delay" the turn it appears.',
     win: ['{藤木|ふじき}{取締役|とりしまりやく}「{正直|しょうじき}に、{早|はや}く{教|おし}えてくれたから{間|ま}に{合|あ}いましたね」', 'エンジニア「{相談|そうだん}してよかったです！」'],
     winEn: '"You told us honestly and early, so we made it." "I am glad I asked!"',
-    lose: ['ヘンディ{先輩|せんぱい}「『{抱|かか}え{込|こ}み』は{毎|まい}ターン +2 で{育|そだ}ちます。『すぐ{報告|ほうこく}』はコスト 0 ですよ」'],
+    lose: ['ヘンディ{先輩|せんぱい}「『{言|い}えない{遅|おく}れ』は{毎|まい}ターン +2 で{育|そだ}ちます。『すぐ{報告|ほうこく}』はコスト 0 ですよ」'],
     loseEn: '"Hidden Delay" grows by 2 every turn. "Report at Once" costs 0.',
     lessons: ['L16', 'L17', 'L18', 'L29', 'L30', 'L31', 'L32'],
   },

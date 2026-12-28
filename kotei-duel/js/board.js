@@ -38,7 +38,7 @@ export class Board {
     const x = uv.x * this.w, y = (1 - uv.y) * this.h;
     return this.buttons.find((b) => !b.disabled && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) || null;
   }
-  // spec: { title, sub, body, en, accent, buttons: [{ id, label, primary, disabled, wide }], footer, draw(ctx, y) }
+  // spec: { title, sub, body, en, accent, buttons: [{ id, label, primary, disabled, wide, span, gap, left }], footer, draw(ctx, y) }
   draw(spec = this.spec) {
     this.spec = spec;
     if (!spec) return;
@@ -72,13 +72,14 @@ export class Board {
       y = drawLines(c, L, pad, y + 4, { color: '#9fc0ff' });
     }
     y += Math.round(W * 0.015);
-    // buttons area height
-    const btns = spec.buttons || [];
-    const bh = Math.round(W * 0.085);
-    const rows = layoutButtons(btns);
-    const btnTop = H - pad * 0.8 - rows * (bh + 14) + 14;
+    // buttons: rows of up to 6 units; they get lower when there are many, so they never climb into the text
+    const btns = spec.buttons || [], gap = 14;
+    const { cells, rows, gaps } = flow(btns);
+    const room = H - pad * 0.8 - y - (spec.body ? W * 0.05 : 0) - gaps * 22;
+    const bh = Math.min(Math.round(W * 0.085), Math.floor(room / Math.max(1, rows)) - gap);
+    const btnTop = H - pad * 0.8 - rows * (bh + gap) - gaps * 22 + gap;
     if (spec.body) {
-      const maxH = btnTop - y - (spec.en ? W * 0.09 : 0) - 10;
+      const maxH = btnTop - y - (spec.en ? W * (spec.en.length > 110 ? 0.12 : 0.09) : 0) - 10;
       const L = fit(c, spec.body, W - pad * 2, maxH, Math.round(W * (spec.bodySize || 0.038)), { ruby: this.ruby, minSize: Math.round(W * 0.024) });
       y = drawLines(c, L, pad, y, { color: spec.bodyColor || '#eef3ff', rubyColor: spec.rubyColor || '#c9d8ff', bold: spec.boldColor || ACCENT });
     }
@@ -89,31 +90,22 @@ export class Board {
       y = drawLines(c, L, pad, y + 8, { color: spec.enColor || '#9fb1d8' });
     }
     // buttons
-    this.buttons = [];
-    let by = btnTop, col = 0;
-    const bw2 = (W - pad * 2 - 20) / 2;
-    for (const b of btns) {
-      const wide = b.wide || btns.length === 1;
-      if (wide && col === 1) { col = 0; by += bh + 14; }
-      const x = pad + (wide ? 0 : col * (bw2 + 20));
-      const w = wide ? W - pad * 2 : bw2;
-      this.buttons.push({ ...b, x, y: by, w, h: bh });
-      if (wide || col === 1) { col = 0; by += bh + 14; } else col = 1;
-    }
+    const unit = (W - pad * 2 + 20) / 6;
+    this.buttons = btns.map((b, i) => ({ ...b, x: pad + cells[i].col * unit, y: btnTop + cells[i].row * (bh + gap) + cells[i].gaps * 22, w: cells[i].span * unit - 20, h: bh }));
     this.paintButtons();
   }
   paintButtons() {
     const c = this.ctx;
     for (const b of this.buttons) {
       const hov = this.hover === b.id;
-      c.fillStyle = b.disabled ? 'rgba(255,255,255,0.05)' : b.primary ? (hov ? '#ffe680' : ACCENT) : hov ? 'rgba(130,190,255,0.45)' : 'rgba(255,255,255,0.12)';
+      c.fillStyle = b.disabled ? 'rgba(255,255,255,0.05)' : b.primary ? (hov ? '#ffe680' : ACCENT) : this.spec?.bg0 ? (hov ? '#35528f' : '#1d2f5e') : hov ? 'rgba(130,190,255,0.45)' : 'rgba(255,255,255,0.12)';
       c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 22); c.fill();
-      if (hov && !b.disabled) { c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.stroke(); }
+      if ((hov || b.mark) && !b.disabled) { c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.stroke(); }
       c.fillStyle = b.disabled ? '#6b7896' : b.primary ? '#0b1230' : '#ffffff';
       const size = Math.round(this.w * 0.034);
       const L = fit(c, b.label, b.w - 24, b.h - 6, size, { ruby: false, weight: 800, minSize: Math.round(size * 0.6) });
       const th = L.length * L.lineH;
-      drawLines(c, L, b.x + 12, b.y + (b.h - th) / 2, { color: c.fillStyle, align: 'center', w: b.w - 24 });
+      drawLines(c, L, b.x + 12, b.y + (b.h - th) / 2, { color: c.fillStyle, align: b.left ? 'left' : 'center', w: b.w - 24 });
     }
     this.tex.needsUpdate = true;
   }
@@ -125,12 +117,16 @@ export class Board {
   }
 }
 
-function layoutButtons(btns) {
-  let rows = 0, col = 0;
-  for (const b of btns) {
-    const wide = b.wide || btns.length === 1;
-    if (wide) { if (col === 1) rows++; rows++; col = 0; } else if (col === 1) { rows++; col = 0; } else col = 1;
-  }
-  if (col === 1) rows++;
-  return rows;
+// where each button goes: b.span = 6 (a whole row), 3 (half, the default) or 2 (a third); b.gap = a little space above its row
+function flow(btns) {
+  let row = 0, col = 0, gaps = 0;
+  const cells = btns.map((b) => {
+    const span = b.wide || btns.length === 1 ? 6 : b.span || 3;
+    if (col + span > 6) { row++; col = 0; }
+    if (b.gap && col === 0) gaps++;
+    const c = { row, col, span, gaps };
+    col += span;
+    return c;
+  });
+  return { cells, rows: btns.length ? row + 1 : 0, gaps };
 }

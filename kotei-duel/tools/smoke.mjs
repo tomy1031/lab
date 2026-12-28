@@ -1,8 +1,8 @@
 // tools/smoke.mjs — the game on a PC page (Chromium, software WebGL):
 //   1. the title page: chapters, settings, the demo duel behind it, no errors
-//   2. chapter 1 (the tutorial) played through the page the way a person would: the first stage is placed by
-//      clicking the 3D card with the mouse; every other step follows the guide (bubbles, buttons, the cut-in dialog)
-//      → the project is completed with Trust 20 → result → quiz → the next chapter opens
+//   2. chapter 1 played through the page the way a person would: the first stage is placed by clicking the 3D card with
+//      the mouse; the first bug is left alone (it is 4 when the test finds it), the others are fixed when they can be
+//      → the project is completed with no incident and no page to dismiss on the way → result → quiz → chapter 2 opens
 //   3. chapters 2–9 played by the bot on the real page (every event is animated and every dialog is answered)
 //      → each duel ends, the result and the quiz appear
 //   4. settings: furigana off hides the readings and is remembered
@@ -50,38 +50,37 @@ const vis = (page, sel) => page.isVisible(sel).catch(() => false);
   await page.waitForSelector('#modal:not(.hidden)');
   check((await page.textContent('#modal h3')).includes('はじめての'), 'chapter 1 intro dialog');
   await page.click('#modal .btns button.primary');
-  let clickedWithMouse = false, guardDialog = false, steps = 0, quizSeen = 0, resultSeen = false;
+  let clickedWithMouse = false, pages = 0, biggest = 0, quizSeen = 0, resultSeen = false;
   for (let k = 0; k < 400; k++) {
     await page.waitForTimeout(60);
     const st = await page.evaluate(() => {
       const A = window.__app, D = A.D;
       const s = A.tutStep();
-      return { mode: A.mode, i: A.tut?.i, want: s?.want, over: D?.over, canAct: D?.canAct(), busy: D?.busy, side: D?.side, turn: D?.turn,
+      return { mode: A.mode, allow: s?.allow, big: Math.max(0, ...(D ? D.allBugs().map((x) => x.b.size) : [])), over: D?.over, canAct: D?.canAct(), busy: D?.busy, side: D?.side, turn: D?.turn,
         modal: !document.getElementById('modal').classList.contains('hidden'), modalTag: document.querySelector('#modal .tag')?.textContent || '',
         bubbleBtn: !!document.querySelector('#bubble:not(.hidden) .bbtn button') };
     });
     if (st.mode === 'title') break;
-    if (st.bubbleBtn) { await page.click('#bubble .bbtn button'); continue; }
+    biggest = Math.max(biggest, st.big);
+    if (st.bubbleBtn) { pages++; await page.click('#bubble .bbtn button'); continue; }
     if (st.modal) {
-      if (st.modalTag.includes('わりこみ')) { guardDialog = true; await page.click('#modal .btns button.primary:not([disabled])'); continue; }
+      if (!st.over) pages++;
       if (st.modalTag.includes('クイズ') && !st.modalTag.includes('けっか')) { quizSeen++; await page.click('#modal .btns button >> nth=0'); continue; }
       if (st.modalTag.includes('クリア')) resultSeen = true;
       if (st.modalTag.includes('つぎは')) { await shot(page, 'tutorial-next.png'); await page.click('#modal .btns button >> nth=-1'); continue; } // タイトルへ
       await page.click('#modal .btns button.primary');
       continue;
     }
-    if (!st.canAct || !st.want || st.mode !== 'duel') continue;
-    const w = st.want;
-    steps++;
-    if (w.type === 'place' && !clickedWithMouse) {
+    if (!st.canAct || !st.allow || st.mode !== 'duel') continue;
+    if (st.allow.includes('place') && !clickedWithMouse) {
       // click the plan card on the V with the real mouse (raycast through the 3D view)
-      const xy = await page.evaluate((stage) => {
+      const xy = await page.evaluate(() => {
         const A = window.__app, D = A.D;
-        const idx = D.track.indexOf(stage);
+        const idx = D.ptr;
         const m = A.table.cards.get('plan:' + idx);
         const v = m.getWorldPosition(new m.position.constructor()).project(A.camera);
         return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, idx };
-      }, w.stage);
+      });
       await page.mouse.click(xy.x, xy.y);
       await page.waitForTimeout(150);
       const sel = await page.evaluate(() => window.__app.sel);
@@ -91,26 +90,24 @@ const vis = (page, sel) => page.isVisible(sel).catch(() => false);
       clickedWithMouse = true;
       continue;
     }
-    await page.evaluate((w) => {
+    await page.evaluate(({ allow, turn }) => {
       const A = window.__app, D = A.D;
-      const find = (list, id) => list.find((x) => x.id === id);
-      if (w.type === 'place') { A.onPick({ kind: 'plan', idx: D.track.indexOf(w.stage) }); A.onButton('place'); }
-      else if (w.type === 'play') {
-        const h = find(D.p.hand, w.card);
-        A.onPick({ kind: 'hand', uid: h.uid, id: h.id });
-        if (w.target) { const t = find(D.e.field, w.target); A.onPick({ kind: 'field', uid: t.uid, id: t.id }); }
-        else A.onButton('play');
-      } else if (w.type === 'review') A.onButton('review');
-      else if (w.type === 'attack') { const u = find(D.p.team, w.unit), t = find(D.e.field, w.target); A.onPick({ kind: 'team', uid: u.uid, id: u.id }); A.onPick({ kind: 'field', uid: t.uid, id: t.id }); }
-      else if (w.type === 'fix') { const s = D.placed.find((x) => x && x.id === w.stage); const bug = s.bugs.find((x) => x.found); A.onPick({ kind: 'bug', idx: s.idx, bid: bug.bid }); A.onButton('fix'); }
-      else if (w.type === 'endTurn') A.onButton('end');
-    }, w);
+      const can = (k) => allow.includes(k);
+      if (turn === 1 && can('endTurn')) return A.onButton('end'); // leave the first bug alone
+      if (can('review') && D.canReview()) return A.onButton('review');
+      if (can('card') && D.p.hand.length && A.tutAllows({ type: 'play' })) { const h = D.p.hand[0]; A.onPick({ kind: 'hand', uid: h.uid, id: h.id }); return A.onButton('play'); }
+      const f = can('fix') && D.allBugs().find(({ b, s }) => D.canFix(s.idx, b.bid));
+      if (f) { A.onPick({ kind: 'bug', idx: f.s.idx, bid: f.b.bid }); return A.onButton('fix'); }
+      if (can('place') && D.canPlace(D.ptr)) { A.onPick({ kind: 'plan', idx: D.ptr }); return A.onButton('place'); }
+      A.onButton('end');
+    }, st);
   }
   const res = await page.evaluate(() => ({ cleared: JSON.parse(localStorage.getItem('koteiduel.v1')).progress.cleared, lessons: Object.keys(JSON.parse(localStorage.getItem('koteiduel.v1')).progress.lessons).length }));
   check(clickedWithMouse, 'a stage was placed by clicking the 3D table');
-  check(guardDialog, 'the cut-in dialog appeared and the guard was used');
+  check(biggest === 4, `the bug that was left alone grew to ${biggest}`);
+  check(pages === 0, `nothing to dismiss while you play (${pages} pages)`);
   check(resultSeen, 'the result dialog appeared');
-  check(quizSeen === 3, `3 quiz questions (${quizSeen})`);
+  check(quizSeen === 2, `2 quiz questions (${quizSeen})`);
   check(res.cleared.ch1 === 3, `chapter 1 cleared with 3 stars (${res.cleared.ch1})`);
   check(res.lessons >= 4, `lessons collected in the book (${res.lessons})`);
   check(await page.locator('.chap').nth(1).isEnabled(), 'chapter 2 is now open');

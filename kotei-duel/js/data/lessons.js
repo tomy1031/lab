@@ -34,7 +34,7 @@ export const LESSONS = [
     source: 'オンボーディング 要件定義 Q12／IPA 原理原則17ヶ条 [2][4]' },
   { id: 'L07', phase: 'rd', icon: 'doc',
     title: '{議事録|ぎじろく}で「{言|い}った{言|い}わない」を{防|ふせ}ぐ',
-    body: '{会議|かいぎ}で{決|き}まったこと・{宿題|しゅくだい}・{担当|たんとう}・{期限|きげん}を{書|か}いて、その{日|ひ}のうちに{送|おく}ります。{口|くち}だけの{約束|やくそく}は、あとで{食|く}い{違|ちが}います。{日|ひ}づけ・お{金|かね}・{数字|すうじ}は、くり{返|かえ}して{確|たし}かめます。',
+    body: '{会議|かいぎ}で{決|き}まったこと・{宿題|しゅくだい}・{担当|たんとう}・{期限|きげん}を{書|か}いて、その{日|ひ}のうちに{送|おく}ります。{話|はな}しただけの{約束|やくそく}は、あとで「{言|い}ってない」になります。{日|ひ}づけ・お{金|かね}・{数字|すうじ}は、くり{返|かえ}して{確|たし}かめます。',
     en: 'Write down decisions, to-dos, owners and due dates, and send them the same day. Repeat dates, money and numbers to confirm.',
     source: 'オンボーディング デュエル「議事録の確認」・おうむ返し／議事録の一般的な実務' },
   { id: 'L08', phase: 'est', icon: 'calculator',
@@ -43,8 +43,8 @@ export const LESSONS = [
     en: 'IT cost is mostly people\'s time. Break the work down, add it up, and include a buffer. Never promise a price or date on the spot.',
     source: 'オンボーディング 見積もり Q13・Q14／IPA 原理原則17ヶ条 [5][6]' },
   { id: 'L09', phase: 'est', icon: 'money',
-    title: '{値切|ねぎ}りには{根拠|こんきょ}で{答|こた}える',
-    body: '「{高|たか}い」と{言|い}われたら、{数字|すうじ}の{理由|りゆう}をていねいに{説明|せつめい}します。{予算|よさん}に{合|あ}わないときは、{値段|ねだん}だけ{下|さ}げずに「{機能|きのう}を{減|へ}らす」{提案|ていあん}をします。{安|やす}すぎる{約束|やくそく}は、あとでチームを{苦|くる}しめます。',
+    title: '「{高|たか}い」には{理由|りゆう}で{答|こた}える',
+    body: '「{高|たか}い」と{言|い}われたら、{数字|すうじ}の{理由|りゆう}（{根拠|こんきょ}）をていねいに{説明|せつめい}します。{予算|よさん}に{合|あ}わないときは、{値段|ねだん}だけ{下|さ}げずに「{機能|きのう}を{減|へ}らす」{提案|ていあん}をします。{安|やす}すぎる{約束|やくそく}は、あとでチームを{苦|くる}しめます。',
     en: 'When told "too expensive", explain the basis. If the budget does not fit, offer fewer features — not just a lower price.',
     source: 'オンボーディング 見積もり Q15／キックオフ Q5' },
   { id: 'L10', phase: 'pm', icon: 'tornado',
@@ -74,7 +74,7 @@ export const LESSONS = [
     source: 'オンボーディング 設計 Q17／IPA 原理原則17ヶ条 [12]' },
   { id: 'L15', phase: 'pm', icon: 'magnifier',
     title: 'レビューは{一番|いちばん}{安|やす}いバグとり',
-    body: '{作|つく}ったら、まず{自分|じぶん}で{確|たし}かめます。{次|つぎ}に{仲間|なかま}に{見|み}てもらいます。{仲間|なかま}のレビューで、まちがいの {約|やく} 6 {割|わり}が{見|み}つかると{言|い}われます。レビューは{人|ひと}を{責|せ}める{場|ば}ではなく、{一緒|いっしょ}によくする{場|ば}です。',
+    body: '{作|つく}ったら、まず{自分|じぶん}で{確|たし}かめます。{次|つぎ}に{仲間|なかま}に{見|み}てもらいます。{仲間|なかま}のレビューで、まちがいの {約|やく} 6 {割|わり}が{見|み}つかると{言|い}われます。レビューは{人|ひと}をおこる{場|ば}ではなく、{一緒|いっしょ}によくする{場|ば}です。',
     en: 'Check it yourself first, then ask a teammate. Peer review is said to find about 60% of defects. It is for improving together, not blaming.',
     source: 'Boehm & Basili (2001)／オンボーディング 開発 Q21・フィードバック方針' },
   { id: 'L16', phase: 'pg', icon: 'code',
@@ -183,7 +183,7 @@ export const LESSON_ON = {
   approveBlocked: 'L06',  // 承認ずみでバグ・手戻りを防いだ
   changeNoBase: 'L10',    // 承認がなくて変更管理が使えなかった
   rush: 'L17',            // 突貫作業・残業を使った
-  troubleGrew: 'L29',     // 炎上するトラブルが圧力 5 以上になった
+  troubleGrew: 'L29',     // 炎上するトラブルが強さ 5 以上になった
   releaseFailed: 'L24',   // リリースが失敗した
   opsStart: 'L27',        // 運用が始まった
   win: 'L33',             // 章クリア（章の lessons も全部ひらく）

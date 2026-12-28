@@ -1,10 +1,13 @@
 // js/fx.js — short 3D effects that tell what just happened, the same on a PC and in VR:
 // numbers that float up, holograms rising from cards, a light running along the V's pair lines, beams from a
-// member to a trouble, a shockwave across the table, bursts, the release rocket, a big 3D banner (VR).
+// member to a trouble, a shockwave across the table, bursts, the release rocket, a big 3D banner (VR), the enemy's
+// speech balloon, and the effort gems that fly to a bug (one gem per effort, so a big bug visibly costs a lot).
 import * as THREE from 'three';
 import { canvasTex } from './board.js';
-import { FONT, layout, drawLines, plain } from './text.js';
+import { FONT, layout, fit, drawLines, plain } from './text.js';
 import { TABLE_H } from './room.js';
+
+const M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3();
 
 export class FX {
   constructor(app) {
@@ -21,6 +24,8 @@ export class FX {
     const { ctx, tex } = canvasTex(w, h);
     ctx.font = `900 84px ${FONT}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(plain(text)).width;
+    if (tw > w - 24) ctx.font = `900 ${Math.floor(84 * (w - 24) / tw)}px ${FONT}`;
     ctx.lineWidth = 14; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
     ctx.strokeText(plain(text), w / 2, h / 2);
     ctx.fillStyle = color; ctx.fillText(plain(text), w / 2, h / 2);
@@ -66,16 +71,65 @@ export class FX {
     this.add(m, life, (o, t) => { const k = t / life; o.scale.setScalar(0.01 + r * k); o.material.opacity = 0.9 * (1 - k); });
   }
 
-  // little cubes that burst out (a trouble resolved, a bug fixed)
-  burst(pos, color = '#ffcf3f', n = 18, speed = 0.5) {
-    const geo = new THREE.BoxGeometry(0.008, 0.008, 0.008);
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true });
-    for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.copy(pos);
-      const v = new THREE.Vector3((Math.random() - 0.5), Math.random() * 0.9 + 0.3, (Math.random() - 0.5)).normalize().multiplyScalar(speed * (0.5 + Math.random()));
-      this.add(m, 0.8, (o, t, dt) => { o.position.addScaledVector(v, dt); v.y -= 1.6 * dt; o.rotation.x += dt * 8; o.material.opacity = 1 - t / 0.8; });
-    }
+  // little cubes that burst out (a trouble resolved, a bug fixed): one draw call per burst
+  burst(pos, color = '#ffcf3f', n = 18, speed = 0.5, size = 1, life = 0.8) {
+    const m = new THREE.InstancedMesh(this.cube ||= new THREE.BoxGeometry(0.008, 0.008, 0.008), new THREE.MeshBasicMaterial({ color, transparent: true }), n);
+    m.frustumCulled = false;
+    m.userData.keepGeo = true;
+    const v = [];
+    for (let i = 0; i < n; i++) v.push(new THREE.Vector3((Math.random() - 0.5), Math.random() * 0.9 + 0.3, (Math.random() - 0.5)).normalize().multiplyScalar(speed * (0.5 + Math.random())));
+    this.add(m, life, (o, t) => {
+      for (let i = 0; i < n; i++) {
+        P.copy(pos).addScaledVector(v[i], t); P.y -= 0.8 * t * t;
+        M.makeRotationX(t * 8 + i); S.setScalar(size * (1 - 0.6 * t / life)); M.scale(S).setPosition(P);
+        o.setMatrixAt(i, M);
+      }
+      o.instanceMatrix.needsUpdate = true;
+      o.material.opacity = 1 - t / life;
+    });
+  }
+
+  // n effort gems fly from your side to a bug, one after the other. onHit(i) when each lands
+  gems(n, from, to, { gap = 0.1, fly = 0.42, onHit = null } = {}) {
+    const m = new THREE.InstancedMesh(this.gem ||= new THREE.OctahedronGeometry(0.019), new THREE.MeshBasicMaterial({ color: '#ffd84a', toneMapped: false }), n);
+    m.frustumCulled = false;
+    m.userData.keepGeo = true;
+    let hits = 0;
+    this.add(m, fly + gap * n + 0.05, (o, t) => {
+      for (let i = 0; i < n; i++) {
+        const k = (t - i * gap) / fly;
+        S.setScalar(k <= 0 || k >= 1 ? 0.0001 : 1);
+        const e = Math.max(0, Math.min(1, k));
+        P.lerpVectors(from, to, e * e * (3 - 2 * e)); P.y += Math.sin(e * Math.PI) * 0.14;
+        P.x += (i % 2 ? 1 : -1) * Math.sin(e * Math.PI) * 0.03;
+        M.makeRotationY(t * 9 + i).scale(S).setPosition(P);
+        o.setMatrixAt(i, M);
+      }
+      o.instanceMatrix.needsUpdate = true;
+      while (hits < n && t >= hits * gap + fly) onHit?.(hits++);
+    });
+  }
+
+  // what the enemy says: a balloon beside the head (it leaves the table and the guide's words free)
+  say(text, pos, life = 3) {
+    if (this.balloon) this.balloon.t = Math.max(this.balloon.t, this.balloon.life - 0.15);
+    const w = 640, h = 300;
+    const { ctx, tex } = canvasTex(w, h);
+    const L = fit(ctx, text, w - 90, h - 96, 46, { ruby: this.app.settings.ruby, weight: 800, minSize: 26 });
+    const bh = Math.min(h - 44, L.length * L.lineH + 40), y0 = h - 40 - bh;
+    ctx.fillStyle = 'rgba(255,255,255,0.97)'; ctx.strokeStyle = '#7a3fd0'; ctx.lineWidth = 7; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.roundRect(8, y0, w - 16, bh, 34); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(118, y0 + bh - 4); ctx.lineTo(10, h - 6); ctx.lineTo(58, y0 + bh - 4); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(118, y0 + bh); ctx.lineTo(10, h - 6); ctx.lineTo(58, y0 + bh); ctx.stroke();
+    drawLines(ctx, L, 45, y0 + 18, { color: '#241a3d', rubyColor: '#6d5aa6', align: 'center', w: w - 90 });
+    tex.needsUpdate = true;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+    s.renderOrder = 16; s.raycast = () => {};
+    s.center.set(0, 0);
+    s.position.copy(pos);
+    const W = this.app.xrActive ? 0.9 : 1.05;
+    this.add(s, life, (o, t) => { const k = Math.min(1, t / 0.16), pop = k < 1 ? k * 1.12 : 1; o.scale.set(W * pop, W * h / w * pop, 1); o.material.opacity = t > life - 0.2 ? (life - t) / 0.2 : 1; });
+    this.balloon = this.items[this.items.length - 1];
   }
 
   // a beam from a to b (a member responding to a trouble)
@@ -176,7 +230,8 @@ export class FX {
         this.group.remove(it.obj);
         it.obj.traverse?.((o) => {
           if (o.material) { o.material.map?.dispose?.(); o.material.dispose?.(); }
-          if (o.geometry && !o.isSprite) o.geometry.dispose?.();
+          if (o.geometry && !o.isSprite && !o.userData.keepGeo) o.geometry.dispose?.();
+          if (o.isInstancedMesh) o.dispose();
         });
         this.items.splice(i, 1);
       }

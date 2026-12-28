@@ -39,7 +39,7 @@ export function newGame(chId, seed = 1, opts = {}) {
 const L = (S, ...a) => { S.log.push(`T${S.turn}${S.side} ` + a.join(' ')); };
 function draw(S, who) {
   const z = S[who];
-  if (!z.deck.length) { if (who === 'p' && z.discard.length) { z.deck = shuffle(z.discard, S.r); z.discard = []; } else return; }
+  if (!z.deck.length) { if (who === 'p' && z.discard.length && S.R.reshuffle) { z.deck = shuffle(z.discard, S.r); z.discard = []; } else return; }
   z.hand.push(z.deck.shift());
 }
 // ---------- board helpers ----------
@@ -271,7 +271,7 @@ export function startPlayerTurn(S) {
   const base = Math.min(S.R.effortCap, S.R.effortStart + (S.turn - 1) * S.R.effortGrow);
   S.effort = Math.max(0, base + mods(S, 'effortTurn') + S.effortNext); S.effortNext = 0;
   S.p.team.forEach((u) => { u.acted = false; u.buff = 0; if (u.tired) u.tired--; });
-  draw(S, 'p');
+  if (S.turn >= S.R.firstDraw) draw(S, 'p');
   if (!S.released && S.turn > S.deadline) { S.stats.lateTurns++; trust(S, -(S.R.latePenalty + S.late), 'late'); S.late++; L(S, 'LATE'); }
   for (const b of [...S.p.team, ...S.p.back.filter((x) => !x.down)]) for (const ef of C(b.id).effects) if (ef.on === 'turnStart') run(S, ef, { side: 'p', card: b.id });
 }

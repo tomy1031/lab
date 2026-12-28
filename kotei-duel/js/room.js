@@ -44,6 +44,15 @@ function carpet() {
   return tex;
 }
 
+// a soft round dot (dust in the light)
+function mote() {
+  const { ctx: c, tex } = canvasTex(32, 32);
+  const g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 32, 32);
+  return tex;
+}
+
 function wood() {
   const { ctx: c, tex } = canvasTex(512, 256);
   c.fillStyle = '#2a1d16'; c.fillRect(0, 0, 512, 256);
@@ -78,12 +87,13 @@ export class Room {
     this.group.add(sky);
     // window mullions
     const mull = new THREE.MeshStandardMaterial({ color: '#0d1224', roughness: 0.6 });
+    const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 7, 0.12), mull, 24), at = new THREE.Matrix4();
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 7, 0.12), mull);
-      m.position.set(Math.sin(a) * 8.9, 2.6, Math.cos(a) * 8.9);
-      this.group.add(m);
+      bars.setMatrixAt(i, at.makeTranslation(Math.sin(a) * 8.9, 2.6, Math.cos(a) * 8.9));
     }
+    bars.frustumCulled = false;
+    this.group.add(bars);
     const sill = new THREE.Mesh(new THREE.CylinderGeometry(8.95, 8.95, 0.5, 48, 1, true), mull);
     sill.material.side = THREE.DoubleSide;
     sill.position.y = 0.25;
@@ -98,11 +108,9 @@ export class Room {
     top.position.y = TABLE_H - 0.025;
     this.group.add(top);
     const legMat = new THREE.MeshStandardMaterial({ color: '#11151f', metalness: 0.6, roughness: 0.4 });
-    for (const [x, z] of [[-0.85, -0.65], [0.85, -0.65], [-0.85, 0.65], [0.85, 0.65]]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, TABLE_H - 0.05, 0.06), legMat);
-      leg.position.set(x, (TABLE_H - 0.05) / 2, z);
-      this.group.add(leg);
-    }
+    const legs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, TABLE_H - 0.05, 0.06), legMat, 4);
+    [[-0.85, -0.65], [0.85, -0.65], [-0.85, 0.65], [0.85, 0.65]].forEach(([x, z], i) => legs.setMatrixAt(i, at.makeTranslation(x, (TABLE_H - 0.05) / 2, z)));
+    this.group.add(legs);
     // chairs (yours is behind you; theirs across)
     for (const z of [1.05, -1.05]) this.group.add(chair(z));
     this.table = top;
@@ -110,7 +118,7 @@ export class Room {
     const n = 160, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 8; pos[i * 3 + 1] = Math.random() * 3; pos[i * 3 + 2] = (Math.random() - 0.5) * 8; }
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.motes = new THREE.Points(pg, new THREE.PointsMaterial({ color: '#9fc0ff', size: 0.015, transparent: true, opacity: 0.5, depthWrite: false }));
+    this.motes = new THREE.Points(pg, new THREE.PointsMaterial({ map: mote(), color: '#9fc0ff', size: 0.016, transparent: true, opacity: 0.5, depthWrite: false }));
     this.group.add(this.motes);
     this.t = 0;
   }

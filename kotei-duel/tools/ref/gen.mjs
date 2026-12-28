@@ -4,7 +4,7 @@ import { CARDS, CARD_BY_ID, KINDS, PHASES, TAGS } from '../../js/data/cards.js';
 import { CHAPTERS, TRACKS, DEFAULT_RULES } from '../../js/data/chapters.js';
 import { LESSONS, LESSON_BY_ID, LESSON_ON } from '../../js/data/lessons.js';
 import { QUIZ } from '../../js/data/quiz.js';
-import { TUTORIAL, HINTS, SPEAKERS } from '../../js/data/tutorial.js';
+import { GUIDE, BOSS, HINTS } from '../../js/data/tutorial.js';
 import { playGame } from './bot.mjs';
 
 const N = +(process.argv[2] || 1000);
@@ -19,7 +19,7 @@ const efStr = (ef) => {
 const stats = (c) => {
   const o = [];
   if (c.kind === 'unit') o.push(`力 ${c.power}`);
-  if (c.kind === 'trouble') o.push(`圧力 ${c.pressure}`);
+  if (c.kind === 'trouble') o.push(`強さ ${c.pressure}`);
   if (c.tag) o.push(`タイプ ${P(TAGS[c.tag].label)}`);
   if (c.kind === 'stage') o.push(`バグ ${c.inject}`);
   if (c.kind === 'bug') o.push(`大きさ ${c.size}`);
@@ -51,12 +51,12 @@ parts.count = `${CARDS.length} 種類`;
 }
 // ---- tutorial
 {
-  const want = (w) => w.type === 'next' ? 'OK' : w.type + (w.stage ? ' ' + nm(w.stage) : '') + (w.card ? ' ' + nm(w.card) : '') + (w.unit ? ' ' + nm(w.unit) : '') + (w.target ? ' → ' + nm(w.target) : '');
-  let out = '| # | とき | 話す人 | 光る所 | 求める操作 | 表示する文 | English | 教訓 |\n|---|---|---|---|---|---|---|---|\n';
-  for (const t of TUTORIAL) out += `| ${t.id} | ${t.when.over ? '勝ったとき' : `T${t.when.turn}${t.when.side === 'p' ? ' 自分' : ' 相手'}`}${t.auto ? '<br>(' + t.auto + ')' : ''} | ${P(SPEAKERS[t.speaker].name)} | \`${t.focus}\` | ${want(t.want)} | ${cell(t.say)} | ${cell(t.en)} | ${t.lesson || ''} |\n`;
+  let out = '| id | 出る条件（上から見て最初のもの） | できる操作 | 文 | English |\n|---|---|---|---|---|\n';
+  for (const t of GUIDE) out += `| ${t.id} | ${t.at} | ${t.allow.join('・')} | ${cell(t.say)} | ${cell(t.en)} |\n`;
+  out += '\n社長が相手のターンに言うこと：' + BOSS.map((b) => cell(b.say)).join('') + '\n';
   parts.tutorial = out;
   let h = '| id | きっかけ | 章 | 文 | English |\n|---|---|---|---|---|\n';
-  for (const t of HINTS) h += `| ${t.id} | \`${t.on}\` | ${t.chapter} | ${cell(t.say)} | ${cell(t.en)} |\n`;
+  for (const t of HINTS) h += `| ${t.id} | ${t.at || '`' + t.on + '`'} | ${t.chapter} | ${cell(t.say)} | ${cell(t.en)} |\n`;
   parts.hints = h;
 }
 // ---- balance (run once, reuse in chapters)
@@ -75,11 +75,11 @@ const BAL = {};
 // ---- chapters
 {
   const AIM = {
-    ch1: 'ルールを一手ずつ体で覚える。V字・バグの 2 倍・レビュー・テストの対応・すぐ報告・わりこみ・リリース・運用、を全部 1 回ずつ。',
-    ch2: '「ふんわり」のまま決めるとバグが増える。なぜ？を聞く → 書く → 承認、の順番。承認ずみの工程は、言った言わない・ちゃぶ台返しから守られる。',
-    ch3: '工数と納期は「守る資源」。値切り・無茶な納期を、根拠（見積もりの根拠）と予備（バッファ）で受ける。安請け合いは自分の首をしめる。',
+    ch1: 'バグは早いと安い、を自分の手で感じる。V字・バグの 2 倍・レビュー・テスト・リリース・運用だけ。直すか残すかは自分で決める。',
+    ch2: 'トラブル・すぐ報告・対応・そなえ・承認を、必要になったときに 1 つずつ。「ふんわり」のまま決めるとバグが増える。なぜ？を聞く → 書く → 承認、の順番。承認ずみの工程は、言った言わない・ちゃぶ台返しから守られる。',
+    ch3: '工数と納期は「守る資源」。「もっと安く、もっと早く」を、根拠（見積もりの根拠）と予備（バッファ）で受ける。安請け合いは自分の首をしめる。',
     ch4: '本物の V字。設計とテストのペア（詳細⇔単体、基本⇔結合、要件⇔受入）を覚える。上のバグほど見つかるのが遅く、大きくなる。絵で見せて承認をとる。',
-    ch5: '遅れ・問題を一人で抱えない。「抱え込み」は毎ターン育つ。すぐ報告・相談・連絡で小さいうちに解決。残業・突貫は得に見えて高くつく。',
+    ch5: '遅れ・問題を一人で抱えない。「言えない遅れ」は毎ターン強くなる。すぐ報告・相談・連絡で小さいうちに解決。残業・突貫は得に見えて高くつく。',
     ch6: 'テスト中の変更は新しいバグのもと。承認（基準）があるから変更管理で受けられる。テストのあとに入ったバグは再テストで見つける。',
     ch7: '本番作業の怖さ。リリースの瞬間に発動する「たくらみ」（設定値のミス、古い手順書、切り替わらない予備機、金曜の夕方）を、手順書・リハーサル・ダブルチェック・切り戻し計画で防ぐ。',
     ch8: 'リリースしても終わりではない。監視で早く気づき、ログで原因を見て、なぜなぜで仕組みを直す。サイレント障害は小さいうちに。',
@@ -92,7 +92,7 @@ const BAL = {};
     const cnt = (arr) => { const m = new Map(); arr.forEach((x) => m.set(x, (m.get(x) || 0) + 1)); return [...m].map(([id, n]) => `${nm(id)}${n > 1 ? '×' + n : ''}`).join('、'); };
     const ruleBits = [`信頼 ${R.trust}`, `納期 ${R.deadline > 50 ? 'なし' : R.deadline + ' ターン'}`, `運用 ${R.ops} ターン`, `工数 ${R.effortStart} から`, `相手の行動力 ${R.enemyApStart}→上限 ${R.enemyApCap}`, `相手が 2 枚ひくのは ${R.enemyDraw2From > 50 ? 'なし' : R.enemyDraw2From + ' ターン目から'}`];
     if (R.fixedOrder) ruleBits.push('山札の順番固定（チュートリアル）');
-    if (R.startReleased) ruleBits.push('リリースずみで開始（V字は全部置かれ承認ずみ）。最初からいるトラブル：' + R.startTroubles.map((t) => `${nm(t.id)}（圧力 ${t.pressure}）`).join('、'));
+    if (R.startReleased) ruleBits.push('リリースずみで開始（V字は全部置かれ承認ずみ）。最初からいるトラブル：' + R.startTroubles.map((t) => `${nm(t.id)}（強さ ${t.pressure}）`).join('、'));
     const b = BAL[ch.id + 'good'];
     out += `\n### 第 ${ch.no} 章　${P(ch.title)}（${ch.en}）\n\n`;
     out += `| 項目 | 内容 |\n|---|---|\n`;

@@ -49,7 +49,7 @@ export class Sound {
     s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.05);
   }
 
-  play(name) {
+  play(name, n = 1) {
     if (!this.ok) return;
     const t = this.ctx.currentTime;
     switch (name) {
@@ -79,6 +79,26 @@ export class Sound {
       case 'guard': this.tone(520, t, 0.18, { type: 'square', vol: 0.08, to: 300 }); this.noise(t, 0.1, { vol: 0.15, f: 4000, q: 2 }); break;
       case 'bug':
         for (let i = 0; i < 5; i++) this.tone(200 + Math.random() * 900, t + i * 0.04, 0.05, { type: 'sawtooth', vol: 0.07 });
+        break;
+      case 'crawl': // little feet
+        for (let i = 0; i < 9 + n * 3; i++) this.tone(1500 + Math.random() * 1400, t + i * 0.045 + Math.random() * 0.02, 0.022, { type: 'square', vol: 0.035 });
+        this.tone(330, t + 0.55, 0.12, { type: 'square', vol: 0.05, to: 180 });
+        break;
+      case 'swell': // filling up before the split: longer and lower the bigger the bug
+        this.tone(n >= 8 ? 70 : n >= 4 ? 110 : 170, t, 0.46, { type: 'sawtooth', vol: 0.09 + 0.012 * n, to: n >= 8 ? 260 : 420, attack: 0.1 });
+        break;
+      case 'split': // one pop per new beetle, then a thump that grows with the size
+        for (let i = 0; i < Math.min(8, n); i++) { this.tone(560 - n * 22 + i * 40, t + i * 0.035, 0.09, { type: 'square', vol: 0.09, to: 170 }); this.noise(t + i * 0.035, 0.05, { vol: 0.16, f: 1500, q: 1.2 }); }
+        this.tone(n >= 8 ? 82 : 120, t, 0.18 + n * 0.05, { vol: 0.2 + n * 0.05, to: 38 });
+        if (n >= 8) [0, 0.18, 0.36].forEach((d) => this.tone(740, t + 0.25 + d, 0.12, { type: 'square', vol: 0.08, to: 620 }));
+        break;
+      case 'pop':
+        this.tone(620 * Math.pow(1.09, n), t, 0.08, { type: 'triangle', vol: 0.2, to: 260 });
+        this.noise(t, 0.05, { vol: 0.18, f: 3200, q: 1.5 });
+        break;
+      case 'gem': this.tone(1760, t, 0.09, { type: 'triangle', vol: 0.09 }); this.tone(2637, t + 0.03, 0.1, { vol: 0.05 }); break;
+      case 'dome': // glass set down on the table
+        for (let i = 0; i < Math.min(4, n); i++) { this.tone(2093 + i * 180, t + i * 0.07, 0.5, { vol: 0.09 }); this.tone(3322 + i * 240, t + i * 0.07, 0.3, { vol: 0.05 }); this.tone(190, t + i * 0.07, 0.07, { vol: 0.2, to: 90 }); }
         break;
       case 'catch':
         this.tone(988, t, 0.12, { type: 'square', vol: 0.07 });

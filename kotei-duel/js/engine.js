@@ -81,7 +81,7 @@ export class Duel {
   drawOne(who) {
     const z = this[who];
     if (!z.deck.length) {
-      if (who === 'p' && z.discard.length) { z.deck = shuffle(z.discard, this.r); z.discard = []; }
+      if (who === 'p' && z.discard.length && this.R.reshuffle) { z.deck = shuffle(z.discard, this.r); z.discard = []; }
       else return null;
     }
     const card = { uid: this.newUid(), id: z.deck.shift() };
@@ -172,7 +172,8 @@ export class Duel {
     return null;
   }
   canPlay(uid, opt) { return this.canAct() && !this.playProblem(uid, opt); }
-  reviewTarget() { const m = this.latestMake(); if (!m) return null; const b = m.bugs.filter((x) => !x.found).sort((a, c) => c.size - a.size)[0]; return b ? { s: m, b } : null; }
+  // bid: the bug you pointed at (else the biggest)
+  reviewTarget(bid) { const m = this.latestMake(); if (!m) return null; const b = m.bugs.filter((x) => !x.found).sort((a, c) => (c.bid === bid) - (a.bid === bid) || c.size - a.size)[0]; return b ? { s: m, b } : null; }
   canReview() { return this.canAct() && !this.reviewed && this.effort >= this.R.reviewCost && !!this.reviewTarget(); }
   canApprove(idx) {
     const m = idx == null ? this.latestMake() : this.placed[idx];
@@ -583,10 +584,10 @@ export class Duel {
     });
   }
 
-  review() {
+  review(bid) {
     if (!this.canReview()) return Promise.resolve(false);
     return this.act(async () => {
-      const { s, b } = this.reviewTarget();
+      const { s, b } = this.reviewTarget(bid);
       this.reviewed = true; this.effort -= this.R.reviewCost; this.stats.reviews++;
       s.bugs.splice(s.bugs.indexOf(b), 1);
       await this.emit({ type: 'fixed', items: [{ idx: s.idx, bid: b.bid, size: b.size }], cost: this.R.reviewCost, how: 'review', value: this.effort });
@@ -628,7 +629,7 @@ export class Duel {
     this.effort = Math.max(0, base + this.mods('effortTurn') + this.effortNext); this.effortNext = 0;
     this.p.team.forEach((u) => { u.acted = false; u.buff = 0; if (u.tired) u.tired--; });
     await this.emit({ type: 'turn', side: 'p', turn: this.turn, effort: this.effort });
-    await this.draw('p', 1);
+    if (this.turn >= this.R.firstDraw) await this.draw('p', 1);
     if (!this.released && this.turn > this.deadline) {
       this.stats.lateTurns++;
       const n = this.R.latePenalty + this.late;

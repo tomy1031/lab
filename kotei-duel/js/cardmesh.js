@@ -186,6 +186,7 @@ export class CardMesh extends THREE.Group {
     this.glow.position.z = -0.0012;
     this.glow.userData.ownMat = true;
     this.glow.renderOrder = -1;
+    this.glow.visible = false;
     this.add(this.glow);
     this.target = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: 1 };
     this.glowColor = null;
@@ -196,7 +197,8 @@ export class CardMesh extends THREE.Group {
     this.front.material.needsUpdate = true;
   }
   setGlow(color, strength = 0.85) {
-    if (!color) { this.glow.material.opacity = 0; this.glowColor = null; return; }
+    this.glow.visible = !!color;
+    if (!color) { this.glowColor = null; return; }
     this.glow.material.color.set(color);
     this.glow.material.opacity = strength;
     this.glowColor = color;
@@ -209,6 +211,13 @@ export class CardMesh extends THREE.Group {
     const s = this.scale.x + (this.target.scale - this.scale.x) * a;
     this.scale.setScalar(s);
     if (this.glowColor) this.glow.material.opacity = 0.55 + 0.35 * Math.sin(performance.now() / 260);
+  }
+  // draw only the side you can see (camPos in world space)
+  facing(camPos) {
+    this.updateWorldMatrix(true, false);
+    const e = this.matrixWorld.elements;
+    const up = e[8] * (camPos.x - e[12]) + e[9] * (camPos.y - e[13]) + e[10] * (camPos.z - e[14]) > 0;
+    this.front.visible = up; this.back.visible = !up;
   }
   snap() { this.position.copy(this.target.pos); this.quaternion.copy(this.target.quat); this.scale.setScalar(this.target.scale); }
 }
