@@ -16,6 +16,7 @@ export class Rally {
     this.serving = true;      // until the receiver returns the serve
     this.netOnServe = false;
     this.hits = 0;
+    this.count = 0;           // balls that came down on the other half (counted by the sim)
     this.result = null;       // { winner, reason } · { let: true, reason }
   }
   get over() { return !!this.result; }

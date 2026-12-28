@@ -2,10 +2,10 @@
 // Modes: 'match' (against the CPU), 'rally' (practice: the CPU feeds and returns to your forehand / backhand),
 // 'machine' (a ball machine), 'serve' (serve practice), 'demo' (CPU against CPU). Physics runs at 1 kHz; your
 // paddle (a PaddleBody, set once per frame by the game) is swept against the ball inside every step.
-import { makeBall, copyBall, step, H, TABLE, RPS, spinParts, BALL_R } from './physics.js';
+import { makeBall, step, H, TABLE, RPS, spinParts, BALL_R } from './physics.js';
 import { Rally, Score, sideOf, other, serveFault } from './rules.js';
 import { Bot, Planner } from './ai.js';
-import { flyFirst } from './shot.js';
+import { assistBall, assistServe, catchGrow } from './assist.js';
 
 export function mulberry32(a) {
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -17,7 +17,7 @@ export const MACHINE_SPEED = { slow: 6.5, mid: 9.5, fast: 13 };
 export class Sim {
   /**
    * opts: { mode, level, bestOf, seed, hand ('right'|'left'), firstServer ('p'|'c'|'random'), planner,
-   *   autoP (a bot plays your side: demo / PC), machine: { spin, speed, interval, place }, serveRule ('strict'|'warn'|'off'),
+   *   warmth (rally: 1 … 5, how fast and wide the friend plays), autoP (a bot plays your side: demo / PC), machine: { spin, speed, interval, place }, serveRule ('strict'|'warn'|'off'),
    *   assist (0…1), fh, bh, blade (your rubbers) }
    */
   constructor(opts = {}) {
@@ -37,10 +37,11 @@ export class Sim {
     this.hand = opts.hand || 'right';
     const lvl = opts.level || 3;
     this.bots = {
-      c: new Bot('c', { level: lvl, rng: this.rng, planner: this.planner, mode: this.mode === 'rally' ? 'rally' : 'match' }),
+      c: new Bot('c', { level: lvl, rng: this.rng, planner: this.planner, mode: 'match' }),
       p: opts.autoP ? new Bot('p', { level: opts.autoLevel || lvl, rng: this.rng, planner: this.planner, mode: 'match', rubber: opts.fh || 'inverted' }) : null,
     };
     if (this.mode === 'machine' || this.mode === 'serve') this.bots.c.enabled = false;
+    if (this.mode === 'rally') this.bots.c.friend = { warmth: opts.warmth || 1, hand: this.hand === 'left' ? -1 : 1, x: 0 };
     const first = opts.firstServer === 'c' ? 'c' : opts.firstServer === 'p' ? 'p' : (this.rng() < 0.5 ? 'p' : 'c');
     this.score = new Score(opts.bestOf || 5, this.mode === 'rally' || this.mode === 'machine' ? 'c' : this.mode === 'serve' ? 'p' : first);
     this.rally = null;
@@ -59,10 +60,10 @@ export class Sim {
   emit(type, data = {}) { this.events.push({ type, t: this.time, ...data }); }
   takeEvents() { const e = this.events; this.events = []; return e; }
 
-  start() {
+  start(delay = 0.8) {
     this.time = 0;
     this.phase = 'idle';
-    this.nextPoint(0.8);
+    this.nextPoint(delay);
   }
 
   /** the next point (or feed) after `delay` seconds */
@@ -80,7 +81,8 @@ export class Sim {
     if (server === 'c' || (server === 'p' && this.bots.p)) {
       // the bot's ball rests in its hand until it tosses
       const bot = this.bots[server];
-      this.ball.p.x = bot.body.x; this.ball.p.y = TABLE.h + 0.1; this.ball.p.z = bot.body.z;
+      this.ball.p.x = bot.body.x - bot.side * 0.18; this.ball.p.y = TABLE.h + 0.2; this.ball.p.z = bot.body.z - bot.side * 0.34;
+      this.ball.v.x = this.ball.v.y = this.ball.v.z = this.ball.w.x = this.ball.w.y = this.ball.w.z = 0;
     }
     this.emit('ready', { server });
   }
@@ -111,8 +113,9 @@ export class Sim {
     if (this.phase === 'wait' && this.time >= this.phaseT) this.beginServe();
     if (this.phase === 'after' && this.time >= this.phaseT) this.finishPoint();
     for (const k of ['c', 'p']) if (this.bots[k] && this.bots[k].enabled) this.bots[k].update(this, dt);
-    this.serveTick();
+    this.serveTick(dt);
     if (this.mode === 'machine') this.machineTick();
+    if (this.humanPaddle) this.humanPaddle.grow = catchGrow(this.o.assist || 0);
     // physics steps: the paddle's frame fraction for each step
     const n = Math.floor((this.acc + dt) / H + 1e-9);
     const acc0 = this.acc;
@@ -146,7 +149,10 @@ export class Sim {
         const before = { p: { ...b.p }, v: { ...b.v } };
         const info = P.impact(b, hit);
         if (info) {
-          if (this.o.assist > 0 && info.face !== 'edge') info.assisted = assistBall(b, this.o.assist);
+          if (this.o.assist > 0 && info.face !== 'edge') {
+            const did = (this.rally && this.rally.expect === 'strike' ? assistServe : assistBall)(b, this.o.assist);
+            info.assisted = did === 'helped'; info.own = did === 'own';
+          }
           // the rest of the step with the new velocity
           b.p.x += b.v.x * H * (1 - s); b.p.y += b.v.y * H * (1 - s); b.p.z += b.v.z * H * (1 - s);
           ev.length = 0;
@@ -206,7 +212,15 @@ export class Sim {
       if (r.expect === 'strike') {
         // the toss came down on the table without being struck
         res = this.o.serveRule === 'strict' && this.mode === 'match' ? r.end(other(r.server), 'トスを打たなかった') : r.letBall('トスのやり直し');
-      } else res = r.table(e.side);
+      } else {
+        const was = r.expect;
+        res = r.table(e.side);
+        // over the net and down: the rally is one longer
+        if (!res && was === 'oppBounce' && r.expect === 'return') {
+          r.count++; this.stats.rally = r.count;
+          this.emit('good', { who: r.last, n: r.count, x: e.x, z: e.z, helped: r.last === 'p' && !!(this.lastHuman && this.lastHuman.info.assisted) });
+        }
+      }
     } else if (e.type === 'net') r.net();
     else if (e.type === 'floor' || e.type === 'barrier' || e.type === 'wall' || e.type === 'side' || e.type === 'stop') {
       if (r.expect === 'strike') res = this.o.serveRule === 'strict' && this.mode === 'match' ? r.end(other(r.server), 'トスを打たなかった') : r.letBall('トスのやり直し');
@@ -218,16 +232,17 @@ export class Sim {
   pointOver(res) {
     if (this.mode !== 'machine') {
       this.phase = 'after';
-      this.phaseT = this.time + (res.let ? 1.0 : 1.5);
+      this.phaseT = this.time + (res.let ? 1.0 : this.mode === 'rally' ? 1.2 : 1.5);
       this.result = res;
+      res.why = this.missOf(res);
     }
     for (const k of ['c', 'p']) if (this.bots[k]) { this.bots[k].plan = null; this.bots[k].thinkAt = -1; }
     const st = this.stats;
-    const hits = this.rally ? this.rally.hits : 0;
-    st.rally = hits;
+    const hits = this.rally ? this.rally.hits : 0, count = this.rally ? this.rally.count : 0;
+    st.rally = count;
     if (res.let) st.lets++;
     else {
-      if (this.mode === 'rally') { if (hits > st.best) st.best = hits; }
+      if (this.mode === 'rally') { if (count > st.best) st.best = count; }
       if (this.mode === 'machine') {
         if (res.winner === 'p') { st.in++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else { st.faults++; st.streak = 0; }
       }
@@ -236,8 +251,22 @@ export class Sim {
       }
       if (this.mode === 'match' || this.mode === 'demo') { if (hits > st.best) st.best = hits; }
     }
-    this.emit('point', { ...res, hits, mode: this.mode });
+    this.emit('point', { ...res, hits, count, mode: this.mode });
   }
+  /** how your last ball missed: 'net' | 'long' | 'wide' | 'edge' (off the paddle's rim), 'missed' when you
+   *  never struck it, null when it was not yours */
+  missOf(res) {
+    const r = this.rally, b = this.ball;
+    if (!r || res.let || res.winner === 'p') return null;
+    if (r.last !== 'p') return 'missed';
+    if (this.lastHuman && (this.lastHuman.info.face === 'edge' || this.lastHuman.info.sweet < 0.02)) return 'edge';
+    if (b.p.z > -0.02) return 'net';
+    return Math.abs(b.p.x) > TABLE.halfW && b.p.z > -TABLE.halfL - 0.5 ? 'wide' : 'long';
+  }
+  /** wait `secs` before the next ball (a question is on show); go on at once with 0 */
+  hold(secs) { if (this.phase === 'after' || this.phase === 'wait') this.phaseT = secs ? Math.max(this.phaseT, this.time + secs) : Math.min(this.phaseT, this.time); }
+  /** the friendly rally's pace from the next ball on */
+  warm(n) { if (this.bots.c.friend) this.bots.c.friend.warmth = n; }
 
   finishPoint() {
     const res = this.result;
@@ -250,7 +279,7 @@ export class Sim {
       this.nextPoint(out.game ? 3.0 : 0.6);
       return;
     }
-    this.nextPoint(this.mode === 'machine' ? 0.1 : 0.6);
+    this.nextPoint(this.mode === 'machine' ? 0.1 : this.mode === 'rally' ? 0.2 : 0.6);
   }
 
   beginServe() {
@@ -259,12 +288,12 @@ export class Sim {
     if (who === 'p' && !this.bots.p) { this.phase = 'serveWait'; return; }       // you toss when you like
     const bot = this.bots[who];
     this.phase = 'botServe';
-    const kind = this.mode === 'rally' ? 'long-top' : undefined;
+    const kind = this.mode === 'rally' ? 'feed' : undefined;
     bot.serve = null;
     bot.startServe(this, kind);
   }
 
-  serveTick() {
+  serveTick(dt) {
     if (this.phase !== 'botServe') return;
     const who = this.holder, bot = this.bots[who];
     const s = bot.serve;
@@ -272,8 +301,9 @@ export class Sim {
     if (s.failed) { this.phase = 'wait'; this.phaseT = this.time + 0.5; return; }
     if (s.tossAt < 0) {
       // keep the ball in the hand while walking to the spot; toss after a short pause
-      this.ball.p.x = s.P0.x; this.ball.p.y = s.P0.y; this.ball.p.z = s.P0.z;
-      if (s.readyAt === undefined) s.readyAt = this.time + 0.9 + 0.6 * this.rng();
+      const p = this.ball.p, k = 1 - Math.exp(-dt * 9);
+      p.x += (s.P0.x - p.x) * k; p.y += (s.P0.y - p.y) * k; p.z += (s.P0.z - p.z) * k;
+      if (s.readyAt === undefined) s.readyAt = this.time + (this.mode === 'rally' ? 0.7 : 0.9 + 0.6 * this.rng());
       if (this.time < s.readyAt) return;
       s.tossAt = this.time;
       const b = this.ball;
@@ -325,41 +355,5 @@ export class Sim {
 }
 
 const vec = (o) => ({ x: o.x, y: o.y, z: o.z, distanceTo(b) { return Math.hypot(this.x - b.x, this.y - b.y, this.z - b.z); } });
-
-/**
- * Shot assist (0 = pure physics): if your ball would miss the table (net, long, wide), turn its launch —
- * keeping its speed and spin — toward the nearest launch that lands, by `amount`. Cheap: a few coarse flights.
- */
-export function assistBall(b, amount) {
-  const test = (dEl, dAz) => {
-    const t = copyBall(b, makeBall());
-    rotateLaunch(t, dEl, dAz);
-    const r = flyFirst(t, 1.6, H * 3);
-    return r.kind === 'table' && r.side === -1 && !r.edge;
-  };
-  if (b.v.z >= -0.5 || test(0, 0)) return false;
-  const d2r = Math.PI / 180;
-  let best = null;
-  for (let k = 1; k <= 16 && !best; k++) {
-    for (const [e, a] of [[k, 0], [-k, 0], [0, k], [0, -k], [k, k], [k, -k], [-k, k], [-k, -k]]) {
-      if (test(e * 0.6 * d2r, a * 0.6 * d2r)) { best = [e * 0.6 * d2r, a * 0.6 * d2r]; break; }
-    }
-  }
-  if (!best) return false;
-  // a little inside the edge of what lands
-  rotateLaunch(b, best[0] * Math.min(1, amount * 1.6), best[1] * Math.min(1, amount * 1.6));
-  return true;
-}
-function rotateLaunch(b, dEl, dAz) {
-  const v = b.v, s = Math.hypot(v.x, v.y, v.z);
-  let el = Math.asin(Math.max(-1, Math.min(1, v.y / s))), az = Math.atan2(v.x, v.z);
-  el += dEl; az += dAz;
-  const c = Math.cos(el);
-  const ca = Math.cos(dAz), sa = Math.sin(dAz);
-  v.x = s * c * Math.sin(az); v.y = s * Math.sin(el); v.z = s * c * Math.cos(az);
-  // the spin turns with the azimuth
-  const wx = b.w.x, wz = b.w.z;
-  b.w.x = wx * ca + wz * sa; b.w.z = -wx * sa + wz * ca;
-}
 
 export { BALL_R, sideOf };

@@ -1,6 +1,6 @@
-// js/hud.js — text in the hall for VR (canvas textures on planes): the read-out of your last hit above the far
-// end (speed, spin, the kind of spin, the stroke, how close to the sweet spot), a message banner over the net
-// (the point, the call, faults), and a panel on your free wrist (mode, score, hints, the paddle angle).
+// js/hud.js — text near you in VR (canvas textures on planes): the read-out of your last hit beside the far half
+// (speed, spin, the kind of spin, the stroke, how close to the sweet spot) and a panel on your free wrist (score,
+// hints, the paddle angle). Messages and the score are on the hall's screen (world.js).
 import * as THREE from 'three';
 
 const FONT = '"Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", Meiryo, Arial, sans-serif';
@@ -46,62 +46,42 @@ export class Hud {
     this.info.mesh.lookAt(0, 1.45, 2.2);
     scene.add(this.info.mesh);
     this.infoT = 0;
-    // the banner over the net
-    this.banner = new Panel(1.6, 0.34, 520);
-    this.banner.mesh.position.set(0, 2.05, -1.2);
-    this.banner.mesh.lookAt(0, 1.55, 2.2);
-    scene.add(this.banner.mesh);
-    this.bannerT = 0;
     // the wrist panel
     this.wrist = new Panel(0.16, 0.1, 2400);
     this.wrist.mesh.visible = false;
     scene.add(this.wrist.mesh);
     this.info.mesh.visible = false;
-    this.banner.mesh.visible = false;
   }
-  /** d: { speed (m/s), top, side, total (rpm), stroke, sweet (0…1), face, who, assisted } */
+  /** d: { speed (m/s), top, side, total (rpm), stroke, sweet (0…1), face, who, own (landed without the help that is on) } */
   hit(d) {
     const kmh = Math.round(d.speed * 3.6);
     const spin = spinLabel(d.top, d.side);
-    const key = `${kmh}|${Math.round(d.total)}|${spin}|${d.stroke}|${d.sweet}|${d.who}|${d.face}`;
+    const key = `${kmh}|${Math.round(d.total)}|${spin}|${d.stroke}|${d.sweet}|${d.who}|${d.face}|${d.own}`;
     this.info.draw(key, (g, W, H) => {
       g.fillStyle = d.who === 'p' ? 'rgba(8,16,34,0.78)' : 'rgba(40,10,14,0.72)';
       round(g, 6, 6, W - 12, H - 12, 34); g.fill();
       g.fillStyle = d.who === 'p' ? '#7fffd4' : '#ffb4a8';
       g.font = `bold 40px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'top';
-      g.fillText(d.who === 'p' ? 'あなたの打球' : '相手の打球', 36, 24);
+      g.fillText(d.name, 36, 24);
+      if (d.own) { g.textAlign = 'right'; g.fillStyle = '#ffd23f'; g.fillText('自分の力だけ！', W - 36, 24); g.textAlign = 'left'; }
       g.fillStyle = '#fff'; g.font = `bold 118px ${FONT}`;
       g.fillText(`${kmh}`, 36, 76);
       const w = g.measureText(`${kmh}`).width;
       g.font = `bold 46px ${FONT}`; g.fillText('km/h', 46 + w, 136);
-      g.textAlign = 'right';
-      g.font = `bold 82px ${FONT}`; g.fillStyle = '#ffd23f';
-      g.fillText(`${Math.round(d.total).toLocaleString()} rpm`, W - 36, 86);
-      g.font = `bold 44px ${FONT}`; g.fillStyle = '#fff';
-      g.fillText(spin, W - 36, 176);
-      g.textAlign = 'left'; g.font = `bold 42px ${FONT}`; g.fillStyle = '#cfe0ff';
+      g.textAlign = 'right'; g.fillStyle = '#ffd23f';
+      g.font = `bold 40px ${FONT}`; g.fillText('rpm', W - 36, 116);
+      g.font = `bold 72px ${FONT}`; g.fillText(Math.round(d.total).toLocaleString(), W - 128, 86);
+      g.font = `bold 38px ${FONT}`; g.fillStyle = '#fff'; g.fillText(spin, W - 36, 162);
+      g.textAlign = 'left'; g.font = `bold 36px ${FONT}`; g.fillStyle = '#cfe0ff';
       let line = d.stroke || '';
       if (d.who === 'p') {
         if (d.face === 'edge') line += '　エッジ（ふち）に当たった';
         else line += `　芯 ${Math.round(d.sweet * 100)}%　${d.face === 'fh' ? 'フォア面' : 'バック面'}`;
-        if (d.assisted) line += '　（アシスト）';
       }
-      g.fillText(line, 36, 196);
+      g.fillText(line, 36, 208, W - 72);
     });
     this.info.mesh.visible = true;
     this.infoT = 4.5;
-  }
-  /** a message over the net: title (big) and sub (small), for secs */
-  message(title, sub = '', secs = 2.2, color = '#ffffff') {
-    this.banner.draw(`${title}|${sub}|${color}`, (g, W, H) => {
-      g.fillStyle = 'rgba(6,10,20,0.72)'; round(g, 6, 6, W - 12, H - 12, 30); g.fill();
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = color; g.font = `bold ${sub ? 64 : 76}px ${FONT}`;
-      g.fillText(title, W / 2, sub ? H * 0.38 : H / 2, W - 48);
-      if (sub) { g.fillStyle = '#cfe0ff'; g.font = `bold 40px ${FONT}`; g.fillText(sub, W / 2, H * 0.74, W - 48); }
-    });
-    this.banner.mesh.visible = true;
-    this.bannerT = secs;
   }
   /** the wrist panel: lines of text at the free hand's grip */
   setWrist(lines, grip, cam) {
@@ -120,11 +100,10 @@ export class Hud {
     // like a watch: on the near side of the free hand, a little lower (the ball rests on top), facing the eyes
     const toCam = cam.clone().sub(grip.position); toCam.y = 0;
     if (toCam.lengthSq() > 1e-6) toCam.normalize();
-    m.position.copy(grip.position).addScaledVector(toCam, 0.09).add(new THREE.Vector3(0, -0.045, 0));
+    m.position.copy(grip.position).addScaledVector(toCam, 0.14).add(new THREE.Vector3(0, -0.075, 0));
     m.lookAt(cam);
   }
   tick(dt) {
     if (this.infoT > 0) { this.infoT -= dt; if (this.infoT <= 0) this.info.mesh.visible = false; }
-    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.banner.mesh.visible = false; }
   }
 }

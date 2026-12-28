@@ -164,17 +164,23 @@ export function step(b, h, ev) {
   for (let i = 0; i < n && !b.stopped; i++) subStep(b, hs, ev);
 }
 
-function subStep(b, h, ev) {
+/** flight alone (gravity, drag, spin; nothing to hit): one RK2 step of h */
+export function air(b, h) {
   const p = b.p, v = b.v, w = b.w;
-  if (b.rolling >= 0) { roll(b, h, ev); return; }
   accel(v.x, v.y, v.z, w, _a1);
   const mx = v.x + _a1.x * h * 0.5, my = v.y + _a1.y * h * 0.5, mz = v.z + _a1.z * h * 0.5;
   accel(mx, my, mz, w, _a2);
-  const z0 = p.z;
   p.x += mx * h; p.y += my * h; p.z += mz * h;
   v.x += _a2.x * h; v.y += _a2.y * h; v.z += _a2.z * h;
   const dec = Math.exp(-spinDecay(Math.hypot(v.x, v.y, v.z)) * h);
   w.x *= dec; w.y *= dec; w.z *= dec;
+}
+
+function subStep(b, h, ev) {
+  const p = b.p;
+  if (b.rolling >= 0) { roll(b, h, ev); return; }
+  const z0 = p.z;
+  air(b, h);
   tableContact(b, ev);
   netContact(b, z0, ev);
   floorAndWalls(b, ev);

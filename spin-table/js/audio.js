@@ -180,6 +180,27 @@ export class Sound {
       for (let j = 0; j < 6; j++) this.click(out, t0 + j * (0.11 + Math.random() * 0.05) + Math.random() * 0.1, 1800 + Math.random() * 900, 0.8, 0.12, 0.02);
     }
   }
+  /** the rally is n long: a wooden note, one step higher every time; every tenth one a small chord */
+  count(n, mine) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + 0.03, STEPS = [0, 2, 4, 7, 9];
+    const k = n <= 15 ? n - 1 : 10 + (n - 1) % 5;
+    const f = 392 * 2 ** ((STEPS[k % 5] + 12 * Math.floor(k / 5)) / 12), a = mine ? 0.11 : 0.05;
+    this.mode(this.dry, t, f, a, 0.34); this.mode(this.dry, t, f * 3.93, a * 0.22, 0.07);
+    if (n % 10 === 0) this.chime([784, 988, 1175, 1568]);
+  }
+  /** notes one after the other */
+  chime(notes, gap = 0.075, amp = 0.09) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + 0.06;
+    notes.forEach((f, i) => { this.mode(this.dry, t + i * gap, f, amp, 0.5); this.mode(this.dry, t + i * gap, f * 2, amp * 0.3, 0.25); });
+  }
+  /** the crowd's murmur swells, k: 0 … 1 */
+  cheer(k = 1) {
+    if (!this.ctx || !this.settings.get('crowd')) return;
+    const t = this.ctx.currentTime, g = this.crowd.gain;
+    g.setTargetAtTime(0.018 + 0.085 * k, t, 0.12); g.setTargetAtTime(0.018, t + 0.9 + k * 0.8, 0.5);
+  }
   /** soft UI tick */
   ui() {
     if (!this.ctx) return;

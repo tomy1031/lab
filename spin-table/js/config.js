@@ -2,10 +2,12 @@
 // built from this list. Saved in localStorage ('spin-table:settings').
 // type 'choice': options [[value, label]]; 'range': min/max/step/unit; 'toggle': true/false.
 
+import { helpName } from './coach.js';
+
 export const GROUPS = [
   ['play', 'あそぶ'],
   ['paddle', 'ラケット'],
-  ['assist', 'サーブ・アシスト'],
+  ['assist', 'サーブ・手助け'],
   ['machine', '球出しマシン'],
   ['view', '表示・音・振動'],
 ];
@@ -15,10 +17,10 @@ const COLOR_OPTS = [['red', '赤'], ['black', '黒'], ['blue', '青'], ['green',
 
 export const SETTINGS = [
   // ── あそぶ ──
-  { key: 'mode', group: 'play', type: 'choice', label: 'モード', def: 'match',
-    options: [['match', '試合'], ['rally', 'ラリー練習'], ['machine', '球出しマシン'], ['serve', 'サーブ練習']],
-    help: '試合：CPU と 11 点制のゲーム。ラリー練習：CPU が打ちやすい球をフォアとバックへ交互に返します（点数なし）。球出しマシン：同じ球を出し続けます。サーブ練習：反則の判定と、サーブの速さ・回転・落ちた所を表示します。' },
-  { key: 'level', group: 'play', type: 'range', label: '相手の強さ', def: 3, min: 1, max: 5, step: 1, unit: '',
+  { key: 'mode', group: 'play', type: 'choice', label: 'モード', def: 'rally',
+    options: [['rally', 'ラリー'], ['match', '試合'], ['machine', '球出しマシン'], ['serve', 'サーブ練習']],
+    help: 'ラリー：ハルと何回つづくか。ゆっくり始まり、つづくほど速く、左右にも来ます。試合：11 点制のゲーム。球出しマシン：同じ球を出し続けます。サーブ練習：反則の判定と、サーブの速さ・回転・落ちた所を表示します。' },
+  { key: 'level', group: 'play', type: 'range', label: '試合の相手の強さ', def: 1, min: 1, max: 5, step: 1, unit: '',
     help: '1 初心者 … 3 中級 … 5 トップ。反応・足の速さ・回転の読み違い・ラケット角度のぶれ・球の速さが変わります。' },
   { key: 'bestOf', group: 'play', type: 'choice', label: '試合の長さ', def: 3,
     options: [[1, '1 ゲーム'], [3, '3 ゲームマッチ'], [5, '5 ゲームマッチ'], [7, '7 ゲームマッチ']],
@@ -48,7 +50,7 @@ export const SETTINGS = [
   { key: 'gripOffset', group: 'paddle', type: 'range', label: '握る位置（前後）', def: 0.0, min: -0.04, max: 0.06, step: 0.005, unit: 'm',
     help: 'ラケットを手の中で前（＋）や後ろへずらします。' },
 
-  // ── サーブ・アシスト ──
+  // ── サーブ・手助け ──
   { key: 'serveRule', group: 'assist', type: 'choice', label: 'サーブの反則', def: 'strict',
     options: [['strict', '判定する'], ['warn', '表示だけ'], ['off', 'なし']],
     help: 'トスは手のひらからほぼ真上に 16 cm 以上、落ちてくるところを、エンドラインの後ろ・台より高い所で打つ（ITTF ルール 2.6）。判定する：反則は相手の得点。表示だけ：反則を知らせるだけ。' },
@@ -56,8 +58,8 @@ export const SETTINGS = [
     help: 'オン：トリガーを離すと、手のひらからまっすぐ真上に「トスの高さ」まで上がります。オフ：手の動きのまま投げ上げます（本物と同じ）。' },
   { key: 'tossHeight', group: 'assist', type: 'range', label: 'トスの高さ', def: 0.30, min: 0.16, max: 0.8, step: 0.02, unit: 'm',
     help: 'トスのアシストがオンのときの高さ。ルールの下限は 16 cm。' },
-  { key: 'assist', group: 'assist', type: 'range', label: '打球アシスト', def: 0, min: 0, max: 1, step: 0.05, unit: '',
-    help: '0：物理のまま（本物と同じ）。0 より大きいと、ネットやアウトになる打球だけを、速さと回転はそのままで、入る方向へその割合だけ寄せます。' },
+  { key: 'assist', group: 'assist', type: 'range', label: '手助け（打球アシスト）', def: 0.5, min: 0, max: 1, step: 0.05, unit: '',
+    help: 'ネットやアウトになる球だけを、入るところまで少し直します。左右の向き・強さ・回転は振ったとおり。0：なし（物理のまま）、0.25：おしい球だけ、0.5：10° くらいのずれまで、1：大きくずれても入ります。' },
   { key: 'moveStick', group: 'assist', type: 'toggle', label: 'スティックで移動', def: true,
     help: 'トスする手のスティックで、台に沿って前後左右に動けます（部屋が狭いとき）。' },
   { key: 'floorAdjust', group: 'assist', type: 'range', label: '床の高さの補正', def: 0, min: -0.2, max: 0.2, step: 0.01, unit: 'm',
@@ -90,6 +92,8 @@ export const SETTINGS = [
 
 const byKey = Object.fromEntries(SETTINGS.map((s) => [s.key, s]));
 export const settingOf = (k) => byKey[k];
+/** first values that changed since settings were first saved: [key, the old one] (settings.js) */
+export const OLD_DEFAULTS = [['mode', 'match'], ['level', 3], ['assist', 0]];
 export function defaults() { return Object.fromEntries(SETTINGS.map((s) => [s.key, s.def])); }
 
 /** a valid value for setting k from v (or undefined) */
@@ -110,6 +114,7 @@ export function sanitize(k, v) {
 export function formatValue(s, v) {
   if (s.type === 'toggle') return v ? 'オン' : 'オフ';
   if (s.type === 'choice') { const o = s.options.find(([k]) => k === v); return o ? o[1] : String(v); }
+  if (s.key === 'assist') return helpName(v);
   if (s.key === 'level') return `${v}（${['', '初心者', '初級', '中級', '上級', 'トップ'][v]}）`;
   const dec = s.step < 0.01 ? 3 : s.step < 0.1 ? 2 : s.step < 1 ? 1 : 0;
   return `${Number(v).toFixed(dec)}${s.unit ? ' ' + s.unit : ''}`;
