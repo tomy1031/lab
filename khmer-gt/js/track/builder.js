@@ -1,91 +1,88 @@
 // js/track/builder.js — Commercial-grade circuit roadbed: PBR Asphalt (Bump+Roughness wet puddles),
 // 3D Curbs, Instanced Guardrail Posts, Grandstands with Crowd, Braking Distance Boards, Start Grid Boxes & 5-Light Gantry
 import * as THREE from 'three';
-import { getAsphaltTextures, getCrowdTexture } from '../engine/textures.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { getAsphaltTextures, getCrowdTexture, getVergeTexture } from '../engine/textures.js';
 
-function createCurbTexture(course) {
+function canvasTexture(w, h, draw, repeat = true) {
   const cv = document.createElement('canvas');
-  cv.width = 64;
-  cv.height = 128;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = course.roadColors.curbA;
-  ctx.fillRect(0, 0, 64, 64);
-  ctx.fillStyle = course.roadColors.curbB;
-  ctx.fillRect(0, 64, 64, 64);
-  // Subtle grime edge
-  const g = ctx.createLinearGradient(0, 0, 64, 0);
-  g.addColorStop(0, 'rgba(0,0,0,0.32)');
-  g.addColorStop(0.2, 'rgba(0,0,0,0)');
-  g.addColorStop(0.8, 'rgba(0,0,0,0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.35)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 128);
+  cv.width = w;
+  cv.height = h;
+  draw(cv.getContext('2d'), w, h);
   const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 240);
+  if (repeat) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 
-function createRibbon(spline, leftFn, rightFn, yOffset = 0, uvRepeatV = 1) {
-  const N = spline.N;
-  const positions = [];
-  const normals = [];
-  const uvs = [];
-  const indices = [];
-
-  for (let i = 0; i <= N; i++) {
-    const s = spline.samples[i % N];
-    const lOff = leftFn(s);
-    const rOff = rightFn(s);
-    const pL = s.pos.clone().addScaledVector(s.right, lOff).addScaledVector(s.normal, yOffset);
-    const pR = s.pos.clone().addScaledVector(s.right, rOff).addScaledVector(s.normal, yOffset);
-
-    positions.push(pL.x, pL.y, pL.z, pR.x, pR.y, pR.z);
-    normals.push(s.normal.x, s.normal.y, s.normal.z, s.normal.x, s.normal.y, s.normal.z);
-    const v = (i / N) * uvRepeatV;
-    uvs.push(0, v, 1, v);
-
-    if (i < N) {
-      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-      indices.push(a, c, b, b, c, d);
+function createRailTexture() {
+  return canvasTexture(64, 256, (c) => {
+    const g = c.createLinearGradient(0, 0, 64, 0);
+    [[0, '#8a9098'], [0.25, '#f4f6f8'], [0.5, '#7d838c'], [0.75, '#ffffff'], [1, '#9aa0a8']].forEach(([t, k]) => g.addColorStop(t, k));
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 256);
+    c.fillStyle = 'rgba(40,44,52,0.55)'; // joints and bolts every 4 m
+    for (const y of [0, 128]) {
+      c.fillRect(0, y, 64, 4);
+      for (const x of [14, 46]) { c.beginPath(); c.arc(x, y + 14, 4, 0, 7); c.fill(); }
     }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  return geo;
+  });
 }
 
-function createGuardRail(spline, side, wallBottom = 0.25, wallTop = 1.05, distExtra = 3.2) {
-  const N = spline.N;
-  const positions = [];
-  const uvs = [];
-  const indices = [];
+// One red + one white block, scuffed by tyres
+function createCurbTexture(course) {
+  return canvasTexture(64, 128, (ctx) => {
+    ctx.fillStyle = course.roadColors.curbA;
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = course.roadColors.curbB;
+    ctx.fillRect(0, 64, 64, 64);
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = `rgba(14, 14, 18, ${0.05 + (i % 5) * 0.025})`;
+      ctx.fillRect((i * 23) % 60, 0, 2 + (i % 4), 128);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(0, 0, 64, 2);
+    ctx.fillRect(0, 64, 64, 2);
+  });
+}
 
+// A strip that follows the road. cols = cross-section from left to right: { off(s, i), y(s, i), u, color(s, i) }.
+// tile = metres of road per texture repeat (rounded so the lap closes without a seam).
+function createStrip(spline, cols, tile, { color = false, alpha = false } = {}) {
+  const N = spline.N, C = cols.length;
+  const reps = Math.max(1, Math.round(spline.length / tile));
+  const pos = new Float32Array((N + 1) * C * 3), nor = new Float32Array((N + 1) * C * 3), uv = new Float32Array((N + 1) * C * 2);
+  const comp = alpha ? 4 : 3;
+  const col = color ? new Float32Array((N + 1) * C * comp) : null;
+  const idx = [];
+  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   for (let i = 0; i <= N; i++) {
-    const s = spline.samples[i % N];
-    const offset = side * (s.width * 0.5 + distExtra);
-    const base = s.pos.clone().addScaledVector(s.right, offset).addScaledVector(s.normal, wallBottom);
-    const top = s.pos.clone().addScaledVector(s.right, offset).addScaledVector(s.normal, wallTop);
-    positions.push(base.x, base.y, base.z, top.x, top.y, top.z);
-    uvs.push((i / N) * 140, 0, (i / N) * 140, 1);
-
-    if (i < N) {
-      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-      if (side > 0) indices.push(a, b, c, b, d, c);
-      else indices.push(a, c, b, b, c, d);
+    const k = i % N, s = spline.samples[k];
+    for (let c = 0; c < C; c++) {
+      const v = i * C + c;
+      p.copy(s.pos).addScaledVector(s.right, cols[c].off(s, k)).addScaledVector(s.normal, cols[c].y(s, k));
+      p.toArray(pos, v * 3);
+      uv[v * 2] = cols[c].u;
+      uv[v * 2 + 1] = (i / N) * reps;
+      if (col) { const q = cols[c].color(s, k); for (let m = 0; m < comp; m++) col[v * comp + m] = q[m]; }
+      if (i < N && c < C - 1) idx.push(v, v + 1, v + C, v + 1, v + C + 1, v + C); // counter-clockwise from above: the road faces up
+    }
+    // Normal of the cross-section, so kerbs and rails catch the light as they are shaped
+    for (let c = 0; c < C; c++) {
+      const v = i * C + c, l = Math.max(0, c - 1), r = Math.min(C - 1, c + 1);
+      a.fromArray(pos, (i * C + l) * 3);
+      b.fromArray(pos, (i * C + r) * 3).sub(a);
+      if (b.lengthSq() < 1e-6) b.copy(s.normal); else b.normalize().cross(s.tangent);
+      b.toArray(nor, v * 3);
     }
   }
-
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, comp));
+  geo.setIndex(idx);
   return geo;
 }
 
@@ -141,143 +138,288 @@ function buildGrandstand(course) {
   return g;
 }
 
+// Every corner worth braking for: { at: slowest sample, entry: sample where it starts to bend, turn: +1 right / -1 left }
+function findCorners(spline, v) {
+  const N = spline.N, S = spline.samples, list = [];
+  for (let i = 0; i < N; i++) {
+    if (Math.abs(S[i].curvature) < 0.006) continue;
+    let low = true;
+    for (let k = -14; k <= 14 && low; k++) if (v[(i + k + N) % N] < v[i] || (k < 0 && v[(i + k + N) % N] === v[i])) low = false;
+    if (!low) continue;
+    let e = i;
+    while (Math.abs(S[(e + N) % N].curvature) > 0.004 && i - e < 60) e--;
+    list.push({ at: i, entry: (e + N) % N, turn: Math.sign(S[i].curvature) });
+  }
+  return list;
+}
+
+const SIGNS = { chevron: 0, 150: 1, 100: 2, 50: 3, gt: 4, a: 5, b: 6, c: 7 }; // rows of the sign atlas
+
+function createSignAtlas(course) {
+  return canvasTexture(512, 1024, (c) => {
+    const H = 128;
+    const dark = course.isCyber ? '#071224' : '#14171e', hot = course.isCyber ? '#00f0ff' : '#ffd22e';
+    const text = (row, str, fg, bg, size) => {
+      c.fillStyle = bg;
+      c.fillRect(0, row * H, 512, H);
+      c.fillStyle = fg;
+      c.font = `900 ${size}px "Orbitron", sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(str, 256, row * H + H / 2 + 4);
+    };
+    c.fillStyle = dark;
+    c.fillRect(0, 0, 512, H);
+    c.fillStyle = hot;
+    for (let x = 20; x < 480; x += 124) {
+      c.beginPath();
+      c.moveTo(x, 12); c.lineTo(x + 46, 12); c.lineTo(x + 96, 64); c.lineTo(x + 46, 116); c.lineTo(x, 116); c.lineTo(x + 50, 64);
+      c.closePath();
+      c.fill();
+    }
+    text(1, '150', '#ffffff', '#1c5a34', 100);
+    text(2, '100', '#16181d', '#ffc928', 100);
+    text(3, '50', '#ffffff', '#d3222f', 108);
+    text(4, 'KHMER GT', course.accentColor, '#10131b', 74);
+    text(5, 'KAMPOT PEPPER', '#f4efe2', '#23392c', 50);
+    text(6, 'TONLE SAP', '#ffffff', '#1d4f86', 70);
+    text(7, 'ANGKOR', '#5a2318', '#f1ddae', 84);
+  }, false);
+}
+
+// All boards beside the road in one mesh: corner arrows, 150 / 100 / 50 braking boards, sponsor boards on the straights
+function buildSigns(spline, course, corners) {
+  const pos = [], uv = [], idx = [];
+  const p = new THREE.Vector3(), u = new THREE.Vector3(), q = new THREE.Vector3();
+  // face = direction the board looks at, across = its left-to-right direction as read
+  const board = (s, d, h, w, tall, face, row, flip = false) => {
+    p.copy(s.pos).addScaledVector(s.right, d).addScaledVector(s.normal, h);
+    u.crossVectors(s.normal, face).normalize();
+    const base = pos.length / 3;
+    for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
+      q.copy(p).addScaledVector(u, x * w * 0.5).addScaledVector(s.normal, y * tall);
+      pos.push(q.x, q.y, q.z);
+      uv.push((flip ? -x : x) * 0.5 + 0.5, 1 - (row + 1 - y) / 8);
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const N = spline.N, S = spline.samples, m = spline.length / N;
+  const taken = new Uint8Array(N * 2);
+  const mark = (i, side, half) => { for (let k = -half; k <= half; k++) taken[((i + k + N) % N) * 2 + (side > 0 ? 1 : 0)] = 1; };
+
+  for (const co of corners) {
+    const out = -co.turn;
+    // Arrows along the outside, from the entry until well past the slowest point
+    const len = (co.at - co.entry + N) % N;
+    for (let k = 2; k <= len * 1.6 + 6; k += 4) {
+      const s = S[(co.entry + k) % N];
+      if (Math.abs(s.curvature) < 0.006) continue;
+      board(s, out * (s.width * 0.5 + 3.75), 1.2, 4.4, 1.15, q.copy(s.right).multiplyScalar(-out).clone(), SIGNS.chevron, co.turn < 0);
+      mark(co.entry + k, out, 3);
+    }
+    for (const dist of [150, 100, 50]) {
+      const i = Math.round(co.entry - dist / m + N) % N, s = S[i];
+      if (Math.abs(s.curvature) > 0.004 || taken[i * 2 + (out > 0 ? 1 : 0)]) continue;
+      board(s, out * (s.width * 0.5 + 4.6), 1.15, 2.7, 1.5, q.copy(s.tangent).negate().clone(), SIGNS[dist]);
+      mark(i, out, 4);
+    }
+  }
+  const ads = [SIGNS.gt, SIGNS.a, SIGNS.b, SIGNS.c];
+  for (let i = 4, n = 0; i < N; i += 7) {
+    for (const side of [-1, 1]) {
+      const s = S[i];
+      if (taken[i * 2 + (side > 0 ? 1 : 0)] || Math.abs(s.curvature) > 0.004 || (Math.floor(i / 28) + (side > 0 ? 1 : 0)) % 3 === 0) continue;
+      board(s, side * (s.width * 0.5 + 3.12), 0.22, 7.2, 0.95, q.copy(s.right).multiplyScalar(-side).clone(), ads[n++ % 4]);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    map: createSignAtlas(course), side: THREE.DoubleSide, roughness: 0.6,
+    emissive: '#ffffff', emissiveMap: createSignAtlas(course), emissiveIntensity: course.isCyber ? 0.7 : 0.28,
+  }));
+}
+
 export function buildTrackMesh(spline, course) {
   const group = new THREE.Group();
   group.name = 'TrackMesh';
+  const line = spline.line;
+  const half = (s) => s.width * 0.5;
+  const RAIL = 3.2; // guardrail, metres past the edge of the road
 
-  // 1. Main Road Asphalt with Full PBR (Albedo + RoughnessMap + BumpMap)
+  // Reference lap: where cars brake, how fast corners are
+  const refV = spline.speedProfile(76, (v, bank) => 27 * course.gripMul * (1 + 0.23 * (v / 76) ** 2) * (1 + bank * 1.2), 32);
+  const corners = findCorners(spline, refV);
+  const load = spline.samples.map((s, i) => { // 0..1 rubber on the road: braking zones and corners
+    const n = spline.N, slow = refV[i] - refV[(i + 5) % n];
+    return Math.min(1, Math.max(0, slow / 7) + Math.min(1, Math.abs(line[i].k) / 0.018) * 0.7);
+  });
+
+  // 1. Road: asphalt that is darker where the tyres run
   const asphalt = getAsphaltTextures(course);
-  const roadGeo = createRibbon(spline, (s) => -s.width * 0.5, (s) => s.width * 0.5, 0.02, 1);
-  const roadMat = new THREE.MeshStandardMaterial({
+  const cols = [];
+  for (let c = 0; c <= 12; c++) {
+    const t = c / 12;
+    cols.push({
+      off: (s) => (t - 0.5) * s.width,
+      y: () => 0.02,
+      u: t,
+      color: (s, i) => {
+        const away = Math.abs((t - 0.5) * s.width - line[i].d);
+        const rubber = Math.exp(-(away * away) / 5) * (0.2 + load[i] * 0.32);
+        const patch = 0.95 + 0.06 * Math.sin(i * 0.19 + c * 0.4) + 0.04 * Math.sin(i * 0.53 - c);
+        const l = patch * (1 - rubber);
+        return [l, l, l];
+      },
+    });
+  }
+  const roadMesh = new THREE.Mesh(createStrip(spline, cols, 12, { color: true }), new THREE.MeshStandardMaterial({
     map: asphalt.map,
     roughnessMap: asphalt.roughnessMap,
-    bumpMap: asphalt.bumpMap,
-    bumpScale: course.isWet ? 0.03 : 0.06,
-    roughness: course.isWet ? 0.85 : 0.95, // modulated by roughnessMap (puddles hit ~0.09!)
-    metalness: course.isWet ? 0.58 : 0.06,
-    emissive: course.isCyber ? new THREE.Color('#041c30') : new THREE.Color('#000000'),
-    emissiveIntensity: course.isCyber ? 0.55 : 0,
-  });
-  const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+    vertexColors: true,
+    roughness: course.isWet ? 0.9 : 0.95,
+    metalness: course.isWet ? 0.45 : 0.0,
+    emissiveMap: course.isCyber ? asphalt.glow : null,
+    emissive: course.isCyber ? '#ffffff' : '#000000',
+    emissiveIntensity: course.isCyber ? 1.1 : 0,
+  }));
   roadMesh.receiveShadow = true;
+  roadMesh.name = 'Road';
   group.add(roadMesh);
 
-  // 2. Sculpted Raised Rumble Curbs
-  const curbTex = createCurbTexture(course);
-  const curbMat = new THREE.MeshStandardMaterial({
-    map: curbTex,
-    roughness: course.isCyber ? 0.25 : 0.55,
-    metalness: course.isCyber ? 0.45 : 0.08,
-    emissive: course.isCyber ? new THREE.Color('#2d0d36') : new THREE.Color('#000000'),
-    emissiveIntensity: course.isCyber ? 0.85 : 0,
-  });
-  const curbL = new THREE.Mesh(createRibbon(spline, (s) => -s.width * 0.5 - 1.2, (s) => -s.width * 0.5, 0.07, 1), curbMat);
-  const curbR = new THREE.Mesh(createRibbon(spline, (s) => s.width * 0.5, (s) => s.width * 0.5 + 1.2, 0.07, 1), curbMat);
-  curbL.receiveShadow = true;
-  curbR.receiveShadow = true;
-  group.add(curbL, curbR);
-
-  // 3. Runoff Shoulders + Roadbed Deck Thickness (gives bridges & mountain roads real architectural mass)
-  const shoulderMat = new THREE.MeshStandardMaterial({
-    color: course.roadColors.shoulder,
-    roughness: 0.88,
-    metalness: 0.08,
-  });
-  group.add(
-    new THREE.Mesh(createRibbon(spline, (s) => -s.width * 0.5 - 3.3, (s) => -s.width * 0.5 - 1.2, -0.02, 1), shoulderMat),
-    new THREE.Mesh(createRibbon(spline, (s) => s.width * 0.5 + 1.2, (s) => s.width * 0.5 + 3.3, -0.02, 1), shoulderMat)
+  // Tyre marks into and through the corners
+  const streak = (side, o, a) => ({ off: (s, i) => line[i].d + side + o, y: () => 0.032, u: 0, color: (s, i) => [0.014, 0.012, 0.012, a * Math.max(0, load[i] - 0.15) * 0.62] });
+  const marks = new THREE.Mesh(
+    mergeGeometries([-0.78, 0.78].map((x) => createStrip(spline, [streak(x, -0.2, 0), streak(x, -0.09, 1), streak(x, 0.09, 1), streak(x, 0.2, 0)], 12, { color: true, alpha: true }))),
+    new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
   );
+  marks.renderOrder = 1;
+  group.add(marks);
+
+  // 2. Raised kerbs, only at the corners
+  const curbMat = new THREE.MeshStandardMaterial({
+    map: createCurbTexture(course),
+    roughness: 0.6,
+    emissive: course.isCyber ? '#ffffff' : '#000000',
+    emissiveMap: course.isCyber ? createCurbTexture(course) : null,
+    emissiveIntensity: course.isCyber ? 0.55 : 0,
+  });
+  const rise = (kerb, h) => (kerb < 0.03 ? -0.06 : 0.02 + h * Math.min(1, kerb)); // out of sight where there is none
+  const kerbL = createStrip(spline, [
+    { off: (s) => -half(s) - s.kerbL, y: (s) => rise(s.kerbL, 0.07), u: 0 },
+    { off: (s) => -half(s) - s.kerbL * 0.6, y: (s) => rise(s.kerbL, 0.08), u: 0.4 },
+    { off: (s) => -half(s) + 0.02, y: (s) => rise(s.kerbL, 0.004), u: 1 },
+  ], 4);
+  const kerbR = createStrip(spline, [
+    { off: (s) => half(s) - 0.02, y: (s) => rise(s.kerbR, 0.004), u: 0 },
+    { off: (s) => half(s) + s.kerbR * 0.6, y: (s) => rise(s.kerbR, 0.08), u: 0.6 },
+    { off: (s) => half(s) + s.kerbR, y: (s) => rise(s.kerbR, 0.07), u: 1 },
+  ], 4);
+  const kerbs = new THREE.Mesh(mergeGeometries([kerbL, kerbR]), curbMat);
+  kerbs.receiveShadow = true;
+  group.add(kerbs);
+
+  // 3. Verge between the road and the rail (red Cambodian earth, concrete in town)
+  const shoulderMat = new THREE.MeshStandardMaterial({ map: getVergeTexture(course), roughness: 0.95, metalness: course.isCyber ? 0.4 : 0 });
+  const vergeL = [
+    { off: (s) => -half(s) - RAIL - 0.12, y: () => 0.0, u: 0 },
+    { off: (s) => -half(s) - s.kerbL + 0.05, y: () => 0.0, u: 1 },
+  ];
+  const vergeR = [
+    { off: (s) => half(s) + s.kerbR - 0.05, y: () => 0.0, u: 1 },
+    { off: (s) => half(s) + RAIL + 0.12, y: () => 0.0, u: 0 },
+  ];
+  const verge = new THREE.Mesh(mergeGeometries([createStrip(spline, vergeL, 7), createStrip(spline, vergeR, 7)]), shoulderMat);
+  verge.receiveShadow = true;
+  group.add(verge);
 
   // Concrete side retaining apron under road edges (eliminates any thin floating paper look)
   const skirtMat = new THREE.MeshStandardMaterial({
-    color: course.isCyber ? '#0b1322' : '#4a4e54',
-    roughness: 0.82,
-    metalness: course.isCyber ? 0.5 : 0.1,
+    color: course.isCyber ? '#0b1322' : '#7a7468',
+    roughness: 0.9,
+    metalness: course.isCyber ? 0.5 : 0,
     side: THREE.DoubleSide,
   });
-  group.add(
-    new THREE.Mesh(createGuardRail(spline, -1, -2.4, -0.02, 3.3), skirtMat),
-    new THREE.Mesh(createGuardRail(spline, 1, -2.4, -0.02, 3.3), skirtMat)
-  );
+  group.add(new THREE.Mesh(mergeGeometries([-1, 1].map((side) => {
+    const o = (s) => side * (half(s) + RAIL + 0.1);
+    return createStrip(spline, [{ off: o, y: () => 0, u: 0 }, { off: o, y: () => -2.6, u: 1 }], 12);
+  })), skirtMat));
 
-  // Instanced Viaduct Support Pillars strictly underneath elevated road decks (never piercing road!)
-  const pillarPositions = [];
-  for (let i = 0; i < spline.N; i += 14) {
-    const s = spline.samples[i];
-    if (s.pos.y > 3.2) {
-      const h = s.pos.y + 10;
-      for (const side of [-1, 1]) {
-        const base = s.pos.clone().addScaledVector(s.right, side * (s.width * 0.42));
-        pillarPositions.push({ x: base.x, y: s.pos.y - h * 0.5 - 1.4, z: base.z, h });
-      }
+  // Pillars under the neon highway (the other roads lie on the ground)
+  if (course.isCyber) {
+    const pillars = [];
+    for (let i = 0; i < spline.N; i += 14) {
+      const s = spline.samples[i];
+      if (s.pos.y > 3.2) for (const side of [-1, 1]) pillars.push([s, side]);
     }
-  }
-  if (pillarPositions.length) {
-    const pGeo = new THREE.BoxGeometry(1.9, 1, 1.9);
-    const pMat = new THREE.MeshStandardMaterial({
-      color: course.isCyber ? '#0f182a' : '#585d64',
-      roughness: 0.62,
-      metalness: course.isCyber ? 0.65 : 0.2,
+    const inst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1.9, 1, 1.9),
+      new THREE.MeshStandardMaterial({ color: '#0f182a', roughness: 0.62, metalness: 0.65 }),
+      pillars.length
+    );
+    const o = new THREE.Object3D();
+    pillars.forEach(([s, side], i) => {
+      const h = s.pos.y + 10;
+      o.position.copy(s.pos).addScaledVector(s.right, side * s.width * 0.42);
+      o.position.y = s.pos.y - h * 0.5 - 2.4;
+      o.scale.set(1, h, 1);
+      o.updateMatrix();
+      inst.setMatrixAt(i, o.matrix);
     });
-    const inst = new THREE.InstancedMesh(pGeo, pMat, pillarPositions.length);
-    const dummy = new THREE.Object3D();
-    pillarPositions.forEach((p, idx) => {
-      dummy.position.set(p.x, p.y, p.z);
-      dummy.scale.set(1, p.h, 1);
-      dummy.updateMatrix();
-      inst.setMatrixAt(idx, dummy.matrix);
-    });
-    inst.instanceMatrix.needsUpdate = true;
     group.add(inst);
   }
 
-  // 4. Armco Steel Guardrails + Instanced Posts (or Glowing Cyber Energy Rails)
+  // 4. Guardrails: folded steel, painted red and white where a corner throws cars at them
   const railMat = course.isCyber
     ? new THREE.MeshStandardMaterial({
-        color: '#0b182c',
-        emissive: '#00d8ff',
-        emissiveIntensity: 0.72,
-        roughness: 0.18,
-        metalness: 0.75,
-        transparent: true,
-        opacity: 0.78,
-        side: THREE.DoubleSide,
+        color: '#0b182c', emissive: '#00d8ff', emissiveIntensity: 0.72, roughness: 0.18, metalness: 0.75,
+        transparent: true, opacity: 0.78, side: THREE.DoubleSide,
       })
-    : new THREE.MeshStandardMaterial({
-        color: '#cdd3dc',
-        roughness: 0.36,
-        metalness: 0.68,
-        side: THREE.DoubleSide,
-      });
-  group.add(
-    new THREE.Mesh(createGuardRail(spline, -1, 0.38, course.isCyber ? 1.38 : 1.02, 3.2), railMat),
-    new THREE.Mesh(createGuardRail(spline, 1, 0.38, course.isCyber ? 1.38 : 1.02, 3.2), railMat)
-  );
+    : new THREE.MeshStandardMaterial({ map: createRailTexture(), vertexColors: true, roughness: 0.5, metalness: 0.25, side: THREE.DoubleSide });
+  const STEEL = [0.86, 0.88, 0.92], RED = [0.8, 0.08, 0.08], WHITE = [1, 1, 1];
+  group.add(new THREE.Mesh(mergeGeometries([-1, 1].map((side) => {
+    const paint = (s, i) => (s.curvature * side < -0.006 ? (i % 2 ? RED : WHITE) : STEEL);
+    const at = (extra) => (s) => side * (half(s) + RAIL + extra);
+    const top = course.isCyber ? 1.38 : 1.02;
+    const rail = [
+      { off: at(0.05), y: () => 0.38, u: 0, color: paint },
+      { off: at(-0.07), y: () => 0.52, u: 0.25, color: paint },
+      { off: at(0.03), y: () => 0.7, u: 0.5, color: paint },
+      { off: at(-0.07), y: () => 0.88, u: 0.75, color: paint },
+      { off: at(0.05), y: () => top, u: 1, color: paint },
+    ];
+    return createStrip(spline, side > 0 ? rail : rail.reverse(), 8, { color: !course.isCyber });
+  })), railMat));
 
-  // Instanced Guardrail Steel Posts (1 draw call for 200 posts!)
-  const postStep = 6;
-  const postCount = Math.floor(spline.N / postStep) * 2;
-  const postGeo = new THREE.BoxGeometry(0.16, 1.12, 0.16);
-  const postMat = new THREE.MeshStandardMaterial({
-    color: course.isCyber ? '#00f0ff' : '#4a505c',
-    emissive: course.isCyber ? '#00aacc' : '#000000',
-    emissiveIntensity: course.isCyber ? 0.9 : 0,
-    metalness: 0.7,
-    roughness: 0.35,
-  });
-  const postsInst = new THREE.InstancedMesh(postGeo, postMat, postCount);
+  // Instanced Guardrail Steel Posts (1 draw call)
+  const postStep = 3;
+  const postsInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.14, 1.05, 0.14),
+    new THREE.MeshStandardMaterial({
+      color: course.isCyber ? '#00f0ff' : '#5a606c',
+      emissive: course.isCyber ? '#00aacc' : '#000000',
+      emissiveIntensity: course.isCyber ? 0.9 : 0,
+      metalness: 0.4,
+      roughness: 0.5,
+    }),
+    Math.floor(spline.N / postStep) * 2
+  );
   const pm = new THREE.Matrix4();
   let pi = 0;
-  for (let i = 0; i < spline.N && pi + 1 < postCount; i += postStep) {
+  for (let i = 0; i < spline.N; i += postStep) {
     const s = spline.samples[i];
     for (const side of [-1, 1]) {
-      const pt = s.pos.clone().addScaledVector(s.right, side * (s.width * 0.5 + 3.35)).addScaledVector(s.normal, 0.52);
+      const pt = s.pos.clone().addScaledVector(s.right, side * (s.width * 0.5 + RAIL + 0.16)).addScaledVector(s.normal, 0.5);
       pm.makeTranslation(pt.x, pt.y, pt.z);
       postsInst.setMatrixAt(pi++, pm);
     }
   }
-  postsInst.instanceMatrix.needsUpdate = true;
   group.add(postsInst);
+
+  group.add(buildSigns(spline, course, corners));
 
   // 5. Checkered Start/Finish Line + Painted Starting Grid Boxes (instanced 1 draw call)
   const sfFrame = spline.sampleAt(0);
@@ -401,51 +543,5 @@ export function buildTrackMesh(spline, course) {
     group.add(stand);
   }
 
-  // 8. Instanced Corner Chevron Warning Boards (1 draw call total!)
-  const chevCv = document.createElement('canvas');
-  chevCv.width = 128; chevCv.height = 64;
-  const cc = chevCv.getContext('2d');
-  cc.fillStyle = course.isCyber ? '#071224' : '#151922';
-  cc.fillRect(0, 0, 128, 64);
-  cc.fillStyle = course.isCyber ? '#00f0ff' : '#ffd22e';
-  for (let x = 8; x < 120; x += 38) {
-    cc.beginPath();
-    cc.moveTo(x, 8); cc.lineTo(x + 22, 32); cc.lineTo(x, 56);
-    cc.lineTo(x + 14, 56); cc.lineTo(x + 36, 32); cc.lineTo(x + 14, 8);
-    cc.closePath();
-    cc.fill();
-  }
-  const chevTex = new THREE.CanvasTexture(chevCv);
-  chevTex.colorSpace = THREE.SRGBColorSpace;
-  const chevMat = new THREE.MeshBasicMaterial({ map: chevTex, side: THREE.DoubleSide });
-  const chevGeo = new THREE.PlaneGeometry(3.8, 1.7);
-
-  const chevList = [];
-  for (let i = 0; i < spline.N; i += 8) {
-    const s = spline.samples[i];
-    if (Math.abs(s.curvature) > 0.0085) chevList.push(s);
-  }
-  if (chevList.length) {
-    const chevInst = new THREE.InstancedMesh(chevGeo, chevMat, chevList.length);
-    const co = new THREE.Object3D();
-    chevList.forEach((s, idx) => {
-      const outside = s.curvature > 0 ? -1 : 1;
-      co.position.copy(s.pos)
-        .addScaledVector(s.right, outside * (s.width * 0.5 + 3.8))
-        .addScaledVector(s.normal, 1.9);
-      co.quaternion.setFromRotationMatrix(
-        new THREE.Matrix4().makeBasis(
-          s.tangent.clone().multiplyScalar(outside),
-          s.normal,
-          s.right.clone().multiplyScalar(-outside)
-        )
-      );
-      co.updateMatrix();
-      chevInst.setMatrixAt(idx, co.matrix);
-    });
-    chevInst.instanceMatrix.needsUpdate = true;
-    group.add(chevInst);
-  }
-
-  return { group, startLights };
+  return { group, startLights, corners };
 }

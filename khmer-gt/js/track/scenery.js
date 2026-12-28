@@ -1,10 +1,13 @@
 // js/track/scenery.js — Commercial-grade Cambodian 3D Landmarks, Instanced Tropical Vegetation, Animated Water & Cyberpunk Angkor 2099
 // Engineered for Meta Quest 3S (72fps) using InstancedMesh batching and procedural PBR textures.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   getAngkorStoneTextures,
   getBuildingFacadeTexture,
+  getFanLeafTexture,
   getFoliageClusterTexture,
+  getGalleryTexture,
   getGlowTexture,
   getKhmerRoofTexture,
   getPalmFrondTexture,
@@ -24,176 +27,191 @@ function isClearOfTrack(spline, x, z, minClearance = 23) {
   return true;
 }
 
-// Authentic Khmer Lotus-Bud Prasat Tower via smooth LatheGeometry (replaces blocky boxes!)
+// Khmer lotus-bud tower: tiers that step in, each with a lip that catches the light
 function createLotusPrasatGeometry(scale = 1) {
   const pts = [];
-  const steps = 28;
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps; // 0 = base, 1 = spire tip
-    const y = t * 38 * scale;
-    // Authentic Angkor tier-stepped lotus curve: broad plinth -> 6 scalloped tiers curving inward -> needle finial
-    const envelope = Math.pow(1 - t, 0.72) * 8.2;
-    const tierScallop = t < 0.86 ? (0.86 + 0.14 * Math.abs(Math.sin(t * Math.PI * 7.5))) : (1 - (t - 0.86) / 0.14) * 0.45;
-    const r = Math.max(0.15, envelope * tierScallop) * scale;
-    pts.push(new THREE.Vector2(r, y));
+  const tiers = 9;
+  for (let k = 0; k < tiers; k++) {
+    const t = k / tiers, u = (k + 1) / tiers;
+    const env = (q) => 8.2 * Math.pow(1 - q * 0.97, 0.62) * (0.9 + 0.12 * Math.sin(q * Math.PI));
+    const y = t * 33, h = (u - t) * 33;
+    pts.push([env(t) * 0.97, y], [env(t), y + h * 0.18], [env(t) * 1.0, y + h * 0.3], [env(t) * 0.9, y + h * 0.42], [env(u) * 0.98, y + h * 0.98]);
   }
-  return new THREE.LatheGeometry(pts, 12);
+  pts.push([0.95, 33.2], [0.7, 34.6], [0.95, 35.2], [0.3, 36.4], [0.02, 39]);
+  return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(0.02, r) * scale, y * scale)), 16);
 }
 
-// Full 5-Tower Angkor Wat Temple Complex (both Historic Sandstone AND Cyber Obsidian 2099!)
-function buildAngkorComplex(scale = 1.0, cyber = false) {
-  const g = new THREE.Group();
-  const stoneTex = getAngkorStoneTextures(cyber);
-  const stoneMat = new THREE.MeshStandardMaterial({
-    map: stoneTex.map,
-    bumpMap: stoneTex.bumpMap,
-    bumpScale: 0.25,
-    color: cyber ? '#1a2742' : '#c2b094',
-    roughness: cyber ? 0.24 : 0.86,
-    metalness: cyber ? 0.82 : 0.06,
-  });
-  const glowCyan = cyber ? new THREE.MeshBasicMaterial({ color: '#00f0ff' }) : null;
-  const glowPink = cyber ? new THREE.MeshBasicMaterial({ color: '#ff1f7a' }) : null;
-
-  // 3-Tiered Gallery Plinth with Colonade Pilasters
-  const tiers = [
-    [104, 7.5, 68, 3.75],
-    [76, 8.0, 50, 11.2],
-    [52, 7.0, 36, 18.2],
-  ];
-  tiers.forEach(([w, h, d, y], idx) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w * scale, h * scale, d * scale), stoneMat);
-    m.position.y = y * scale;
-    m.castShadow = true;
-    m.receiveShadow = true;
-    g.add(m);
-    if (cyber) {
-      const trim = new THREE.Mesh(
-        new THREE.BoxGeometry((w + 1.2) * scale, 0.75 * scale, (d + 1.2) * scale),
-        idx % 2 === 0 ? glowCyan : glowPink
-      );
-      trim.position.y = (y + h * 0.48) * scale;
-      g.add(trim);
-    }
-  });
-
-  // Grand Central Lotus Spire + 4 Corner Lotus Spires
-  const centerGeo = createLotusPrasatGeometry(1.38 * scale);
-  const centerTower = new THREE.Mesh(centerGeo, stoneMat);
-  centerTower.position.y = 20 * scale;
-  centerTower.castShadow = true;
-  g.add(centerTower);
-
-  if (cyber) {
-    // Glowing rings wrapping the central Cyber-Angkor spire
-    for (let k = 0; k < 5; k++) {
-      const r = (9.8 - k * 1.65) * scale;
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(r, 0.35 * scale, 6, 20),
-        k % 2 === 0 ? glowCyan : glowPink
-      );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = (25 + k * 7.8) * scale;
-      g.add(ring);
+// Box whose texture keeps its size in metres: one gallery bay per `bay` metres
+function galleryBox(w, h, d, x, y, z, bay = 11) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.attributes.uv;
+  for (let f = 0; f < 6; f++) {
+    const span = f < 2 ? d : w, flat = f === 2 || f === 3;
+    for (let k = 0; k < 4; k++) {
+      const i = f * 4 + k;
+      uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(span / bay)), flat ? 0.02 : uv.getY(i));
     }
   }
-
-  const cornerGeo = createLotusPrasatGeometry(0.95 * scale);
-  const corners = [[-22, -13], [22, -13], [-22, 13], [22, 13]];
-  for (const [cx, cz] of corners) {
-    const t = new THREE.Mesh(cornerGeo, stoneMat);
-    t.position.set(cx * scale, 18 * scale, cz * scale);
-    t.castShadow = true;
-    g.add(t);
-    if (cyber) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(5.8 * scale, 0.28 * scale, 6, 16), glowPink);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(cx * scale, 26 * scale, cz * scale);
-      g.add(ring);
-    }
-  }
-
+  g.translate(x, y, z);
   return g;
 }
 
-// High-efficiency Instanced Palm Grove (2 draw calls total for dozens of rich alpha-frond palms!)
-function addInstancedPalms(group, placements) {
-  if (!placements.length) return;
-  const trunkGeo = new THREE.CylinderGeometry(0.18, 0.42, 1, 7);
-  trunkGeo.translate(0, 0.5, 0);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#5c4734', roughness: 0.92 });
-  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, placements.length);
-
-  // Curved palm frond card (6 fronds per palm)
-  const frondGeo = new THREE.PlaneGeometry(3.4, 5.2, 1, 3);
-  const fPos = frondGeo.attributes.position;
-  for (let i = 0; i < fPos.count; i++) {
-    const y = fPos.getY(i);
-    // Arch frond gracefully outward & drooping at tip
-    const t = (y + 2.6) / 5.2; // 0 at base, 1 at tip
-    fPos.setZ(i, -Math.sin(t * Math.PI * 0.82) * 1.15);
-  }
-  frondGeo.translate(0, 2.4, 0);
-  frondGeo.computeVertexNormals();
-
-  const frondMat = new THREE.MeshStandardMaterial({
-    map: getPalmFrondTexture(),
-    alphaTest: 0.35,
-    side: THREE.DoubleSide,
-    roughness: 0.72,
+// Angkor Wat: three stepped galleries with gate pavilions, corner towers on the second, five lotus towers on top
+function buildAngkorComplex(scale = 1.0, cyber = false) {
+  const g = new THREE.Group();
+  const stone = getGalleryTexture(cyber);
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: stone.map,
+    emissiveMap: cyber ? stone.map : null,
+    emissive: cyber ? '#ffffff' : '#000000',
+    emissiveIntensity: cyber ? 0.55 : 0,
+    color: cyber ? '#4a6499' : '#ffffff',
+    roughness: cyber ? 0.35 : 0.92,
+    metalness: cyber ? 0.6 : 0,
   });
-  const frondsPerPalm = 6;
-  const fronds = new THREE.InstancedMesh(frondGeo, frondMat, placements.length * frondsPerPalm);
+  const walls = [], glowA = [], glowB = [];
+  const tiers = [
+    [104, 9, 68, 0],
+    [74, 9.5, 48, 8],
+    [50, 9.5, 34, 17],
+  ];
+  tiers.forEach(([w, h, d, y], idx) => {
+    walls.push(galleryBox(w, h, d, 0, y + h / 2, 0));
+    // Gate pavilions in the middle of each side, with a stair block in front
+    for (const [sx, sz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const px = sx * w * 0.5, pz = sz * d * 0.5, gw = sz ? 13 : 9, gd = sz ? 9 : 13;
+      walls.push(galleryBox(gw, h * 1.35, gd, px, y + h * 0.675, pz, 6));
+      const t = createLotusPrasatGeometry(0.2 + idx * 0.03);
+      t.translate(px, y + h * 1.3, pz);
+      walls.push(t);
+      walls.push(galleryBox(sz ? 6 : 8, h * 0.6, sz ? 8 : 6, px + sx * 8, y + h * 0.3, pz + sz * 8, 6));
+    }
+    if (idx === 1) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const t = createLotusPrasatGeometry(0.42);
+      t.translate(sx * w * 0.47, y + h * 0.9, sz * d * 0.46);
+      walls.push(t);
+    }
+    if (cyber) {
+      const trim = new THREE.BoxGeometry(w + 1.2, 0.75, d + 1.2);
+      trim.translate(0, y + h * 0.98, 0);
+      (idx % 2 ? glowB : glowA).push(trim);
+    }
+  });
+  const spire = (r, x, y, z) => { const t = createLotusPrasatGeometry(r); t.translate(x, y, z); walls.push(t); };
+  spire(1.3, 0, 25, 0);
+  for (const [cx, cz] of [[-20, -12], [20, -12], [-20, 12], [20, 12]]) {
+    spire(0.86, cx, 24, cz);
+    if (cyber) {
+      const ring = new THREE.TorusGeometry(7.6, 0.28, 6, 20);
+      ring.rotateX(Math.PI / 2);
+      ring.translate(cx, 31, cz);
+      glowB.push(ring);
+    }
+  }
+  if (cyber) for (let k = 0; k < 5; k++) {
+    const ring = new THREE.TorusGeometry(11.4 - k * 1.7, 0.35, 6, 24);
+    ring.rotateX(Math.PI / 2);
+    ring.translate(0, 31 + k * 7.6, 0);
+    (k % 2 ? glowB : glowA).push(ring);
+  }
+  const add = (list, mat) => {
+    if (!list.length) return;
+    const m = new THREE.Mesh(mergeGeometries(list.map((q) => { const n = q.index ? q.toNonIndexed() : q; n.deleteAttribute('uv1'); return n; })), mat);
+    m.scale.setScalar(scale);
+    g.add(m);
+    return m;
+  };
+  add(walls, stoneMat).castShadow = true;
+  add(glowA, new THREE.MeshBasicMaterial({ color: '#00f0ff' }));
+  add(glowB, new THREE.MeshBasicMaterial({ color: '#ff1f7a' }));
+  return g;
+}
 
+// Leaves are lit as if they all faced the sky: soft crowns instead of dark card backs
+function foliageMaterial(map) {
+  const mat = new THREE.MeshLambertMaterial({ map, alphaTest: 0.3, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
+  };
+  return mat;
+}
+
+function setNormals(geo, fn) {
+  const n = geo.attributes.normal, p = geo.attributes.position;
+  for (let i = 0; i < n.count; i++) { const v = fn(p.getX(i), p.getY(i), p.getZ(i)); n.setXYZ(i, v[0], v[1], v[2]); }
+  return geo;
+}
+
+// Palms, 2 draw calls. sugar = the round-headed palm of the Cambodian rice fields, otherwise coconut palms
+function addInstancedPalms(group, placements, sugar = false) {
+  if (!placements.length) return;
+  const trunkGeo = new THREE.CylinderGeometry(sugar ? 0.24 : 0.15, sugar ? 0.34 : 0.3, 1, 7);
+  trunkGeo.translate(0, 0.5, 0);
+  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: sugar ? '#6b5b4c' : '#8a7258' }), placements.length);
+
+  let leaf, per;
+  if (sugar) {
+    leaf = new THREE.PlaneGeometry(2.5, 2.3);
+    leaf.translate(0, 1.75, 0);
+    per = 20;
+  } else {
+    // One frond: out and up from the crown, then hanging down under its own weight, folded along the rib
+    leaf = new THREE.PlaneGeometry(2, 1, 2, 6);
+    const p = leaf.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = p.getY(i) + 0.5, side = p.getX(i);
+      p.setXYZ(i, side * 0.95 * (1 - 0.25 * t), 1.9 * t - 3.7 * t * t - Math.abs(side) * 0.35 * t, 4.7 * t * (1 - 0.14 * t));
+    }
+    per = 12;
+  }
+  setNormals(leaf, () => [0, 0.92, 0.38]);
+  const fronds = new THREE.InstancedMesh(leaf, foliageMaterial(sugar ? getFanLeafTexture() : getPalmFrondTexture()), placements.length * per);
+  const tint = new THREE.Color();
   const dummy = new THREE.Object3D();
   let fi = 0;
   placements.forEach((p, i) => {
-    const leanX = ((i * 37) % 10 - 5) * 0.025;
-    const leanZ = ((i * 53) % 10 - 5) * 0.025;
+    const leanX = ((i * 37) % 10 - 5) * (sugar ? 0.006 : 0.024);
+    const leanZ = ((i * 53) % 10 - 5) * (sugar ? 0.006 : 0.024);
     dummy.position.set(p.x, p.y, p.z);
-    dummy.rotation.set(leanX, p.rot || 0, leanZ);
+    dummy.rotation.set(leanX, 0, leanZ, 'XYZ');
     dummy.scale.set(1, p.h, 1);
     dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
-
-    const topX = p.x + Math.sin(leanZ) * -p.h;
-    const topZ = p.z + Math.sin(leanX) * p.h;
-    const topY = p.y + p.h * 0.96;
-    for (let k = 0; k < frondsPerPalm; k++) {
-      const yaw = (k / frondsPerPalm) * Math.PI * 2 + (p.rot || 0);
-      dummy.position.set(topX, topY, topZ);
-      dummy.rotation.set(0.82 + (k % 2) * 0.18, yaw, 0, 'YXZ');
-      dummy.scale.setScalar(0.85 + (p.h / 12) * 0.3);
+    const top = new THREE.Vector3(0, 1, 0).applyMatrix4(dummy.matrix);
+    for (let k = 0; k < per; k++) {
+      dummy.position.copy(top);
+      if (sugar) { // leaves all round a ball, tilted from hanging to upright
+        const lift = Math.acos(1 - 1.62 * (k + 0.5) / per);
+        dummy.rotation.set(lift, k * 2.4 + i, 0, 'YXZ');
+        dummy.scale.setScalar(0.95 + (i % 3) * 0.08);
+      } else {
+        dummy.rotation.set((k % 3) * 0.28 - 0.3, (k / per) * Math.PI * 2 + i, 0, 'YXZ');
+        dummy.scale.setScalar(0.9 + ((i + k) % 4) * 0.06);
+      }
       dummy.updateMatrix();
-      fronds.setMatrixAt(fi++, dummy.matrix);
+      fronds.setMatrixAt(fi, dummy.matrix);
+      const l = 0.82 + ((k * 7 + i) % 5) * 0.07;
+      fronds.setColorAt(fi++, tint.setRGB(l, l, l * 0.94));
     }
   });
-
-  trunks.instanceMatrix.needsUpdate = true;
-  fronds.instanceMatrix.needsUpdate = true;
+  trunks.castShadow = fronds.castShadow = true;
   group.add(trunks, fronds);
 }
 
-// High-efficiency Instanced Tropical Broadleaf Forest (cross-card organic foliage, 2 draw calls total!)
+// Broadleaf trees, 2 draw calls: crossed cards per crown, each tree its own green
 function addInstancedForest(group, placements) {
   if (!placements.length) return;
-  const trunkGeo = new THREE.CylinderGeometry(0.45, 0.95, 1, 7);
+  const trunkGeo = new THREE.CylinderGeometry(0.3, 0.75, 1, 7);
   trunkGeo.translate(0, 0.5, 0);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#4f3f2f', roughness: 0.95 });
-  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, placements.length);
-
-  // 3 tilted intersecting foliage planes per canopy crown + per-tree green variation (no flat horizontal edge!)
-  const cardGeo = new THREE.PlaneGeometry(1, 1);
-  const cardMat = new THREE.MeshStandardMaterial({
-    map: getFoliageClusterTexture(),
-    alphaTest: 0.36,
-    side: THREE.DoubleSide,
-    roughness: 0.84,
+  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: '#7a6450' }), placements.length);
+  const card = setNormals(new THREE.PlaneGeometry(1, 1, 2, 2), (x, y) => {
+    const l = Math.hypot(x * 0.9, 0.55 + y, 0.5);
+    return [(x * 0.9) / l, (0.55 + y) / l, 0.5 / l];
   });
-  const cardsPerTree = 3;
-  const crowns = new THREE.InstancedMesh(cardGeo, cardMat, placements.length * cardsPerTree);
+  const per = 4;
+  const crowns = new THREE.InstancedMesh(card, foliageMaterial(getFoliageClusterTexture()), placements.length * per);
   const tint = new THREE.Color();
-
   const dummy = new THREE.Object3D();
   let ci = 0;
   placements.forEach((p, i) => {
@@ -203,30 +221,66 @@ function addInstancedForest(group, placements) {
     dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
 
-    const cy = p.y + p.h * 0.82;
-    const crownSize = p.scale * 11.2;
-    const shade = 0.82 + ((i * 29) % 10) * 0.036;
-    tint.setRGB(shade * 0.94, shade * 1.04, shade * 0.88);
-    for (let k = 0; k < cardsPerTree; k++) {
-      dummy.position.set(
-        p.x + Math.cos(k * 2.094) * crownSize * 0.12,
-        cy + (k - 1) * 0.5,
-        p.z + Math.sin(k * 2.094) * crownSize * 0.12
-      );
-      dummy.rotation.set(0.18, (k / 3) * Math.PI + i * 0.5, 0);
-      dummy.scale.set(crownSize, crownSize * 0.88, 1);
+    const size = p.scale * 11.5, cy = p.y + p.h * 0.86;
+    const l = 0.8 + ((i * 29) % 10) * 0.04;
+    for (let k = 0; k < per; k++) {
+      dummy.position.set(p.x + Math.cos(k * 1.9 + i) * size * 0.1, cy + (k % 2) * size * 0.1, p.z + Math.sin(k * 1.9 + i) * size * 0.1);
+      dummy.rotation.set(0, (k / per) * Math.PI + i * 0.5, ((k + i) % 3 - 1) * 0.12);
+      dummy.scale.set(size * (k % 2 ? 0.88 : 1), size * (0.78 + (i % 3) * 0.06), 1);
       dummy.updateMatrix();
       crowns.setMatrixAt(ci, dummy.matrix);
-      crowns.setColorAt(ci, tint);
-      ci++;
+      crowns.setColorAt(ci++, tint.setRGB(l * (0.92 + (i % 4) * 0.05), l, l * 0.86));
     }
   });
-
-  trunks.instanceMatrix.needsUpdate = true;
-  crowns.instanceMatrix.needsUpdate = true;
-  if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+  trunks.castShadow = crowns.castShadow = true;
   group.add(trunks, crowns);
 }
+
+// Lamp glows that always face you, all in one draw call
+function addGlows(group, points, texture, size, opacity) {
+  const mat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `
+      vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      mvPosition.xy += position.xy;
+      gl_Position = projectionMatrix * mvPosition;`);
+  };
+  const inst = new THREE.InstancedMesh(new THREE.PlaneGeometry(size, size), mat, points.length);
+  const m = new THREE.Matrix4();
+  points.forEach((p, i) => inst.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)));
+  inst.frustumCulled = false;
+  group.add(inst);
+}
+
+// Steep Khmer gable roof along x, eaves at y = 0, slightly hollow slopes that sweep out at the bottom
+function gableRoof(len, depth, h) {
+  const prof = [[0.5, 0], [0.4, 0.1], [0.24, 0.42], [0.1, 0.76], [0, 1]];
+  const pos = [], uv = [];
+  const quad = (a, b, c, d, ua, ub, va, vb) => {
+    for (const [p, u, v] of [[a, ua, va], [b, ub, va], [c, ub, vb], [a, ua, va], [c, ub, vb], [d, ua, vb]]) { pos.push(...p); uv.push(u, v); }
+  };
+  const X = len / 2;
+  for (const s of [1, -1]) for (let i = 0; i < prof.length - 1; i++) {
+    const [z0, y0] = prof[i], [z1, y1] = prof[i + 1];
+    quad([-X * s, y0 * h, s * z0 * depth], [X * s, y0 * h, s * z0 * depth], [X * s, y1 * h, s * z1 * depth], [-X * s, y1 * h, s * z1 * depth], 0, len / 12, i / 4 / 3, (i + 1) / 4 / 3);
+    for (const e of [1, -1]) { // gable ends
+      const ex = e * X * 0.985, zz0 = e * s * z0 * depth * 0.94, zz1 = e * s * z1 * depth * 0.94;
+      quad([ex, y0 * h, 0], [ex, y0 * h, -zz0], [ex, y1 * h, -zz1], [ex, y1 * h, 0], 0.1, 0.5, 0.3, 0.32);
+      if (s * e > 0) continue;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+function merged(list, mat) {
+  return new THREE.Mesh(mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g))), mat);
+}
+
+const placed = (g, x, y, z, ry = 0) => { if (ry) g.rotateY(ry); return g.translate(x, y, z); };
 
 function makeNeonSign(text, subtext, colorA = '#00f0ff', colorB = '#ff1f7a') {
   const cv = document.createElement('canvas');
@@ -276,23 +330,41 @@ export function buildScenery(scene, spline, course) {
       depthWrite: false,
     })
   );
+  skyDome.scale.z = -1; // reads the picture the way reflections do
   group.add(skyDome);
 
   // 2. Physically-Balanced Lighting (Hemisphere + Shadow-Casting Sun + Rim Fill)
-  const hemi = new THREE.HemisphereLight(s.ambientColor, s.ground, s.ambientInt);
+  const hemi = new THREE.HemisphereLight(s.ambientColor, s.bounce || s.ground, s.ambientInt);
   group.add(hemi);
 
+  // The sun's shadows cover the road around the player (follows in update), so trees and rails throw theirs across it
   const sun = new THREE.DirectionalLight(s.sunColor, s.sunInt);
-  sun.position.set(s.sunPos[0], s.sunPos[1], s.sunPos[2]);
+  const sunDir = new THREE.Vector3(...s.sunPos).normalize();
+  const SHADOW = 85;
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.bias = -0.0006;
-  sun.shadow.camera.near = 20;
-  sun.shadow.camera.far = 950;
-  const d = 240;
-  sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
-  sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
-  group.add(sun);
+  sun.shadow.bias = -0.0012;
+  sun.shadow.normalBias = 0.12;
+  sun.shadow.camera.near = 10;
+  sun.shadow.camera.far = 520;
+  sun.shadow.camera.left = sun.shadow.camera.bottom = -SHADOW;
+  sun.shadow.camera.right = sun.shadow.camera.top = SHADOW;
+  group.add(sun, sun.target);
+  const lightView = new THREE.Matrix4().lookAt(sunDir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+  const lightViewInv = lightView.clone().invert();
+  const texel = (SHADOW * 2) / 1024;
+  const aim = new THREE.Vector3();
+  const followSun = (focus, forward) => {
+    aim.copy(focus);
+    if (forward) aim.addScaledVector(forward, SHADOW * 0.62);
+    aim.applyMatrix4(lightViewInv); // in whole shadow pixels, or edges would crawl
+    aim.x = Math.round(aim.x / texel) * texel;
+    aim.y = Math.round(aim.y / texel) * texel;
+    aim.applyMatrix4(lightView);
+    sun.target.position.copy(aim);
+    sun.position.copy(aim).addScaledVector(sunDir, 300);
+  };
+  followSun(spline.samples[0].pos, null);
 
   // Twinkling Stars for Twilight & Cyber
   if (s.stars > 0) {
@@ -314,6 +386,7 @@ export function buildScenery(scene, spline, course) {
   // 3. Sculpted Continuous 3D Terrain Mesh (replaces flat ground plane!)
   const terrain = buildTerrain(spline, course);
   group.add(terrain);
+  const groundY = terrain.geometry.userData.heightAt;
 
   // Shared animated water bump texture
   const waterBump = getWaterBumpTexture();
@@ -343,43 +416,40 @@ export function buildScenery(scene, spline, course) {
     // 2. Royal Palace of Cambodia (Tiered Khmer Golden Tile Roofs + White Colonnades + Golden Prasat Spire)
     const palace = new THREE.Group();
     palace.position.set(148, -0.5, -155);
-    const wallMat = new THREE.MeshStandardMaterial({ color: '#f5ecd4', roughness: 0.65 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: '#fbf0d8', roughness: 0.75, emissive: '#7a5a34', emissiveIntensity: 0.35 }); // lit up for the evening
     const roofTex = getKhmerRoofTexture();
     const goldRoof = new THREE.MeshStandardMaterial({
       map: roofTex,
-      roughness: 0.26,
-      metalness: 0.62,
-      emissive: '#4d3206',
-      emissiveIntensity: 0.3,
+      side: THREE.DoubleSide,
+      roughness: 0.5,
+      metalness: 0.1,
     });
     const goldSpireMat = new THREE.MeshStandardMaterial({ color: '#f5c74c', roughness: 0.2, metalness: 0.85, emissive: '#664308', emissiveIntensity: 0.35 });
 
-    // Throne Hall Base + Colonnade Pillars
-    const hall = new THREE.Mesh(new THREE.BoxGeometry(52, 11, 24), wallMat);
-    hall.position.y = 5.5;
-    hall.castShadow = true;
-    palace.add(hall);
-    for (let x = -22; x <= 22; x += 5.5) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 11, 8), wallMat);
-      col.position.set(x, 5.5, 13);
-      palace.add(col);
-    }
-    // Triple-tiered sweeping Khmer roofs + Lotus Throne Spire
-    const r1 = new THREE.Mesh(new THREE.ConeGeometry(34, 11, 4), goldRoof);
-    r1.rotation.y = Math.PI / 4; r1.scale.set(1.25, 1, 0.68); r1.position.y = 16;
-    const r2 = new THREE.Mesh(new THREE.ConeGeometry(24, 9, 4), goldRoof);
-    r2.rotation.y = Math.PI / 4; r2.scale.set(1.2, 1, 0.65); r2.position.y = 22.5;
-    const spire = new THREE.Mesh(createLotusPrasatGeometry(0.55), goldSpireMat);
-    spire.position.y = 24;
-    palace.add(r1, r2, spire);
-
-    // Flanking Moonlight Pavilion & Palace Wall Gates
-    for (const sx of [-38, 38]) {
-      const pav = new THREE.Mesh(new THREE.BoxGeometry(18, 9, 18), wallMat);
-      pav.position.set(sx, 4.5, 6);
-      const pr = new THREE.Mesh(new THREE.ConeGeometry(14, 9.5, 4), goldRoof);
-      pr.rotation.y = Math.PI / 4; pr.position.set(sx, 13.5, 6);
-      palace.add(pav, pr);
+    // Throne hall on a terrace: white columns, three stacked gable roofs crossed by a second set, a golden spire where they meet
+    const white = [], roofs = [], gold = [];
+    const hall = (x, z, w, d, h, roofH, steps, ry = 0) => {
+      white.push(placed(new THREE.BoxGeometry(w * 0.9, h, d * 0.72), x, h / 2 + 2, z, 0));
+      for (let k = 0; k < steps; k++) {
+        roofs.push(placed(gableRoof(w * (1.1 - k * 0.2), d * (1.12 - k * 0.1), roofH), x, h + 2 + k * roofH * 0.3, z, ry));
+        for (const e of [-1, 1]) { // horn at each ridge end
+          const horn = new THREE.ConeGeometry(0.32, 4.2, 5);
+          horn.rotateZ(-e * 0.5);
+          horn.translate(e * w * (0.55 - k * 0.1), roofH + 1.4, 0);
+          gold.push(placed(horn, x, h + 2 + k * roofH * 0.3, z, ry));
+        }
+      }
+    };
+    white.push(placed(new THREE.BoxGeometry(108, 2.4, 40), 0, 1, 0));
+    hall(0, 0, 58, 25, 10, 11, 3);
+    hall(0, 0, 34, 22, 10, 11, 3, Math.PI / 2);
+    for (const sx of [-41, 41]) hall(sx, 3, 24, 19, 7, 8, 2);
+    for (let x = -24; x <= 24; x += 4.8) for (const z of [-11.4, 11.4]) white.push(placed(new THREE.CylinderGeometry(0.55, 0.65, 10.5, 8), x, 7, z));
+    gold.push(placed(createLotusPrasatGeometry(0.62), 0, 24, 0));
+    for (const [list, mat] of [[white, wallMat], [roofs, goldRoof], [gold, goldSpireMat]]) {
+      const m = merged(list, mat);
+      m.castShadow = true;
+      palace.add(m);
     }
     group.add(palace);
 
@@ -414,45 +484,50 @@ export function buildScenery(scene, spline, course) {
       [422, 125, 26, 124, 26], [365, 285, 28, 82, 24], [195, -525, 32, 134, 28],
       [88, -515, 26, 94, 24], [322, -495, 28, 114, 26], [-560, -180, 32, 92, 30],
     ];
-    for (const [bx, bz, bw, bh, bd] of skyline) {
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bldMat);
-      tower.position.set(bx, bh * 0.5 - 1, bz);
-      group.add(tower);
-    }
+    group.add(merged(skyline.map(([bx, bz, bw, bh, bd]) => new THREE.BoxGeometry(bw, bh, bd).translate(bx, bh * 0.5 - 1, bz)), bldMat));
 
-    // 5. Instanced Riverfront Palms + Warm Twilight Streetlamps with Additive Glow Halos
-    const palms = [];
-    const poleMat = new THREE.MeshStandardMaterial({ color: '#242934', metalness: 0.75, roughness: 0.3 });
-    const glowTex = getGlowTexture('#ffbe66');
-    const poles = [];
-
-    for (let i = 0; i < spline.N; i += 14) {
+    // 5. Riverfront palms and street lamps that throw a pool of light on the road
+    const palms = [], poles = [], glows = [], arms = [];
+    for (let i = 0; i < spline.N; i += 13) {
       const smp = spline.samples[i];
-      const side = (i % 28 === 0) ? -1 : 1;
-      const pos = smp.pos.clone().addScaledVector(smp.right, side * (smp.width * 0.5 + 5.2));
-      poles.push({ x: pos.x, y: pos.y, z: pos.z });
-
-      const halo = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false })
-      );
-      halo.scale.set(4.5, 4.5, 1);
-      halo.position.set(pos.x, pos.y + 8.6, pos.z);
-      group.add(halo);
-
-      const palmPos = smp.pos.clone().addScaledVector(smp.right, -side * (smp.width * 0.5 + 11.5));
-      if (isClearOfTrack(spline, palmPos.x, palmPos.z, 19)) {
-        palms.push({ x: palmPos.x, y: palmPos.y - 0.5, z: palmPos.z, h: 10 + (i % 5), rot: i * 0.7 });
+      const side = (i % 26 === 0) ? -1 : 1;
+      const at = (d, h) => smp.pos.clone().addScaledVector(smp.right, side * (smp.width * 0.5 + d)).setY(smp.pos.y + h);
+      poles.push(at(4.3, -0.3));
+      arms.push({ s: smp, side });
+      glows.push(at(1.5, 8.1));
+      const palmPos = smp.pos.clone().addScaledVector(smp.right, -side * (smp.width * 0.5 + 9.5));
+      if (isClearOfTrack(spline, palmPos.x, palmPos.z, 16)) {
+        palms.push({ x: palmPos.x, y: palmPos.y - 0.6, z: palmPos.z, h: 9 + (i % 5), rot: i * 0.7 });
       }
     }
-    if (poles.length) {
-      const pGeo = new THREE.CylinderGeometry(0.14, 0.22, 8.6, 6);
-      pGeo.translate(0, 4.3, 0);
-      const pInst = new THREE.InstancedMesh(pGeo, poleMat, poles.length);
-      const m = new THREE.Matrix4();
-      poles.forEach((p, idx) => { m.makeTranslation(p.x, p.y, p.z); pInst.setMatrixAt(idx, m); });
-      pInst.instanceMatrix.needsUpdate = true;
-      group.add(pInst);
-    }
+    const pole = new THREE.CylinderGeometry(0.09, 0.15, 8.6, 6);
+    pole.translate(0, 4.3, 0);
+    const poleInst = new THREE.InstancedMesh(pole, new THREE.MeshStandardMaterial({ color: '#30343c', metalness: 0.5, roughness: 0.5 }), poles.length * 2);
+    const pool = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: getGlowTexture('#ffa64d'), transparent: true, opacity: 0.17, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+      poles.length
+    );
+    const po = new THREE.Object3D(), basis = new THREE.Matrix4();
+    poles.forEach((p, i) => {
+      const { s: smp, side } = arms[i];
+      po.position.copy(p); po.rotation.set(0, 0, 0); po.scale.set(1, 1, 1);
+      po.updateMatrix();
+      poleInst.setMatrixAt(i * 2, po.matrix);
+      po.quaternion.setFromRotationMatrix(basis.makeBasis(smp.normal, smp.right.clone().multiplyScalar(-side), smp.tangent.clone().multiplyScalar(-side)));
+      po.position.copy(p).y += 8.4;
+      po.scale.set(0.6, 0.34, 0.6);
+      po.updateMatrix();
+      poleInst.setMatrixAt(i * 2 + 1, po.matrix);
+      po.quaternion.setFromRotationMatrix(basis.makeBasis(smp.right, smp.tangent, smp.normal));
+      po.position.copy(smp.pos).addScaledVector(smp.right, side * smp.width * 0.24).addScaledVector(smp.normal, 0.045);
+      po.scale.set(15, 21, 1);
+      po.updateMatrix();
+      pool.setMatrixAt(i, po.matrix);
+    });
+    pool.renderOrder = 2;
+    group.add(poleInst, pool);
+    addGlows(group, glows, getGlowTexture('#ffbe66'), 3.6, 0.85);
     addInstancedPalms(group, palms);
 
   } else if (course.theme === 'angkor') {
@@ -482,10 +557,10 @@ export function buildScenery(scene, spline, course) {
       map: stoneTex.map,
       bumpMap: stoneTex.bumpMap,
       bumpScale: 0.2,
-      color: '#baa88c',
-      roughness: 0.88,
+      color: '#ffffff',
+      roughness: 0.92,
     });
-    for (const idx of [75, 290, 470]) {
+    for (const idx of [66, 158, 268]) {
       const smp = spline.samples[idx % spline.N];
       const gate = new THREE.Group();
       gate.position.copy(smp.pos);
@@ -508,10 +583,10 @@ export function buildScenery(scene, spline, course) {
       const ang = (i / 120) * Math.PI * 2;
       const rad = 225 + (i % 7) * 52;
       const tx = 180 + Math.cos(ang) * rad;
-      const tz = -50 + Math.sin(ang) * rad;
+      const tz = -40 + Math.sin(ang) * rad;
       if (!isClearOfTrack(spline, tx, tz, 25)) continue;
-      if (i % 4 === 0) palms.push({ x: tx, y: -0.5, z: tz, h: 12 + (i % 4) * 2, rot: i });
-      else trees.push({ x: tx, y: -0.5, z: tz, h: 13 + (i % 5) * 3, scale: 1.0 + (i % 4) * 0.3 });
+      if (i % 3 === 0) palms.push({ x: tx, y: groundY(tx, tz) - 0.3, z: tz, h: 11 + (i % 5) * 1.6, rot: i });
+      else trees.push({ x: tx, y: groundY(tx, tz), z: tz, h: 13 + (i % 5) * 3, scale: 1.0 + (i % 4) * 0.3 });
     }
     // Add roadside jungle canopy framing the track
     for (let i = 0; i < spline.N; i += 14) {
@@ -519,13 +594,16 @@ export function buildScenery(scene, spline, course) {
       for (const side of [-1, 1]) {
         const p = smp.pos.clone().addScaledVector(smp.right, side * (smp.width * 0.5 + 15 + (i % 3) * 5));
         if (!isClearOfTrack(spline, p.x, p.z, 21)) continue;
-        // Don't block view of Angkor Wat temple inside moat
-        if (Math.abs(p.x - 175) < 145 && Math.abs(p.z + 175) < 120) continue;
+        // Open view over the moat to the temple; sugar palms line its bank here and there
+        if (Math.abs(p.x - 175) < 172 && Math.abs(p.z + 175) < 165) {
+          if (i % 42 === 0) palms.push({ x: p.x, y: p.y - 0.6, z: p.z, h: 9 + (i % 4), rot: i });
+          continue;
+        }
         trees.push({ x: p.x, y: p.y - 0.6, z: p.z, h: 11 + (i % 4) * 2.5, scale: 0.9 + (i % 3) * 0.25 });
       }
     }
     addInstancedForest(group, trees);
-    addInstancedPalms(group, palms);
+    addInstancedPalms(group, palms, true);
 
   } else if (course.theme === 'cyber') {
     // =========================================================================
@@ -664,7 +742,7 @@ export function buildScenery(scene, spline, course) {
       const rad = 295 + (i % 5) * 65;
       const mx = 200 + Math.cos(ang) * rad;
       const mz = -50 + Math.sin(ang) * rad;
-      if (!isClearOfTrack(spline, mx, mz, 35)) continue;
+      if (!isClearOfTrack(spline, mx, mz, 46)) continue;
       megaList.push({ x: mx, z: mz, w: 22 + (i % 4) * 8, h: 85 + (i % 7) * 32 });
     }
     if (megaList.length) {
@@ -682,48 +760,48 @@ export function buildScenery(scene, spline, course) {
 
   } else if (course.theme === 'bokor') {
     // 1. Multi-layered Drifting Sea of Clouds below the mountain pass
-    const cloudMat1 = new THREE.MeshBasicMaterial({ color: '#d8e4ec', transparent: true, opacity: 0.52 });
+    const cloudMat1 = new THREE.MeshBasicMaterial({ color: '#e6eef3', transparent: true, opacity: 0.8 });
     const cloud1 = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), cloudMat1);
     cloud1.rotation.x = -Math.PI / 2;
-    cloud1.position.y = 5.5;
+    cloud1.position.y = -3.5; // fills the valleys, never lies over the road
     group.add(cloud1);
 
     // 2. Old Bokor Palace Hotel & Casino (French Colonial Historic Ruin with Arches & Weathered Stone)
     const palace = new THREE.Group();
-    palace.position.set(315, 34.5, 82);
-    palace.rotation.y = -0.6;
-    const oldWall = new THREE.MeshStandardMaterial({
-      map: getAngkorStoneTextures(false).map,
-      color: '#b8a894',
-      roughness: 0.92,
-    });
-    const oldRoof = new THREE.MeshStandardMaterial({ color: '#6e3628', roughness: 0.85 });
-    const darkArch = new THREE.MeshStandardMaterial({ color: '#171c22', roughness: 0.5 });
-
-    const mainB = new THREE.Mesh(new THREE.BoxGeometry(48, 16, 18), oldWall); mainB.position.y = 8;
-    const roofB = new THREE.Mesh(new THREE.ConeGeometry(34, 7.5, 4), oldRoof);
-    roofB.rotation.y = Math.PI / 4; roofB.scale.set(1.25, 1, 0.52); roofB.position.y = 19.5;
-    const wingL = new THREE.Mesh(new THREE.BoxGeometry(15, 19, 23), oldWall); wingL.position.set(-24, 9.5, 2);
-    const wingR = new THREE.Mesh(new THREE.BoxGeometry(15, 19, 23), oldWall); wingR.position.set(24, 9.5, 2);
-    palace.add(mainB, roofB, wingL, wingR);
-    for (let x = -18; x <= 18; x += 6) {
-      const w = new THREE.Mesh(new THREE.BoxGeometry(2.8, 5.2, 0.6), darkArch);
-      w.position.set(x, 8.5, 9.2);
-      palace.add(w);
-    }
+    palace.position.set(362, groundY(362, -190) - 0.4, -190);
+    palace.rotation.y = -Math.PI / 2;
+    const oldWall = new THREE.MeshStandardMaterial({ map: getBuildingFacadeTexture('ruin'), roughness: 0.95 });
+    const oldRoof = new THREE.MeshStandardMaterial({ color: '#8a4a35', roughness: 0.9 });
+    // Long main house with a taller middle, two wings, parapets on flat roofs
+    const p1 = merged([
+      galleryBox(50, 13, 16, 0, 6.5, 0, 6), galleryBox(15, 18.5, 19, 0, 9.25, 0, 5),
+      galleryBox(13, 10, 27, -27, 5, 3, 6), galleryBox(13, 10, 27, 27, 5, 3, 6),
+      galleryBox(8, 22.5, 8, 0, 11.2, -4, 4), galleryBox(70, 1.6, 34, 0, -0.2, 3, 12),
+    ], oldWall);
+    const p2 = merged([
+      new THREE.BoxGeometry(51, 0.9, 17).translate(0, 13.2, 0), new THREE.BoxGeometry(16, 0.9, 20).translate(0, 18.7, 0),
+      new THREE.BoxGeometry(14, 0.9, 28).translate(-27, 10.2, 3), new THREE.BoxGeometry(14, 0.9, 28).translate(27, 10.2, 3),
+      new THREE.BoxGeometry(9, 0.9, 9).translate(0, 22.7, -4), new THREE.BoxGeometry(11, 0.7, 6).translate(0, 5.6, 11.5),
+      ...[-4.4, 4.4].map((x) => new THREE.BoxGeometry(0.8, 5.6, 0.8).translate(x, 2.8, 13.8)),
+    ], new THREE.MeshStandardMaterial({ color: '#c8b48e', roughness: 0.95 }));
+    p1.castShadow = p2.castShadow = true;
+    palace.add(p1, p2);
     group.add(palace);
 
     // 3. Old Bokor Catholic Church & Lok Yeay Mao Highland Monument
     const church = new THREE.Group();
-    church.position.set(165, 23, -155);
-    const chBody = new THREE.Mesh(new THREE.BoxGeometry(13, 12, 24), oldWall); chBody.position.y = 6;
-    const chTower = new THREE.Mesh(new THREE.BoxGeometry(6.5, 24, 6.5), oldWall); chTower.position.set(0, 12, -12);
+    church.position.set(118, groundY(118, -134) - 0.4, -134);
+    const chBody = new THREE.Mesh(galleryBox(13, 11, 24, 0, 5.5, 0, 6), oldWall);
+    const chRoof = new THREE.Mesh(gableRoof(25, 14.5, 6.5), oldRoof); chRoof.rotation.y = Math.PI / 2; chRoof.position.y = 11;
+    const chTower = new THREE.Mesh(galleryBox(6.5, 24, 6.5, 0, 12, -12, 6.5), oldWall);
     const chSpire = new THREE.Mesh(new THREE.ConeGeometry(4.5, 10, 4), oldRoof); chSpire.position.set(0, 29, -12);
-    church.add(chBody, chTower, chSpire);
+    chSpire.rotation.y = Math.PI / 4;
+    church.add(chBody, chRoof, chTower, chSpire);
     group.add(church);
 
     // 4. Misty Highland Cloud-Forest Trees + Warm Amber Mountain Fog Lamps
     const trees = [];
+    const lamps = [];
     const glowAmber = getGlowTexture('#ffaa44');
     for (let i = 0; i < spline.N; i += 14) {
       const smp = spline.samples[i];
@@ -732,16 +810,15 @@ export function buildScenery(scene, spline, course) {
       if (isClearOfTrack(spline, p.x, p.z, 19)) {
         trees.push({ x: p.x, y: p.y - 1.0, z: p.z, h: 10 + (i % 5) * 2.5, scale: 0.95 + (i % 3) * 0.25 });
       }
-      if (i % 28 === 0) {
-        const lp = smp.pos.clone().addScaledVector(smp.right, -side * (smp.width * 0.5 + 4.4));
-        const halo = new THREE.Sprite(
-          new THREE.SpriteMaterial({ map: glowAmber, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        halo.scale.set(5.2, 5.2, 1);
-        halo.position.set(lp.x, lp.y + 6.5, lp.z);
-        group.add(halo);
-      }
+      if (i % 28 === 0) lamps.push(smp.pos.clone().addScaledVector(smp.right, -side * (smp.width * 0.5 + 4.4)).setY(smp.pos.y + 6.5));
     }
+    // A thicker wood climbs the slopes away from the road
+    for (let i = 0; i < 150; i++) {
+      const x = -90 + ((i * 73) % 150) * 3.6, z = -400 + ((i * 41) % 150) * 4.8;
+      if (!isClearOfTrack(spline, x, z, 26) || Math.hypot(x - 362, z + 190) < 48 || Math.hypot(x - 118, z + 134) < 26) continue;
+      trees.push({ x, y: groundY(x, z) - 0.6, z, h: 8 + (i % 6) * 1.6, scale: 0.85 + (i % 4) * 0.16 });
+    }
+    addGlows(group, lamps, glowAmber, 4.6, 0.75);
     addInstancedForest(group, trees);
 
   } else if (course.theme === 'kampot') {
@@ -763,78 +840,84 @@ export function buildScenery(scene, spline, course) {
     const bridge = new THREE.Group();
     bridge.position.set(-142, 4.5, -180);
     const steelMat = new THREE.MeshStandardMaterial({ color: '#45505c', metalness: 0.78, roughness: 0.35 });
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(178, 1.4, 11), steelMat);
-    bridge.add(deck);
-    for (let x = -72; x <= 72; x += 24) {
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(11.5, 0.55, 6, 12, Math.PI), steelMat);
-      arch.position.set(x, 0.5, -5.2);
-      const arch2 = arch.clone(); arch2.position.z = 5.2;
-      bridge.add(arch, arch2);
+    const steel = [new THREE.BoxGeometry(178, 1.4, 11)];
+    for (let x = -72; x <= 72; x += 24) for (const z of [-5.2, 5.2]) {
+      steel.push(new THREE.TorusGeometry(11.5, 0.55, 6, 12, Math.PI).translate(x, 0.5, z));
+      for (const h of [-7, 0, 7]) steel.push(new THREE.BoxGeometry(0.3, 10, 0.3).translate(x + h, 5.2, z));
     }
+    bridge.add(merged(steel, steelMat));
     group.add(bridge);
 
     // 2. Gleaming Kampot Salt Fields (Reflective Salt Pans + White Sea Salt Pyramids)
     const saltWater = new THREE.MeshStandardMaterial({ color: '#d4f0fa', roughness: 0.08, metalness: 0.55 });
     const saltPileMat = new THREE.MeshStandardMaterial({ color: '#f8f8f4', roughness: 0.82 });
+    const pans = [], piles = [];
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 3; c++) {
         const sx = 120 + c * 62;
         const sz = -260 + r * 58;
         if (!isClearOfTrack(spline, sx, sz, 28)) continue;
-        const pan = new THREE.Mesh(new THREE.PlaneGeometry(48, 42), saltWater);
-        pan.rotation.x = -Math.PI / 2;
-        pan.position.set(sx, -0.65, sz);
-        group.add(pan);
-        const pyramid = new THREE.Mesh(new THREE.ConeGeometry(5.8, 4.5, 4), saltPileMat);
-        pyramid.position.set(sx + 10, 1.5, sz + 8);
-        group.add(pyramid);
+        pans.push(new THREE.PlaneGeometry(48, 42).rotateX(-Math.PI / 2).translate(sx, -0.65, sz));
+        for (const [px, pz, k] of [[10, 8, 1], [-12, -9, 0.7], [-3, 13, 0.55]]) piles.push(new THREE.ConeGeometry(5.8 * k, 4.5 * k, 10).translate(sx + px, 2.2 * k - 0.6, sz + pz));
       }
     }
+
+    group.add(merged(pans, saltWater), merged(piles, saltPileMat));
 
     // 3. Iconic Kampot Giant Durian Roundabout Monument
     const durianGroup = new THREE.Group();
     durianGroup.position.set(175, -0.6, 145);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(13, 15, 3.2, 20), new THREE.MeshStandardMaterial({ color: '#ece5d8', roughness: 0.65 }));
     ped.position.y = 1.6;
-    const durian = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(7.5, 2),
-      new THREE.MeshStandardMaterial({ color: '#9eb83b', roughness: 0.68, flatShading: true })
-    );
-    durian.scale.set(0.84, 1.24, 0.84);
-    durian.position.y = 11.8;
-    durianGroup.add(ped, durian);
+    // The king of fruits, spikes and all
+    const flesh = [new THREE.SphereGeometry(7, 20, 14)];
+    for (let k = 0; k < 230; k++) {
+      const y = 1 - (2 * (k + 0.5)) / 230, r = Math.sqrt(1 - y * y), a = k * 2.39996;
+      const spike = new THREE.ConeGeometry(0.72, 1.9, 5, 1, true);
+      spike.translate(0, 0.8, 0);
+      spike.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)));
+      flesh.push(spike.translate(Math.cos(a) * r * 7, y * 7, Math.sin(a) * r * 7));
+    }
+    const durian = merged(flesh, new THREE.MeshStandardMaterial({ color: '#b3bb45', roughness: 0.75, flatShading: true }));
+    durian.scale.set(0.86, 1.18, 0.86);
+    durian.position.y = 12.6;
+    durian.castShadow = true;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 4.5, 8), new THREE.MeshStandardMaterial({ color: '#7a6a3a', roughness: 0.9 }));
+    stem.position.y = 22.5;
+    stem.rotation.z = 0.16;
+    durianGroup.add(ped, durian, stem);
     group.add(durianGroup);
 
     // 4. Pastel French Colonial Shophouses with Green Shutters Texture
     const colonialTex = getBuildingFacadeTexture('colonial');
     const colMat = new THREE.MeshStandardMaterial({ map: colonialTex, roughness: 0.72 });
     const terracotta = new THREE.MeshStandardMaterial({ color: '#a8462c', roughness: 0.82 });
-    const palms = [];
+    const palms = [], walls = [], tiles = [];
     for (let i = 0; i < spline.N; i += 24) {
       const smp = spline.samples[i];
       const pos = smp.pos.clone().addScaledVector(smp.right, -(smp.width * 0.5 + 15.5));
       if (isClearOfTrack(spline, pos.x, pos.z, 20)) {
-        const house = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.BoxGeometry(13, 10, 11), colMat); body.position.y = 5;
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(10, 4.6, 4), terracotta); roof.rotation.y = Math.PI / 4; roof.position.y = 12.2;
-        house.add(body, roof);
-        house.position.set(pos.x, pos.y - 0.6, pos.z);
-        house.lookAt(smp.pos.x, pos.y, smp.pos.z);
-        group.add(house);
+        const ry = Math.atan2(smp.pos.x - pos.x, smp.pos.z - pos.z);
+        walls.push(new THREE.BoxGeometry(13, 10, 11).translate(0, 5, 0).rotateY(ry).translate(pos.x, pos.y - 0.6, pos.z));
+        tiles.push(new THREE.ConeGeometry(10.6, 4.6, 4).rotateY(Math.PI / 4).translate(0, 12.2, 0).rotateY(ry).translate(pos.x, pos.y - 0.6, pos.z));
       }
       const pp = smp.pos.clone().addScaledVector(smp.right, smp.width * 0.5 + 13);
       if (isClearOfTrack(spline, pp.x, pp.z, 19)) {
         palms.push({ x: pp.x, y: pp.y - 0.5, z: pp.z, h: 11 + (i % 4) * 2, rot: i });
       }
     }
+    const houses = merged(walls, colMat);
+    houses.castShadow = true;
+    group.add(houses, merged(tiles, terracotta));
     addInstancedPalms(group, palms);
   }
 
   scene.add(group);
   return {
     group,
-    update(t) {
+    update(t, focus = null, forward = null) {
       for (const fn of animators) fn(t);
+      if (focus) followSun(focus, forward);
     },
     dispose() {
       group.traverse((obj) => {

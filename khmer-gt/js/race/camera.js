@@ -20,8 +20,9 @@ export class CameraRig {
 
     this._pos = new THREE.Vector3();
     this._look = new THREE.Vector3();
-    this._smPos = new THREE.Vector3(0, 3, 8);
-    this._smLook = new THREE.Vector3(0, 1, 0);
+    this._offPos = new THREE.Vector3();
+    this._offLook = new THREE.Vector3();
+    this._v = new THREE.Vector3();
     this._inited = false;
   }
 
@@ -68,16 +69,23 @@ export class CameraRig {
     const r = 7.4;
     const cx = targetCarPos.x + Math.sin(this.showroomAngle) * r;
     const cz = targetCarPos.z + Math.cos(this.showroomAngle) * r;
-    const cy = targetCarPos.y + 1.95 + Math.sin(this.showroomAngle * 0.7) * 0.25;
+    const cy = targetCarPos.y + 1.3 + Math.sin(this.showroomAngle * 0.7) * 0.25;
     this.camera.position.set(cx, cy, cz);
-    this.camera.lookAt(targetCarPos.x, targetCarPos.y + 0.35, targetCarPos.z);
+    this.camera.lookAt(targetCarPos.x, targetCarPos.y - 0.1, targetCarPos.z); // the menu covers the lower part of the screen
     this.camera.fov = 44;
     this.camera.updateProjectionMatrix();
     this._inited = false;
   }
 
+  // Rattle for the flat-screen views only; in VR the wheel shakes, never your view
+  shake(car, amount) {
+    if (!amount) return;
+    this.camera.position.addScaledVector(car.upDir, (Math.random() - 0.5) * 0.05 * amount)
+      .addScaledVector(car.rightDir, (Math.random() - 0.5) * 0.03 * amount);
+  }
+
   // Update camera during race (supports VR cockpit & desktop chase / cockpit / hood)
-  updateRace(dt, car, presenting = false) {
+  updateRace(dt, car, presenting = false, rattle = 0) {
     if (!car) return;
 
     if (presenting) {
@@ -101,54 +109,58 @@ export class CameraRig {
       this._look.copy(this._pos)
         .addScaledVector(car.forwardDir, 24)
         .addScaledVector(car.upDir, -0.8)
-        .addScaledVector(car.rightDir, car.steerAngle * 1.4);
+        .addScaledVector(car.rightDir, car.steerAngle * 2.4);
       this.camera.position.copy(this._pos);
       this.camera.up.copy(car.upDir);
       this.camera.lookAt(this._look);
       this.camera.fov = 66 + speedRatio * 10 + (car.boosting ? 7 : 0);
       this.camera.updateProjectionMatrix();
+      this.shake(car, rattle * 0.35);
       return;
     }
 
     if (mode === 'hood') {
       this._pos.copy(car.worldPos)
-        .addScaledVector(car.upDir, 1.24)
-        .addScaledVector(car.forwardDir, 1.15);
+        .addScaledVector(car.upDir, 1.02)
+        .addScaledVector(car.forwardDir, 1.35);
       this._look.copy(this._pos).addScaledVector(car.forwardDir, 30);
       this.camera.position.copy(this._pos);
       this.camera.up.copy(car.upDir);
       this.camera.lookAt(this._look);
-      this.camera.fov = 64 + speedRatio * 12 + (car.boosting ? 8 : 0);
+      this.camera.fov = 66 + speedRatio * 14 + (car.boosting ? 8 : 0);
       this.camera.updateProjectionMatrix();
+      this.shake(car, rattle * 0.7);
       return;
     }
 
-    // Classic Gran Turismo dynamic Chase Camera
-    const dist = 6.2 + speedRatio * 1.05 + (car.boosting ? 0.65 : 0);
-    const height = 2.28 + speedRatio * 0.16;
+    // Chase camera: sits low and close, drops back and opens up with speed, leans in under braking
+    const dist = 5.7 + speedRatio * 1.0 + (car.boosting ? 0.65 : 0) - car.braking * 0.55;
+    const height = 2.05 - speedRatio * 0.14;
     this._pos.copy(car.worldPos)
       .addScaledVector(car.forwardDir, -dist)
       .addScaledVector(car.upDir, height)
-      .addScaledVector(car.rightDir, -car.steerAngle * 0.55);
+      .addScaledVector(car.rightDir, -car.steerAngle * 0.95);
 
     this._look.copy(car.worldPos)
       .addScaledVector(car.forwardDir, 10.5)
-      .addScaledVector(car.upDir, 0.92);
+      .addScaledVector(car.rightDir, car.steerAngle * 0.8)
+      .addScaledVector(car.upDir, 0.95);
 
+    // Smoothed in the car's own frame, so speed never leaves the camera behind
     if (!this._inited) {
-      this._smPos.copy(this._pos);
-      this._smLook.copy(this._look);
+      this._offPos.copy(this._pos).sub(car.worldPos);
+      this._offLook.copy(this._look).sub(car.worldPos);
       this._inited = true;
     } else {
-      const k = 1 - Math.exp(-11 * dt);
-      this._smPos.lerp(this._pos, k);
-      this._smLook.lerp(this._look, 1 - Math.exp(-15 * dt));
+      this._offPos.lerp(this._v.copy(this._pos).sub(car.worldPos), 1 - Math.exp(-7 * dt));
+      this._offLook.lerp(this._v.copy(this._look).sub(car.worldPos), 1 - Math.exp(-11 * dt));
     }
 
-    this.camera.position.copy(this._smPos);
+    this.camera.position.copy(car.worldPos).add(this._offPos);
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(this._smLook);
-    this.camera.fov = 60 + speedRatio * 13 + (car.boosting ? 8 : 0);
+    this.camera.lookAt(this._v.copy(car.worldPos).add(this._offLook));
+    this.camera.fov = 58 + speedRatio * 20 + (car.boosting ? 8 : 0);
     this.camera.updateProjectionMatrix();
+    this.shake(car, rattle);
   }
 }

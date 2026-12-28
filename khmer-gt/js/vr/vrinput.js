@@ -114,7 +114,14 @@ export class VRInput {
 
     const thumbUp = !!(thumbTip && indexMcp && thumbTip.y > indexMcp.y + palmLen * 0.42 && extCount === 0);
     const peace = idx && mid && !rng && !pnk;
-    const open = extCount >= 4;
+    // Open palm = brake. A loose grip on the wheel has long fingers too, so it takes a really flat hand to start braking,
+    // and a clearly closed one to stop.
+    const reach = FINGER_TIPS.reduce((n, [tip, prox]) => {
+      if (!j[tip] || !j[prox]) return n;
+      return n + (wrist.distanceTo(j[tip].position) > wrist.distanceTo(j[prox].position) * (handObj.userData.open ? 1.32 : 1.48) ? 1 : 0);
+    }, 0);
+    const open = reach >= (handObj.userData.open ? 3 : 4);
+    handObj.userData.open = open;
 
     const center = new THREE.Vector3().addVectors(wrist, midMcp).multiplyScalar(0.5);
     const pointDir = new THREE.Vector3();

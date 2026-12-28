@@ -28,6 +28,7 @@ export class RaceHUD {
       sourceBadge: document.getElementById('hud-source'),
       draftBadge: document.getElementById('hud-draft'),
       wrongWay: document.getElementById('hud-wrongway'),
+      brake: document.getElementById('hud-brakenow'),
       startOverlay: document.getElementById('start-lights'),
       startPods: [...document.querySelectorAll('#start-lights .light-pod')],
       banner: document.getElementById('hud-banner'),
@@ -40,6 +41,11 @@ export class RaceHUD {
 
   setVisible(v) {
     this.el.root.classList.toggle('hidden', !v);
+  }
+
+  // Best lap on this course so far, from earlier races too
+  setBest(t) {
+    this._stored = t || 0;
   }
 
   showBanner(title, sub = '') {
@@ -72,7 +78,7 @@ export class RaceHUD {
     this.el.posNum.textContent = String(p.position);
     this.el.lapText.textContent = `${p.lap} / ${race.totalLaps}`;
     this.el.timeText.textContent = formatTime(race.raceTime);
-    this.el.bestText.textContent = formatTime(p.bestLap);
+    this.el.bestText.textContent = formatTime(Math.min(p.bestLap, this._stored || Infinity));
 
     // Compact Live Standings (Top 4 + player if lower)
     const sorted = race.getStandings();
@@ -113,6 +119,7 @@ export class RaceHUD {
     this.el.draftBadge.classList.toggle('hidden', p.slipstream < 0.25 && !p.boosting);
     this.el.draftBadge.textContent = p.boosting ? 'ERS OVERDRIVE' : 'SLIPSTREAM';
     this.el.wrongWay.classList.toggle('hidden', !race.wrongWay);
+    this.el.brake.classList.toggle('hidden', !race.brakeNow);
 
     // Track Minimap
     this.drawMinimap(spline, race.cars, course);

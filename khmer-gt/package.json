@@ -7,7 +7,8 @@
     "serve": "node tests/serve.mjs",
     "bundle": "node tools/bundle.mjs",
     "test:gestures": "node tests/gestures.mjs",
-    "test": "node tests/gestures.mjs",
+    "test": "node tests/gestures.mjs && node tests/drive.mjs",
+    "test:drive": "node tests/drive.mjs",
     "test:offline": "node tests/offline.mjs"
   },
   "devDependencies": {

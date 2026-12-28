@@ -7,17 +7,20 @@ import { AudioEngine } from './engine/audio.js';
 import { ParticleSystem } from './engine/particles.js';
 import { HandTracker } from './engine/hands.js';
 import { InputManager } from './engine/input.js';
+import { Haptics } from './engine/haptics.js';
 import { TrackSpline } from './track/spline.js';
 import { buildTrackMesh } from './track/builder.js';
 import { buildScenery } from './track/scenery.js';
 import { buildCarModel } from './car/model.js';
 import { RaceManager } from './race/race.js';
 import { CameraRig } from './race/camera.js';
+import { DrivingLine } from './race/guide.js';
+import { bestLap } from './race/records.js';
 import { XRManager } from './vr/xr.js';
 import { VRInput } from './vr/vrinput.js';
 import { GTCockpit } from './vr/cockpit.js';
 import { VRMenuPanel } from './vr/vrpanel.js';
-import { RaceHUD } from './ui/hud.js';
+import { RaceHUD, formatTime } from './ui/hud.js';
 import { MenuUI } from './ui/menu.js';
 
 const canvas = document.getElementById('gl');
@@ -28,6 +31,8 @@ const handTracker = new HandTracker();
 const inputMgr = new InputManager();
 const cameraRig = new CameraRig(renderer.scene, renderer.camera);
 const raceMgr = new RaceManager(renderer.scene, audio, particles);
+const guide = new DrivingLine(renderer.scene);
+const haptics = new Haptics();
 const xrMgr = new XRManager(renderer);
 const vrInput = new VRInput(renderer);
 vrInput.attach(cameraRig.vrSpace);
@@ -52,6 +57,7 @@ const state = {
   showroomCar: null,
   showroomPos: new THREE.Vector3(),
   showroomForward: new THREE.Vector3(0, 0, -1),
+  jolt: 0, // fades after a knock: rattles wheel and camera
 };
 
 function disposeGroup(group) {
@@ -105,6 +111,8 @@ function rebuildShowroomCar() {
   const m = new THREE.Matrix4().makeBasis(f.right, f.normal, f.tangent.clone().negate());
   state.showroomCar.root.quaternion.setFromRotationMatrix(m);
   state.showroomCar.root.visible = state.mode === 'lobby';
+  state.showroomCar.setInteriorMode(xrMgr.presenting);
+  cockpit.setCar(spec);
   renderer.scene.add(state.showroomCar.root);
   if (xrMgr.presenting && state.mode !== 'racing') refreshVRPanel();
 }
@@ -126,7 +134,10 @@ function startRace() {
     startLights: state.trackObj?.startLights || [],
   });
 
-  hud.showBanner(state.course.jpName, `${getCarById(state.carId).name}  •  ${menu.totalLaps} LAPS`);
+  const best = bestLap(state.courseId);
+  hud.setBest(best);
+  hud.showBanner(state.course.jpName, best ? `自己ベスト ${formatTime(best)}` : `${menu.totalLaps}周 勝負`);
+  if (menu.difficulty !== 'master') cockpit.note('赤い矢印で', 'ブレーキ', 3);
 }
 
 function returnToLobby() {
@@ -176,7 +187,7 @@ function refreshVRPanel() {
       rows: [
         { label: 'コース (COURSE)', value: `${course.jpName}  [${course.isCyber ? 'CYBER 2099' : course.weather}]`, highlight: true },
         { label: 'マシン (CAR)', value: `${car.name}  (${car.powerPs}PS / ${car.drivetrain})`, highlight: true },
-        { label: 'ルール (RACE)', value: `${menu.totalLaps} LAPS  •  AI: ${menu.difficulty.toUpperCase()}` },
+        { label: '自己ベスト (BEST)', value: bestLap(course.id) ? formatTime(bestLap(course.id)) : 'まだ記録なし' },
       ],
       buttons: [
         { id: 'prev_course', label: '◀ 前のコース', x: 60, y: 420, w: 360, h: 92 },
@@ -210,7 +221,7 @@ function refreshVRPanel() {
     vrPanel.setVisible(true);
     vrPanel.draw({
       title: `FINISH — P${p?.position || 1} / 8`,
-      subtitle: `${course.jpName}  •  ${car.name}`,
+      subtitle: `ベストラップ ${formatTime(p?.bestLap || 0)}${raceMgr.anyBest ? '  自己ベスト更新！' : ''}`,
       cyber: course.isCyber,
       rows: standings.slice(0, 5).map((c, idx) => ({
         label: `#${idx + 1}  ${c.name}`,
@@ -265,16 +276,25 @@ function handleVRMenuAction(actionId) {
 }
 
 // Race finish & lap banners
-raceMgr.onLapBanner = (title, lastLap) => {
-  hud.showBanner(title, lastLap > 0 ? `LAST LAP ${lastLap.toFixed(2)}s` : '');
+raceMgr.onLapBanner = (lap, lastLap) => {
+  const title = lap === raceMgr.totalLaps ? 'ファイナルラップ' : `LAP ${lap} / ${raceMgr.totalLaps}`;
+  const time = lastLap > 0 ? `${formatTime(lastLap)}${raceMgr.newBest ? '  自己ベスト！' : ''}` : '';
+  hud.showBanner(title, time);
+  if (raceMgr.newBest) hud.setBest(lastLap);
+  cockpit.note(raceMgr.newBest ? '自己ベスト！' : title, lastLap > 0 ? formatTime(lastLap) : '');
+};
+raceMgr.onHit = (intensity, side) => {
+  state.jolt = Math.max(state.jolt, 0.5 + intensity);
+  haptics.hit(xrMgr.session, intensity, side, inputMgr.out.source === 'touch');
 };
 raceMgr.onFinish = (standings) => {
   state.mode = 'results';
+  menu.refreshBest();
   if (xrMgr.presenting) {
     refreshVRPanel();
   } else {
     hud.setVisible(false);
-    menu.showResults(standings, state.course);
+    menu.showResults(standings, state.course, raceMgr.anyBest);
   }
 };
 
@@ -327,6 +347,7 @@ xrMgr.ready.then((supported) => menu.setVRButtonState(supported, false));
 xrMgr.onStart = () => {
   cameraRig.setVRMode(true);
   cameraRig.recenterVR();
+  state.showroomCar?.setInteriorMode(true);
   menu.setVRButtonState(true, true);
   hud.setVisible(false);
   menu.setScreen('vr');
@@ -334,6 +355,7 @@ xrMgr.onStart = () => {
 };
 xrMgr.onEnd = () => {
   cameraRig.setVRMode(false);
+  state.showroomCar?.setInteriorMode(false);
   vrPanel.setVisible(false);
   menu.setVRButtonState(xrMgr.supported, false);
   if (state.mode === 'racing') {
@@ -342,7 +364,7 @@ xrMgr.onEnd = () => {
   } else if (state.mode === 'paused') {
     menu.setScreen('pause');
   } else if (state.mode === 'results') {
-    menu.showResults(raceMgr.getStandings(), state.course);
+    menu.showResults(raceMgr.getStandings(), state.course, raceMgr.anyBest);
   } else {
     menu.setScreen('lobby');
   }
@@ -404,9 +426,11 @@ renderer.r.setAnimationLoop((now) => {
   }
 
   // Update animated scenery (Cyber Angkor hologram rings, floating Khmer signs, laser beam)
-  state.sceneryObj?.update(elapsed);
+  const lead = state.mode === 'lobby' ? null : raceMgr.player;
+  state.sceneryObj?.update(elapsed, lead ? lead.worldPos : state.showroomPos, lead ? lead.forwardDir : null);
 
   if (state.mode === 'lobby') {
+    guide.mesh.visible = false;
     cameraRig.updateShowroom(dt, state.showroomPos, state.showroomForward, presenting);
     if (presenting) {
       vrPanel.updateInteraction(vrInput, handleVRMenuAction);
@@ -415,8 +439,14 @@ renderer.r.setAnimationLoop((now) => {
     }
     cockpit.update({ visible: presenting, car: null, steer: input.steer, vrHands: vrInput.hands, isCyber: state.course.isCyber });
   } else {
-    raceMgr.update(dt, input, state.mode === 'paused');
-    cameraRig.updateRace(dt, raceMgr.player, presenting);
+    const paused = state.mode === 'paused', me = raceMgr.player;
+    raceMgr.update(dt, input, paused);
+    state.jolt = Math.max(0, state.jolt - dt * 3);
+    const moving = me ? Math.min(1, Math.abs(me.speed) / 25) : 0;
+    const rattle = paused || !me ? 0 : state.jolt + moving * (me.offTrack ? 1 : 0.7 * Math.abs(me.kerb));
+    if (!paused && state.mode === 'racing') haptics.update(dt, xrMgr.session, me, input.throttle);
+    guide.update(raceMgr, raceMgr.difficulty !== 'master' && state.mode !== 'results');
+    cameraRig.updateRace(dt, me, presenting, rattle);
     particles.update(dt, raceMgr.player?.worldPos);
 
     const showCockpit = presenting || cameraRig.mode === 'cockpit';
@@ -428,6 +458,9 @@ renderer.r.setAnimationLoop((now) => {
       totalLaps: raceMgr.totalLaps,
       vrHands: presenting ? vrInput.hands : null,
       isCyber: state.course.isCyber,
+      shake: rattle,
+      brakeNow: raceMgr.brakeNow,
+      beside: raceMgr.beside,
     });
 
     // Attach desktop cockpit to camera when in non-VR cockpit view

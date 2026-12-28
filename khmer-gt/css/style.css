@@ -71,7 +71,7 @@ button {
   justify-content: space-between;
   padding: 20px 26px 22px;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(8, 11, 17, 0.72) 0%, rgba(8, 11, 17, 0.08) 32%, rgba(8, 11, 17, 0.12) 56%, rgba(8, 11, 17, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(8, 11, 17, 0.5) 0%, rgba(8, 11, 17, 0) 24%, rgba(8, 11, 17, 0) 58%, rgba(8, 11, 17, 0.7) 100%);
 }
 
 .lobby-header {
@@ -290,6 +290,17 @@ button {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.card-best {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffd56a;
+  margin-top: 3px;
+}
+
+.card-best:empty {
+  display: none;
 }
 
 /* Car Telemetry & Start Panel */
@@ -611,6 +622,24 @@ button {
   font-size: 20px;
   font-weight: 900;
   letter-spacing: 0.14em;
+}
+
+#hud-brakenow {
+  position: absolute;
+  top: 27%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 26px;
+  background: rgba(230, 30, 40, 0.94);
+  border-radius: 8px;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  animation: brake-blink 0.2s steps(2) infinite;
+}
+
+@keyframes brake-blink {
+  50% { opacity: 0.45; }
 }
 
 /* Bottom GT Cluster */
