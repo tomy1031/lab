@@ -1,0 +1,17 @@
+{
+  "name": "matrix-cosmos",
+  "private": true,
+  "type": "module",
+  "description": "COSMOS CONSTRUCT — relativity, quantum, higher dimensions and Noosology, felt with the body (three.js + WebXR, works offline)",
+  "scripts": {
+    "serve": "python3 -m http.server 8080",
+    "build": "node tools/bundle.mjs dist",
+    "test": "node tools/physics.mjs && node tools/play.mjs",
+    "test:physics": "node tools/physics.mjs",
+    "test:play": "node tools/play.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^0.1.80",
+    "gl": "10.0.0-rc.4"
+  }
+}

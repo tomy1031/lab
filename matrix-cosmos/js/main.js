@@ -1,8 +1,9 @@
-// js/main.js — COSMOS CONSTRUCT v3 — Thought-Free Embodied Physics & Perception VR
+// js/main.js — COSMOS CONSTRUCT: starts the app, switches realms, and connects the page, the VR dock and the input
 import * as THREE from 'three';
 import { ConstructEnvironment } from './matrixEnv.js';
 import { ConstructAudio } from './audio.js';
 import { AssetLibrary } from './assets.js';
+import { MARK } from './kit.js';
 import { XRInput } from './xrInput.js';
 import { HoloDock } from './hud3d.js';
 import { LightspeedRealm } from './realms/lightspeed.js';
@@ -35,6 +36,8 @@ class ConstructCosmosApp {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.03, 150);
+    this._fitView();
+    this.camera.updateProjectionMatrix();
     this.scene.add(this.camera);
 
     this.world = new THREE.Group();
@@ -142,9 +145,15 @@ class ConstructCosmosApp {
 
   _onResize() {
     if (this.renderer.xr.isPresenting) return;
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this._fitView();
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  // a tall phone screen gets a taller view, so that things to the left and right stay in sight
+  _fitView() {
+    const a = (this.camera.aspect = window.innerWidth / window.innerHeight);
+    this.camera.fov = a >= 1.2 ? 64 : Math.min(98, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(34)) / a)));
   }
 
   switchRealm(index, withEffect = true) {
@@ -218,6 +227,15 @@ class ConstructCosmosApp {
     this.audio.click(880);
   }
 
+  // face the other way: the view on a PC, the whole world around you in VR (so it also works seated)
+  turnAround() {
+    if (!this.xrActive) { this.input.yaw += Math.PI; return; }
+    const h = this.input.head, p = this.world.position;
+    this.world.rotation.y += Math.PI;
+    p.set(2 * h.x - p.x, p.y, 2 * h.z - p.z);
+    this.world.updateMatrixWorld(true);
+  }
+
   startDesktop(realmIdx = this.realmIndex) {
     this.audio.ensure();
     this.started = true;
@@ -240,6 +258,7 @@ class ConstructCosmosApp {
       $('btn-mute').textContent = this.audio.muted ? '音 OFF' : '音 ON';
       return;
     }
+    if (id === 'sys:detail') { this.detailOpen = !this.detailOpen; this.audio.click(this.detailOpen ? 760 : 480); this._syncDOMHUD(true); return; }
     if (id === 'sys:hide') { this.dock.hiddenByUser = true; this.audio.click(380); return; }
     if (id === 'sys:secret_tap') { this._registerSecretTap(); return; }
     this.current?.onAction(id);
@@ -274,6 +293,8 @@ class ConstructCosmosApp {
       const state = this.current.getUIState();
       const hot = state.actions?.find((a) => a.hot) || state.actions?.[0];
       if (hot) this._handleUIAction(hot.id);
+    } else if (e.code === 'KeyI') {
+      this._handleUIAction('sys:detail');
     } else if (e.code === 'KeyH') {
       this.hudHidden = !this.hudHidden;
       $('hud').classList.toggle('minimal', this.hudHidden);
@@ -290,15 +311,17 @@ class ConstructCosmosApp {
     const fwd = new THREE.Vector3(-Math.sin(this.input.yaw), 0, -Math.cos(this.input.yaw));
     const right = new THREE.Vector3(Math.cos(this.input.yaw), 0, -Math.sin(this.input.yaw));
     const spd = 2.2 * dt;
-    if (k.has('KeyW')) this.camPos.addScaledVector(fwd, spd);
-    if (k.has('KeyS')) this.camPos.addScaledVector(fwd, -spd);
+    if (!this.current.ownsMove) { // some scenes use W / S themselves
+      if (k.has('KeyW')) this.camPos.addScaledVector(fwd, spd);
+      if (k.has('KeyS')) this.camPos.addScaledVector(fwd, -spd);
+    }
     if (k.has('KeyA')) this.camPos.addScaledVector(right, -spd);
     if (k.has('KeyD')) this.camPos.addScaledVector(right, spd);
     if (k.has('KeyE')) this.camPos.y += spd;
     if (k.has('KeyQ')) this.camPos.y -= spd;
 
-    if (this.input.wheelDelta) this.camPos.addScaledVector(fwd, -this.input.wheelDelta * 0.25);
-    this.camPos.y = THREE.MathUtils.clamp(this.camPos.y, 0.45, 4.5);
+    if (this.input.wheelDelta && !this.current.ownsMove) this.camPos.addScaledVector(fwd, -this.input.wheelDelta * 0.25);
+    this.camPos.y = THREE.MathUtils.clamp(this.camPos.y, this.current.minEye ?? 0.45, 4.5);
 
     if (!this.started) {
       const idleYaw = Math.sin(this.t * 0.18) * 0.12;
@@ -309,16 +332,6 @@ class ConstructCosmosApp {
       this.camera.rotation.set(this.input.pitch, -this.input.yaw, 0, 'YXZ');
     }
     this.camera.updateMatrixWorld();
-  }
-
-  _updateDesktopClicks() {
-    if (!this.started || this.xrActive) return;
-    if (this.input.mouseJustDown && !this.input.mouseDragging) {
-      const r = this.current;
-      if (r.id === 'gravity' && r.launchBoat) {
-        r.launchBoat();
-      }
-    }
   }
 
   _updateVRDockInteraction() {
@@ -367,7 +380,6 @@ class ConstructCosmosApp {
     } else {
       this._updateDesktopCamera(dt);
       this.input.updateDesktop(this.camera);
-      this._updateDesktopClicks();
     }
 
     this.world.updateMatrixWorld(true);
@@ -376,6 +388,7 @@ class ConstructCosmosApp {
 
     const uiState = {
       ...this.current.getUIState(),
+      detailOpen: !!this.detailOpen,
       realmIndex: this.realmIndex,
       visibleRealms: this.getVisibleRealms(),
       secretUnlocked: this.secretUnlocked,
@@ -434,6 +447,7 @@ class ConstructCosmosApp {
     $('btn-vr').onclick = () => this.enterVR(this.realmIndex);
     $('btn-vr-top').onclick = () => this.enterVR(this.realmIndex);
     $('btn-pc').onclick = () => this.startDesktop(this.realmIndex);
+    $('btn-detail').onclick = () => this._handleUIAction('sys:detail');
     $('btn-menu').onclick = () => this.showStartScreen();
     $('btn-mute').onclick = () => this._handleUIAction('sys:mute');
     $('btn-hide-hud').onclick = () => {
@@ -484,7 +498,15 @@ class ConstructCosmosApp {
     if (!this.current) return;
     const st = cachedState || this.current.getUIState();
     $('headline-text').textContent = st.headline || '';
+    $('task-text').textContent = st.task || '';
+    $('task-text').classList.toggle('hidden', !st.task);
+    const mark = st.detail && MARK[st.detail.mark];
+    $('btn-detail').classList.toggle('hidden', !st.detail);
+    $('btn-detail').textContent = this.detailOpen ? 'とじる' : 'くわしく';
+    $('detail').classList.toggle('hidden', !(st.detail && this.detailOpen));
+    if (mark) { $('detail-mark').textContent = mark.label; $('detail-mark').dataset.mark = st.detail.mark; $('detail-text').textContent = st.detail.text; }
 
+    $('slider-row').classList.toggle('hidden', !st.slider);
     if (st.slider) {
       $('slider-label').textContent = st.slider.label;
       $('slider-readout').textContent = st.slider.readout;
@@ -538,4 +560,11 @@ class ConstructCosmosApp {
   }
 }
 
-new ConstructCosmosApp();
+try {
+  new ConstructCosmosApp();
+} catch (err) {
+  // without WebGL the loading bar would stay forever and say nothing
+  console.error(err);
+  const box = document.querySelector('.load-box');
+  if (box) box.textContent = 'この端末のブラウザでは 3D を表示できませんでした（WebGL が使えません）。別のブラウザか、Quest のブラウザで開いてください。';
+}

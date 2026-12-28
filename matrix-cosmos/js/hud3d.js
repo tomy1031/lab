@@ -1,5 +1,6 @@
 // js/hud3d.js — Ultra-clean, minimal-wording VR dock & succinct 3D floating badges (ZERO physics jargon)
 import * as THREE from 'three';
+import { MARK } from './kit.js';
 
 const FONT = '"Inter", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif';
 const MONO = '"JetBrains Mono", "SFMono-Regular", Consolas, monospace';
@@ -65,7 +66,7 @@ export class HoloDock {
   constructor(app) {
     this.app = app;
     this.W = 1280;
-    this.H = 400;
+    this.H = 560;
     this.canvas = document.createElement('canvas');
     this.canvas.width = this.W;
     this.canvas.height = this.H;
@@ -75,7 +76,7 @@ export class HoloDock {
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 8;
 
-    this.widthM = 1.16;
+    this.widthM = 1.24;
     this.heightM = (this.widthM * this.H) / this.W;
 
     this.mesh = new THREE.Mesh(
@@ -88,7 +89,7 @@ export class HoloDock {
         side: THREE.DoubleSide,
       })
     );
-    this.mesh.position.set(0, 0.84, -1.04);
+    this.mesh.position.set(0, 0.8, -1.04);
     this.mesh.rotation.x = -0.56;
     this.mesh.renderOrder = 25;
     this.mesh.visible = false;
@@ -212,16 +213,27 @@ export class HoloDock {
       });
     }
 
-    // Row 2: Single big effortless whisper line
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillStyle = ink;
-    c.font = `800 28px ${FONT}`;
-    c.fillText(state.headline || '', W / 2, hasSub ? 164 : 138, W - padX * 2);
+    // Row 2: what to do now, then what it shows (or the longer explanation when it is open)
+    const top = hasSub ? 138 : 84;
+    if (state.detailOpen && state.detail) {
+      const mk = MARK[state.detail.mark];
+      c.font = `800 21px ${FONT}`;
+      const mw = c.measureText(mk.label).width + 28;
+      c.fillStyle = mk.color; c.beginPath(); c.roundRect(padX, top, mw, 34, 8); c.fill();
+      c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(mk.label, padX + 14, top + 18);
+      this._wrap(state.detail.text, padX, top + 60, W - padX * 2, state.slider ? 210 : 280, 24, ink, 'left');
+    } else {
+      if (state.task) {
+        c.fillStyle = '#f97316'; c.beginPath(); c.roundRect(padX, top, W - padX * 2, 52, 12); c.fill();
+        c.fillStyle = '#1c0a00'; c.font = `800 27px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(state.task, W / 2, top + 27, W - padX * 2 - 24);
+      }
+      this._wrap(state.headline || '', W / 2, top + 88, W - padX * 2 - 10, state.slider ? 170 : 240, 31, ink, 'center');
+    }
 
     // Row 3: Tactile Slider
     if (state.slider) {
-      const sy = hasSub ? 204 : 186;
+      const sy = 390;
       const sh = 50;
       c.fillStyle = muted;
       c.font = `700 22px ${FONT}`;
@@ -267,10 +279,11 @@ export class HoloDock {
     // Row 4: Action Buttons + hidden v3 sigil
     const actions = [
       ...(state.actions || []),
+      ...(state.detail ? [{ id: 'sys:detail', label: state.detailOpen ? 'とじる' : 'くわしく', active: !!state.detailOpen }] : []),
       { id: 'sys:recenter', label: '正面' },
       { id: 'sys:hide', label: '隠す' },
     ];
-    const ay = 304;
+    const ay = 464;
     const ah = 68;
     const rightReserve = 82;
     const aw = (W - padX * 2 - rightReserve - gap * (actions.length - 1)) / actions.length;
@@ -306,21 +319,54 @@ export class HoloDock {
     c.globalAlpha = state.secretUnlocked ? 0.9 : 0.4;
     c.font = `700 18px ${MONO}`;
     c.textAlign = 'center';
-    c.fillText(state.secretUnlocked ? '◆ v3' : 'v3.0', sx + 35, ay + ah / 2);
+    c.fillText(state.secretUnlocked ? '◆ v7' : 'v7', sx + 35, ay + ah / 2);
     c.globalAlpha = 1;
     this.buttons.push({ id: 'sys:secret_tap', x: sx, y: ay, w: 70, h: ah });
 
     this.tex.needsUpdate = true;
   }
 
+  // Japanese text has no spaces, so break anywhere that keeps 、。 off the start of a line; shrink until it fits the box
+  _wrap(str, x, y, w, h, px, color, align) {
+    const c = this.ctx;
+    c.fillStyle = color; c.textAlign = align; c.textBaseline = 'middle';
+    for (let size = px; ; size -= 2) {
+      c.font = `800 ${size}px ${FONT}`;
+      const lines = [];
+      for (const para of String(str).split('\n')) {
+        let cur = '';
+        for (const ch of para) {
+          if (c.measureText(cur + ch).width > w && !'、。）」！？'.includes(ch)) { lines.push(cur); cur = ch; } else cur += ch;
+        }
+        lines.push(cur);
+      }
+      const lh = size * 1.42;
+      if (lines.length * lh <= h || size <= 16) {
+        const y0 = align === 'center' ? y + Math.max(0, (Math.min(h, px * 1.42 * 3) - lines.length * lh) / 2) : y;
+        lines.forEach((l, i) => c.fillText(l, x, y0 + lh * (i + 0.4)));
+        return;
+      }
+    }
+  }
+
   update(state) {
     this.mesh.visible = this.app.xrActive && !this.hiddenByUser;
     if (!this.mesh.visible) return;
+    // scenes with something on a table in front of you put the dock to your left
+    const side = !!this.app.current.dockSide;
+    if (side !== this._side) {
+      this._side = side;
+      this.mesh.rotation.order = 'YXZ';
+      if (side) { this.mesh.position.set(-0.86, 0.98, -0.5); this.mesh.rotation.set(-0.42, 0.98, 0); this.mesh.scale.setScalar(0.82); }
+      else { this.mesh.position.set(0, 0.8, -1.04); this.mesh.rotation.set(-0.56, 0, 0); this.mesh.scale.setScalar(1); }
+    }
     const key = JSON.stringify([
       state.realmIndex,
       state.secretUnlocked,
       state.dark > 0.5,
       state.headline,
+      state.task,
+      state.detailOpen && state.detail?.text,
       state.slider?.value?.toFixed(3),
       state.slider?.readout,
       state.subTabs?.map((t) => `${t.id}:${t.active}`),

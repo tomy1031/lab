@@ -132,10 +132,25 @@
   }
   #hud .interactive { pointer-events: auto; }
 
-  .hud-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .say { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 680px; }
+  .task-line {
+    padding: 7px 14px; border-radius: 10px; background: #f97316; color: #1c0a00;
+    font-size: 15px; font-weight: 800; line-height: 1.45; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16);
+  }
+  .detail-card {
+    padding: 14px 18px; border-radius: 14px; background: var(--glass-strong); border: 1px solid var(--border);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14); max-height: 42vh; overflow-y: auto;
+  }
+  .detail-card p { margin: 8px 0 0; font-size: 14px; line-height: 1.85; white-space: pre-line; color: var(--ink); }
+  #detail-mark { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 800; color: #fff; background: #15803d; }
+  #detail-mark[data-mark="math"] { background: #0369a1; }
+  #detail-mark[data-mark="noos"] { background: #b45309; }
+  #detail-mark[data-mark="model"] { background: #7c3aed; }
   .headline-pill {
-    padding: 10px 18px;
-    border-radius: 999px;
+    padding: 10px 16px;
+    border-radius: 14px;
+    line-height: 1.6;
     background: var(--glass);
     border: 1px solid var(--border);
     backdrop-filter: blur(10px);
@@ -165,7 +180,7 @@
     flex-direction: column;
     gap: 8px;
   }
-  #hud.minimal .headline-pill,
+  #hud.minimal .say,
   #hud.minimal .hud-dock { display: none; }
 
   #realm-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
@@ -248,7 +263,9 @@
   @media (max-width: 720px) {
     .pill-row { grid-template-columns: 1fr; }
     .hud-top { flex-direction: column; align-items: stretch; }
-    .headline-pill { border-radius: 14px; font-size: 13.5px; }
+    .headline-pill, .task-line { font-size: 13px; padding: 7px 11px; }
+    .detail-card { max-height: 34vh; }
+    .top-btns { order: -1; flex-wrap: wrap; justify-content: flex-end; }
     #realm-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
     .slider-row { grid-template-columns: 1fr auto; }
     #slider-label { grid-column: 1 / -1; }
@@ -269,7 +286,7 @@
   <div class="portal">
     <div class="portal-head">
       <div class="sys-tag">COSMOS CONSTRUCT</div>
-      <button id="ver-sigil" title="Version">v3.0</button>
+      <button id="ver-sigil" title="Version">v7</button>
     </div>
     <h1>COSMOS <span>CONSTRUCT</span></h1>
     <p class="subtitle">
@@ -289,20 +306,25 @@
 
 <div id="hud" class="hidden">
   <div class="hud-top">
-    <div id="headline-text" class="headline-pill interactive">「5秒で灯台へ往復」を押してみよう</div>
+    <div class="say interactive">
+      <div id="task-text" class="task-line"></div>
+      <div id="headline-text" class="headline-pill"></div>
+      <div id="detail" class="detail-card hidden"><span id="detail-mark"></span><p id="detail-text"></p></div>
+    </div>
     <div class="top-btns interactive">
       <button id="btn-vr-top" class="sys-btn vr-hot hidden">VR</button>
+      <button id="btn-detail" class="sys-btn">くわしく</button>
       <button id="btn-mute" class="sys-btn">音 ON</button>
       <button id="btn-hide-hud" class="sys-btn">最小化</button>
       <button id="btn-menu" class="sys-btn">最初へ</button>
-      <button id="hud-ver" class="sys-btn ghost">v3.0</button>
+      <button id="hud-ver" class="sys-btn ghost">v7</button>
     </div>
   </div>
 
   <div class="hud-dock interactive">
     <div id="realm-tabs"></div>
     <div id="realm-subtabs" class="hidden"></div>
-    <div class="slider-row">
+    <div id="slider-row" class="slider-row">
       <label id="slider-label" for="param-slider">速さ</label>
       <input id="param-slider" type="range" min="0" max="1" step="0.002" value="0">
       <span id="slider-readout">0%</span>
