@@ -13,7 +13,7 @@ const SMOKY = envState({
   hemiSky: '#c8946a', hemiGround: '#3a281a', hemi: 0.95, light: '#ffb070', lightInt: 0.55, lightDir: V(0.2, 1, 0.3), fog: '#2e231b', fogDensity: 0.045,
 });
 const CLEARSKY = envState({
-  top: '#08102e', horizon: '#2a3a70', bottom: '#0a0f24', sunSize: 0,
+  top: '#08102e', horizon: '#2a3a70', bottom: '#0a0f24', sunSize: 0, nebula: 0.8,
   hemiSky: '#8a9ad8', hemiGround: '#2a2030', hemi: 0.9, light: '#c0ccff', lightInt: 0.7, lightDir: V(0.2, 1, 0.3), fog: '#141c3a', fogDensity: 0.01,
 });
 const HILL = [0, -19];
@@ -239,7 +239,20 @@ export async function build(app, opts = {}) {
       L.glow.material.opacity += ((L.lit ? 0.75 + Math.sin(t * 7 + L.i) * 0.06 : 0) - L.glow.material.opacity) * Math.min(1, dt * 3);
       p.u.uLamps.value[1 + L.i] = L.glow.material.opacity > 0.3 ? 1.2 : 0;
     }
-    if (ctx.vr && lamps.some((L) => !L.lit && L.main && p.distTo(L.x, L.z, head.x, head.z) < 2.5)) ctx.app.vrHint = '消えた ランプに 手を かざそう';
+    // what is next: the dark lamps, then the parts, then the crank
+    const byNear = (a, b) => p.distTo(a[0], a[1], head.x, head.z) - p.distTo(b[0], b[1], head.x, head.z);
+    const dark = lamps.filter((L) => L.main && !L.lit).map((L) => [L.x, L.z, L]).sort(byNear)[0];
+    const carried = parts.find((x) => x.st.hand) || pcCarry, loose = parts.filter((x) => !x.placed).map((x) => [x.map[0], x.map[1], x]).sort(byNear)[0];
+    if (carried) app.setGoal('風おこしへ 運ぶ', ...HILL, 1.6);
+    else if (dark) app.setGoal(`消えた ランプ　${3 - lamps.filter((L) => L.main && !L.lit).length} / 3`, dark[0], dark[1], 1.68);
+    else if (loose) app.setGoal(`足りない 部品　${placedN()} / 3`, loose[0], loose[1], 0.4);
+    else if (crank.turns < 12) app.setGoal(`ハンドルを 回す　${crank.turns} / 12`, ...HILL, 1.2);
+    else if (save.lights.smoke) app.setGoal('光の 柱から、つぎの 星へ', HILL[0] + 3.2, HILL[1] + 1.5, 1.4);
+    else if (p.gave) app.setGoal('ランプ屋さんに 会う', keeper.x, keeper.z, 1.5);
+    else app.setGoal('');
+    if (carried) { if (carried.st.hand) app.guide('光る 輪の ところへ はめる', 'star', p.distTo(...HILL, head.x, head.z) < 5 ? carried.ghost.getWorldPosition(new THREE.Vector3()) : p.mapToWorld(...HILL, 1.6)); }
+    else if (dark && p.distTo(dark[0], dark[1], head.x, head.z) < 2.5) app.guide('消えた ランプに 手を かざす', 'hand', p.toWorld(dark[2].head));
+    else if (loose && lamps[loose[2].i].lit && p.distTo(loose[0], loose[1], head.x, head.z) < 2) app.guide('光る 部品を つかむ', 'grip', loose[2].obj.getWorldPosition(new THREE.Vector3()));
     // 2. the parts glint once their lamp is lit; carry them up the hill
     for (const pt of parts) {
       if (pt.placed) continue;
@@ -299,7 +312,7 @@ export async function build(app, opts = {}) {
       // PC: hold → it turns by itself (12 turns in 8 s)
       if (ctx.pointer && ctx.pick([{ pos: kw, r: 0.45 }, { pos: cw, r: 0.45 }]) >= 0) { app.crossOn = true; if (ctx.pointer.held) { crank.acc += dt * TAU * 1.5; crankArm.rotation.z += dt * TAU * 1.5; } if (!ctx.demo) app.hint('ハンドルを 長押しで 回す'); }
       while (crank.acc >= TAU) { crank.acc -= TAU; turn(); }
-      ctx.app.vrHint = p.distTo(...HILL, head.x, head.z) < 3.5 ? 'ハンドルを つかんで 円を 描くように 回そう' : '';
+      if (crank.turns < 2 && p.distTo(...HILL, head.x, head.z) < 3.5) app.guide('ハンドルを つかんで、ぐるぐる 回す', 'turn', crank.st.hand ? null : kw);
     }
     // the propeller and the hole in the smoke
     crank.spin += ((placedN() === 3 ? crank.turns * 0.4 : 0) - crank.spin) * Math.min(1, dt);

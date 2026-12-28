@@ -273,6 +273,12 @@ export async function build(app, opts = {}) {
     const st = stage();
     if (st !== lastStage) { lastStage = st; stageT = 0; }
     stageT += dt;
+    if (st === 1) baker.i < 2 ? app.setGoal('パン屋さんに 会う', baker.x, baker.z, 1.5) : app.setGoal('ばらばらの 看板の ナゾ');
+    else if (st === 2) app.setGoal('歯車の ナゾ', ...benchAt, 1.2);
+    else if (st === 3) app.setGoal('お茶の 時間の ナゾ', ...DIAL, 1.4);
+    else if (save.lights.clock) app.setGoal('光の 柱から、つぎの 星へ', FOUNT[0] + 2.6, FOUNT[1] - 0.6, 1.4);
+    else if (p.gave) app.setGoal('時計屋さんに 会う', maker.x, maker.z, 1.5);
+    else app.setGoal('');
     if (st && stageT > 40 && !hinted[st]) {
       hinted[st] = true;
       const [who, line] = hintAt[st];
@@ -287,7 +293,7 @@ export async function build(app, opts = {}) {
       look.addScaledVector(pd, -look.dot(pd)).normalize();
       const fl = fwd.clone().addScaledVector(pd, -fwd.dot(pd)).normalize();
       const ang = THREE.MathUtils.radToDeg(look.angleTo(fl));
-      if (dist < 0.55 && ang < 12) { r1.hold += dt; if (r1.hold > 0.3) ctx.app.vrHint = 'そのまま……'; } else r1.hold = 0;
+      if (dist < 0.55 && ang < 12) { r1.hold += dt; if (r1.hold > 0.3) app.guide('そのまま……', 'star'); } else r1.hold = 0;
       if (r1.hold > 1) {
         r1.done = true; r1.slide = 0;
         app.audio.chord();
@@ -306,6 +312,7 @@ export async function build(app, opts = {}) {
       for (const g of gears) {
         const gw = g.m.getWorldPosition(new THREE.Vector3());
         const ev = grabTrack(ctx, gw, 0.14 + (g.d * UNIT) / 2, g.st);
+        if (ev.down) r2.tried = true;
         if (ev.down && chain.includes(g)) unplace(g);
         if (g.st.hand) { g.m.position.copy(bench.worldToLocal(g.st.hand.pos.clone())); g.m.rotation.set(0, 0, 0); }
         if (ev.up) {
@@ -320,7 +327,7 @@ export async function build(app, opts = {}) {
         if (i >= 0) { app.crossOn = true; if (ctx.pointer.down) { const g = gears[i]; if (chain.includes(g)) unplace(g); else place(g); } }
       }
       if (ctx.pointer && !ctx.demo && p.distTo(...benchAt, head.x, head.z) < 3) app.hint('歯車を クリックで レールへ（もう 一度で 外す）');
-      ctx.app.vrHint = p.distTo(...benchAt, head.x, head.z) < 3 ? '歯車を つかんで レールに はめる' : '';
+      if (!r2.tried && p.distTo(...benchAt, head.x, head.z) < 3) app.guide('歯車を つかんで、すきまに はめる', 'grip');
     }
     // gears turning (correct: all; wrong 4+5: the right gear turns the wrong way)
     if (r2.done || r2.wrong > 0) {
@@ -341,7 +348,7 @@ export async function build(app, opts = {}) {
       for (const [which, hand, len] of [['hour', hourHand, 0.2], ['min', minHand, 0.32]]) {
         const tip = handTip(hand, len);
         const ev = grabTrack(ctx, tip, 0.12, r3.st[which] || (r3.st[which] = {}));
-        if (ev.down) r3.held = which;
+        if (ev.down) { r3.held = which; r3.tried = true; }
         const st = r3.st[which];
         if (st.hand) {
           const v = st.hand.pos.clone().sub(dc); v.addScaledVector(dn, -v.dot(dn));
@@ -365,7 +372,7 @@ export async function build(app, opts = {}) {
         }
       }
       if (ctx.pointer && !ctx.demo && p.distTo(...DIAL, head.x, head.z) < 3) app.hint('針を クリックで ひと目盛り 進める');
-      ctx.app.vrHint = p.distTo(...DIAL, head.x, head.z) < 3 ? '針を つかんで 回す' : '';
+      if (!r3.tried && p.distTo(...DIAL, head.x, head.z) < 3) app.guide('針を つかんで 回す', 'turn');
     }
     if (r2.done && !notice.drawnClues) { notice.drawnClues = true; drawNotice(true); }
     // "!" over the three who know the tea time

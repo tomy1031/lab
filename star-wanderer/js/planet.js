@@ -163,7 +163,7 @@ export class Planet {
   scatter(geo, n, colorFn, { height = 0.45, avoid = [], seed = 5, where, vertexColors = false, spread = 0.8, widen = 1.4 } = {}) {
     const mat = starMaterial({ vertexColors, sway: true });
     const mu = mat.userData.u;
-    for (const k of ['uDesat', 'uDesatTint', 'uRevive', 'uPlanetInv', 'uTime', 'uWind']) mu[k] = this.u[k];
+    for (const k of ['uDesat', 'uDesatTint', 'uRevive', 'uPlanetInv', 'uTime', 'uWind', 'uWaterR']) mu[k] = this.u[k];
     const mesh = new THREE.InstancedMesh(geo, mat, n);
     let s = seed;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);

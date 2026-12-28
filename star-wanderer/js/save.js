@@ -7,7 +7,7 @@ export function fresh() {
     v: 1, home: 0,
     lights: { wind: false, lake: false, clock: false, smoke: false },
     extras: { home: false, wind: false, lake: false, clock: false, smoke: false },
-    dust: 0, at: 'home',
+    dust: 0, flew: 0, at: 'home',
     settings: { vignette: 1, snap: 30, flyMode: 'arms', seated: false, volume: 0.8 },
   };
 }

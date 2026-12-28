@@ -75,6 +75,8 @@ await ev(() => {
 await ev(() => window.__frames(6));
 check(await ev(() => window.__app.hands.filter((h) => h.connected).length === 2), 'entered VR: two controllers, a hand on each');
 await shot(page, 'xr-home.png');
+await ev(() => window.__frames(90));
+check(await ev(() => window.__app.guideBoard.mesh.visible && window.__app.marker.visible), `the first hint is there without anybody speaking: 「${await ev(() => window.__app.guideBoard.text)}」`);
 
 // grip the lantern
 const lantern = await ev(async () => {
