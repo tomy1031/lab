@@ -122,6 +122,7 @@ export const MODES = {
         st.s = Math.max(4, st.s + pitch * (pitch > 0 ? 5 : 4) * dt * f.k); // diving gains speed, climbing costs it
       }
       st.vy = clamp(st.vy, -60, 9 * Math.sqrt(f.k));
+      st.flap = flap;
       return -bank * 1.4 * clamp(st.s / 12, 0.5, 1.3); // turn rate
     },
     xr(f, dt, c) {
@@ -175,6 +176,7 @@ export const MODES = {
       dirOfYaw(f.heading, f.vel).multiplyScalar(Math.cos(st.gamma) * st.V).addScaledVector(UP, Math.sin(st.gamma) * st.V);
       const lift = f.air ? f.air.lift(f.rig.position.x, f.rig.position.y, f.rig.position.z, f.groundAtFull) : 0;
       f.vel.y += lift + up * 28 * f.k;
+      st.lift = lift; st.up = up;
       if (f.onGround) { st.V *= 0.9; f.msg = '着地'; }
       const sink = -Math.sin(st.gamma) * st.V;
       f.info = up ? '上昇気流！' : `${Math.round(st.V * 3.6)} km/h・滑空比 ${sink > 0.5 ? (Math.cos(st.gamma) * st.V / sink).toFixed(1) : '—'}`;
@@ -264,6 +266,7 @@ export const MODES = {
       const vy = -sink + lift + motor * 4.5;
       const rate = (-G * Math.tan(st.bank)) / st.V;
       st.vy = vy;
+      st.motor = motor;
       st.lift = lift;
       return rate;
     },

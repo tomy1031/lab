@@ -3,6 +3,7 @@
 // from your palms, a ring of light at your feet; and the cumulus clouds that mark the thermals.
 // Everything is drawn in the play area (rig) space, around where your head was when the mode began.
 import * as THREE from 'three';
+import { CloudBatch } from './clouds.js';
 
 const mat = (color, extra = {}) => new THREE.MeshBasicMaterial({ color, fog: false, ...extra });
 
@@ -50,13 +51,18 @@ function cockpit() {
   rim.rotation.x = Math.PI / 2;
   rim.position.set(0, -0.32, -0.15);
   g.add(rim);
-  const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.6, 24, 1, true), mat(0xe9edf2, { side: THREE.DoubleSide }));
+  const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.6, 24, 1, true), mat(0x4a5765, { side: THREE.DoubleSide }));
   tub.scale.set(1, 1, 2.9);
   tub.position.set(0, -0.62, -0.15);
   g.add(tub);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.3, 24), dark);
+  floor.rotation.x = -Math.PI / 2;
+  floor.scale.set(1, 2.9, 1);
+  floor.position.set(0, -0.915, -0.15);
+  g.add(floor);
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), white);
   nose.rotation.x = -Math.PI / 2;
-  nose.scale.set(1, 2.4, 0.9);
+  nose.scale.set(1, 2.4, 0.66); // low enough to see the land ahead over it
   nose.position.set(0, -0.6, -1.35);
   g.add(nose);
   // instrument panel (a canvas: airspeed, variometer)
@@ -136,6 +142,7 @@ function balloon() {
   flame.position.y = 4.0;
   g.add(flame);
   g.userData.flame = flame;
+  g.userData.cloth = [];
   const stripes = canvasTex(512, 256, (x, w, h) => {
     const cols = ['#e63946', '#f1c453', '#2a9d8f', '#f4f1de', '#3d5a80', '#f1c453'];
     for (let i = 0; i < 24; i++) { x.fillStyle = cols[i % cols.length]; x.fillRect((i * w) / 24, 0, w / 24 + 1, h); }
@@ -144,9 +151,11 @@ function balloon() {
   const env = new THREE.Mesh(new THREE.SphereGeometry(8.5, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.82), new THREE.MeshBasicMaterial({ map: stripes, side: THREE.DoubleSide, fog: false }));
   env.position.y = 13.5;
   g.add(env);
+  g.userData.cloth.push(env.material);
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 2.6, 2.2, 32, 1, true), new THREE.MeshBasicMaterial({ map: stripes, side: THREE.DoubleSide, fog: false }));
   skirt.position.y = 6.3;
   g.add(skirt);
+  g.userData.cloth.push(skirt.material);
   return g;
 }
 
@@ -214,6 +223,7 @@ export class Props {
     app.hands.R.add(this.flames.R);
     this.thermals = null;
     this.active = false;
+    this.eye = new THREE.Vector3();
   }
   // props show only while flying (not behind the menu page)
   setActive(on) {
@@ -239,43 +249,55 @@ export class Props {
     if (this.thermals) this.thermals.visible = this.active && (mode === 'glider' || mode === 'squirrel');
   }
 
-  // cumulus clouds over the area's thermals (made once per area)
+  // cumulus clouds over the area's thermals and the faint rising air below them (made once per area; two draws)
   setAir(air, groundAt) {
-    if (this.thermals) { this.thermals.removeFromParent(); this.thermals.traverse((o) => o.geometry?.dispose()); }
+    if (this.thermals) { this.thermals.removeFromParent(); this.cumulus.dispose(); this.columns.geometry.dispose(); this.columns.dispose(); }
     this.thermals = null;
     if (!air) return;
-    const tex = canvasTex(128, 128, (x) => {
-      for (let i = 0; i < 12; i++) {
-        const px = 20 + Math.random() * 88, py = 30 + Math.random() * 60, r = 16 + Math.random() * 28;
-        const gr = x.createRadialGradient(px, py, 0, px, py, r);
-        gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.6, 'rgba(250,252,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-        x.fillStyle = gr; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+    const list = [];
+    for (const t of air.thermals) {
+      for (let i = 0; i < 3; i++) {
+        const w = t.r * (i ? 3.2 + Math.random() * 1.6 : 6), off = i ? 1 : 0;
+        list.push({ t, dy: w * 0.13 + i * 14, x: t.x + (Math.random() - 0.5) * t.r * 3.4 * off, y: 0, z: t.z + (Math.random() - 0.5) * t.r * 3.4 * off, w, h: w * 0.62 });
       }
-      x.fillStyle = 'rgba(160,175,195,0.35)'; x.fillRect(10, 92, 108, 8); // a flat, greyer base
-    });
-    const smat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: true });
-    const colMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.045, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    }
+    this.cumulus = new CloudBatch(list);
+    this.cumulus.list = list;
+    // the column of warm air: a faint glow, soft at its sides and gone at both ends
+    this.columns = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.9, 1.2, 1, 16, 5, true), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      vertexShader: `varying float vK;
+        void main() {
+          vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vec2 to = normalize(cameraPosition.xz - w.xz);
+          vK = pow(max(0.0, dot(normalize(position.xz), to)), 1.6) * pow(max(0.0, sin((position.y + 0.5) * 3.1416)), 0.8);
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: 'varying float vK; void main() { gl_FragColor = vec4(vec3(0.95, 0.97, 1.0) * vK * 0.075, 1.0); }',
+    }), air.thermals.length);
+    this.columns.frustumCulled = false;
+    this.columns.renderOrder = 1;
     const g = new THREE.Group();
     g.name = 'thermals';
-    for (const t of air.thermals) {
-      const tg = new THREE.Group();
-      tg.userData.t = t;
-      for (let i = 0; i < 4; i++) {
-        const s = new THREE.Sprite(smat);
-        const w = t.r * (3 + Math.random() * 2.5);
-        s.scale.set(w, w * 0.55, 1);
-        s.position.set((Math.random() - 0.5) * t.r * 2, w * 0.18 + Math.random() * 60, (Math.random() - 0.5) * t.r * 2);
-        tg.add(s);
-      }
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(t.r * 0.9, t.r * 1.2, 1, 20, 1, true), colMat);
-      col.userData.col = true;
-      tg.add(col);
-      g.add(tg);
-    }
+    g.add(this.cumulus.mesh, this.columns);
     this.groundAt = groundAt;
     this.thermals = g;
+    this.air = air;
+    this.airT = 0;
     this.app.scene.add(g);
     g.visible = this.active && (this.mode === 'glider' || this.mode === 'squirrel');
+  }
+
+  // thermal clouds sit on their cloud base, which follows the ground as finer elevation arrives
+  placeAir() {
+    const m = new THREE.Matrix4();
+    this.air.thermals.forEach((t, i) => {
+      const base = this.air.ground(t, this.groundAt) + t.top;
+      this.columns.setMatrixAt(i, m.makeScale(t.r, t.top, t.r).setPosition(t.x, base - t.top / 2, t.z));
+    });
+    this.cumulus.list.forEach((c, i) => this.cumulus.pos.setY(i, c.t.g + c.t.top + c.dy));
+    this.cumulus.pos.needsUpdate = true;
+    this.columns.instanceMatrix.needsUpdate = true;
   }
 
   update(dt, f, inp, head, xr) {
@@ -313,6 +335,9 @@ export class Props {
       it.balloon.position.set(this.seat.x, 0, this.seat.z);
       const fl = it.balloon.userData.flame, b = st.burner || 0;
       fl.visible = b > 0.05;
+      // the flame lights the cloth from inside
+      this.lit = (this.lit || 0) + (b * (0.92 + 0.08 * Math.sin(t * 33)) - (this.lit || 0)) * (1 - Math.exp(-dt * 12));
+      it.balloon.userData.cloth.forEach((m, i) => m.color.setRGB(0.8 + this.lit * (0.35 + i * 0.35), 0.8 + this.lit * (0.2 + i * 0.2), 0.8 + this.lit * 0.02));
       fl.scale.set(1, 0.5 + b * (0.8 + 0.25 * Math.sin(t * 40)), 1);
     }
     if (it.carpet?.visible) {
@@ -351,14 +376,9 @@ export class Props {
     }
     // the bird's feathered wings on the hands
     for (const s of ['L', 'R']) { const w = this.app.hands[s].userData.wing; if (w) w.visible = this.mode === 'bird'; }
-    // thermal clouds sit on their cloud base
-    if (this.thermals?.visible && this.groundAt) {
-      for (const tg of this.thermals.children) {
-        const th = tg.userData.t;
-        const g0 = this.app.flight.air ? this.app.flight.air.ground(th, this.groundAt) : 0;
-        tg.position.set(th.x, g0 + th.top, th.z);
-        for (const o of tg.children) if (o.userData.col) { o.scale.y = th.top; o.position.y = -th.top / 2; }
-      }
+    if (this.thermals?.visible) {
+      this.cumulus.update(this.eye.copy(head).applyMatrix4(this.rig.matrixWorld));
+      if ((this.airT -= dt) <= 0) { this.airT = 0.5; this.placeAir(); }
     }
   }
 }

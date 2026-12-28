@@ -3,9 +3,11 @@
 import * as THREE from 'three';
 import { MODES, SPEEDS } from './flight.js';
 import { MODE_ORDER } from './modes.js';
+import { drawStamp } from './sights.js';
+import { clamp } from './geo.js';
 
 export const FONT = '"Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", system-ui, sans-serif';
-const C = { glass: 'rgba(10,24,38,0.88)', line: 'rgba(255,255,255,0.16)', ink: '#f3f6fb', muted: '#a9bbcd', accent: '#7fd3ff', btn: 'rgba(255,255,255,0.08)', sel: '#7fd3ff', selInk: '#06203a', warn: '#ffcf6b' };
+const C = { glass: 'rgba(10,24,38,0.88)', line: 'rgba(255,255,255,0.16)', ink: '#f3f6fb', muted: '#a9bbcd', accent: '#7fd3ff', btn: 'rgba(255,255,255,0.08)', sel: '#7fd3ff', selInk: '#06203a', warn: '#ffcf6b', gold: '#ffd166' };
 
 export function roundRect(x, px, py, w, h, r) {
   x.beginPath();
@@ -88,11 +90,12 @@ export class Panel {
     const button = this.buttons.find((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) || null;
     return { distance: point.distanceTo(o), point, button };
   }
-  setHover(id) { if (id !== this.hover) { this.hover = id; this.redraw(); } }
+  // → true when a button has just come under the ray
+  setHover(id) { if (id === this.hover) return false; this.hover = id; this.redraw(); return !!id; }
 }
 
 // app must provide: areaChoices() → [{ id, name, sub, offline, key }], currentId, flight, settings, actions.
-// Three tabs: places, ways of flying, settings.
+// Four tabs: places, the spots here (stamps, guided flight), ways of flying, settings.
 export class MenuPanel extends Panel {
   constructor(app) { super(1400, 940, 1.5); this.app = app; this.page = 0; this.tab = 'modes'; }
   draw(x) {
@@ -101,7 +104,7 @@ export class MenuPanel extends Panel {
     this.text(x, 'SKY ATLAS', 44, 58, 46, C.ink, 900);
     this.text(x, a.area ? `いま：${a.area.name}` : '', 340, 62, 26, C.accent, 700, 'left', 560);
     this.text(x, 'トリガーで選ぶ・B / Y で閉じる', this.w - 44, 60, 21, C.muted, 500, 'right');
-    const tabs = [['places', '場所'], ['modes', '飛び方'], ['settings', '設定']];
+    const tabs = [['places', '場所'], ['stamps', '名所めぐり'], ['modes', '飛び方'], ['settings', '設定']];
     tabs.forEach(([id, l], i) => this.button(x, 'tab:' + id, 40 + i * 230, 100, 220, 62, l, { sel: this.tab === id, onClick: () => { this.tab = id; this.redraw(); } }));
     this.button(x, 'close', this.w - 260, 100, 220, 62, '閉じる', { onClick: () => a.toggleMenu(false) });
     const top = 190;
@@ -123,6 +126,22 @@ export class MenuPanel extends Panel {
         this.button(x, 'pg:next', 440, 650, 200, 64, '次 ▶', { disabled: this.page >= pages - 1, onClick: () => { this.page++; this.redraw(); } });
       }
       this.button(x, 'home', 700, 650, 320, 64, 'スタート地点へ', { onClick: () => a.respawn() });
+    } else if (this.tab === 'stamps') {
+      const book = a.stampBook();
+      if (!book.here.length) this.text(x, 'この場所には、まだ名所の目じるしがありません', 44, top + 70, 28, C.muted, 700);
+      else {
+        const got = book.here.filter((q) => q.got).length;
+        this.text(x, got === book.here.length ? 'スタンプ、ぜんぶそろいました！' : '近くまで行くと、スタンプがもらえます', 44, top + 24, 26, got === book.here.length ? C.gold : C.muted, 700);
+        this.text(x, `${got} / ${book.here.length}`, this.w - 44, top + 24, 34, C.ink, 900, 'right');
+        const n = book.here.length, cols = n <= 6 ? Math.max(4, n) : Math.ceil(n / 2), cw = (this.w - 80) / cols, big = n <= 6;
+        book.here.forEach((q, i) => {
+          const cx = 40 + cw * ((i % cols) + 0.5), cy = top + (big ? 150 : 100) + Math.floor(i / cols) * 178;
+          drawStamp(x, q.mark, cx, cy, big ? 72 : 52, q.got);
+          this.text(x, q.name, cx, cy + (big ? 106 : 80), 24, q.got ? C.ink : C.muted, 700, 'center', cw - 14);
+        });
+        this.button(x, 'guide', 40, 640, 620, 104, 'ゆっくり案内', { sub: 'じゅうたんで、名所をひとまわり。景色を見ているだけで大丈夫', onClick: () => a.startGuide() });
+      }
+      this.text(x, `世界のスタンプ　${book.got} / ${book.total}`, this.w - 44, 692, 26, C.accent, 800, 'right');
     } else if (this.tab === 'modes') {
       MODE_ORDER.forEach((k, i) => {
         const m = MODES[k];
@@ -144,18 +163,19 @@ export class MenuPanel extends Panel {
       row('右スティックの回転', top + 220, [['snap:30', '30° ずつ', s.snap, () => a.setSetting('snap', true)], ['snap:smooth', 'なめらか', !s.snap, () => a.setSetting('snap', false)]]);
       row('音', top + 330, [['snd:on', 'あり', s.sound, () => a.setSetting('sound', true)], ['snd:off', 'なし', !s.sound, () => a.setSetting('sound', false)]]);
       this.button(x, 'exit', X, 640, 420, 70, 'VR を終わる', { onClick: () => a.exitVR() });
+      this.button(x, 'marks', X + 900, 640, 420, 70, `名所の目じるし：${s.marks ? 'あり' : 'なし'}`, { onClick: () => a.setSetting('marks', !s.marks) });
     }
     const cr = a.creditsShort();
     this.text(x, cr, 44, 890, 17, 'rgba(255,255,255,0.45)', 500, 'left', this.w - 88);
   }
 }
 
-// draw text wrapped to a width (Japanese: break anywhere)
+// draw text wrapped to a width (Japanese: break anywhere, but no line starts with 。 or 、)
 function wrapText(p, x, str, px, py, maxW, size, lh) {
   x.font = `600 ${size}px ${FONT}`;
   let line = '', y = py;
   for (const ch of String(str)) {
-    if (x.measureText(line + ch).width > maxW) { p.text(x, line, px, y, size, C.ink, 600); line = ''; y += lh; }
+    if (x.measureText(line + ch).width > maxW && !'。、」）！'.includes(ch)) { p.text(x, line, px, y, size, C.ink, 600); line = ''; y += lh; }
     line += ch;
   }
   if (line) p.text(x, line, px, y, size, C.ink, 600);
@@ -171,7 +191,7 @@ export class WristHud extends Panel {
     this.mesh.visible = true;
   }
   set(d) {
-    const k = `${d.alt}|${d.agl}|${d.kmh}|${d.name}|${d.dir}|${d.msg}|${d.mode}|${d.info}`;
+    const k = `${d.alt}|${d.agl}|${d.kmh}|${d.name}|${d.dir}|${d.msg}|${d.mode}|${d.info}|${d.next}`;
     if (k === this.key) return;
     this.key = k;
     this.data = d;
@@ -188,16 +208,43 @@ export class WristHud extends Panel {
     this.text(x, `地面から ${d.agl ?? 0} m`, 488, 146, 24, C.muted, 700, 'right');
     this.text(x, `${d.mode || ''}${d.info ? '・' + d.info : ''}`, 24, 202, 21, C.muted, 700, 'left', 464);
     if (d.msg) this.text(x, d.msg, 24, 254, 26, C.warn, 800, 'left', 464);
+    else if (d.next) this.text(x, d.next, 24, 254, 26, C.gold, 800, 'left', 464);
   }
 }
 
-// a ring that darkens the edge of your view while you turn or speed up (reduces VR sickness)
-// at the bottom of the view in VR, while Google's 3D tiles are drawn: "Google Maps｜data providers" (required)
+// something that hangs in front of you without being glued to your face: it stays where it is while you look a
+// little to the side, and glides after you when you look away
+class Follower {
+  constructor(mesh, { dist, down, dead, rate, lag }) {
+    Object.assign(this, { mesh, dist, down, dead, rate, lag });
+    this.yaw = null; this.pitch = 0;
+    this.e = new THREE.Euler();
+  }
+  reset() { this.yaw = null; }
+  // head: your eyes in the play area (the mesh's parent)
+  update(dt, head, quat) {
+    const e = this.e.setFromQuaternion(quat, 'YXZ'), pitch = clamp(e.x, -0.9, 0.75);
+    if (this.yaw == null) { this.yaw = e.y; this.pitch = pitch; }
+    const dy = Math.atan2(Math.sin(e.y - this.yaw), Math.cos(e.y - this.yaw)), dp = pitch - this.pitch, d = Math.hypot(dy, dp);
+    if (d > this.dead) this.moving = true;
+    if (d < 0.02) this.moving = false;
+    let k = this.moving ? 1 - Math.exp(-dt * this.rate) : 0;
+    if (d > this.lag) k = Math.max(k, 1 - this.lag / d); // never left out of sight
+    this.yaw += dy * k; this.pitch += dp * k;
+    const p = this.pitch - this.down, c = Math.cos(p) * this.dist;
+    this.mesh.position.set(head.x - Math.sin(this.yaw) * c, head.y + Math.sin(p) * this.dist, head.z - Math.cos(this.yaw) * c);
+    this.mesh.rotation.set(p, this.yaw, 0, 'YXZ');
+  }
+}
+
+// the data credit in VR ("Google Maps｜data providers" is required while Google's 3D tiles are drawn): one calm
+// line at the lower edge of the view, always there
 export class CreditBar extends Panel {
   constructor() {
-    super(1024, 100, 0.56);
+    super(1024, 100, 0.6);
     this.textNow = '';
     this.labelNow = '';
+    this.follow = new Follower(this.mesh, { dist: 1.2, down: 0.61, dead: 0.1, rate: 2.6, lag: 0.3 });
   }
   // label = which map is showing (and why not Google's), t = the data credit
   set(t, label = '') {
@@ -207,15 +254,62 @@ export class CreditBar extends Panel {
     this.redraw();
   }
   draw(x) {
-    x.fillStyle = 'rgba(10,24,38,0.55)';
-    roundRect(x, 2, 2, this.w - 4, this.h - 4, 22);
-    x.fill();
-    const google = this.labelNow.endsWith('Google 3D');
-    this.text(x, this.labelNow, this.w / 2, 30, 26, google ? '#9fe8a8' : '#ffd479', 800, 'center', this.w - 40);
-    this.text(x, this.textNow, this.w / 2, 70, 24, '#ffffff', 700, 'center', this.w - 40);
+    const line = (s, y, size, color, weight) => {
+      if (!s) return;
+      x.font = `${weight} ${size}px ${FONT}`;
+      const w = Math.min(this.w - 40, x.measureText(s).width);
+      x.fillStyle = 'rgba(10,24,38,0.42)';
+      roundRect(x, this.w / 2 - w / 2 - 14, y - 20, w + 28, 40, 18);
+      x.fill();
+      this.text(x, s, this.w / 2, y + 1, size, color, weight, 'center', this.w - 40);
+    };
+    line(this.labelNow, 26, 22, this.labelNow.endsWith('Google 3D') ? '#9fe8a8' : '#ffd479', 700);
+    line(this.textNow, 74, 24, 'rgba(255,255,255,0.92)', 700);
   }
 }
 
+// the few words you read when you reach a place: its stamp, its name, one line
+export class CaptionPanel extends Panel {
+  constructor() {
+    super(1180, 300, 1.06);
+    this.mesh.renderOrder = 19;
+    this.follow = new Follower(this.mesh, { dist: 1.75, down: 0.43, dead: 0.42, rate: 1.8, lag: 0.75 });
+    this.data = {};
+    this.t = 0; this.len = 0;
+  }
+  say(d, sec) {
+    this.data = d;
+    this.t = 0; this.len = sec;
+    this.follow.reset();
+    this.show(true);
+    this.mesh.material.opacity = 0;
+  }
+  // where it is from where you look, kept up to date: '↙ 左うしろ'
+  setWay(w) { if (this.visible && this.data.it && w !== this.data.way) { this.data.way = w; this.redraw(); } }
+  update(dt, head, quat) {
+    if (!this.visible) return;
+    this.t += dt;
+    if (this.t > this.len) { this.show(false); return; }
+    this.follow.update(dt, head, quat);
+    const k = Math.min(1, this.t / 0.45, (this.len - this.t) / 0.7);
+    this.mesh.material.opacity = k;
+    this.mesh.scale.setScalar(0.94 + 0.06 * k);
+  }
+  draw(x) {
+    const d = this.data, X = d.mark ? 214 : 50;
+    x.fillStyle = 'rgba(10,24,38,0.74)';
+    roundRect(x, 4, 4, this.w - 8, this.h - 8, 38);
+    x.fill();
+    if (d.mark) drawStamp(x, d.mark, 112, this.h / 2, 74, true);
+    this.text(x, d.title, X, 66, 48, C.ink, 900, 'left', this.w - X - (d.count || d.way ? 290 : 50));
+    if (d.sub) this.text(x, d.sub, X, 116, 24, C.accent, 700, 'left', this.w - X - 50);
+    if (d.way) this.text(x, d.way, this.w - 46, 64, 30, C.gold, 800, 'right');
+    else if (d.count) this.text(x, d.count, this.w - 46, 64, 30, C.muted, 800, 'right');
+    wrapText(this, x, d.line || '', X, d.sub ? 176 : 142, this.w - X - 50, 35, 50);
+  }
+}
+
+// a ring that darkens the edge of your view while you turn or speed up (reduces VR sickness)
 export class Vignette {
   constructor() {
     this.mat = new THREE.ShaderMaterial({

@@ -410,6 +410,19 @@ export class Terrain {
     return { h: 0, z: -1 };
   }
 
+  // load the finest elevation at a point and keep it (call again every few seconds): the famous spots and the
+  // guided flight need the ground far from where you are
+  keepHeight(x, z) {
+    const plan = this.plan;
+    for (let zz = plan.maxDemZ; zz >= ROOT_Z; zz--) {
+      const { tx, ty } = this.frame.tileXY(x, z, zz);
+      for (const d of plan.demUrls(zz, Math.floor(tx), Math.floor(ty))) {
+        const r = this.resource(d.url, 'dem', d.decode, 2.5);
+        if (r.state !== 'missing' && r.state !== 'error') return;
+      }
+    }
+  }
+
   dispose() {
     this.disposed = true;
     const walk = (n) => { if (n.children) n.children.forEach(walk); this.release(n); };
