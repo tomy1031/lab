@@ -5,6 +5,11 @@ import * as THREE from 'three';
 
 export const TAU = Math.PI * 2;
 
+// the height of one eye's picture in pixels (main.js keeps it up to date): points sized in metres look the
+// same on a phone, a monitor and in a headset.   gl_PointSize = pointPx(size in m, distance)
+export const VIEW = { uH: { value: 720 } };
+export const POINT_PX = 'uniform float uH; float pointPx(float m, float dist) { return m * projectionMatrix[1][1] * uH * 0.5 / dist; }';
+
 // ---------- textures ----------
 let _glowTex = null;
 export function glowTexture() {
@@ -29,6 +34,23 @@ export function glowMaterial(color, opacity = 1) {
 export function glowSprite(color, size = 1, opacity = 1) {
   const s = new THREE.Sprite(glowMaterial(color, opacity));
   s.scale.setScalar(size);
+  return s;
+}
+
+// a soft thin ring: "this one, here"
+let _ringTex = null;
+export function ringSprite(color) {
+  if (!_ringTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d');
+    x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = 14; x.beginPath(); x.arc(64, 64, 50, 0, TAU); x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,1)'; x.lineWidth = 4; x.beginPath(); x.arc(64, 64, 50, 0, TAU); x.stroke();
+    _ringTex = new THREE.CanvasTexture(c);
+    _ringTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: _ringTex, color: new THREE.Color(color), transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false }));
+  s.renderOrder = 28;
   return s;
 }
 
@@ -377,13 +399,13 @@ export class Sparkles {
     g.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
     g.setAttribute('on', new THREE.BufferAttribute(on, 1));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uTex: { value: glowTexture() }, uT: { value: 0 }, uWob: { value: wobble }, uSpeed: { value: speed }, uScale: { value: 500 }, uAlpha: { value: 1 } },
-      vertexShader: `attribute vec3 color; attribute float size, phase, on; uniform float uT, uWob, uSpeed, uScale; varying vec3 vC; varying float vA;
+      uniforms: { uTex: { value: glowTexture() }, uT: { value: 0 }, uWob: { value: wobble }, uSpeed: { value: speed }, uH: VIEW.uH, uAlpha: { value: 1 } },
+      vertexShader: `attribute vec3 color; attribute float size, phase, on; uniform float uT, uWob, uSpeed; varying vec3 vC; varying float vA; ${POINT_PX}
         void main(){ vC = color; float t = uT * uSpeed + phase;
           vec3 p = position + vec3(sin(t * 0.7), sin(t * 0.9 + 1.3), cos(t * 0.6)) * uWob;
           vA = on * (0.55 + 0.45 * sin(t * 2.3));
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-          gl_PointSize = on > 0.0 ? size * uScale / max(0.3, -mv.z) : 0.0; }`,
+          gl_PointSize = on > 0.0 ? pointPx(size * 1.25, max(0.3, -mv.z)) : 0.0; }`,
       fragmentShader: `uniform sampler2D uTex; uniform float uAlpha; varying vec3 vC; varying float vA; void main(){ vec4 t = texture2D(uTex, gl_PointCoord); gl_FragColor = vec4(vC * 1.5, t.a * vA * uAlpha); }`,
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false,
     });

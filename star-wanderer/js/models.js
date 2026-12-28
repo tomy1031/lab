@@ -43,6 +43,7 @@ export function starMaterial(opts = {}) {
     uDesatTint: { value: new THREE.Color(1, 1, 1) },
     uRevive: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 1, 0, -1)) },
     uTime: { value: 0 }, uWind: { value: 0 },
+    uWaterR: { value: 0 }, // > 0: nothing is drawn below this radius (the lake of みずかがみ星)
   };
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
@@ -70,9 +71,11 @@ uniform float uDesat;
 uniform vec3 uDesatTint;
 uniform vec4 uRevive[4];
 uniform mat4 uPlanetInv;
+uniform float uWaterR;
 varying vec3 vGlow;
 varying vec3 vLocalPos;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+if (uWaterR > 0.0) { if (length((uPlanetInv * vec4(vLocalPos, 1.0)).xyz) < uWaterR) discard; }
 if (uDesat > 0.001) {
   vec3 lp = (uPlanetInv * vec4(vLocalPos, 1.0)).xyz;
   float keep = 0.0;

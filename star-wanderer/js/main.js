@@ -6,17 +6,21 @@
 // window.__app exposes the state (planet, lights, dust, puzzle progress via planet.status()).
 import * as THREE from 'three';
 import { Audio } from './audio.js';
-import { Sky, SPACE, envState, lerpEnv, copyEnv } from './env.js';
+import { Sky, SPACE, envState, lerpEnv, copyEnv, bakeGalaxy } from './env.js';
 import { loadIndex } from './models.js';
-import { Lantern, glowSprite, TAU } from './fx.js';
-import { Board, signLabel } from './ui.js';
+import { Lantern, glowSprite, ringSprite, VIEW, TAU } from './fx.js';
+import { Wings, Sparks } from './flightfx.js';
+import { Hand } from './hand.js';
+import { Board, GuideBoard, signLabel } from './ui.js';
 import { Input } from './input.js';
 import * as Save from './save.js';
 import { Flight } from './flight.js';
 import { buildStar, STAR_INFO } from './stars/index.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion();
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const _col = new THREE.Color();
 const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 
@@ -40,6 +44,7 @@ class App {
     this.dolly.add(this.camera);
     this.scene.add(this.dolly);
     this.sky = new Sky(this.scene);
+    this.sky.u.uGalaxy.value = bakeGalaxy(r);
     this.env = envState();
     copyEnv(this.env, SPACE);
     this.input = new Input(r.domElement);
@@ -57,6 +62,7 @@ class App {
     this.bodyYaw = 0;
     this.makeRigThings();
     this.makeHands();
+    this.makeWings();
     this.makeBoards();
     this.bindUI();
     addEventListener('resize', () => this.resize());
@@ -99,6 +105,7 @@ class App {
     const cols = [];
     for (const k of Save.STAR_IDS) if (this.save.lights[k]) cols.push(STAR_INFO[k].color);
     this.lantern.setLights(cols);
+    this.wings?.setColors(cols);
   }
 
   // ---------- VR controllers ----------
@@ -109,10 +116,8 @@ class App {
       const ray = this.renderer.xr.getController(i);
       const grip = this.renderer.xr.getControllerGrip(i);
       this.dolly.add(ray, grip);
-      // a mitten-like hand: a soft ball and a glow
-      const handMesh = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), new THREE.MeshLambertMaterial({ color: 0xf2d6c0, emissive: 0x3a2418 }));
-      handMesh.scale.set(1, 0.8, 1.3);
-      grip.add(handMesh);
+      const hand = new Hand(i === 0 ? 'left' : 'right');
+      grip.add(hand.group);
       const laser = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: 0.7, fog: false }));
       laser.scale.z = 3;
       laser.visible = false;
@@ -120,9 +125,9 @@ class App {
       const dot = glowSprite(0xffe2b0, 0.05);
       dot.visible = false;
       this.scene.add(dot);
-      const h = { i, ray, grip, laser, dot, side: i === 0 ? 'left' : 'right', gp: null, pos: new THREE.Vector3(), prev: new THREE.Vector3(), vel: new THREE.Vector3(), speed: 0,
+      const h = { i, ray, grip, laser, dot, hand, side: i === 0 ? 'left' : 'right', gp: null, pos: new THREE.Vector3(), prev: new THREE.Vector3(), vel: new THREE.Vector3(), speed: 0,
         btn: { trigger: 0, squeeze: 0, a: 0, b: 0, stick: 0 }, prevBtn: {}, axes: [0, 0], connected: false, held: null };
-      ray.addEventListener('connected', (e) => { h.connected = true; h.side = e.data.handedness || h.side; h.gp = e.data.gamepad; });
+      ray.addEventListener('connected', (e) => { h.connected = true; h.side = e.data.handedness || h.side; h.gp = e.data.gamepad; hand.setSide(h.side); });
       ray.addEventListener('disconnected', () => { h.connected = false; h.gp = null; });
       this.hands.push(h);
     }
@@ -131,9 +136,8 @@ class App {
     for (const h of this.hands) {
       h.prev.copy(h.pos);
       h.grip.getWorldPosition(h.pos);
-      // velocity relative to the rig (flying moves the rig; arm swings are what count)
+      // the speed of your arm itself (the flight moves h.pos along with the rig)
       _v.copy(h.pos).sub(h.prev).divideScalar(Math.max(dt, 1e-3));
-      if (this.rigVel) _v.sub(this.rigVel);
       h.vel.lerp(_v, 0.5);
       h.speed = h.vel.length();
       Object.assign(h.prevBtn, h.btn);
@@ -148,11 +152,60 @@ class App {
       h.grabDown = h.grab && !(h.prevBtn.squeeze > 0.55 || h.prevBtn.trigger > 0.55);
       h.grabUp = !h.grab && (h.prevBtn.squeeze > 0.55 || h.prevBtn.trigger > 0.55);
       h.trig = h.btn.trigger > 0.55; h.trigDown = h.trig && !(h.prevBtn.trigger > 0.55); h.trigUp = !h.trig && h.prevBtn.trigger > 0.55;
+      h.hand.update(dt, Math.max(this.flight ? 0.12 : 0.3, h.btn.squeeze, h.btn.trigger * 0.75));
       h.ray.updateMatrixWorld();
       h.rayOrigin = new THREE.Vector3().setFromMatrixPosition(h.ray.matrixWorld);
       h.rayDir = new THREE.Vector3(0, 0, -1).transformDirection(h.ray.matrixWorld);
     }
   }
+  // ---------- the wings of light (they open as you spread your arms to take off, and carry you between stars) ----------
+  makeWings() {
+    this.wings = new Wings(this.dolly);
+    this.sparks = new Sparks(this.dolly);
+    this.wingIn = { hands: [new THREE.Vector3(), new THREE.Vector3()], vels: [new THREE.Vector3(), new THREE.Vector3()], head: new THREE.Vector3(), back: new THREE.Vector3(0, 0, 1), side: new THREE.Vector3(1, 0, 0), want: 0, speed: 0, glow: 0, droop: 1 };
+    this.beat = 0; this.shedT = 0;
+    this.refreshLanternLights();
+  }
+  wingFrame(dt) {
+    const w = this.wingIn, f = this.flight, inv = _q2.copy(this.dolly.quaternion).invert(); // (_q is headForward's)
+    const landing = f?.phase === 'land' ? Math.max(0, 1 - f.landT / 5) : 1;
+    const opening = this.signGroup.visible && this.chosen ? Math.min(1, (this.spreadT || 0) * 1.1) : 0;
+    this.beat = Math.max(0, this.beat - dt * 2.2);
+    this.dolly.worldToLocal(this.camera.getWorldPosition(w.head));
+    if (f) w.back.copy(f.D).multiplyScalar(-1); else w.back.copy(this.headForward()).multiplyScalar(-1);
+    w.back.applyQuaternion(inv);
+    w.side.set(w.back.z, 0, -w.back.x);
+    w.speed = f ? Math.min(1.5, f.speed / f.cruise) : 0;
+    w.glow = f ? Math.min(1, 0.25 * f.air.river + 0.7 * f.boost + 0.8 * f.gust) : opening * 0.6;
+    if (this.xrActive) {
+      let wide = 0;
+      for (let i = 0; i < 2; i++) { const h = this.handBy(i ? 'right' : 'left'); this.dolly.worldToLocal(w.hands[i].copy(h.pos)); w.vels[i].copy(h.vel).applyQuaternion(inv); }
+      wide = THREE.MathUtils.smoothstep(Math.hypot(w.hands[0].x - w.hands[1].x, w.hands[0].z - w.hands[1].z), 0.45, 1.15);
+      w.want = f ? (0.45 + 0.55 * wide) * landing : opening; w.droop = 1;
+    } else {
+      // no real arms: they show at both edges of the picture, tilt as you steer and beat when you flap
+      const tx = f ? f.tilt.x : 0, ty = f ? f.tilt.y : 0, b = Math.sin(this.beat * Math.PI) * 0.5, br = Math.sin(this.t * 1.1) * 0.02;
+      const asp = Math.min(1.9, Math.max(1.2, this.camera.aspect));
+      for (let i = 0; i < 2; i++) { const sg = i ? 1 : -1; w.hands[i].copy(w.head).addScaledVector(w.side, sg * 0.46 * asp).addScaledVector(w.back, -0.78); w.hands[i].y += -0.2 - sg * tx * 0.17 + ty * 0.12 - b * 0.6 + br; w.vels[i].set(0, -Math.cos(this.beat * Math.PI) * (this.beat > 0 ? 2.4 : 0), 0); }
+      w.want = f ? landing : opening; w.droop = 1.9;
+    }
+    this.wings.update(dt, w);
+    // light comes off the feathers and streams away behind you
+    if (this.wings.open > 0.3 && w.speed > 0.2) {
+      this.shedT -= dt * (0.6 + w.speed + w.glow * 2);
+      if (this.shedT < 0) { this.shedT = 0.055; this.shed(Math.random() < 0.5 ? 0 : 1, 0.35); }
+    }
+    this.sparks.update(dt);
+  }
+  shed(i, k) {
+    const w = this.wingIn, t = this.wings.tint, r = Math.floor(Math.random() * (t.length / 3)) * 3, u = Math.random();
+    _v.copy(w.hands[i]).lerp(this.wings.tips[i], u);
+    _col.setRGB(t[r], t[r + 1], t[r + 2]);
+    this.sparks.emit(_v, w.back.x * (2 + 3 * w.speed) + (Math.random() - 0.5) * k, (Math.random() - 0.5) * k - 0.1, w.back.z * (2 + 3 * w.speed) + (Math.random() - 0.5) * k, _col, 0.03 + Math.random() * 0.05, 0.6 + Math.random() * 0.7);
+  }
+  wingBurst(k) { this.beat = 1; for (let i = 0; i < 22 * k; i++) this.shed(i % 2, 2.2); }
+  wingTip(i, out) { return this.dolly.localToWorld(out.copy(this.wings.tips[i])); }
+  sparkAt(world, color, n) { this.dolly.worldToLocal(_v.copy(world)); this.sparks.burst(_v, color, n, 1.1, 0.07, null); }
   rumble(h, v = 0.5, ms = 60) {
     const a = h?.gp?.hapticActuators?.[0] || h?.gp?.vibrationActuator;
     try { if (a?.pulse) a.pulse(v, ms); else if (a?.playEffect) a.playEffect('dual-rumble', { duration: ms, strongMagnitude: v, weakMagnitude: v }); } catch { /* no rumble */ }
@@ -163,7 +216,20 @@ class App {
   makeBoards() {
     this.capBoard = new Board(1024, 300, 0.62);
     this.capBoard.mesh.visible = false;
-    this.scene.add(this.capBoard.mesh);
+    this.capBoard.mesh.material.depthTest = false; // never behind a post or a wall
+    this.capBoard.mesh.renderOrder = 39;
+    this.body.add(this.capBoard.mesh); // rides with you, also at 18 m/s
+    this.guideBoard = new GuideBoard();
+    this.dolly.add(this.guideBoard.mesh);
+    this.tag = new Board(512, 132, 0.25); // the goal, on a slip of paper that hangs from the lantern
+    this.tag.mesh.visible = false;
+    this.tag.mesh.renderOrder = 29;
+    this.body.add(this.tag.mesh);
+    this.marker = ringSprite(0xffe2a0);
+    this.marker.visible = false;
+    this.scene.add(this.marker);
+    this.guideIn = { text: '', icon: '', at: null, pos: new THREE.Vector3() };
+    this.quiet = 0;
     this.cardBoard = new Board(1024, 360, 2.4);
     this.cardBoard.mesh.visible = false;
     this.scene.add(this.cardBoard.mesh);
@@ -391,29 +457,72 @@ class App {
     const h = this.hintText || '';
     if ($('hint').textContent !== h) $('hint').textContent = h;
     this.hintText = '';
-    // VR: a board just above the lantern, turned toward you
     if (this.xrActive) {
-      this.capBoard.caption(text, this.vrHint || this.goal || '');
-      this.capBoard.mesh.visible = !!(text || this.vrHint || this.goal);
-      if (this.capBoard.mesh.visible) {
-        this.lantern.group.getWorldPosition(_v);
-        _v.y += 0.3;
-        this.capBoard.mesh.position.lerp(_v, this.capBoard.placed ? Math.min(1, dt * 4) : 1);
+      // ぽう's words: a board just above the lantern, turned toward you
+      const m = this.capBoard.mesh, g = this.guideIn;
+      this.capBoard.caption(text, g.text || this.goal || '');
+      m.visible = !!text;
+      if (text) {
+        _v.copy(this.lanternBusy ? this.lantern.group.position : this.lanternHome); _v.x += 0.13; _v.y += 0.25; _v.z -= 0.24;
+        m.position.lerp(_v, this.capBoard.placed ? Math.min(1, dt * 4) : 1);
         this.capBoard.placed = true;
         this.camera.getWorldPosition(_v2);
-        this.capBoard.mesh.lookAt(_v2);
-      }
+        m.lookAt(_v2);
+      } else this.capBoard.placed = false;
     } else this.capBoard.mesh.visible = false;
-    this.vrHint = '';
+    this.guideFrame(dt, !!text);
     if (this.cardT > 0) {
       this.cardT -= dt;
       if (this.cardT <= 0) { $('card').classList.remove('on'); this.cardBoard.mesh.visible = false; }
     }
   }
 
+  // ---------- what to do now, close to where you look (VR); the thing itself wears a soft ring (everywhere) ----------
+  // called every frame it applies: guide('グリップで つかむ', 'grip', worldPos)
+  guide(text, icon = '', at = null) { const g = this.guideIn; g.text = text; g.icon = icon; this.mark(at); }
+  mark(at) { const g = this.guideIn; if (at) { g.at = g.pos.copy(at); } }
+  // the goal of the place: always readable at the lantern (VR) and in the corner (PC); x, z: where on the map
+  setGoal(text, x = null, z = 0, lift = 1.2) { this.goal = text; this.goalAt = x === null ? null : (this.goalXZ ||= [0, 0, 0], this.goalXZ[0] = x, this.goalXZ[1] = z, this.goalXZ[2] = lift, this.goalXZ); }
+  guideFrame(dt, talking) {
+    const g = this.guideIn, vr = this.xrActive && !this.paused && this.state !== 'title', b = this.guideBoard;
+    // nothing to say and nobody speaking for a while: the goal comes up by itself, with the way to go
+    this.quiet = vr && !g.text && !talking && this.goal && !this.flight && this.cardT <= 0 ? this.quiet + dt : g.text || talking ? 0 : Math.min(this.quiet, 0);
+    let text = g.text, icon = g.icon;
+    if (!text && this.quiet > 9) { text = this.goal; icon = 'star'; if (this.goalAt && this.planet) { this.planet.mapToWorld(...this.goalAt, g.pos); g.at = g.pos; } if (this.quiet > 16) this.quiet = -10; }
+    let turn = 0;
+    if (g.at) {
+      this.camera.getWorldPosition(_v2);
+      const f = this.headForward(), dx = g.pos.x - _v2.x, dz = g.pos.z - _v2.z, d = Math.hypot(dx, dz);
+      const off = Math.atan2(f.x * dz - f.z * dx, f.x * dx + f.z * dz);
+      if (d > 0.7 && Math.abs(off) > 0.55) turn = Math.sign(off);
+      this.markA = Math.min(1, (this.markA || 0) + dt * 3) * (d < 7 ? 1 : 0);
+      this.marker.position.copy(g.pos);
+      this.marker.scale.setScalar((g.ring || 0.34) * (1 + 0.1 * Math.sin(this.t * 4)) * Math.max(1, d / 2.4));
+    } else this.markA = Math.max(0, (this.markA || 0) - dt * 4);
+    this.marker.material.opacity = 0.75 * this.markA;
+    this.marker.visible = this.markA > 0.01 && !this.paused && this.state !== 'title';
+    b.update(dt, vr && !talking ? text : '', icon, turn);
+    if (b.mesh.visible) {
+      this.camera.getWorldPosition(_v); this.dolly.worldToLocal(_v);
+      const h = _v2.set(0, 0, -1).applyQuaternion(this.camera.getWorldQuaternion(_q)).applyQuaternion(_q2.copy(this.dolly.quaternion).invert());
+      b.follow(dt, _v, Math.atan2(-h.x, -h.z), Math.asin(THREE.MathUtils.clamp(h.y, -1, 1)));
+    }
+    // the slip of paper on the lantern
+    const tag = this.tag, on = vr && !!this.goal && !this.lanternBusy && this.lantern.group.parent === this.body && !this.flight;
+    tag.mesh.visible = on;
+    if (on) {
+      tag.slip(this.goal);
+      tag.mesh.position.copy(this.lanternHome); tag.mesh.position.y -= 0.165; tag.mesh.position.z += 0.05;
+      this.camera.getWorldPosition(_v2);
+      tag.mesh.lookAt(_v2);
+    }
+    g.text = g.icon = ''; g.at = null; g.ring = 0;
+  }
+
   // ---------- arriving on a planet ----------
   arrived(p, instant = false) {
-    this.goal = '';
+    this.sky.landGalaxy(p.group.quaternion);
+    this.setGoal('');
     this.save.at = p.id;
     if (p.id !== 'home' || this.save.home > 0) this.saveNow();
     this.audio.setMode(p.id, {});
@@ -426,6 +535,7 @@ class App {
     const dt = Math.min(0.05, this.clock.getDelta()) * (this.timeScale || 1); // timeScale: tests only
     this.t += dt;
     const xr = this.xrActive;
+    VIEW.uH.value = (xr && this.renderer.xr.getCamera().cameras[0]?.viewport?.w) || this.renderer.domElement.height;
     if (xr) this.readHands(dt);
     const inp = this.input.read();
     const vrIn = xr ? this.readVRButtons() : null;
@@ -449,10 +559,11 @@ class App {
       const want = xr ? this.lanternVR : this.lanternPC;
       if (this.lantern.group.parent === this.body && !this.lanternHome.equals(want)) { this.lanternHome.copy(want); this.lantern.group.position.copy(want); }
     }
+    if (!this.paused) this.wingFrame(dt);
     this.lantern.update(this.t);
     this.updateEnv(dt);
     this.updateVignette(dt);
-    this.audio.update(dt, { speed: this.flight?.speed || 0, lights: Save.lightCount(this.save), clear: !!this.planet?.clear, muffled: this.planet?.muffled || 0 });
+    this.audio.update(dt, { air: this.flight?.air, wing: this.wings.open, lights: Save.lightCount(this.save), clear: !!this.planet?.clear, muffled: this.planet?.muffled || 0 });
     this.updateWords(dt, this.advanceEdge);
     this.renderer.render(this.scene, this.camera);
   }
@@ -541,6 +652,8 @@ class App {
       this.dolly.updateMatrixWorld(true);
       this.camera.getWorldPosition(_v2);
       this.dolly.position.x += _v.x - _v2.x; this.dolly.position.z += _v.z - _v2.z;
+      this.dolly.updateMatrixWorld(true);
+      for (const h of this.hands) h.grip.getWorldPosition(h.pos); // turning is not a swing of your arms
     }
     // right stick pressed for 1 s: put yourself back in the middle of the rig (you may have walked off in the room)
     if (vrIn?.reset) {
@@ -586,13 +699,15 @@ class App {
     }
     this.dolly.position.y = this.feetY + (this.settings.seated && this.xrActive ? 0.4 : 0);
     this.footRing.material.opacity = 0.18;
-    this.body.position.set(this.xrActive ? head.x - this.dolly.position.x : 0, 0, this.xrActive ? head.z - this.dolly.position.z : 0);
-    if (this.xrActive) { this.body.position.applyQuaternion(this.dolly.quaternion.clone().invert()); this.followBodyYaw(dt); }
+    this.bodyFollow(dt, head);
     p.group.updateMatrixWorld(true);
     p.baseUpdate(dt, ctx);
     p.update(dt, ctx);
     this.takeoffFrame(dt, ctx, vrIn, inp);
-    this.rigVel = null;
+  }
+  bodyFollow(dt, head) {
+    this.body.position.set(this.xrActive ? head.x - this.dolly.position.x : 0, 0, this.xrActive ? head.z - this.dolly.position.z : 0);
+    if (this.xrActive) { this.body.position.applyQuaternion(_q2.copy(this.dolly.quaternion).invert()); this.followBodyYaw(dt); }
   }
   followBodyYaw(dt) {
     // the lantern stays put when you look around; only if you turn your whole body away does it come round
@@ -672,7 +787,7 @@ class App {
       s.star.material.opacity = this.chosen && this.chosen !== s ? 0.35 : 1;
     });
     if (!this.chosen) {
-      this.vrHint = '行き先の 星を 指して トリガー';
+      this.guide('行き先の 星を 指して トリガー', 'trigger');
       this.hint(this.input.isTouch ? '行き先の 星を タップ' : '行き先の 星を クリック');
       return;
     }
@@ -686,7 +801,7 @@ class App {
       held = !!vrIn?.jumpHeld;
     } else held = inp.jumpHeld;
     if (spread) this.spreadT += dt / 0.6; else if (held) this.spreadT += dt / 1.0; else this.spreadT = Math.max(0, this.spreadT - dt * 2);
-    this.vrHint = `${this.chosen.name} へ。両腕を 横に 広げて（A 長押しでも）`;
+    this.guide('両腕を 横に 広げて、とび立つ', 'spread');
     this.hint(this.input.isTouch ? `${this.chosen.name} へ —「跳ぶ」を 長押し` : `${this.chosen.name} へ — Space 長押しで 飛び立つ`);
     this.holdProgress = this.spreadT;
     if (this.spreadT >= 1) { const id = this.chosen.id; this.hideSigns(); this.takeOff(id); }
@@ -708,6 +823,9 @@ class App {
     this.state = 'fly';
     this.audio.setMode('space');
     this.audio.whoosh(0.3);
+    this.audio.wingbeat(1);
+    this.wingBurst(1.6);
+    for (const h of this.hands) this.rumble(h, 0.8, 160);
   }
   // called by the flight when the next planet is under your feet
   landed(planet) {

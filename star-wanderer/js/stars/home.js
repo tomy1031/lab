@@ -15,7 +15,7 @@ const DUSK = envState({
   hemiSky: '#d8caff', hemiGround: '#6f9a5a', hemi: 1.3, light: '#ffd6a6', lightInt: 1.7, lightDir: V(0.75, 0.5, 0.3), fog: '#ffc6c4', fogDensity: 0.008,
 });
 const NIGHT = envState({
-  top: '#081040', horizon: '#2a3a80', bottom: '#161c48', sunDir: V(0.9, 0.09, 0.35), sunColor: '#8090ff', sunSize: 0, glow: 0,
+  top: '#081040', horizon: '#2a3a80', bottom: '#161c48', sunDir: V(0.9, 0.09, 0.35), sunColor: '#8090ff', sunSize: 0, glow: 0, nebula: 0.75,
   hemiSky: '#9aa8f0', hemiGround: '#2a3a40', hemi: 1.0, light: '#c8d4ff', lightInt: 0.9, lightDir: V(-0.3, 0.8, 0.4), fog: '#101638', fogDensity: 0.006,
 });
 
@@ -44,7 +44,10 @@ export async function build(app, opts = {}) {
   const night = save.home === 2 || ending;
   p.env = envState();
   Object.assign(p, { ending: false, endingReady: ending });
+  const dark = ending && save.home !== 2; // before the lights go up the night has no stars yet
   for (const k of Object.keys(DUSK)) p.env[k] = (night ? NIGHT : DUSK)[k].clone ? (night ? NIGHT : DUSK)[k].clone() : (night ? NIGHT : DUSK)[k];
+
+  if (dark) p.env.nebula = 0;
 
   // the rock under the last sprout (jump onto it)
   const [rx, rz] = SPROUTS[ROCK];
@@ -194,7 +197,7 @@ export async function build(app, opts = {}) {
   const sproutStarDir = (x, z) => { const up = p.dir(x, z); return up.add(new THREE.Vector3(Math.sin(x), 0.25, Math.cos(z)).multiplyScalar(0.15)).normalize(); };
   for (const [i, sp] of sprouts.entries()) { sp.dir = p.dir(sp.x, sp.z); sp.shy = i === SHY ? 2 : 0; sp.dive = -1; sp.popT = -1; }
   const newStars = [];
-  let trail = null, run = 0, runT = 0, idleT = 0, rockSaid = false;
+  let reached = false, trail = null, run = 0, runT = 0, idleT = 0, rockSaid = false;
   if (save.home >= 1) for (const [i, [x, z]] of SPROUTS.entries()) { const st = starSprite(0xffe8ff, 22, 1); st.position.copy(sproutStarDir(x, z)).multiplyScalar(250); p.group.add(st); newStars.push({ s: st, t: 2, i }); }
   const nearest = (from) => sprouts.filter((x) => !x.pulled).sort((a, b) => a.dir.angleTo(from) - b.dir.angleTo(from))[0];
   // a trail of glittering star dust from a point on the planet to the nearest sprout left
@@ -306,7 +309,8 @@ export async function build(app, opts = {}) {
       const g = grabTrack(ctx, lp, 0.3, lanternSt);
       const pc = pcClick(ctx, lp, 0.35);
       if (!ctx.vr && !ctx.demo) app.hint(app.input.isTouch ? 'ランタンを タップ' : 'ランタンを クリック');
-      ctx.app.vrHint = 'ランタンに 手を のばして グリップ';
+      if (Math.hypot(lp.x - head.x, lp.z - head.z) > 0.85) app.guide('左の スティックで、ランタンの そばへ', 'stick', lp);
+      else app.guide('手を のばして、グリップで つかむ', 'grip', lp);
       if (g.down || pc) {
         p.lanternOnPost = false;
         app.body.attach(app.lantern.group);
@@ -327,6 +331,7 @@ export async function build(app, opts = {}) {
     // 2. the sprouts: they sway and breathe, shiver when you come close; pull one and it flies up to be a star
     if (save.home === 0 && !p.lanternOnPost) {
       const pd = p.playerDir(head.x, head.z);
+      let near1 = false;
       for (const [i, sp] of sprouts.entries()) {
         const u = sp.m.userData;
         if (!sp.pulled) {
@@ -356,6 +361,7 @@ export async function build(app, opts = {}) {
           } else if (sp.popT >= 0) { sp.popT += dt; u.body.position.y = -Math.max(0, 1 - sp.popT * 3) * 1.1; if (sp.popT > 0.4) sp.popT = -1; }
           if (near < 3.2 && !sp.giggled) { sp.giggled = true; app.audio.partials(1320, [[1, 1], [1.5, 0.5]], { dec: 0.12, vol: 0.06 }); app.audio.partials(1568, [[1, 1]], { t: app.audio.t + 0.09, dec: 0.12, vol: 0.05 }); }
           if (near > 5) sp.giggled = false;
+          if (i === ROCK && near < 2.6 && app.feetY < 0.6) app.guide('A ボタンで 跳んで、岩の 上へ', 'a');
           if (i === ROCK && near < 2.4 && !rockSaid && app.feetY < 0.6) { rockSaid = true; app.pou(['この 芽は 岩の 上。跳んで 登ろう（A ／ Space）。']); }
         }
         if (sp.pulled) continue;
@@ -365,10 +371,13 @@ export async function build(app, opts = {}) {
         if (g.down) sp.start = g.hand.pos.clone();
         let rise = 0;
         if (sp.st.hand) {
+          near1 = true;
+          if (pulledCount < 2) app.guide('そのまま、まっすぐ 上へ', 'pull');
           rise = Math.max(0, sp.st.hand.pos.clone().sub(sp.start).dot(n));
           if (Math.random() < 0.3) ctx.rumble(sp.st.hand, 0.15 + rise, 30);
           if (Math.random() < dt * 8) app.audio.partials(180 + rise * 900, [[1, 1]], { dec: 0.06, vol: 0.05, type: 'triangle' }); // the root creaks, higher as it gives
         } else if (g.up && sp.rise > 0.05) app.audio.partials(300, [[1, 1], [1.5, 0.4]], { dec: 0.3, vol: 0.12 }); // びよん
+        else if (sp.dive < 0 && Math.hypot(tip.x - head.x, tip.z - head.z) < 1.5 && Math.abs(tip.y - head.y) < 1.6) { near1 = reached = true; if (pulledCount < 2) app.guide('芽を つかんで、上へ 引く', 'grip', tip); }
         if (pcHold(ctx, tip, 0.4, sp.pc, 0.8)) rise = 1;
         else if (sp.pc.t) rise = (sp.pc.t / 0.8) * 0.2;
         sp.rise = rise;
@@ -411,6 +420,7 @@ export async function build(app, opts = {}) {
       runT -= dt;
       // stuck for a while: ぽう tells you which way, and lays a fresh trail
       idleT += dt;
+      if (near1) idleT = 0;
       if (idleT > 22 && pulledCount < 5 && !app.caption) {
         idleT = 0;
         layTrail(pd);
@@ -423,10 +433,13 @@ export async function build(app, opts = {}) {
           app.pou([`${where}に 芽の 気配が する。光の つぶを たどって みて。`]);
         }
       }
-      app.goal = `紫の 芽　${pulledCount} / 5`;
+      const nx = nearest(pd);
+      if (nx) app.setGoal(`紫の 芽　${pulledCount} / 5`, nx.x, nx.z, 0.9);
+      // until you have found your feet
+      if (!reached && !app.caption && !app.guideIn.text && lanternFly < 0) app.guide('左の スティックで、光の つぶを たどる', 'stick', nx && p.mapToWorld(nx.x, nx.z, 0.9));
       if (!ctx.vr && !ctx.demo && pulledCount < 5 && !app.caption) app.hint('光の つぶを たどって、紫の 芽を 長押しで 抜こう');
     } else if (save.home >= 1 && !p.ending) {
-      app.goal = save.home === 1 && Save.lightCount(save) < 4 ? '火山の 光の 柱へ' : '';
+      if (save.home === 1 && Save.lightCount(save) < 4) app.setGoal('火山の 光の 柱へ', vx, vz, 1.4); else app.setGoal('');
     }
     flyAndStars(dt);
     // 3. the watering can
@@ -473,7 +486,7 @@ export async function build(app, opts = {}) {
       // lift the dome 30 cm and put it aside
       const g = grabTrack(ctx, dw.clone().add(new THREE.Vector3(0, 0.4, 0)), 0.4, end.domeSt);
       if (g.down) end.lift0 = g.hand.pos.clone();
-      ctx.app.vrHint = '覆いを つかんで 持ち上げて';
+      if (!end.domeSt.hand) app.guide('覆いを つかんで、持ち上げる', 'grip', dw.clone().add(new THREE.Vector3(0, 0.35, 0))); else app.guide('そのまま、上へ', 'pull');
       if (!ctx.vr) app.hint(app.input.isTouch ? '覆いを 長押し' : '覆いを 長押し');
       let lift = 0;
       if (end.domeSt.hand) {
@@ -496,7 +509,7 @@ export async function build(app, opts = {}) {
       // both hands above your head for 1 s (PC: look up and click)
       let up = false;
       if (ctx.vr) up = ctx.hands.length >= 2 && ctx.hands.every((h) => h.pos.y > ctx.headWorld.y - 0.02);
-      ctx.app.vrHint = '両手を 頭の 上へ';
+      app.guide('両手を 頭の 上へ', 'raise');
       if (!ctx.vr) { app.hint(app.input.isTouch ? '空を 見上げて タップ' : '空を 見上げて クリック'); if (ctx.pointer?.down && ctx.headDir.y > 0.25) end.raiseT = 1; }
       if (up) end.raiseT += dt; else if (ctx.vr) end.raiseT = Math.max(0, end.raiseT - dt);
       if (end.raiseT >= 1) {
@@ -522,6 +535,7 @@ export async function build(app, opts = {}) {
       const k = Math.min(1, end.t / 9);
       end.count = 24 + (target - 24) * (k < 0.4 ? k * 0.15 : 0.06 + Math.pow((k - 0.4) / 0.6, 2) * 0.94);
       stars.material.uniforms.uCount.value = end.count;
+      p.env.nebula = 0.75 * k * k; // and behind them, the river you came along
       stars.material.uniforms.uAlpha.value = 0.5 + k * 0.5;
       if (Math.random() < dt * 6) app.audio.note(Math.floor(Math.random() * 8), { vol: 0.06 });
       for (const kk of Save.STAR_IDS) big[kk].material.opacity = 0.18 + k * 0.82 * (0.8 + 0.2 * Math.sin(p.t * 3 + kk.length));

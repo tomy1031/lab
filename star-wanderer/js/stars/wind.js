@@ -3,7 +3,7 @@
 // each windmill that turns brings colour and moving grass back around it; then pull the bell rope three times.
 import * as THREE from 'three';
 import { Planet, grabTrack, pcClick, noise3 } from '../planet.js';
-import { envState } from '../env.js';
+import { envState, RING_AXIS } from '../env.js';
 import { glowSprite, glowTexture, windWave, lightPillar, Motes, TAU } from '../fx.js';
 import { actor } from '../models.js';
 import { STAR_INFO } from './index.js';
@@ -81,6 +81,46 @@ export async function build(app, opts = {}) {
     c.scale.setScalar(0.5 + (i % 3) * 0.2);
     clouds.add(c);
   }
+  // 天環: the pieces of the broken ring, tumbling slowly along the band of dust in the sky (one instanced draw).
+  // When the bell has rung three times they swing back into line and light up, piece by piece.
+  const RING_R = 150, ringT0 = new THREE.Vector3().crossVectors(RING_AXIS, new THREE.Vector3(0, 1, 0)).normalize(), ringT1 = new THREE.Vector3().crossVectors(RING_AXIS, ringT0).normalize();
+  const ringU = { uT: { value: 0 }, uMend: { value: cleared ? 1 : 0 }, uAx: { value: RING_AXIS }, uA: { value: ringT0 }, uB: { value: ringT1 }, uSun: { value: V(0.3, 0.9, -0.3) }, uSky: { value: p.env.horizon }, uOff: { value: new THREE.Vector3() } };
+  {
+    const g = new THREE.InstancedBufferGeometry(), src = new THREE.DodecahedronGeometry(1, 0), sp = src.attributes.position, n = 300, at = new Float32Array(n * 4), sz = new Float32Array(n * 4);
+    for (let i = 0; i < sp.count; i++) { const k = 0.72 + 0.5 * Math.abs(Math.sin(sp.getX(i) * 7.1 + sp.getY(i) * 3.3 + sp.getZ(i) * 5.7)); sp.setXYZ(i, sp.getX(i) * k, sp.getY(i) * k, sp.getZ(i) * k); }
+    g.setAttribute('position', sp);
+    for (let i = 0; i < n; i++) {
+      // clumps and gaps: a ring that burst in a few places and drifted
+      let a = Math.random() * TAU; if (Math.random() < 0.7) a = Math.floor(Math.random() * 9) * (TAU / 9) + (Math.random() + Math.random() - 1) * 0.3;
+      const big = Math.pow(Math.random(), 3.2);
+      at.set([a, (Math.random() + Math.random() - 1) * (big > 0.3 ? 5 : 11), (Math.random() + Math.random() - 1) * 13, Math.random()], i * 4);
+      const s = 0.5 + big * 6.5; sz.set([s * (0.55 + Math.random() * 0.4), s * (0.35 + Math.random() * 0.3), s * (0.9 + Math.random() * 0.7), i / n], i * 4);
+    }
+    g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('sz', new THREE.InstancedBufferAttribute(sz, 4));
+    g.instanceCount = n;
+    const shards = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: ringU, fog: false,
+      vertexShader: `attribute vec4 at, sz; uniform float uT, uMend; uniform vec3 uAx, uA, uB, uOff; varying vec3 vP; varying float vM, vS;
+        mat3 rot(vec3 a, float t) { a = normalize(a); float s = sin(t), c = cos(t), o = 1.0 - c; return mat3(o*a.x*a.x+c, o*a.x*a.y-a.z*s, o*a.z*a.x+a.y*s, o*a.x*a.y+a.z*s, o*a.y*a.y+c, o*a.y*a.z-a.x*s, o*a.z*a.x-a.y*s, o*a.y*a.z+a.x*s, o*a.z*a.z+c); }
+        void main(){ float m = smoothstep(sz.w * 0.6, sz.w * 0.6 + 0.4, uMend), a = at.x + uT * 0.004; vec3 rad = uA * cos(a) + uB * sin(a), tg = uB * cos(a) - uA * sin(a);
+          vec3 q = rot(vec3(at.w - 0.4, 0.7, at.x - 3.0), (uT * (0.05 + at.w * 0.12) + at.w * 40.0) * (1.0 - m)) * (position * sz.xyz);
+          vec3 c = rad * (${RING_R}.0 + at.z * (1.0 - 0.75 * m)) + uAx * at.y * (1.0 - 0.7 * m);
+          vec3 local = uOff + c + mix(q, rad * q.x + uAx * q.y + tg * q.z, m);
+          vec4 w = modelMatrix * vec4(local, 1.0); vP = w.xyz; vM = m; vS = at.w; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform vec3 uSun, uSky; uniform float uT; varying vec3 vP; varying float vM, vS;
+        void main(){ vec3 n = normalize(cross(dFdx(vP), dFdy(vP))); vec3 v = normalize(cameraPosition - vP); if (dot(n, v) < 0.0) n = -n;
+          float l = max(0.0, dot(n, uSun)), rim = pow(1.0 - max(0.0, dot(n, v)), 2.5);
+          vec3 c = mix(vec3(0.42, 0.43, 0.52), vec3(1.0, 0.98, 0.95), l * 0.8 + 0.12) * (0.75 + 0.3 * vS) + rim * 0.22;
+          c = mix(c, mix(vec3(0.5, 0.82, 1.0), vec3(0.95, 1.0, 1.0), l * 0.7 + rim * 0.6) * (1.12 + 0.12 * sin(uT * 1.5 + vS * 30.0)), vM * 0.85);
+          gl_FragColor = vec4(mix(c, uSky, 0.16), 1.0); }`,
+    }));
+    shards.frustumCulled = false; shards.renderOrder = -8;
+    p.group.add(shards);
+    p.updaters.push((dt) => { ringU.uT.value += dt; ringU.uMend.value += Math.max(-dt, Math.min(dt * 0.22, p.env.ringGlow - ringU.uMend.value));
+      // from space it goes round the planet; standing here it is so far away that it goes with you, like the sky
+      const o = p.toLocal(app.camera.getWorldPosition(ringU.uOff.value), ringU.uOff.value);
+      o.multiplyScalar(1 - THREE.MathUtils.smoothstep(o.length(), p.R + 12, p.R + 130)); });
+  }
   // grass everywhere, swaying when the wind comes back
   p.grass(2600, (c, d, rnd) => c.setHSL(0.25 + rnd() * 0.06, 0.5, 0.36 + rnd() * 0.14), { height: 0.42, avoid: [{ dir: p.dir(0, -10), r: 3 }, ...MILLS.map(([x, z]) => ({ dir: p.dir(x, z), r: 2.5 }))] });
 
@@ -154,6 +194,7 @@ export async function build(app, opts = {}) {
   p.clear = cleared;
   if (cleared) { p.say(keeper, ['この 音だ。この 風だ。……ありがとう、風渡りの ような 人。']); p.say(kidA, ['あがった！ 見て、あんなに 高い！']); kidA.actor.play('Run'); }
 
+  let sent = 0, lastSent = 0;
   const sendWave = (from, dirW) => {
     const w = windWave();
     w.position.copy(p.toLocal(from));
@@ -162,6 +203,7 @@ export async function build(app, opts = {}) {
     w.lookAt(w.position.clone().add(w.userData.v));
     p.group.add(w);
     waves.push(w);
+    sent++; lastSent = p.t;
     app.audio.whoosh(0.18);
   };
   const nagiNear = (local, maxD) => {
@@ -242,7 +284,12 @@ export async function build(app, opts = {}) {
         if (i >= 0 && ctx.pointer.down) sendWave(ctx.headWorld.clone().add(new THREE.Vector3(0, -0.3, 0)), ts[i].pos.clone().sub(ctx.headWorld).setY(0).normalize());
         if (!ctx.demo) app.hint(i >= 0 ? 'クリックで 風を 送る' : '');
       }
-      ctx.app.vrHint = done < 3 ? '凪に 向かって 腕を 大きく 振ろう' : '';
+      const left = nagi.filter((n) => n.strength > 0).sort((a, b) => p.distTo(a.m.dir) - p.distTo(b.m.dir))[0];
+      if (left) {
+        app.setGoal(`凪を はらう　${done} / 3`, left.m.x, left.m.z, 2.4);
+        app.guideIn.ring = 1.1;
+        if (sent < 3 || t - lastSent > 14) app.guide('むらさきの 凪へ、腕を 大きく ふる', 'swing', p.mapToWorld(left.m.x, left.m.z, 2.4));
+      }
     }
     // waves fly, hit
     for (let i = waves.length - 1; i >= 0; i--) {
@@ -281,7 +328,8 @@ export async function build(app, opts = {}) {
       } else rope.position.lerp(p.surface(p.dir(ropeX, ropeZ)), Math.min(1, dt * 6));
       if (pcClick(ctx, knotW, 0.35)) { ringBell(); rope.position.copy(p.surface(p.dir(ropeX, ropeZ)).multiplyScalar(0.985)); }
       if (!ctx.vr && !ctx.demo && p.distTo(ropeX, ropeZ, ctx.headWorld.x, ctx.headWorld.z) < 4) app.hint('綱を クリックして 鐘を 鳴らす');
-      ctx.app.vrHint = '綱を つかんで 下へ 引こう';
+      app.setGoal(`鐘の 綱を 引く　${rings} / 3`, ropeX, ropeZ, 1.55);
+      if (rings < 2 && p.distTo(ropeX, ropeZ, ctx.headWorld.x, ctx.headWorld.z) < 3) app.guide('綱を つかんで、下へ 引く', 'down', ropeSt.hand ? null : knotW);
     } else rope.position.lerp(p.surface(p.dir(ropeX, ropeZ)), Math.min(1, dt * 6));
     // the third bell: a ring of wind goes round the planet, the grass waves, 天環 glows blue
     if (ringT >= 0) {
@@ -307,6 +355,7 @@ export async function build(app, opts = {}) {
       }
     }
     if (endT >= 0) endT += dt;
+    if (p.clear && ringT < 0) { if (save.lights.wind) app.setGoal('光の 柱から、つぎの 星へ', 3.5, -6.5, 1.4); else app.setGoal('風車番に 会う', keeper.x, keeper.z, 1.5); } else if (p.clear) app.setGoal('');
     // wind on: clouds drift, the kite rises
     if (p.clear) {
       clouds.rotation.y += dt * 0.01;

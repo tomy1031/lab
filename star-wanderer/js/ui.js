@@ -76,11 +76,28 @@ export class Board {
     c.font = `700 44px ${FONT}`;
     const lines = wrap(c, text, W - 80).slice(0, 3);
     const h = 40 + lines.length * 58 + (sub ? 46 : 0);
-    c.fillStyle = 'rgba(20,14,34,0.82)';
-    c.beginPath(); c.roundRect(10, 10, W - 20, h, 30); c.fill();
+    let w = Math.max(...lines.map((l) => c.measureText(l).width));
+    if (sub) { c.font = `600 32px ${FONT}`; w = Math.max(w, c.measureText(sub).width); c.font = `700 44px ${FONT}`; }
+    c.fillStyle = 'rgba(20,14,34,0.78)';
+    c.beginPath(); c.roundRect(10, 10, Math.min(W - 20, w + 64), h, 30); c.fill();
     c.fillStyle = '#fff1d6';
     lines.forEach((l, i) => c.fillText(l, 40, 66 + i * 58));
     if (sub) { c.fillStyle = '#ffc870'; c.font = `600 32px ${FONT}`; c.fillText(sub, 40, 66 + lines.length * 58 + 2); }
+    this.tex.needsUpdate = true;
+  }
+  // a slip of paper with the goal on it
+  slip(text) {
+    if (text === this.key) return;
+    this.key = text;
+    const c = this.ctx, W = this.w, H = this.h;
+    this.clear();
+    let f = 46;
+    do { c.font = `700 ${f}px ${FONT}`; f -= 2; } while (c.measureText(text).width > W - 64 && f > 20);
+    const w = Math.min(W - 16, c.measureText(text).width + 56), x = (W - w) / 2;
+    c.fillStyle = 'rgba(80,50,30,0.9)'; c.fillRect(W / 2 - 1.5, 0, 3, 22);
+    c.fillStyle = 'rgba(255,248,232,0.95)'; c.beginPath(); c.roundRect(x, 20, w, H - 30, 12); c.fill();
+    c.fillStyle = '#3a2636'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W / 2, 20 + (H - 30) / 2 + 2);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     this.tex.needsUpdate = true;
   }
   // a big title card
@@ -138,6 +155,98 @@ export class Board {
     const x = uv.x * this.w, y = (1 - uv.y) * this.h;
     return this.buttons.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) || null;
   }
+}
+
+// ---------- 「いま できる こと」: one short line and a little drawing, a glance below where you look ----------
+// It comes softly, waits, dims when it has been read, and is gone when the thing is done.
+export class GuideBoard extends Board {
+  constructor() {
+    super(1024, 190, 0.98);
+    this.mesh.material.opacity = 0;
+    this.mesh.material.depthTest = false;
+    this.mesh.renderOrder = 40;
+    this.mesh.visible = false;
+    this.a = 0; this.shown = ''; this.age = 0; this.yaw = 0; this.pitch = 0; this.moving = false;
+  }
+  update(dt, text, icon, turn) {
+    const key = text ? text + '|' + icon + '|' + turn : '';
+    if (key && key !== this.shown && this.a < 0.05) { this.draw(text, icon, turn); this.shown = key; this.age = 0; this.fresh = true; }
+    else if (key && key !== this.shown && text === this.text) { this.draw(text, icon, turn); this.shown = key; } // only the arrow changed
+    const same = key && key === this.shown;
+    this.age += dt;
+    const want = same ? (this.age > 7 ? 0.62 : 1) : 0;
+    this.a += Math.max(-dt * 5, Math.min(dt * 2.6, want - this.a));
+    this.mesh.visible = this.a > 0.02;
+    this.mesh.material.opacity = this.a;
+  }
+  // stays put while you look around a little, glides after you when you turn away (all in the rig's space)
+  follow(dt, head, yaw, pitch) {
+    const down = Math.max(-1.15, Math.min(0.55, pitch - 0.33));
+    let dy = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)), dp = down - this.pitch;
+    if (this.fresh) { this.yaw = yaw; this.pitch = down; this.fresh = false; dy = dp = 0; }
+    if (Math.abs(dy) > 0.38 || Math.abs(dp) > 0.26) this.moving = true;
+    if (this.moving) { const k = Math.min(1, dt * 3.5); this.yaw += dy * k; this.pitch += dp * k; if (Math.abs(dy) < 0.04 && Math.abs(dp) < 0.04) this.moving = false; }
+    const r = 1.3, c = Math.cos(this.pitch);
+    this.mesh.position.set(head.x - Math.sin(this.yaw) * r * c, head.y + Math.sin(this.pitch) * r, head.z - Math.cos(this.yaw) * r * c);
+    this.mesh.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+  }
+  draw(text, icon, turn) {
+    this.text = text;
+    const c = this.ctx, W = this.w, H = this.h;
+    this.clear();
+    let f = 50;
+    const room = W - 60 - (icon ? 150 : 60) - 100;
+    do { c.font = `700 ${f}px ${FONT}`; f -= 2; } while (c.measureText(text).width > room && f > 26);
+    const tw = c.measureText(text).width, w = tw + (icon ? 176 : 90), x = (W - w) / 2, y = 24, h = H - 48;
+    c.shadowColor = 'rgba(10,6,24,0.5)'; c.shadowBlur = 18;
+    c.fillStyle = 'rgba(24,16,42,0.72)'; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = 'rgba(255,226,170,0.35)'; c.lineWidth = 3; c.stroke();
+    if (icon) drawIcon(c, icon, x + 78, H / 2, 50);
+    c.fillStyle = '#fff3dc'; c.textBaseline = 'middle'; c.font = `700 ${f + 2}px ${FONT}`;
+    c.fillText(text, x + (icon ? 136 : 45), H / 2 + 3);
+    c.textBaseline = 'alphabetic';
+    if (turn) { // the thing is over there
+      const ax = turn < 0 ? x - 40 : x + w + 40;
+      c.shadowColor = 'rgba(10,6,24,0.7)'; c.shadowBlur = 10;
+      c.strokeStyle = '#ffd98a'; c.lineWidth = 13; c.lineCap = c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(ax - turn * 11, H / 2 - 27); c.lineTo(ax + turn * 11, H / 2); c.lineTo(ax - turn * 11, H / 2 + 27); c.stroke(); c.shadowBlur = 0;
+    }
+    this.tex.needsUpdate = true;
+  }
+}
+// small line drawings: a controller with the part to use lit, or a little person showing the movement
+function drawIcon(c, name, x, y, r) {
+  const ink = '#f6e6c8', lit = '#ffc04a';
+  c.save(); c.translate(x, y); c.scale(r / 50, r / 50);
+  c.lineCap = c.lineJoin = 'round'; c.lineWidth = 6; c.strokeStyle = ink; c.fillStyle = ink;
+  const line = (...p) => { c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); };
+  const dot = (px, py, pr) => { c.beginPath(); c.arc(px, py, pr, 0, 7); c.fill(); };
+  const arrow = (x0, y0, x1, y1) => { const a = Math.atan2(y1 - y0, x1 - x0), k = 13; line(x0, y0, x1, y1); line(x1 - Math.cos(a - 0.7) * k, y1 - Math.sin(a - 0.7) * k, x1, y1, x1 - Math.cos(a + 0.7) * k, y1 - Math.sin(a + 0.7) * k); };
+  const gold = () => { c.strokeStyle = c.fillStyle = lit; };
+  if (['grip', 'trigger', 'stick', 'a'].includes(name)) {
+    c.beginPath(); c.ellipse(4, -16, 27, 18, -0.15, 0, 7); c.stroke();
+    c.beginPath(); c.moveTo(-8, 2); c.quadraticCurveTo(-4, 24, 4, 44); c.quadraticCurveTo(16, 48, 24, 40); c.quadraticCurveTo(22, 16, 26, -4); c.stroke();
+    if (name === 'grip') { gold(); c.lineWidth = 13; line(-12, 10, -7, 26); }
+    if (name === 'trigger') { gold(); c.lineWidth = 12; line(-28, -12, -25, 4); }
+    if (name === 'stick') { gold(); dot(6, -36, 9); c.lineWidth = 6; line(6, -30, 6, -18); arrow(20, -36, 38, -36); arrow(-8, -36, -26, -36); }
+    if (name === 'a') { gold(); dot(8, -17, 9); }
+  } else if (['spread', 'tilt', 'flap', 'raise', 'raise1'].includes(name)) {
+    dot(0, -28, 11); line(0, -12, 0, 20); line(0, 20, -12, 44); line(0, 20, 12, 44);
+    gold();
+    if (name === 'spread') { arrow(0, -8, -42, -8); arrow(0, -8, 42, -8); }
+    if (name === 'tilt') { line(-40, 12, 0, -7, 40, -26); c.lineWidth = 5; arrow(-30, 26, -44, 26); }
+    if (name === 'flap') { line(-40, -24, 0, -7, 40, -24); arrow(-38, -8, -38, 20); arrow(38, -8, 38, 20); }
+    if (name === 'raise') { arrow(0, -8, -30, -44); arrow(0, -8, 30, -44); }
+    if (name === 'raise1') { arrow(0, -8, 30, -44); c.strokeStyle = ink; line(0, -8, -22, 12); }
+  } else if (name === 'pull') { c.lineWidth = 7; c.beginPath(); c.moveTo(0, 42); c.quadraticCurveTo(-14, 22, 0, 4); c.stroke(); line(-26, 42, 26, 42); gold(); arrow(0, -6, 0, -42); }
+  else if (name === 'down') { line(0, -44, 0, -6); dot(0, 0, 9); gold(); arrow(0, 14, 0, 44); }
+  else if (name === 'swing') { gold(); c.beginPath(); c.arc(-8, 28, 48, -1.7, -0.35); c.stroke(); arrow(33, 4, 40, 18); c.fillStyle = ink; dot(-24, 26, 10); c.strokeStyle = ink; line(-24, 26, -6, 2); }
+  else if (name === 'turn') { gold(); c.beginPath(); c.arc(0, 0, 32, -1.1, 3.6); c.stroke(); arrow(-30, 6, -29, -15); c.fillStyle = ink; dot(0, 0, 7); }
+  else if (name === 'hand') { gold(); dot(0, -16, 14); c.lineWidth = 5; for (let i = 0; i < 5; i++) { const a = -Math.PI + (i * Math.PI) / 4; line(Math.cos(a) * 24, -16 + Math.sin(a) * 24, Math.cos(a) * 34, -16 + Math.sin(a) * 34); } c.strokeStyle = ink; c.lineWidth = 7; c.beginPath(); c.arc(0, 6, 30, 0.35, 2.8); c.stroke(); }
+  else if (name === 'line') { dot(-32, 22, 8); dot(32, -20, 8); gold(); c.setLineDash([2, 13]); line(-20, 14, 20, -13); c.setLineDash([]); }
+  else { gold(); c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? 15 : 36; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }
+  c.restore();
 }
 
 // a label for a star sign (星のしるべ)

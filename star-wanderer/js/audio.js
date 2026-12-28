@@ -5,6 +5,24 @@
 //   みずかがみ: glass bells and water · とけい坂: a waltz that stops halfway → plays through · えんとつ: muffled → open
 const PENTA = [0, 2, 4, 7, 9];
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+// ふたば星: C  G/B  Am  F | C/E  F  Dm7  G | F  F/A  Dm  C/G | Am  F  G  C
+const HOME_TUNE = [
+  76, 0, 0, 79, 0, 81, 79, 0, 0, 0, 74, 0, 76, 0, 0, 72, 0, 74, 69, 0, 0, 0, 0, 0,
+  72, 0, 0, 76, 0, 79, 77, 0, 0, 76, 0, 72, 74, 0, 0, 0, 67, 0, 71, 0, 74, 0, 0, 0,
+  81, 0, 0, 79, 0, 76, 77, 0, 0, 0, 72, 0, 74, 0, 76, 77, 0, 81, 79, 0, 0, 0, 0, 0,
+  84, 0, 0, 83, 0, 79, 81, 0, 0, 77, 0, 74, 71, 0, 0, 74, 0, 76, 72, 0, 0, 0, 0, 0,
+];
+const HOME_CHORDS = [[48, 64, 67], [47, 62, 67], [45, 60, 64], [41, 60, 65], [52, 60, 67], [41, 60, 65], [50, 60, 65], [43, 59, 65], [41, 60, 65], [45, 60, 65], [50, 57, 65], [43, 60, 64], [45, 60, 64], [41, 57, 65], [43, 59, 65], [48, 64, 67]];
+// between the stars: G  D/F#  Em  C | G/B  C  Am  D | Em  Bm  C  G/B | Am  C  D  G   (bass, then the chord)
+const SKY_CHORDS = [[43, 55, 59, 62], [42, 54, 57, 62], [40, 52, 55, 59], [36, 52, 55, 60], [47, 55, 59, 62], [36, 52, 55, 60], [45, 52, 57, 60], [38, 54, 57, 62], [40, 55, 59, 64], [47, 54, 59, 62], [36, 55, 60, 64], [47, 55, 59, 62], [45, 57, 60, 64], [36, 55, 60, 64], [38, 54, 57, 62], [43, 55, 59, 62]];
+const SKY_TUNE = [
+  74, 0, 0, 0, 0, 0, 71, 0, 69, 0, 0, 0, 0, 0, 0, 0, 71, 0, 0, 0, 74, 0, 79, 0, 76, 0, 0, 0, 0, 0, 0, 0,
+  74, 0, 0, 0, 71, 0, 74, 0, 76, 0, 0, 0, 79, 0, 0, 0, 81, 0, 0, 0, 0, 0, 79, 0, 78, 0, 0, 0, 0, 0, 0, 0,
+  79, 0, 0, 0, 0, 0, 83, 0, 81, 0, 0, 0, 78, 0, 0, 0, 79, 0, 0, 0, 76, 0, 0, 0, 74, 0, 0, 0, 0, 0, 0, 0,
+  72, 0, 0, 0, 76, 0, 81, 0, 79, 0, 0, 0, 76, 0, 72, 0, 74, 0, 0, 0, 0, 0, 69, 0, 71, 0, 0, 0, 0, 0, 0, 0,
+];
+// a third below, inside G major
+const thirdBelow = (m) => { for (let k = 0; k < 2;) { m--; if ([0, 2, 4, 6, 7, 9, 11].includes(m % 12)) k++; } return m; };
 export const scaleNote = (root, i) => mtof(root + PENTA[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5));
 
 export class Audio {
@@ -42,6 +60,8 @@ export class Audio {
     this.noiseBuf = nb;
     // the wind bed (used in space and on ユラ)
     this.wind = this.noiseBed(600, 0.7);
+    this.air = this.noiseBed(1500, 0.9);     // the thin whistle past your ears: moves to the side you slide to
+    this.stream = this.noiseBed(4200, 2.2);  // the river of stars: a bright, trickling hiss
     this.water = this.noiseBed(380, 1.2);
     this.hum = ctx.createOscillator();
     this.hum.type = 'sawtooth';
@@ -62,9 +82,11 @@ export class Audio {
     src.buffer = this.noiseBuf; src.loop = true;
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
     const g = ctx.createGain(); g.gain.value = 0;
-    src.connect(f).connect(g).connect(this.master);
-    src.start();
-    return { f, g };
+    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    src.connect(f).connect(g);
+    if (p) g.connect(p).connect(this.master); else g.connect(this.master);
+    src.start(0, Math.random());
+    return { f, g, pan: p?.pan };
   }
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1); }
   get t() { return this.ctx ? this.ctx.currentTime : 0; }
@@ -125,12 +147,14 @@ export class Audio {
       o.connect(f); o.start(t); o.stop(t + dur + 0.05);
     }
   }
-  noise(dur, { t = this.t, freq = 1200, q = 1, vol = 0.2, type = 'bandpass' } = {}) {
+  noise(dur, { t = this.t, freq = 1200, q = 1, vol = 0.2, type = 'bandpass', pan = 0, sweep = 1 } = {}) {
     if (!this.ctx) return;
     const ctx = this.ctx, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = this.noiseBuf; f.type = type; f.frequency.value = freq; f.Q.value = q;
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(this.master);
+    if (sweep !== 1) { f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * sweep, t + dur); }
+    s.connect(f).connect(g);
+    if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(this.master); } else g.connect(this.master);
     s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
 
@@ -141,6 +165,10 @@ export class Audio {
   click() { this.partials(1500, [[1, 1], [2.3, 0.4]], { dec: 0.08, vol: 0.12, verb: 0.1 }); }
   wrong() { this.partials(196, [[1, 1], [1.5, 0.3]], { dec: 0.4, vol: 0.14, type: 'triangle' }); }
   whoosh(v = 0.25) { this.noise(0.6, { freq: 900, q: 0.6, vol: v }); }
+  // something close goes by (x: -1 left … 1 right)
+  pass(x = 0, vol = 0.1) { this.noise(0.55, { freq: 620, q: 0.8, vol, pan: x, sweep: 0.45 }); }
+  // one beat of the wings: a soft low push of air, then feathers
+  wingbeat(k = 0.7) { this.noise(0.5, { freq: 420, q: 0.5, vol: 0.34 * k, sweep: 0.5 }); this.noise(0.35, { t: this.t + 0.05, freq: 2600, q: 0.7, vol: 0.05 * k, sweep: 0.6 }); this.partials(70, [[1, 1]], { dec: 0.25, vol: 0.2 * k, verb: 0.1 }); }
   thud() { this.partials(90, [[1, 1], [1.6, 0.3]], { dec: 0.3, vol: 0.25 }); }
   sip() { this.noise(0.5, { freq: 2400, q: 3, vol: 0.06 }); }
   // the scale of the current place
@@ -178,15 +206,21 @@ export class Audio {
     this.step = 0;
     this.next = this.ctx.currentTime + 0.4;
   }
-  // per frame: p = { speed (flight), lights (count), clear (bool), muffled (0..1) }
+  // per frame: p = { air (flight: speed, bank, river, ride, gust), wing (0..1), lights (count), clear (bool), muffled (0..1) }
   update(dt, p = {}) {
     if (!this.ctx) return;
     const ctx = this.ctx, now = ctx.currentTime, m = this.mode;
     const set = (param, v, tc = 0.6) => param.setTargetAtTime(v, now, tc);
     // beds
-    const windV = m === 'space' ? 0.05 + Math.min(1, (p.speed || 0) / 22) * 0.16 : m === 'wind' ? (p.clear ? 0.14 + 0.05 * Math.sin(now * 0.4) : 0.0) : m === 'home' ? 0.015 : 0;
+    // in flight the wind answers you: it rises with speed, opens with your wings, whistles on the side you slide to
+    const a = m === 'space' ? p.air : null, v = a ? Math.min(1.3, a.speed / 22) : 0, wing = p.wing || 0;
+    set(this.air.g.gain, a ? v * v * (0.02 + 0.05 * Math.abs(a.bank) + 0.05 * a.ride + 0.05 * a.gust) : 0, 0.25);
+    set(this.air.f.frequency, a ? 900 + v * 1100 + 500 * Math.abs(a.bank) + 700 * a.ride : 1500, 0.25);
+    if (this.air.pan) set(this.air.pan, a ? a.bank * 0.75 : 0, 0.15);
+    set(this.stream.g.gain, a ? a.river * (0.012 + 0.014 * v) * (0.7 + 0.3 * Math.sin(now * 9) * Math.sin(now * 3.7)) : 0, 0.2);
+    const windV = m === 'space' ? 0.03 + v * (0.1 + 0.07 * wing) + (a ? a.gust * 0.05 : 0) : m === 'wind' ? (p.clear ? 0.14 + 0.05 * Math.sin(now * 0.4) : 0.0) : m === 'home' ? 0.015 : 0;
     set(this.wind.g.gain, windV, 1);
-    set(this.wind.f.frequency, m === 'space' ? 300 + (p.speed || 0) * 45 : 500 + Math.sin(now * 0.3) * 150, 0.8);
+    set(this.wind.f.frequency, m === 'space' ? 260 + v * 640 + (a ? a.ride * 260 : 0) : 500 + Math.sin(now * 0.3) * 150, 0.5);
     set(this.water.g.gain, m === 'lake' ? 0.05 : 0, 1);
     set(this.humGain.gain, m === 'smoke' ? 0.05 : m === 'wind' && !p.clear ? 0.025 : 0, 1);
     set(this.muffle.frequency, p.muffled ? 20000 * Math.pow(0.02, p.muffled) : 20000, p.muffled ? 0.3 : 1.2);
@@ -201,20 +235,30 @@ export class Audio {
     const rnd = Math.random;
     let dt = 0.5;
     if (m === 'title' || m === 'home') {
-      // a slow music box tune
-      const tune = [4, 3, 2, 3, 4, 4, 4, -1, 3, 3, 3, -1, 4, 6, 6, -1, 4, 3, 2, 3, 4, 4, 4, 4, 3, 3, 4, 3, 2, -1, -1, -1];
-      const n = tune[s % tune.length];
-      if (n >= 0) this.musicBox(scaleNote(r, n + 2), { t, vol: 0.1 });
-      if (s % 8 === 0) this.musicBox(scaleNote(r - 12, 0), { t, vol: 0.07 });
+      // the lullaby of ふたば星 (written for this game): 16 bars of three, eighth notes; 0 = the note rings on
+      const n = HOME_TUNE[s % HOME_TUNE.length], bar = Math.floor(s / 6) % 16, b = s % 6;
+      if (n) this.musicBox(mtof(n), { t, vol: 0.095 });
+      const c = HOME_CHORDS[bar];
+      if (b === 0) this.musicBox(mtof(c[0]), { t, vol: 0.075, dec: 2.2 });
+      else if (b === 2 || b === 4) this.musicBox(mtof(c[b / 2]), { t, vol: 0.038, dec: 1.6 });
       if (m === 'home' && rnd() < 0.08) this.partials(140 + rnd() * 40, [[1, 1]], { t, dec: 0.12, vol: 0.06, verb: 0.1 }); // volcano ぽこ
-      dt = 0.55;
+      dt = 0.34;
     } else if (m === 'space') {
-      const voices = 1 + (p.lights || 0);
-      const chords = [[0, 2, 4], [3, 5, 7], [1, 3, 5], [2, 4, 6]];
-      const ch = chords[Math.floor(s / 8) % chords.length];
-      for (let v = 0; v < Math.min(voices, 5); v++) {
-        if ((s + v * 3) % (4 + v) === 0) this.harp(scaleNote(r - 12 + v * 5, ch[(s + v) % 3] + v), { t, vol: 0.06 });
+      // the song of the river: 16 bars, about as long as a flight. Harp and a soft bed at first; the tune comes in
+      // with the third bar. Every light you carry adds a voice (bass, high bells, a second harp, a harmony).
+      const L = p.lights || 0, bar = Math.floor(s / 8) % 16, b = s % 8, c = SKY_CHORDS[bar];
+      const arp = [0, 1, 2, 3, 4, 3, 2, 1][b], up = c[1 + (arp % 3)] + 12 * Math.floor(arp / 3);
+      this.harp(mtof(up), { t, vol: b === 0 ? 0.062 : 0.045 });
+      if (b === 0) this.pad([mtof(c[1]), mtof(c[2]), mtof(c[3])], { t, dur: 3.1, vol: 0.02, cutoff: 700 + 500 * Math.min(1, (p.air?.speed || 0) / 22) });
+      const mel = SKY_TUNE[bar * 8 + b];
+      if (mel && s >= 16) {
+        let len = 1; while (len < 8 && !SKY_TUNE[(bar * 8 + b + len) % 128]) len++;
+        this.flute(mtof(mel), { t, dur: Math.max(0.5, len * 0.33), vol: 0.062, verb: 0.8 });
+        if (L >= 4) this.flute(mtof(thirdBelow(mel) - 12), { t, dur: len * 0.33, vol: 0.02, verb: 0.8 });
       }
+      if (L >= 1 && (b === 0 || b === 5)) this.pluck(mtof(c[0]), { t, vol: 0.09, dec: 1.4 });
+      if (L >= 2 && (b === 2 || b === 6)) this.celesta(mtof(c[1 + (s % 3)] + 24), { t, vol: 0.035, pan: b === 2 ? -0.5 : 0.5 });
+      if (L >= 3 && b % 2 === 1) this.harp(mtof(c[1 + ((s + 1) % 3)] + 12), { t, vol: 0.028, pan: 0.4 });
       dt = 0.32;
     } else if (m === 'wind') {
       if (p.clear) {
