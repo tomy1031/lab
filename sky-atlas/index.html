@@ -48,6 +48,8 @@
   .play { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
   .play .vr { font-size: 19px; padding: 15px; background: var(--accent); color: var(--sel-ink); border: 0; border-radius: 14px; font-weight: 900; }
   .play .sec { padding: 15px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--chip); font-weight: 800; font-size: 17px; }
+  .play .guide { grid-column: 1 / -1; padding: 11px 10px; border-radius: 14px; border: 1px solid rgba(255, 209, 102, .5); background: rgba(255, 209, 102, .12); color: var(--gold); font-weight: 900; font-size: 16px; }
+  .play .guide small { display: block; margin-top: 2px; font-weight: 600; font-size: 12px; color: var(--muted); }
   .play .vr:disabled { background: var(--chip); color: var(--muted); opacity: 1; }
   #vr-note, #now { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
   #now b { color: var(--ink); }
@@ -60,6 +62,12 @@
   .place .t b { font-size: 16.5px; }
   .place .t small { color: var(--muted); font-size: 12.5px; }
   .place .meta { margin: 4px 0 8px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .stamps { display: flex; flex-wrap: wrap; gap: 8px 4px; margin: 0 0 10px; }
+  .stamps span { width: 62px; text-align: center; font-size: 10.5px; line-height: 1.3; color: var(--muted); overflow-wrap: anywhere; }
+  .stamps i { display: grid; place-items: center; width: 38px; height: 38px; margin: 0 auto 4px; border-radius: 50%; border: 1.5px dashed rgba(255, 255, 255, .28); color: rgba(255, 255, 255, .3); font: 900 18px/1 var(--font); }
+  .stamps .got { color: var(--ink); }
+  .stamps .got i, #say-mark { background: #d8412f; border: 0; color: #fff6ea; box-shadow: inset 0 0 0 2.5px #d8412f, inset 0 0 0 4px rgba(255, 246, 234, .92); transform: rotate(-7deg); }
+  #stamp-total { float: right; letter-spacing: .04em; color: var(--gold); }
   .place .acts { display: flex; flex-wrap: wrap; gap: 6px; }
   .place .acts button { padding: 7px 11px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.06); font-weight: 800; font-size: 13.5px; }
   .place .acts button:hover:not(:disabled) { background: var(--chip-hover); }
@@ -105,11 +113,25 @@
   #hud .big small, #hud .row small { font-size: 12px; color: var(--muted); font-weight: 700; }
   #hud .row { font-size: 14px; font-weight: 800; margin-top: 2px; }
   #hud .msg { color: var(--gold); font-size: 13px; font-weight: 800; min-height: 1em; margin-top: 4px; }
-  #hud button { pointer-events: auto; margin-top: 8px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--chip); font-weight: 800; font-size: 13px; }
+  #hud .next { color: var(--gold); font-size: 13.5px; font-weight: 800; margin-top: 4px; }
+  #hud .next:empty { display: none; }
+  #hud button { pointer-events: auto; margin: 8px 4px 0 0; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--chip); font-weight: 800; font-size: 13px; }
   #hud .keys { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.6; }
   #hud-credit { position: fixed; right: 8px; bottom: 6px; z-index: 5; font-size: 10.5px; white-space: pre-line; color: rgba(255,255,255,.75); text-shadow: 0 1px 2px #000; pointer-events: none; max-width: 70vw; text-align: right; }
   #touch { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); z-index: 6; display: grid; grid-template-columns: 64px 64px; gap: 8px; }
   #touch button { height: 64px; border-radius: 16px; border: 1px solid var(--line); background: rgba(9,24,40,.7); font-size: 15px; font-weight: 900; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #say { position: fixed; left: 50%; bottom: max(34px, env(safe-area-inset-bottom)); transform: translate(-50%, 14px); opacity: 0; transition: opacity .5s, transform .5s; z-index: 7; pointer-events: none;
+    display: flex; align-items: center; gap: 16px; width: max-content; max-width: min(620px, calc(100vw - 24px)); padding: 14px 20px; border-radius: 18px; background: rgba(9, 24, 40, .76); border: 1px solid var(--line); backdrop-filter: blur(6px); }
+  #say.show { opacity: 1; transform: translate(-50%, 0); }
+  #say-mark { flex: none; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; font: 900 30px/1 var(--font); }
+  #say p { margin: 0; }
+  #say .t { display: flex; align-items: baseline; gap: 12px; font-size: 19px; }
+  #say-way { color: var(--gold); font-weight: 800; font-size: 13.5px; white-space: nowrap; }
+  #say-count { margin-left: auto; color: var(--muted); font-weight: 800; font-size: 13px; white-space: nowrap; }
+  #say .s { color: var(--accent); font-size: 12.5px; font-weight: 700; }
+  #say .l { margin-top: 5px; font-size: 15.5px; line-height: 1.6; }
+  @media (pointer: coarse) { #say { left: max(12px, env(safe-area-inset-left)); transform: translateY(14px); bottom: 188px; max-width: calc(100vw - 24px); } #say.show { transform: none; } #hud .keys { display: none; } }
+  @media (pointer: coarse) and (max-height: 520px) { #say { bottom: 12px; max-width: calc(100vw - 190px); padding: 10px 14px; } #say-mark { width: 48px; height: 48px; font-size: 24px; } #say .l { font-size: 14px; } }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; transition: .25s; z-index: 60; background: rgba(9,24,40,.95); border: 1px solid var(--line);
     padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; max-width: min(92vw, 560px); pointer-events: none; }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -130,6 +152,7 @@
   <div class="play">
     <button id="btn-vr" class="vr" data-act="vr" disabled>VR で飛ぶ</button>
     <button id="btn-screen" class="sec" data-act="screen">画面で飛ぶ</button>
+    <button id="btn-guide" class="guide" data-act="guide">ゆっくり案内<small>じゅうたんで、名所をひとまわり</small></button>
     <p id="vr-note"></p>
     <p id="now"></p>
   </div>
@@ -145,7 +168,8 @@
   <h2>ダウンロード済み（オフラインで飛べる）</h2>
   <div id="saved" class="places"></div>
 
-  <h2>世界の名所</h2>
+  <h2>世界の名所<span id="stamp-total"></span></h2>
+  <p class="note">名所のそばまで飛ぶと、スタンプがもらえます。</p>
   <div id="cats" class="seg" style="margin-bottom:8px"></div>
   <div id="presets" class="places"></div>
 
@@ -176,7 +200,8 @@
   <h2>画質</h2>
   <div id="quality" class="seg"></div>
   <label class="opt"><input id="clouds" type="checkbox">雲を出す</label>
-  <label class="opt"><input id="sound" type="checkbox">音（風・バーナー・グライダーの昇降計）</label>
+  <label class="opt"><input id="marks" type="checkbox">名所の名前と光の線を出す</label>
+  <label class="opt"><input id="sound" type="checkbox">音（風・羽ばたき・バーナー・グライダーの昇降計など）</label>
 
   <h2>保存の容量</h2>
   <p id="storage" class="note"></p>
@@ -189,6 +214,8 @@
       <li><b>画面</b>：マウスで見回す（クリックで固定・Esc で解除）。乗り物の飛び方では、見た方へ曲がります。Esc でこのメニュー</li>
       <li><b>スマホ・タブレット</b>：ドラッグで見回し（乗り物は見た方へ曲がる）、右下のボタンで前進・上昇（羽ばたき・バーナー・噴射）・下降</li>
       <li>速さは地面からの高さで変わります：低いとゆっくり、高いと速く</li>
+      <li><b>名所</b>：光の線が立っている所です。近くまで行くと、ひとことメモとスタンプが出ます。矢印と距離は、まだ行っていないいちばん近い名所</li>
+      <li><b>ゆっくり案内</b>：じゅうたんが名所をひとまわりします（VR は B / Y のメニューの「名所めぐり」、画面は G キー）。見回すのは自由。どれかボタンを押すと、自分で飛べます</li>
     </ul>
   </details>
   <details>
@@ -211,9 +238,19 @@
   <div class="big"><span id="hud-kmh">0</span> <small>km/h</small></div>
   <div class="row">標高 <span id="hud-alt">0</span> <small>m</small>・地面から <span id="hud-agl">0</span> <small>m</small>・<span id="hud-dir"></span></div>
   <div class="row" id="hud-info"></div>
+  <div class="next" id="hud-next"></div>
   <div class="msg" id="hud-msg"></div>
   <div class="keys" id="hud-keys"></div>
   <button data-act="menu">メニュー（Esc）</button>
+  <button data-act="guide-now" id="hud-guide">ゆっくり案内（G）</button>
+</div>
+<div id="say" role="status">
+  <i id="say-mark"></i>
+  <div>
+    <p class="t"><b id="say-title"></b><span id="say-way"></span><span id="say-count"></span></p>
+    <p class="s" id="say-sub"></p>
+    <p class="l" id="say-line"></p>
+  </div>
 </div>
 <div id="hud-credit"></div>
 <div id="touch" class="hidden">

@@ -26,6 +26,8 @@ export class Flight {
     this.agl = 0;
     this.ground = 0;
     this.onGround = false;
+    this.landed = null; // just touched down: { v (m/s down), air (s spent in the air before) }
+    this.airT = this.wasAir = 0;
     this.yawRate = 0; // rad/s this frame (for the comfort vignette)
     this.accel = 0;
     this.edge = false;
@@ -91,7 +93,11 @@ export class Flight {
     p.addScaledVector(this.vel, dt);
     const g = this.groundAt ? this.groundAt(p.x, p.z) : 0;
     this.ground = g;
+    const was = this.onGround;
     this.onGround = p.y <= g + MIN_CLEAR + 0.05;
+    this.airT = this.onGround ? 0 : this.airT + dt;
+    if (this.onGround && !was) this.landed = { v: Math.max(0, -this.vel.y), air: this.wasAir }; // read by feel.js
+    this.wasAir = this.airT;
     if (p.y < g + MIN_CLEAR) {
       p.y = g + MIN_CLEAR;
       if (this.vel.y < 0) this.vel.y = 0;

@@ -14,7 +14,11 @@ import { Air } from './air.js';
 import { Props } from './props.js';
 import { Sound } from './audio.js';
 import { XRInput, ScreenInput } from './input.js';
-import { MenuPanel, WristHud, CreditBar, Vignette, Pointers, makeHand } from './vrui.js';
+import { MenuPanel, WristHud, CreditBar, CaptionPanel, Vignette, Pointers, makeHand } from './vrui.js';
+import { Sights } from './sights.js';
+import { Guide } from './guide.js';
+import { Feel } from './feel.js';
+import { spotsOf, stamps, TOTAL } from './spots.js';
 import { AreaStore, PRESETS } from './areas.js';
 import { UI } from './ui.js';
 import { OSM_CREDIT } from './sources.js';
@@ -26,7 +30,7 @@ const QUALITY = {
   high: { name: 'きれい', splitK: 2.2, bDist: 4500, scale: 1.0 },
 };
 const SETTINGS_KEY = 'sky-atlas:settings';
-const DEFAULTS = { mode: 'point', speed: 'normal', vignette: true, snap: true, radius: 25, year: 2024, hires: true, buildings: true, quality: 'normal', clouds: true, sound: true, g3d: true };
+const DEFAULTS = { mode: 'point', speed: 'normal', vignette: true, snap: true, radius: 25, year: 2024, hires: true, buildings: true, quality: 'normal', clouds: true, sound: true, g3d: true, marks: true };
 const params = new URLSearchParams(location.search);
 
 class App {
@@ -83,11 +87,13 @@ class App {
     this.pointers = new Pointers(this.rig);
     this.snapReady = true;
     this.props = new Props(this);
-    // Google's 3D tiles (online): the attribution line at the bottom of the view in VR
+    // the attribution line at the lower edge of the view in VR, and the words about a place you reach
     this.creditBar = new CreditBar();
-    this.camera.add(this.creditBar.mesh);
-    this.creditBar.mesh.position.set(0, -0.36, -1.0);
-    this.creditBar.mesh.rotation.x = -0.35;
+    this.caption = new CaptionPanel();
+    this.rig.add(this.creditBar.mesh, this.caption.mesh);
+    this.sights = new Sights(this);
+    this.guide = new Guide(this);
+    this.feel = new Feel(this);
     this.g3d = new Google3D({ scene: this.scene, camera: this.camera, renderer: r, onChange: (st, err) => this.onGoogle(st, err) });
     this.g3d.setQuality(this.settings.quality);
 
@@ -103,6 +109,7 @@ class App {
     addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && this.state === 'screen') this.stop();
       if (e.code === 'KeyM' && this.state === 'screen' && !e.target.closest?.('input')) this.toggleScreenMenu();
+      if (e.code === 'KeyG' && !e.repeat && this.state === 'screen') { if (this.guide.on) this.guide.stop(); else this.startGuide(); }
     });
     r.setAnimationLoop((t, frame) => this.loop(frame));
   }
@@ -174,6 +181,8 @@ class App {
     this.flight.groundAtFull = (x, z) => terrain.heightAt(x, z);
     this.flight.air = world.air = new Air(area);
     this.props.setAir(world.air, this.flight.groundAtFull);
+    this.guide.on = false;
+    this.sights.setArea(world);
     // OpenStreetMap buildings: always loaded, hidden while Google's 3D tiles (which have the buildings) show
     this.ensureBuildings(world);
     this.spawn();
@@ -265,27 +274,84 @@ class App {
   }
   respawn() { this.spawn(); this.toggleMenu(false); }
 
+  // ---- the famous spots, the stamp book, the guided flight ----
+  // a flight begins here: say where you are and what there is to see
+  arrive() {
+    const own = this.sights.own, n = own.length, got = own.filter((it) => it.got).length;
+    this.sights.begin();
+    this.sights.wait = 7;
+    if (n && !this.guide.on) this.say({ title: this.area.name, sub: this.area.sub, line: got === n ? 'スタンプは、ぜんぶそろっています。' : `名所が ${n} つ。光の線が立っている所です。`, count: `${got} / ${n}` }, 6.5);
+  }
+  startGuide() {
+    if (!this.world || !this.sights.items.length) return;
+    this.toggleMenu(false);
+    if (this.state === 'menu') return;
+    this.spawn();
+    this.guide.start();
+    this.arrive();
+    this.say({ title: 'ゆっくり案内', sub: this.area.name, line: `名所をひとまわりします。${this.anyKey()}を押すと、いつでも自分で飛べます。` }, 7);
+  }
+  // on to the next spot: its name, and which way to look. → false while other words are still up
+  guideNext(it) {
+    if (it.said) return true;
+    if (this.t < this.sayUntil) return false;
+    const w = this.way(it.az, this.lookDeg || 0)[1];
+    this.say({ it, title: `つぎは ${it.spot.name}`, sub: it.spot.local, line: w === '前' ? 'このまま、まっすぐ行った先です。' : `${w}のほうです。` }, 5);
+    return true;
+  }
+  guideEnd() { this.say({ title: '案内はここまで', line: `${this.anyKey()}を押したら、あとは好きなように飛んでください。` }, 9); this.sound.chime('soft'); }
+  anyKey() { return this.state === 'vr' ? 'どれかボタン' : matchMedia('(pointer: coarse)').matches ? '右下のボタン' : 'W などのキー'; }
+
+  onSpot(it) {
+    const s = it.spot, mine = this.sights.items.filter((q) => q.spot.home === s.home), fresh = this.sights.stamp(it);
+    const got = mine.filter((q) => q.got).length, all = fresh && got === mine.length;
+    this.say({ it, mark: s.mark, title: s.name, sub: s.local, line: s.line, count: `${got} / ${mine.length}` }, 10);
+    this.sights.wait = 6;
+    this.sound.chime(fresh ? 'got' : 'soft');
+    if (!fresh) return;
+    this.feel.knock(0.55, 90);
+    if (all) this.after = { mark: s.mark, title: 'ぜんぶそろいました！', sub: s.home, line: 'ここの名所は、ひととおりまわりました。次はどこへ行きましょう。', count: `${got} / ${mine.length}` };
+  }
+  say(d, sec) {
+    this.saying = d;
+    this.sayUntil = this.t + sec;
+    if (this.state === 'vr') this.caption.say(d, sec);
+    else this.ui.say(d, sec);
+  }
+  stampBook() {
+    return { here: this.sights.own.slice(0, 12).map((it) => ({ mark: it.spot.mark, name: it.spot.name, got: it.got })), got: stamps.count(), total: TOTAL };
+  }
+  // which way a compass direction lies from where you look: an arrow and a word
+  way(az, deg) {
+    const i = ((Math.round((az * 180 / Math.PI - deg) / 45) % 8) + 8) % 8;
+    return [['↑', '前'], ['↗', '右前'], ['→', '右'], ['↘', '右うしろ'], ['↓', 'うしろ'], ['↙', '左うしろ'], ['←', '左'], ['↖', '左前']][i];
+  }
+
   // ---- play ----
-  startScreen(area) {
+  startScreen(area, guide = false) {
     if (area) this.loadArea(area);
     if (!this.world) return;
     this.state = 'screen';
     this.sin.enabled = true;
     this.startGoogle();
     this.spawn();
+    this.arrive();
     this.ui.showSheet(false);
+    if (guide) this.startGuide();
   }
 
   stop() {
     if (this.renderer.xr.isPresenting) { this.exitVR(); return; }
     this.state = 'menu';
+    this.guide.stop();
+    this.ui.say(null);
     this.sin.enabled = false;
     if (document.pointerLockElement) document.exitPointerLock();
     this.ui.showSheet(true);
   }
   toggleScreenMenu() { this.stop(); }
 
-  async startVR(area) {
+  async startVR(area, guide = false) {
     if (!navigator.xr) return;
     let session;
     try {
@@ -307,13 +373,18 @@ class App {
     this.camera.position.set(0, 0, 0);
     this.camera.rotation.set(0, 0, 0);
     this.spawn();
+    this.arrive();
     this.toggleMenu(false);
+    this.creditBar.follow.reset();
+    if (guide) this.startGuide();
     for (const s of ['L', 'R']) this.hands[s].visible = true;
     session.addEventListener('end', () => {
       Google3D.setXRSession(null);
       this.state = 'menu';
+      this.guide.stop();
       for (const s of ['L', 'R']) this.hands[s].visible = false;
       this.creditBar.show(false);
+      this.caption.show(false);
       this.toggleMenu(false);
       this.pointers.set('L', false); this.pointers.set('R', false);
       this.vignette.update(1, 0, false);
@@ -341,8 +412,9 @@ class App {
       const done = saved && saved.done;
       if (done) used.add(saved.id);
       if (cat !== 'all' && cat !== 'saved' && p.cat !== cat) continue;
-      if (done) out.push({ id: saved.id, name: saved.name, sub: p.sub, offline: true, key: saved });
-      else if (this.online && cat !== 'saved') { const a = this.ui.areaFromPreset(p); out.push({ id: a.id, name: a.name, sub: a.sub, offline: false, key: a }); }
+      const own = spotsOf(p.name), got = stamps.count(own), sub = got ? `${p.sub}・スタンプ ${got} / ${own.length}` : p.sub;
+      if (done) out.push({ id: saved.id, name: saved.name, sub, offline: true, key: saved });
+      else if (this.online && cat !== 'saved') { const a = this.ui.areaFromPreset(p); out.push({ id: a.id, name: a.name, sub, offline: false, key: a }); }
     }
     if (cat === 'all' || cat === 'saved') {
       for (const rec of this.store.list) if (rec.done && !used.has(rec.id)) out.push({ id: rec.id, name: rec.name, sub: rec.sub || `${rec.r} km`, offline: true, key: rec });
@@ -355,11 +427,14 @@ class App {
     this.loadArea(area);
     this.spawn();
     this.toggleMenu(false);
+    this.arrive();
   }
 
   toggleMenu(on = !this.menuOpen) {
     this.menuOpen = on && this.state === 'vr';
     if (this.menuOpen) {
+      this.guide.stop();
+      this.caption.show(false);
       // in front of your face, level
       const h = this.xin.head, q = this.xin.headQuat;
       const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
@@ -427,7 +502,8 @@ class App {
       } else {
         this.pointers.set('L', false); this.pointers.set('R', false);
         // right stick: snap (or smooth) turn — except in the glider, where it is the control stick
-        const sx = this.flight.mode === 'glider' ? 0 : this.xin.hands.R.stick[0];
+        const guided = this.guide.on;
+        const sx = this.flight.mode === 'glider' && !guided ? 0 : this.xin.hands.R.stick[0];
         if (this.settings.snap) {
           if (Math.abs(sx) > 0.7 && this.snapReady) { this.flight.turn(-Math.sign(sx) * Math.PI / 6, headWorld); this.snapReady = false; }
           if (Math.abs(sx) < 0.3) this.snapReady = true;
@@ -435,7 +511,12 @@ class App {
           this.flight.turn(-sx * dt * 1.4, headWorld);
           this.flight.yawRate = Math.max(this.flight.yawRate, Math.abs(sx) * 1.4);
         }
-        if (w && w.terrain.started) this.flight.update(dt, { xr: true, inp: this.xin, headLocal: this.xin.head, headWorld });
+        // a guided flight: any button gives the controls back (turning with the stick is fine)
+        if (guided && this.guide.t > 0.4 && this.xin.pressed.length) this.guide.stop();
+        if (w && w.terrain.started) {
+          if (this.guide.on) { this.flight.yawRate = this.flight.accel = 0; this.guide.update(dt); }
+          else this.flight.update(dt, { xr: true, inp: this.xin, headLocal: this.xin.head, headWorld });
+        }
       }
       this.rig.updateMatrixWorld();
       camWorld.copy(this.xin.head).applyMatrix4(this.rig.matrixWorld);
@@ -444,8 +525,15 @@ class App {
     } else {
       if (this.state === 'screen' && w) {
         const f = this.flight;
-        if (w.terrain.started) f.update(dt, { xr: false, sin: this.sin, headLocal: this.camera.position });
-        this.rig.rotation.y = f.M.heading ? f.heading : 0;
+        if (this.guide.on && this.guide.t > 0.4 && this.sin.busy()) this.guide.stop();
+        if (this.guide.on) {
+          this.sin.yaw += this.sin.axis(['ArrowRight'], ['ArrowLeft']) * dt * 1.2;
+          if (w.terrain.started) this.guide.update(dt);
+          this.guide.face(dt, this.sin, this.rig.rotation.y, this.camera.getWorldPosition(camWorld));
+        } else {
+          if (w.terrain.started) f.update(dt, { xr: false, sin: this.sin, headLocal: this.camera.position });
+          this.rig.rotation.y = f.M.heading ? f.heading : 0;
+        }
         this.camera.rotation.set(this.sin.pitch, this.sin.yaw, 0);
       } else if (w) this.attract(dt);
       this.camera.updateMatrixWorld();
@@ -459,6 +547,15 @@ class App {
     }
     if (this.settings.g3d) this.g3d.update(dt, w ? camWorld : null, (x, z) => (w ? w.terrain.heightAt(x, z) : { h: 0, z: -1 }));
     this.applyView();
+    if (w) {
+      const came = this.sights.update(dt, camWorld, { active: this.state !== 'menu', marks: this.settings.marks, xr, still: this.menuOpen, reach: this.guide.on ? 1.3 : 1 });
+      if (came) this.onSpot(came);
+    }
+    if (xr) {
+      this.creditBar.follow.update(dt, this.xin.head, this.xin.headQuat);
+      this.caption.update(dt, this.xin.head, this.xin.headQuat);
+    }
+    if (this.after && this.t > this.sayUntil && this.state !== 'menu') { this.say(this.after, 8); this.after = null; this.sound.chime('all'); }
     this.sky.update(camWorld, dt, this.settings.clouds);
     // the mode's props (broom, basket, cockpit…) and sound
     const f = this.flight;
@@ -466,11 +563,12 @@ class App {
     if (this.state !== 'menu') this.props.update(dt, f, xr ? this.xin : null, xr ? this.xin.head : this.camera.position, xr);
     this.sound.update(dt, {
       speed: this.state === 'menu' ? 0 : f.speed,
-      fire: f.mode === 'balloon' ? f.st.burner || 0 : f.mode === 'jetpack' ? f.st.thr || 0 : 0,
-      fireTone: f.mode === 'jetpack' ? 'jet' : 'burner',
-      vario: f.mode === 'glider' && this.state !== 'menu',
+      fire: this.state === 'menu' || this.guide.on ? 0 : f.mode === 'balloon' ? f.st.burner || 0 : f.mode === 'jetpack' ? f.st.thr || 0 : f.mode === 'glider' ? f.st.motor || 0 : 0,
+      fireTone: f.mode === 'jetpack' ? 'jet' : f.mode === 'glider' ? 'motor' : 'burner',
+      vario: f.mode === 'glider' && this.state !== 'menu' && !this.guide.on,
       climb: f.st.vy || 0,
     });
+    this.feel.update(dt, f, xr ? this.xin : null, this.state !== 'menu' && !this.menuOpen && !this.guide.on);
     this.updateHud(camWorld);
     this.renderer.render(this.scene, this.camera);
     if (!this.firstFrame) { this.firstFrame = true; document.getElementById('loading').classList.add('hidden'); }
@@ -502,9 +600,9 @@ class App {
       const local = hit ? this.rig.worldToLocal(hit.point.clone()) : null;
       this.pointers.set(s, true, h.ray.o, h.ray.d, hit ? hit.distance : 1.0, local);
       if (hit && hit.button && (!best || hit.distance < best.hit.distance)) best = { s, hit };
-      if (hit && this.xin.was(s, 0) && hit.button) { hit.button.onClick?.(); if (this.menu.visible) this.menu.redraw(); }
+      if (hit && this.xin.was(s, 0) && hit.button) { this.sound.tick(1100, 0.05); this.xin.buzz(s, 0.5, 30); hit.button.onClick?.(); if (this.menu.visible) this.menu.redraw(); }
     }
-    this.menu.setHover(best ? best.hit.button.id : null);
+    if (this.menu.setHover(best ? best.hit.button.id : null)) { this.sound.tick(); this.xin.buzz(best.s, 0.15, 14); }
   }
 
   updateHud(cam) {
@@ -513,7 +611,8 @@ class App {
     if (this.t - (this.hudT || 0) < 0.2) return;
     this.hudT = this.t;
     const f = this.flight;
-    const deg = ((-(this.state === 'vr' ? this.rig.rotation.y + new THREE.Euler().setFromQuaternion(this.xin.headQuat, 'YXZ').y : this.sin.yaw) * 180) / Math.PI % 360 + 360) % 360;
+    const deg = ((-(this.rig.rotation.y + (this.state === 'vr' ? new THREE.Euler().setFromQuaternion(this.xin.headQuat, 'YXZ').y : this.sin.yaw)) * 180) / Math.PI % 360 + 360) % 360;
+    this.lookDeg = deg;
     const dirs = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
     if (f.msg) { this.flash = f.msg; this.flashT = this.t + 2.5; f.msg = ''; }
     const flash = this.flashT > this.t ? this.flash : '';
@@ -525,9 +624,21 @@ class App {
       alt: Math.round(cam.y),
       agl: Math.round(Math.max(0, cam.y - f.ground)),
       msg,
-      mode: f.M.name,
-      info: f.info,
+      mode: this.guide.on ? 'ゆっくり案内' : f.M.name,
+      info: this.guide.on ? '' : f.info,
+      next: '',
     };
+    // the next place to see, and which way it lies
+    const next = this.guide.on ? this.guide.spot : this.sights.next();
+    if (next && next.g != null) {
+      const [arrow] = this.way(next.az, deg);
+      d.next = `${arrow} ${next.spot.name}　${next.hd < 1000 ? `${Math.max(10, Math.round(next.hd / 10) * 10)} m` : `${(next.hd / 1000).toFixed(1)} km`}`;
+    }
+    const it = this.saying && this.saying.it;
+    if (it) {
+      const w = this.way(it.az, deg), t = w[1] === '前' ? '' : w.join(' ');
+      if (this.state === 'vr') this.caption.setWay(t); else this.ui.sayWay(t);
+    }
     if (this.state === 'vr') this.hud.set(d);
     else if (this.state === 'screen') this.ui.hud(d, this.world.terrain.stats);
     // the data credit (Google's changes with the tiles on screen)
@@ -535,7 +646,10 @@ class App {
     this.ui.credit(credit, label);
     const bar = this.state === 'vr';
     if (bar !== this.creditBar.visible) this.creditBar.show(bar);
-    if (bar) this.creditBar.set(credit, label);
+    // which map is showing: said for a while when it changes, and whenever the menu is open; the credit always
+    const kind = label.replace(/[\d ]+秒.*/, '');
+    if (kind !== this.labelKind) { this.labelKind = kind; this.labelT = this.t + 12; }
+    if (bar) this.creditBar.set(credit, this.menuOpen || this.t < this.labelT ? label : '');
   }
 }
 

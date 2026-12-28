@@ -1,7 +1,9 @@
 // js/sky.js — the sky dome (a gradient that deepens as you climb), the sun, haze that thins with altitude,
 // and a few soft clouds around you.
 import * as THREE from 'three';
+import { CloudBatch } from './clouds.js';
 
+const WRAP = 60000; // m: the size of the repeating cloud field
 export const SUN_DIR = new THREE.Vector3(-0.45, 0.62, 0.64).normalize(); // from the south-west, mid-afternoon
 
 export class Sky {
@@ -52,37 +54,17 @@ export class Sky {
     scene.add(this.dome);
     scene.fog = new THREE.Fog(this.uniforms.uHorizon.value.clone(), 1000, 60000);
     this.clouds = this.makeClouds();
-    scene.add(this.clouds);
+    scene.add(this.clouds.mesh);
   }
 
   makeClouds() {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const x = c.getContext('2d');
-    for (let i = 0; i < 9; i++) {
-      const px = 30 + Math.random() * 68, py = 40 + Math.random() * 48, r = 18 + Math.random() * 26;
-      const g = x.createRadialGradient(px, py, 0, px, py, r);
-      g.addColorStop(0, 'rgba(255,255,255,0.55)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = g;
-      x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
+    const list = [];
+    for (let i = 0; i < 15; i++) {
+      const x = (Math.random() - 0.5) * WRAP, z = (Math.random() - 0.5) * WRAP, y = 1900 + Math.random() * 2600, w = 1700 + Math.random() * 2300;
+      list.push({ x, y, z, w, h: w * 0.62 });
+      if (i % 2) list.push({ x: x + w * (0.45 + Math.random() * 0.3), y: y - w * 0.06, z: z + (Math.random() - 0.5) * w, w: w * 0.6, h: w * 0.36 });
     }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const group = new THREE.Group();
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: true, opacity: 0.85 });
-    this.cloudSeed = [];
-    for (let i = 0; i < 26; i++) {
-      const s = new THREE.Sprite(mat);
-      const a = Math.random() * Math.PI * 2, d = 4000 + Math.random() * 26000;
-      const y = 1800 + Math.random() * 2600;
-      const w = 1500 + Math.random() * 2500;
-      s.scale.set(w, w * 0.45, 1);
-      s.userData.off = new THREE.Vector3(Math.cos(a) * d, y, Math.sin(a) * d);
-      group.add(s);
-    }
-    group.renderOrder = 2;
-    return group;
+    return new CloudBatch(list, { wrap: WRAP, opacity: 0.92 });
   }
 
   // camera world position, height above the sea
@@ -94,22 +76,16 @@ export class Sky {
     const f = this.scene.fog;
     f.far = Math.min(450000, 45000 + alt * 22);
     f.near = f.far * 0.04;
-    // clouds wrap around you (a field that slides with the camera, so you never fly out of it)
-    this.clouds.visible = showClouds;
-    if (showClouds) {
-      const W = 60000;
-      for (const s of this.clouds.children) {
-        const o = s.userData.off;
-        o.x += dt * 4; // a slow drift
-        s.position.set(cam.x + ((((o.x - cam.x) % W) + W * 1.5) % W) - W / 2, o.y, cam.z + ((((o.z - cam.z) % W) + W * 1.5) % W) - W / 2);
-      }
-    }
+    // the cloud field repeats around you, so you never fly out of it; a slow drift
+    this.clouds.mesh.visible = showClouds;
+    this.clouds.uniforms.uDrift.value = (this.clouds.uniforms.uDrift.value + dt * 4) % WRAP;
+    this.clouds.update(cam);
   }
 
   dispose() {
     this.dome.geometry.dispose();
     this.dome.material.dispose();
     this.dome.removeFromParent();
-    this.clouds.removeFromParent();
+    this.clouds.dispose();
   }
 }

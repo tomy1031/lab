@@ -6,6 +6,7 @@ import { S2_YEARS, NOMINATIM, aerialFor } from './sources.js';
 import { MapPicker } from './map.js';
 import { MODES, MODE_ORDER } from './modes.js';
 import { googleKey, looksLikeKey, rootsToday } from './google3d.js';
+import { spotsOf, stamps, TOTAL } from './spots.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -70,7 +71,7 @@ export class UI {
       this.render();
     });
     $('year').addEventListener('change', (e) => this.app.setSetting('year', +e.target.value));
-    for (const [id, key] of [['hires', 'hires'], ['bld', 'buildings'], ['clouds', 'clouds'], ['sound', 'sound']]) {
+    for (const [id, key] of [['hires', 'hires'], ['bld', 'buildings'], ['clouds', 'clouds'], ['sound', 'sound'], ['marks', 'marks']]) {
       $(id).addEventListener('change', (e) => this.app.setSetting(key, e.target.checked));
     }
     // touch buttons while flying on a phone / tablet
@@ -99,14 +100,16 @@ export class UI {
     const [kind, i] = (arg || '').split(':');
     const area = kind ? this.entry(kind, +i) : null;
     // offline, only downloaded areas can be flown
-    const target = ['vr', 'screen'].includes(act) ? area || app.area || app.defaultArea() : area;
-    if (['vr', 'screen', 'fly', 'view'].includes(act) && !app.online && target && !app.isSaved(target)) {
+    const target = ['vr', 'screen', 'guide'].includes(act) ? area || app.area || app.defaultArea() : area;
+    if (['vr', 'screen', 'fly', 'view', 'guide'].includes(act) && !app.online && target && !app.isSaved(target)) {
       this.toast('オフラインでは、ダウンロード済みのエリアだけ飛べます');
       return;
     }
     switch (act) {
       case 'vr': app.startVR(target); break;
       case 'screen': app.startScreen(target); break;
+      case 'guide': if (this.xr) app.startVR(target, true); else app.startScreen(target, true); break;
+      case 'guide-now': if (app.guide.on) app.guide.stop(); else app.startGuide(); break;
       case 'fly': if (this.xr) app.startVR(area); else app.startScreen(area); break;
       case 'view': app.loadArea(area); this.toast(`${area.name} を表示しています`); break;
       case 'dl': this.download(area); break;
@@ -187,6 +190,13 @@ export class UI {
       : `保存したエリア：${fmtBytes(saved)}`;
   }
 
+  // an area's stamps: red ones are places you have been
+  stampRow(name) {
+    const list = spotsOf(name);
+    if (!list.length) return '';
+    return `<div class="stamps">${list.map((s) => `<span class="${stamps.has(s.id) ? 'got' : ''}"><i>${esc(s.mark)}</i>${esc(s.name)}</span>`).join('')}</div>`;
+  }
+
   // one place card. kind: saved | preset | result | picked
   card(kind, i, area, title, sub) {
     const app = this.app;
@@ -199,10 +209,12 @@ export class UI {
     const aerial = plan.aerial ? `・高精細写真（${plan.aerial.id === 'gsi' ? '国土地理院' : plan.aerial.name}）` : '';
     const arg = `${kind}:${i}`;
     let meta, buttons = '';
+    const row = this.stampRow(area.name), guide = (off) => (row ? `<button data-act="guide" data-arg="${arg}" ${off ? 'disabled' : ''}>ゆっくり案内</button>` : '');
     const flyLabel = this.xr ? 'VR で飛ぶ' : '飛ぶ';
     if (saved && saved.done) {
       meta = `★ ダウンロード済み・半径 ${saved.r} km・${fmtBytes(saved.bytes || 0)}${saved.bcount ? `・建物 ${saved.bcount.toLocaleString()} 棟` : ''}${saved.wcount ? '・城壁' : ''}`;
       buttons = `<button class="go" data-act="fly" data-arg="${arg}">${flyLabel}</button>`
+        + guide(false)
         + (this.xr ? `<button data-act="screen" data-arg="${arg}">画面で</button>` : '')
         + `<button data-act="view" data-arg="${arg}">背景に表示</button>`
         + `<button class="del" data-act="del" data-arg="${arg}">削除</button>`;
@@ -210,12 +222,13 @@ export class UI {
       meta = saved ? `途中まで（${fmtBytes(saved.bytes || 0)}）・半径 ${plan.area.r} km` : `半径 ${plan.area.r} km${aerial}${plan.buildings ? '・建物' : ''}・約 ${fmtBytes(est.bytes)}`;
       buttons = `<button class="go" data-act="dl" data-arg="${arg}" ${this.dl || !app.online ? 'disabled' : ''}>${saved ? 'つづきから' : 'ダウンロード'}</button>`
         + `<button data-act="fly" data-arg="${arg}" ${app.online ? '' : 'disabled'}>オンラインで${this.xr ? ' VR' : '飛ぶ'}</button>`
+        + guide(!app.online)
         + `<button data-act="view" data-arg="${arg}" ${app.online ? '' : 'disabled'}>背景に表示</button>`
         + (saved ? `<button class="del" data-act="del" data-arg="${arg}">削除</button>` : '');
     }
     const prog = dl ? `<div class="prog"><div class="bar"><i style="width:${Math.round((dl.p.done / Math.max(1, dl.p.total)) * 100)}%"></i></div><span id="prog-text"></span><button data-act="stop-dl">中止</button></div>` : '';
     const cur = app.area && app.area.id === plan.area.id ? ' current' : '';
-    return `<article class="place${cur}"><div class="t"><b>${esc(title)}</b><small>${esc(sub)}</small></div><p class="meta">${esc(meta)}</p>${prog}<div class="acts">${buttons}</div></article>`;
+    return `<article class="place${cur}"><div class="t"><b>${esc(title)}</b><small>${esc(sub)}</small></div><p class="meta">${esc(meta)}</p>${row}${prog}<div class="acts">${buttons}</div></article>`;
   }
 
   progress() {
@@ -237,6 +250,9 @@ export class UI {
     $('net').textContent = app.online ? 'オンライン' : 'オフライン';
     $('net').className = 'net ' + (app.online ? 'on' : 'off');
     $('now').innerHTML = app.area ? `表示中：<b>${esc(app.area.name)}</b>` : '';
+    const here = app.area || app.store.list.find((a) => a.done) || PRESETS[0];
+    $('btn-guide').classList.toggle('hidden', !(here && spotsOf(here.name).length));
+    $('stamp-total').textContent = `スタンプ ${stamps.count()} / ${TOTAL}`;
     // saved
     const saved = app.store.list;
     $('saved').innerHTML = saved.length
@@ -252,6 +268,7 @@ export class UI {
     $('hires').checked = s.hires;
     $('bld').checked = s.buildings;
     $('clouds').checked = s.clouds;
+    $('marks').checked = s.marks;
     $('quality').innerHTML = [['low', '軽い'], ['normal', 'ふつう'], ['high', 'きれい']].map(([k, n]) => `<button class="chip" data-act="quality" data-arg="${k}" aria-pressed="${s.quality === k}">${n}</button>`).join('');
     $('modes').innerHTML = MODE_ORDER.map((k) => `<button class="chip" data-act="mode" data-arg="${k}" aria-pressed="${s.mode === k}">${MODES[k].name}<small>${MODES[k].sub}</small></button>`).join('');
     const M = MODES[s.mode] || MODES.point;
@@ -298,7 +315,7 @@ export class UI {
   hud(d, st) {
     const el = $('hud');
     if (el.classList.contains('hidden')) return;
-    const k = `${d.name}|${d.kmh}|${d.alt}|${d.agl}|${d.dir}|${d.msg}|${st.loading}|${d.mode}|${d.info}`;
+    const k = `${d.name}|${d.kmh}|${d.alt}|${d.agl}|${d.dir}|${d.msg}|${st.loading}|${d.mode}|${d.info}|${d.next}`;
     if (k === this.hudKey) return;
     this.hudKey = k;
     $('hud-name').textContent = d.name;
@@ -307,10 +324,31 @@ export class UI {
     $('hud-agl').textContent = d.agl.toLocaleString();
     $('hud-dir').textContent = d.dir;
     $('hud-info').textContent = `${d.mode}${d.info ? '・' + d.info : ''}`;
-    const keys = (MODES[this.app.flight.mode] || MODES.point).keys;
+    $('hud-next').textContent = d.next;
+    const guided = this.app.guide.on, gl = (guided ? '自分で飛ぶ' : 'ゆっくり案内') + (matchMedia('(pointer: coarse)').matches ? '' : '（G）');
+    if ($('hud-guide').textContent !== gl) $('hud-guide').textContent = gl;
+    $('hud-guide').classList.toggle('hidden', !this.app.sights.items.length);
+    const keys = guided ? 'マウスやドラッグで、好きな所を見てください' : (MODES[this.app.flight.mode] || MODES.point).keys;
     if ($('hud-keys').textContent !== keys) $('hud-keys').textContent = keys;
     $('hud-msg').textContent = d.msg || (st.loading > 0 ? `読み込み中 ${st.loading}` : '');
   }
+
+  // the words about a place you reach (null: put them away)
+  say(d, sec = 8) {
+    const el = $('say');
+    clearTimeout(this.st);
+    if (!d) { el.classList.remove('show'); return; }
+    $('say-mark').textContent = d.mark || '';
+    $('say-mark').classList.toggle('hidden', !d.mark);
+    $('say-title').textContent = d.title;
+    $('say-sub').textContent = d.sub || '';
+    $('say-way').textContent = '';
+    $('say-count').textContent = d.count || '';
+    $('say-line').textContent = d.line || '';
+    el.classList.add('show');
+    this.st = setTimeout(() => el.classList.remove('show'), sec * 1000);
+  }
+  sayWay(t) { if ($('say-way').textContent !== t) $('say-way').textContent = t; }
 
   toast(msg, ms = 4000) {
     const t = $('toast');

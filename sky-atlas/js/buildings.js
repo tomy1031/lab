@@ -346,6 +346,18 @@ export class Buildings {
     }
   }
 
+  // the highest roof within r metres of a point (m above the ground; 0 where there is none)
+  roofAt(x, z, r) {
+    let top = 0;
+    const d = this.data, cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+    for (let a = cx - 1; a <= cx + 1; a++) for (let b = cz - 1; b <= cz + 1; b++) {
+      const ch = this.chunks.get(`${a},${b}`);
+      if (!ch || Math.abs(ch.x - x) > CHUNK / 2 + r || Math.abs(ch.z - z) > CHUNK / 2 + r) continue;
+      for (const i of ch.ids) if (d.h[i] > top && Math.hypot(d.xz[this.starts[i]] - x, d.xz[this.starts[i] + 1] - z) < r) top = d.h[i];
+    }
+    return top;
+  }
+
   update(cam, now = performance.now(), budgetMs = 3) {
     const t0 = performance.now();
     let shown = 0, tris = 0;

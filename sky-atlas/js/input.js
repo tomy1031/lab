@@ -49,6 +49,7 @@ export class XRInput {
         h.last = (h.last || new THREE.Vector3()).copy(h.pos);
       }
       const g = src.gamepad;
+      h.pad = g || null;
       if (g) {
         h.trigger = g.buttons[0] ? g.buttons[0].value : 0;
         h.grip = g.buttons[1] ? g.buttons[1].value : 0;
@@ -60,6 +61,14 @@ export class XRInput {
       }
     }
     for (const s of ['L', 'R']) if (!seen[s]) { const h = this.hands[s]; h.on = false; h.trigger = 0; h.grip = 0; h.stick = [0, 0]; h.buttons = []; h.last = null; h.vel.set(0, 0, 0); }
+  }
+  // vibration: side L | R | *, strength 0..1, milliseconds
+  buzz(side, k, ms) {
+    for (const s of ['L', 'R']) {
+      if (side !== '*' && s !== side) continue;
+      const pad = this.hands[s].on && this.hands[s].pad, a = pad && pad.hapticActuators && pad.hapticActuators[0];
+      if (a && a.pulse && k > 0.01) { try { a.pulse(Math.min(1, k), ms)?.catch?.(() => {}); } catch { /* no motor */ } }
+    }
   }
   was(side, i) { return this.pressed.some(([s, b]) => (side === '*' || s === side) && b === i); }
 }
@@ -110,6 +119,12 @@ export class ScreenInput {
   look(dx, dy, k) {
     this.yaw -= dx * k;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * k));
+  }
+  // any key or button that flies (looking around with the mouse, a finger or the ← → keys is not one)
+  busy() {
+    for (const k of this.keys) if (!['ArrowLeft', 'ArrowRight', 'KeyG', 'KeyM', 'Escape', 'Tab', 'ShiftLeft', 'ShiftRight', 'AltLeft', 'MetaLeft'].includes(k)) return true;
+    const t = this.touch;
+    return !!(t.fwd || t.back || t.up || t.down);
   }
   axis(neg, pos) {
     let v = 0;
