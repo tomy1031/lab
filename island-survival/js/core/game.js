@@ -83,6 +83,7 @@ export class Game {
     this.ended = false;
     this.rng = new RNG(setup.seed * 977 + 13);
     this.ensureWorld(setup.seed || 7);
+    this.world.flora.field.fine = 1;
     this.clock = new Clock(setup.dayMinutes || 24, 8 * 60);
     this.bus.emit('game:new', setup);
     // systems are created by the game module that knows the content (js/core/systems.js)
@@ -185,6 +186,7 @@ export class Game {
     const cam = this.renderer.camera;
     if (this.ambient) {
       // title fly-over
+      this.world.flora.field.fine = this.renderer.qname === 'low' ? 2 : 2.6;
       const a = performance.now() / 1000 * 0.03;
       cam.position.set(Math.cos(a) * 260, 70, Math.sin(a) * 260);
       cam.lookAt(0, 8, 0);

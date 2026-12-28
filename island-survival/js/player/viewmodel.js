@@ -2,6 +2,7 @@
 // Simple procedural models + small animations: idle sway, walk bob, swing (chop/hit), thrust (spear/knife),
 // draw/release (bow), cast/reel (rod), throw (net/stone/spear), aim/recoil (gun), strike (flint), eat/drink.
 import * as THREE from 'three';
+import { HAND_MAT, MODELS, UP_TO_GRIP, handGeometry, knifeModel } from './handmodels.js';
 
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0, ...o });
 const MAT = {
@@ -29,10 +30,10 @@ function hand(side = 1) {
 /** tool builders → Group whose origin is the grip; the tool points along −z (forward) or +y (up) */
 const TOOLS = {
   none: () => new THREE.Group(),
-  knife: () => { const g = new THREE.Group(); const h = cyl(0.014, 0.016, 0.11, MAT.darkWood); h.rotation.x = Math.PI / 2; g.add(h); const b = box(0.008, 0.035, 0.16, MAT.metal, 0, 0.008, -0.13); g.add(b); return g; },
-  machete: () => { const g = TOOLS.knife(); g.children[1].scale.set(1, 1.3, 2.6); g.children[1].position.z = -0.27; return g; },
-  axe: () => { const g = new THREE.Group(); const h = cyl(0.016, 0.018, 0.55, MAT.wood); h.position.y = 0.2; g.add(h); const head = box(0.02, 0.09, 0.14, MAT.metal, 0, 0.44, -0.05); g.add(head); return g; },
-  stone_axe: () => { const g = new THREE.Group(); const h = cyl(0.016, 0.018, 0.5, MAT.wood); h.position.y = 0.18; g.add(h); const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.06, 0), MAT.stone); s.scale.set(0.5, 0.9, 1.4); s.position.set(0, 0.4, -0.05); g.add(s); const r = cyl(0.022, 0.022, 0.05, MAT.rope); r.position.y = 0.4; g.add(r); return g; },
+  knife: () => knifeModel(1),
+  machete: () => knifeModel(2.3),
+  axe: MODELS.axe,
+  stone_axe: MODELS.stone_axe,
   spear: () => { const g = new THREE.Group(); const s = cyl(0.014, 0.016, 1.7, MAT.wood); s.rotation.x = Math.PI / 2; s.position.z = -0.45; g.add(s); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.14, 6), MAT.flint); tip.rotation.x = -Math.PI / 2; tip.position.z = -1.36; g.add(tip); return g; },
   club: () => { const g = new THREE.Group(); const s = cyl(0.035, 0.018, 0.6, MAT.wood); s.position.y = 0.25; g.add(s); return g; },
   bow: () => {
@@ -49,8 +50,8 @@ const TOOLS = {
   },
   rod: () => {
     const g = new THREE.Group();
-    const r = cyl(0.006, 0.015, 1.9, MAT.wood, 6); r.position.y = 0.9; r.rotation.x = -0.25; g.add(r);
-    const reel = cyl(0.03, 0.03, 0.03, MAT.dark, 10); reel.rotation.z = Math.PI / 2; reel.position.set(0.03, 0.15, 0); g.add(reel);
+    const r = cyl(0.006, 0.015, 1.9, MAT.wood, 6); r.position.set(0, 0.872, -0.2227); r.rotation.x = -0.25; g.add(r);
+    const reel = cyl(0.03, 0.03, 0.03, MAT.dark, 10); reel.rotation.z = Math.PI / 2; reel.position.set(0.026, 0.13, -0.033); g.add(reel);
     const ln = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 1.82, -0.46), new THREE.Vector3(0, 0.5, -1.5)]);
     const line = new THREE.Line(ln, MAT.line); line.name = 'line'; g.add(line);
     return g;
@@ -76,17 +77,23 @@ const TOOLS = {
 // rest poses for the right hand per tool family (position relative to the camera, rotation)
 const HOLD = {
   default: { p: [0.27, -0.3, -0.45], r: [0.15, 0, 0] },
-  long: { p: [0.33, -0.4, -0.46], r: [0.55, 0.25, 0] },       // axe, club, torch, stick, shovel, hammer (blade up)
-  spear: { p: [0.26, -0.32, -0.3], r: [0, 0.04, 0] },
+  long: { p: [0.25, -0.3, -0.46], r: [0.32, 0.3, 0.08] },       // axe, club, torch, stick, shovel, hammer (blade up)
+  spear: { p: [0.24, -0.23, -0.34], r: [0.03, 0.06, 0] },
   bow: { p: [-0.18, -0.12, -0.55], r: [0, 0, 0.12] },        // bow held in the LEFT hand
-  rod: { p: [0.28, -0.38, -0.4], r: [0.15, 0.05, 0] },
+  rod: { p: [0.23, -0.27, -0.42], r: [0.1, 0.05, 0] },
   gun: { p: [0.2, -0.22, -0.42], r: [0, 0, 0] },
   rifle: { p: [0.18, -0.24, -0.3], r: [0, 0, 0] },
   small: { p: [0.25, -0.28, -0.42], r: [0.1, 0, 0] },
+  knife: { p: [0.25, -0.24, -0.45], r: [0.18, 0.2, 0.1] },
 };
-const FAMILY = { axe: 'long', stone_axe: 'long', club: 'long', torch: 'long', stick: 'long', shovel: 'long', hammer: 'long', spear: 'spear', bow: 'bow', rod: 'rod', pistol: 'gun', rifle: 'rifle', knife: 'small', machete: 'small', flint: 'small', stone: 'small', bottle: 'small', coconut: 'small', food: 'small', rope: 'small', leaf: 'small', net: 'small', pot: 'small', steel: 'small' };
+const FAMILY = { axe: 'long', stone_axe: 'long', club: 'long', torch: 'long', stick: 'long', shovel: 'long', hammer: 'long', spear: 'spear', bow: 'bow', rod: 'rod', pistol: 'gun', rifle: 'rifle', knife: 'knife', machete: 'knife', flint: 'small', stone: 'small', bottle: 'small', coconut: 'small', food: 'small', rope: 'small', leaf: 'small', net: 'small', pot: 'small', steel: 'small' };
 
 export const VIEW_TOOLS = Object.keys(TOOLS);
+/** a new model of a tool (for the VR hand), and how it sits in the hand: 'up' (a handle in the fist, the tool on top),
+ *  'fwd' (pointing forward), 'left' (a bow), 'palm' (lying in the open hand) */
+export const buildTool = (name) => (TOOLS[name] || TOOLS.food)();
+export const GRIP = { axe: 'up', stone_axe: 'up', club: 'up', torch: 'up', stick: 'up', shovel: 'up', hammer: 'up', rod: 'up', spear: 'fwd', knife: 'fwd', machete: 'fwd', pistol: 'fwd', rifle: 'fwd', bow: 'left' };
+const TRUE_SIZE = new Set(['axe', 'stone_axe']); // modelled at the size they really have (the older long tools are too long)
 
 export class ViewModel {
   constructor(camera) {
@@ -99,7 +106,8 @@ export class ViewModel {
     this.root.add(this.right, this.left);
     this.rHand = hand(1); this.rHand.rotation.set(0, 0, 0);
     this.lHand = hand(-1); this.lHand.scale.x = -1;
-    this.right.add(this.rHand); this.left.add(this.lHand);
+    this.rFist = new THREE.Mesh(handGeometry(1, 'fist'), HAND_MAT); this.lFist = new THREE.Mesh(handGeometry(-1, 'fist'), HAND_MAT);
+    this.right.add(this.rHand, this.rFist); this.left.add(this.lHand, this.lFist);
     this.tool = null;
     this.toolName = 'none';
     this.anim = null;       // { kind, t, dur }
@@ -118,8 +126,14 @@ export class ViewModel {
     this.tool = TOOLS[name]();
     this.family = FAMILY[name] || 'default';
     const hold = HOLD[this.family];
-    if (this.family === 'bow') { this.left.add(this.tool); this.tool.position.set(0, 0.02, -0.02); }
-    else { this.right.add(this.tool); this.tool.position.set(0, 0.02, -0.04); if (this.family === 'long') this.tool.scale.setScalar(0.72); }
+    const grip = GRIP[name];
+    this.rHand.visible = !grip || grip === 'left'; this.rFist.visible = !this.rHand.visible;
+    this.lFist.visible = grip === 'left'; this.lHand.visible = !this.lFist.visible;
+    const up = grip === 'up' || grip === 'left';
+    this.rFist.geometry = handGeometry(1, grip === 'fwd' ? 'fwd' : 'fist');
+    for (const f of [this.rFist, this.lFist]) { f.quaternion.identity(); if (up) f.quaternion.copy(UP_TO_GRIP).invert(); }
+    if (this.family === 'bow') { this.left.add(this.tool); this.tool.position.set(0, 0, 0); }
+    else { this.right.add(this.tool); this.tool.position.set(0, grip ? 0 : 0.02, grip ? 0 : -0.04); if (this.family === 'long' && !TRUE_SIZE.has(name)) this.tool.scale.setScalar(0.72); }
     this.tool.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 10; } });
     this.hold = hold;
     this.leftVisible = ['bow', 'rifle', 'rod'].includes(this.family) || name === 'flint' || name === 'net';
@@ -128,7 +142,7 @@ export class ViewModel {
   }
 
   play(kind, dur) {
-    const D = { swing: 0.42, thrust: 0.35, cast: 0.7, throw: 0.55, recoil: 0.25, strike: 0.3, eat: 0.9, drink: 1.0, pick: 0.4, release: 0.25, rub: 0.25, reel: 0.2, hammer: 0.35 };
+    const D = { swing: 0.42, chop: 0.56, thrust: 0.35, cast: 0.7, throw: 0.55, recoil: 0.25, strike: 0.3, eat: 0.9, drink: 1.0, pick: 0.4, release: 0.25, rub: 0.25, reel: 0.2, hammer: 0.35 };
     this.anim = { kind, t: 0, dur: dur || D[kind] || 0.4 };
   }
 
@@ -156,6 +170,12 @@ export class ViewModel {
         case 'swing': case 'hammer': {
           const up = u < 0.35 ? u / 0.35 : 1 - (u - 0.35) / 0.65;
           rx += up * -1.1 + (u > 0.35 ? (1 - up) * 0.4 : 0); py += up * 0.12; pz += up * 0.05; px -= up * 0.05; break;
+        }
+        case 'chop': { // back over the shoulder, down, stuck in the wood for a moment, out again (the edge arrives at half time)
+          const up = u < 0.3 ? Math.sin((u / 0.3) * Math.PI / 2) : u < 0.5 ? 1 - ((u - 0.3) / 0.2) ** 2 * 1.75 : u < 0.68 ? -0.75 : -0.75 * (1 - (u - 0.68) / 0.32);
+          rx += up > 0 ? up * 0.75 : up * 0.95; ry += up > 0 ? -up * 0.35 : -up * 0.5; rz += up > 0 ? -up * 0.25 : -up * 0.35;
+          px += up > 0 ? up * 0.06 : up * 0.16; py += up > 0 ? up * 0.16 : -up * 0.07; pz += up > 0 ? up * 0.12 : up * 0.3;
+          if (u > 0.5 && u < 0.62) py += Math.sin((u - 0.5) * 90) * 0.004; break;
         }
         case 'thrust': pz -= e * 0.35; py += e * 0.04; break;
         case 'cast': rx += (u < 0.4 ? -(u / 0.4) * 1.0 : -1.0 + ((u - 0.4) / 0.6) * 1.6); py += e * 0.1; break;

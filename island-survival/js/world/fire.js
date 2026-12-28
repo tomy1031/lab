@@ -2,6 +2,7 @@
 // the visual (logs, layered flame billboards, embers, smoke, a flickering light) and the burning state
 // (fuel in game minutes, rain puts it out unless sheltered, warmth / light radius).
 import * as THREE from 'three';
+import { packMeshes } from './pack.js';
 
 let flameTex = null, smokeTex = null;
 function makeTex(kind) {
@@ -21,6 +22,8 @@ function makeTex(kind) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+export const flameTexture = () => (flameTex ||= makeTex('flame'));
 
 export class Fire {
   /** opts: { kind: 'campfire'|'signal'|'torch', fuel (game min), maxFuel, sheltered } */
@@ -49,6 +52,7 @@ export class Fire {
         m.castShadow = true;
         this.group.add(m);
       }
+      packMeshes(this.group, () => true, stoneMat);
       this.logMat = new THREE.MeshStandardMaterial({ color: '#5a3d25', roughness: 0.9, emissive: '#ff4a10', emissiveIntensity: 0 });
       for (let i = 0; i < (this.kind === 'signal' ? 8 : 4); i++) {
         const a = (i / 4) * Math.PI * 2 + 0.3;
@@ -58,6 +62,7 @@ export class Fire {
         log.castShadow = true;
         this.group.add(log);
       }
+      packMeshes(this.group, (o) => o.material === this.logMat, this.logMat);
     }
     // flames: a few crossed billboards
     this.flames = [];

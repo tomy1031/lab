@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { SPECIES } from '../data/fauna.js';
 import { RNG, clamp } from '../core/rng.js';
+import { PAINT, packGeometry, packMeshes } from './pack.js';
 
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true, ...o });
 
@@ -128,6 +129,23 @@ const BUILD = {
   },
 };
 
+/** fewer draws: everything that does not move by itself becomes one mesh, and from afar the whole animal is one */
+function slim(g) {
+  const u = g.userData, moving = new Set([...(u.legs || []), ...(u.wings || []), ...(u.seg || []), u.head].filter(Boolean));
+  const own = (o) => { for (let q = o; q && q !== g; q = q.parent) if (moving.has(q)) return false; return true; };
+  const far = new THREE.Mesh(packGeometry(g), PAINT);
+  packMeshes(g, own);
+  if (u.head?.isGroup) packMeshes(u.head);
+  far.visible = false; g.add(far); u.far = far; u.isFar = false;
+  return g;
+}
+function setFar(g, on) {
+  const u = g.userData;
+  if (u.isFar === on) return;
+  u.isFar = on;
+  for (const c of g.children) c.visible = (c === u.far) === on;
+}
+
 // ------------------------------------------------------------------ geometry helpers
 /** closest approach of segment AB to point P: { d, t (0…1 along AB), q } */
 function segPoint(A, B, P) {
@@ -144,8 +162,9 @@ const randIn = (rng, [a, b]) => a + (b - a) * rng.next();
 class Animal {
   constructor(id, kind, x, z, terrain, rng, herd) {
     this.id = id; this.kind = kind; this.sp = SPECIES[kind];
-    this.mesh = BUILD[MESH[kind]]();
+    this.mesh = slim(BUILD[MESH[kind]]());
     const big = kind === 'boar' || kind === 'goat';
+    this.seen = big || this.sp.flies ? 180 : kind === 'junglefowl' ? 90 : 50; // how far it is drawn
     this.scale = big ? this.sp.size * rng.float(0.85, 1.15) : 1;
     this.mesh.scale.setScalar(big ? this.scale : kind === 'coconut_crab' ? 1.9 : 1);
     this.pos = new THREE.Vector3(x, terrain.heightAt(x, z), z);
@@ -274,7 +293,8 @@ export class Fauna {
       const dx = P.x - a.pos.x, dz = P.z - a.pos.z;
       const dist = Math.hypot(dx, dz);
       const far = dist > 180;
-      a.mesh.visible = !far && !a.hidden;
+      a.mesh.visible = dist < a.seen && !a.hidden;
+      if (a.mesh.visible) setFar(a.mesh, dist > a.seen * (a.mesh.userData.isFar ? 0.15 : 0.17));
       let adt = dt;
       if (far && a.state !== 'flee' && a.state !== 'wounded') { a.farT = (a.farT || 0) + dt; if (a.farT < 0.5) continue; adt = a.farT; a.farT = 0; }
       if (a.state === 'dead') continue;

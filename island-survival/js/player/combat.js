@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { itemDef } from '../data/items.js';
 import { makeStack } from '../sim/inventory.js';
+import { propMesh } from '../world/props.js';
 
 const G = 9.8;
 
@@ -21,7 +22,7 @@ export class Combat {
     this.boltT = 0;
     this.runT = 0;            // seconds since running (sway ×2 for 10 s)
     this.sway = new THREE.Vector2();
-    this.dropMat = new THREE.MeshStandardMaterial({ color: '#c8b48a', roughness: 0.8 });
+    this.drops = new Set();   // nodes of things lying on the ground
   }
 
   init(game) { this.game = game; }
@@ -33,34 +34,48 @@ export class Combat {
     if (!d) { console.warn('drop: unknown item', id); return null; }
     const y = t.heightAt(x, z);
     const stack = extra.uid ? extra : makeStack(id, n, extra);
-    const mesh = this.dropMesh(stack);
-    mesh.position.set(x, y + 0.08, z);
+    const mesh = propMesh(stack);
+    mesh.position.set(x, y + 0.01, z);
     g.world.scene.add(mesh);
     const node = g.world.nodes.add({ kind: 'drop', x, y, z, r: 0.35, object3d: mesh, pickY: 0.2, priority: 1, data: { stack, name: d.name } });
+    this.settle(node, Math.random() * 6.28);
+    this.drops.add(node); this.dropT = 0;
     return node;
   }
 
-  dropMesh(stack) {
-    const d = itemDef(stack.id, stack);
-    const grp = new THREE.Group();
-    if (stack.id === 'arrow_pro' || stack.id === 'arrow') {
-      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.7, 5), new THREE.MeshStandardMaterial({ color: '#7a5a38' }));
-      s.rotation.z = Math.PI / 2 - 0.5; s.position.y = 0.15; grp.add(s);
-      return grp;
+  /** lay it on the slope it is on (long things follow the ground) */
+  settle(node, yaw = node.object3d.rotation.y) {
+    const n = this.game.world.terrain.normalAt(node.x, node.z);
+    node.object3d.quaternion.setFromUnitVectors(_up, n).multiply(_q.setFromAxisAngle(_up, yaw));
+  }
+
+  /** a soft ring of light on the ground under everything that can be picked up (one draw for all), and nothing drawn far away */
+  showDrops(dt) {
+    this.dropT = (this.dropT || 0) - dt;
+    if (!this.halo) {
+      const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+      this.halo = new THREE.InstancedMesh(g, haloMaterial(), 64); this.halo.name = 'halo'; this.halo.frustumCulled = false; this.halo.count = 0; this.halo.renderOrder = 1;
+      this.game.world.scene.add(this.halo);
     }
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(d?.icon || '📦'), depthWrite: false }));
-    sprite.scale.setScalar(0.45); sprite.position.y = 0.25;
-    grp.add(sprite);
-    const base = new THREE.Mesh(new THREE.CircleGeometry(0.22, 12), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.18, depthWrite: false }));
-    base.rotation.x = -Math.PI / 2; base.position.y = 0.01;
-    grp.add(base);
-    return grp;
+    this.halo.material.uniforms.uTime.value += dt;
+    if (this.dropT > 0) return;
+    this.dropT = 0.25;
+    const P = this.game.player.pos; let n = 0;
+    for (const d of this.drops) {
+      const r = Math.hypot(d.x - P.x, d.z - P.z);
+      d.object3d.visible = r < 45;
+      if (r > 22 || n >= 64) continue;
+      _m.compose(_v.set(d.x, d.y + 0.03, d.z), _q.setFromUnitVectors(_up, this.game.world.terrain.normalAt(d.x, d.z, _n)), _s.setScalar(0.55 + 1.5 * Math.min(0.75, d.object3d.geometry.boundingSphere.radius * d.object3d.scale.x)));
+      this.halo.setMatrixAt(n++, _m);
+    }
+    this.halo.count = n; this.halo.visible = n > 0; this.halo.instanceMatrix.needsUpdate = true;
   }
 
   pickDrop(node) {
     const s = node.data.stack;
     this.game.sys.player.inv.addStack({ ...s, uid: undefined });
     this.game.world.nodes.remove(node);
+    this.drops.delete(node); this.dropT = 0;
     return s;
   }
 
@@ -104,6 +119,7 @@ export class Combat {
     // sway: a slow figure + breathing (4 s cycle)
     const t = performance.now() / 1000, R = this.aiming ? this.swayRadius() : 0;
     this.sway.set(Math.sin(t * 0.9) * R * 0.7 + Math.sin(t * 2.3) * R * 0.3, Math.sin(t * Math.PI / 2) * R * 0.8 + Math.cos(t * 1.7) * R * 0.2);
+    this.showDrops(dt);
     // projectiles
     for (const p of this.projectiles) this.step(p, dt);
     this.projectiles = this.projectiles.filter((p) => !p.done);
@@ -213,15 +229,12 @@ export class Combat {
   }
 }
 
-const emojiCache = new Map();
-function emojiTexture(ch) {
-  if (emojiCache.has(ch)) return emojiCache.get(ch);
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const x = c.getContext('2d');
-  x.font = '48px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-  x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(ch, 32, 36);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  emojiCache.set(ch, t);
-  return t;
+const _up = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
+function haloMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    vertexShader: 'varying vec2 vP; varying float vA; uniform float uTime; void main(){ vP = position.xz * 2.0; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); float d = distance(w.xyz, cameraPosition); vA = (1.0 - smoothstep(13.0, 21.0, d)) * (0.75 + 0.25 * sin(uTime * 2.2 + w.x + w.z)); gl_Position = projectionMatrix * viewMatrix * w; }',
+    // a contact shadow in the middle, a thin warm ring around it
+    fragmentShader: 'varying vec2 vP; varying float vA; void main(){ float r = length(vP); float shade = 0.34 * smoothstep(0.62, 0.0, r); float ring = smoothstep(0.8, 0.88, r) * smoothstep(0.98, 0.9, r); vec3 c = mix(vec3(0.05, 0.04, 0.02), vec3(1.0, 0.93, 0.72), step(0.7, r)); gl_FragColor = vec4(c, max(shade, ring * 0.42) * vA); }',
+  });
 }

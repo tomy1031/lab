@@ -26,15 +26,24 @@ class Activity {
 class HitWork extends Activity {
   constructor(spec, ctx) {
     super(spec, ctx);
-    this.hits = 0;
+    this.hits = spec.params.done || 0; // a tree you had already cut into
     this.need = Math.max(1, Math.round(spec.params.hits));
     this.cool = 0;
-    this.hint = ctx.gesture ? '手を握って、上から振り下ろす（何度も）' : 'クリック（長押しで連続）';
+    this.hint = ctx.vrTool ? '幹を めがけて 振り下ろす（トリガーを 押しつづけても いい）' : ctx.gesture ? '手を握って、上から振り下ろす（何度も）' : 'クリック（長押しで連続）';
+    this.progress = clamp01(this.hits / this.need);
+  }
+  /** a real blow (a VR hand whose tool met the trunk): counts for as much as it was worth */
+  strike(power, where) {
+    if (this.done) return;
+    this.hits += power; this.cool = Math.max(this.cool, 0.6);
+    this.ctx.onHit?.(this, where || {}, power);
+    this.progress = clamp01(this.hits / this.need);
+    if (this.hits >= this.need - 0.05) this.finish({ ok: true });
   }
   update(dt, input) {
     this.t += dt;
     this.cool -= dt;
-    const g = input.gestures;
+    const g = this.ctx.vrTool ? [] : input.gestures; // with the tool in a VR hand only the trunk decides
     const auto = input.hold && this.cool <= 0;
     const gHit = g.some((e) => e.type === 'swing' && (e.dir === 'down' || e.dir === 'left' || e.dir === 'right') && e.pose !== 'open') || g.some((e) => e.type === 'swing' && this.spec.params.anyStroke);
     if ((input.click || auto || gHit) && this.cool <= 0) {

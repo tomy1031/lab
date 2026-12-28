@@ -1,5 +1,6 @@
 // world/flora/geo.js — tiny low-poly geometry kit: a Build collects vertex-coloured triangles (blobs, tubes,
-// ribbons, blades, pinnate fronds, heart leaves) and turns them into one BufferGeometry.
+// ribbons, blades, pinnate fronds, heart leaves) and turns them into one BufferGeometry. It also remembers what it was
+// asked for, so geometry.lod(1 | 2) can redraw the same plant with far fewer triangles for the distance (flora/field.js).
 import * as THREE from 'three';
 import { RNG } from '../../core/rng.js';
 
@@ -13,7 +14,7 @@ function ico(detail) {
 }
 
 export class Build {
-  constructor(seed = 1) { this.P = []; this.C = []; this.rng = new RNG(seed); this.seed = seed; }
+  constructor(seed = 1) { this.P = []; this.C = []; this.rng = new RNG(seed); this.seed = seed; this.ops = []; this.deep = 0; }
 
   tri(a, b, c, ca, cb = ca, cc = ca) {
     this.P.push(a.x ?? a[0], a.y ?? a[1], a.z ?? a[2], b.x ?? b[0], b.y ?? b[1], b.z ?? b[2], c.x ?? c[0], c.y ?? c[1], c.z ?? c[2]);
@@ -26,6 +27,7 @@ export class Build {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3));
     g.computeVertexNormals();
+    if (this.ops) g.lod = (level) => lodGeo(this.ops, this.seed, level);
     return g;
   }
 
@@ -182,3 +184,80 @@ export function lowPolyRock(seed, size, o = {}) {
   return g;
 }
 export { V };
+
+// ------------------------------------------------------------------ the same plant for the distance
+// Every top-level call of a Build is remembered (name + arguments). Level 1 is for the middle distance (about a quarter
+// of the triangles, same outline), level 2 for the far canopy (the big shapes only).
+for (const k of ['tri', 'quad', 'blob', 'tube', 'ribbon', 'blade', 'frond', 'heartLeaf', 'stalk']) {
+  const f = Build.prototype[k];
+  Build.prototype[k] = function (...a) {
+    if (!this.deep) this.ops?.push([k, a]);
+    this.deep++;
+    try { return f.apply(this, a); } finally { this.deep--; }
+  };
+}
+
+const LOD = {
+  tri(b, lv, a) { if (lv < 2) b.tri(...a); },
+  quad(b, lv, a) { if (lv < 2) b.quad(...a); },
+  stalk(b, lv, [p, q, r0, r1, c, c2]) { b.tube([p, q], (r0 + r1) * 0.5, 3, () => c.clone().lerp(c2 || c, 0.5)); },
+  tube(b, lv, [pts, rad, , col]) {
+    const n = pts.length, keep = lv > 1 ? [0, n - 1] : n > 3 ? [0, Math.floor(n / 2), n - 1] : [...pts.keys()];
+    const at = (t) => keep[Math.round(t * (keep.length - 1))] / Math.max(1, n - 1);
+    b.tube(keep.map((i) => pts[i]), (t) => (typeof rad === 'function' ? rad(at(t)) : rad) * 1.08, 3, (t) => col(at(t), keep[Math.round(t * (keep.length - 1))]));
+  },
+  /** foliage: a chunky block of the same size and shading; the tiny ones (berries, flowers) become specks, then vanish */
+  blob(b, lv, [cx, cy, cz, rx, ry, rz, , color, o = {}]) {
+    const big = Math.max(rx, ry, rz);
+    if (big < 0.16) { if (lv > 1) return; const s = Math.max(rx, rz) * 1.5; b.tri([cx - s, cy - ry * 0.8, cz], [cx + s, cy - ry * 0.8, cz + s * 0.4], [cx, cy + ry * 1.5, cz - s * 0.3], color); return; }
+    // two rings of four (three far away), one turned against the other, closed at the top and the bottom
+    const { lo = 0.7, hi = 1.12, yaw = 0 } = o, m = lv > 1 ? 3 : 4, k = lv > 1 ? 1.16 : 1.04, y0 = o.ground ? -0.2 : -0.7, y1 = 0.76, R = [], c = [];
+    for (let e = 0; e < 2; e++) for (let i = 0; i < m; i++) {
+      const a = yaw + ((i + e * 0.5) / m) * Math.PI * 2 + 0.4, q = k * (0.92 + 0.2 * (b.rng.next() - 0.5)), y = (e ? y1 : y0) + 0.22 * (b.rng.next() - 0.5) * (e || !o.ground ? 1 : 0);
+      R.push([cx + Math.cos(a) * rx * q, cy + y * ry, cz + Math.sin(a) * rz * q]); c.push(color.clone().multiplyScalar(lo + (hi - lo) * (y + 1) / 2));
+    }
+    for (let i = 0; i < m; i++) { const j = (i + 1) % m; b.tri(R[i], R[m + i], R[j], c[i], c[m + i], c[j]); b.tri(R[j], R[m + i], R[m + j], c[j], c[m + i], c[m + j]); }
+    for (let i = 1; i < m - 1; i++) { b.tri(R[m], R[m + i + 1], R[m + i], c[m], c[m + i + 1], c[m + i]); b.tri(R[0], R[i], R[i + 1], c[0], c[i], c[i + 1]); }
+  },
+  ribbon(b, lv, [pts, side, wf, , colFn]) {
+    const n = pts.length - 1, keep = lv > 1 ? [0, Math.round(n * 0.55), n] : n > 3 ? [0, Math.round(n * 0.4), Math.round(n * 0.7), n] : [...pts.keys()];
+    for (let i = 0; i < keep.length - 1; i++) {
+      const t0 = keep[i] / n, t1 = keep[i + 1] / n, w0 = wf(t0), w1 = wf(t1), a = pts[keep[i]], c = pts[keep[i + 1]];
+      const c0 = colFn(t0, 0.5), c1 = colFn(t1, 0.5);
+      b.quad(a.clone().addScaledVector(side, w0), a.clone().addScaledVector(side, -w0), c.clone().addScaledVector(side, -w1), c.clone().addScaledVector(side, w1), c0, c0, c1, c1);
+    }
+  },
+  /** every second blade stays (every fifth far away), wider so the tuft keeps its body */
+  blade(b, lv, [x, y, z, yaw, h, w, bend, c0, c1], i) {
+    if (i % (lv > 1 ? 5 : 2)) return;
+    const k = w * (lv > 1 ? 4 : 2.1), dx = Math.cos(yaw), dz = Math.sin(yaw);
+    b.tri([x + dz * k, y, z - dx * k], [x - dz * k, y, z + dx * k], [x + dx * bend, y + h, z + dz * bend], c0, c0, c1);
+  },
+  frond(b, lv, [bx, by, bz, yaw, len, rise, droop, pairs, leafLen, cA, cB, o = {}]) {
+    if (lv < 2) { b.frond(bx, by, bz, yaw, len, rise, droop, Math.max(2, Math.round(pairs * 0.45)), leafLen * 1.06, cA, cB, { ...o, wide: 1 }); return; }
+    // far away: a folded leaf of four triangles
+    const dx = Math.cos(yaw), dz = Math.sin(yaw), P = (t, s = 0) => { const w = s * leafLen * 0.62; return [bx + dx * len * t - dz * w, by + rise * Math.sin(t * Math.PI * 0.5) - droop * t * t - Math.abs(w) * 0.9, bz + dz * len * t + dx * w]; };
+    const a = P(0.05), m = P(0.55), e = P(1.08);
+    for (const s of [1, -1]) { b.tri(a, P(0.6, s), m, cA, cB, cA); b.tri(m, P(0.6, s), e, cA, cB, cB); }
+  },
+  heartLeaf(b, lv, [ax, ay, az, yaw, pitch, size, c0, c1, o = {}]) {
+    const { droop = 0.5, width = 0.62 } = o, cp = Math.cos(pitch), f = V(Math.cos(yaw) * cp, Math.sin(pitch), Math.sin(yaw) * cp), s = V(-Math.sin(yaw), 0, Math.cos(yaw));
+    const at = (u, v) => V(ax + (f.x * u + s.x * v) * size, ay + f.y * u * size - droop * u * u * size * 0.6, az + (f.z * u + s.z * v) * size);
+    const w = width * 0.92, tip = at(0.98, 0), o0 = at(-0.08, 0), cm = c0.clone().lerp(c1, 0.35);
+    for (const q of [1, -1]) { if (lv > 1) b.tri(o0, at(0.32, w * q), tip, c0, cm, c1); else { const m = at(0.5, 0); b.tri(o0, at(0.18, w * q), m, c0, cm, cm); b.tri(m, at(0.18, w * q), tip, cm, cm, c1); } }
+  },
+};
+
+function lodGeo(ops, seed, level) {
+  const b = new Build(seed + 7 * level); b.ops = null;
+  const nth = {};
+  // the far canopy keeps the eight biggest clumps, a little swollen
+  let list = ops;
+  if (level > 1) {
+    const size = ([k, a]) => (k === 'blob' ? a[3] * a[4] * a[5] : 0), big = ops.filter(([k]) => k === 'blob').map(size).sort((p, q) => q - p);
+    const cut = big[Math.min(7, big.length - 1)] ?? 0;
+    list = ops.filter((op) => op[0] !== 'blob' || size(op) >= cut).map((op) => (op[0] === 'blob' ? ['blob', op[1].map((v, i) => (i >= 3 && i <= 5 ? v * 1.14 : v))] : op));
+  }
+  for (const [k, a] of list) { nth[k] = (nth[k] ?? -1) + 1; LOD[k](b, level, a, nth[k]); }
+  return b.P.length ? b.geo() : null;
+}

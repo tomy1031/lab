@@ -90,9 +90,15 @@ export class Interact {
       if (node.kind === 'carcass') return { type: 'carcass', node, label: SPECIES[node.data.species]?.name, options: this.carcassOptions(node) };
       if (node.structure) { const opts = g.sys.building?.optionsFor?.(node.site || node.data?.site, this) || []; if (opts.length) return { type: 'site', node, label: node.data?.name || '建物', options: opts }; }
       if (RESOURCE_OPTIONS[node.kind]?.length) {
-        const c = this.ctx(node);
-        const ops = optionsFor(c).map((o) => ({ id: o.opt.id, label: val(o.opt.label, c), ok: o.ok, reason: o.reason, opt: o.opt }));
+        const ops = this.optionsOf(node);
         g.sys.knowledge?.seen?.(node.data.species || node.kind);
+        // in VR trigger and A both take the chosen option: with an axe in hand that is the axe's
+        if (P.vr && node.kind === 'tree' && this.heldInfo().kind === 'axe') ops.sort((a, b) => (b.id === 'fell') - (a.id === 'fell'));
+        // a liana hangs in front of its trunk: with an axe in hand you mean the tree (the liana comes after it)
+        if (node.kind === 'vine' && this.heldInfo().kind === 'axe') {
+          const tree = nodes.query(node.x, node.z, 2.5, (n) => n.kind === 'tree' && Math.abs(n.x - node.matrix.elements[12]) < 0.01 && Math.abs(n.z - node.matrix.elements[14]) < 0.01)[0];
+          if (tree) return { type: 'node', node: tree, label: 'tree', options: [...this.optionsOf(tree).sort((a, b) => (b.id === 'fell') - (a.id === 'fell')), ...ops.map((o) => ({ ...o, node }))] };
+        }
         return { type: 'node', node, label: node.kind, options: ops };
       }
     }
@@ -106,6 +112,12 @@ export class Interact {
     const water = w.type ? w : here.type ? here : null;
     if (water && eye.y - water.level < 2.4) return { type: 'water', water, label: water.type, options: this.waterOptions(water) };
     return null;
+  }
+
+  /** what can be done with a plant / rock / … now */
+  optionsOf(node) {
+    const c = this.ctx(node);
+    return optionsFor(c).map((o) => ({ id: o.opt.id, label: val(o.opt.label, c), ok: o.ok, reason: o.reason, opt: o.opt }));
   }
 
   waterOptions(w) {
@@ -220,7 +232,7 @@ export class Interact {
     const g = this.game, P = g.sys.player, inv = P.inv;
     switch (t.type) {
       case 'companion': g.screens?.show('companion'); return;
-      case 'drop': { const s = g.sys.combat.pickDrop(t.node); this.gain(s.id, s.n); g.sys.sfx?.play('pickup'); return; }
+      case 'drop': { const s = g.sys.combat.pickDrop(t.node); P.stats.gathered += s.n; g.bus.emit('item:gained', { id: s.id, n: s.n, name: g.sys.knowledge?.nameOf?.(s.id) || itemDef(s.id, s)?.name }); g.viewmodel?.play('pick'); this.buzz(0.3, 25); g.sys.sfx?.play('pickup'); return; }
       case 'animal': this.startActivity({ kind: 'hold', title: opt.label, params: { seconds: 0.6 } }, () => {
         const r = g.sys.fauna.tryCatch(t.animal, 0.55 + g.rng.next() * 0.35);
         if (r.ok) this.takeSmallCarcass(t.animal.node); else { g.bus.emit('toast', { text: '逃げられた', kind: 'warn' }); if (r.pinch) P.body.injure('cut', 1, 3, 'はさまれた'); }
@@ -237,17 +249,20 @@ export class Interact {
   }
 
   nodeAction(t, o) {
-    const g = this.game, opt = o.opt, node = t.node;
+    const g = this.game, opt = o.opt, node = o.node || t.node;
     const c = this.ctx(node);
     const act = val(opt.activity, c);
     const spec = { kind: act.kind, title: o.label, params: { ...act.params }, target: node };
+    const cuts = act.kind === 'hit' && (opt.id === 'fell' || opt.id === 'cut') && g.chop?.handles(node);
+    if (cuts) { spec.cuts = true; spec.params.interval = 0.58; spec.params.done = Math.min(spec.params.hits - 1, g.chop.progress(node)); }
     this.startActivity(spec, (res, a) => {
       c.score = a?.scoreAvg ?? 0.7;
       const minutes = val(opt.gameMinutes, c) || 1;
       if (opt.heavy) P(g).heavyT = 4;
       const ys = val(opt.yields, c) || [];
       if (!ys.length && opt.failText) g.bus.emit('toast', { text: opt.failText, kind: 'warn' });
-      for (const [id, n, extra] of ys) this.gain(id, n, { ...extra, rng: g.rng });
+      if (cuts) g.chop.fell(node, ys.map(([id, n, extra]) => [id, n, { ...extra, rng: g.rng }])); // it falls, and what it gives lies on the ground
+      else for (const [id, n, extra] of ys) this.gain(id, n, { ...extra, rng: g.rng });
       if (opt.stock) node.data.left = Math.max(0, (node.data.left ?? 1) - 1);
       if (opt.noise) g.bus.emit('noise', { x: node.x, z: node.z, radius: opt.noise });
       if (opt.peck) { P(g).body.s.hp = Math.max(0, P(g).body.s.hp - 2); g.bus.emit('toast', { text: '親鳥に つつかれた！', kind: 'warn' }); }
@@ -266,7 +281,7 @@ export class Interact {
   afterNode(node, opt) {
     const g = this.game, nodes = g.world.nodes;
     const regrow = (opt.regrowDays ?? 0) * (g.diff?.resources ? 1 / g.diff.resources : 1);
-    if (opt.after === 'hide' || opt.after === 'stump') { nodes.hide(node); node.data.regrowAt = regrow ? g.clock.total + regrow * 1440 : null; if (opt.after === 'stump') { node.solid = false; if (opt.fall) g.sys.sfx?.play('tree_fall'); } }
+    if (opt.after === 'hide' || opt.after === 'stump') { nodes.hide(node); node.data.regrowAt = regrow ? g.clock.total + regrow * 1440 : null; if (opt.after === 'stump') { node.solid = false; if (opt.fall && !g.chop?.handles(node)) g.sys.sfx?.play('tree_fall'); } }
     else if (opt.after === 'shrink' && (node.data.left ?? 0) <= 0) { nodes.setScale(node, 0.45); node.data.regrowAt = g.clock.total + Math.max(0.5, regrow) * 1440; }
     else if (opt.after === 'remove') nodes.remove(node);
     else if (opt.stock && (node.data.left ?? 0) <= 0) node.data.regrowAt = g.clock.total + Math.max(0.5, regrow) * 1440;
@@ -392,7 +407,7 @@ export class Interact {
     g.bus.emit('toast', { text: `${itemDef(one.id)?.name}：${cookStageName(one.done)}${r.p >= 0.8 ? '（こんがり！）' : ''}`, kind: r.p >= 0.5 ? 'good' : 'info' });
   }
 
-  lightFire(rec, m) {
+  lightFire(rec, m, warm = 0) {
     const g = this.game, P = g.sys.player, M = FIRE_METHODS[m.id];
     const tinder = bestTinder(P.inv);
     if (M.kind !== 'blow' && !tinder.stack) { g.bus.emit('toast', { text: '火口（枯れ草・ヤシの 繊維・木くず）が 要る', kind: 'warn' }); return; }
@@ -414,16 +429,25 @@ export class Interact {
       g.rec?.('fire');
     };
     if (g.handwork && M.kind !== 'blow') {
-      // §24: on the work table — make the ember with your hands (p raises or lowers the chance), carry it, blow it alive
+      // §24: on the work table — make the ember with your hands (p raises or lowers the chance), carry it, blow it alive.
+      // In the headset the same steps are done with both hands on the real thing (vr/fireplay.js), and you can go on at once
+      // after a try that gave no ember: the wood is still warm, which helps a little.
+      const hands = g.xr?.presenting && g.fireplay && (M.kind === 'friction' || /^(firesteel|flint_)/.test(m.id));
       import('../data/handwork.js').then(({ WORK_FLOW }) => {
         const flow = M.kind === 'spark' ? WORK_FLOW.spark() : WORK_FLOW.friction(m.id === 'bow_drill');
         let ember = false;
-        const gate = (i, res) => { if (i !== 0) return true; ember = g.rng.next() < Math.min(0.98, m.p * (0.45 + res[0].p)); if (!ember) g.bus.emit('toast', { text: M.kind === 'friction' ? '煙は 出たが 火種に ならなかった…' : '火花が 火口に 落ちなかった…', kind: 'warn' }); return ember; };
-        g.handwork.run(flow, { title: `${M.name}で 火を おこす`, key: `fire:${m.id}`, scene: { heat: 0 }, gate }).then((r) => {
+        const roll = (p) => { ember = g.rng.next() < Math.min(0.98, (m.p + 0.06 * Math.min(3, warm)) * (0.45 + p)); return ember; };
+        const gate = (i, res) => { if (i !== 0 || roll(res[0].p)) return true; g.bus.emit('toast', { text: M.kind === 'friction' ? '煙は 出たが 火種に ならなかった…' : '火花が 火口に 落ちなかった…', kind: 'warn' }); return false; };
+        g.handwork.run(flow, { title: `${M.name}で 火を おこす`, key: `fire:${m.id}`, scene: { heat: 0 }, gate, ...(hands ? { table: g.fireplay.table, method: m.id, at: rec.fire.group.position, light: rec.fire.light, warm } : {}) }).then((r) => {
           if (r.cancelled) return;
-          if (!ember) { done(false, null, true); return; }
-          if (!r.extra.flame) g.bus.emit('toast', { text: '火種が 消えて しまった…（一定の 間で 吹く）', kind: 'warn' });
-          done(!!r.extra.flame, null, !r.extra.flame);
+          if (r.quick && !roll(r.p)) g.bus.emit('toast', { text: '煙は 出たが 火種に ならなかった…', kind: 'warn' }); // 手慣れた: one step, no gate on the way
+          const flame = ember && !!r.extra.flame;
+          if (ember && !flame) g.bus.emit('toast', { text: '火種が 消えて しまった…（一定の 間で 吹く）', kind: 'warn' });
+          done(flame, null, true);
+          if (flame || !hands || !g.xr.presenting) return;
+          const again = this.fireMethods(rec).find((x) => x.id === m.id);
+          if (again && P.body.s.stamina > M.stamina) this.lightFire(rec, again, warm + 1);
+          else if (again) g.bus.emit('toast', { text: '腕が もう 動かない。少し 休んでから', kind: 'warn' });
         });
       });
       return;
@@ -798,7 +822,16 @@ export class Interact {
     const gesture = !!g.hands?.ready;
     const ctx = {
       gesture,
-      onHit: () => { g.viewmodel?.play('swing'); g.sys.sfx?.play(this.activity?.sound || 'chop'); g.sys.player.heavyT = 3; },
+      vrTool: !!spec.cuts && !!g.xr?.presenting,
+      onHit: (act, where, power = 1) => {
+        g.sys.player.heavyT = 3;
+        if (spec.cuts) {
+          if (where) g.chop.hit(spec.target, spec.params.hits, { ...where, power }); // the real edge met the trunk
+          else { g.viewmodel?.play('chop'); g.xr?.presenting && g.xr.hands?.play('chop'); g.chop.swing(spec.target, spec.params.hits, 0.28); setTimeout(() => this.buzz(0.6, 45), 280); }
+          return;
+        }
+        g.viewmodel?.play('swing'); g.sys.sfx?.play(act?.sound || 'chop'); this.buzz(0.55, 40);
+      },
       onTick: () => {},
       onCast: () => { g.viewmodel?.play('cast'); g.sys.sfx?.play('cast'); },
       onBite: () => { g.sys.sfx?.play('bite'); navigator.vibrate?.(80); },
@@ -816,6 +849,9 @@ export class Interact {
     this.click = false; this.release = false;
     return a;
   }
+
+  /** a short buzz: the hand that holds the tool in VR, the phone in your hand */
+  buzz(k, ms, side = 'right') { const x = this.game.xr; if (x?.presenting) x.buzz(side, k, ms); else if (this.game.setup?.control === 'touch') navigator.vibrate?.(Math.max(12, Math.round(ms * k))); }
 
   cancelActivity() { if (this.activity) { this.activity.cancel(); this.activity = null; this.game.activity = null; } }
 
@@ -862,7 +898,9 @@ export class Interact {
   gestureActions(ev) {
     if (!ev.length) return;
     const g = this.game, h = this.heldInfo(), t = this.target;
+    const tool = ['axe', 'blade', 'knife', 'club', 'weapon'].includes(h.kind);
     for (const e of ev) {
+      if (e.vr && e.type === 'swing' && tool) { if (!(t?.type === 'node')) g.sys.combat.melee(1.3, h.s.stats?.melee ?? h.d?.tool?.melee ?? 8, 'melee'); continue; } // the edge itself finds the trunk (vr/vrhands.js)
       if (e.type === 'shoot' && h.kind === 'gun') { g.sys.combat.aiming = true; this.fireRifle(); }
       else if (e.type === 'loose' && h.kind === 'bow') this.releaseArrow(e.power);
       else if (e.type === 'swing' && e.dir === 'down' && h.kind === 'rod') this.cast();

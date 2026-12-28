@@ -34,7 +34,7 @@ export function guideRows(s = {}) {
     right: { title: '右手', rows: [
       { key: 'trigger', text: ranged || (s.target ? '指した 物の 行動を する' : '持った 道具を 使う') },
       { key: 'a', text: '選んだ 行動（長押し：続ける）' },
-      { key: 'grip', text: aimGrip },
+      s.held === 'axe' ? { key: 'swing', text: '幹に 振り下ろすと 切れる' } : { key: 'grip', text: aimGrip },
       { key: 'stick', text: '←→ 向き ↑↓ 選ぶ 押す：跳ぶ' },
       { key: 'b', text: 'メニュー' },
     ] },

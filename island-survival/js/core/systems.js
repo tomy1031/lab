@@ -10,6 +10,7 @@ import { Fauna } from '../world/fauna.js';
 import { Combat } from '../player/combat.js';
 import { Interact, cookStageName } from '../player/interact.js';
 import { ViewModel } from '../player/viewmodel.js';
+import { Chop } from '../player/chop.js';
 import { Placement } from '../world/placement.js';
 import { RainFX } from '../world/rainfx.js';
 import { FishingMemory } from '../sim/fishing.js';
@@ -48,6 +49,7 @@ export async function installSystems(game, setup) {
   if (lm?.Landmarks) game.add('landmarks', new lm.Landmarks(game));
   game.placement = new Placement(game);
   game.viewmodel = new ViewModel(game.renderer.camera);
+  game.chop = game.add('chop', new Chop(game));
   game.rain = new RainFX(w.scene, game.renderer.q.flora === 'low' ? 1500 : 3500);
   game.spawnDrop = (id, n, x, z, extra) => game.sys.combat.spawnDrop(id, n, x, z, extra);
 

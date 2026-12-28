@@ -144,9 +144,9 @@ export class VRWrist extends Panel {
       glassBg(c, W, H, 30);
       // top line: day / time / weather
       const dayTxt = d.day != null ? (d.days ? `${d.day}/${d.days}日目` : `${d.day}日目`) : '';
-      txt(c, dayTxt, 22, 26, 32, C.sun, 900, 'left');
-      txt(c, d.time || '', 200, 26, 34, C.glassText, 900, 'center');
-      txt(c, d.weather || '', W - 22, 26, 32, C.glassText, 700, 'right', 110);
+      const dw = txt(c, dayTxt, 18, 26, clamp(32 * 128 / Math.max(1, measure(c, dayTxt, 32, 900)), 24, 32), C.sun, 900, 'left');
+      const ww = txt(c, d.weather || '', W - 18, 26, 28, C.glassText, 700, 'right', 110);
+      txt(c, d.time || '', (18 + dw + W - 18 - ww) / 2, 26, 34, C.glassText, 900, 'center');
       // rings
       const cy = 86, r = 29, lw = 9;
       BARS.forEach((b, i) => {
@@ -201,6 +201,7 @@ export class VRPrompt extends Panel {
   update(d) {
     if (!d) { this.mesh.visible = false; return false; }
     this.mesh.visible = true;
+    if (d.progress != null) return this._work(d);
     const opts = d.options || [];
     const idx = clamp(d.index | 0, 0, Math.max(0, opts.length - 1));
     const sig = JSON.stringify([d.label, opts.map(o => [o.label, !!o.ok, o.reason || '']), idx]);
@@ -217,14 +218,28 @@ export class VRPrompt extends Panel {
         const ok = o.ok !== false;
         const col = ok ? (sel ? '#ffffff' : C.glassText) : (sel ? '#c9d3cf' : 'rgba(253, 248, 234, 0.45)');
         txt(c, sel ? '▶' : '', 32, y, 30, col, 900, 'center');
-        let reasonW = 0;
-        if (!ok && o.reason) reasonW = Math.min(300, measure(c, o.reason, 28, 700)) + 14;
-        txt(c, o.label, 56, y, 38, col, 900, 'left', W - 56 - 28 - reasonW);
-        if (!ok && o.reason) txt(c, o.reason, W - 28, y, 28, sel ? '#ffd9a8' : '#e0a077', 700, 'right', 300);
+        // long names get smaller letters before they lose any
+        txt(c, o.label, 56, y, clamp(38 * (W - 84) / measure(c, o.label, 38, 900), 25, 38), col, 900, 'left', W - 84);
       }
       if (start > 0) txt(c, '▲', W - 28, 56, 24, 'rgba(253,248,234,.7)', 900, 'right');
       if (start + ROWS < opts.length) txt(c, '▼', W - 28, H - 70, 24, 'rgba(253,248,234,.7)', 900, 'right');
-      txt(c, 'トリガー：決定　スティック ↑↓：えらぶ', W / 2, H - 28, 28, 'rgba(253, 248, 234, 0.72)', 700, 'center', W - 28);
+      const why = opts[idx]?.ok === false && opts[idx].reason; // why the chosen one can't be done now
+      if (why) txt(c, why, W / 2, H - 28, clamp(30 * (W - 40) / measure(c, why, 30, 800), 22, 30), '#ffc07a', 800, 'center', W - 40);
+      else txt(c, 'トリガー：決定　スティック ↑↓：えらぶ', W / 2, H - 28, 28, 'rgba(253, 248, 234, 0.72)', 700, 'center', W - 28);
+    });
+  }
+  /** work in progress: what you do, how far it is, and what to do with your hands (as many lines as it needs) */
+  _work(d) {
+    return this._commit(JSON.stringify([d.label, d.progress, d.hint, d.foot]), (c, W, H) => {
+      setFont(c, 34, 700);
+      const lines = d.hint ? wrap(c, d.hint, W - 64, 3) : [], h = 128 + lines.length * 46 + (d.foot ? 40 : 0);
+      c.save(); c.translate(0, H - h); glassBg(c, W, h, 34);
+      txt(c, d.label || '', 32, 42, 44, C.glassText, 900, 'left', W - 64);
+      rr(c, 32, 78, W - 64, 26, 13); c.fillStyle = 'rgba(253, 248, 234, 0.2)'; c.fill();
+      if (d.progress > 0) { rr(c, 32, 78, Math.max(26, (W - 64) * d.progress), 26, 13); c.fillStyle = C.sun; c.fill(); }
+      lines.forEach((ln, i) => txt(c, ln, 32, 138 + i * 46, 34, C.gold, 700, 'left'));
+      if (d.foot) txt(c, d.foot, W / 2, h - 28, 26, 'rgba(253, 248, 234, 0.72)', 700, 'center', W - 40);
+      c.restore();
     });
   }
 }
@@ -241,7 +256,7 @@ export class VRToasts extends Panel {
     this._draw();
   }
   push(text, kind = 'info') {
-    this.toasts.push({ id: this._id++, text: String(text), kind: KIND_COLOR[kind] ? kind : 'info', age: 0, life: TOAST_LIFE });
+    this.toasts.push({ id: this._id++, text: String(text), kind: KIND_COLOR[kind] ? kind : 'info', age: 0, life: TOAST_LIFE + Math.max(0, String(text).length - 24) * 0.08 });
     if (this.toasts.length > 3) this.toasts.splice(0, this.toasts.length - 3);
     this._draw();
   }
@@ -285,12 +300,13 @@ export class VRToasts extends Panel {
         c.globalAlpha = 1;
       }
       for (const t of toasts) {
-        const a = this._alpha(t), h = 52;
+        setFont(c, 32, 700);
+        const a = this._alpha(t), lines = wrap(c, t.text, W - 80 - 48, 3), h = 12 + lines.length * 40;
         y -= h;
         c.globalAlpha = a;
         rr(c, 40, y, W - 80, h, 22); c.fillStyle = 'rgba(14, 38, 42, 0.86)'; c.fill();
         c.save(); rr(c, 40, y, W - 80, h, 22); c.clip(); c.fillStyle = KIND_COLOR[t.kind]; c.fillRect(40, y, 12, h); c.restore();
-        txt(c, t.text, 70, y + h / 2, 32, C.glassText, 700, 'left', W - 80 - 48);
+        lines.forEach((ln, i) => txt(c, ln, 70, y + 26 + i * 40, 32, C.glassText, 700, 'left'));
         y -= 6;
         c.globalAlpha = 1;
       }

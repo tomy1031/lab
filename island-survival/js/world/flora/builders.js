@@ -20,7 +20,8 @@ export function treeEmergent(seed, hue = 0.3) {
   const H = r.float(13, 17.5), lx = r.float(-0.9, 0.9), lz = r.float(-0.9, 0.9);
   const pts = [];
   for (let i = 0; i <= 5; i++) { const t = i / 5; pts.push(V(lx * t * t, H * t, lz * t * t + Math.sin(t * 4) * 0.12)); }
-  b.tube(pts, (t) => 0.26 + 0.4 * Math.pow(1 - t, 3) + 0.04 * (1 - t), 6, (t, i) => HSL(0.09 + 0.01 * (i % 2), 0.3, 0.22 + 0.07 * t + 0.02 * (i % 2)));
+  const trunk = { pts, rad: (t) => 0.26 + 0.4 * Math.pow(1 - t, 3) + 0.04 * (1 - t), sides: 6, col: (t, i) => HSL(0.09 + 0.01 * (i % 2), 0.3, 0.22 + 0.07 * t + 0.02 * (i % 2)), tris: 60 };
+  b.tube(pts, trunk.rad, trunk.sides, trunk.col);
   const nF = r.int(4, 6);
   for (let k = 0; k < nF; k++) {
     const a = (k / nF) * TAU + r.float(-0.3, 0.3), R = r.float(1.4, 2.2), h = r.float(3, 5.2);
@@ -45,7 +46,7 @@ export function treeEmergent(seed, hue = 0.3) {
     b.tube([V(pts[3].x * 0.8, y, pts[3].z * 0.8), e], (t) => 0.17 - 0.08 * t, 5, bark(0.25));
     b.blob(e.x, e.y + 0.4, e.z, 1.7, 0.9, 1.7, 0, HSL(hue + 0.02, 0.55, 0.2), { lo: 0.55 });
   }
-  const g = b.geo(); g.userData = { height: H, crown: R };
+  const g = b.geo(); g.userData = { height: H, crown: R, trunk };
   return g;
 }
 
@@ -54,13 +55,15 @@ export function treeMid(seed, o = {}) {
   const { hue = 0.28, sat = 0.55, lite = 0.24, flower = null, trunks = 1, small = 1 } = o;
   const b = new Build(seed), r = b.rng;
   const H = r.float(5.2, 8.2) * small, L = r.float(0.8, 2.6) * small * (r.chance(0.5) ? 1 : -1);
-  let top = null;
+  let top = null, trunk = null; // trunk: how the main stem was drawn, so that player/chop.js can carve it
   const crowns = [];
   for (let tk = 0; tk < trunks; tk++) {
     const Ht = tk === 0 ? H : H * r.float(0.65, 0.85), Lt = tk === 0 ? L : -L * r.float(0.6, 1.4) + r.float(-0.5, 0.5);
     const pts = [];
     for (let i = 0; i <= 5; i++) { const t = i / 5; pts.push(V(Lt * Math.pow(t, 1.6) + Math.sin(t * 3 + tk) * 0.15, Ht * t, Math.sin(t * 2.5 + seed) * 0.3 * t)); }
-    b.tube(pts, (t) => 0.13 + 0.26 * Math.pow(1 - t, 2.2), 5, (t, i) => HSL(0.09 + 0.015 * (i % 2), 0.3, 0.2 + 0.08 * t));
+    const rad = (t) => 0.13 + 0.26 * Math.pow(1 - t, 2.2), col = (t, i) => HSL(0.09 + 0.015 * (i % 2), 0.3, 0.2 + 0.08 * t);
+    trunk ||= { pts, rad, sides: 5, col, tris: 50 };
+    b.tube(pts, rad, 5, col);
     crowns.push(pts[5]);
     if (tk === 0) top = pts[5];
     for (let k = 0; k < 1; k++) {
@@ -85,7 +88,7 @@ export function treeMid(seed, o = {}) {
     }
   }
   const g = b.geo();
-  g.userData = { height: H, top, crown: 2.2 };
+  g.userData = { height: H, top, crown: 2.2, trunk };
   return g;
 }
 
@@ -223,8 +226,23 @@ export function bushGeometry(seed, o = {}) {
     b.blob(bl[0] + Math.cos(a) * bl[3] * Math.cos(e), bl[1] + Math.sin(e) * bl[3] * 0.8, bl[2] + Math.sin(a) * bl[3] * Math.cos(e), 0.12, 0.08, 0.12, 0, C(flowers).offsetHSL(r.float(-0.02, 0.02), 0, r.float(-0.05, 0.05)), { amp: 0.1, lo: 0.9, hi: 1.2 });
   }
   const g = b.geo();
-  if (bent) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + p.getY(i) * bent); g.computeVertexNormals(); }
+  const lean = (q) => { const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + p.getY(i) * bent); q.computeVertexNormals(); return q; };
+  if (bent) { lean(g); const lod = g.lod; g.lod = (lv) => lean(lod(lv)); }
   return g;
+}
+
+/** a leafy thicket as tall as you or a bit taller: stems from one root, clumps and big leaves from the knee up */
+export function thicketGeometry(seed, hue = 0.3) {
+  const b = new Build(seed), r = b.rng, n = r.int(3, 4), H = r.float(1.9, 2.9);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + r.float(-0.5, 0.5), lean = r.float(0.35, 0.95), h = H * r.float(0.65, 1), e = V(Math.cos(a) * lean, h * 0.86, Math.sin(a) * lean);
+    b.tube([V(Math.cos(a) * 0.06, 0, Math.sin(a) * 0.06), V(e.x * 0.45, h * 0.5, e.z * 0.45), e], (t) => 0.035 - 0.02 * t, 4, (t) => HSL(0.1, 0.25, 0.2 + 0.08 * t));
+    const s = r.float(0.5, 0.8);
+    b.blob(e.x, e.y + 0.1, e.z, s, s * 0.72, s, 0, HSL(hue + r.float(-0.03, 0.03), 0.55, r.float(0.17, 0.27)), { amp: 0.3, lo: 0.45, hi: 1.25 });
+    if (i % 2 === 0) { const q = r.float(0.36, 0.55); b.blob(e.x * 0.5, h * 0.48, e.z * 0.5, q, q * 0.75, q, 0, HSL(hue + r.float(-0.02, 0.04), 0.55, r.float(0.15, 0.22)), { amp: 0.3, lo: 0.45, hi: 1.2 }); }
+    for (let k = 0; k < 2; k++) b.heartLeaf(e.x * r.float(0.5, 1.1), h * r.float(0.35, 0.8), e.z * r.float(0.5, 1.1), a + r.float(-1, 1), r.float(-0.1, 0.5), r.float(0.35, 0.55), HSL(hue, 0.6, 0.18), HSL(hue - 0.03, 0.6, 0.34), { n: 10, droop: 0.6 });
+  }
+  return b.geo();
 }
 
 export function herbGeometry(seed) {
@@ -265,16 +283,25 @@ export function reedGeometry(seed) {
 export function bambooGeometry(seed) {
   const b = new Build(seed), r = b.rng;
   const n = r.int(6, 8);
-  const hue = r.pick([0.2, 0.22, 0.25]);
+  const hue = r.pick([0.2, 0.22, 0.25]), stems = [];
   for (let i = 0; i < n; i++) {
     const h = r.float(4.5, 8), a = r.float(0, TAU), d = Math.sqrt(r.next()) * 0.9, lean = r.float(0.08, 0.28) * h * 0.25, la = r.float(0, TAU);
     const bx = Math.cos(a) * d, bz = Math.sin(a) * d, segs = 5, pts = [];
     for (let k = 0; k <= segs; k++) { const t = k / segs; pts.push(V(bx + Math.cos(la) * lean * t * t, h * t, bz + Math.sin(la) * lean * t * t)); }
     b.tube(pts, (t) => 0.075 - 0.03 * t, 4, (t, k) => HSL(hue + 0.01 * (k % 2), 0.5, 0.36 + 0.1 * (k % 2) + 0.05 * t));
+    stems.push({ x: bx, z: bz });
     const top = pts[segs];
     for (let k = 0; k < 3; k++) b.frond(top.x, top.y - 0.15 * k, top.z, r.float(0, TAU), 1.3, 0.25, 0.8, 4, 0.55, HSL(hue + 0.04, 0.6, 0.22), HSL(hue + 0.03, 0.6, 0.38), { spread: 0.5 });
   }
-  return b.geo();
+  const g = b.geo(); g.userData = { stems }; return g;
+}
+
+/** one bamboo stem (it falls when a clump is cut) */
+export function bambooStem(seed) {
+  const b = new Build(seed), r = b.rng, H = 6.4;
+  b.tube([0, 1, 2, 3, 4, 5].map((k) => V(0.12 * (k / 5) ** 2, (H * k) / 5, 0)), (t) => 0.06 - 0.025 * t, 6, (t, k) => HSL(0.22 + 0.01 * (k % 2), 0.5, 0.36 + 0.1 * (k % 2) + 0.05 * t));
+  for (let k = 0; k < 6; k++) b.frond(0.1, H - 0.35 * k, 0, r.float(0, TAU), 1.2, 0.25, 0.7, 5, 0.5, HSL(0.26, 0.6, 0.24), HSL(0.25, 0.6, 0.4), { spread: 0.5 });
+  const g = b.geo(); g.userData = { height: H }; return g;
 }
 
 export function sugarcaneGeometry(seed, purple = false) {
@@ -443,4 +470,4 @@ export function groundLeafGeometry(seed, hue = 0.3) {
   return b.geo();
 }
 
-export function rockGeo(seed, size, o) { return lowPolyRock(seed, size, o); }
+export function rockGeo(seed, size, o) { const g = lowPolyRock(seed, size, o); g.lod = () => lowPolyRock(seed, size * 1.06, { ...o, detail: 0 }); return g; }

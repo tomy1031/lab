@@ -282,6 +282,7 @@ export class Building {
     site.mesh.position.set(site.x, site.y, site.z);
     site.mesh.rotation.y = site.rot;
     g.world.scene.add(site.mesh);
+    g.world.flora?.clear?.(this.sites);
   }
 
   roofParts(site) {
@@ -444,6 +445,7 @@ export class Building {
     site.fire?.remove?.();
     site.fire = null; site.mesh = null; site.node = null;
     this.sites = this.sites.filter((s) => s !== site);
+    g?.world?.flora?.clear?.(this.sites);
   }
 
   // ---- repair / reinforce -----------------------------------------------------------------------

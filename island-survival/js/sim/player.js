@@ -221,6 +221,7 @@ export class PlayerState {
     this.wear = Object.fromEntries(Object.entries(d.wear || {}).map(([k, v]) => [k, map(v)]));
     this.visited = new Set(d.visited || []);
     Object.assign(this.stats, d.stats || {});
+    this.game.viewmodel?.setTool(this.viewName()); // what you held is in your hand again
   }
 }
 
