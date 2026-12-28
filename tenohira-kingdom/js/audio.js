@@ -569,6 +569,42 @@ export function createAudio(opts = {}) {
       tone(D(), tb, 'sine', 130, 45, 0.003, 0.3, 0.34, 0.2);
       for (let i = 0; i < 7; i++) burst(W(), tb + 0.1 + Math.random() * 0.6, 'highpass', rr(4500, 7000), 0.7, 0.001, 0.02, 0.1);
     },
+    rise(t) {                    // the land comes up: a deep swell with a hopeful chord on top
+      const f = burst(D(), t, 'lowpass', 90, 0.8, 0.5, 1.9, 0.9, 420);
+      wobble(f.frequency, t, t + 2.2, 7, 40, 10);
+      tone(D(), t, 'triangle', 46, 74, 0.4, 1.4, 0.4, 2.0, 0.6);
+      [48, 55, 60, 64, 67, 72].forEach((n, i) => pluck(W(), t + 1.0 + i * 0.11, mtof(n + 12), 0.08, DING));
+    },
+    wave(t) {                    // a wall of water rolls in and breaks
+      burst(D(), t, 'bandpass', 220, 0.6, 1.6, 1.3, 0.75, 900);
+      burst(D(), t + 2.5, 'lowpass', 5200, 0.5, 0.05, 1.9, 0.62, 340);
+      burst(W(), t + 2.6, 'highpass', 2600, 0.6, 0.08, 1.6, 0.16);
+    },
+    boom(t) {                    // the meteor lands
+      tone(D(), t, 'sine', 120, 28, 0.003, 1.5, 0.75, 0.5);
+      burst(D(), t, 'lowpass', 1800, 0.6, 0.002, 1.6, 0.8, 70);
+      for (let i = 0; i < 6; i++) burst(D(), t + rr(0.2, 1.4), 'bandpass', rr(400, 1500), 3, 0.001, 0.05, 0.3);
+    },
+    roar(t, v) {                 // りゅう
+      const o = tone(D(), t, 'sawtooth', 92 * v, 58, 0.12, 1.1, 0.2, 1.2, 0.35);
+      wobble(o.frequency, t, t + 1.4, 24, 14, 6);
+      const f = burst(D(), t, 'bandpass', 420, 1.1, 0.1, 1.3, 0.6, 180);
+      wobble(f.frequency, t, t + 1.4, 19, 120, 40);
+    },
+    whale(t, v) {                // 空とぶ くじら sings
+      [[0, 196, 294, 1.3], [1.25, 294, 247, 0.9], [2.1, 247, 370, 1.4]].forEach(([d, a, b, l]) => {
+        const o = tone(W(), t + d, 'sine', a * v, b * v, 0.25, l * 0.6, 0.17, l, l * 0.7);
+        wobble(o.frequency, t + d, t + d + l, 5, 5, 9);
+        tone(W(), t + d, 'sine', a * 2 * v, b * 2 * v, 0.3, l * 0.5, 0.035, l, l * 0.7);
+      });
+    },
+    magic(t, v) {                // a rising shimmer
+      [0, 4, 7, 11, 12, 16, 19, 24].forEach((n, i) => pluck(W(), t + i * 0.06, mtof(72 + n) * v, 0.09, DING));
+    },
+    lantern(t, v) {              // one soft bell for each lantern
+      const n = [0, 2, 4, 7, 9, 12, 14, 16][(Math.random() * 8) | 0];
+      pluck(W(), t, mtof(67 + n), 0.11, DING); pluck(W(), t + 0.02, mtof(55 + n), 0.05, DING);
+    },
     drop(t, v) {                 // soft landing thud
       tone(D(), t, 'sine', 150 * v, 55, 0.004, 0.16, 0.38, 0.1);
       burst(D(), t, 'lowpass', 500, 0.7, 0.003, 0.07, 0.38);
