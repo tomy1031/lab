@@ -2,6 +2,7 @@
 import { CARS } from '../data/cars.js';
 import { COURSES } from '../data/courses.js';
 import { formatTime } from './hud.js';
+import { bestLap } from '../race/records.js';
 
 export class MenuUI {
   constructor(callbacks) {
@@ -68,8 +69,10 @@ export class MenuUI {
         </div>
         <div class="card-name">${c.jpName}</div>
         <div class="card-en">${c.name}</div>
+        <div class="card-best" data-best="${c.id}"></div>
       </button>
     `).join('');
+    this.refreshBest();
 
     // 6 Playable GT Vehicles
     this.el.carList.innerHTML = CARS.map((car) => `
@@ -82,6 +85,13 @@ export class MenuUI {
         <div class="card-en">${car.jpName}</div>
       </button>
     `).join('');
+  }
+
+  refreshBest() {
+    this.el.courseList.querySelectorAll('[data-best]').forEach((d) => {
+      const t = bestLap(d.dataset.best);
+      d.textContent = t ? `自己ベスト ${formatTime(t)}` : '';
+    });
   }
 
   bindEvents() {
@@ -204,12 +214,12 @@ export class MenuUI {
     this.el.btnHand.textContent = status === 'ready' ? 'ハンド操作 ON ✓' : 'ハンドジェスチャー操作';
   }
 
-  showResults(standings, course) {
+  showResults(standings, course, newBest = false) {
     const player = standings.find((c) => c.isPlayer);
     const pos = player ? player.position : 1;
     const suffix = pos === 1 ? 'st — CHAMPION!' : pos === 2 ? 'nd — PODIUM!' : pos === 3 ? 'rd — PODIUM!' : 'th PLACE';
     this.el.resTitle.textContent = `${pos}${suffix}`;
-    this.el.resSub.textContent = `${course.jpName}  •  BEST LAP ${formatTime(player?.bestLap || 0)}`;
+    this.el.resSub.textContent = `${course.jpName}  •  ベストラップ ${formatTime(player?.bestLap || 0)}${newBest ? '  自己ベスト更新！' : ''}`;
 
     this.el.resTable.innerHTML = standings.map((c, idx) => `
       <div class="res-row ${c.isPlayer ? 'me' : ''}">

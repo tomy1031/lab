@@ -101,6 +101,50 @@ export class AudioEngine {
       this.windGain.connect(this.master);
       windSrc.start();
 
+      // Tyres on the road: a low roar that grows with speed, and shakes on kerbs and grass
+      const roadSrc = this.ctx.createBufferSource();
+      roadSrc.buffer = buf;
+      roadSrc.loop = true;
+      roadSrc.playbackRate.value = 0.5;
+      this.roadFilter = this.ctx.createBiquadFilter();
+      this.roadFilter.type = 'lowpass';
+      this.roadFilter.frequency.value = 160;
+      this.roadFilter.Q.value = 0.8;
+      this.roadGain = this.ctx.createGain();
+      this.roadGain.gain.value = 0.0001;
+      roadSrc.connect(this.roadFilter);
+      this.roadFilter.connect(this.roadGain);
+      this.roadGain.connect(this.master);
+      roadSrc.start();
+
+      // Kerb: one thump per painted block
+      this.kerbOsc = this.ctx.createOscillator();
+      this.kerbOsc.type = 'square';
+      this.kerbOsc.frequency.value = 20;
+      this.kerbFilter = this.ctx.createBiquadFilter();
+      this.kerbFilter.type = 'lowpass';
+      this.kerbFilter.frequency.value = 240;
+      this.kerbGain = this.ctx.createGain();
+      this.kerbGain.gain.value = 0.0001;
+      this.kerbOsc.connect(this.kerbFilter);
+      this.kerbFilter.connect(this.kerbGain);
+      this.kerbGain.connect(this.master);
+      this.kerbOsc.start();
+
+      // The nearest rival's engine, on the side it is on
+      this.rivalOsc = this.ctx.createOscillator();
+      this.rivalOsc.type = 'sawtooth';
+      this.rivalFilter = this.ctx.createBiquadFilter();
+      this.rivalFilter.type = 'lowpass';
+      this.rivalFilter.frequency.value = 900;
+      this.rivalGain = this.ctx.createGain();
+      this.rivalGain.gain.value = 0.0001;
+      this.rivalPan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+      this.rivalOsc.connect(this.rivalFilter);
+      this.rivalFilter.connect(this.rivalGain);
+      if (this.rivalPan) { this.rivalGain.connect(this.rivalPan); this.rivalPan.connect(this.master); } else this.rivalGain.connect(this.master);
+      this.rivalOsc.start();
+
       this.ready = true;
     } catch {
       this.ready = false;
@@ -122,7 +166,7 @@ export class AudioEngine {
     }
   }
 
-  updateDriving({ active, rpmNorm, throttle, speedRatio, slip, gear, boosting }) {
+  updateDriving({ active, rpmNorm, throttle, speedRatio, speed = 0, kerb = 0, rough = 0, rival = null, slip, gear, boosting }) {
     if (!this.ready || !this.ctx || !this.carAudio) return;
     const now = this.ctx.currentTime;
     if (!active) {
@@ -130,6 +174,7 @@ export class AudioEngine {
       this.turboGain.gain.setTargetAtTime(0.0001, now, 0.08);
       this.squealGain.gain.setTargetAtTime(0.0001, now, 0.05);
       this.windGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      for (const g of [this.roadGain, this.kerbGain, this.rivalGain]) g.gain.setTargetAtTime(0.0001, now, 0.06);
       return;
     }
 
@@ -163,10 +208,23 @@ export class AudioEngine {
     this.squealFilter.frequency.setTargetAtTime(1250 + sq * 520, now, 0.04);
     this.squealGain.gain.setTargetAtTime(sq * 0.14, now, 0.04);
 
-    // Aerodynamic wind rush
-    const w = Math.pow(clamp(speedRatio, 0, 1.2), 1.8);
-    this.windFilter.frequency.setTargetAtTime(280 + w * 950, now, 0.06);
-    this.windGain.gain.setTargetAtTime(w * 0.11, now, 0.06);
+    // Wind and road: nearly silent in the pit lane, a storm at full speed
+    const w = Math.pow(clamp(speedRatio, 0, 1.2), 1.7);
+    this.windFilter.frequency.setTargetAtTime(380 + w * 1150, now, 0.06);
+    this.windGain.gain.setTargetAtTime(w * 0.36, now, 0.06);
+    this.roadFilter.frequency.setTargetAtTime(90 + speedRatio * 190 + rough * 260, now, 0.05);
+    this.roadGain.gain.setTargetAtTime(clamp(speedRatio, 0, 1) * (0.5 + rough * 0.9), now, 0.05);
+
+    this.kerbOsc.frequency.setTargetAtTime(clamp(speed / 2, 6, 40), now, 0.02);
+    this.kerbGain.gain.setTargetAtTime(kerb && speed > 5 ? 0.13 + 0.1 * kerb : 0.0001, now, 0.015);
+
+    if (rival) {
+      const pitch = (58 + 190 * rival.rpm) * (1 + clamp(rival.closing * 0.004, -0.12, 0.12));
+      this.rivalOsc.frequency.setTargetAtTime(pitch, now, 0.05);
+      this.rivalFilter.frequency.setTargetAtTime(400 + rival.near * 1500, now, 0.05);
+      this.rivalPan?.pan.setTargetAtTime(rival.pan, now, 0.06);
+      this.rivalGain.gain.setTargetAtTime(0.085 * rival.near * rival.near, now, 0.08);
+    } else this.rivalGain.gain.setTargetAtTime(0.0001, now, 0.15);
   }
 
   playShiftPop() {

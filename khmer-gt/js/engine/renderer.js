@@ -45,7 +45,7 @@ export class GameRenderer {
     this.envRT = this.pmrem.fromEquirectangular(skyTex);
     this.scene.environment = this.envRT.texture;
     this.scene.environmentIntensity = course.isCyber ? 1.35 : 1.15;
-    this.r.toneMappingExposure = course.isCyber ? 1.24 : 1.08;
+    this.r.toneMappingExposure = course.sky.exposure;
   }
 
   getPerfStats() {
