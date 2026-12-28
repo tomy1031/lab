@@ -30,7 +30,7 @@ export function buildKanto(scene, reg, material, opts = {}) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const groundMat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), groundMat);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H, 20, 20), groundMat); // in tiles, like the sea: in one piece they lose their depth and show through each other
   ground.rotation.x = -Math.PI / 2;
   ground.position.set((B.x0 + B.x1) / 2, 0, (B.z0 + B.z1) / 2);
   ground.receiveShadow = true;
@@ -45,7 +45,7 @@ export function buildKanto(scene, reg, material, opts = {}) {
   addFar(B.x0 - 300000, B.z0 - 300000, B.x0, B.z1 - 30000);
   addFar(B.x0, B.z0 - 300000, B.x1 + 300000, B.z0);
   const waterMat = new THREE.MeshPhongMaterial({ color: 0x2f7fbf, shininess: 60, specular: 0x6699bb });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(900000, 900000), waterMat);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(900000, 900000, 24, 24), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, K.SEA_Y, 0);
   group.add(water);

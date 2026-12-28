@@ -8,7 +8,9 @@ import { buildKanto } from './engine/kanto.js';
 import * as K from './kanto_map.js';
 import { Minimap } from './engine/minimap.js';
 import { ItemViewer } from './engine/itemViewer.js';
+import { Junk } from './engine/junk.js';
 import { Ceo } from './ceo.js';
+import { Squash, Wobble, SizeTag, Buzz } from './feel.js';
 import { resolveQuality, savedChoice, saveChoice, FpsGuard, PRESETS } from './quality.js';
 import * as M from './map.js';
 
@@ -189,7 +191,9 @@ const vrDevice = await Promise.race([
   new Promise((r) => setTimeout(() => r(false), 500)),
 ]);
 const density = parseFloat(qs.get('density') || String(Math.min(Q.density, vrDevice ? 0.6 : 1)));
-LOD.k = qs.has('lod') ? +qs.get('lod') : Q.lodK; // far things are drawn with simplified models
+const lodK = qs.has('lod') ? +qs.get('lod') : Q.lodK; // far things are drawn with simplified models
+const VR_LOD_K = { town: 10, kanto: 8, world: 7 }; // two eyes to draw: simplified models start closer in the headset
+LOD.k = lodK;
 const town = buildTown(scene, reg, material, { log: DEBUG, density });
 let stage = town;      // current stage object (town, kanto or globe)
 let globe = null, kanto = null;
@@ -202,6 +206,7 @@ const minimap = new Minimap($('minimap'), M);
 
 // ---------------------------------------------------------------- ball
 const ballGroup = new THREE.Group();
+ballGroup.matrixAutoUpdate = false; // see poseBall
 scene.add(ballGroup);
 const coreTex = (() => {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
@@ -216,9 +221,9 @@ const coreTex = (() => {
   for (let i = 0; i < 26; i++) { g.fillStyle = i % 3 ? '#e2483d' : '#ffd23f'; g.beginPath(); g.arc((i * 97) % 512, (i * 53) % 256, 7, 0, 7); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
-const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshLambertMaterial({ map: coreTex }));
-core.castShadow = true;
-ballGroup.add(core);
+// everything stuck to the ball (js/engine/junk.js)
+const junk = new Junk(vrDevice || Q.level === 'low' ? { map: coreTex, max: 100, verts: 54000, fine: 360 } : { map: coreTex, max: 140, verts: 96000 });
+ballGroup.add(junk.group);
 
 const ball = {
   pos: new THREE.Vector3(M.START.x, START_R, M.START.z),
@@ -227,11 +232,25 @@ const ball = {
   vol: (4 / 3) * Math.PI * START_R ** 3,
   heading: new THREE.Vector3(Math.sin(M.START.yaw), 0, Math.cos(M.START.yaw)),
   up: new THREE.Vector3(0, 1, 0),
-  items: [],
-  coreR: START_R * 0.92,
+  items: junk.items,
   support: -Infinity, // top of something low the ball is rolling over
   surf: null,         // planet: current surface radius under the ball
 };
+const squash = new Squash(), wobble = new Wobble(), sizeTag = new SizeTag(scene);
+const buzz = new Buzz(() => (vrActive() ? vr : null));
+// which hand is closer to a point (or a direction from the ball): −1 left … 1 right
+const sideOf = (d) => THREE.MathUtils.clamp(_side.crossVectors(ball.heading, ball.up).dot(d) / Math.max(d.length(), 1e-6), -1, 1);
+const _side = new THREE.Vector3();
+// Everything on the ball moves with ballGroup: it turns with the roll, gives way in a hit, and rides up a
+// little over its own lumps.
+const _ballAt = new THREE.Vector3();
+function poseBall(dt) {
+  squash.update(dt);
+  junk.update(dt, { r: ball.r, q: ballGroup.quaternion, up: ball.up, heading: ball.heading, hands: state !== 'ending' });
+  squash.matrix(ballGroup.matrix, _ballAt.copy(ball.pos).addScaledVector(ball.up, junk.bob * ball.r), ballGroup.quaternion, ball.r);
+  ballGroup.matrixWorldNeedsUpdate = true;
+  if (junk.thump > 0 && state === 'play') buzz.play((0.05 + 0.13 * junk.thump) * Math.min(1, ball.vel.length() / maxSpeed(false)), 16); // a lump passing under the hands
+}
 const stats = { count: 0, byName: new Map(), biggest: null, startTime: 0, elapsed: 0, landmarks: [] };
 
 function setR(r) {
@@ -486,22 +505,7 @@ function pick(o) {
   const newR = Math.cbrt((ball.vol * 3) / (4 * Math.PI));
   const oldR = ball.r;
   ball.r = newR;
-  // attach a copy of the mesh to the ball
-  const mesh = new THREE.Mesh(o.proto.geom, material);
-  mesh.castShadow = true;
-  const dir = _v.copy(o.center).sub(ball.pos);
-  if (dir.lengthSq() < 1e-10) dir.copy(ball.heading);
-  dir.normalize();
-  const invB = ballGroup.quaternion.clone().invert();
-  const localDir = dir.clone().applyQuaternion(invB);
-  const localQ = invB.clone().multiply(o.quat);
-  const dist = oldR * 0.8 + Math.min(o.size * 0.14, oldR * 0.3);
-  mesh.quaternion.copy(localQ);
-  mesh.scale.setScalar(o.scale);
-  const cOff = o.proto.center.clone().multiplyScalar(o.scale).applyQuaternion(localQ);
-  mesh.position.copy(localDir).multiplyScalar(dist).sub(cOff);
-  ballGroup.add(mesh);
-  ball.items.push({ mesh, o, dist, ext: o.size * 0.5, gained });
+  junk.add(o, ball.pos, ballGroup.quaternion, oldR, gained);
   // stats
   stats.count++;
   stats.byName.set(o.name, (stats.byName.get(o.name) || 0) + 1);
@@ -509,13 +513,19 @@ function pick(o) {
   const ratio = o.size / (2 * oldR);
   const special = errandPicked(o);
   if (o.landmark) { stats.landmarks.push(o.name); toast(o.name, true); sfx('sfxLevelUp'); }
-  if (!pickSfx || ratio > pickSfx.ratio) pickSfx = { ratio, kind: o.proto.kind };
+  if (!pickSfx || ratio > pickSfx.ratio) pickSfx = { ratio, kind: o.proto.kind, side: sideOf(_v.copy(o.center).sub(ball.pos)) };
   const weight = ratio + (o.landmark || special ? 10 : 0);
   if (!cardCand || weight > cardCand.weight) cardCand = { o, weight, ratio, n: stats.count };
 }
 let pickSfx = null, cardCand = null, cardShown = null, cardT = 0;
 function flushPickSfx() {
-  if (pickSfx) { sfx('sfxPickup', pickSfx.ratio, pickSfx.kind); pickSfx = null; }
+  if (pickSfx) {
+    const { ratio, kind, side } = pickSfx;
+    sfx('sfxPickup', ratio, kind);
+    if (ratio > 0.08) squash.pop(ratio);
+    buzz.play(0.1 + ratio * 0.8, 14 + ratio * 60, side);
+    pickSfx = null;
+  }
   // the corner card shows the latest notable catch in 3D (bigger or special catches jump the queue)
   if (cardCand && (cardT <= 0 || cardCand.weight > (cardShown ? cardShown.weight * 1.3 : 0))) {
     const { o, n } = cardCand;
@@ -526,18 +536,6 @@ function flushPickSfx() {
     card.classList.remove('hidden', 'pop'); void card.offsetWidth; card.classList.add('pop');
     cardShown = cardCand; cardT = 0.45;
     cardCand = null;
-  }
-}
-
-function buryItems() {
-  const cr = ball.r * 0.86;
-  ball.coreR = cr;
-  for (let i = ball.items.length - 1; i >= 0; i--) {
-    const it = ball.items[i];
-    if (it.dist + it.ext * 0.3 < cr || ball.items.length > 420 && i < ball.items.length - 420) {
-      ballGroup.remove(it.mesh);
-      ball.items.splice(i, 1);
-    }
   }
 }
 
@@ -555,8 +553,7 @@ function dropItems(n, normal) {
     const o = it.o;
     if (o.size < ball.r * 0.25) continue;              // tiny bits stay stuck in the ball
     if ((it.gained || 0) > ball.vol * 0.04) continue;  // a big catch doesn't come off from one bump
-    ball.items.splice(i, 1);
-    ballGroup.remove(it.mesh);
+    junk.remove(it);
     const side = new THREE.Vector3().crossVectors(ball.up, normal).multiplyScalar((Math.random() - 0.5) * 2);
     const p = ball.pos.clone().addScaledVector(normal, ball.r * 1.4 + o.size).add(side.multiplyScalar(ball.r));
     if (stageName !== 'world') {
@@ -628,8 +625,6 @@ function step(dt, inp) {
     _q.setFromAxisAngle(axis, (v * dt) / Math.max(ball.r, 1e-3));
     ballGroup.quaternion.premultiply(_q);
   }
-  ballGroup.position.copy(ball.pos);
-  buryItems();
 }
 
 function moveFlat(h) {
@@ -702,7 +697,7 @@ function attract(dt) {
     n++;
   });
 }
-let lastBump = null, dropCool = 0, hintCool = 0;
+let lastBump = null, dropCool = 0;
 const ZERO = new THREE.Vector3();
 function topOf(o) {
   // height of the object's top above the surface the ball rolls on
@@ -758,6 +753,9 @@ function collide() {
     bumpCool = 0.35;
     shake = Math.max(shake, Math.min(1, impact) * 0.5);
     sfx('sfxBump', Math.min(1, impact));
+    squash.hit(n, Math.min(1, impact));
+    wobble.hit(o, stage.objs, n, ball.up, 0.09 * Math.min(1, impact) * Math.min(1, (r * 4) / o.size));
+    buzz.play(0.4 + 0.6 * Math.min(1, impact), 60 + 80 * Math.min(1, impact), sideOf(_v.copy(n).negate()));
     bumpedNow = true;
     lastBump = o.name;
     const hitBy = on / ms; // how fast the other thing was coming at you
@@ -770,10 +768,8 @@ function collide() {
         continue;
       }
     }
-    if (hintCool <= 0) {
-      hintCool = 4;
-      notice(`${o.name}は 直径 ${needDisplay(o.size / PICK_K * 2)} から まきこめる`);
-    }
+    const need = o.size / PICK_K;
+    sizeTag.show(o.name, `直径 ${needDisplay(need * 2)}`, r / need);
   }
 }
 
@@ -817,6 +813,7 @@ const SKY = {
   night: { top: C(0x060b26), bottom: C(0x24305e), sun: C(0x8fa6ff), hemi: 0.55, sunI: 0.55, fog: C(0x1b2448), water: C(0x16294a) },
 };
 let tod = 0;
+let fogFar = 1000; // in metres (the headset rescales scene.fog while it draws)
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function lerpEnv(key, t) {
   if (t < 0.5) return _c1.copy(SKY.day[key]).lerp(SKY.dusk[key], t * 2);
@@ -843,7 +840,7 @@ function updateEnvironment(dt) {
     const el = THREE.MathUtils.lerp(0.75, 0.12, Math.min(tod * 1.4, 1));
     skyUniforms.sunDir.value.set(-0.55, el, -0.6).normalize();
     scene.fog.near = 40 + ball.r * 22;
-    scene.fog.far = 1100 + ball.r * 45;
+    scene.fog.far = fogFar = 1100 + ball.r * 45;
   } else if (stageName === 'kanto') {
     // dawn after the Yokohama night, turning into a clear morning as the ball grows
     const D = ball.r * 2;
@@ -863,7 +860,7 @@ function updateEnvironment(dt) {
     const el = THREE.MathUtils.lerp(0.1, 0.8, 1 - tod * 2);
     skyUniforms.sunDir.value.set(0.7, el, -0.35).normalize();
     scene.fog.near = 2000 + ball.r * 25;
-    scene.fog.far = 16000 + ball.r * 70;
+    scene.fog.far = fogFar = 16000 + ball.r * 70;
   } else {
     nightUniform.value = 0.25;
   }
@@ -890,8 +887,9 @@ function updateCamera(dt, mode = 'play') {
   }
   camera.up.copy(ball.up);
   camera.lookAt(target);
+  if (ceo.presence > 0) camera.rotateX(ceo.presence * 0.14); // look up a little when the president appears
   const near = Math.max(0.03, r * 0.12);
-  const far = stageName !== 'world' ? scene.fog.far * 1.6 + 2000 : 3000 + r * 300;
+  const far = stageName !== 'world' ? fogFar * 1.6 + 2000 : 3000 + r * 300;
   if (Math.abs(camera.near - near) / near > 0.05 || camera.far !== far) {
     camera.near = near; camera.far = far; camera.updateProjectionMatrix();
   }
@@ -952,7 +950,7 @@ function hudSnapshot() {
     count: $('count').textContent, timer: $('timer').textContent, district: $('district').textContent,
     message: vis('message') ? $('message').textContent : '',
     banner: vis('banner') ? { main: $('banner-main').textContent, sub: $('banner-sub').textContent } : null,
-    toast: vis('toast') ? $('toast').textContent : '',
+    toast: vis('toast') ? $('toast').textContent : '', notice: vis('notice') ? $('notice').textContent : '',
     ceo: typeof ceoLine === 'function' ? ceoLine() : null,
     item: cardShown ? { name: cardShown.o.name, meta: $('item-meta').textContent, proto: cardShown.o.proto } : null,
     errand: mode === 'otsukai' ? ERRAND.map((e) => ({ name: (reg.get(e.id) || { name: e.id }).name, done: errandDone.has(e.id) })) : null,
@@ -968,6 +966,7 @@ function checkGoals() {
     const g = G[goalIdx];
     goalIdx++;
     sfx('sfxLevelUp');
+    buzz.cheer();
     cheerNow = true;
     if (goalIdx >= G.length) {
       if (mode === 'timeattack') showResult('clear');
@@ -1063,19 +1062,13 @@ function enterWorld() {
   const startR = Math.max(1.2, ball.r / (WORLD_UNIT_KM * 1000)); // metres → planet units (1 unit = 6,371 m)
   const factor = startR / ball.r;
   // shrink what's stuck on the ball into world units
-  for (const it of ball.items) {
-    it.mesh.position.multiplyScalar(factor);
-    it.mesh.scale.multiplyScalar(factor);
-    it.dist *= factor; it.ext *= factor;
-  }
-  // keep only the most recent bits so the ball looks like a souvenir of the journey
-  while (ball.items.length > 160) { const it = ball.items.shift(); ballGroup.remove(it.mesh); }
+  junk.rescale(factor);
   disposeFlatStage(kanto); kanto = null;
   if (stage === town) disposeFlatStage(town);
   scene.fog = null;
   sky.visible = false;
   scene.background = new THREE.Color(0x02030c);
-  globe = buildGlobe(scene, worldReg, material, world, { texW: qs.get('tex') ? +qs.get('tex') : Q.globeTex, patchW: Q.patch });
+  globe = buildGlobe(scene, worldReg, material, world, { texW: qs.get('tex') ? +qs.get('tex') : Q.globeTex, patchW: Q.patch, light: vrDevice });
   stage = globe; stageName = 'world';
   goalIdx = 0;
   setR(startR);
@@ -1288,7 +1281,7 @@ function frame() {
     const inp = readInput();
     step(dt, inp);
     tickCooling(dt);
-    bumpCool -= dt; dropCool -= dt; hintCool -= dt;
+    bumpCool -= dt; dropCool -= dt;
     sfx('sfxRoll', Math.min(1, ball.vel.length() / maxSpeed(false)), Math.min(1, Math.log10(1 + ball.r * 2) / 3));
     flushPickSfx();
     checkGoals();
@@ -1348,6 +1341,10 @@ function frame() {
 
   stage.objs.time += dt;
   stage.updateMovers(dt, ball, PICK_K);
+  wobble.update(dt);
+  poseBall(dt);
+  if (state !== 'play') sizeTag.t = 0;
+  sizeTag.update(dt, ball, (vrActive() || camera.aspect < 1 ? 0.3 : 0.4) * _eye.distanceTo(ball.pos), vrActive() ? vr.unit : 1);
   if (pusher) {
     pusher.update(dt, { pos: ball.pos, r: ball.r, heading: ball.heading, up: ball.up, speed: ball.vel.length(), dash: inpDash, bumped: bumpedNow, cheer: cheerNow, planetR: stageName === 'world' ? EARTH_R : 0 });
     pusher.setVisible(state !== 'ending');
@@ -1355,7 +1352,6 @@ function frame() {
   bumpedNow = false; cheerNow = false;
   cardT -= dt;
   if (!vrActive() && frameNo % Q.cardEvery === 0) itemViewer.update(dt * Q.cardEvery); // the headset shows the item on its own panel
-  if (state !== 'title') ceo.update(dt, ball);
   ceoDropCool -= dt;
   if (state === 'play' && mode !== 'otsukai') {
     if (goalIdx !== ceoIdleGoal) { ceoIdleGoal = goalIdx; ceoIdleT = 0; }
@@ -1366,24 +1362,11 @@ function frame() {
       ceo.say(CEO.idle(needDisplay(Math.max(0, g.d - ball.r * 2))), { hold: 3.5 });
     }
   }
-  if (frameNo % Q.visEvery === 0) {
-    camera.getWorldPosition(_camW);
-    // half-angle of the view to the screen corner
-    const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * Math.hypot(1, camera.aspect));
-    let cone = null;
-    if (!vrActive()) { // a headset can look anywhere at once: no view cone there
-      camera.getWorldDirection(_camF);
-      const shadowR = renderer.shadowMap.enabled ? Math.max(6, ball.r * 16) * 1.2 : 0;
-      cone = { dir: _camF, angle: half + 0.4, keep: ball.pos, keepR: Math.max(shadowR, ball.r * 3) };
-    }
-    // fog thickens with depth along the view, so toward the screen edges it is fully opaque a little further out
-    const fogFar = scene.fog ? scene.fog.far / (vrActive() ? 0.5 : Math.max(Math.cos(Math.min(half, 1.2)), 0.5)) : 0;
-    stage.objs.updateVisibility(_camW, ball.r, (stageName === 'world' ? 3 : stageName === 'kanto' ? 0.55 : 1) * Q.view * (vr ? vr.viewScale : 1), fogFar, cone, stageName === 'world' ? EARTH_R : 0);
-  }
   if (fpsGuard.tick(dt, state === 'play' && !vrActive()) === 'lowered') notice('動きを かるくするため 画質を下げました');
-  core.scale.setScalar(ball.r * 0.86);
   updateEnvironment(dt);
+  cullWorld(); // before vr.update, which rescales the fog to headset metres
   if (state !== 'title') updateHUD();
+  if (state !== 'title') ceo.update(dt, ball, ceoView());
   if (vrActive()) vr.update(dt, { pos: ball.pos, r: ball.r, heading: ball.heading, up: ball.up, state, stage: stageName });
   if (frameNo % Q.minimapEvery === 0 && !vrActive()) {
     if (stageName !== 'world') minimap.drawTown(ball.pos.x, ball.pos.z, Math.atan2(ball.heading.x, ball.heading.z), ball.r);
@@ -1396,7 +1379,67 @@ function frame() {
   if (noticeTimer > 0 && (noticeTimer -= dt) <= 0) $('notice').classList.remove('show');
   renderer.render(scene, camera);
 }
+// what the president needs to know to stand in the right place (js/ceo.js)
+const _eye = new THREE.Vector3(), _to = new THREE.Vector3();
+const ceoEye = {
+  eye: _eye, unit: 1, aspect: 1, far: 0, vr: false, planetR: 0,
+  // dirs: level directions; out[i]: how high above eye level things reach there (slope), near his face
+  blocked(dirs, out) {
+    out.length = dirs.length; out.fill(0);
+    for (const o of stage.objs.objs) {
+      if (o.size < ball.r * 3 || o.picked || o.mover) continue;
+      _to.copy(o.center).sub(_eye);
+      const up = _to.dot(ball.up), top = up + o.proto.h * o.scale * 0.5;
+      if (top <= 0) continue;
+      const flat = _to.lengthSq() - up * up, half = Math.max(o.proto.w, o.proto.d) * o.scale * 0.5;
+      for (let i = 0; i < dirs.length; i++) {
+        const along = _to.dot(dirs[i]);
+        if (along > 0 && top / along > out[i] && Math.sqrt(Math.max(0, flat - along * along)) - half < along * 0.07) out[i] = top / along;
+      }
+    }
+    return out;
+  },
+};
+function ceoView() {
+  ceoEye.vr = vrActive();
+  if (ceoEye.vr) vr.eye(_eye); else camera.getWorldPosition(_eye);
+  ceoEye.unit = ceoEye.vr ? vr.unit : 1;
+  ceoEye.aspect = camera.aspect;
+  ceoEye.far = ceoEye.vr ? vr.farWorld : camera.far;
+  ceoEye.planetR = stageName === 'world' ? EARTH_R : 0;
+  return ceoEye;
+}
 const _camW = new THREE.Vector3(), _camF = new THREE.Vector3();
+const viewCone = { dir: _camF, angle: 0, turn: 0, keep: ball.pos, keepR: 0 };
+// how far things are drawn: 160 × their size × this
+const VIEW = { town: Q.view, kanto: 0.55 * Q.view, world: 3 * Q.view };
+const VR_VIEW = { town: 0.45, kanto: 0.28, world: 0.34 };
+// Pick what to draw this frame: near enough, not lost in the fog, and in front of the camera or the headset.
+function cullWorld() {
+  if (frameNo % Q.visEvery !== 0) return;
+  let half;
+  if (vrActive()) {
+    vr.eye(_camW);
+    half = vr.gaze(_camF);
+    viewCone.angle = half + 0.24; // room for a fast head turn: up to 5° before a group is culled again, plus a frame or two
+    viewCone.turn = 0.996;
+    viewCone.keepR = ball.r * 3;
+    LOD.k = Math.min(lodK, VR_LOD_K[stageName]);
+  } else {
+    camera.getWorldPosition(_camW);
+    camera.getWorldDirection(_camF);
+    // half-angle of the view to the screen corner
+    half = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * Math.hypot(1, camera.aspect));
+    viewCone.angle = half + 0.4;
+    viewCone.turn = 0;
+    viewCone.keepR = Math.max(renderer.shadowMap.enabled ? Math.max(6, ball.r * 16) * 1.2 : 0, ball.r * 3);
+    LOD.k = lodK;
+  }
+  // fog thickens with depth along the view, so toward the edges of the view it is fully opaque a little further out
+  const hidden = scene.fog ? fogFar / Math.max(Math.cos(Math.min(half, 1.2)), 0.5) : 0;
+  if (state === 'play' && frameNo % 3 === 0) stage.objs.clearView(_camW, ball.pos, ball.r);
+  stage.objs.updateVisibility(_camW, ball.r, (vrActive() ? VR_VIEW : VIEW)[stageName], hidden, viewCone, stageName === 'world' ? EARTH_R : 0);
+}
 renderer.setAnimationLoop(frame); // works on screen and inside a WebXR session
 
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !paused && !vrActive()) togglePause(); });
@@ -1430,7 +1473,7 @@ window.__game = {
       if (mode === 'timeattack' && stats.elapsed >= TA_SECONDS) { showResult('timeup'); break; }
       step(dt, readInput());
       tickCooling(dt);
-      bumpCool -= dt; dropCool -= dt; hintCool -= dt;
+      bumpCool -= dt; dropCool -= dt;
       stage.objs.time += dt;
       checkGoals();
       stage.updateMovers(dt, ball, PICK_K);

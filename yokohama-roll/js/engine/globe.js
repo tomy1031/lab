@@ -44,7 +44,7 @@ export function buildGlobe(scene, reg, material, worldMod, opts = {}) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const earthMat = new THREE.MeshLambertMaterial({ map: tex });
-  const earth = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 160, 120), earthMat);
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, opts.light ? 96 : 160, opts.light ? 72 : 120), earthMat);
   earth.receiveShadow = true;
   group.add(earth);
 
@@ -60,11 +60,11 @@ export function buildGlobe(scene, reg, material, worldMod, opts = {}) {
       ptex.anisotropy = 8;
       const d2r = THREE.MathUtils.degToRad;
       const patch = new THREE.Mesh(
-        new THREE.SphereGeometry(EARTH_R + 0.12, 140, 110, d2r(R.lonW + 180), d2r(R.lonE - R.lonW), d2r(90 - R.latN), d2r(R.latN - R.latS)),
+        new THREE.SphereGeometry(EARTH_R + 0.12, 56, 44, d2r(R.lonW + 180), d2r(R.lonE - R.lonW), d2r(90 - R.latN), d2r(R.latN - R.latS)),
         new THREE.MeshLambertMaterial({ map: ptex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
       );
       patch.receiveShadow = true;
-      group.add(patch);
+      earth.add(patch); // shrinks along with it at the end
     } catch (e) { console.warn('drawRegion failed', e); }
   }
 
@@ -72,11 +72,12 @@ export function buildGlobe(scene, reg, material, worldMod, opts = {}) {
   const atmo = new THREE.Mesh(
     new THREE.SphereGeometry(EARTH_R * 1.06, 64, 48),
     new THREE.ShaderMaterial({
-      side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
       fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(0.45,0.75,1.0,1.0)*f*1.2; }',
     })
   );
+  atmo.renderOrder = -0.7; // over the stars, behind the president and the planet
   group.add(atmo);
 
   // stars
@@ -88,6 +89,7 @@ export function buildGlobe(scene, reg, material, worldMod, opts = {}) {
   }
   starGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
   const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false }));
+  stars.renderOrder = -0.8; // behind the president when he appears in the sky
   group.add(stars);
 
   // objects

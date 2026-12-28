@@ -1277,11 +1277,13 @@ export class GameAudio {
     const now = this.ctx.currentTime;
     const t = Math.max(now + 0.004, this._lastPickup + 0.032); // space out bursts of pickups
     if (t - now > 0.13) return;
-    this._combo = this._lastPickup >= 0 && t - this._lastPickup < 0.5 ? (this._combo + 1) % 6 : 0;
+    // a string of catches climbs the scale; at the top it keeps dancing on the highest notes
+    this._combo = this._lastPickup >= 0 && t - this._lastPickup < 0.75 ? this._combo + 1 : 0;
+    const step = this._combo < 10 ? this._combo : 9 - [0, 2, 1, 3][this._combo & 3];
     this._lastPickup = t;
     const big = clamp01(Number(ratio));
     const list = penta(this._keyPc);
-    const idx = Math.min(list.length - 1, nearestIdx(list, 96 - big * 36) + this._combo);
+    const idx = Math.min(list.length - 1, nearestIdx(list, 84 - big * 30) + step);
     const m = list[idx], f = mtof(m), vol = 0.8 + 0.3 * big, out = this.sfxBus;
     // the pop: pitch drops into the note; small = bright plink, big = round and fat
     this._tone(out, t, { type: big > 0.45 ? 'sine' : 'triangle', f: f * 1.6, f1: f, glide: 0.018 + big * 0.04, pk: 0.4 * vol, tau: 0.04 + big * 0.12 });

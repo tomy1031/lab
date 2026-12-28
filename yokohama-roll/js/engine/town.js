@@ -86,7 +86,7 @@ export function buildTown(scene, reg, material, opts = {}) {
 
   // ---------- water ----------
   const waterMat = new THREE.MeshPhongMaterial({ color: 0x3a8cc4, shininess: 80, specular: 0x88bbdd });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000, 1, 1), waterMat);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000, 8, 8), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(100, M.SEA_Y, 100);
   water.receiveShadow = true;
@@ -136,6 +136,43 @@ export function buildTown(scene, reg, material, opts = {}) {
   const landRadius = (x, z, r) => M.isLand(x, z) && M.isLand(x + r, z) && M.isLand(x - r, z) && M.isLand(x, z + r) && M.isLand(x, z - r);
   const inPatch = (x, z, kinds) => M.PATCHES.some((p) => kinds.includes(p.kind) && M.pointInPoly(x, z, p.poly));
   const nearStart = (x, z, d) => Math.hypot(x - M.START.x, z - M.START.z) < d;
+
+  // Straight ahead at the start: no trees (the president gives his first order there), nothing bulky up close.
+  const inFirstView = (x, z, size) => {
+    const dx = x - M.START.x, dz = z - M.START.z, s = Math.sin(M.START.yaw), c = Math.cos(M.START.yaw);
+    const along = dx * s + dz * c;
+    return along > 0 && along < (size > 2 ? 70 : 9) && Math.abs(dx * c - dz * s) < 1.5 + along * 0.26;
+  };
+  // Trails of little things to run along, for a quick string of catches. The first one winds away right in
+  // front of the start, and what the small ball can't take yet stays off it.
+  const tr = mulberry(77);
+  const trailPath = (x, z, yaw, kinds, n, gap) => {
+    const out = [];
+    let bend = 0;
+    for (let i = 0; i < n; i++) {
+      out.push({ x, z, id: kinds[i % kinds.length], i });
+      bend = (bend + (tr() - 0.5) * 0.12) * 0.9;
+      yaw += bend;
+      x += Math.sin(yaw) * gap; z += Math.cos(yaw) * gap;
+    }
+    out.end = [x + Math.sin(yaw) * 0.6, z + Math.cos(yaw) * 0.6, yaw];
+    return out;
+  };
+  const lead = [];
+  {
+    let at = [M.START.x + Math.sin(M.START.yaw) * 1.2, M.START.z + Math.cos(M.START.yaw) * 1.2, M.START.yaw];
+    for (const kinds of [['can'], ['mikan', 'can'], ['soft_cream'], ['cup_noodle', 'can'], ['bottle']]) {
+      const t = trailPath(...at, kinds, 12, 0.45);
+      lead.push(...t); at = t.end;
+    }
+  }
+  const onLead = (x, z, r) => {
+    if (Math.hypot(x - M.START.x, z - M.START.z) < 1 + r) return true;
+    if (!nearStart(x, z, 40)) return false;
+    return lead.some((p) => Math.hypot(p.x - x, p.z - z) < 0.55 + r);
+  };
+  // may p stand here without spoiling the start?
+  const startOk = (p, x, z, fr) => !(p.maxDim > 0.9 && inFirstView(x, z, p.maxDim)) && !(p.maxDim > 0.21 && onLead(x, z, fr));
 
   // landmarks
   const landmarkObjs = [];
@@ -285,6 +322,7 @@ export function buildTown(scene, reg, material, opts = {}) {
           if (M.onRoad(x, z, fr + 0.5)) continue;
           if (rectHit(x, z, fr) || occHit(x, z, fr)) continue;
           if (p.maxDim > 2 && nearStart(x, z, 6)) continue;
+          if (!startOk(p, x, z, fr)) continue;
           const o = place(p, x, 0, z, rnd() * Math.PI * 2);
           o.dw = DW;
           if (p.maxDim >= 0.9) occAdd(x, z, fr * 0.9);
@@ -318,7 +356,7 @@ export function buildTown(scene, reg, material, opts = {}) {
         const fr = Math.max(p.w, p.d) / 2;
         if (!landRadius(x, z, Math.max(fr, 0.4))) continue;
         if (M.onRoad(x, z, fr + 0.3)) continue;
-        if (rectHit(x, z, fr) || occHit(x, z, fr)) continue;
+        if (rectHit(x, z, fr) || occHit(x, z, fr) || !startOk(p, x, z, fr)) continue;
         const o = place(p, x, 0, z, rnd() * Math.PI * 2);
         o.dw = DW;
         if (p.maxDim >= 0.9) occAdd(x, z, fr * 0.9);
@@ -339,6 +377,19 @@ export function buildTown(scene, reg, material, opts = {}) {
   };
   carpet(tiny, Math.round(1800 * (opts.density || 1)), around(110, 0.9));
   carpet(smallish, Math.round(260 * (opts.density || 1)), around(140, 0.7));
+  {
+    const more = [['mikan'], ['can'], ['bottle'], ['soft_cream'], ['smartphone', 'cup_noodle'], ['ball'], ['shoe'], ['flower_pot'], ['panda_plush'], ['ball', 'panda_plush']];
+    const all = [lead, ...more.map((kinds, i) => {
+      const a = i * 2.4 + 0.6, d = 7 + i * 4.2;
+      return trailPath(M.START.x + Math.cos(a) * d, M.START.z + Math.sin(a) * d, tr() * 6.28, kinds, 11, 0.45 + i * 0.05);
+    })];
+    for (const t of all) for (const { x, z, id, i } of t) {
+      const p = reg.get(id, i);
+      if (!p || !landRadius(x, z, 0.5) || M.onRoad(x, z, 0.5) || occHit(x, z, 0.25) || rectHit(x, z, 0.4)) continue;
+      place(p, x, 0, z, tr() * Math.PI * 2).dw = 0.5;
+      scatterTotal++;
+    }
+  }
   const chinaTiny = [...ids.values()].filter((e) => e.tier <= 1 && e.where.includes('chinatown'));
   const chinaStreetPt = () => {
     const horizontal = rnd() < 0.6;
