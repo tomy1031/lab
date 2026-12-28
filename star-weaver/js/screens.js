@@ -54,11 +54,11 @@ export function menuButtons(g, onMode, onPlay, onTutorial, onRecal) {
     x, y: 86, w: 300, h: 236, style: 'card', label: MODES[k].label, sub: MODES[k].note, icon: MODES[k].icon, chip: MODES[k].chip,
     selected: () => s.mode === k, onPress: () => onMode(k),
   });
-  const b = [card('journey', 36), card('quick', 362), card('endless', 688),
-    { x: 36, y: 418, w: 616, h: 132, style: 'primary', label: 'PLAY', icon: 'play', font: 64, onPress: onPlay },
-    { x: 672, y: 418, w: 316, h: 62, style: 'ghost', label: 'TUTORIAL', icon: 'cap', font: 28, onPress: onTutorial },
+  const b = [card('quick', 36), card('journey', 362), card('endless', 688),
+    { x: 36, y: 452, w: 616, h: 132, style: 'primary', label: 'PLAY', icon: 'play', font: 64, onPress: onPlay },
+    { x: 672, y: 452, w: 316, h: 62, style: 'ghost', label: 'TUTORIAL', icon: 'cap', font: 28, onPress: onTutorial },
   ];
-  if (g.xr) b.push({ x: 672, y: 488, w: 316, h: 62, style: 'ghost', label: 'RECALIBRATE', icon: 'ruler', font: 26, onPress: onRecal });
+  if (g.xr) b.push({ x: 672, y: 522, w: 316, h: 62, style: 'ghost', label: 'RECALIBRATE', icon: 'ruler', font: 26, onPress: onRecal });
   return b;
 }
 export function drawMenu(c, p, g) {
@@ -66,23 +66,25 @@ export function drawMenu(c, p, g) {
   glass(c, 4, 4, W - 8, H - 8, 40, { strong: true });
   label(c, 'SELECT MODE', 40, 62, C.muted, 22);
   const summary = [s.stance === 'sit' ? 'SEATED' : 'STANDING', s.stance === 'sit' ? null : `STEP ${{ small: 'S', mid: 'M', large: 'L' }[s.step]}`, s.stance === 'sit' ? null : `SQUAT ${{ off: 'OFF', shallow: 'LOW', normal: 'MID' }[s.squat]}`, s.backCare ? 'BACK CARE' : null, s.coach !== false ? 'COACH' : null].filter(Boolean);
-  label(c, 'YOUR SETUP', 40, 372, C.muted, 18);
+  label(c, 'YOUR SETUP', 40, 366, C.muted, 18);
   let x = 40;
-  for (const t of summary) x += chip(c, t, x, 382, { px: 18, bg: 'rgba(120,130,255,0.14)' }) + 10;
+  for (const t of summary) x += chip(c, t, x, 380, { px: 18, bg: 'rgba(120,130,255,0.14)' }) + 10;
   c.fillStyle = C.dim; c.textBaseline = 'alphabetic';
-  fitText(c, '設定は右のパネルで変更 · ボタンは指先やコントローラーの先で押してください', 40, 640, W - 80, 22, 500, 'left');
+  fitText(c, '設定は右のパネルで変更 · ボタンは指先やコントローラーの先で押してください', 40, 642, W - 80, 22, 500, 'left');
   const best = g.store.data.best[s.mode];
   if (best) { c.fillStyle = C.A; fitText(c, `BEST ${best.toLocaleString()}`, W - 40, 62, 300, 22, 700, 'right'); }
 }
 
 // ---------------- settings (side panel) ----------------
+const rowY = (i) => 102 + i * 101;
+export const TIMING_Y = 0.23 - (rowY(6) + 31) * 0.36 / 640; // where the timing row sits on the 0.36 × 0.46 m panel
+const ms = (v) => (v ? `${v > 0 ? '+' : '−'}${Math.abs(v)} ms` : '0 ms');
 export function settingsButtons(g, set) {
   const s = g.store.settings, sit = s.stance === 'sit';
-  const rowY = (i) => 112 + i * 116;
   const seg = (row, opts, key) => {
     const n = opts.length, gap = 10, w = (560 - gap * (n - 1)) / n;
     return opts.map(([v, lab, ic], i) => ({
-      x: 40 + i * (w + gap), y: rowY(row), w, h: 68, style: 'seg', label: lab, icon: ic, font: 26,
+      x: 40 + i * (w + gap), y: rowY(row), w, h: 62, style: 'seg', label: lab, icon: ic, font: 26,
       selected: () => s[key] === v, disabled: sit && (key === 'step' || key === 'squat'), onPress: () => set(key, v),
     }));
   };
@@ -93,15 +95,18 @@ export function settingsButtons(g, set) {
     ...seg(3, [[false, 'OFF'], [true, 'ON', 'shield']], 'backCare'),
     ...seg(4, [[false, 'OFF'], [true, 'ON', 'coach']], 'coach'),
     ...seg(5, [['low', '1'], ['mid', '2'], ['high', '3']], 'volume'),
+    { x: 40, y: rowY(6), w: 150, h: 62, style: 'seg', label: '−', font: 34, onPress: () => set('sync', clamp(s.sync - 20, -60, 400)) },
+    { x: 200, y: rowY(6), w: 240, h: 62, style: 'seg', label: () => ms(s.sync), font: 26, onPress: () => set('sync', 0) },
+    { x: 450, y: rowY(6), w: 150, h: 62, style: 'seg', label: '+', font: 34, onPress: () => set('sync', clamp(s.sync + 20, -60, 400)) },
   ];
 }
 export function drawSettings(c, p, g) {
   const W = p.canvas.width, H = p.canvas.height, sit = g.store.settings.stance === 'sit';
   glass(c, 4, 4, W - 8, H - 8, 36, { strong: true });
   label(c, 'SETTINGS', 40, 58, C.ink, 24);
-  const rows = [['STANCE', '姿勢'], ['SIDE STEP', `横ステップ ${{ small: '30', mid: '45', large: '60' }[g.store.settings.step]}cm`], ['SQUAT', 'バーくぐりの深さ'], ['BACK CARE', '腰いたわり'], ['COACH', 'お手本ホログラム'], ['VOLUME', '音量']];
+  const rows = [['STANCE', '姿勢'], ['SIDE STEP', `横ステップ ${{ small: '30', mid: '45', large: '60' }[g.store.settings.step]}cm`], ['SQUAT', 'バーくぐりの深さ'], ['BACK CARE', '腰いたわり'], ['COACH', 'お手本ホログラム'], ['VOLUME', '音量'], ['SOUND TIMING', g.timing ? '光と音がそろうまで' : '音のズレ調整']];
   rows.forEach(([en, jp], i) => {
-    const y = 100 + i * 116;
+    const y = rowY(i) - 12;
     const dim = sit && (i === 1 || i === 2);
     label(c, en, 42, y, dim ? C.dim : C.muted, 19);
     c.fillStyle = dim ? C.dim : C.dim; c.textBaseline = 'alphabetic';

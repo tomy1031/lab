@@ -17,9 +17,11 @@ import { HandVisual } from './handvis.js';
 import { Coach } from './coach.js';
 import { Tutorial } from './tutorial.js';
 import { uTime, uBeat } from './gfx.js';
-import { clamp, makeRng } from './util.js';
+import { clamp, lerp, makeRng } from './util.js';
 
 const JUDGE_POINTS = { perfect: 300, great: 200, good: 100, miss: 0 };
+// how full the song is, by section: intro, verse, build, chorus, break, outro (score.js)
+const ENERGY = { I: 0.35, V: 0.45, B: 0.5, C: 1, K: 0.18, O: 0.4 };
 const v3 = () => new THREE.Vector3();
 
 // song clock: follows the audio output when sound is on, the performance clock otherwise (tests, muted)
@@ -75,6 +77,7 @@ export class Game {
     this._buildPanels();
     this.world.setPalette('lake', 0);
     const s = store.settings;
+    audio.offset = s.sync / 1000;
     this.world.setLaneWidth(STEP_WIDTH[s.step] || 0.45, s.stance === 'stand');
     this.coach.setBody(this.body);
   }
@@ -103,6 +106,10 @@ export class Game {
     this.tutCard = P({ w: 1.7, h: 0.44, px: 1280, order: 30 });
     this.tutCtl = P({ w: 0.3, h: 0.1, px: 512, interactive: true, order: 41 });
     this.tutDone = P({ w: 0.62, h: 0.14, px: 1024, interactive: true, order: 41 });
+    // the light on the SOUND TIMING button: it flashes when the tick should reach the ears
+    this.timeDot = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.07), new THREE.MeshBasicMaterial({ map: this.world.glow, color: 0xffd166, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+    this.timeDot.position.set(0, S.TIMING_Y, 0.004); this.timeDot.renderOrder = 41; this.timeDot.visible = false;
+    this.settingsPanel.mesh.add(this.timeDot);
     this.allPanels = [this.logo, this.menu, this.settingsPanel, this.hudScore, this.hudCombo, this.hudStage, this.hint, this.title, this.welcome, this.tposeBoard, this.tposeSkip, this.resultBoard, this.resultBtns, this.pausePanel, this.tutCard, this.tutCtl, this.tutDone];
     // pause orb beside the hip, held for 0.8 s (hand-tracking players have no B/Y button)
     const po = new THREE.Group();
@@ -122,7 +129,8 @@ export class Game {
   // within arm's reach in VR (a little further on a monitor); yaw turns side panels toward the player
   placeReach(panel, { x = 0, y = null, z = null, yaw = 0 } = {}) {
     const b = this.body;
-    const zz = z ?? (this.xr ? -0.46 : -0.85);
+    let zz = z ?? (this.xr ? -0.46 : -0.85);
+    if (!this.xr) zz *= Math.max(1, 1.15 / this.camera.aspect); // a phone held upright: step back until the whole panel fits
     const yy = y ?? (this.xr ? b.shoulderY + 0.03 : b.eyeY - 0.12);
     panel.mesh.position.set(x + (this.headLaneX || 0), yy, zz);
     const dy = b.eyeY - yy, dz = Math.hypot(zz, x);
@@ -175,6 +183,7 @@ export class Game {
   enter(xr) {
     this.xr = xr;
     this.hands.manual = !xr;
+    this.world.places.setFlat(!xr);
     this.hideAllPanels();
     this.clearPlay();
     const c = this.store.data.calib, s = this.store.settings;
@@ -212,7 +221,7 @@ export class Game {
   }
   startAmbient() {
     const tl = new Timeline();
-    tl.add('menu', 0, { bars: 100000 });
+    tl.add('menu', '', { bars: 100000 });
     if (this.audio.ok) this.audio.startMusic(tl, this.audio.ctx.currentTime + 0.1);
     this.audio.level = 0;
   }
@@ -282,7 +291,11 @@ export class Game {
     this.logo.set((c, p) => S.drawLogo(c, p, { best: st.data.best[s.mode] || 0, streak: st.streak(), minutes: tot.minutes }));
     this.placeReach(this.menu, { x: -0.06 });
     const redrawAll = () => { this.menu.redraw(); this.settingsPanel.set((c, p) => S.drawSettings(c, p, this), S.settingsButtons(this, setOpt)); this.logo.redraw(); };
-    const setOpt = (k, v) => { st.setSetting(k, v); this.applySettings(); redrawAll(); };
+    const setOpt = (k, v) => {
+      st.setSetting(k, v); this.applySettings();
+      if (k === 'sync') { this.timing = performance.now() + 9000; this.audio.tickFor(9); }
+      redrawAll();
+    };
     this.menu.set((c, p) => S.drawMenu(c, p, this), S.menuButtons(this, (k) => { st.setSetting('mode', k); redrawAll(); }, () => this.startGame(), () => this.startTutorial(), () => this.setState('welcome')));
     this.placeReach(this.settingsPanel, { x: 0.47, z: this.xr ? -0.33 : -0.62, yaw: -0.62 });
     this.settingsPanel.set((c, p) => S.drawSettings(c, p, this), S.settingsButtons(this, setOpt));
@@ -290,6 +303,7 @@ export class Game {
   applySettings() {
     const s = this.store.settings, c = this.store.data.calib;
     this.audio.setVolume(s.volume);
+    this.audio.offset = s.sync / 1000;
     const seated = s.stance === 'sit';
     if (seated !== this.body.seated) {
       const eye = seated ? (c?.sitEye || this.camera.position.y) : (c?.eye || this.camera.position.y);
@@ -363,10 +377,7 @@ export class Game {
     this.mode = p.mode || s.mode;
     const tl = this.tl = new Timeline();
     const quick = this.mode === 'quick';
-    for (const [k, sec] of MODES[this.mode].plan) {
-      if (k === 'cool') tl.add('cool', 0, { bars: coolBars(quick, s.backCare) });
-      else tl.add(k, sec);
-    }
+    for (const [k, form] of MODES[this.mode].plan) tl.add(k, form, k === 'cool' ? { bars: coolBars(quick, s.backCare) } : {});
     if (this.mode === 'endless') { tl.addEndless(); tl.addEndless(); }
     this.chartCtx = {
       rng: makeRng(p.seed || (Date.now() & 0xffffff)), body: this.body, lane: 0, laneW: this.laneW,
@@ -376,7 +387,7 @@ export class Game {
     this.world.setLaneWidth(this.laneW, s.stance !== 'sit');
     this.headLaneX = 0; this.coachLane = 0;
     this.initRun();
-    this.curSeg = null;
+    this.curSeg = null; this.curSec = null; this.beatN = -1;
     this.cooling = false; this.endlessStopped = false;
     this.ended = false;
     const t0 = -2.2;
@@ -435,7 +446,7 @@ export class Game {
     this.queue = this.queue.filter((e) => e.t < tcut - 0.05);
     for (const e of this.entities) if (e.ev.t >= tcut - 0.05 && !e.dead) e.cancel();
     this.entities = this.entities.filter((e) => !e.dead);
-    this.tl.add('cool', 0, { bars: coolBars(this.mode === 'quick', this.store.settings.backCare) });
+    this.tl.add('cool', '', { bars: coolBars(this.mode === 'quick', this.store.settings.backCare) });
     if (this.mode === 'endless') this.endlessStopped = true;
     this.resume();
   }
@@ -524,7 +535,7 @@ export class Game {
       this.maxCombo = Math.max(this.maxCombo, this.combo);
       const pts = JUDGE_POINTS[j] * (kind === 'thread' ? 2 : kind === 'gate' && !ev.long ? 1.5 : 1);
       if (!tut) this.score += pts * this.multiplier;
-      this.audio.hit(j, this.combo);
+      this.audio.hit(j, this.combo, ev.note, kind === 'orb' ? ev.t : null);
       const big = kind !== 'orb';
       this.fx.flash(pos, col, big ? 0.5 : 0.36);
       this.fx.burst(pos, col, big ? 56 : 32, big ? 1.5 : 1.15, 0.026, 0.65);
@@ -576,9 +587,7 @@ export class Game {
   }
   weave(on, thread) {
     if (on) this.weaving.add(thread); else this.weaving.delete(thread);
-    const seg = this.curSeg;
-    const root = seg && seg.stage ? seg.stage.scale[0] - 12 : 69;
-    this.audio.weave(this.weaving.size > 0, root);
+    this.audio.weave(this.weaving.size > 0);
   }
 
   // ---------------- HUD ----------------
@@ -703,7 +712,7 @@ export class Game {
     const px = this.xr ? this.pxFromXR() : this.pxFromCanvas();
     this.pxScale = px;
 
-    let beatPhase = 0, level = 0, approachSpeed = 2;
+    let beatPhase = 0, energy = 0.1, progress = 0, approachSpeed = 2;
     const st = this.state;
     if (st === 'tpose') this.updateTpose(dt);
     if (st === 'resuming') {
@@ -715,10 +724,9 @@ export class Game {
       this.t = this.tutorial.t;
       for (const e of this.entities) if (!e.dead) e.update(this.t, dt);
       this.entities = this.entities.filter((e) => !e.dead);
-      const now = this.audio.ok ? this.audio.ctx.currentTime : performance.now() / 1000;
-      beatPhase = (now / (60 / STAGES.menu.bpm)) % 1;
+      beatPhase = this.menuBeat();
       this.beatPulse = Math.pow(1 - beatPhase, 4) * 0.5;
-      level = -1;
+      progress = 0.3;
     } else if (this.state === 'play') {
       const t = this.clock.now();
       const gdt = clamp(t - this.t, 0, 0.1);
@@ -733,7 +741,16 @@ export class Game {
       this.entities = this.entities.filter((e) => !e.dead);
       const lvl = this.fever ? 4 : this.combo >= 18 ? 3 : this.combo >= 8 ? 2 : 1;
       this.audio.level = lvl;
-      level = seg.stage.level < 0 ? -1 : clamp(lvl, seg.stage.level, seg.stage.cap);
+      const sec = this.tl.section(seg, t), in0 = seg.t0 + sec.bar * seg.barSec;
+      energy = seg.key === 'cool' ? 0.1 : ENERGY[sec.type];
+      if (sec.type === 'B') { // it climbs, then holds its breath for half a bar
+        const u = (t - in0) / seg.barSec;
+        energy = u > sec.n - 0.5 ? 0 : lerp(energy, 0.8, clamp(u / sec.n, 0, 1));
+      }
+      progress = clamp((t - seg.t0) / (seg.t1 - seg.t0), 0, 1);
+      if (sec !== this.curSec && t >= in0) { this.curSec = sec; this.world.section(seg.key === 'cool' ? 'cool' : sec.type); }
+      const bn = Math.floor(beat);
+      if (bn !== this.beatN && beat >= 0) { this.beatN = bn; this.world.places.beat(bn % 4, Math.floor(bn / 4) - sec.bar, seg.beatSec); }
       approachSpeed = 14 / seg.stage.approach;
       if (t > 0) {
         this.stats.playSec += gdt;
@@ -750,12 +767,14 @@ export class Game {
       this.pauseOrb.lookAt(this.stageRoot.localToWorld(this.head.clone()));
       if (!this.ended && t > this.tl.end + 0.6 && (this.mode !== 'endless' || this.endlessStopped)) this.finish();
     } else if (this.state !== 'paused' && this.state !== 'resuming') {
-      const now = this.audio.ok ? this.audio.ctx.currentTime : performance.now() / 1000;
-      beatPhase = (now / (60 / STAGES.menu.bpm)) % 1;
-      level = -1;
+      beatPhase = this.menuBeat();
       this.beatPulse = Math.pow(1 - beatPhase, 4) * 0.4;
     }
     uBeat.value = this.beatPulse;
+    if (this.timing) {
+      this.timeDot.visible = true; this.timeDot.material.opacity = Math.pow(1 - beatPhase, 5) * 1.4;
+      if (performance.now() > this.timing || !this.settingsPanel.visible) { this.timing = 0; this.timeDot.visible = false; if (this.settingsPanel.visible) this.settingsPanel.redraw(); }
+    }
     this.updateCoach(dt);
     if (this.audio.ok) this.audio.update();
     // timed panels and entrance animations
@@ -779,11 +798,16 @@ export class Game {
         }
       }
     }
-    this.world.update(dt, { beat: beatPhase, level, px, approachSpeed });
+    this.world.update(dt, { beat: beatPhase, energy, progress, px, approachSpeed });
     this.fx.update(dt, px);
     assets();
   }
 
+  // the beat of the menu music as it reaches the ears
+  menuBeat() {
+    const t = (this.audio.heardSong() ?? performance.now() / 1000) / (60 / STAGES.menu.bpm);
+    return ((t % 1) + 1) % 1;
+  }
   pxFromCanvas() {
     const h = this.renderer.domElement.height || 800;
     return (h * this.camera.projectionMatrix.elements[5]) / 2;
