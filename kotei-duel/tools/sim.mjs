@@ -4,14 +4,15 @@
 //   3. the rules teach what they should: careful play beats skipping stages, which beats careless play
 //   4. the same seed gives the same duel; every duel ends by turn 20
 //   5. single rules, set up by hand: bugs double, the V pairs, holes, approval, change control, a 4-card cut-in,
-//      a failed release, being late, rework (a broken stage), the tutorial script
+//      a failed release, being late, rework (a broken stage), the guide of chapter 1 (whatever you choose, it has the
+//      right words and an open move, and you get there), the hints of chapter 2
 //   node tools/sim.mjs [gamesPerChapter=60]
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Duel, C } from '../js/engine.js';
 import { CHAPTERS } from '../js/data/chapters.js';
-import { TUTORIAL } from '../js/data/tutorial.js';
+import { GUIDE, BOSS, HINTS } from '../js/data/tutorial.js';
 import { playGame } from './bot.mjs';
 import { playGame as refGame } from './ref/bot.mjs';
 
@@ -168,25 +169,49 @@ const bugs = (D, i) => D.placed[i].bugs.map((b) => (b.found ? '' : '?') + b.size
   await D.run({ on: 'play', op: 'breakStage', n: 1 }, { side: 'e', card: 'e_chabudai' });
   check(!!D.placed[1], 'an approved stage cannot be broken');
 }
-{ // the tutorial script, step by step
-  const asked = [];
-  const D = new Duel('ch1', { seed: 1, ask: async (k, info) => { asked.push(info.options.map((o) => o.id).join('/')); return info.options[0].uid; } });
+// ---------- the guide of chapter 1: play it by its open moves only
+async function guided(pick) {
+  const D = new Duel('ch1', { seed: 1 }), said = [];
   await D.start();
-  let fail = null;
-  for (const st of TUTORIAL) {
-    const w = st.want;
-    if (w.type === 'next' || w.type === 'guard') continue;
-    let r = true;
-    const find = (list, id) => list.find((x) => x.id === id);
-    if (w.type === 'place') r = await D.place(D.track.indexOf(w.stage));
-    else if (w.type === 'play') r = await D.play(find(D.p.hand, w.card)?.uid, { target: w.target ? find(D.e.field, w.target)?.uid : undefined });
-    else if (w.type === 'review') r = await D.review();
-    else if (w.type === 'attack') r = await D.respond(find(D.p.team, w.unit)?.uid, find(D.e.field, w.target)?.uid);
-    else if (w.type === 'fix') { const s = D.placed.find((x) => x && x.id === w.stage); r = await D.fix(s.idx, s.bugs.find((b) => b.found)?.bid); }
-    else if (w.type === 'endTurn') r = await D.endTurn();
-    if (!r && !D.over) { fail = `${st.id} ${JSON.stringify(w)}`; break; }
+  for (let k = 0; k < 60 && !D.over; k++) {
+    const card = D.p.hand.find((h) => h.id === 's_review' && !D.playProblem(h.uid) && D.latestMake()?.bugs.length);
+    const fixes = D.allBugs().filter(({ b, s }) => D.canFix(s.idx, b.bid));
+    const x = { n: D.bugTotal(), canFix: D.canReview() || !!card || fixes.length > 0, hit: D.stats.incidents > 0 };
+    const g = GUIDE.find((q) => q.if(D, x));
+    if (!g) return { D, said, bad: `no words on turn ${D.turn}` };
+    said.push(g.id);
+    if (!BOSS.some((b) => b.if(D, x))) return { D, said, bad: 'the boss has nothing to say' };
+    const can = g.allow.filter((a) => (a === 'place' ? D.canPlace(D.ptr) : a === 'review' ? D.canReview() : a === 'card' ? !!card : a === 'fix' ? fixes.length : true));
+    if (!can.length) return { D, said, bad: `${g.id}: no open move` };
+    const a = pick(can, D, g);
+    if (a === 'place') await D.place(D.ptr);
+    else if (a === 'review') await D.review();
+    else if (a === 'card') await D.play(card.uid);
+    else if (a === 'fix') await D.fix(fixes[0].s.idx, fixes[0].b.bid);
+    else await D.endTurn();
   }
-  check(!fail && D.over === 'win' && D.trust === 20 && D.turn === 5 && asked.includes('g_abplan'), `the tutorial script is legal move by move and wins in 5 turns with Trust 20${fail ? ' — failed at ' + fail : ''}`);
+  return { D, said, bad: D.over ? null : 'never ends' };
+}
+{
+  const first = (...order) => (can) => order.find((a) => can.includes(a)) || can[0];
+  const tidy = await guided(first('review', 'card', 'fix', 'place', 'endTurn'));
+  check(!tidy.bad && tidy.D.over === 'win' && tidy.D.stars() === 3 && tidy.D.stats.incidents === 0, `chapter 1, every bug fixed as soon as possible: ${tidy.D.turn} turns, Trust ${tidy.D.trust}, ${tidy.D.stats.reviews} reviews, ${tidy.D.stats.fixSpent} effort after the test${tidy.bad ? ' — ' + tidy.bad : ''}`);
+  const left = await guided((can, D) => (D.turn === 1 && can.includes('endTurn') ? 'endTurn' : first('review', 'card', 'fix', 'place', 'endTurn')(can)));
+  check(!left.bad && left.D.over === 'win' && left.said.includes('g_watch') && left.D.stats.fixSpent > tidy.D.stats.fixSpent + 2, `chapter 1, the first bug left alone: it is 4 when the test finds it, and costs more (${left.D.stats.fixSpent} effort after the test) — and you still win`);
+  const lazy = await guided((can) => (can.includes('place') ? 'place' : 'endTurn'));
+  check(!lazy.bad && lazy.D.over === 'win' && lazy.D.stats.incidents >= 10 && lazy.said.includes('g_down'), `chapter 1, nothing fixed: ${lazy.D.stats.incidents} of incidents, Trust ${lazy.D.trust}, one star`);
+  let bad = null, most = 0;
+  for (let s = 1; s <= 300 && !bad; s++) { let q = s; const r = await guided((can) => { q = (q * 16807) % 2147483647; return can[q % can.length]; }); bad = r.bad || (r.D.over === 'win' ? null : 'lost'); most = Math.max(most, r.D.turn); }
+  check(!bad, `chapter 1, 300 players who choose at random: the guide always has words and an open move, everyone finishes (${most} turns at most, for those who just wait)${bad ? ' — ' + bad : ''}`);
+}
+{ // chapter 2 teaches what it needs, one thing at a time
+  const seen = {};
+  for (let s = 1; s <= 40; s++) {
+    const had = new Set();
+    await playGame('ch2', s, 'good', { emit: async (e, D) => { if (D.side !== 'p' || !['main', 'skillDone', 'place', 'play', 'approve', 'resolved'].includes(e.type)) return; const busy = D.busy; D.busy = false; const h = HINTS.find((q) => q.if && !had.has(q.id) && q.if(D)); D.busy = busy; if (h) { had.add(h.id); seen[h.id] = (seen[h.id] || 0) + 1; } } });
+  }
+  const want = HINTS.filter((h) => h.if).map((h) => h.id);
+  check(want.every((id) => seen[id] > 0), `chapter 2's hints come up when they are needed (in 40 games: ${want.map((id) => `${id} ${seen[id] || 0}`).join(', ')})`);
 }
 
 console.log(ok ? 'sim: all ok' : 'sim: FAILED');

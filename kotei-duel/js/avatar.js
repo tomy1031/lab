@@ -177,6 +177,7 @@ export class Avatar {
     this.group.clear();
     this.fig = kind === 'president' ? president() : kind === 'flame' ? flameSpirit() : kind === 'bug' ? bugKing() : serverGhost();
     this.group.add(this.fig);
+    this.y0 = { president: -0.31, ghost: -0.3, bug: -0.1, flame: -0.08 }[kind]; // they sit, so the face is just over the table
     const glow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32), new THREE.MeshBasicMaterial({ color: kind === 'president' ? '#ffcf3f' : '#ff4d4d', transparent: true, opacity: 0.25, depthWrite: false }));
     glow.rotation.x = -Math.PI / 2; glow.position.y = 0.01;
     this.group.add(glow);
@@ -198,7 +199,7 @@ export class Avatar {
     this.t += dt;
     const f = this.fig;
     if (!f) return;
-    f.position.y = Math.sin(this.t * 1.6) * 0.015;
+    f.position.y = this.y0 + Math.sin(this.t * 1.6) * 0.015;
     f.rotation.set(0, Math.sin(this.t * 0.5) * 0.08, 0);
     const u = f.userData;
     if (u.halo) u.halo.rotation.z += dt * 0.8;
@@ -218,6 +219,6 @@ export class Avatar {
       if (k > 1.6) { this.anim = null; f.position.set(0, f.position.y, 0); if (u.arms) u.arms.forEach((x) => (x.rotation.x = 0)); if (this.mood !== 'happy' && this.mood !== 'worried') this.setMood('normal'); }
     }
   }
-  // where to put a speech bubble
-  top() { return new THREE.Vector3(0, TABLE_H + 1.15, -1.2); }
+  // where the tip of a speech balloon goes: right of the face
+  mouth() { return new THREE.Vector3(0.25, TABLE_H + 0.2, -1.1); }
 }

@@ -56,7 +56,7 @@ for (let i = 0; i < 30; i++) {
   await page.waitForTimeout(300);
   if (await page.isVisible('#bubble .bbtn button')) { await page.click('#bubble .bbtn button'); continue; }
   if (await page.isVisible('#modal .btns button.primary')) { await page.click('#modal .btns button.primary'); continue; }
-  if (await page.evaluate(() => window.__app.tutStep()?.want.type === 'place' && window.__app.D.canAct())) break;
+  if (await page.evaluate(() => window.__app.tutStep()?.allow.includes('place') && window.__app.D.canAct())) break;
 }
 await page.evaluate(() => { const A = window.__app; A.onPick({ kind: 'plan', idx: 0 }); A.onButton('place'); });
 await page.waitForFunction(() => !!window.__app.D.placed[0], null, { timeout: 20000 });

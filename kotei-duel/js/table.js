@@ -5,15 +5,17 @@
 //
 // The V is drawn on the mat: the design stages go down the left arm, Coding sits at the bottom, the tests go up
 // the right arm at the same heights as the stages they check (dotted lines join the pairs), Release is at the top
-// right. Stages not placed yet are shown as see-through "plans" on their slots, so the whole project is always in
-// view; the next one glows.
+// right. Every stage lies on a little stand that tips it toward you; stages not placed yet are see-through "plans"
+// on their stands, so the whole project is always in view; the next one glows. A short V gets bigger cards. On a
+// phone held upright everything moves closer to the middle (PLACES.tall). The bugs live in js/swarm.js.
 import * as THREE from 'three';
 import { CardMesh, CARD_W, CARD_H, faceTexture, clearFaceCache } from './cardmesh.js';
 import { canvasTex } from './board.js';
 import { TABLE_H } from './room.js';
-import { FONT } from './text.js';
+import { FONT, fit, layout, drawLines } from './text.js';
 import { C } from './engine.js';
 import { cardFace } from './faces.js';
+import { Swarm } from './swarm.js';
 
 const Y = TABLE_H + 0.002;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -22,14 +24,30 @@ const FLAT_DOWN = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 
 const ENEMY_FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, Math.PI)); // face up, readable from the enemy side (we keep ours readable instead)
 
 export const Z = { enemy: -0.5, enemyHand: -0.7, team: 0.37, back: 0.37 };
-export const SLOT_SCALE = 0.9;
+const TILT = 0.44, TILT_ENEMY = 0.72, TILT_MINE = 0.26; // how far the cards are tipped toward you (radians)
+const tipped = (a) => new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + a, 0, 0));
+const ON_STAND = tipped(TILT), ENEMY_UP = tipped(TILT_ENEMY), MINE_UP = tipped(TILT_MINE);
+const SURFACE = new THREE.Quaternion().setFromEuler(new THREE.Euler(TILT, 0, 0)); // the surface of a card on its stand: y = its normal
+const TMP = new THREE.Vector3(), EYE = new THREE.Vector3();
+const lift = (a, scale) => Y + 0.002 + Math.sin(a) * CARD_H * scale / 2;
 
-// positions of the V slots for a track (index → {x, z, level, side})
-export function vLayout(track) {
+// where things lie: first x and step of each row (metres). tall: a phone held upright
+const PLACES = {
+  wide: { team: [-0.53, 0.112], back: [0.235, 0.116], field: [-0.2, 0.2], plots: [-0.64, 0.12], ehand: 0.44, mineZ: 0.262, piles: { deck: [0.68, 0.06], discard: [0.68, 0.24], edeck: [0.6, -0.5], ediscard: [0.73, -0.5] },
+    zones: [[-0.29, -0.6, 0.29, -0.4], [-0.74, -0.6, -0.38, -0.4], [-0.595, 0.165, -0.245, 0.355], [0.165, 0.165, 0.535, 0.355]] },
+  tall: { team: [-0.345, 0.098], back: [0.15, 0.098], field: [-0.12, 0.15], plots: [-0.38, 0.1], ehand: 0.3, mineZ: 0.232, piles: { deck: [0.4, 0.07], discard: [0.4, -0.06], edeck: [0.42, -0.62], ediscard: [0.42, -0.48] },
+    zones: [[-0.2, -0.6, 0.27, -0.4], [-0.44, -0.6, -0.22, -0.4], [-0.405, 0.135, -0.09, 0.325], [0.09, 0.135, 0.405, 0.325]] },
+};
+
+// positions of the V slots for a track (index → {x, z, level, side}); .scale = the size of its cards
+export function vLayout(track, tall = false, bare = false) {
   const groups = track.map((id) => C(id).group);
   const mk = groups.indexOf('make');
   const nDesign = groups.filter((g) => g === 'design').length;
-  const dz = 0.128, dx = nDesign >= 3 ? 0.138 : 0.16, zBottom = 0.15;
+  // a short V has room for big cards
+  const [scale, dx, dz, zBottom, xRel] = bare ? (tall ? [1.5, 0.175, 0.23, 0.12, 0.165] : [2.05, 0.3, 0.235, 0.12, 0.27]) : tall
+    ? (nDesign >= 3 ? [0.9, 0.1, 0.122, 0.11, 0] : nDesign === 2 ? [1.02, 0.118, 0.15, 0.1, 0.125] : [1.3, 0.155, 0.2, 0.07, 0.15])
+    : (nDesign >= 3 ? [1.08, 0.137, 0.14, 0.165, 0.135] : nDesign === 2 ? [1.32, 0.172, 0.172, 0.145, 0.16] : [1.72, 0.225, 0.23, 0.1, 0.225]);
   const out = [];
   let testLevel = 0, topZ = zBottom;
   track.forEach((id, i) => {
@@ -41,12 +59,17 @@ export function vLayout(track) {
     else { level = Math.max(1, testLevel); side = 2; }
     let x = side === 0 ? 0 : side === -1 ? -level * dx : level * dx;
     let z = zBottom - level * dz;
-    if (side === 2) { x = testLevel * dx + 0.16; z = zBottom - testLevel * dz; }
+    if (side === 2) { x = testLevel * dx + xRel; z = zBottom - (testLevel + (xRel ? 0 : 1)) * dz; }
     topZ = Math.min(topZ, z);
     out.push({ x, z, level, side, id });
   });
-  out.opsPos = { x: out[out.length - 1].x + 0.15, z: out[out.length - 1].z };
+  // the whole V in the middle of the table (Release hangs over on the right)
+  const shift = (out[0].x + out[out.length - 1].x) / 2 * (tall ? 1 : nDesign === 1 ? 0.8 : 0.6);
+  for (const p of out) p.x -= shift;
+  const rel = out[out.length - 1];
+  out.opsPos = xRel ? { x: rel.x + 0.052 * scale + 0.06, z: rel.z } : { x: rel.x - 0.052 * scale - 0.06, z: rel.z };
   out.topZ = topZ;
+  out.scale = scale;
   return out;
 }
 
@@ -71,39 +94,14 @@ function labelSprite(w = 128, h = 64) {
   return s;
 }
 
-// a bug: a red beetle (found) or a pale egg with "?" (not found yet). Size 1, 2, 4, 8 makes it bigger.
-const bugMat = new THREE.MeshStandardMaterial({ color: '#e0262f', roughness: 0.35, metalness: 0.1, emissive: '#400000' });
-const bugDark = new THREE.MeshStandardMaterial({ color: '#2a0a0c', roughness: 0.6 });
-const eggMat = new THREE.MeshStandardMaterial({ color: '#f3e9ff', roughness: 0.3, transparent: true, opacity: 0.85, emissive: '#3a2a55' });
-const BUG_HIT_MAT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
-const BUG_GEO = { hit: new THREE.SphereGeometry(0.02, 8, 6), body: new THREE.SphereGeometry(0.011, 12, 8), head: new THREE.SphereGeometry(0.0062, 10, 6), leg: new THREE.CylinderGeometry(0.0009, 0.0009, 0.012, 4), egg: new THREE.SphereGeometry(0.01, 12, 8) };
-function makeBug() {
-  const g = new THREE.Group();
-  const beetle = new THREE.Group();
-  const body = new THREE.Mesh(BUG_GEO.body, bugMat);
-  body.scale.set(1, 0.65, 1.3);
-  const head = new THREE.Mesh(BUG_GEO.head, bugDark);
-  head.position.set(0, 0.001, -0.014);
-  beetle.add(body, head);
-  const legG = BUG_GEO.leg;
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
-    const l = new THREE.Mesh(legG, bugDark);
-    l.position.set(s * 0.011, -0.002, -0.006 + i * 0.006);
-    l.rotation.z = s * 1.1;
-    beetle.add(l);
-  }
-  const egg = new THREE.Mesh(BUG_GEO.egg, eggMat);
-  egg.scale.set(0.85, 1.15, 0.85);
-  egg.position.y = 0.004;
-  const label = labelSprite();
-  label.scale.set(0.022, 0.011, 1);
-  label.position.y = 0.024;
-  // a still, invisible ball is what the pointer hits (the bug itself wiggles and bounces)
-  const hit = new THREE.Mesh(BUG_GEO.hit, BUG_HIT_MAT);
-  hit.position.y = 0.006;
-  for (const part of [beetle, egg]) part.traverse((x) => { x.raycast = () => {}; });
-  g.add(hit, beetle, egg, label);
-  g.userData.parts = { beetle, egg, label };
+// the stands under the V: a wedge as deep as a tipped card of scale 1 (one instance per stage)
+function standGeometry() {
+  const w = CARD_W * 0.46, zf = Math.cos(TILT) * CARD_H / 2, h = Math.sin(TILT) * CARD_H;
+  const A = [[-w, 0, zf], [w, 0, zf], [w, 0, -zf], [-w, 0, -zf], [w, h, -zf], [-w, h, -zf]];
+  const tri = [[0, 1, 4], [0, 4, 5], [2, 3, 5], [2, 5, 4], [1, 2, 4], [3, 0, 5]];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(tri.flatMap((t) => t.flatMap((i) => A[i])), 3));
+  g.computeVertexNormals();
   return g;
 }
 
@@ -137,11 +135,12 @@ export class Table {
     this.group = new THREE.Group();
     app.scene.add(this.group);
     this.cards = new Map(); // key → CardMesh
-    this.bugs = new Map(); // bid → bug object
     this.extras = new THREE.Group(); // V lines, slot frames
     this.group.add(this.extras);
     this.mat = this.makeMat();
     this.group.add(this.mat);
+    this.swarm = new Swarm(this.group, labelSprite);
+    this.bugs = this.swarm.bugs; // bid → bug object
     this.handGroup = new THREE.Group(); // PC: on the camera. VR: in the world
     this.over = new Map(); // key → {pos, quat, scale} overrides for effects
     this.hoverKey = null;
@@ -151,34 +150,44 @@ export class Table {
     this.stamps = new Map();
     this.layout = null;
     this.vr = false;
-    // the deck / discard piles (a few stacked card backs)
+    this.places = PLACES.wide;
+    // the deck / discard piles: a block as high as the pile and a card on top
     this.piles = {};
-    for (const [name, x, z, enemy] of [['deck', 0.63, 0.13, false], ['discard', 0.76, 0.13, false], ['edeck', 0.56, -0.5, true], ['ediscard', 0.69, -0.5, true]]) {
+    const block = new THREE.BoxGeometry(CARD_W * 0.98, 1, CARD_H * 0.98).translate(0, 0.5, 0), paper = new THREE.MeshStandardMaterial({ color: '#d9dde8', roughness: 0.7 });
+    for (const name of ['deck', 'discard', 'edeck', 'ediscard']) {
       const g = new THREE.Group();
-      for (let i = 0; i < 6; i++) {
-        const c = new CardMesh({ id: 'pile', type: 'unit', name: '' });
-        c.quaternion.copy(name.includes('discard') ? FLAT : FLAT_DOWN);
-        if (name.includes('discard')) c.visible = false;
-        c.position.set(0, i * 0.0022, 0);
-        c.scale.setScalar(0.85);
-        g.add(c);
-      }
-      g.position.set(x, Y, z);
-      g.userData.hit = { kind: 'pile', pile: name };
-      g.userData.count = 0;
+      const stack = new THREE.Mesh(block, paper);
+      const top = new CardMesh({ id: 'pile', type: 'unit', name: '' });
+      top.quaternion.copy(name.includes('discard') ? FLAT : FLAT_DOWN);
+      g.add(stack, top);
+      g.scale.setScalar(0.85);
+      g.userData = { hit: { kind: 'pile', pile: name }, count: 0, stack, top };
       const lab = labelSprite(160, 64);
-      lab.scale.set(0.06, 0.024, 1);
-      lab.position.set(0, 0.05, 0.05);
+      lab.scale.set(0.07, 0.028, 1);
       g.add(lab);
       g.userData.label = lab;
+      g.visible = false;
       this.group.add(g);
       this.piles[name] = g;
     }
+    this.placePiles();
   }
+  placePiles() { for (const [name, g] of Object.entries(this.piles)) { const [x, z] = this.places.piles[name]; g.position.set(x, Y, z); } }
 
   makeMat() {
     const { ctx: c, tex } = canvasTex(2048, 1600);
     const W = 2048, H = 1600;
+    tex.anisotropy = 8;
+    this.matCanvas = { c, tex, W, H };
+    this.paintMat();
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.84, 1.44), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.25 }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = TABLE_H + 0.0005;
+    return m;
+  }
+
+  paintMat() {
+    const { c, W, H } = this.matCanvas;
     const g = c.createRadialGradient(W / 2, H / 2, 100, W / 2, H / 2, W * 0.7);
     g.addColorStop(0, '#16285a'); g.addColorStop(1, '#0a1230');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -188,18 +197,14 @@ export class Table {
     c.strokeStyle = 'rgba(255,207,63,0.6)'; c.lineWidth = 8;
     c.beginPath(); c.roundRect(20, 20, W - 40, H - 40, 60); c.stroke();
     // the centre line between the two sides
+    if (this.bare) return;
     c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 4; c.setLineDash([24, 18]);
     c.beginPath(); c.moveTo(60, H * 0.33); c.lineTo(W - 60, H * 0.33); c.stroke(); c.setLineDash([]);
-    tex.anisotropy = 8;
-    this.matCanvas = { c, tex, W, H };
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.84, 1.44), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.25 }));
-    m.rotation.x = -Math.PI / 2;
-    m.position.y = TABLE_H + 0.0005;
-    return m;
   }
 
   // zone labels painted on the mat (metres → mat pixels)
-  paintZones(chapterTrack) {
+  paintZones(D) {
+    this.paintMat();
     const { c, tex, W, H } = this.matCanvas;
     const px = (x) => (x / 1.84 + 0.5) * W, pz = (z) => (z / 1.44 + 0.5) * H;
     const zone = (x0, z0, x1, z1, label, col) => {
@@ -208,31 +213,52 @@ export class Table {
       c.fillStyle = col.replace('1)', '0.75)'); c.font = `800 30px ${FONT}`; c.textAlign = 'left';
       c.fillText(label, px(x0) + 16, pz(z0) + 38);
     };
-    zone(-0.29, -0.6, 0.29, -0.4, 'トラブル  Trouble', 'rgba(190,140,255,1)');
-    zone(-0.74, -0.6, -0.38, -0.4, 'たくらみ  Plot', 'rgba(150,160,220,1)');
-    zone(-0.74, 0.27, -0.26, 0.47, 'チーム  Team', 'rgba(110,170,255,1)');
-    zone(0.26, 0.27, 0.74, 0.47, 'そなえ  Guard / Doc', 'rgba(255,140,190,1)');
+    const [f, p, t, b] = this.places.zones;
+    if (!this.bare) {
+      zone(...f, 'トラブル  Trouble', 'rgba(190,140,255,1)');
+      zone(...p, 'たくらみ  Plot', 'rgba(150,160,220,1)');
+      zone(...t, 'チーム  Team', 'rgba(110,170,255,1)');
+      zone(...b, 'そなえ  Guard', 'rgba(255,140,190,1)');
+    } else { // chapter 1: what the V is, in four words
+      const L = this.layout, down = Math.cos(TILT) * CARD_H * L.scale / 2 + 0.014, big = this.tall ? 38 : 50;
+      L.forEach((p, i) => {
+        const [w, col] = { design: ['{決|き}める', '#7fe3ff'], make: ['{作|つく}る', '#7fe3ff'], test: ['{確|たし}かめる', '#5fe0b0'], release: ['{出|だ}す', '#ffcf3f'] }[C(D.track[i]).group];
+        const T = layout(c, w, 600, big, { ruby: this.app.settings.ruby, weight: 900 });
+        drawLines(c, T, px(p.x) - 300, pz(p.z + down), { color: col, rubyColor: col, align: 'center', w: 600 });
+      });
+    }
     tex.needsUpdate = true;
   }
 
   // set up the V for this duel: slots, pair lines, plan cards
   setTrack(D) {
+    for (const o of this.extras.children) { if (o.isInstancedMesh) o.dispose(); else { o.geometry.dispose(); o.material.dispose(); } }
     this.extras.clear();
     for (const [k, m] of this.cards) if (k.startsWith('v:') || k.startsWith('plan:')) { this.group.remove(m); this.cards.delete(k); }
-    this.layout = vLayout(D.track);
-    this.paintZones();
-    const L = this.layout;
+    this.tall = !this.vr && innerWidth < innerHeight;
+    this.places = this.tall ? PLACES.tall : PLACES.wide;
+    this.bare = !!D.ch.tutorial; // chapter 1: only the V, no troubles, members or guards yet
+    this.placePiles();
+    this.layout = vLayout(D.track, this.tall, this.bare);
+    this.swarm.k = this.layout.scale;
+    this.paintZones(D);
+    const L = this.layout, sc = L.scale;
     // the V line
     const pts = L.filter((p) => p.side !== 2).map((p) => new THREE.Vector3(p.x, Y + 0.001, p.z));
     const vline = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#ffcf3f', transparent: true, opacity: 0.55 }));
     this.extras.add(vline);
-    // slot frames
-    for (const p of L) {
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W * SLOT_SCALE + 0.012, CARD_H * SLOT_SCALE + 0.012), new THREE.MeshBasicMaterial({ color: p.side === 2 ? '#ffcf3f' : '#7fe3ff', transparent: true, opacity: 0.16, depthWrite: false }));
-      f.rotation.x = -Math.PI / 2;
-      f.position.set(p.x, Y + 0.0006, p.z);
-      this.extras.add(f);
-    }
+    // the stands, with a line of light in front (gold for Release)
+    const stands = new THREE.InstancedMesh(this.standGeo ||= standGeometry(), this.standMat ||= new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45, metalness: 0.35 }), L.length);
+    const strips = new THREE.InstancedMesh(this.stripGeo ||= new THREE.BoxGeometry(CARD_W * 1.04, 0.004, 0.006), this.stripMat ||= new THREE.MeshBasicMaterial({ toneMapped: false }), L.length);
+    const m4 = new THREE.Matrix4(), col = new THREE.Color();
+    L.forEach((p, i) => {
+      m4.makeScale(sc, sc, sc).setPosition(p.x, Y, p.z);
+      stands.setMatrixAt(i, m4); stands.setColorAt(i, col.set(p.side === 2 ? '#6b521a' : '#22377a'));
+      strips.setMatrixAt(i, m4.makeScale(sc, 1, 1).setPosition(p.x, Y + 0.002, p.z + Math.cos(TILT) * CARD_H * sc / 2 + 0.006));
+      strips.setColorAt(i, col.set(p.side === 2 ? '#ffcf3f' : p.side === 1 ? '#2fd08f' : '#4fb9ff'));
+    });
+    stands.frustumCulled = strips.frustumCulled = false;
+    this.extras.add(stands, strips);
     // pair lines (dotted): test ↔ the stages it checks
     this.pairLines = [];
     for (const [tid, pids] of Object.entries(D.pair)) {
@@ -240,7 +266,7 @@ export class Table {
       for (const pid of pids) {
         const pi = D.track.indexOf(pid);
         const a = L[ti], b = L[pi];
-        const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(b.x + 0.05, Y + 0.0015, b.z), new THREE.Vector3(a.x - 0.05, Y + 0.0015, a.z)]);
+        const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(b.x + 0.055 * sc, Y + 0.004, b.z), new THREE.Vector3(a.x - 0.055 * sc, Y + 0.004, a.z)]);
         const line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: '#7fe3ff', dashSize: 0.012, gapSize: 0.01, transparent: true, opacity: 0.6 }));
         line.computeLineDistances();
         line.userData = { test: ti, stage: pi };
@@ -253,6 +279,26 @@ export class Table {
     ops.rotation.x = -Math.PI / 2; ops.position.set(L.opsPos.x, Y + 0.001, L.opsPos.z);
     this.extras.add(ops);
     this.opsRing = ops;
+    // the name plate of who sits across
+    this.plate ||= this.makePlate();
+    this.plate.visible = !this.tall;
+    const pc = this.plate.userData.ctx, pw = 640, ph = 150;
+    const g = pc.createLinearGradient(0, 0, 0, ph); g.addColorStop(0, '#3b2a6b'); g.addColorStop(1, '#1c1238');
+    pc.fillStyle = g; pc.fillRect(0, 0, pw, ph);
+    pc.strokeStyle = '#ffcf3f'; pc.lineWidth = 6; pc.strokeRect(8, 8, pw - 16, ph - 16);
+    const NL = fit(pc, D.ch.enemy.name, pw - 60, ph - 30, 58, { ruby: this.app.settings.ruby, weight: 900 });
+    drawLines(pc, NL, 30, (ph - NL.length * NL.lineH) / 2 - 2, { color: '#ffffff', rubyColor: '#d7c2ff', align: 'center', w: pw - 60 });
+    this.plate.userData.tex.needsUpdate = true;
+    const z0 = this.places.zones[0];
+    this.plate.position.set(z0[0] - 0.2, Y + 0.034, -0.665);
+  }
+  makePlate() {
+    const { ctx, tex } = canvasTex(640, 150);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.075), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    m.rotation.x = -0.35;
+    m.userData = { ctx, tex };
+    this.group.add(m);
+    return m;
   }
 
   pilePos(name) { return this.piles[name].position.clone().add(new THREE.Vector3(0, 0.02, 0)); }
@@ -275,9 +321,9 @@ export class Table {
 
   // ---- sync with the duel ----
   sync(D) {
-    if (!this.layout) this.setTrack(D);
+    if (!this.layout || (!this.vr && innerWidth < innerHeight) !== this.tall) this.setTrack(D);
     this.syncN = (this.syncN || 0) + 1;
-    const L = this.layout;
+    const L = this.layout, sc = L.scale, P = this.places, yStand = lift(TILT, sc);
     const deckFrom = { pos: this.pilePos('deck'), quat: FLAT_DOWN, scale: 0.85 };
     const edeckFrom = { pos: this.pilePos('edeck'), quat: FLAT_DOWN, scale: 0.85 };
     // V slots: placed stages (solid) and plans (see-through)
@@ -286,10 +332,10 @@ export class Table {
       const st = D.placed[i];
       const key = 'v:' + i;
       if (st && !st.skipped) {
-        const m = this.ensure(key, cardFace(id, { stage: st }), { pos: new THREE.Vector3(p.x, Y + 0.25, p.z + 0.2), quat: FLAT, scale: 1.2 });
-        m.target.pos.set(p.x, Y + 0.002, p.z);
-        m.target.quat.copy(FLAT);
-        m.target.scale = SLOT_SCALE;
+        const m = this.ensure(key, cardFace(id, { stage: st }), { pos: new THREE.Vector3(p.x, Y + 0.3, p.z + 0.2), quat: ON_STAND, scale: sc * 1.3 });
+        m.target.pos.set(p.x, yStand, p.z);
+        m.target.quat.copy(ON_STAND);
+        m.target.scale = sc;
         m.userData.hit = { kind: 'slot', idx: i, placed: true };
         m.setOpacity?.(1);
         this.stamp(i, m, st.approved);
@@ -299,13 +345,13 @@ export class Table {
         if (st && st.skipped) {
           // a hole: a cracked dark slot with its bugs
           const m = this.ensure(holeKey, cardFace(id, { hole: true }));
-          m.target.pos.set(p.x, Y + 0.002, p.z); m.target.quat.copy(FLAT); m.target.scale = SLOT_SCALE;
+          m.target.pos.set(p.x, yStand, p.z); m.target.quat.copy(ON_STAND); m.target.scale = sc;
           m.userData.hit = { kind: 'slot', idx: i, hole: true };
           this.syncBugs(D, st, p);
         }
         if (!st && i >= D.ptr && !D.released) {
-          const m = this.ensure('plan:' + i, cardFace(id, { plan: true }));
-          m.target.pos.set(p.x, Y + 0.002, p.z); m.target.quat.copy(FLAT); m.target.scale = SLOT_SCALE;
+          const m = this.ensure('plan:' + i, cardFace(id, { plan: true }), { pos: new THREE.Vector3(p.x, yStand, p.z), quat: ON_STAND, scale: sc * 0.6 });
+          m.target.pos.set(p.x, yStand, p.z); m.target.quat.copy(ON_STAND); m.target.scale = sc;
           m.userData.hit = { kind: 'plan', idx: i };
         }
       }
@@ -320,8 +366,8 @@ export class Table {
     // team
     D.p.team.forEach((u, i) => {
       const m = this.ensure('c:' + u.uid, cardFace(u.id, { unit: u, D }), deckFrom);
-      m.target.pos.set(-0.62 + i * 0.12, Y + 0.002, Z.team);
-      m.target.quat.copy(FLAT);
+      m.target.pos.set(P.team[0] + i * P.team[1], lift(TILT_MINE, 1), P.mineZ);
+      m.target.quat.copy(MINE_UP);
       if (u.tired || u.acted) m.target.quat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), u.tired ? 0.5 : 0.18));
       m.target.scale = 1;
       m.userData.hit = { kind: 'team', uid: u.uid, id: u.id };
@@ -330,23 +376,25 @@ export class Table {
     // back row (guards face down, documents face up)
     D.p.back.forEach((b, i) => {
       const m = this.ensure('c:' + b.uid, cardFace(b.id), deckFrom);
-      m.target.pos.set(0.38 + i * 0.12, Y + 0.002, Z.back);
-      m.target.quat.copy(b.down ? FLAT_DOWN : FLAT);
+      m.target.pos.set(P.back[0] + i * P.back[1], b.down ? Y + 0.002 : lift(TILT_MINE, 1), P.mineZ);
+      m.target.quat.copy(b.down ? FLAT_DOWN : MINE_UP);
       m.target.scale = 1;
       m.userData.hit = { kind: 'back', uid: b.uid, id: b.id, down: b.down };
     });
     // enemy field
     D.e.field.forEach((t, i) => {
       const m = this.ensure('c:' + t.uid, cardFace(t.id, { trouble: t, D }), edeckFrom);
-      m.target.pos.set(-0.2 + i * 0.2, Y + 0.002, Z.enemy);
-      m.target.quat.copy(FLAT);
-      m.target.scale = 1;
+      // troubles stand up and look at you; the stronger, the bigger
+      const big = (1.05 + Math.min(5, Math.max(0, t.pressure - 1)) * 0.05) * (this.bare && !this.tall ? 1.45 : 1);
+      m.target.pos.set((P.field[0] + i * P.field[1]) * (this.bare && !this.tall ? 1.35 : 1), lift(TILT_ENEMY, big), Z.enemy);
+      m.target.quat.copy(ENEMY_UP);
+      m.target.scale = big;
       m.userData.hit = { kind: 'field', uid: t.uid, id: t.id };
       this.troubleSign(m, t);
     });
     D.e.plots.forEach((pl, i) => {
       const m = this.ensure('c:' + pl.uid, { id: 'back', type: 'enemy', name: '' }, edeckFrom);
-      m.target.pos.set(-0.64 + i * 0.12, Y + 0.002, Z.enemy);
+      m.target.pos.set(P.plots[0] + i * P.plots[1], Y + 0.002, Z.enemy);
       m.target.quat.copy(FLAT_DOWN);
       m.target.scale = 1;
       m.userData.hit = { kind: 'plot', uid: pl.uid };
@@ -355,7 +403,7 @@ export class Table {
     D.e.hand.forEach((h, i) => {
       const n = D.e.hand.length;
       const m = this.ensure('c:' + h.uid, { id: 'back', type: 'enemy', name: '' }, edeckFrom);
-      const x = 0.32 + (i - (n - 1) / 2) * 0.05;
+      const x = P.ehand + (i - (n - 1) / 2) * 0.05;
       m.target.pos.set(x, TABLE_H + 0.09, Z.enemyHand);
       m.target.quat.setFromEuler(new THREE.Euler(0.35, Math.PI, (i - (n - 1) / 2) * 0.06));
       m.target.scale = 0.8;
@@ -378,21 +426,21 @@ export class Table {
       else { m.target.pos.y += 0.06; m.target.scale *= 0.6; }
     }
     // bugs that are gone
-    for (const [bid, b] of this.bugs) if (b.userData.seen !== this.syncN && !b.userData.leaving) { b.userData.leaving = this.t; }
+    for (const [bid, b] of this.bugs) if (b.userData.seen !== this.syncN && !b.userData.gone && this.hold !== 'all') this.swarm.remove(bid);
     if (this.opsRing) this.opsRing.material.opacity = D.released ? 0.95 : 0.35;
     this.D = D;
   }
 
   setPile(name, n, topId) {
-    const g = this.piles[name];
+    const g = this.piles[name], { stack, top, label } = g.userData;
     g.userData.count = n;
-    const show = Math.min(6, Math.ceil(n / 4));
-    g.children.forEach((c, i) => { if (c.isGroup && c.card) c.visible = name.includes('discard') ? (i < show && n > 0) : i < show; });
-    if (name.includes('discard') && topId) {
-      const top = g.children.filter((c) => c.card)[Math.max(0, show - 1)];
-      if (top && top.card.id !== topId) top.setCard(cardFace(topId), { ruby: this.app.settings.ruby });
-    }
-    g.userData.label.userData.paint(String(n), name.startsWith('e') ? '#6a3fb0' : '#2f6fe0');
+    const h = Math.max(0.001, 0.0016 * Math.min(24, n)); // as high as a real pile
+    stack.scale.y = h; top.position.y = h + 0.003;
+    label.position.set(0, h + 0.03, 0.07);
+    g.visible = !this.bare && (n > 0 || name.includes('discard'));
+    stack.visible = top.visible = n > 0;
+    if (name.includes('discard') && topId && top.card.id !== topId) top.setCard(cardFace(topId), { ruby: this.app.settings.ruby });
+    label.userData.paint(String(n), name.startsWith('e') ? '#6a3fb0' : '#2f6fe0');
   }
 
   stamp(i, m, on) {
@@ -426,11 +474,11 @@ export class Table {
       m.userData.sign = s;
       const nw = labelSprite(160, 64);
       nw.scale.set(0.05, 0.02, 1);
-      nw.position.set(-CARD_W * 0.35, CARD_H * 0.55, 0.05);
+      nw.position.set(-CARD_W * 0.3, CARD_H * 0.55 + 0.026, 0.04);
       m.add(nw);
       m.userData.newSign = nw;
     }
-    m.userData.sign.userData.paint(`圧 ${Math.max(0, t.pressure)}`, '#7a3fd0');
+    m.userData.sign.userData.paint(`強さ ${Math.max(0, t.pressure)}`, '#7a3fd0');
     m.userData.newSign.visible = !!t.isNew;
     if (t.isNew) m.userData.newSign.userData.paint('NEW!', '#ffcf3f', '#3a2500');
   }
@@ -447,31 +495,39 @@ export class Table {
     m.userData.sign.userData.paint(u.tired ? 'つかれ' : u.acted ? '対応ずみ' : `力 ${p}`, u.tired ? '#8a5a00' : u.acted ? '#55607a' : '#2f6fe0');
   }
 
+  // The rules are ahead of the show: when a stage is placed its bugs are already there, doubled and found. hold keeps
+  // them as they were until their own event is shown ('all': nothing changes; 'found': sizes yes, domes not yet).
   syncBugs(D, st, p) {
-    const n = st.bugs.length;
-    st.bugs.forEach((b, k) => {
-      let o = this.bugs.get(b.bid);
-      if (!o) {
-        o = makeBug();
-        o.position.set(p.x, Y + 0.12, p.z);
-        o.userData.born = this.t;
-        this.group.add(o);
-        this.bugs.set(b.bid, o);
-        o.userData.size = 0;
+    const sc = this.layout.scale, list = this.hold === 'all' ? st.bugs.filter((b) => this.bugs.has(b.bid)) : st.bugs, n = list.length;
+    if (!n) return;
+    const wide = CARD_W * sc * 1.95;
+    // in rows across the card, each bug as much room as its size needs
+    let w = 0; const rows = [[]];
+    for (const b of list) {
+      const r = this.swarm.room(b.size, b.found) * (b.found ? 2.5 : 1.9);
+      if (w + r > wide && rows[rows.length - 1].length) { rows.push([]); w = 0; }
+      rows[rows.length - 1].push([b, r]); w += r;
+    }
+    const deep = rows.map((row) => Math.max(...row.map((x) => x[1]))), all = deep.reduce((a, x) => a + x, 0), squeeze = Math.min(1, CARD_H * sc * 1.15 / all);
+    let z = -all * squeeze / 2 + CARD_H * sc * 0.04;
+    rows.forEach((row, k) => {
+      const cz = z + deep[k] * squeeze / 2;
+      z += deep[k] * squeeze;
+      let x = -row.reduce((a, q) => a + q[1], 0) / 2;
+      for (const [b, r] of row) {
+        const old = this.bugs.get(b.bid)?.userData;
+        const v = TMP.set(x + r / 2, 0.003, cz).applyQuaternion(SURFACE);
+        v.x += p.x; v.y += lift(TILT, sc); v.z += p.z;
+        const o = this.swarm.set(b.bid, {
+          size: this.hold && old ? old.size : b.size, found: this.hold && old ? old.found : b.found, pos: v, quat: SURFACE,
+          from: { x: (x + r / 2) * 0.3, z: -CARD_H * sc * 0.62 - cz },
+          hit: { kind: b.found ? 'bug' : 'bugq', idx: st.idx, bid: b.bid },
+        });
+        o.userData.seen = this.syncN;
+        x += r;
       }
-      o.userData.seen = this.syncN;
-      o.userData.data = b;
-      o.userData.hit = b.found ? { kind: 'bug', idx: st.idx, bid: b.bid } : { kind: 'bugq', idx: st.idx, bid: b.bid };
-      const cols = Math.min(4, n), row = Math.floor(k / 4), col = k % 4;
-      const ox = (col - (Math.min(4, n - row * 4) - 1) / 2) * 0.03;
-      o.userData.target = new THREE.Vector3(p.x + ox, Y + 0.01, p.z + 0.02 - row * 0.034);
-      const { beetle, egg, label } = o.userData.parts;
-      beetle.visible = b.found; egg.visible = !b.found;
-      const sc = 1.35 * ([1, 1, 1.22, 1, 1.45, 1, 1, 1, 1.75][b.size] || 1);
-      o.userData.scaleTarget = sc;
-      label.userData.paint(b.found ? String(b.size) : '?', b.found ? (b.size >= 8 ? '#ff3d00' : b.size >= 4 ? '#e8262f' : '#c4363e') : '#7a6aa8');
-      void cols;
     });
+    if (this.hold === 'all') for (const b of st.bugs) { const o = this.bugs.get(b.bid); if (o) o.userData.seen = this.syncN; }
   }
 
   // the hand: PC — a fan on the camera at the bottom of the view; VR — a fan floating over the near edge
@@ -485,7 +541,7 @@ export class Table {
       const portrait = innerWidth < innerHeight;
       const width = Math.min(portrait ? 0.3 : 0.46, (portrait ? 0.05 : 0.068) * n);
       const x = spread * width - (portrait ? 0 : 0.02);
-      const y = (portrait ? -0.2 : -0.262) + (hov || sel ? 0.075 : 0) - Math.abs(spread) * 0.025;
+      const y = (portrait ? -0.21 : -0.268) + (hov || sel ? 0.075 : 0) - Math.abs(spread) * 0.025;
       t.pos.set(x, y, -0.6 + i * 0.0015);
       t.quat.setFromEuler(new THREE.Euler(0, 0, -spread * 0.3));
       t.scale = (hov || sel ? 1.25 : 0.86) * (portrait ? 0.75 : 1);
@@ -508,14 +564,14 @@ export class Table {
     if (m) return m.getWorldPosition(new THREE.Vector3());
     return null;
   }
-  slotPos(i) { const p = this.layout[i]; return new THREE.Vector3(p.x, Y, p.z); }
+  slotPos(i) { const p = this.layout[i]; return new THREE.Vector3(p.x, lift(TILT, this.layout.scale), p.z); }
   troublePos(uid) { const m = this.cards.get('c:' + uid); return m ? m.target.pos.clone() : new THREE.Vector3(0, Y, Z.enemy); }
 
   // targets for the pointer
   targets() {
     const out = [];
     for (const m of this.cards.values()) if (m.userData.hit && m.visible) out.push(m);
-    for (const b of this.bugs.values()) if (b.userData.hit && !b.userData.leaving) out.push(b);
+    for (const b of this.bugs.values()) if (b.userData.hit) out.push(b);
     for (const p of Object.values(this.piles)) out.push(p);
     return out;
   }
@@ -524,7 +580,8 @@ export class Table {
 
   tick(dt) {
     this.t += dt;
-    const camHand = !this.vr;
+    const camHand = !this.vr, eye = this.app.camera.getWorldPosition(EYE);
+    for (const n in this.piles) this.piles[n].userData.top.facing(eye);
     for (const [key, m] of this.cards) {
       // the hand lives on the camera in PC mode
       const wantParent = m.userData.inHand && camHand && this.cards.get(key)?.userData.hit?.kind === 'hand' ? this.handGroup : this.group;
@@ -553,28 +610,13 @@ export class Table {
       else m.setGlow(null);
       // see-through plans
       if (key.startsWith('plan:')) {
-        const op = hl ? 0.9 : isHover ? 0.8 : 0.3;
+        const op = hl ? 0.95 : isHover ? 0.85 : 0.42;
         for (const part of [m.front, m.edge]) { part.material.transparent = true; part.material.opacity = op; part.material.depthWrite = false; }
-        m.back.visible = false;
       }
+      m.facing(eye);
       if (m.userData.leaving && this.t - m.userData.leaving > 0.9) { m.parent?.remove(m); this.cards.delete(key); disposeTree(m); }
     }
-    for (const [bid, b] of this.bugs) {
-      if (b.userData.leaving) {
-        const k = this.t - b.userData.leaving;
-        b.scale.setScalar(Math.max(0.001, (b.userData.size || 1) * (1 - k * 2.5)));
-        b.position.y += dt * 0.08;
-        if (k > 0.4) { this.group.remove(b); this.bugs.delete(bid); disposeTree(b); }
-        continue;
-      }
-      if (b.userData.target) b.position.lerp(b.userData.target, 1 - Math.exp(-8 * dt));
-      const st = b.userData.scaleTarget || 1;
-      b.userData.size += (st - b.userData.size) * (1 - Math.exp(-6 * dt));
-      b.scale.setScalar(b.userData.size * (this.highlight.get('bug:' + bid) ? 1.25 + 0.15 * Math.sin(this.t * 8) : 1));
-      const beetle = b.userData.parts.beetle;
-      beetle.rotation.y = Math.sin(this.t * 3 + bid) * 0.4;
-      b.userData.parts.egg.position.y = 0.004 + Math.abs(Math.sin(this.t * 2 + bid)) * 0.002;
-    }
+    this.swarm.tick(dt, this.hoverKey, this.highlight, this.app.onBugPop);
     for (const s of this.stamps.values()) {
       if (s.userData.born != null) {
         const k = Math.min(1, (this.t - s.userData.born) / 0.35);
@@ -587,8 +629,8 @@ export class Table {
   reset() {
     for (const m of this.cards.values()) { m.parent?.remove(m); disposeTree(m); }
     this.cards.clear();
-    for (const b of this.bugs.values()) { this.group.remove(b); disposeTree(b); }
-    this.bugs.clear();
+    this.swarm.clear();
+    this.hold = null;
     this.stamps.clear();
     this.over.clear();
     this.layout = null;

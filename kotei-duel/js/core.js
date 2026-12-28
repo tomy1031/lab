@@ -25,7 +25,7 @@ export class Core {
     r.xr.setFoveation(0.4);
     $('stage').appendChild(r.domElement);
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.02, 60);
+    this.camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.04, 60);
     this.rig = new THREE.Group();
     this.rig.add(this.camera);
     this.scene.add(this.rig);

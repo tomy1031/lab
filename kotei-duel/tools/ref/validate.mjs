@@ -2,7 +2,7 @@ import { CARDS, CARD_BY_ID, OPS, TIMINGS, KINDS, PHASES, TAGS, STAT_LABELS } fro
 import { CHAPTERS, TRACKS } from '../../js/data/chapters.js';
 import { LESSONS, LESSON_BY_ID, LESSON_ON } from '../../js/data/lessons.js';
 import { QUIZ } from '../../js/data/quiz.js';
-import { TUTORIAL, HINTS, SPEAKERS } from '../../js/data/tutorial.js';
+import { GUIDE, BOSS, HINTS, SPEAKERS } from '../../js/data/tutorial.js';
 const ICONS = 'star, doc, clipboard, checklist, magnifier, people, person, boss, handshake, ear, speech, question, exclaim, gear, code, laptop, bug, net, shield, flask, link, puzzle, server, database, rocket, cloud, fog, hourglass, clock, calendar, money, calculator, chart, gantt, warning, fire, bolt, meteor, tornado, ghost, eye, check, cross, stamp, book, scroll, key, lock, flag, wrench, monitor, wireframe, flow, vmodel, mail, phone, bell, robot, pen, scissors, table, rollback, heart, trophy, sparkle, sword, hammer, target, bridge, box, coffee, moon, crown, sun, mask'.split(', ');
 const BG = 'blue, green, pink, gold, purple, red, orange, teal, gray, night'.split(', ');
 const PAT = 'grid, circuit, rays, dots, waves, hex, fire, binary'.split(', ');
@@ -60,11 +60,12 @@ for (const v of Object.values(LESSON_ON)) if (!LESSON_BY_ID[v]) E('LESSON_ON', v
 const usedLessons = new Set([...CARDS.map((c) => c.lesson), ...CHAPTERS.flatMap((c) => c.lessons), ...Object.values(LESSON_ON)]);
 for (const l of LESSONS) if (!usedLessons.has(l.id)) E('lesson unused', l.id);
 QUIZ.forEach((q, i) => { const w = 'quiz ' + i; jp(q.q, w + ' q', 70); q.choices.forEach((c, j) => jp(c, w + ' c' + j, 50)); jp(q.explain, w + ' ex', 100); if (!(q.answer >= 0 && q.answer < q.choices.length)) E(w, 'answer'); if (!q.en) E(w, 'en'); if (!LESSON_BY_ID[q.lesson]) E(w, 'lesson'); if (!CHAPTERS.some((c) => c.id === q.chapter)) E(w, 'chapter'); });
-TUTORIAL.forEach((t) => { jp(t.say, 'tut ' + t.id, 130); if (!t.en) E('tut', t.id); if (t.lesson && !LESSON_BY_ID[t.lesson]) E('tut lesson', t.id); for (const k of ['card', 'stage', 'unit', 'target']) if (t.want[k] && !CARD_BY_ID[t.want[k]]) E('tut card', t.id, t.want[k]); });
+GUIDE.forEach((t) => { jp(t.say, 'guide ' + t.id, 80); if (!t.en) E('guide', t.id); for (const k of t.allow) if (!['place', 'review', 'card', 'fix', 'endTurn'].includes(k)) E('guide allow', t.id, k); });
+BOSS.forEach((t, i) => jp(t.say, 'boss ' + i, 30));
 HINTS.forEach((t) => { jp(t.say, 'hint ' + t.id, 130); if (!t.en) E('hint', t.id); });
 Object.values(SPEAKERS).forEach((s) => { jp(s.name, 'speaker'); art(s.art, 'speaker'); });
 const kinds = {}; CARDS.forEach((c) => { kinds[c.kind] = (kinds[c.kind] || 0) + 1; });
-console.log('cards', CARDS.length, JSON.stringify(kinds), 'lessons', LESSONS.length, 'quiz', QUIZ.length, 'tutorial', TUTORIAL.length, 'hints', HINTS.length);
+console.log('cards', CARDS.length, JSON.stringify(kinds), 'lessons', LESSONS.length, 'quiz', QUIZ.length, 'guide', GUIDE.length, 'hints', HINTS.length);
 const tl = CARDS.map((c) => plain(c.text).replace(/\*\*/g, '').length); console.log('card text length: avg', (tl.reduce((a, b) => a + b) / tl.length).toFixed(1), 'max', Math.max(...tl));
 console.log(errs ? `${errs} ERRORS` : 'ALL OK');
 process.exit(errs ? 1 : 0);
