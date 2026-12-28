@@ -19,6 +19,10 @@ export class Input {
     this.keyPressed = new Set();
     this.mouse = { x: 0, y: 0, down: [false, false, false], clicked: [false, false, false], wheel: 0, locked: false };
     this.pad = null;
+    // phone: a tap is a click where the finger is; with the d-pad mode the lower left is a stick
+    this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    this.stickArea = false;
+    this.touchStick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
     this.ctrl = [];
     for (let i = 0; i < 2; i++) {
       const c = renderer.xr.getController(i);
@@ -38,11 +42,30 @@ export class Input {
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     const cv = renderer.domElement;
-    cv.addEventListener('mousemove', (e) => {
+    const aim = (e) => {
       const r = cv.getBoundingClientRect();
       this.mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1;
       this.mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    };
+    cv.addEventListener('mousemove', aim);
+    cv.style.touchAction = 'none';
+    // answer on the touch itself (the browser's own click comes after the finger is lifted)
+    cv.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    const ts = this.touchStick;
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      this.touch = true;
+      const r = cv.getBoundingClientRect();
+      if (this.stickArea && ts.id === null && e.clientX - r.left < r.width * 0.4 && e.clientY - r.top > r.height * 0.35) { ts.id = e.pointerId; ts.x0 = e.clientX; ts.y0 = e.clientY; return; }
+      aim(e); this.mouse.clicked[0] = true;
     });
+    addEventListener('pointermove', (e) => {
+      if (e.pointerId !== ts.id) return;
+      const dx = (e.clientX - ts.x0) / 45, dy = (e.clientY - ts.y0) / 45, m = Math.max(1, Math.hypot(dx, dy));
+      ts.x = dx / m; ts.y = dy / m;
+    });
+    const lift = (e) => { if (e.pointerId === ts.id) { ts.id = null; ts.x = ts.y = 0; } };
+    addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
     cv.addEventListener('mousedown', (e) => { this.mouse.down[e.button] = true; this.mouse.clicked[e.button] = true; });
     addEventListener('mouseup', (e) => { this.mouse.down[e.button] = false; });
     cv.addEventListener('contextmenu', (e) => e.preventDefault());

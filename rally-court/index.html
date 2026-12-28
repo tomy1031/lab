@@ -26,12 +26,12 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); overflow: hidden; }
   canvas { display: block; }
-  #menu { position: fixed; inset: 0; overflow-y: auto; background: radial-gradient(ellipse at 50% 0%, rgba(47,95,158,0.55), rgba(11,18,32,0.94) 60%); display: flex; justify-content: center; padding: 24px 16px 40px; z-index: 5; }
+  #menu { position: fixed; inset: 0; overflow-y: auto; background: linear-gradient(180deg, rgba(8,24,48,0.12) 0, rgba(8,22,42,0.55) 240px, rgba(9,18,34,0.9) 520px); display: flex; justify-content: center; padding: 24px 16px 40px; z-index: 5; }
   #menu.hidden { display: none; }
   .sheet { width: min(860px, 100%); }
-  h1 { margin: 6px 0 2px; font-size: clamp(30px, 6vw, 52px); letter-spacing: 0.04em; font-weight: 900; }
+  h1 { margin: min(16vh, 130px) 0 2px; text-shadow: 0 3px 18px rgba(6,20,44,0.75); font-size: clamp(30px, 6vw, 52px); letter-spacing: 0.04em; font-weight: 900; }
   h1 small { display: block; font-size: 0.36em; letter-spacing: 0.08em; color: var(--accent); font-weight: 700; margin-top: 4px; }
-  .lead { color: var(--muted); margin: 10px 0 18px; line-height: 1.7; font-size: 15px; }
+  .lead { color: #e3eefb; margin: 10px 0 18px; line-height: 1.7; font-size: 15px; text-shadow: 0 1px 8px rgba(6,20,44,0.9); }
   .start { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 18px; }
   .start button, .start a { appearance: none; border: 0; border-radius: 14px; padding: 16px 22px; font: 800 18px var(--font); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
   #enter-vr { background: var(--accent); color: var(--accent-ink); }
@@ -65,6 +65,16 @@
   #pc-hud .tip { color: var(--gold); }
   #pc-menu-btn { position: fixed; right: 12px; top: 12px; z-index: 3; appearance: none; border: 0; border-radius: 10px; padding: 10px 14px; background: rgba(11,18,32,0.75); color: var(--ink); font: 700 14px var(--font); cursor: pointer; }
   #pc-menu-btn.hidden { display: none; }
+  #big-tip { position: fixed; left: 50%; bottom: 17%; transform: translateX(-50%); z-index: 3; pointer-events: none; white-space: nowrap; padding: 10px 22px; border-radius: 999px; background: rgba(11,18,32,0.62); font-weight: 800; font-size: clamp(17px, 4.6vw, 26px); }
+  #big-tip.hidden { display: none; }
+  /* phones: the button that works comes first */
+  .touch.no-vr #enter-vr { display: none; }
+  .touch.no-vr #play-pc { background: var(--accent); color: var(--accent-ink); flex: 1 1 100%; justify-content: center; font-size: 22px; padding: 20px; }
+  .touch #pc-hud .tip { display: none; }
+  .touch #pc-hud { bottom: auto; top: 12px; padding: 8px 12px; font-size: 13px; }
+  .touch canvas { touch-action: none; }
+  #stick { display: none; position: fixed; left: 5vw; bottom: 7vh; width: 120px; height: 120px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.45); background: rgba(11,18,32,0.22); z-index: 2; pointer-events: none; align-items: center; justify-content: center; color: rgba(255,255,255,0.8); font: 700 14px var(--font); }
+  .stick #stick { display: flex; }
   @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -72,7 +82,7 @@
 <div id="menu">
   <div class="sheet">
     <h1>RALLY COURT<small>リアル VR テニス</small></h1>
-    <p class="lead">本物と同じ寸法のコート、空気抵抗・回転（マグヌス効果）・バウンドの摩擦まで計算したボールで、CPU とテニスをします。ラケットは振ったとおりに当たります。移動は <b>足踏み・腕振り</b>（落下地点へまっすぐ進む）、<b>自動</b>（自分の最高速度まで）、<b>十字キー</b> から選べます。</p>
+    <p class="lead">本物と同じ広さのコートで、CPU とテニス。ボールは本物のように飛んで、曲がって、弾みます。VR では、ラケットを振ったとおりに当たります。走り方は <b>足踏み・腕振り</b>、<b>自動</b>、<b>十字キー</b> から。</p>
     <div class="start">
       <button id="enter-vr" disabled>VR をはじめる</button>
       <button id="play-pc">PC で遊ぶ</button>
@@ -90,12 +100,15 @@
       足踏み・腕振りモード：その場で足踏み（または両腕を前後に振る）すると、コートの輪（落下地点）へまっすぐ進み、着いたら止まります。テンポが速いほど速く進みます。<br>
       十字キーモード：スティックを倒した方向へ動きます。<br>
       B / Y ボタン：メニュー（設定・やり直し）。スティックを押し込んで1秒：向きのリセット。</p>
-      <p><b>PC</b>：<kbd>クリック</kbd> ドライブ（トップスピン）、<kbd>右クリック</kbd> スライス（<kbd>J</kbd> / <kbd>K</kbd> でも可）。マウスの位置が狙う場所です。<kbd>Space</kbd> トス → <kbd>クリック</kbd> サーブ。十字キーモードは <kbd>矢印キー</kbd> / <kbd>WASD</kbd>。足踏みモードは <kbd>F</kbd>（押している間、足踏み 150 歩/分。<kbd>Shift</kbd> で 190）。<kbd>M</kbd> / <kbd>Esc</kbd> メニュー。</p>
+      <p><b>スマホ</b>：タップでトス、輪が閉じたらもう一度タップでサーブ。ラリーも、来る球の輪が閉じたらタップ。さわった場所の方へ飛びます。走るのは自動です。</p>
+      <p><b>PC</b>：<kbd>クリック</kbd> ドライブ（トップスピン）、<kbd>右クリック</kbd> スライス（<kbd>J</kbd> / <kbd>K</kbd> でも可）。来る球の輪が閉じたときが打ちどきで、マウスの位置が狙う場所です。サーブは <kbd>クリック</kbd>（<kbd>Space</kbd>）でトス → <kbd>クリック</kbd>。十字キーモードは <kbd>矢印キー</kbd> / <kbd>WASD</kbd>。足踏みモードは <kbd>F</kbd>（押している間、足踏み 150 歩/分。<kbd>Shift</kbd> で 190）。<kbd>M</kbd> / <kbd>Esc</kbd> メニュー。</p>
     </details>
   </div>
 </div>
 <button id="pc-menu-btn" class="hidden">メニュー</button>
 <div id="pc-hud" class="hidden"></div>
+<div id="big-tip" class="hidden"></div>
+<div id="stick">走る</div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

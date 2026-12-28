@@ -1,6 +1,7 @@
 // js/desktop.js — playing on a PC (and the demo bot's visible racket): the racket follows a real stroke path
 // around your body and collides with the ball through the same swept physics as in VR.
-//   left click: topspin drive · right click: slice · Space: toss (serve) then click to serve
+//   left click / tap: topspin drive · right click: slice · Space, a click or a tap: toss (serve), then again to serve
+//   A click meets the ball if it comes within reach of the right moment; how close it was is the quality of the shot.
 //   mouse: aim (where in the opposite court you want the ball to go) · the camera follows your body.
 import * as THREE from 'three';
 import { strokePose, contactSpeedPerU } from './stroke.js';
@@ -18,11 +19,20 @@ export class DesktopSwing {
     this.pose = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
     this.aim = { x: 0, z: -9 };
   }
-  /** start a stroke; contactIn: seconds until the planned contact (auto swing), else the stroke's own timing */
-  start(kind, wing, cH, serve = false, contactIn = null, volley = false) {
+  /**
+   * start a stroke; contactIn: seconds until the ball is at the contact (the stroke waits for it or hurries), else
+   * the stroke's own timing. late: how far the click was from the right moment (s, + late / − early)
+   */
+  start(kind, wing, cH, serve = false, contactIn = null, volley = false, late = 0, flight = -1) {
     const cfg = SWING[serve ? 'serve' : kind];
-    const t0 = contactIn == null ? this.time : this.time - (cfg.back - Math.max(0, Math.min(cfg.back, contactIn)));
-    this.state = { kind: serve ? 'serve' : wing, slice: kind === 'slice', volley, t0, cfg, cH };
+    const t0 = contactIn == null ? this.time : this.time - (cfg.back - Math.max(0, contactIn));
+    this.state = { kind: serve ? 'serve' : wing, slice: kind === 'slice', volley, t0, cfg, cH, late, flight };
+  }
+  /** keep a waiting stroke on the ball while the plan for it is still being refined */
+  follow(plan, tIn) {
+    const st = this.state;
+    if (!st || st.kind === 'serve' || st.flight !== plan.flight || this.time - st.t0 > st.cfg.back * 0.6) return;
+    st.t0 = this.time - (st.cfg.back - Math.max(0, tIn)); st.kind = plan.wing; st.cH = plan.c.y; st.volley = plan.volley;
   }
   backswing(kind) { return SWING[kind].back; }
   /**

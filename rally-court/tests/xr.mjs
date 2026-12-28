@@ -83,7 +83,7 @@ const animate = (page, secs, body) => page.evaluate(([secs, body]) => new Promis
     check(Math.abs(rk.ang - 55) < 1 && rk.toThumb, `racket held like a tennis grip: ${rk.ang.toFixed(0)}° from the forearm, toward the thumb`);
     check(rk.arms && rk.handOn < 0.001 && rk.pose === 'grip', `both arms drawn, the right hand gripping on the controller (${rk.pose})`);
     check(Math.abs(rk.upper - 0.3 * rk.k) < 0.01 && Math.abs(rk.fore - 0.265 * rk.k) < 0.01, `arm segments keep their length (upper ${rk.upper.toFixed(2)}, forearm ${rk.fore.toFixed(2)} m, scale ${rk.k.toFixed(2)})`);
-    check(rk.wrist, 'the wrist panel is on the free arm');
+    check(!rk.wrist, 'the wrist panel stays away until you look at your wrist');
     // bring the left hand to the racket handle: it takes a two-handed grip
     const two = await page.evaluate(async () => {
       const g = RC.game, T = RC.THREE;

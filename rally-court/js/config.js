@@ -73,8 +73,10 @@ export const SETTINGS = [
     help: '＋で面が上向き（開く）、−で下向き（かぶせる）。グリップの握り（イースタン・ウエスタン）の違いに。' },
   { key: 'swingPower', group: 'swing', type: 'range', label: 'スイングの強さ', def: 1.0, min: 0.6, max: 1.6, step: 0.05, unit: '×',
     help: '1.0 で振った速さのまま（物理のとおり）。本物のラケットの重さがないぶん振りが小さくなる人は上げます。' },
-  { key: 'assist', group: 'swing', type: 'range', label: 'ショットアシスト', def: 0.2, min: 0, max: 1, step: 0.05, unit: '',
-    help: 'アウトやネットになる打球を、同じ速さと回転のまま入る方向へ寄せる割合。0 で完全に物理のまま。' },
+  // (values stored by older versions: 0 and 1 mean the same here, the old default 0.2 becomes the new one)
+  { key: 'assist', group: 'swing', type: 'choice', label: 'ショットアシスト', def: 0.7,
+    options: [[0, 'なし'], [0.35, '少し'], [0.7, 'ふつう'], [1, 'たっぷり']],
+    help: '入る球には何もしません。少しだけ外れる球を、コートに入る方へ直します。直したぶん球はゆるく浅くなり、大きく外れた球はそのままアウト。\n「なし」は物理だけの本気モードです。' },
   { key: 'haptics', group: 'swing', type: 'range', label: '振動', def: 0.8, min: 0, max: 1, step: 0.1, unit: '',
     help: '打った瞬間の振動の強さ。芯を外すと強く・長く震えます。' },
   { key: 'tossAssist', group: 'swing', type: 'toggle', label: 'トスアシスト', def: true,

@@ -37,6 +37,7 @@ export class Avatar {
     this.root = new THREE.Group();
     const skin = new THREE.MeshStandardMaterial({ color: C.skin, roughness: 0.55 });
     const shirt = new THREE.MeshStandardMaterial({ color: C.shirt, roughness: 0.8 });
+    const sleeve = new THREE.MeshStandardMaterial({ color: C.shirt, roughness: 0.8, vertexColors: true, side: THREE.DoubleSide });
     const shorts = new THREE.MeshStandardMaterial({ color: C.shorts, roughness: 0.85 });
     const shoe = new THREE.MeshStandardMaterial({ color: C.shoe, roughness: 0.6 });
     const sock = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
@@ -61,8 +62,8 @@ export class Avatar {
     this.foot = [new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.27), shoe), new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.27), shoe)];
     for (const m of [this.torso, this.pelvis, this.neck, this.head, ...this.thigh, ...this.shin, ...this.sock, ...this.foot]) { m.castShadow = true; g.add(m); }
     // arms with hands
-    this.armR = new Arm('R', { skinMat: skin, sleeveMat: shirt, band: C.band });
-    this.armL = new Arm('L', { skinMat: skin, sleeveMat: shirt, band: C.band });
+    this.armR = new Arm('R', { skinMat: skin, sleeveMat: sleeve, band: C.band });
+    this.armL = new Arm('L', { skinMat: skin, sleeveMat: sleeve, band: C.band });
     g.add(this.armR.group, this.armL.group);
     this.racket = buildRacketMesh(C.racket, 0xffffff);
     g.add(this.racket);
@@ -165,10 +166,12 @@ export class Avatar {
       this.armL.setPose(shL, p, qR.clone().multiply(MOUNT_L_INV), poleL, P.offAttach > 0.15 ? 'throat' : 'grip');
     } else {
       const p = P.off.clone().add(new THREE.Vector3(0, -lift, 0));
-      // fingers along the arm, palm turned down and in
+      // fingers along the arm, palm turned down and in — up under the ball for the toss
+      const up = sw.kind === 'serve' && (P.offPose === 'ball' || P.offPose === 'open');
       const along = p.clone().sub(shL).normalize();
       const yH = along.clone().negate();
-      const palm = new THREE.Vector3(-0.3, -1, 0.2).addScaledVector(yH, -new THREE.Vector3(-0.3, -1, 0.2).dot(yH)).normalize();
+      const palm = up ? new THREE.Vector3(-0.15, 1, 0.45) : new THREE.Vector3(-0.3, -1, 0.2);
+      palm.addScaledVector(yH, -palm.dot(yH)).normalize();
       const zH = new THREE.Vector3().crossVectors(palm, yH);
       const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(palm, yH, zH));
       // the left hand's grip frame: +X is the palm side, so the palm (−y-ish) is +X

@@ -67,10 +67,21 @@ export function handGeometry(pose = 'relaxed', side = 'R') {
   if (geoCache.has(key)) return geoCache.get(key);
   const P = POSES[pose] || POSES.relaxed;
   const parts = [];
-  // palm: a rounded block between the knuckles and the wrist, a little thicker on the little-finger side
-  const palm = new RoundedBoxGeometry(0.028, 0.092, 0.082, 3, 0.011);
-  palm.translate(0.031, 0.01, -0.001);
+  // palm: a rounded block from the knuckles that narrows into the wrist, and the wrist itself (a ball, so that the
+  // hand and the forearm stay joined however the wrist bends)
+  const palm = new RoundedBoxGeometry(0.028, 0.124, 0.082, 3, 0.012);
+  palm.translate(0.031, 0.026, -0.001);
+  const pp = palm.attributes.position;
+  for (let i = 0; i < pp.count; i++) {
+    const t = Math.min(1, Math.max(0, (pp.getY(i) + 0.03) / 0.115));
+    pp.setX(i, 0.03 + (pp.getX(i) - 0.03) * (1 + 0.45 * t));
+    pp.setZ(i, -0.004 + (pp.getZ(i) + 0.003) * (1 - 0.42 * t));
+  }
   parts.push(palm);
+  const wrist = new THREE.SphereGeometry(0.0255, 14, 10);
+  wrist.scale(0.92, 1.1, 1);
+  wrist.translate(WRIST.x, WRIST.y, WRIST.z);
+  parts.push(wrist);
   const heel = new THREE.SphereGeometry(0.02, 10, 8);       // the thenar pad at the base of the thumb
   heel.scale(0.9, 1.3, 1);
   heel.translate(0.02, 0.035, -0.024);
@@ -119,14 +130,23 @@ export function handGeometry(pose = 'relaxed', side = 'R') {
 }
 
 /** a profile turned around +Y from 0 (proximal) to 1 (distal); radii in metres */
-function limb(profile, segs = 14) {
+function limb(profile, segs = 18) {
   const pts = profile.map(([y, r]) => new THREE.Vector2(r, y));
   const g = new THREE.LatheGeometry(pts, segs);
   return g;
 }
-const UPPER = [[-0.03, 0.0], [-0.022, 0.03], [0.0, 0.05], [0.12, 0.054], [0.3, 0.049], [0.55, 0.046], [0.8, 0.04], [0.96, 0.035], [1.02, 0.02], [1.04, 0.0]];
-const FORE = [[-0.04, 0.0], [-0.03, 0.026], [0.0, 0.037], [0.12, 0.041], [0.35, 0.037], [0.62, 0.03], [0.88, 0.025], [1.0, 0.024], [1.03, 0.0]];
-const SLEEVE = [[-0.04, 0.0], [-0.03, 0.04], [0.0, 0.06], [0.2, 0.062], [0.45, 0.058], [0.5, 0.058]];
+const UPPER = [[-0.03, 0.0], [-0.022, 0.03], [0.0, 0.05], [0.12, 0.054], [0.3, 0.049], [0.55, 0.046], [0.8, 0.0405], [1.0, 0.0395]];
+const FORE = [[0.0, 0.0395], [0.1, 0.0405], [0.18, 0.0405], [0.35, 0.037], [0.62, 0.03], [0.88, 0.0255], [1.0, 0.0245]];
+// the sleeve ends in a turned-in hem
+const SLEEVE = [[-0.17, 0.0], [-0.155, 0.028], [-0.11, 0.046], [-0.04, 0.057], [0.08, 0.061], [0.25, 0.06], [0.355, 0.0605], [0.365, 0.0605], [0.45, 0.061], [0.462, 0.0595], [0.45, 0.056], [0.37, 0.052]];
+
+/** the sleeve with a light stripe above the hem */
+function sleeveGeometry(stripe) {
+  const g = limb(SLEEVE, 20), y = g.attributes.position, c = new THREE.Color(stripe), a = new Float32Array(y.count * 3).fill(1);
+  if (stripe !== undefined) for (let i = 0; i < y.count; i++) if (y.getY(i) > 0.36) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return g;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _d = new THREE.Vector3(), _e = new THREE.Vector3(), _w = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -169,30 +189,28 @@ export function solveArm(s, t, l1, l2, pole, outS, outE, outW, give = 0.1) {
 }
 
 export class Arm {
-  /** side 'R' | 'L'; opt: { skin, sleeve, band, scale, shadows } */
+  /** side 'R' | 'L'; opt: { skin, sleeve, stripe, band, scale, shadows } */
   constructor(side = 'R', opt = {}) {
     this.side = side;
     this.k = opt.scale || 1;
     const skin = opt.skinMat || new THREE.MeshStandardMaterial({ color: opt.skin ?? 0xd59f7c, roughness: 0.55 });
-    const sleeve = opt.sleeveMat || new THREE.MeshStandardMaterial({ color: opt.sleeve ?? 0xf4f4f4, roughness: 0.82 });
+    const sleeve = opt.sleeveMat || new THREE.MeshStandardMaterial({ color: opt.sleeve ?? 0xf4f4f4, roughness: 0.82, vertexColors: true, side: THREE.DoubleSide });
     const band = new THREE.MeshStandardMaterial({ color: opt.band ?? 0xffffff, roughness: 0.9 });
     this.group = new THREE.Group();
     this.upper = new THREE.Mesh(limb(UPPER), skin);
-    this.sleeve = new THREE.Mesh(limb(SLEEVE), sleeve);
-    this.shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 10), sleeve);
+    this.sleeve = new THREE.Mesh(sleeveGeometry(opt.stripe), sleeve);
     this.fore = new THREE.Mesh(limb(FORE), skin);
-    this.elbow = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), skin);
+    this.elbow = new THREE.Mesh(new THREE.SphereGeometry(0.0389, 18, 14), skin);
     const bg = new THREE.CylinderGeometry(0.029, 0.031, 0.05, 16, 1, true);
     this.band = new THREE.Mesh(bg, band);
     this.band.material.side = THREE.DoubleSide;
     this.hand = new THREE.Mesh(handGeometry('relaxed', side), skin);
     this.pose = 'relaxed';
-    for (const m of [this.upper, this.sleeve, this.shoulderCap, this.fore, this.elbow, this.band, this.hand]) {
-      m.castShadow = opt.shadows !== false;
+    for (const m of [this.upper, this.sleeve, this.fore, this.elbow, this.band, this.hand]) {
+      m.castShadow = true;
       this.group.add(m);
     }
     this.sleeve.visible = opt.sleeveOn !== false;
-    this.shoulderCap.visible = opt.shoulderCap !== false;
     this.S = new THREE.Vector3(); this.E = new THREE.Vector3(); this.W = new THREE.Vector3();
     this.wristLocal = WRIST.clone(); if (side === 'L') this.wristLocal.x *= -1;
     this.ballLocal = BALL_IN_HAND.clone(); if (side === 'L') this.ballLocal.x *= -1;
@@ -216,13 +234,14 @@ export class Arm {
     this.hand.position.copy(handPos);
     this.hand.quaternion.copy(handQuat);
     _w.copy(this.wristLocal).applyQuaternion(handQuat).add(handPos);
-    solveArm(shoulder, _w, this.l1, this.l2, pole, this.S, this.E, this.W, 0.14);
-    // if the arm could not reach, the hand stays on its grip (the racket matters more); the forearm ends at W
+    // if the arm cannot reach even with the shoulder drawn along, the hand stays on its grip (the racket matters
+    // more) and both halves of the arm get a little longer
+    const far = Math.max(1, (shoulder.distanceTo(_w) - 0.14) / ((this.l1 + this.l2) * 0.99));
+    solveArm(shoulder, _w, this.l1 * far, this.l2 * far, pole, this.S, this.E, this.W, 0.14);
     placeLimb(this.upper, this.S, this.E, this.k);
     placeLimb(this.sleeve, this.S, this.E, this.k);
     placeLimb(this.fore, this.E, _w, this.k);
     this.elbow.position.copy(this.E); this.elbow.scale.setScalar(this.k);
-    this.shoulderCap.position.copy(this.S); this.shoulderCap.scale.setScalar(this.k);
     // wristband just above the wrist, along the forearm
     _d.subVectors(_w, this.E);
     const len = _d.length();

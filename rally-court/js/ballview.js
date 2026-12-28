@@ -52,6 +52,7 @@ function ringTexture(color) {
 }
 
 const TRAIL_N = 18;
+const _q = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1);
 
 export class BallView {
   constructor(scene) {
@@ -59,24 +60,39 @@ export class BallView {
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 16), new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.95 }));
     this.mesh.castShadow = true;
     scene.add(this.mesh);
+    // the ball flattens on the strings for a moment
+    this.squash = 0; this.squashN = new THREE.Vector3(0, 0, 1);
+    this.spinQ = new THREE.Quaternion();
     // blob shadow straight below (sharper and darker as the ball comes down)
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: radialTexture('rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.renderOrder = 2;
     scene.add(this.shadow);
-    // trail
+    // trail: a thin ribbon turned to the eyes (a one-pixel line disappears in a headset)
     this.trailPos = new Float32Array(TRAIL_N * 3);
     const tg = new THREE.BufferGeometry();
-    tg.setAttribute('position', new THREE.BufferAttribute(this.trailPos, 3));
-    const alpha = new Float32Array(TRAIL_N);
-    for (let i = 0; i < TRAIL_N; i++) alpha[i] = 1 - i / TRAIL_N;
-    tg.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1));
-    this.trail = new THREE.Line(tg, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
-      vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(0.95, 1.0, 0.6, vA * 0.45); }',
+    const attr = (name, n) => { const at = new THREE.BufferAttribute(new Float32Array(TRAIL_N * 2 * n), n); tg.setAttribute(name, at); return at; };
+    this.trailA = attr('position', 3); this.trailDir = attr('dir', 3);
+    const ab = attr('ab', 2), idx = [];
+    for (let i = 0; i < TRAIL_N; i++) {
+      ab.setXY(i * 2, i / (TRAIL_N - 1), -1); ab.setXY(i * 2 + 1, i / (TRAIL_N - 1), 1);
+      if (i < TRAIL_N - 1) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+    }
+    tg.setIndex(idx);
+    this.trail = new THREE.Mesh(tg, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+      uniforms: { col: { value: new THREE.Color(0xf2ff8a) }, glow: { value: 0 } },
+      vertexShader: `attribute vec3 dir; attribute vec2 ab; varying vec2 vAb;
+        void main(){ vAb = ab; vec4 m = modelViewMatrix * vec4(position, 1.0); vec3 d = (modelViewMatrix * vec4(dir, 0.0)).xyz;
+          vec3 s = cross(d, m.xyz); float l = length(s); if (l > 1e-5) s /= l;
+          m.xyz += s * ab.y * ${(BALL_R * 0.82).toFixed(4)} * (1.0 - 0.75 * ab.x); gl_Position = projectionMatrix * m; }`,
+      fragmentShader: `varying vec2 vAb; uniform vec3 col; uniform float glow;
+        void main(){ float k = (1.0 - vAb.x); gl_FragColor = vec4(col, k * k * (0.5 + 0.4 * glow) * smoothstep(1.0, 0.4, abs(vAb.y)));
+          #include <colorspace_fragment>
+        }`,
     }));
     this.trail.frustumCulled = false;
+    this.trail.renderOrder = 4;
     scene.add(this.trail);
     this.trailInit = false;
     // bounce marks (clay keeps them; others fade)
@@ -113,8 +129,15 @@ export class BallView {
     const w = b.w, wm = Math.hypot(w.x, w.y, w.z);
     if (wm > 0.01) {
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(w.x / wm, w.y / wm, w.z / wm), Math.min(wm * dt, 1.2));
-      this.mesh.quaternion.premultiply(q);
+      this.spinQ.premultiply(q);
     }
+    if (this.squash > 0) {
+      // flat along the hit, wide across it
+      _q.setFromUnitVectors(_z, this.squashN);
+      this.mesh.quaternion.copy(_q);
+      this.mesh.scale.set(1 + 0.22 * this.squash, 1 + 0.22 * this.squash, 1 - 0.45 * this.squash);
+      this.squash = Math.max(0, this.squash - dt / 0.06);
+    } else { this.mesh.quaternion.copy(this.spinQ); this.mesh.scale.setScalar(1); }
     const h = Math.max(0, p.y - BALL_R);
     const s = 0.07 + h * 0.03;
     this.shadow.scale.set(s, s, 1);
@@ -125,9 +148,19 @@ export class BallView {
     if (!this.trailInit) { for (let i = 0; i < TRAIL_N; i++) { this.trailPos[i * 3] = p.x; this.trailPos[i * 3 + 1] = p.y; this.trailPos[i * 3 + 2] = p.z; } this.trailInit = true; }
     this.trailPos.copyWithin(3, 0, (TRAIL_N - 1) * 3);
     this.trailPos[0] = p.x; this.trailPos[1] = p.y; this.trailPos[2] = p.z;
-    this.trail.geometry.attributes.position.needsUpdate = true;
+    if (!this.trail.visible) return;
+    const T = this.trailPos, A = this.trailA.array, D = this.trailDir.array;
+    for (let i = 0; i < TRAIL_N; i++) {
+      const a = Math.max(0, i - 1) * 3, c = Math.min(TRAIL_N - 1, i + 1) * 3;
+      for (let k = 0; k < 3; k++) { A[i * 6 + k] = A[i * 6 + 3 + k] = T[i * 3 + k]; D[i * 6 + k] = D[i * 6 + 3 + k] = T[a + k] - T[c + k]; }
+    }
+    this.trailA.needsUpdate = this.trailDir.needsUpdate = true;
   }
   resetTrail() { this.trailInit = false; }
+  /** the look of this flight: glow 0…1 (a clean hit leaves a brighter, warmer trail) */
+  flight(glow) { this.trail.material.uniforms.glow.value = glow; this.trail.material.uniforms.col.value.setHex(glow > 0.6 ? 0xffe27a : 0xf2ff8a); }
+  /** the ball was hit along n (unit) with strength k */
+  squeeze(n, k) { this.squash = Math.min(1, 0.45 + k); this.squashN.set(n.x, n.y, n.z).normalize(); }
 
   /** a mark where the ball bounced. surface: 'clay' marks stay until the next point */
   mark(x, z, surface, out) {

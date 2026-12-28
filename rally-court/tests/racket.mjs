@@ -3,7 +3,8 @@
 // must be weaker than a centre hit. Also checks the grip calibration (racket points along the controller).
 import * as THREE from 'three';
 import { RacketBody, RACKET } from '../js/racket.js';
-import { makeBall, copyBall, step, H, SURFACES, speed, rpm } from '../js/physics.js';
+import { makeBall, copyBall, step, H, SURFACES, speed, rpm, inSingles } from '../js/physics.js';
+import { helpShot } from '../js/solver.js';
 
 let fails = 0, passes = 0;
 const check = (cond, msg) => { if (cond) { passes++; console.log('ok  ', msg); } else { fails++; console.log('FAIL', msg); } };
@@ -116,5 +117,31 @@ function swing({ vr = 22, vin = 18, offset = 0, lateral = 0, fps = 90, lift = 0 
     check(W.distanceTo(wrist) < 0.02 && Math.abs(S.distanceTo(E) - 0.3) < 1e-6 && Math.abs(E.distanceTo(W) - 0.265) < 1e-6, `${kind}: the arm reaches the grip at the contact (gap ${W.distanceTo(wrist).toFixed(3)} m)`);
   }
 }
+// the shot assist: leaves good shots alone, brings near misses in at the price of pace, lets wild ones go
+{
+  const surf = SURFACES.hard;
+  const shot = (deg, kmh = 95, yaw = 0) => {
+    const v = kmh / 3.6, th = deg * Math.PI / 180, ph = yaw * Math.PI / 180;
+    return makeBall({ x: 0.5, y: 1, z: 11.7 }, { x: v * Math.cos(th) * Math.sin(ph), y: v * Math.sin(th), z: -v * Math.cos(th) * Math.cos(ph) }, { x: -150, y: 0, z: 0 });
+  };
+  const land = (b) => { const c = copyBall(b), ev = []; for (let i = 0; i < 1200; i++) { step(c, H, surf, ev); const e = ev.find((q) => q.type === 'bounce'); if (e) return e; } return null; };
+  const isIn = (b) => { const e = land(b); return !!e && inSingles(e.x, e.z, -1); };
+  let good = null;
+  for (let d = 0; d < 25 && good === null; d++) if (isIn(shot(d))) good = d;
+  const a = shot(good), a0 = copyBall(a);
+  const ra = helpShot(a, 0.7, surf);
+  check(!ra.why && a.v.x === a0.v.x && a.v.y === a0.v.y && a.v.z === a0.v.z, `assist: a shot that is in (${good}° up) is not touched`);
+  const b = shot(good + 12), sp0 = speed(b.v);
+  check(!isIn(b), 'assist: the same swing with the face 12° more open flies out …');
+  const none = copyBall(b); helpShot(none, 0, surf);
+  check(!isIn(none) && speed(none.v) === sp0, '… and stays out with the assist off');
+  const rb = helpShot(b, 0.7, surf);
+  check(isIn(b) && rb.why === 'long' && speed(b.v) < sp0 * 0.92, `… and comes in with it, slower (${(sp0 * 3.6).toFixed(0)} → ${(speed(b.v) * 3.6).toFixed(0)} km/h)`);
+  const w = shot(good + 38); helpShot(w, 0.7, surf);
+  check(!isIn(w), 'assist: a wild shot still goes out');
+  const n = shot(-4); const rn = helpShot(n, 0.7, surf);
+  check(rn.why === 'net' && isIn(n), 'assist: a drive into the net is lifted over it');
+}
+
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

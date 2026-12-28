@@ -85,7 +85,6 @@ export class Cpu {
     clampToArea(this.s, this.side);
   }
 
-  /** the stroke animation state for the avatar */
   /**
    * The stroke animation state for the avatar (js/stroke.js): the take-back starts ~1 s before the contact
    * (prep 0 → 1), the forward swing takes the last 0.45 s accelerating into the contact, the finish 0.5 s;
@@ -162,12 +161,14 @@ export class Cpu {
     let kind = 'drive', spin = lv.spin * (0.8 + 0.4 * r()), spd = lv.speed * (0.85 + 0.3 * r()), margin = lv.margin;
     let T;
     if (this.friendly || ctx.mode === 'rally') {
-      // rally practice: keep it in play, to the forehand and backhand alternately, moderate pace
-      spd = Math.min(spd, 18 + this.levelN * 2.6) * (0.9 + 0.15 * r());
+      // rally practice: a partner who wants the ball back — to the forehand and backhand alternately, at a moderate
+      // pace, a step or two from where the receiver stands (further at higher levels)
+      spd = Math.min(spd, 13 + this.levelN * 2.6) * (0.92 + 0.12 * r());
       margin = 1.5;
       this.alt = !this.alt;
       const fhX = (tz > 0 ? 1 : -1) * (ctx.oppHand || 1);   // the receiver's forehand side
-      T = { x: (this.alt ? fhX : -fhX) * (1.2 + r() * 1.3), z: tz * (L - 2.6 - r() * 1.6) };
+      const run = 0.85 + (0.2 + 0.32 * this.levelN) * r();
+      T = { x: Math.max(-3, Math.min(3, opp.x * 0.8 + (this.alt ? fhX : -fhX) * run)), z: tz * (L - 2.6 - r() * 1.6) };
     } else {
       if (stretch > 0.55 || c.y < 0.42) { kind = 'slice'; spin = -(70 + 60 * r()); spd *= 0.72; margin *= 1.3; }
       else if (Math.abs(c.z) < 8 && c.y > 0.95 && c.y < 1.8) { spd *= 1.12; margin *= 0.85; }
