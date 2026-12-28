@@ -79,14 +79,21 @@ export class Label {
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _pl = new THREE.Plane();
 
 // where an instrument panel goes: beside you in VR, larger and nearer on a wide screen, above on a tall phone
-export function placePanel(app, mesh, side = -1) {
-  const key = `${app.xrActive}|${app.camera.aspect < 1}|${side}`;
+// face = -1: the player has turned round, so the panel goes round with them
+export function placePanel(app, mesh, side = -1, face = 1) {
+  const key = `${app.xrActive}|${app.camera.aspect < 1}|${side}|${face}`;
   if (mesh.userData.key === key) return;
   mesh.userData.key = key;
   if (app.xrActive) { mesh.position.set(0.78 * side, 1.42, -1.2); mesh.rotation.set(0, -0.52 * side, 0); mesh.scale.setScalar(1); }
   else if (app.camera.aspect < 1) { mesh.position.set(0, 1.9, -1.3); mesh.rotation.set(0.15, 0, 0); mesh.scale.setScalar(0.9); }
   else { mesh.position.set(0.98 * side, 1.5, -1.0); mesh.rotation.set(0, -0.5 * side, 0); mesh.scale.setScalar(1.05); }
+  if (face < 0) {
+    const z = app.xrActive ? 0 : 0.55;
+    mesh.position.set(-mesh.position.x, mesh.position.y, 2 * z - mesh.position.z);
+    mesh.quaternion.premultiply(_half);
+  }
 }
+const _half = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 
 // ---- a small instrument panel redrawn at most `hz` times a second ----
 export class Panel {

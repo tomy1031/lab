@@ -353,11 +353,12 @@ export class HoloDock {
     this.mesh.visible = this.app.xrActive && !this.hiddenByUser;
     if (!this.mesh.visible) return;
     // scenes with something on a table in front of you put the dock to your left
-    const side = !!this.app.current.dockSide;
+    const side = this.app.current.dockSide || false; // true = beside the table, 'far' = further round, clear of a wide table
     if (side !== this._side) {
       this._side = side;
       this.mesh.rotation.order = 'YXZ';
-      if (side) { this.mesh.position.set(-0.86, 0.98, -0.5); this.mesh.rotation.set(-0.42, 0.98, 0); this.mesh.scale.setScalar(0.82); }
+      if (side === 'far') { this.mesh.position.set(-0.86, 0.98, -0.5); this.mesh.rotation.set(-0.42, 0.98, 0); this.mesh.scale.setScalar(0.82); }
+      else if (side) { this.mesh.position.set(-0.74, 0.98, -0.66); this.mesh.rotation.set(-0.42, 0.84, 0); this.mesh.scale.setScalar(0.82); }
       else { this.mesh.position.set(0, 0.8, -1.04); this.mesh.rotation.set(-0.56, 0, 0); this.mesh.scale.setScalar(1); }
     }
     const key = JSON.stringify([

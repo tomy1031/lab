@@ -168,11 +168,10 @@ class ConstructCosmosApp {
     this.realmIndex = index;
     this.current = this.realms[index];
     this.current.group.visible = true;
-    this.current.enter();
-
     this.camPos.set(0, 1.56, 0.55);
-    this.input.yaw = 0;
     this.input.pitch = -0.04;
+    this.faceFront();
+    this.current.enter();
 
     if (withEffect) {
       this.env.triggerTransition();
@@ -228,6 +227,13 @@ class ConstructCosmosApp {
   }
 
   // face the other way: the view on a PC, the whole world around you in VR (so it also works seated)
+  // Put the scene in front of the player again (after walking home, their back is to it)
+  faceFront() {
+    if (!this.xrActive) { this.input.yaw = 0; return; }
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.input.headQuat), w = new THREE.Vector3(0, 0, -1).applyQuaternion(this.world.quaternion);
+    if (f.x * w.x + f.z * w.z < -0.3 * Math.hypot(f.x, f.z)) this.turnAround();
+  }
+
   turnAround() {
     if (!this.xrActive) { this.input.yaw += Math.PI; return; }
     const h = this.input.head, p = this.world.position;

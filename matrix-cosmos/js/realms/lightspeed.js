@@ -21,7 +21,7 @@ const GAP = 0.3;       // distance between its mirrors, m
 const HOME = 1.9;      // the trip ends here, just in front of the friend
 
 const FX = -0.95, FZ = -1.4; // where the friend waits
-const AGE = 8.9;            // the friend's age at the start (you see 8: light needs a moment to reach you)
+const AGE = 9.9;            // the friend's age at the start (you see 8: light needs a moment to reach you)
 
 export class LightspeedRealm {
   constructor(app) {
@@ -48,7 +48,7 @@ export class LightspeedRealm {
   }
 
   get beta() { return Math.tanh(this.eta); }
-  get dockSide() { return this.sub === 'clock'; } // the rail needs the space in front of you
+  get dockSide() { return this.sub === 'clock' && 'far'; }
   get sub() { return SUBS[this.subIdx].id; }
 
   // ---- the street (used by ① and ③) ----
@@ -99,7 +99,7 @@ export class LightspeedRealm {
       this.ruler.add(tick);
       if (i) this.ruler.add(new Label(`${i * M}m`, { cm: 7 + i * 2.2 }).at(0.34 + i * 0.05, 0.04, -i * M).mesh);
     }
-    this.ruler.add(new Label('あなたと一緒に動くものさし', { cm: 4.4 }).at(0.42, -0.14, -0.9).mesh);
+    this.ruler.add(new Label('あなたと一緒に動くものさし', { cm: 4.4 }).at(0.34, 0.1, -0.2).mesh);
     this.chase.add(this.ruler);
     this.flash = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), new THREE.MeshBasicMaterial({ color: '#fde047', toneMapped: false, fog: false }));
     const halo = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 14), new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.35, depthWrite: false, fog: false }));
@@ -203,6 +203,7 @@ export class LightspeedRealm {
   setSub(idx, sound = true) {
     this.subIdx = (idx + SUBS.length) % SUBS.length;
     const id = this.sub, road = id !== 'clock';
+    this.app.faceFront();
     this.street.visible = this.board.mesh.visible = road;
     this.chase.visible = id === 'chase';
     this.clock.visible = id === 'clock';
@@ -214,7 +215,7 @@ export class LightspeedRealm {
 
   reset() {
     this.eta = 0; this.cruise = null; this.st = { T: 0, s: 0, tau: 0 };
-    this.shot = null; this.guess = null; this.moved = false; this.far = 0; this.far = 0;
+    this.shot = null; this.guess = null; this.moved = false; this.far = 0;
     this.phase = 'out'; this.graph.length = 0; this.heard = 0; this.turned = false;
     this.flash.visible = this.ball.visible = false; this.lapDots.clear();
     for (const c of [this.A, this.B]) { c.phase = 0; c.up = 1; c.ticks = 0; c.path = 0; c.laid = 0; c.x = 0; c.dots.clear(); }
@@ -334,7 +335,8 @@ export class LightspeedRealm {
     if (this.sub === 'clock') return this._updateClock(dt, t, input);
     this._run(dt, input);
     if (this.sub === 'chase') this._updateChase(dt); else this._updateTrip(dt, input);
-    placePanel(this.app, this.board.mesh, this.sub === 'trip' ? 1 : -1);
+    const face = this.sub === 'trip' ? this._facing() : 1;
+    placePanel(this.app, this.board.mesh, this.sub === 'trip' ? face : -1, face);
     this.board.update(dt);
     const b = this.beta;
     this.u.uBeta.value = b;

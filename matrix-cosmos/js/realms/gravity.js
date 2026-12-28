@@ -19,7 +19,7 @@ const ROOM = { w: 3.4, h: 2.75, d: 3.4, z: -0.55 };
 const BEAM_C = 9;                                 // the box's beam of light moves at 9 m/s, so its fall can be seen
 const WELL = 6;                                   // horizon radius in ②, m. The horizon lies just under the floor
 const POOL = { y: 0.92, z: -1.3, r: 1.12, c: 0.2 }; // ③ a table-sized river; light moves at 20 cm/s
-const LAMP = new THREE.Vector3(0, 7.3, -27);      // ④ the lighthouse lamp
+const LAMP = new THREE.Vector3(0, 6.62, -27);      // ④ the lighthouse lamp
 const ROWS = 20, COLS = 192, RO0 = 3, RO1 = 140;  // ④ table of bent rays
 
 const shiftColor = (rate, out = new THREE.Color()) =>
@@ -43,7 +43,7 @@ export class GravityRealm {
   }
 
   get sub() { return SUBS[this.subIdx].id; }
-  get dockSide() { return this.sub === 'river'; }
+  get dockSide() { return this.sub === 'river' ? 'far' : this.sub === 'box'; }
   get minEye() { return 0.12; }
 
   // ---- ① the box ----
@@ -136,7 +136,7 @@ export class GravityRealm {
     }
     // the village far above, where time is not slowed
     this.village = new THREE.Group();
-    this.village.position.set(0, 2.5, -7);
+    this.village.position.set(0, 2.15, -7.4);
     const land = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 1.2, 0.8, 14), new THREE.MeshStandardMaterial({ color: '#6b8f47', flatShading: true }));
     land.position.y = -0.4;
     this.village.add(land);
@@ -187,7 +187,6 @@ export class GravityRealm {
   _resetWell() {
     this.sink = 0; this.mine.falling = null; this.mine.g.position.set(-0.28, 1.3, -0.62); this.dropMode = false; this.didDrop = false; this.crouched = false;
     this.skyT = 0; this.myT = 0; this.mine.t = 0;
-    if (!this.app.xrActive) this.app.camPos.y = 1.56;
   }
 
   // ---- ③ the river ----
@@ -242,7 +241,7 @@ export class GravityRealm {
     const town = new THREE.Mesh(bakeModels(a, list, 60), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }));
     const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#1c3b34', fog: false }));
     ground.position.y = -0.02;
-    this.lampStar = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffe9a3', toneMapped: false, fog: false }));
+    this.lampStar = new THREE.Mesh(new THREE.SphereGeometry(0.86, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffd95e', toneMapped: false, fog: false }));
     this.lampStar.position.copy(LAMP);
     const N = 1500, p = new Float32Array(N * 3), c = new Float32Array(N * 3), v = new THREE.Vector3();
     for (let i = 0; i < N; i++) {
@@ -255,8 +254,13 @@ export class GravityRealm {
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(p, 3)); sg.setAttribute('color', new THREE.BufferAttribute(c, 3));
     const stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.42, vertexColors: true, fog: false, toneMapped: false }));
-    for (const o of [town, ground, stars]) o.frustumCulled = false;
-    this.far.add(town, ground, this.lampStar, stars);
+    const dome = new THREE.SphereGeometry(80, 32, 24), dp = dome.attributes.position, dc = new Float32Array(dp.count * 3);
+    for (let i = 0; i < dp.count; i++) { _c.set('#24406e').lerp(_night, clamp(dp.getY(i) / 34, 0, 1)); _c.toArray(dc, i * 3); }
+    dome.setAttribute('color', new THREE.BufferAttribute(dc, 3));
+    const sky = new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
+    sky.renderOrder = -5;
+    for (const o of [town, ground, stars, sky]) o.frustumCulled = false;
+    this.far.add(sky, town, ground, this.lampStar, stars);
     this.lens.add(this.far);
 
     this.bh = new THREE.Group();
@@ -318,8 +322,8 @@ export class GravityRealm {
       this.cube = new THREE.CubeCamera(0.5, 120, this.cubeRT);
       this.lu.uSky.value = this.cubeRT.texture;
     }
-    const show = (o, on) => o.traverse((x) => { if (on) x.layers.enable(2); });
-    show(this.far, true); show(env.sky, true);
+    const show = (o) => o.traverse((x) => x.layers.enable(2));
+    show(this.far);
     for (const l of [env.hemi, env.keyLight, env.rimLight]) l.layers.enable(2);
     this.cube.traverse((x) => x.layers.set(2));
     this.cube.position.copy(this.app.input.head);
@@ -337,6 +341,7 @@ export class GravityRealm {
   setSub(idx, sound = true) {
     this.subIdx = (idx + SUBS.length) % SUBS.length;
     const id = this.sub, st = this.app.env.state;
+    this.app.faceFront();
     this.box.visible = id === 'box';
     this.well.visible = this.wellBoard.mesh.visible = id === 'well';
     this.river.visible = id === 'river';
@@ -346,6 +351,8 @@ export class GravityRealm {
     st.floorVisible = id === 'river';
     st.darkTarget = { box: 0, well: 0.96, river: 0.55, lens: 0.93 }[id];
     if (id === 'box') this._resetBox(); else if (id === 'well') this._resetWell(); else if (id === 'river') this._resetRiver(); else this._resetLens();
+    if (!this.app.xrActive) { this.app.camPos.set(0, 1.56, 0.55); this.lastEye = null; } // stand up again
+    if (!this.app.xrActive) this.app.input.pitch = { box: 0, well: 0.02, river: -0.33, lens: 0.06 }[id];
     if (sound) this.app.audio.chime(460 + this.subIdx * 85, true);
   }
 
@@ -520,6 +527,7 @@ export class GravityRealm {
       this.group.position.y = this.sink * Math.max(0, top);
     }
     const eye = this._eye(), re = WELL + eye, sky = seenRate(1e9, re, WELL);
+    if (!this.app.xrActive) { input.pitch += clamp((this.lastEye ?? eye) - eye, -0.2, 0.2) * 0.2; this.lastEye = eye; } // keep the village in view while you crouch
     if (eye < 0.75) this.crouched = true;
     this.skyT += dt * sky; this.myT += dt;
     if (this.sails) this.sails.rotation.z -= dt * 0.8 * sky;
@@ -620,18 +628,21 @@ export class GravityRealm {
         if (B.position.distanceTo(goal) < 0.002) this.alignTo = null;
       }
     }
+    if (this.lensMoved) this.bhItem.hint = false; // its ring would be mistaken for the real one
     const dark = this.app.env.state;
     if (Math.abs(dark.dark - dark.darkTarget) < 0.03 && (!this.shotAt || this.shotAt.distanceTo(input.head) > 1.2)) this._shootSky();
     const D = Math.max(0.16, B.position.distanceTo(head)), ro = clamp(D / this.rsLens, RO0, RO1);
     this.lu.uRow.value = ((Math.log(ro / RO0) / Math.log(RO1 / RO0)) * (ROWS - 1) + 0.5) / ROWS;
     this.lu.uSh.value = shadowAngle(ro, 1); this.lu.uMax.value = this._psiMax(ro);
     B.getWorldPosition(this.lu.uC.value);
+    const near = Math.min(0.07, D * 0.3); // drawn just in front of the hand that holds it
+    this.disc.position.copy(head).sub(B.position).setLength(near);
     this.disc.lookAt(input.head);
-    this.disc.scale.setScalar(D * Math.tan(Math.min(1.25, this.lu.uMax.value)) * 1.04);
+    this.disc.scale.setScalar((D - near) * Math.tan(Math.min(1.25, this.lu.uMax.value)) * 1.04);
     this.disc.visible = !!this.shotAt;
     const off = LAMP.clone().sub(head).angleTo(B.position.clone().sub(head)), ring = off < 0.022;
     if (ring && !this.wasRing) { this.app.audio.chime(784, true); this.grab.buzz(this.bhItem, 0.7, 60); this.ringed = true; }
     if (ring || off > 0.035) this.wasRing = ring;
   }
 }
-const _c = new THREE.Color();
+const _c = new THREE.Color(), _night = new THREE.Color('#050a18');

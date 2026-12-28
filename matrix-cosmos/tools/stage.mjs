@@ -116,7 +116,7 @@ export async function openStage({ width = 960, height = 540, query = '' } = {}) 
         each?.(i / fps, i);
         const draw = i === n - 1 || stage.drawAll;
         const r = app.renderer.render;
-        if (!draw) app.renderer.render = () => {};
+        if (!draw) app.renderer.render = function (s, c) { if (this.getRenderTarget()) r.call(this, s, c); }; // skip the screen, keep pictures taken for effects
         try { app._frame(stage.vr ? {} : null); } catch (e) { errors.push(e.stack || String(e)); throw e; } finally { app.renderer.render = r; }
         if (i % 30 === 0) await null;
       }
