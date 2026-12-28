@@ -5,6 +5,7 @@ import { emit, fx, flash, heightAt, groundAt, playerPos } from './util.js';
 import { isEn, t } from '../core/i18n.js';
 import { BARKS } from './story.data.js';
 import { GFX } from '../core/gfx.js';
+import { glowBlend } from '../world/art.js';
 
 const DEG = Math.PI / 180, AGAIN = new Set(['fight', 'win', 'low', 'perfect', 'idle', 'fire', 'respawn', 'glide', 'after', 'dusk', 'night', 'dawn', 'chest']);
 const FACE = { fight: 'serious', win: 'joy', low: 'worry', perfect: 'surprised', respawn: 'tears', glide: 'joy', horse: 'smile', climb: 'worry', near_memory: 'surprised', after_memory: 'gentle', chest: 'joy', shrine: 'joy', whale: 'surprised', fire: 'gentle', dusk: 'gentle', night: 'gentle' };
@@ -16,7 +17,7 @@ export function createMina(ctx, G) {
   // 光のすがた：芯・二枚の羽のような輪・にじみ
   const orb = new THREE.Group(); orb.name = 'glow-mina'; root.add(orb);
   const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 2.3, 2.4), fog: false })); orb.add(core);
-  const ringM = () => new THREE.MeshBasicMaterial({ color: 0x9ff2ff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const ringM = () => glowBlend(new THREE.MeshBasicMaterial({ color: 0x9ff2ff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   const wingG = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(0.03, 0.06, 0.1, 0.1, 0.14, 0.07); s.bezierCurveTo(0.15, 0.03, 0.08, -0.02, 0, 0); return new THREE.ShapeGeometry(s, 8); })();
   const wL = new THREE.Mesh(wingG, ringM()), wR = new THREE.Mesh(wingG, wL.material); wR.scale.x = -1; const wl2 = new THREE.Mesh(wingG, wL.material), wr2 = new THREE.Mesh(wingG, wL.material); wl2.scale.set(0.7, -0.7, 0.7); wr2.scale.set(-0.7, -0.7, 0.7);
   const wingsL = new THREE.Group(), wingsR = new THREE.Group(); wingsL.add(wL, wl2); wingsR.add(wR, wr2); orb.add(wingsL, wingsR);

@@ -181,6 +181,8 @@ export async function createPlayer(ctx) {
       bHeld = 0;
       return;
     }
+    // 場面の B は「とばす」。押したまま場面が終わっても、止まった画面にならないようにする
+    if (ctx.game?.cine?.active) { bHeld = 0; bLatched = input.pressed('b'); return; }
     if (input.pressed('b') && !bLatched) {
       bHeld += dt;
       if (bHeld >= PAUSE_HOLD) { bLatched = true; bHeld = 0; ctx.setPaused(true, 'user'); }

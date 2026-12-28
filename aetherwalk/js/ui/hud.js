@@ -1,7 +1,7 @@
 // js/ui/hud.js — VR HUD (§10.11): ① the left-forearm band ② a small panel that lazily follows, lower-left, 1.2 m ahead.
 // Never glued to the head. Redrawn only when what it shows changes (≤ 5 Hz). (OPUS-B)
 import * as THREE from 'three';
-import { makePanel, card, text, gauge, hearts, staminaWheel, wrap, C } from './text.js';
+import { makePanel, card, text, font, gauge, hearts, staminaWheel, wrap, C } from './text.js';
 
 const GAIT = { idle: '休み', walk: 'WALK', jog: 'JOG', sprint: 'SPRINT' };
 const TIER = ['', '追い風 I', '追い風 II'];
@@ -108,7 +108,7 @@ export function createHud(ctx, S) {
         const yaw = head.yaw ?? 0;
         const a = yaw - 0.42;
         _t.set(_h.x + Math.sin(a) * 1.2, _h.y - 0.45, _h.z - Math.cos(a) * 1.2);
-        if (!placed || float.mesh.position.distanceToSquared(_t) > 9) { float.mesh.position.copy(_t); placed = true; }
+        if (!placed || float.mesh.position.distanceToSquared(_t) > 9) { float.mesh.position.copy(_t); placed = true; } else float.mesh.position.add(S.carry);
         const k = 1 - Math.exp(-dt / 0.45);
         float.mesh.position.lerp(_t, k);
         float.mesh.lookAt(_h);
@@ -124,7 +124,7 @@ export function createToasts(ctx, S) {
   const root = new THREE.Group();
   root.name = 'ui:toasts';
   ctx.scene.add(root);
-  const TOAST_D = 1.4, TITLE_D = 2.2, TOAST_DOWN = 18 * Math.PI / 180, TITLE_UP = 13 * Math.PI / 180;
+  const TOAST_D = 1.4, TITLE_D = 2.2, TOAST_DOWN = 18 * Math.PI / 180, TOAST_OVER = 5 * Math.PI / 180, TITLE_UP = 13 * Math.PI / 180;
   const toast = makePanel(ctx, 1024, 256, 0.5, { renderOrder: 62, depthTest: false });
   const title = makePanel(ctx, 1024, 200, 0.9, { renderOrder: 62, depthTest: false });
   const pause = makePanel(ctx, 1024, 300, 0.7, { renderOrder: 63, depthTest: false });
@@ -132,7 +132,7 @@ export function createToasts(ctx, S) {
   toast.mesh.visible = title.mesh.visible = pause.mesh.visible = false;
   let pauseDrawn = false;
   const _h = new THREE.Vector3(), _f = new THREE.Vector3();
-  let curT = null, curTitle = null, gYaw = 0, gPitch = 0, gInit = false;
+  let curT = null, curTitle = null, gYaw = 0, gPitch = 0, gInit = false, down = TOAST_DOWN;
   const BG = 'rgba(10, 14, 20, 0.86)';
 
   function drawToast(t) {
@@ -145,7 +145,11 @@ export function createToasts(ctx, S) {
     if (ls.length > 1) { size = 58; ls = wrap(g, String(t.text || ''), W - 104, size, 700).slice(0, 2); }
     let y = ls.length > 1 ? (t.sub ? 78 : 112) : (t.sub ? 112 : 150);
     for (const L of ls) { text(g, L, 58, y, { size, weight: 700, color: C.white, maxW: W - 92 }); y += size * 1.12; }
-    if (t.sub) text(g, String(t.sub), 58, H - 36, { size: 52, weight: 500, color: C.gold, maxW: W - 92 });
+    if (t.sub) {
+      let ss = 52; g.font = font(ss, 500);      // 長い添え書きは、切らずに小さくする
+      ss = Math.max(30, Math.min(ss, Math.floor(ss * (W - 100) / Math.max(1, g.measureText(String(t.sub)).width))));
+      text(g, String(t.sub), 58, H - 38, { size: ss, weight: 500, color: C.gold, maxW: W - 92 });
+    }
     toast.flush();
   }
   function drawTitle(t) {
@@ -200,8 +204,9 @@ export function createToasts(ctx, S) {
       let dy = yaw - gYaw;
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       gYaw += dy * k; gPitch += (pitch - gPitch) * k;
+      down += ((S.bark ? TOAST_OVER : TOAST_DOWN) - down) * k;      // ミナがしゃべっている板があれば、その上に出す
       if (toast.mesh.visible) {
-        place(toast.mesh, TOAST_D, -TOAST_DOWN);
+        place(toast.mesh, TOAST_D, -down);
         toast.mat.opacity = Math.max(0, Math.min(1, curT.left / 300, ((curT.ms || 3000) - curT.left) / 200));
       }
       // shown whenever the game is paused by the player in VR, even with the HUD hidden

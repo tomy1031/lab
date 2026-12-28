@@ -2,7 +2,7 @@
 // 粒子（Points のプール 600）、地域の常駐粒子、にじみのまとめ描き（glows）、光の筋（shafts）。
 // 粒子の動きはすべて頂点シェーダーで計算する（CPU は出すときに書くだけ）。
 import * as THREE from 'three';
-import { U, AW_PARS, AwMaterial, sharedUniforms, FOG_LIGHT_UNIFORMS } from './art.js';
+import { U, AW_PARS, AwMaterial, glowBlend, sharedUniforms, FOG_LIGHT_UNIFORMS } from './art.js';
 
 const MAXP = 600, MAXG = 640, MAXS = 72, NAMB = 300;
 const FOGU = [...FOG_LIGHT_UNIFORMS, 'uVH'];
@@ -67,13 +67,15 @@ export function createFx(env) {
         gl_PointSize = clamp(max(ps, pmin), 0.0, 220.0) * live;
       }`,
     fragmentShader: /* glsl */`
-      varying vec4 vC;
+      uniform float uHdr; varying vec4 vC;
       void main() {
         vec2 q = gl_PointCoord - 0.5;
         float a = max(1.0 - dot(q, q) * 4.0, 0.0);
         a *= a;
         gl_FragColor = vec4(vC.rgb * a, vC.a * a);
         #include <colorspace_fragment>
+        // 光る粒を画面にじかに描く道（VR）では、下の色をおさえて粒の色を残す（空の前で白い点にならない）
+        if (uHdr < 0.5 && vC.a <= 0.0) gl_FragColor.a = 0.85 * min(max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)), 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
@@ -196,7 +198,7 @@ export function createFx(env) {
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
-  const glowMesh = new THREE.Mesh(gg, gMat);
+  const glowMesh = new THREE.Mesh(gg, glowBlend(gMat));
   glowMesh.frustumCulled = false; glowMesh.renderOrder = 30;
   group.add(glowMesh);
   let gCount = 0, gDirty = false;
@@ -284,7 +286,7 @@ export function createFx(env) {
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });
-  const shaftMesh = new THREE.Mesh(sg, sMat);
+  const shaftMesh = new THREE.Mesh(sg, glowBlend(sMat));
   shaftMesh.frustumCulled = false; shaftMesh.renderOrder = 25;
   group.add(shaftMesh);
   let sCount = 0, sDirty = false;

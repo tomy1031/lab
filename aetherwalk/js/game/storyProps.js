@@ -1,11 +1,12 @@
 // js/game/storyProps.js — 物語の小道具（手に持つ物と、場面に置く物）。どれもコードで形を作る
 import * as THREE from 'three';
+import { glowBlend } from '../world/art.js';
 import { part, merge, G } from '../world/geo.js';
 
 const cache = new Map();
 let MAT = null, GLOW = null;
 const mat = (ctx) => MAT || (MAT = ctx.world.art.figure({ vertexColors: true, side: THREE.DoubleSide, rim: 0.5, name: 'story-prop' }));
-const glow = (color = 0xffffff, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+const glow = (color = 0xffffff, opacity = 1) => glowBlend(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
 const geo = (k, make) => { if (!cache.has(k)) cache.set(k, make()); return cache.get(k); };
 
 /** 丸いハーブパン：こんがりした皮、十字の切れ目、緑の葉 */

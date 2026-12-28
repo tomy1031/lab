@@ -875,6 +875,7 @@ export function createWrist(ctx, S, ui) {
     panel,
     map,
     openMenu(p = 'bag', opts = {}) {
+      if (ctx.game?.cine?.active) return false;      // 物語の場面のあいだは開かない（字幕の板と重なり、場面も止まらない）
       if (p) page = PAGES.some((x) => x.id === p) || HIDDEN_PAGES.includes(p) ? p : 'bag';
       open = true; dirty = true; sel = null; hoverIdx = -1; byGesture = !!opts.gesture;
       map.invalidate();

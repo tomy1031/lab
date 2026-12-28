@@ -3,6 +3,7 @@
 // thrown / dropped items (gravity, bounce, roll, sleep; a throw hits each target once), and wind blades.
 // Each step: ctx.targets.sweep along the motion first, then world.raycastSolid — nothing tunnels.
 import * as THREE from 'three';
+import { glowBlend } from '../world/art.js';
 import { STUCK_ARROWS_MAX, PROJECTILE_MAX } from '../core/config.js';
 import { clamp } from '../core/util.js';
 
@@ -20,7 +21,7 @@ export function createProjectiles(ctx, I) {
   const galeGeo = new THREE.TorusGeometry(0.42, 0.025, 3, 14, Math.PI * 0.7);
   galeGeo.rotateZ(Math.PI * 0.15);
   galeGeo.rotateX(Math.PI / 2);
-  const galeMat = new THREE.MeshBasicMaterial({ color: 0x7fe9ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  const galeMat = glowBlend(new THREE.MeshBasicMaterial({ color: 0x7fe9ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
   const stuck = [];
 
   // A-P3-3: a pale 0.4 m streak behind each flying arrow (camera-facing quads, one mesh for all)
@@ -292,17 +293,17 @@ export function createProjectiles(ctx, I) {
   const beamGeo = new THREE.TorusGeometry(0.68, 0.045, 5, 18, Math.PI * 0.82);
   beamGeo.rotateZ(Math.PI * 0.09);
   beamGeo.rotateX(Math.PI / 2);
-  const beamMat = new THREE.MeshBasicMaterial({
+  const beamMat = glowBlend(new THREE.MeshBasicMaterial({
     color: 0x8ef3ff, transparent: true, opacity: 0.94,
     blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide,
-  });
+  }));
   const beamCoreGeo = new THREE.TorusGeometry(0.62, 0.022, 4, 14, Math.PI * 0.72);
   beamCoreGeo.rotateZ(Math.PI * 0.14);
   beamCoreGeo.rotateX(Math.PI / 2);
-  const beamCoreMat = new THREE.MeshBasicMaterial({
+  const beamCoreMat = glowBlend(new THREE.MeshBasicMaterial({
     color: 0xffe999, transparent: true, opacity: 0.95,
     blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide,
-  });
+  }));
 
   function fireSwordBeam(pos, dir, hand, damage = 11) {
     let b = beams.find((x) => !x.alive);
