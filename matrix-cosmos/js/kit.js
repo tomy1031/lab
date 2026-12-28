@@ -12,6 +12,8 @@ export const MARK = {
   math: { label: '確かな数学', color: '#0369a1', dark: '#38bdf8' },
   model: { label: '見やすくするための工夫', color: '#7c3aed', dark: '#c4b5fd' },
   noos: { label: 'ヌース理論の考え方', color: '#b45309', dark: '#fbbf24' },
+  view: { label: '見え方の実験', color: '#0f766e', dark: '#5eead4' },
+  art: { label: 'この作品の表現', color: '#be185d', dark: '#f9a8d4' },
 };
 
 // ---- text. cm = height of one line in the world, so a label is as readable as its size says ----
@@ -230,7 +232,7 @@ export class Grabber {
     const head = input.head, pulse = 0.55 + 0.35 * Math.sin(t * 4);
     for (const it of this.items) {
       if (!it.ring) continue;
-      it.ring.visible = it.on() && it.obj.visible && !this.isHeld(it);
+      it.ring.visible = it.on() && it.hint !== false && it.obj.visible && !this.isHeld(it);
       if (!it.ring.visible) continue;
       it.ring.position.copy(it.obj.position);
       it.obj.parent.getWorldQuaternion(_q).invert();

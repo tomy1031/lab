@@ -75,6 +75,15 @@ export async function openStage({ width = 960, height = 540, query = '' } = {}) 
   const create = (tag) => (tag === 'canvas' ? mkCanvas() : new El(tag));
   const ids = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
   ids.forEach((id) => els.set(id, new El()));
+  // where the words and the buttons are on the page: an estimate from the CSS sizes, not a real layout
+  const narrow = width <= 720, lines = (t, px, w) => String(t || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil((l.length * px) / w)), 0);
+  const hud = {
+    task() { const px = narrow ? 13 : 15, w = Math.min(652, width - 56); return { px, y: narrow ? 52 : 12, h: 14 + 22 * lines(els.get('task-text').textContent, px, w), w: Math.min(w, els.get('task-text').textContent.length * px) + 28 }; },
+    say() { const t = hud.task(), px = t.px, w = Math.min(646, width - 62), s = els.get('headline-text').textContent; return { px, y: t.y + t.h + 6, h: 22 + 24 * lines(s, px, w), w: Math.min(w, s.length * px) + 34 }; },
+    dock() { const W = Math.min(920, width - 28), n = els.get('realm-actions').children.length || 3, slider = !els.get('slider-row').classList.contains('hidden'); const h = 20 + 32 + 8 + 28 + (slider ? 8 + (narrow ? 44 : 22) : 0) + 8 + 40 * Math.ceil(n / Math.max(1, Math.floor(W / (narrow ? 136 : 150)))); return { x: (width - W) / 2, y: height - 12 - h, w: W, h }; },
+  };
+  els.get('headline-text').getBoundingClientRect = () => { const r = hud.say(); return { top: r.y, bottom: r.y + r.h, left: 14, width: r.w, height: r.h }; };
+  els.get('hud-dock').getBoundingClientRect = () => { const r = hud.dock(); return { top: r.y, bottom: r.y + r.h, left: r.x, width: r.w, height: r.h }; };
   g.document = {
     getElementById: (id) => els.get(id) ?? null, createElement: create, createElementNS: (_n, t) => create(t),
     querySelectorAll: () => [], querySelector: () => null, body: new El('body'), documentElement: new El('html'),
@@ -167,10 +176,14 @@ export async function openStage({ width = 960, height = 540, query = '' } = {}) 
       for (let y = 0; y < height; y++) im.data.set(px.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4);
       for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255;
       x.putImageData(im, 0, 0);
-      if (caption && !stage.vr) {
-        const u = stage.ui();
-        x.font = '15px "Noto Sans JP"'; x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, 0, width, 24); x.fillStyle = '#fff';
-        x.fillText(String(u.headline || '').replace(/\n/g, ' / '), 8, 17);
+      if (caption && !stage.vr) { // the page's words and buttons, roughly where they are
+        const wrap = (t, px, w, X, y, lh) => { let l = '', n = 0; for (const ch of String(t || '')) { if (ch === '\n' || (l.length + 1) * px > w) { x.fillText(l, X, y + n++ * lh); l = ch === '\n' ? '' : ch; } else l += ch; } x.fillText(l, X, y + n * lh); };
+        const t = hud.task(), h = hud.say(), d = hud.dock(), u = stage.ui();
+        x.font = `bold ${t.px}px "Noto Sans JP"`;
+        if (u.task) { x.fillStyle = '#f97316'; x.fillRect(14, t.y, t.w, t.h); x.fillStyle = '#1c0a00'; wrap(u.task, t.px, t.w - 26, 28, t.y + 22, 22); }
+        x.fillStyle = 'rgba(255,255,255,.88)'; x.fillRect(14, h.y, h.w, h.h); x.fillStyle = '#0f172a'; wrap(u.headline, h.px, h.w - 32, 30, h.y + 27, 24);
+        x.fillStyle = 'rgba(255,255,255,.88)'; x.fillRect(d.x, d.y, d.w, d.h); x.fillStyle = '#334155'; x.font = '12px "Noto Sans JP"';
+        wrap(`${u.subTabs.map((q) => (q.active ? `[${q.label}]` : q.label)).join('  ')}\n${u.slider ? `${u.slider.label}  ${u.slider.readout}` : ''}\n${u.actions.map((q) => (q.hot ? `*${q.label}*` : q.label)).join('  |  ')}`, 12, d.w - 24, d.x + 14, d.y + (narrow ? 90 : 56), 28);
       }
       fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
       fs.writeFileSync(file, c.toBuffer('image/png'));

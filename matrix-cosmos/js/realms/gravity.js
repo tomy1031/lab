@@ -185,7 +185,7 @@ export class GravityRealm {
   }
 
   _resetWell() {
-    this.sink = 0; this.mine.falling = null; this.mine.g.position.set(-0.28, 1.3, -0.62); this.dropMode = false; this.didDrop = false; this.crouched = false;
+    this.sink = 0; this.sinkTo = this.eyeTo = null; this.mine.falling = null; this.mine.g.position.set(-0.28, 1.3, -0.62); this.dropMode = false; this.didDrop = false; this.crouched = false;
     this.skyT = 0; this.myT = 0; this.mine.t = 0;
   }
 
@@ -228,7 +228,7 @@ export class GravityRealm {
     this.rs = 0.27;
   }
 
-  _resetRiver() { this.rays.length = 0; this.wave.clear(); this.lamp.position.set(0.62, 0.03, 0.3); this.swept = 0; this.lampMoved = false; this.wasIn = false; this.pulse = 0; }
+  _resetRiver() { this.lampTo = null; this.sweepT = 0; this.rays.length = 0; this.wave.clear(); this.lamp.position.set(0.62, 0.03, 0.3); this.swept = 0; this.lampMoved = false; this.wasIn = false; this.pulse = 0; }
 
   // ---- ④ the lens ----
   _buildLens() {
@@ -335,7 +335,7 @@ export class GravityRealm {
     this.shotAt = this.app.input.head.clone();
   }
 
-  _resetLens() { this.bh.position.set(0.32, 1.5, -0.55); this.lensMoved = false; this.ringed = false; this.wasRing = false; this.shotAt = null; if (!this.lu.uTab.value) this._makeTable(); }
+  _resetLens() { this.alignTo = null; this.bh.position.set(0.32, 1.5, -0.55); this.lensMoved = false; this.ringed = false; this.wasRing = false; this.shotAt = null; if (!this.lu.uTab.value) this._makeTable(); }
 
   // ---- common ----
   setSub(idx, sound = true) {
@@ -558,6 +558,7 @@ export class GravityRealm {
       show(m, rate);
       if (Math.floor(m.t) !== n) { this.app.audio.clockTick(clamp(rate, 0.1, 1.4)); this.grab.buzz(this.mineItem, 0.35, 18); }
     }
+    this.wellBoard.mesh.visible = this.app.xrActive || this.app.camera.aspect >= 1; // on a tall phone it would cover the village
     placePanel(this.app, this.wellBoard.mesh, -1);
     this.wellBoard.update(dt);
   }

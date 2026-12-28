@@ -1,5 +1,5 @@
 // js/realms/strings.js — Realm 05: 物質という幻想 (2 Deep Perception-Resolution Shifts!)
-//   1) ① 指は一度も触れていない！ : Press a sculpted finger against the Golden Apple -> zoom into the 0.001mm contact gap
+//   1) ① ふれるとは？！ : Press a sculpted finger against the Golden Apple -> zoom into the 0.001mm contact gap
 //      and discover TWO glowing electric repulsion fields pushing each other back across empty space!
 //   2) ② 一気通貫ダイブ（空っぽ→光の波）: Seamless continuous zoom inside the Apple into 99.9999% empty atomic space
 //      and glowing volumetric standing-wave resonance — stop the vibration and all matter dissolves into stillness!
@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { makeBadge } from '../hud3d.js';
 
 const SUBS = [
-  { id: 'touch', tab: '① 指は一度も触れていない' },
-  { id: 'dive', tab: '② 空っぽの原子 → 光の波' },
+  { id: 'touch', tab: '① ふれるとは？' },
+  { id: 'dive', tab: '② りんごの奥' },
 ];
 
 export class StringsRealm {
@@ -16,7 +16,7 @@ export class StringsRealm {
     this.app = app;
     this.id = 'strings';
     this.shortLabel = '05 物質の正体';
-    this.title = '05 // 「硬いモノ」という幻想が解ける';
+    this.title = '05 // かたい物は、奥で何でできている？';
     this.group = new THREE.Group();
 
     this.subIdx = 0;
@@ -73,7 +73,7 @@ export class StringsRealm {
     this.repelGroup.add(this.fieldL, this.fieldR, this.gapWall);
     this.touchZoomNode.add(this.repelGroup);
 
-    this.touchBadge = makeBadge('指とリンゴ：触れているように見えるが…拡大してみて！', {
+    this.touchBadge = makeBadge('指とりんご', {
       w: 1.78, h: 0.22, color: '#0284c7', fontSize: 27,
     });
     this.touchBadge.position.set(0, 1.05, 0);
@@ -111,7 +111,7 @@ export class StringsRealm {
     this.ringBeads.frustumCulled = false;
     this.diveRoot.add(this.ringBeads);
 
-    this.diveBadge = makeBadge('リンゴの中へ潜る：99.9999%空っぽの先に「光の波」だけがある', {
+    this.diveBadge = makeBadge('りんごの奥へ', {
       w: 1.85, h: 0.22, color: '#fbbf24', bg: 'rgba(10,16,30,0.9)', border: '#fbbf24', fontSize: 26,
     });
     this.diveBadge.position.set(0, 1.25, 0);
@@ -167,30 +167,34 @@ export class StringsRealm {
 
     if (id === 'touch') {
       return {
+        task: k > 0.6 ? 'もとに戻して、自分の指でも机を押してみる' : '「ふれている所を拡大」を押す',
         headline: k > 0.6
-          ? '【電気の反発の壁】あなたは人生で一度もモノに直接触れていない！隙間を隔てて電気で押し返しているだけ'
-          : '指でリンゴを押している瞬間、接点の「0.001mmの隙間」へ一気にズームインしてみよう',
+          ? '原子どうしは、重なる前に押し返し合います。「さわった」という感じは、この押し返す力です。'
+          : '指でりんごを押しています。ふれている所を、うんと拡大してみましょう。',
+        detail: { mark: 'sci', text: '原子の外側には電子がいます。2つの電子は、同じ場所で同じ状態にはなれません（パウリの排他原理）。電気の力も合わさって、近づくほど強く押し返します。\n「一度も何にも触れていない」と言う人もいますが、押し返し合うことが、私たちの言う「触れる」です。原子の大きさやすき間は、見やすいように描いています。' },
         subTabs,
-        slider: { label: 'ふつうの目 ↔ ミクロの接点', value: this.targetVal, readout: k > 0.6 ? '触れていない！(電気反発)' : '触れている錯覚' },
+        slider: { label: 'ふつうの目 ↔ 拡大', value: this.targetVal, readout: k > 0.6 ? '原子の大きさ' : 'いつもの大きさ' },
         actions: [
-          { id: 'act:zoom', label: k > 0.5 ? '↺ ふつうの目へ戻す' : '🔬 接点の隙間へズーム！', hot: true, active: k > 0.5 },
-          { id: 'act:next', label: '次へ：空っぽの原子 → 光の波 ▶' },
+          { id: 'act:zoom', label: k > 0.5 ? 'ふつうの目へ戻す' : 'ふれている所を拡大', hot: true, active: k > 0.5 },
+          { id: 'act:next', label: '次へ：りんごの奥 ▶' },
         ],
       };
     }
 
-    const scaleStr = k < 0.25 ? '10cm（硬いリンゴ）' : k < 0.65 ? '10⁻¹⁰m 原子（99.9999%空っぽ）' : '10⁻³⁵m 光の波の共鳴！';
+    const scaleStr = k < 0.25 ? '10cm　りんご' : k < 0.65 ? '100億分の1m　原子' : '10⁻³⁵m　ひも（仮説）';
     return {
+      task: k > 0.65 ? '「震えを止める」を押して、想像してみる' : 'つまみを右へ動かして、りんごの奥へもぐる',
       headline: this.silent
-        ? '【振動ゼロ】波の響きが止まると、硬いリンゴも物質もすべて静寂の空っぽへ溶けて消える'
+        ? 'もし、このひもの震えが止まったら。粒も、りんごも、なくなってしまうという想像です。'
         : k > 0.65
-          ? '【最深部】硬い粒は存在しない—あるのは空っぽの空間に響く「光の波の共鳴」だけ！'
-          : 'リンゴの中へ切れ目なく潜ってみよう—99.9999%が空っぽの空間だった！',
+          ? 'ここから先は、まだだれも見ていません。弦理論は、粒の正体を、小さなひもの震えだと考えます。'
+          : 'りんごの奥には原子があります。重さのほとんどは、真ん中のとても小さな核に集まっています。',
+      detail: { mark: 'model', text: '原子の核は、原子の大きさの約1万分の1から10万分の1。まわりには電子が、雲のように広がっています。ここまでは確かめられた科学です。\nその先の「ひも」は弦理論（超弦理論）という考えで、まだ実験では確かめられていません。大きさは、原子核のさらに1兆分の1の、1億分の1ほどとされます。ひもの形と音は、想像をたすけるための工夫です。' },
       subTabs,
-      slider: { label: 'リンゴ → 空っぽの原子 → 光の波', value: this.targetVal, readout: scaleStr },
+      slider: { label: 'りんご → 原子 → ひも', value: this.targetVal, readout: scaleStr },
       actions: [
-        { id: 'act:zoom', label: k > 0.65 ? '↺ リンゴへ戻る' : '🔬 最深部（光の波）へ潜る！', hot: true, active: k > 0.65 },
-        { id: 'act:silent', label: this.silent ? '🎵 波を鳴らす（物質が戻る）' : '🔇 波を止める（世界が消える）', active: this.silent },
+        { id: 'act:zoom', label: k > 0.65 ? 'りんごへ戻る' : '一番奥までもぐる', hot: true, active: k > 0.65 },
+        { id: 'act:silent', label: this.silent ? '震えを戻す' : '震えを止める', active: this.silent },
       ],
     };
   }
@@ -228,7 +232,7 @@ export class StringsRealm {
       if (zoomed !== this._lastTouchZoom) {
         this._lastTouchZoom = zoomed;
         this.touchBadge.userData.updateText(
-          zoomed ? '隙間がある！電気の反発の壁が押し返しているだけ！' : '指とリンゴ：触れているように見えるが…拡大してみて！',
+          zoomed ? '重なる前に、押し返し合う' : '指とりんご',
           zoomed ? '#38bdf8' : '#0284c7',
           zoomed ? 'rgba(10,16,30,0.9)' : 'rgba(255,255,255,0.95)',
           zoomed ? '#38bdf8' : '#0284c7'

@@ -2,18 +2,18 @@
 // Authentic embodiment of Douglas E. Harding's "The Headless Way" (headless.org/japanese):
 //   1) ① ここを指さす   : Realistic sculpted 3D hand + jointed index finger thrust straight at your own 0cm eyes!
 //   2) ② 紙の筒         : Fully sealed opaque paper tunnel at 0cm (blocks 100% of outside!) -> ONLY the other's face exists!
-//   3) ③ 世界を回転     : Official "Spinning the World" experiment — world sweeps 360° past your fingertip while 0cm HERE is completely STILL!
-//   4) ④ 一気通貫ズーム : Seamless continuous logarithmic scale zoom (0cm Empty -> Body -> Town -> Earth -> Galaxy) with ZERO hard swaps!
-//   5) ⑤ 単一の目       : Authentic "The Single Eye" — pull two glasses-holes straight onto your face until the center divider VANISHES into ONE boundless Eye!
+//   3) ③ 回る景色     : Official "Spinning the World" experiment — world sweeps 360° past your fingertip while 0cm HERE is completely STILL!
+//   4) ④ 離れて見る : Seamless continuous logarithmic scale zoom (0cm Empty -> Body -> Town -> Earth -> Galaxy) with ZERO hard swaps!
+//   5) ⑤ 1つの窓       : Authentic "The Single Eye" — pull two glasses-holes straight onto your face until the center divider VANISHES into ONE boundless Eye!
 import * as THREE from 'three';
 import { makeBadge } from '../hud3d.js';
 
 const EXPERIMENTS = [
   { id: 'point', tab: '① ここを指さす' },
-  { id: 'tube', tab: '② 紙の筒(0cm)' },
-  { id: 'spin', tab: '③ 世界を回転' },
-  { id: 'layers', tab: '④ 一気通貫ズーム' },
-  { id: 'single', tab: '⑤ 単一の目' },
+  { id: 'tube', tab: '② 紙の筒' },
+  { id: 'spin', tab: '③ 回る景色' },
+  { id: 'layers', tab: '④ 離れて見る' },
+  { id: 'single', tab: '⑤ 1つの窓' },
 ];
 
 export class HeadlessRealm {
@@ -22,7 +22,7 @@ export class HeadlessRealm {
     this.id = 'headless';
     this.secret = true;
     this.shortLabel = 'S2 頭がない';
-    this.title = 'SECRET S2 // ダグラス・ハーディング：悟りの5大実験';
+    this.title = 'SECRET S2 // ダグラス・ハーディングの5つの実験';
     this.group = new THREE.Group();
 
     this.expIdx = 0;
@@ -380,62 +380,54 @@ export class HeadlessRealm {
     const id = EXPERIMENTS[this.expIdx].id;
     const k = this.val;
     const subTabs = EXPERIMENTS.map((e, i) => ({ id: `sub:${e.id}`, label: e.tab, active: i === this.expIdx }));
-
-    let headline = '';
-    let slider = { label: '実験', value: this.targetVal, readout: '' };
-    let mainLabel = '✦ 実行する';
+    let task = '', headline = '', note = '', slider = { label: '実験', value: this.targetVal, readout: '' }, mainLabel = '';
 
     if (id === 'point') {
-      if (k > 0.84) {
-        headline = '【④ 0cmここを指さす】指先のこちら側には顔も色もなく、世界を受け入れる透明な気づきだけがある';
-        slider = { label: '指差す場所', value: this.targetVal, readout: '④ 0cm（頭がない！）' };
-      } else if (k > 0.52) {
-        headline = '【③ 胸と足】指先の向こうには体がある。では今、180°自分の顔の方へ指を突きつけてみよう';
-        slider = { label: '指差す場所', value: this.targetVal, readout: '③ 自分の胸・足' };
-      } else if (k > 0.2) {
-        headline = '【② 鏡の顔】あなたの「顔」は2m向こうのガラスの中にだけある';
-        slider = { label: '指差す場所', value: this.targetVal, readout: '② 2m先の鏡' };
-      } else {
-        headline = '【① 外のモノ】まずは木とキツネを指差す—そこには色と形がある';
-        slider = { label: '指差す場所', value: this.targetVal, readout: '① 外の木・キツネ' };
-      }
-      mainLabel = k > 0.84 ? '👆 ① 外からやり直す' : '👆 次の場所へ指を向ける！';
+      const n = k > 0.84 ? 3 : k > 0.52 ? 2 : k > 0.2 ? 1 : 0;
+      task = ['本当の自分の指でも、向こうの木を指さしてみる', '鏡の中の顔を指さす', '自分の胸や足を指さす', '指を自分の顔へ向けて、そこに何が見えるか確かめる'][n];
+      headline = [
+        '指の先には、木とキツネ。色と形が見えます。',
+        '自分の顔は、2m先の鏡の中にあります。',
+        '指の先には、自分の体。下へたどると、足まで見えます。',
+        '指は、あなたの方を向いています。指のこちら側には、顔も色も見えません。見えているのは、開いた世界のほうです。',
+      ][n];
+      note = '頭が本当にないという話ではありません。「今、自分の目に見えているもの」だけを、先入観なしに見る練習です。';
+      slider = { label: '指さす場所', value: this.targetVal, readout: ['木とキツネ', '鏡', '胸と足', '自分のほう'][n] };
+      mainLabel = n === 3 ? '最初からやり直す' : '次の場所を指さす';
     } else if (id === 'tube') {
+      task = k > 0.65 ? '筒の両はしに、顔がいくつあるか数える' : '筒を顔まで引き寄せる';
       headline = k > 0.65
-        ? '【紙の筒 0cm】外は完全に遮断され、向こう端に「相手の顔」だけがある—こちら端(0cm)に顔はない！'
-        : '【紙の筒】筒を自分の顔（0cm）まで引き寄せて覗き込んでみよう';
-      slider = { label: '筒を顔へ引き寄せる', value: this.targetVal, readout: k > 0.65 ? '0cm（顔は相手だけ）' : '外から見る' };
-      mainLabel = k > 0.65 ? '◎ 筒を離す' : '◎ 0cmまで覗き込む！';
+        ? '向こうのはしには、相手の顔。こちらのはしには、何が見えますか。顔は1つしか見えません。'
+        : '紙の筒を、自分の顔まで引き寄せて、のぞきこみます。';
+      note = '「向かい合う」と言いますが、見えている顔はいつも1つです。相手の場所からは、反対にあなたの顔だけが見えます。';
+      slider = { label: '筒を引き寄せる', value: this.targetVal, readout: k > 0.65 ? 'のぞいている' : '外から見る' };
+      mainLabel = k > 0.65 ? '筒を離す' : 'のぞきこむ';
     } else if (id === 'spin') {
-      headline = '【世界を回転】自分の0cmを指さしたまま回ると、向こうの世界は動くのに「ここ」は完全に静止している！';
-      slider = { label: '世界の回転速度', value: this.targetVal, readout: this.spinning ? '世界が回転・ここは静止' : '一時停止' };
-      mainLabel = this.spinning ? '⏸ 回転を止める' : '🔄 世界を回して「不動の中心」を感じる！';
+      task = '回る景色を見ながら、動いていないものをさがす';
+      headline = '景色が回っています。では、それを見ている「ここ」は、回っていますか。';
+      note = '自分が回った時に「世界が回る」と見るか「自分が回る」と見るか。見たままに言えば、動いて見えるのは景色です。気分が悪くなったら、すぐに止めてください。';
+      slider = { label: '回る速さ', value: this.targetVal, readout: this.spinning ? '回転中' : '止まっている' };
+      mainLabel = this.spinning ? '回転を止める' : '景色を回す';
     } else if (id === 'layers') {
-      headline = k < 0.12
-        ? '【一気通貫ズーム】距離0cmは空っぽの受容空間。切れ目なく後ろへ引いてみよう'
-        : k < 0.45
-          ? '【人間 → 街】切れ目なく、自分の体がそのまま街の風景へ溶け込んでいく'
-          : k < 0.78
-            ? '【街 → 地球】そのまま途切れず引くと、街は青い地球の表面そのものだった'
-            : '【地球 → 太陽系 → 銀河】境界はどこにもない—0cmの空っぽから銀河まで一本の連続体！';
-      slider = {
-        label: '0cm → 人間 → 街 → 地球 → 銀河',
-        value: this.targetVal,
-        readout: k < 0.12 ? '0cm（空っぽ）' : k < 0.35 ? '2m 人間' : k < 0.58 ? '50m 街' : k < 0.8 ? '地球' : '太陽系・銀河',
-      };
-      mainLabel = k > 0.5 ? '↺ 0cm(ここ)へ一気に戻る' : '🔭 銀河まで切れ目なく引く！';
+      const n = k < 0.12 ? 0 : k < 0.35 ? 1 : k < 0.58 ? 2 : k < 0.8 ? 3 : 4;
+      task = 'つまみを動かして、切れ目なく遠ざかる';
+      headline = ['0cmの所からは、自分の姿は見えません。ここから、だんだん離れていきます。', '2mほど離れると、人が見えます。', 'もっと離れると、街になります。', 'さらに離れると、街は地球の表面でした。', '地球も、太陽系も、銀河の中。どの距離から見るかで、「あなた」の姿は変わります。'][n];
+      note = 'ハーディングは、人は見る距離によって、細胞、人、街、星のように姿を変えると考えました。真ん中の0cmにいるのは、だれなのか、という問いです。大きさの並びは科学のとおりですが、縮尺は見やすく変えています。';
+      slider = { label: '0cm → 人 → 街 → 地球 → 銀河', value: this.targetVal, readout: ['0cm', '2m　人', '50m　街', '地球', '銀河'][n] };
+      mainLabel = k > 0.5 ? '0cmへ戻る' : '銀河まで離れる';
     } else {
+      task = k > 0.75 ? '見えている世界のふちを、目でさがしてみる' : 'メガネを顔まで引き寄せる';
       headline = k > 0.75
-        ? '【単一の目】2つの穴の仕切りが消え、縁のない「1つの広大な目」になった—世界はその中に浮かんでいる！'
-        : '【単一の目】目の前の2つの穴（メガネ）を、そのまま顔へ引き寄せてかけてみよう';
-      slider = { label: '2つの穴を顔へ近づける', value: this.targetVal, readout: k > 0.75 ? '境界消滅：単一の目！' : '2つの穴と仕切り' };
-      mainLabel = k > 0.75 ? '👓 顔から離す（2つの穴）' : '👁 顔へ引き寄せてかける！';
+        ? '2つの穴は、1つになりました。両目で見ているのに、見えている世界は、いつも1つです。'
+        : '目の前に、2つの穴のメガネがあります。このまま、顔へ引き寄せてください。';
+      note = '左右の目の絵は、頭の中で1つに合わさります。自分の目が2つあることは、見えている景色の中には出てきません。';
+      slider = { label: 'メガネを近づける', value: this.targetVal, readout: k > 0.75 ? '1つの窓' : '2つの穴' };
+      mainLabel = k > 0.75 ? '顔から離す' : '顔へ引き寄せる';
     }
 
     return {
-      headline,
-      subTabs,
-      slider,
+      task, headline, subTabs, slider,
+      detail: { mark: 'view', text: `ダグラス・ハーディングという哲学者が考えた、自分を観察する実験です。\n${note}` },
       actions: [
         { id: 'act:prev', label: '◀ 前の実験' },
         { id: 'act:main', label: mainLabel, hot: true, active: k > 0.5 },

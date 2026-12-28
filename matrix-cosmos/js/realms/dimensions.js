@@ -1,15 +1,15 @@
 // js/realms/dimensions.js — Realm 04: 四次元と高次元 (Pure Perspective-Dimension Switching!)
-//   1) ① 2Dの目 ⇄ 3Dの目 : Drop down to flat 2D eye-level -> the sealed 4-wall room is an impenetrable line hiding the Golden Apple;
+//   1) ① 紙の上の目 : Drop down to flat 2D eye-level -> the sealed 4-wall room is an impenetrable line hiding the Golden Apple;
 //      rise UP into the 3rd dimension -> the entire sealed room opens transparently before your eyes!
-//   2) ② 3Dの目 ⇄ 4Dの目 : Watch a 4D Hypersphere pass through our 3D room:
+//   2) ② 4次元の目 : Watch a 4D Hypersphere pass through our 3D room:
 //      - 3D Eye: A sphere magically appears out of thin air (dot -> huge ball -> dot -> vanishes)!
 //      - 4D Eye: Step into the 4th axis (W) and see it was ONE continuous solid 4D body slicing straight through our 3D plane!
 import * as THREE from 'three';
 import { makeBadge } from '../hud3d.js';
 
 const SUBS = [
-  { id: 'flat23', tab: '① 2Dの目 ⇄ 3Dの目' },
-  { id: 'slice34', tab: '② 3Dの目 ⇄ 4Dの目' },
+  { id: 'flat23', tab: '① 紙の上の目' },
+  { id: 'slice34', tab: '② 4次元の目' },
 ];
 
 export class DimensionsRealm {
@@ -17,7 +17,7 @@ export class DimensionsRealm {
     this.app = app;
     this.id = 'dimensions';
     this.shortLabel = '04 高次元の視点';
-    this.title = '04 // 次元が上がると世界の見え方が変わる';
+    this.title = '04 // 1つ上の向きから見ると';
     this.group = new THREE.Group();
 
     this.subIdx = 0;
@@ -65,7 +65,7 @@ export class DimensionsRealm {
     resident2D.position.set(0, 0.05, 1.48);
     this.flatPivot.add(this.hiddenApple, resident2D);
 
-    this.flatBadge = makeBadge('2D住人の視点：壁しか見えず、中の宝は存在すら見えない！', {
+    this.flatBadge = makeBadge('紙の上の目：壁の線だけ', {
       w: 1.82, h: 0.22, color: '#0284c7', fontSize: 27,
     });
     this.flatBadge.position.set(0, 2.38, -2.5);
@@ -108,7 +108,7 @@ export class DimensionsRealm {
     this.wAxisGroup.visible = false;
     this.sliceGroup.add(this.wAxisGroup);
 
-    this.sliceBadge = makeBadge('3Dの目：何もない空中に球が生まれて消える（4D物体の断面！）', {
+    this.sliceBadge = makeBadge('3次元の目：切り口だけ', {
       w: 1.88, h: 0.22, color: '#fbbf24', bg: 'rgba(10,16,30,0.9)', border: '#fbbf24', fontSize: 26,
     });
     this.sliceBadge.position.set(0, 2.75, -2.8);
@@ -161,27 +161,31 @@ export class DimensionsRealm {
 
     if (id === 'flat23') {
       return {
+        task: k > 0.55 ? 'もう一度、紙の上の住人の目に降りてみる' : 'つまみを右へ動かして、紙の上から浮き上がる',
         headline: k > 0.55
-          ? '【3Dの目】1つ上の次元へ上がると密室の中が丸見え！だから4次元からは私たちの体の中も全部見通せる'
-          : '【2D住人の目】床スレスレから見ると壁しか見えず、密室の中の宝は存在すら見えない—上へ上がってみて！',
+          ? '1つ上の向きから見ると、閉じた部屋の中が丸見えです。4次元から見れば、私たちの閉じた箱の中も同じはずです。'
+          : '紙の上に住む人の目です。見えるのは壁の線だけ。部屋の中の宝には気づけません。',
+        detail: { mark: 'math', text: '線で囲めば、平らな世界では完全な密室です。でも、上という向きを持つ人には開いています。\n同じことが1つ上でも成り立ちます。壁で囲んだ箱は、4番目の向きには閉じていません。これは図形の話として正しいことです。私たちの空間に、行き来できる4番目の向きがあるかどうかは、別の話です。' },
         subTabs,
-        slider: { label: '2D住人の目 ↔ 3Dの目（上へ上がる）', value: this.targetVal, readout: k > 0.55 ? '3Dの目（丸見え！）' : '2Dの目（壁だけ）' },
+        slider: { label: '紙の上の目 ↔ 上からの目', value: this.targetVal, readout: k > 0.55 ? '上から' : '紙の上' },
         actions: [
-          { id: 'act:flip', label: k > 0.5 ? '⬇ 2D住人の目へ降りる' : '⬆ 3Dの目へ浮かび上がる！', hot: true, active: k > 0.5 },
-          { id: 'act:next', label: '次へ：3Dの目 ⇄ 4Dの目 ▶' },
+          { id: 'act:flip', label: k > 0.5 ? '紙の上へ降りる' : '上へ浮き上がる', hot: true, active: k > 0.5 },
+          { id: 'act:next', label: '次へ：4次元の目 ▶' },
         ],
       };
     }
 
     return {
+      task: k > 0.55 ? 'つまみを戻して、もう一度3次元の目で見る' : '「4番目の向きを開く」を押す',
       headline: k > 0.55
-        ? '【4Dの目】消えてなどいなかった！4番目の軸(W)に沿って1本の連続体が通り抜けていただけだった！'
-        : '【3Dの目】空中に突然「点→球→点」と現れて消える不思議な物体—4次元の目へ切り替えて正体を見てみよう',
+        ? '消えていたのではありません。4番目の向きに続いている1つの球が、私たちの部屋を通りぬけていました。'
+        : '何もない所に、点が生まれ、球にふくらみ、また点になって消えます。',
+      detail: { mark: 'math', text: '4次元の球が部屋を通りぬける時、私たちに見えるのは、その時の「切り口」だけです。切り口は、点から球へ、球から点へと変わります。ここの球の大きさは、その式 √(1−w²) で動いています。\n紙の上の住人の前を、ふつうのボールが通りぬける時と同じです。横へずらして見せているのは、4番目の向きを想像しやすくする工夫です。' },
       subTabs,
-      slider: { label: '3Dの目 ↔ 4Dの目（W軸を開く）', value: this.targetVal, readout: k > 0.55 ? '4Dの目（全体が見える）' : '3Dの目（断面だけ）' },
+      slider: { label: '3次元の目 ↔ 4次元の目', value: this.targetVal, readout: k > 0.55 ? '全体' : '切り口だけ' },
       actions: [
-        { id: 'act:flip', label: k > 0.5 ? '◀ 3Dの目（断面だけ）へ戻す' : '✦ 4Dの目（W軸）を開く！', hot: true, active: k > 0.5 },
-        { id: 'act:next', label: '最初へ：2Dの目 ⇄ 3Dの目 ▶' },
+        { id: 'act:flip', label: k > 0.5 ? '3次元の目に戻る' : '4番目の向きを開く', hot: true, active: k > 0.5 },
+        { id: 'act:next', label: '最初へ：紙の上の目 ▶' },
       ],
     };
   }
@@ -211,7 +215,7 @@ export class DimensionsRealm {
       if (is3D !== this._lastIs3D) {
         this._lastIs3D = is3D;
         this.flatBadge.userData.updateText(
-          is3D ? '3Dの目：1つ上の次元から見ると、閉じた密室の中が全部丸見え！' : '2D住人の視点：壁しか見えず、中の宝は存在すら見えない！',
+          is3D ? '上からの目：中まで見える' : '紙の上の目：壁の線だけ',
           is3D ? '#b45309' : '#0284c7'
         );
       }
@@ -230,7 +234,7 @@ export class DimensionsRealm {
       if (is4D !== this._lastIs4D) {
         this._lastIs4D = is4D;
         this.sliceBadge.userData.updateText(
-          is4D ? '4Dの目：消えていた訳ではない—W軸に沿って連続体が存在していた！' : '3Dの目：何もない空中に球が生まれて消える（4D物体の断面！）',
+          is4D ? '4次元の目：ずっと続いていた' : '3次元の目：切り口だけ',
           is4D ? '#38bdf8' : '#fbbf24', 'rgba(10,16,30,0.9)', is4D ? '#38bdf8' : '#fbbf24'
         );
       }

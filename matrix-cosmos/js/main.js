@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ConstructEnvironment } from './matrixEnv.js';
 import { ConstructAudio } from './audio.js';
 import { AssetLibrary } from './assets.js';
-import { MARK } from './kit.js';
+import { MARK, clamp } from './kit.js';
 import { XRInput } from './xrInput.js';
 import { HoloDock } from './hud3d.js';
 import { LightspeedRealm } from './realms/lightspeed.js';
@@ -17,6 +17,8 @@ import { AwakeningRealm } from './realms/awakening.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+// on a phone the tabs are one long line: keep the chosen one in sight
+const slideTo = (b) => { const p = b.parentElement; if (p && p.scrollWidth > p.clientWidth) p.scrollLeft = b.offsetLeft - p.offsetLeft - (p.clientWidth - b.offsetWidth) / 2; };
 
 class ConstructCosmosApp {
   constructor() {
@@ -151,9 +153,29 @@ class ConstructCosmosApp {
   }
 
   // a tall phone screen gets a taller view, so that things to the left and right stay in sight
-  _fitView() {
-    const a = (this.camera.aspect = window.innerWidth / window.innerHeight);
-    this.camera.fov = a >= 1.2 ? 64 : Math.min(98, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(34)) / a)));
+  // The words at the top and the buttons at the bottom cover part of the page.
+  // Put the middle of the scene in the middle of what is left, and widen the view a little when little is left.
+  _fitView(dt = 1) {
+    const w = window.innerWidth, h = window.innerHeight, a = w / h, cam = this.camera;
+    let top = 0, low = h;
+    if (this.started && !this.hudHidden && !this.xrActive) {
+      if (dt >= 1 || !this._free || (this._freeAge += dt) > 0.15) { // asking the page for sizes is slow, so not every frame
+        this._freeAge = 0;
+        this._free = [$('headline-text').getBoundingClientRect().bottom, $('hud-dock').getBoundingClientRect().top];
+      }
+      top = clamp(this._free[0], 0, h * 0.45); low = clamp(this._free[1], h * 0.5, h);
+    }
+    const base = a >= 1.2 ? 32 : Math.min(49, THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(34)) / a)));
+    const wide = a >= 1.2 ? clamp((0.86 * h) / (low - top), 1, 1.32) : 1;
+    const goal = { shift: (h - low - top) / 2 / h, fov: 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(base)) * wide)) };
+    const k = dt >= 1 || !this._view ? 1 : Math.min(1, dt * 5), v = (this._view ??= { ...goal });
+    v.shift += (goal.shift - v.shift) * k; v.fov += (goal.fov - v.fov) * k;
+    const key = `${w}|${h}|${v.shift.toFixed(4)}|${v.fov.toFixed(2)}|${this.xrActive}`;
+    if (key === this._viewKey) return;
+    this._viewKey = key;
+    cam.aspect = a; cam.fov = v.fov;
+    if (this.xrActive || Math.abs(v.shift) < 1e-3) cam.clearViewOffset(); else cam.setViewOffset(w, h, 0, v.shift * h, w, h);
+    cam.updateProjectionMatrix();
   }
 
   switchRealm(index, withEffect = true) {
@@ -385,6 +407,7 @@ class ConstructCosmosApp {
       this._updateVRDockInteraction();
     } else {
       this._updateDesktopCamera(dt);
+      this._fitView(dt);
       this.input.updateDesktop(this.camera);
     }
 
@@ -496,7 +519,9 @@ class ConstructCosmosApp {
 
   _syncRealmTabs() {
     document.querySelectorAll('.tab-btn').forEach((b) => {
-      b.classList.toggle('active', Number(b.dataset.idx) === this.realmIndex);
+      const on = Number(b.dataset.idx) === this.realmIndex;
+      b.classList.toggle('active', on);
+      if (on) slideTo(b);
     });
   }
 
@@ -534,6 +559,7 @@ class ConstructCosmosApp {
             btn.textContent = t.label;
             btn.onclick = () => this._handleUIAction(t.id);
             subBox.appendChild(btn);
+            if (t.active) slideTo(btn);
           });
         } else {
           subBox.classList.add('hidden');

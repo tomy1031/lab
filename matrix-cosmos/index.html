@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>COSMOS CONSTRUCT — 考えずに体感する宇宙と次元 VR</title>
-<meta name="description" content="知識も数式もいらない。街・人・動物・宝箱のある空間で、光速の浦島効果、見るまで決まらない量子、重力の時間のずれ、4次元の密室トリック、弦の音楽をそのまま体感する WebXR アプリ。">
+<meta name="description" content="光の速さで走って帰る、しゃがむと空が速くなる、手の中のブラックホールで灯台を曲げる。自分の体を動かして、相対性理論や量子、次元を確かめる WebXR の実験室。">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#edf1f6">
 <meta name="mobile-web-app-capable" content="yes">
@@ -147,6 +147,8 @@
   #detail-mark[data-mark="math"] { background: #0369a1; }
   #detail-mark[data-mark="noos"] { background: #b45309; }
   #detail-mark[data-mark="model"] { background: #7c3aed; }
+  #detail-mark[data-mark="view"] { background: #0f766e; }
+  #detail-mark[data-mark="art"] { background: #be185d; }
   .headline-pill {
     padding: 10px 16px;
     border-radius: 14px;
@@ -266,7 +268,11 @@
     .headline-pill, .task-line { font-size: 13px; padding: 7px 11px; }
     .detail-card { max-height: 34vh; }
     .top-btns { order: -1; flex-wrap: wrap; justify-content: flex-end; }
-    #realm-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+    #realm-tabs, #realm-subtabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } /* one line each, slide sideways */
+    #realm-subtabs.hidden { display: none; }
+    .tab-btn, .subtab-btn { flex: 0 0 auto; padding-inline: 11px; }
+    .hud-dock { padding: 9px 10px; gap: 7px; }
+    .act-btn { flex-basis: 128px; padding: 8px 8px; font-size: 13px; }
     .slider-row { grid-template-columns: 1fr auto; }
     #slider-label { grid-column: 1 / -1; }
   }
@@ -290,8 +296,8 @@
     </div>
     <h1>COSMOS <span>CONSTRUCT</span></h1>
     <p class="subtitle">
-      数式も予備知識もいりません。<br>
-      街・人・キツネ・風車・宝箱のある空間で、<b>触って動かすだけで「あっ、そういうことか！」と腑に落ちる</b> VR 体験。
+      光を追いかけて走る。しゃがんで時間のずれを見る。ブラックホールを手に持つ。<br>
+      <b>自分の体を動かして、宇宙のふしぎを確かめる</b>実験室です。数式も予備知識もいりません。
     </p>
 
     <div class="pill-row">
@@ -321,7 +327,7 @@
     </div>
   </div>
 
-  <div class="hud-dock interactive">
+  <div id="hud-dock" class="hud-dock interactive">
     <div id="realm-tabs"></div>
     <div id="realm-subtabs" class="hidden"></div>
     <div id="slider-row" class="slider-row">
