@@ -4,7 +4,7 @@
 // its progress, storage use, the settings, and the offline status. It fills the static markup of index.html.
 //
 // It talks only to the documented interfaces of `library` (js/store/library.js), `settings` (js/core/settings.js) and
-// `audio` (js/audio/engine.js), see docs/DESIGN.md §5.10. Event: 'enter' { mode: 'vr' | 'ar' | 'desktop' }.
+// `audio` (js/audio/engine.js), see docs/DESIGN.md §5.10. Event: 'enter' { mode: 'vr' | 'ar' | 'desktop', demo?: true }.
 import { Emitter } from '../core/events.js';
 import { DIFFICULTIES, PALETTES } from '../core/constants.js';
 import { WEAPONS } from '../core/weapons.js';
@@ -48,7 +48,7 @@ const SETTING_GROUPS = [
   {
     title: 'あそび', rows: [
       { key: 'speedScale', type: 'range', label: 'ノーツの速さ', min: 0.7, max: 1.4, step: 0.05, fmt: (v) => `×${v.toFixed(2)}`, hint: 'ふつうは ×1.00。速くすると、見えてから届くまでが短くなります。' },
-      { key: 'noFail', type: 'toggle', label: '失敗なし', hint: 'エネルギーが尽きても止まらず、最後まで遊べます。' },
+      { key: 'noFail', type: 'toggle', label: '失敗なし', hint: 'エネルギーが尽きても止まらず、最後まで遊べます（「やさしい」は、いつもそうです）。' },
       { key: 'walls', type: 'toggle', label: '障壁', hint: 'むずかしい・達人で、体をずらしてよける壁が出ます。' },
       { key: 'mines', type: 'toggle', label: '不協和（地雷）', hint: 'むずかしい・達人で、さわってはいけない音晶が出ます。' },
     ],
@@ -212,8 +212,8 @@ export class DomUI extends Emitter {
     const pc = this._$('btn-pc');
     if (pc) { pc.classList.toggle('btn-primary', !this._support.vr); pc.classList.toggle('btn-ghost', this._support.vr); }
     if (note) {
-      note.textContent = this._support.vr ? '' : 'このブラウザは VR に対応していません。Meta Quest のブラウザで開いてください（PC では『PC で試す』）';
-      note.classList.toggle('warn', !this._support.vr);
+      note.textContent = this._support.vr ? '' : 'ここでは VR は使えませんが、この画面のまま遊べます。VR で遊ぶなら、Meta Quest のブラウザで開いてください。';
+      note.classList.toggle('warn', false);
     }
     this.root.classList.toggle('no-vr', !this._support.vr);
   }
@@ -242,14 +242,17 @@ export class DomUI extends Emitter {
   // -------------------------------------------------------------------------------------------------------------
 
   _initStart() {
-    const go = (mode) => () => {
+    const go = (mode, demo = false) => () => {
       try { const r = this.audio && this.audio.unlock && this.audio.unlock(); if (r && r.catch) r.catch(() => {}); } catch { /* ignore */ }
       if (this._previewId) this._stopPreview();
-      this.emit('enter', { mode });
+      this.emit('enter', demo ? { mode, demo } : { mode });
     };
     this._$('btn-vr')?.addEventListener('click', go('vr'));
     this._$('btn-ar')?.addEventListener('click', go('ar'));
     this._$('btn-pc')?.addEventListener('click', go('desktop'));
+    this._$('btn-demo')?.addEventListener('click', go('desktop', true));
+    const sub = this._$('btn-pc-sub');
+    if (sub && globalThis.matchMedia && matchMedia('(pointer: coarse)').matches) sub.textContent = '指で';
   }
 
   // -------------------------------------------------------------------------------------------------------------

@@ -16,8 +16,8 @@ const POP_MIN_DIST = 1.2;
 const POP_POOL = 24;
 const POP_H = 0.1;      // popup quad height (m): ≈ 7–8 cm tall letters
 
-const hex = (n, a = 1) => `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-const font = (px, weight = 700) => `${weight} ${px}px ${FONT_STACK}`;
+export const hex = (n, a = 1) => `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+export const font = (px, weight = 700) => `${weight} ${px}px ${FONT_STACK}`;
 
 /** Thousands separators: 1234567 → "1,234,567". */
 function fmtInt(n) { return String(Math.max(0, Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -50,7 +50,7 @@ function ellipsize(ctx, text, maxW) {
 function spaced(ctx, px) { if ('letterSpacing' in ctx) ctx.letterSpacing = `${px}px`; }
 
 /** A plane with a canvas texture, facing the player. */
-class CanvasPanel {
+export class CanvasPanel {
   constructor(w, h, widthM, renderOrder = RO_PANEL) {
     this.canvas = document.createElement('canvas');
     this.canvas.width = w; this.canvas.height = h;
@@ -175,6 +175,7 @@ export class Hud {
     this._pal = { ...(opts.palette || PALETTES.ember) };
     this._unsubs = [];
     this._clock = 0;
+    this.mute = false;
     this._dim = 1; this._dimTarget = 1;
     this._flare = 0; this._drop = 0; this._flareDrawn = false;
     this._c = { combo: 0, mult: 1, prog: 0 };
@@ -316,6 +317,7 @@ export class Hud {
     this._session = session;
     const on = (t, fn) => this._unsubs.push(session.on(t, fn));
     on('hit', (h) => {
+      if (this.mute) return;
       const j = h.judgement;
       const col = j === 'perfect' ? 0xfff0c4 : j === 'great' ? (h.hand === 0 ? this._pal.left : this._pal.right) : 0x8d96a3;
       this._spawnPopup(j.toUpperCase(), h.point, col);
@@ -334,6 +336,9 @@ export class Hud {
     on('fail', () => { this._dimTarget = 0.4; });
     this._dimTarget = 1;
   }
+
+  /** On again after a fall: the panels light up. */
+  revive() { this._dimTarget = 1; }
 
   /** Undo bind(). */
   unbind() { for (const u of this._unsubs) u(); this._unsubs.length = 0; this._session = null; }
@@ -551,6 +556,19 @@ export class Hud {
     this._drawCombo(false);
     this._c.prog = -1; this._s.drawn = -1; this._s.last = -1;
     this._drawScore(Math.round(this._s.shown), Math.max(0, this._s.pct) / 10 || 100, this._s.rank || 'SS');
+  }
+
+  /** The first lesson: no score, no energy, only the words at the hits (`mute`: not even those, the ghost is playing). */
+  setBare(v) { this._combo.mesh.visible = this._score.mesh.visible = this._bar.visible = !v; this.mute = false; }
+
+  /** An upright phone: the two panels stand side by side above the track instead of beside it. */
+  setNarrow(v) {
+    if (v === !!this._narrow) return;
+    this._narrow = v;
+    const eye = this._eye;
+    this._combo.place(v ? -1.02 : -3.4, eye + (v ? 2.35 : -0.15), -6.6, eye);
+    this._score.place(v ? 1.02 : 3.4, eye + (v ? 2.35 : -0.15), -6.6, eye);
+    this._comboBase.copy(this._combo.mesh.position);
   }
 
   /** @param {boolean} v */

@@ -26,7 +26,8 @@ const MAX_SPEED = 40;
 const _v = new THREE.Vector3();
 const _axis = new THREE.Vector3();
 
-function makeState(index) {
+/** A fresh WeaponState (js/core/types.js). */
+export function makeState(index) {
   return {
     index, weapon: 'blade', kind: 'slash', active: false,
     base: new THREE.Vector3(), tip: new THREE.Vector3(),

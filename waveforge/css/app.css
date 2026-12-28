@@ -46,6 +46,14 @@ button { cursor: pointer; }
 /* ----- stage (3D canvas behind everything) and the veil -------------------------------------------------------- */
 #stage { position: fixed; inset: 0; z-index: 0; }
 #stage canvas { display: block; width: 100% !important; height: 100% !important; }
+/* the one button of the window while playing on a PC or a phone (js/main.js showCorner) */
+.corner { position: fixed; z-index: 3; left: calc(14px + env(safe-area-inset-left)); top: calc(14px + env(safe-area-inset-top)); min-width: 48px; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid rgba(220, 230, 255, 0.2); background: rgba(8, 11, 20, 0.62); color: var(--text, #eef2fa); font: 700 16px/1 inherit; font-family: inherit; cursor: pointer; }
+.corner[hidden] { display: none; }
+.pager { position: fixed; z-index: 3; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: 16px; background: rgba(8, 11, 20, 0.62); border: 1px solid rgba(220, 230, 255, 0.16); }
+.pager[hidden] { display: none; }
+.pager button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 11px; background: none; color: rgba(225, 232, 245, 0.72); font: inherit; font-weight: 700; font-size: 15px; white-space: nowrap; }
+.pager button[aria-pressed='true'] { background: rgba(255, 179, 71, 0.18); color: #ffd9a0; }
+.corner:hover { background: rgba(24, 32, 52, 0.8); }
 #page {
   position: relative;
   z-index: 1;
@@ -96,6 +104,8 @@ button { cursor: pointer; }
 @media (min-width: 640px) { .br-wide { display: inline; } }
 
 .start { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+
+.start-more { margin: 14px 0 0; text-align: center; }
 .support-note { margin: 14px auto 0; max-width: 36em; min-height: 1.7em; font-size: 15px; color: var(--muted); }
 .support-note:empty { min-height: 0; margin: 0; }
 .support-note.warn { color: var(--amber-hi); }

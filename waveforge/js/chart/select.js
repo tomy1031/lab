@@ -16,6 +16,11 @@ const DBL_SHARE = [1, 0.06, 0.1, 0.14];   // about this share of the notes may b
 const CHAIN_REST = [8, 6, 4, 3];          // beats of rest between bead chains outside calm parts
 const TEACH = 10;                         // seconds after the first possible note in which the chart teaches
 const GAP_BEATS = 2;                      // hard / expert: longest gap (beats) in a section with energy ≥ 0.5
+// easy / normal: a quiet intro still gives a beginner something to do, and nothing to wait for
+const OPEN_END = 16;                      // seconds the opening lasts
+const OPEN_FLOOR = [0.62, 0.5];           // its least density, as a share of the difficulty's nps
+const OPEN_FIRST = 4;                     // the first thing to hit comes within the first two bars, and before this (s)
+const CALM_GAP = [[2.2, 3.2], [1.6, 2.4]]; // longest wait (s) in the opening / after it, by difficulty
 
 /** Density of a section relative to the difficulty's nps: breaks open up, drops and choruses peak. */
 export function sectionFactor(s) {
@@ -228,6 +233,7 @@ function buildWindows(tl, cfg, reserved, usable, shut) {
       for (const k of idx) if (!cands[k].tier) mass += cands[k].w;
       let per = cfg.fullNps * cfg.secF[sec] * teachFactor(tc);
       if (cfg.dyn && secE[sec] !== null) per *= clamp(1 + 0.8 * (meanEnergy(tl, t0, t1) - secE[sec]), 0.8, 1.2);   // swells inside a part
+      if (cfg.di < 2 && tc < OPEN_END && idx.length) per = Math.max(per, OPEN_FLOOR[cfg.di] * cfg.fullNps);
       wins.push({ t0, t1, sec, idx, len: Math.max(0, free), mass, base: per * Math.max(0, len), target: per * Math.max(0, free) });
     }
   }
@@ -267,7 +273,17 @@ export function selectNotes(tl, cfg, reserved, chains) {
 
   // hard / expert: no gap longer than GAP_BEATS in a section with energy ≥ 0.5 (closed from the candidates, the grid
   // positions of tier 5 included)
-  const gapSecs = di >= 2 ? sections.map((s, i) => i).filter((i) => sections[i].energy >= 0.5) : [];
+  // easy / normal: no long wait anywhere (CALM_GAP, in whole beats), and the first note within the first two bars
+  const calmGap = (t) => { const lim = CALM_GAP[di][t < OPEN_END ? 0 : 1]; return Math.max(1, Math.min(8, Math.floor(lim / beatLen + 0.05))) * beatLen; };
+  const gapAt = (t) => (di < 2 ? calmGap(t) : GAP_BEATS * beatLen);
+  const bar0 = tl.starts.find((i) => tl.g[i] >= -0.05) || 0;
+  const firstBy = Math.max(FIRST_NOTE + 0.05, Math.min(OPEN_FIRST, tl.g[bar0] + (2 * tl.meter - 0.5) * beatLen));
+  /** the stretches of the song the gap rule holds in: [from, to] */
+  const gapSpans = (di < 2 ? [[firstBy - gapAt(0), duration - END_CLEAR]]
+    : sections.filter((s) => s.energy >= 0.5).map((s) => [Math.max(s.t0, FIRST_NOTE), Math.min(s.t1, duration - END_CLEAR)]))
+    .filter(([a, b]) => b - a >= gapAt(a));
+  /** how good a candidate is for the gap around `mid` (easy / normal: on the beat) */
+  const gapFit = (c, mid) => -2 * c.tier + c.w - Math.abs(c.t - mid) / beatLen + (di < 2 ? 1.5 * c.m : 0);
 
   /** Greedy pick by weight inside each window; spacing rules guarantee that a hand is free for every pick. */
   const pickPass = () => {
@@ -342,21 +358,18 @@ export function selectNotes(tl, cfg, reserved, chains) {
       }
       carry = clamp(need, -1, 0.5);
     }
-    if (gapSecs.length) fillGaps(ct, ci, cd, tryInsert);
+    if (gapSpans.length) fillGaps(ct, ci, cd, tryInsert);
     return { ci, cd };
   };
 
-  /** Close the gaps longer than GAP_BEATS (sections with energy ≥ 0.5): the best candidate near each gap's middle. */
+  /** Close the gaps the gap rule forbids: the best candidate near each gap's middle. */
   const fillGaps = (ct, ci, cd, tryInsert) => {
     const taken = new Set(ci);
     const busyIv = [...reserved, ...chains.map((ch) => [ch.t0, ch.t1])];
     for (let pass = 0; pass < 8; pass++) {
       let added = 0;
-      for (const si of gapSecs) {
-        const s = sections[si];
-        const a0 = Math.max(s.t0, FIRST_NOTE), a1 = Math.min(s.t1, duration - END_CLEAR);
-        if (a1 - a0 < GAP_BEATS * beatLen) continue;
-        // occupied instants and spans inside the section
+      for (const [a0, a1] of gapSpans) {
+        // occupied instants and spans inside the span
         const occ = [[a0, a0], [a1, a1]];
         for (let i = upperBound(ct, a0 - 1e-9); i < ct.length && ct[i] <= a1; i++) occ.push([ct[i], ct[i]]);
         for (const r of busyIv) if (r[1] > a0 && r[0] < a1) occ.push([Math.max(a0, r[0]), Math.min(a1, r[1])]);
@@ -364,12 +377,12 @@ export function selectNotes(tl, cfg, reserved, chains) {
         let prev = occ[0][1];
         for (let q = 1; q < occ.length; q++) {
           const nx = occ[q][0];
-          if (nx - prev > GAP_BEATS * beatLen * 1.05) {
+          if (nx - prev > gapAt(prev) * 1.05) {
             const mid = (prev + nx) / 2, opts = [];
             for (let k = 0; k < cands.length; k++) {
               const c = cands[k];
               if (c.t <= prev + 0.05 || c.t >= nx - 0.05 || !usable[k] || taken.has(k)) continue;
-              opts.push([-2 * c.tier + c.w - Math.abs(c.t - mid) / beatLen, k]);
+              opts.push([gapFit(c, mid), k]);
             }
             opts.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
             for (const [, k] of opts) {
@@ -413,8 +426,8 @@ export function selectNotes(tl, cfg, reserved, chains) {
         if (hn > 1) hn = -1;
         // a stream that would turn a repeated phrase round (its hands swapped from here on): leave out a weak note
         // rather — this one when its own hand is still busy, or the one before, when it would take the hand needed
-        // … but never where leaving it out would open a gap the gap rule forbids (GAP_BEATS, from the last note kept)
-        const weak = !c.force && c.m < 0.75 && (q + 1 < ci.length ? cands[ci[q + 1]].t : duration) - lastT <= GAP_BEATS * beatLen;
+        // … but never where leaving it out would open a gap the gap rule forbids (from the last note kept)
+        const weak = !c.force && c.m < 0.75 && (q + 1 < ci.length ? cands[ci[q + 1]].t : duration) - lastT <= gapAt(t);
         if (weak && ((hp === 0 && !f0 && f1) || (hp === 1 && !f1 && f0))) continue;
         if (weak && hp < 0 && hn >= 0 && cands[ci[q + 1]].m >= c.m && (hn === 0 ? f0 && !f1 : f1 && !f0)) continue;
       }
@@ -454,12 +467,12 @@ export function selectNotes(tl, cfg, reserved, chains) {
   };
 
   /**
-   * Hard / expert: the picks above keep every gap of a loud section within GAP_BEATS, but the hand assignment may still
+   * The picks above keep every gap within the gap rule, but the hand assignment may still
    * have to leave a pick out (no hand free beside a double or a bead chain). Close what that opened again, now with the
    * hands known: the best candidate near the gap's middle that one hand can play against the notes around it.
    */
   const repairGaps = (notes) => {
-    if (!gapSecs.length || !notes.length) return notes;
+    if (!gapSpans.length || !notes.length) return notes;
     const busyIv = [...reserved, ...chains.map((ch) => [ch.t0, ch.t1])];
     const used = new Set(notes.map((n) => n.c));
     const chainBlocks = (h, t) => chains.some((ch) => t > ch.t0 - ch.clear - E && t < ch.t1 + ch.clear + E && (cfg.staff || ch.hand === h));
@@ -478,10 +491,7 @@ export function selectNotes(tl, cfg, reserved, chains) {
     };
     for (let pass = 0; pass < 8; pass++) {
       let added = 0;
-      for (const si of gapSecs) {
-        const s = sections[si];
-        const a0 = Math.max(s.t0, FIRST_NOTE), a1 = Math.min(s.t1, duration - END_CLEAR);
-        if (a1 - a0 < GAP_BEATS * beatLen) continue;
+      for (const [a0, a1] of gapSpans) {
         const occ = [[a0, a0], [a1, a1]];
         for (const n of notes) if (n.t >= a0 && n.t <= a1) occ.push([n.t, n.t]);
         for (const r of busyIv) if (r[1] > a0 && r[0] < a1) occ.push([Math.max(a0, r[0]), Math.min(a1, r[1])]);
@@ -489,12 +499,12 @@ export function selectNotes(tl, cfg, reserved, chains) {
         let prev = occ[0][1];
         for (let q = 1; q < occ.length; q++) {
           const nx = occ[q][0];
-          if (nx - prev > GAP_BEATS * beatLen * 1.05) {
+          if (nx - prev > gapAt(prev) * 1.05) {
             const mid = (prev + nx) / 2, opts = [];
             for (let k = 0; k < cands.length; k++) {
               const c = cands[k];
               if (c.t <= prev + 0.05 || c.t >= nx - 0.05 || !usable[k] || used.has(c)) continue;
-              opts.push([-2 * c.tier + c.w - Math.abs(c.t - mid) / beatLen, k]);
+              opts.push([gapFit(c, mid), k]);
             }
             opts.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
             for (const [, k] of opts) {

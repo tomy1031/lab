@@ -335,6 +335,18 @@ for (const id of ['ignition', 'aurora', 'abyss', 'lantern', 'crystal']) {
     run(b, di, loadout, 1, { saneBeats: true, ctx: `${id} jittered ${DIFFICULTIES[di].id} ${loadoutKey(loadout)}` });
   }
 }
+// openings: on easy / normal there is something to hit within about the first two bars, and never a long wait
+for (const id of ['ignition', 'aurora', 'abyss', 'lantern', 'crystal']) {
+  const a = JSON.parse(readFileSync(new URL(`../songs/wf-${id}.analysis.json`, import.meta.url), 'utf8')), bar = a.beats[a.downbeats[1]] - a.beats[a.downbeats[0]];
+  for (let di = 0; di < 2; di++) for (const loadout of LOADOUTS) {
+    const c = generateChart(a, { difficulty: DIFFICULTIES[di].id, loadout, seed: 1 }), t = [...c.notes, ...c.beads].map((o) => o.t).sort((p, q) => p - q), ctx = `${id} ${DIFFICULTIES[di].id} ${loadoutKey(loadout)}`;
+    let open = 0, rest = 0;
+    for (let i = 1; i < t.length; i++) if (t[i] < 16) open = Math.max(open, t[i] - t[i - 1]); else if (t[i] < c.duration - 8) rest = Math.max(rest, t[i] - t[i - 1]);
+    check('opening-starts-early', t[0] <= Math.max(2 * bar + 0.15, 3.4), () => `${ctx}: first at ${t[0].toFixed(2)}`);
+    check('opening-no-long-wait', open <= [2.4, 2.0][di], () => `${ctx}: ${open.toFixed(2)} s`);
+    check('no-long-wait', rest <= [3.4, 3.0][di], () => `${ctx}: ${rest.toFixed(2)} s`);
+  }
+}
 // repeats and dynamics (tests/chart-repeat.mjs)
 const shapeLines = repeatAndDynamicsChecks(check);
 

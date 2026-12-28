@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { Emitter } from '../core/events.js';
 import {
-  laneX, laneY, shotX, shotY, HIT_Z, RADIUS, TIMING, ENERGY, SLASH, SMASH, PUNCH, GUARD, SHOT, WALLS, DIR_VECTORS,
+  laneX, laneY, shotX, shotY, HIT_Z, RADIUS, TIMING, energyRule, SLASH, SMASH, PUNCH, GUARD, SHOT, WALLS, DIR_VECTORS,
   DEFAULT_EYE_HEIGHT, CUBE, cubeAngle,
 } from '../core/constants.js';
 import { WEAPONS, normalizeLoadout, kindForHand } from '../core/weapons.js';
@@ -96,7 +96,11 @@ export class GameSession extends Emitter {
     this.chart = chart;
     this.eyeHeight = opts.eyeHeight > 0 ? opts.eyeHeight : DEFAULT_EYE_HEIGHT;
     this.speedScale = opts.speedScale > 0 ? opts.speedScale : 1;
+    /** Energy numbers of this chart's difficulty (constants.js ENERGY_RULES). */
+    this.rule = energyRule(chart.difficulty);
     this.noFail = !!opts.noFail;
+    /** How often the player went on from a little earlier after a fall (rewind()). */
+    this.continues = 0;
     /** settings.noteShape: 'cube' = a slash note's collider is its cube (CUBE), 'flat' = the sphere RADIUS.slash. May change live. */
     this.noteShape = opts.noteShape === 'flat' ? 'flat' : 'cube';
     this.loadout = normalizeLoadout(chart.loadout);
@@ -126,7 +130,7 @@ export class GameSession extends Emitter {
     for (const n of this._beads) if (n.t > last) last = n.t;
     for (const n of this._mines) if (n.t > last) last = n.t;
     for (const w of this._walls) if (w.t + (w.dur || 0) > last) last = w.t + (w.dur || 0);
-    this._finishTime = Math.min(chart.duration > 0 ? chart.duration : Infinity, last + 2);
+    this._finishTime = chart.duration >= 1e6 ? Infinity : Math.min(chart.duration > 0 ? chart.duration : Infinity, last + 2);
 
     this._nextId = 1;
     this._contacts = [];
@@ -135,12 +139,14 @@ export class GameSession extends Emitter {
     this._mineHits = 0;
     this._wallHits = 0;
     this._beadsMissed = 0;
+    /** What became of every note and bead, in order: rewind() counts the score again from it. */
+    this._log = [];
     this._tn = 0; this._tsum = 0; this._tsq = 0; this._early = 0; this._late = 0;
 
     /** ScoreState (js/core/types.js), mutated in place. */
     this.score = {
       score: 0, maxScore: ideal.total, maxSoFar: 0, percent: 1, rank: rankForPercent(1),
-      combo: 0, maxCombo: 0, multiplier: 1, multiplierProgress: 0, energy: ENERGY.start,
+      combo: 0, maxCombo: 0, multiplier: 1, multiplierProgress: 0, energy: this.rule.start,
       counts: { perfect: 0, great: 0, good: 0, bad: 0, miss: 0 },
       beads: 0, notesTotal: this._notes.length, notesDone: 0,
     };
@@ -195,7 +201,7 @@ export class GameSession extends Emitter {
     return {
       score: s.score, maxScore: s.maxScore, percent,
       rank: rankForPercent(percent, failed), failed,
-      fullCombo: !failed && this.state === 'finished' && this._breaks === 0 && s.counts.bad === 0 && s.counts.miss === 0 &&
+      fullCombo: !failed && this.state === 'finished' && !this.continues && this._breaks === 0 && s.counts.bad === 0 && s.counts.miss === 0 &&
         s.notesDone === s.notesTotal && s.notesTotal > 0,
       maxCombo: s.maxCombo,
       counts: { ...s.counts },
@@ -205,8 +211,65 @@ export class GameSession extends Emitter {
         early: n ? this._early / n : 0, late: n ? this._late / n : 0,
       },
       difficulty: this.chart.difficulty, loadout: { ...this.loadout },
+      continues: this.continues,
       mineHits: this._mineHits, wallHits: this._wallHits, beadsMissed: this._beadsMissed,
     };
+  }
+
+  /**
+   * After a fall: go back to song time `time`. Everything from there on comes again and the score is what it was then
+   * (counted again from the log); the energy starts at `energy`. The next update() may be earlier than `time`.
+   */
+  rewind(time, energy = 0.7) {
+    const ents = this.entities, s = this.score;
+    while (ents.length) {
+      const e = ents.pop();
+      if (e.type === 'wall' && e._inside) { e._inside = false; this.emit('wall', { entity: e, inside: false }); }
+      this.emit('despawn', e);
+      e.state = 'gone';
+    }
+    const from = (arr) => { let i = 0; while (i < arr.length && arr[i].t < time) i++; return i; };
+    this._ni = from(this._notes); this._bi = from(this._beads); this._mi = from(this._mines); this._wi = from(this._walls); this._ei = from(this._events);
+    const log = this._log.filter((l) => l.t < time);
+    this._log = log;
+    this._breaks = this._mineHits = this._wallHits = this._beadsMissed = 0;
+    this._tn = this._tsum = this._tsq = this._early = this._late = 0;
+    Object.assign(s, { score: 0, maxSoFar: 0, combo: 0, maxCombo: 0, multiplier: 1, beads: 0, notesDone: 0, counts: { perfect: 0, great: 0, good: 0, bad: 0, miss: 0 } });
+    for (const l of log) {
+      s.maxSoFar += l.ideal;
+      if (l.what === 'hit' || l.what === 'bead') {
+        this._grow();
+        if (l.what === 'bead') { s.beads++; s.score += beadPoints(s.multiplier); continue; }
+        s.score += notePoints(l.quality, s.multiplier);
+        s.counts[l.judgement]++; s.notesDone++;
+        this._tn++; this._tsum += l.err; this._tsq += l.err * l.err;
+        if (l.err < -0.005) this._early++; else if (l.err > 0.005) this._late++;
+      } else if (l.what === 'lost') this._beadsMissed++;
+      else {
+        if (l.what === 'mine') this._mineHits++; else if (l.what === 'wall') this._wallHits++; else { s.counts[l.what]++; s.notesDone++; }
+        this._breaks++; s.combo = 0; s.multiplier = 1;
+      }
+    }
+    s.percent = s.maxSoFar > 0 ? Math.min(1, s.score / s.maxSoFar) : 1;
+    s.rank = rankForPercent(s.percent);
+    s.multiplierProgress = multiplierProgress(s.combo);
+    s.energy = energy;
+    this.continues++;
+    this.songTime = null;
+    this.state = 'running';
+  }
+
+  /** Put one more note into a running session (js/game/lesson.js writes its notes as it goes). Later than all before it. */
+  addNote(note) { this._notes.push(note); this._idealNotes.push(100); this.score.notesTotal = this._notes.length; }
+
+  /**
+   * A note cleared by something that is not a swept weapon: a click (hammer, fist) or the other half of a double
+   * (js/game/pointer.js). Counts like any hit; `quality` 0..1, `vel` for the views.
+   */
+  clear(e, quality, err, vel, normal = null, power = 0.8) {
+    if (e.state !== 'active') return;
+    this._hit(e, e.hand, err, quality, e.pos.x, e.pos.y, Math.min(e.pos.z, -0.3), vel, normal, power);
+    if (this.state === 'running') this._despawn(this.songTime);
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -319,7 +382,7 @@ export class GameSession extends Emitter {
         const a = own.active && own.kind !== 'shot' && (cube
           ? sweepWeaponBox(own, x, y, z0, z1, CUBE.half, e._roll, f0, f1, _A)
           : sweepWeaponSphere(own, x, y, z0, z1, e.radius, f0, f1, _A));
-        const b = other.active && other.kind !== 'shot' && (cube
+        const b = other.active && !other.soft && other.kind !== 'shot' && (cube
           ? sweepWeaponBox(other, x, y, z0, z1, CUBE.half * WRONG_HAND_CORE, e._roll, f0, f1, _B)
           : sweepWeaponSphere(other, x, y, z0, z1, e.radius * WRONG_HAND_CORE, f0, f1, _B));
         // the correct hand wins when both touch within the same sub-step
@@ -464,6 +527,7 @@ export class GameSession extends Emitter {
         q = 0.6 + 0.25 * centring + 0.15 * bash;
       }
     }
+    if (reason && w.soft) return;   // a mouse or a finger only cuts when the stroke is right (js/game/pointer.js)
     if (reason) this._bad(e, c.hand, reason, c.px, c.py, c.pz, vel);
     else this._hit(e, c.hand, err, q, c.px, c.py, c.pz, vel, normal, power);
   }
@@ -473,7 +537,8 @@ export class GameSession extends Emitter {
     if (w.kind === 'slash') _vel.copy(w.baseVelocity).lerp(w.velocity, c.s); else _vel.copy(w.velocity);
     e.state = 'bad';
     this._mineHits++; this._breaks++;
-    this._energy(ENERGY.mine);
+    this._log.push({ what: 'mine', t: e.t, ideal: 0 });
+    this._energy(this.rule.mine);
     this.emit('bad', { entity: e, hand: c.hand, reason: 'mine', point: new THREE.Vector3(c.px, c.py, c.pz), velocity: _vel.clone() });
     this._break();
   }
@@ -514,9 +579,10 @@ export class GameSession extends Emitter {
     s.maxSoFar += e._ideal;
     s.counts[judgement]++;
     s.notesDone++;
-    this._energy(ENERGY[judgement]);
+    this._energy(this.rule[judgement]);
     this._tn++; this._tsum += err; this._tsq += err * err;
     if (err < -0.005) this._early++; else if (err > 0.005) this._late++;
+    this._log.push({ what: 'hit', t: e.t, ideal: e._ideal, judgement, quality, err });
     e.state = 'hit';
     this.emit('hit', {
       entity: e, hand, judgement, quality: clamp01(quality), timingError: err, points,
@@ -534,7 +600,8 @@ export class GameSession extends Emitter {
     s.counts.bad++;
     s.notesDone++;
     this._breaks++;
-    this._energy(ENERGY.bad);
+    this._log.push({ what: 'bad', t: e.t, ideal: e._ideal });
+    this._energy(this.rule.bad);
     e.state = 'bad';
     this.emit('bad', { entity: e, hand, reason, point: new THREE.Vector3(px, py, pz), velocity: vel.clone() });
     this._break();
@@ -546,7 +613,8 @@ export class GameSession extends Emitter {
     s.counts.miss++;
     s.notesDone++;
     this._breaks++;
-    this._energy(ENERGY.miss);
+    this._log.push({ what: 'miss', t: e.t, ideal: e._ideal });
+    this._energy(this.rule.miss);
     e.state = 'missed';
     this.emit('miss', { entity: e });
     this._break();
@@ -559,7 +627,8 @@ export class GameSession extends Emitter {
     s.score += points;
     s.maxSoFar += e._ideal;
     s.beads++;
-    this._energy(ENERGY.bead);
+    this._log.push({ what: 'bead', t: e.t, ideal: e._ideal });
+    this._energy(this.rule.bead);
     e.state = 'collected';
     this.emit('collect', { entity: e, hand, point: new THREE.Vector3(px, py, pz), points });
     this._grown(stepped);
@@ -595,7 +664,8 @@ export class GameSession extends Emitter {
   _energy(delta) {
     const s = this.score;
     const v = s.energy + delta;
-    s.energy = v < 1e-9 ? 0 : v > 1 ? 1 : v; // (0.5 − 5 × 0.1 must be exactly empty)
+    const lo = this.rule.floor || 1e-9;
+    s.energy = v < lo ? this.rule.floor : v > 1 ? 1 : v; // (0.5 − 5 × 0.1 must be exactly empty)
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -611,7 +681,7 @@ export class GameSession extends Emitter {
       if (!(e.timeToHit < -W || (!e._shot && e.pos.z > PASS_Z))) continue;
       e._goneAt = now + (e._shot ? SHOT_LINGER : MISS_LINGER);
       if (e.type === 'note') this._miss(e);
-      else if (e.type === 'bead') { e.state = 'missed'; this.score.maxSoFar += e._ideal; this._beadsMissed++; }
+      else if (e.type === 'bead') { e.state = 'missed'; this.score.maxSoFar += e._ideal; this._beadsMissed++; this._log.push({ what: 'lost', t: e.t, ideal: e._ideal }); }
       else e._passed = true; // an untouched mine stays 'active' for the views but is no longer tested
     }
   }
@@ -625,9 +695,9 @@ export class GameSession extends Emitter {
       if (inside !== e._inside) {
         e._inside = inside;
         this.emit('wall', { entity: e, inside });
-        if (inside) { this._wallHits++; this._breaks++; this._break(); }
+        if (inside) { this._wallHits++; this._breaks++; this._log.push({ what: 'wall', t: e.t, ideal: 0 }); this._break(); }
       }
-      if (inside) this._energy(ENERGY.wallPerSec * span);
+      if (inside) this._energy(this.rule.wallPerSec * span);
     }
   }
 

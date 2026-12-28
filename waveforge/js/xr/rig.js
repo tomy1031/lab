@@ -180,6 +180,8 @@ export class XRRig extends Emitter {
     this._leadInit = false;
     /** Desktop mode: the mouse as the right hand (created on first use). */
     this.desktop = null;
+    /** Vertical field of view (degrees) of the window. Set it with setFov(). */
+    this.fov = 80;
 
     this._loop = null;
     this._last = -1;          // ms of the previous frame; −1 = next dt is 0
@@ -617,7 +619,16 @@ export class XRRig extends Emitter {
     this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.fov = 80;
+    this.camera.fov = this.fov;
+    this.camera.updateProjectionMatrix();
+    this.emit('resize', { aspect: w / h });
+  }
+
+  /** The window's vertical field of view in degrees (a headset has its own). */
+  setFov(deg) {
+    this.fov = deg;
+    if (this.renderer.xr.isPresenting) return;
+    this.camera.fov = deg;
     this.camera.updateProjectionMatrix();
   }
 }

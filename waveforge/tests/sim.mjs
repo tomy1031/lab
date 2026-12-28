@@ -3,7 +3,7 @@
 // play; a speed check; and, when js/chart/generate.js exists, generated charts for all difficulties (report only).
 
 import * as THREE from 'three';
-import { DIR, TIMING, ENERGY, laneX, laneY, HIT_Z, NOTE_SHAPES, CUBE, RADIUS } from '../js/core/constants.js';
+import { DIR, TIMING, energyRule, laneX, laneY, HIT_Z, NOTE_SHAPES, CUBE, RADIUS } from '../js/core/constants.js';
 import { kindForHand, LOADOUT_PRESETS } from '../js/core/weapons.js';
 import { makeRng } from '../js/core/rng.js';
 import { WeaponKinematics } from '../js/game/kinematics.js';
@@ -36,7 +36,7 @@ function chartOf(loadout, parts, speed = 13, lead = 1.6) {
   for (const w of walls) last = Math.max(last, w.t + w.dur);
   const events = [];
   for (let i = 0; i * 0.5 < last + 1; i++) events.push({ t: i * 0.5, type: 'beat', index: i, downbeat: i % 4 === 0 });
-  const chart = { version: 1, difficulty: 'hard', loadout, speed, lead, duration: last + 3, notes, beads, walls, mines, events, stats: {} };
+  const chart = { version: 1, difficulty: 'expert', loadout, speed, lead, duration: last + 3, notes, beads, walls, mines, events, stats: {} };
   chart.stats = { notes: notes.length, beads: beads.length, nps: 0, peakNps: 0, maxScore: maxScoreOf(chart) };
   return chart;
 }
@@ -275,6 +275,7 @@ expectPerfect('fists', charts.fists, { hz: 45, speedScale: 1.2 });
 // ---------------------------------------------------------------------------------------------------------------
 const hand = (connected = true) => ({ connected, position: new THREE.Vector3(0, 0.6, 0.4), quaternion: new THREE.Quaternion(), aimPosition: new THREE.Vector3(), aimQuaternion: new THREE.Quaternion(), trigger: 0, triggerDown: false, triggerHeld: false });
 const blades = { left: 'blade', right: 'blade' };
+const ENERGY = energyRule('expert');
 const flip = (chart, f) => ({ ...chart, notes: chart.notes.map(f) });
 {
   const base = chartOf(blades, { notes: [[2, 1, 2, 1, N], [2.6, 1, 3, 1, N], [3.2, 1, 2, 2, E], [3.8, 1, 3, 0, N], [4.4, 1, 2, 1, N], [5, 1, 3, 1, N]] });
@@ -299,6 +300,27 @@ const flip = (chart, f) => ({ ...chart, notes: chart.notes.map(f) });
     'standing still → misses, then fail, then silence', `misses ${r.log.misses} fails ${r.log.fails} afterEnd ${r.log.afterEnd}`);
   r = play(many, { drive: () => idle, noFail: true });
   ok(r.log.misses === 12 && r.log.fails === 0 && r.log.finishes === 1 && r.session.score.energy === 0 && r.left === 0 && r.log.order.length === 0, 'noFail: energy stays at 0, the run finishes', `misses ${r.log.misses}`);
+  // easy: the energy has a floor, nobody is thrown out
+  r = play({ ...many, difficulty: 'easy' }, { drive: () => idle });
+  ok(r.log.misses === 12 && r.log.fails === 0 && r.log.finishes === 1 && r.session.score.energy === energyRule('easy').floor && !r.results.failed, 'easy: twelve misses in a row and the run goes on to its end', `energy ${r.session.score.energy}`);
+  // a fall, and on from a little earlier: the score is what it was there, what comes after comes again
+  {
+    const song = chartOf(blades, { notes: Array.from({ length: 14 }, (_, i) => [2 + i * 0.6, i % 2, 1 + (i % 2), 1, i % 4 < 2 ? S : N]) });
+    const ses = new GameSession({ chart: song, eyeHeight: EYE, noteShape: SHAPE }), kin = new WeaponKinematics(), bot = new Bot({ chart: song, eyeHeight: EYE, noteShape: SHAPE });
+    kin.setLoadout(blades);
+    const live = new Set(), at = {};
+    let fell = 0, done = 0;
+    ses.on('spawn', (e) => live.add(e.id)); ses.on('despawn', (e) => live.delete(e.id)); ses.on('fail', () => fell++); ses.on('finish', () => done++);
+    const run = (from, to, playing) => { for (let t = from; t < to && ses.state === 'running'; t += 1 / 72) { bot.update(t, 1 / 72); kin.update(1 / 72, playing ? bot.hands : idle, {}); ses.update(t, 1 / 72, kin, bot.head); if (t > 5.3 && !at.score) Object.assign(at, JSON.parse(JSON.stringify(ses.score))); } };
+    run(-0.5, 5.5, true); run(5.5, 20, false);
+    ok(fell === 1 && ses.state === 'failed' && ses.score.counts.miss === 6, 'six misses in a row on expert: a fall', `misses ${ses.score.counts.miss}`);
+    ses.rewind(5.3, 0.7);
+    const s = ses.score;
+    ok(live.size === 0 && ses.state === 'running' && s.energy === 0.7 && s.score === at.score && s.combo === at.combo && s.notesDone === at.notesDone && s.maxSoFar === at.maxSoFar && s.counts.miss === 0, 'rewind: the track is empty and the score is what it was there', `${s.score} / ${at.score}, combo ${s.combo} / ${at.combo}`);
+    kin.reset(); run(3.6, 20, true);
+    const res = ses.results();
+    ok(done === 1 && res.fullCombo === false && res.continues === 1 && res.counts.miss === 0 && s.notesDone === 14 && live.size === 0, '… and the rest is played to the end', `done ${s.notesDone}, ${JSON.stringify(res.counts)}`);
+  }
   // disconnected hands, then reconnecting inside a note: no sweep from the stale pose
   const hs2 = [hand(false), hand(false)];
   r = play(still, { drive: (t) => { hs2[1].connected = t > 1.99; if (t > 1.99) hs2[1].position.set(laneX(2), laneY(1, EYE) + 0.6, -0.3); return hs2; }, noFail: true });

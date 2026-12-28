@@ -158,14 +158,20 @@ scene
 ```
 
 States (`js/main.js`): `boot → title (DOM page) → lobby (in VR or desktop: forge world + VR menus) → loading →
-playing ⇄ paused → results → lobby`.
+(lesson →) playing ⇄ paused → results → lobby`; when the energy runs out: `playing → fallen → playing | results`.
 
 - **title**: the DOM page shows the library, import and settings. Buttons: VR で始める / MR で始める (passthrough,
-  if supported) / PC で試す.
+  if supported) / この画面で遊ぶ (mouse or finger) / お手本を見る (one song by the bot).
 - **lobby**: the player stands in the forge holding the chosen weapons (they can swing them); the VR menu is in
   front. Choosing a song previews it; PLAY starts loading.
 - **loading**: decode the audio, load the analysis, `generateChart(analysis, { difficulty, loadout, seed })`,
   build the stage world, measure the eye height, make `GameSession`.
+- **lesson** (`js/game/lesson.js`, `js/game/view/guide.js`): the first time a weapon is played (`settings.hintsSeen`, one key
+  for the headset, one for the pointer), or from the weapon panel's れんしゅう. The chosen song plays from its first part with
+  a beat; per phrase the ghost (a `Bot` with translucent weapons, holding the start of its stroke) plays a note alone, then
+  the player with either hand. The notes are added while it runs (`GameSession.addNote`). B / Y / Esc skips.
+- **fallen**: the song runs down and a panel offers to go on from a bar some nine seconds earlier (`GameSession.rewind`
+  counts the score again from its log), to restart, or to see the results. A continued run is never stored as a best.
 - **playing**: every frame `rig.update → kinematics.update → session.update(audio.songTime, …) → views.update →
   env.update → render`. The song starts after a count-in (song time is negative during it).
   The game runs on display time (`audio.songTime + rig.displayLead`: what is on screen when the frame is shown);
@@ -263,6 +269,9 @@ candidate one hand can play (`select.js repairGaps`). A repeat leaves out a weak
   the energy curve over it, its label). Sections below 0.35 are thinned (up to 40 %), and exactly what they give up goes
   to the sections above 0.6 (by intensity², at most ×1.1 of the full-energy target), so the average density is kept;
   inside a section the energy curve shifts the windows by up to ±20 %.
+- **openings** (easy / normal, `select.js OPEN_*`, `CALM_GAP`): a quiet intro keeps at least 62 % / 50 % of the full density for
+  16 s, the first note comes within the first two bars where there is any sound, and no wait is longer than about 2.2 / 1.6 s
+  in the opening and 3.2 / 2.4 s after it. Always on sounds of the song; hard and expert are written as before.
 
 `Chart` is defined in `js/core/types.js`; numbers in `js/core/constants.js` (`DIFFICULTIES`, `GRID`, `DIR`).
 The chart is made **for the loadout**: `note.kind = kindForHand(loadout, note.hand)`, and each hand's part is
@@ -371,7 +380,7 @@ Rules (numbers in `constants.js`):
 - **mines**: any weapon contact → `bad` (`mine`). **walls**: while the head sphere is inside → energy drains,
   combo breaks once on entry.
 - Judgement by `|timingError|`: perfect / great / good (`TIMING`). Points, combo, multiplier, energy, rank:
-  `SCORE`, `ENERGY`. `fail` when energy reaches 0 (unless `noFail`); `finish` after the last entity is resolved
+  `SCORE`, `ENERGY_RULES` (by difficulty; easy has a floor and never fails). `fail` when energy reaches 0 (unless `noFail`); `finish` after the last entity is resolved
   and the song time passed `chart.duration` (or 2 s after the last entity if the audio is longer).
 - A note hit on the very frame it is also touched by the other hand: the correct hand wins.
 
@@ -589,6 +598,10 @@ export class XRRig extends Emitter {
   the right hand: aim ray through the cursor, grip 0.45 m along it, left button = trigger, wheel = stick y;
   right-drag looks around (clamped); keyboard Esc = B. The left hand is not connected. `setOverride` works in
   every mode (the grip / aim objects follow the override so weapon models move).
+- Playing with a mouse or a finger (`js/game/pointer.js`): one cursor is both hands. The session judges the line of sight
+  through the cursor (`WeaponState.soft`: a wrong or slow stroke is ignored, not `bad`), clicks clear hammer / fist / shot
+  notes, the other half of a double follows; the poses the player sees go through `setOverride`. The eye stands 0.6 m behind the
+  player's place (1.6 m on an upright phone), closing frames show when a note arrives, walls are left out.
 - Test with `tools/shot.mjs --xr` / `openPage(…, { xr: true })`: IWER's `__xrd.controllers.left/right`.
 
 ### 5.9 VR menus — `js/ui/vrui.js`, `js/ui/menus.js` (browser)

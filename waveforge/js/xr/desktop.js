@@ -7,6 +7,8 @@
 //          or a blaster) and points at the cursor's world point at `focus` metres along the eye ray (default 2.5 m,
 //          the distance of the VR menus; set rig.desktop.focus = 9 for shooting at the far wall). The grip sits on
 //          that ray, 0.45 m from the eye, with its −Z along the ray, so a held weapon points where the cursor is.
+//   finger touch works like the mouse, but the cursor only exists while a finger is down (`on`) and jumps to where the
+//          next one lands (`jumps`); a sideways swipe turns the view when `swipe` allows it (the menus on a phone).
 //   keys   left button = trigger, wheel = stick.y impulses that decay, Esc / B = B button, A = A button,
 //          Space = trigger too (keyboard-only play).
 import * as THREE from 'three';
@@ -44,6 +46,19 @@ export class DesktopControls {
     this.gripDistance = 0.45;
     /** Cursor in normalised device coordinates (−1..1, y up). Starts at the centre. */
     this.cursor = { x: 0, y: 0 };
+    /** Is there a cursor (always for a mouse; for touch while a finger is down)? How often did it jump somewhere new? */
+    this.touch = !!globalThis.matchMedia && matchMedia('(pointer: coarse)').matches;
+    this.on = !this.touch;
+    this.jumps = 0;
+    /** The left button / a finger went down (counts up; js/game/pointer.js looks for changes). */
+    this.presses = 0;
+    /** () => boolean: may a sideways finger swipe turn the view now? Its turns snap to the nearest of `snaps` (rad). */
+    this.swipe = null;
+    this.snaps = null;
+    /** Added to yaw / pitch by the game (the menus lean towards the cursor). */
+    this.lean = { yaw: 0, pitch: 0 };
+    this._pid = -1;
+    this._swipe = null;        // { x, y, yaw, turning } of the finger that is down
     this.attached = false;
 
     this._trigger = false;     // left button (or Space) is down
@@ -97,12 +112,16 @@ export class DesktopControls {
   }
 
   /** Look straight ahead again. */
-  recenter() { this.yaw = 0; this.pitch = 0; this._applyCamera(); }
+  recenter() { this.yaw = 0; this.pitch = 0; this._yawTo = null; this._applyCamera(); }
+
+  /** Turn the view to this yaw (rad), gently. */
+  turnTo(yaw) { this._yawTo = yaw; }
 
   /** Per frame (before writeHand): decay the wheel impulse and place the camera. */
   update(dt) {
     this._wheel *= Math.exp(-dt * 7);
     if (Math.abs(this._wheel) < 0.02) this._wheel = 0;
+    if (this._yawTo !== null && this._yawTo !== undefined && !this._swipe) this.yaw += (this._yawTo - this.yaw) * (1 - Math.exp(-dt * 14));
     this._applyCamera();
   }
 
@@ -151,7 +170,7 @@ export class DesktopControls {
   }
 
   _applyCamera() {
-    _e.set(this.pitch, this.yaw, 0, 'YXZ');
+    _e.set(this.pitch + this.lean.pitch, this.yaw + this.lean.yaw, 0, 'YXZ');
     this.camera.position.copy(this.eye);
     this.camera.quaternion.setFromEuler(_e);
     this.camera.updateMatrixWorld(true);
@@ -171,8 +190,15 @@ export class DesktopControls {
       e.preventDefault();
       return;
     }
+    this.touch = e.pointerType === 'touch';
+    if (this.touch) {                          // the newest finger leads: two thumbs can take turns
+      this._pid = e.pointerId;
+      this.on = true;
+      this.jumps++;
+      this._swipe = { x: e.clientX, y: e.clientY, yaw: this.yaw, turning: false };
+    }
     this._setCursor(e);
-    if (e.button === 0) { this._trigger = true; this._latch = true; }
+    if (e.button === 0) { this._trigger = true; this._latch = true; this.presses++; }
   }
 
   _onMove(e) {
@@ -183,13 +209,44 @@ export class DesktopControls {
       this.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, this.pitch - dy * LOOK_SPEED));
       return;
     }
+    if (e.pointerType === 'touch') {
+      if (e.pointerId !== this._pid || !this.on) return;
+      if (this._turn(e)) return;
+    } else if (this.touch) { this.touch = false; this.on = true; this.jumps++; }
     this._setCursor(e);
+  }
+
+  /** A sideways swipe over the menus: the view follows the finger. The cursor leaves the panels, so nothing is clicked. */
+  _turn(e) {
+    const s = this._swipe;
+    if (!s) return false;
+    if (!s.turning) {
+      const dx = Math.abs(e.clientX - s.x), dy = Math.abs(e.clientY - s.y);
+      if (dx < 16 || dx < 1.6 * dy || !this.swipe || !this.swipe()) return false;
+      s.turning = true;
+    }
+    const w = this.canvas.getBoundingClientRect().width || 1;
+    this.yaw = Math.max(-YAW_MAX, Math.min(YAW_MAX, s.yaw + (e.clientX - s.x) / w * 0.9));
+    this.cursor.y = 9;
+    return true;
+  }
+
+  /** The finger is up: on to the nearest panel in the direction of the swipe. */
+  _endSwipe(e) {
+    const s = this._swipe;
+    this._swipe = null;
+    if (!s || !s.turning || !this.snaps) return;
+    const w = this.canvas.getBoundingClientRect().width || 1;
+    const aim = s.yaw + Math.sign(e.clientX - s.x) * (Math.abs(e.clientX - s.x) > 0.12 * w ? 0.62 : 0);
+    this._yawTo = this.snaps.reduce((a, b) => (Math.abs(b - aim) < Math.abs(a - aim) ? b : a));
   }
 
   _onUp(e) {
     if (this._drag && e.pointerId === this._drag.id && (e.button === 2 || e.button === 0 || e.type === 'pointercancel')) {
       this._drag = null;
       if (e.button === 0) this._trigger = false;
+    } else if (e.pointerType === 'touch') {
+      if (e.pointerId === this._pid) { this._endSwipe(e); this._trigger = false; this.on = false; }
     } else if (e.button === 0 || e.type === 'pointercancel') this._trigger = false;
     try { this.canvas.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
   }
@@ -220,6 +277,7 @@ export class DesktopControls {
     this._trigger = this._latch = false;
     this._a = this._aLatch = this._b = this._bLatch = false;
     this._drag = null;
+    this._swipe = null;
     this._wheel = 0;
   }
 }

@@ -67,6 +67,8 @@ export class WeaponViews {
     this.group.add(this.fx.mesh);
     this.sparks = new Sparks(this.quality === 'low' ? 24 : 48);
     this.group.add(this.sparks.points);
+    /** While true the player's weapons do not answer: the lesson's ghost is playing. */
+    this.mute = false;
     this._flash = [0, 0];
     this._grey = [0, 0];
     this._kick = [0, 0];
@@ -81,6 +83,9 @@ export class WeaponViews {
     if (!this._geo[id]) this._geo[id] = BUILDERS[id](WEAPONS[id].geom);
     return this._geo[id];
   }
+
+  /** The solid part of a weapon's model (js/game/view/guide.js draws ghosts of it). */
+  geometry(id) { return this._geom(id).geo; }
 
   /** The model of weapon `id` for hand h (built once, cached). */
   _model(h, id) {
@@ -185,7 +190,7 @@ export class WeaponViews {
   _onHit(e) {
     if (!e) return;
     const h = e.hand === 0 ? 0 : 1;
-    this._flash[h] = 1;
+    if (!this.mute) this._flash[h] = 1;
     const id = this._heldId(h);
     const p = e.point;
     if (!p) return;

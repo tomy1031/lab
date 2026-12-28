@@ -22,36 +22,42 @@ export const WEAPONS = Object.freeze({
   blade: {
     id: 'blade', kind: 'slash', twoHanded: false, name: '光刃', en: 'PHOTON BLADE',
     how: '刃晶の白い矢じりの向きへ斬りぬける。白い丸はどの向きでも',
+    pointer: '白い矢じりの向きへ、さっとなぞって斬る。白い丸はどの向きでも',
     // the blade runs along grip −Z (tilted by settings.bladeTiltDeg about grip +X): from `start` to `start + length`
     geom: { start: 0.14, length: 1.05, radius: 0.025 },
   },
   hammer: {
     id: 'hammer', kind: 'smash', twoHanded: false, name: '戦槌', en: 'WAR HAMMER',
     how: '鉱核を思いきり叩き割る。速いほど高得点',
+    pointer: '鉱核が重なる瞬間に、ねらって押す。音に合うほど高得点',
     // shaft along grip −Z (same tilt as the blade); the head is a sphere collider centred `headCenter` along it
     geom: { shaft: 0.56, headCenter: 0.56, headRadius: 0.13, headLength: 0.27 },
   },
   gauntlet: {
     id: 'gauntlet', kind: 'punch', twoHanded: false, name: '拳甲', en: 'GAUNTLET',
     how: '衝球を打ちぬく。◎はまっすぐ、→ ← はフック、↑ はアッパー',
+    pointer: '衝球が重なる瞬間に、ねらって押す。矢印があっても同じ',
     // a sphere around the fist
     geom: { center: [0, -0.03, -0.02], radius: 0.12 },
   },
   blaster: {
     id: 'blaster', kind: 'shot', twoHanded: false, name: '光銃', en: 'PULSE BLASTER',
     how: '輪がちぢんで標的に重なる瞬間に、ねらってトリガー',
+    pointer: '輪がちぢんで標的に重なる瞬間に、ねらって押す',
     // uses the AIM space: the beam leaves `muzzle` and travels along aim −Z
     geom: { muzzle: [0, 0, -0.2], range: 60 },
   },
   shield: {
     id: 'shield', kind: 'guard', twoHanded: false, name: '光盾', en: 'AEGIS',
     how: '飛んでくる光弾を盾の面で受ける。押し出して受けると高得点',
+    pointer: '盾を動かして光弾を受ける。受ける瞬間に押すと高得点',
     // a disc in front of the knuckles: centre and outward normal in grip space (−Y = along the forearm, away from you)
     geom: { center: [0, -0.09, -0.02], normal: [0, -1, 0], radius: 0.3 },
   },
   staff: {
     id: 'staff', kind: 'slash', twoHanded: true, name: '双刃杖', en: 'TWIN STAFF',
     how: '両手でにぎる杖。右の刃で右の色、左の刃で左の色を斬る',
+    pointer: '白い矢じりの向きへ、さっとなぞって斬る',
     // world space: centre C = midpoint of the two grips, axis u = from the left grip to the right grip
     // (if the hands are closer than minHands, u = the right grip's −Z). The right blade runs from C + u·handle to
     // C + u·halfLength, the left blade from C − u·handle to C − u·halfLength.

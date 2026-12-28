@@ -16,6 +16,8 @@
 </head>
 <body>
 <div id="stage"></div>
+<button type="button" id="corner" class="corner" hidden></button>
+<nav id="pager" class="pager" aria-label="メニュー" hidden><button type="button">曲</button><button type="button">遊ぶ</button><button type="button">武器・設定</button></nav>
 
 <main id="page">
   <header class="hero" id="top">
@@ -34,9 +36,10 @@
         <span class="btn-label">MR で始める</span><span class="btn-sub">パススルー</span>
       </button>
       <button type="button" id="btn-pc" class="btn btn-ghost btn-big">
-        <span class="btn-label">PC で試す</span><span class="btn-sub">マウスで遊ぶ・デモ</span>
+        <span class="btn-label">この画面で遊ぶ</span><span class="btn-sub" id="btn-pc-sub">マウスで</span>
       </button>
     </div>
+    <p class="start-more"><button type="button" id="btn-demo" class="btn btn-small btn-ghost">お手本を見る</button></p>
     <p id="support-note" class="support-note" aria-live="polite"></p>
 
     <nav class="jump" aria-label="このページの中">
@@ -50,7 +53,7 @@
   <section id="library" class="panel" aria-labelledby="library-h">
     <div class="panel-head">
       <h2 id="library-h"><span class="en">LIBRARY</span>曲ライブラリ</h2>
-      <p class="panel-lead">ここで試聴できます。曲をえらんで遊ぶのは、ヘッドセットの中のメニューから。</p>
+      <p class="panel-lead">ここで試聴できます。遊ぶ曲は、始めたあとのメニューでえらびます。</p>
     </div>
     <div id="reanalysis" class="reanalysis" aria-live="polite"></div>
     <h3 class="group-h">付属の曲</h3>
@@ -151,8 +154,16 @@
         <p>音にぴったり合うほど <b class="en-word">PERFECT</b> → <b class="en-word">GREAT</b> → <b class="en-word">GOOD</b>。続けて当てるとコンボで倍率が ×2・×3・×4 と上がります。ミスやちがう向きで倍率はリセット。</p>
       </div>
       <div class="tip">
+        <h3>ライフ</h3>
+        <p>「やさしい」は、いくらミスしても最後まで遊べます。ほかの難しさでライフがなくなったら、すこし前からつづけられます。</p>
+      </div>
+      <div class="tip">
+        <h3>マウスや指で遊ぶ</h3>
+        <p>光刃と双刃杖は、矢じりの向きへさっとなぞる。戦槌・拳甲・光銃は、重なった瞬間にねらって押す。光盾は、動かして受ける。</p>
+      </div>
+      <div class="tip">
         <h3>一時停止</h3>
-        <p>B か Y ボタンを長押し。つづける・やりなおす・やめる をえらべます。</p>
+        <p>B か Y ボタンを長押し（この画面で遊ぶときは Esc か、左上の Ⅱ）。つづける・やりなおす・やめる をえらべます。</p>
       </div>
       <div class="tip">
         <h3>安全に</h3>
