@@ -59,6 +59,7 @@ let playing = false;
 function showMenu(on) {
   menuEl.classList.toggle('hidden', !on);
   hud.classList.toggle('hidden', on || renderer.xr.isPresenting);
+  askBtn.classList.toggle('hidden', on || renderer.xr.isPresenting || !askBtn.dataset.kind);
   menuBtn.classList.toggle('hidden', on || renderer.xr.isPresenting);
   game.paused = on && playing;
 }
@@ -72,10 +73,20 @@ game.onHud = (lines) => {
 };
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 menuBtn.onclick = () => showMenu(true);
+// a question between two balls (more or less help, a match, once more)
+const askBtn = document.getElementById('pc-ask');
+game.onAsk = (kind) => {
+  if (askBtn.dataset.kind === (kind || '')) return;
+  askBtn.dataset.kind = kind || '';
+  askBtn.textContent = { match: '試合にする', up: 'もっと強いハルと、もう一戦', again: 'もう一戦', less: '手助けをへらす', more: '手助けをふやす' }[kind] || '';
+  askBtn.classList.toggle('hidden', !kind);
+};
+askBtn.onclick = () => game.answer();
 
 const sessionKeys = ['mode', 'level', 'bestOf', 'firstServe', 'hand'];
 const snap = () => JSON.stringify(sessionKeys.map((k) => settings.get(k)));
 let menuSnapshot = snap();
+game.onStart = () => { menuSnapshot = snap(); };
 document.getElementById('play-pc').onclick = () => {
   game.sound.start();
   rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);

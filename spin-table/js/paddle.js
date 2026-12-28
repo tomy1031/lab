@@ -46,10 +46,11 @@ export function headRho(x, y, shrink = 0) {
 
 /**
  * Distance from a local point to the paddle head (a slab with a fully rounded edge), and the surface normal.
- * Returns out = { d (surface distance, < 0 inside), nx, ny, nz, rho (in-plane), edge (true on the rim) }.
+ * grow (m) widens the flat face (the assist). Returns out = { d (surface distance, < 0 inside), nx, ny, nz,
+ * rho (in-plane), edge (true on the rim) }.
  */
-export function headDistance(x, y, z, out) {
-  const rho = headRho(x, y, HALF_T);
+export function headDistance(x, y, z, out, grow = 0) {
+  const rho = headRho(x, y, HALF_T - grow);
   if (rho <= 1) {
     out.d = Math.abs(z) - HALF_T;
     out.nx = 0; out.ny = 0; out.nz = z >= 0 ? 1 : -1;
@@ -88,6 +89,7 @@ export class PaddleBody {
     this.fh = opts.fh || 'inverted';
     this.bh = opts.bh || 'inverted';
     this.blade = opts.blade || 'off';
+    this.grow = 0;               // m the face catches beyond its size (the shot assist)
   }
   setPose(p, q, dt) {
     if (!this.valid) { this.p0.copy(p); this.q0.copy(q); this.valid = true; }
@@ -115,7 +117,7 @@ export class PaddleBody {
     this.poseAt(a, _p, _q);
     _qi.copy(_q).invert();
     _loc.copy(bp).sub(_p).applyQuaternion(_qi);
-    headDistance(_loc.x, _loc.y, _loc.z, out);
+    headDistance(_loc.x, _loc.y, _loc.z, out, this.grow);
     out.lx = _loc.x; out.ly = _loc.y; out.lz = _loc.z;
     return out.d - BALL_R;
   }

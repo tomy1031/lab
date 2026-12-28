@@ -5,10 +5,11 @@
   "description": "SPIN TABLE — realistic VR table tennis for Meta Quest (three.js / WebXR, no build step)",
   "scripts": {
     "serve": "node tests/serve.mjs 8080",
-    "test": "node tests/unit.mjs && node tests/paddle.mjs && node tests/sim.mjs && node tests/smoke.mjs && node tests/xr.mjs",
+    "test": "node tests/unit.mjs && node tests/paddle.mjs && node tests/sim.mjs && node tests/assist.mjs && node tests/smoke.mjs && node tests/xr.mjs",
     "test:unit": "node tests/unit.mjs",
     "test:paddle": "node tests/paddle.mjs",
     "test:sim": "node tests/sim.mjs",
+    "test:assist": "node tests/assist.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:xr": "node tests/xr.mjs",
     "bundle": "node tools/bundle.mjs"

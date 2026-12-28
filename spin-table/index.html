@@ -60,6 +60,8 @@
   #pc-hud .tip { color: var(--gold); }
   #pc-menu-btn { position: fixed; right: 12px; top: 12px; z-index: 3; appearance: none; border: 0; border-radius: 10px; padding: 10px 14px; background: rgba(11,18,32,0.75); color: var(--ink); font: 700 14px var(--font); cursor: pointer; }
   #pc-menu-btn.hidden { display: none; }
+  #pc-ask { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 4; appearance: none; border: 0; border-radius: 14px; padding: 14px 24px; background: var(--accent); color: var(--accent-ink); font: 800 18px var(--font); cursor: pointer; white-space: nowrap; }
+  #pc-ask.hidden { display: none; }
   @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -67,10 +69,10 @@
 <div id="menu">
   <div class="sheet">
     <h1>SPIN TABLE<small>リアル VR 卓球</small></h1>
-    <p class="lead">ITTF 規格の台（2.74 × 1.525 m・高さ 76 cm・ネット 15.25 cm）と 40 mm のボールで、CPU と卓球をします。ボールは <b>空気抵抗・回転（マグヌス効果）・台とラバーの摩擦</b> まで 1000 分の 1 秒ごとに計算し、ラケットは <b>振ったとおりに当たり</b>、面の角度・スイングの向きと速さ・当たった場所（芯・ふち）で球の速さと回転が決まります。打った瞬間はコントローラーの振動・音・閃光で手応えを返し、速さ（km/h）と回転数（rpm）を表示します。</p>
+    <p class="lead">まずは<b>ハルとラリー</b>。来た球を、かるく返すだけ。何回つづくかな。<br>慣れてきたら、少しずつ速く、左右にも。そのうち試合もどうぞ。ラケットは<b>振ったとおりに当たり</b>、面の角度・振る向きと速さ・当たった場所で、球の速さと回転が変わります。</p>
     <div class="start">
       <button id="enter-vr" disabled>VR をはじめる</button>
-      <button id="play-pc">PC で遊ぶ</button>
+      <button id="play-pc">PC・スマホで遊ぶ</button>
       <a href="?demo">デモを見る</a>
     </div>
     <p class="note" id="xr-note">VR に対応しているか確認しています…</p>
@@ -82,14 +84,17 @@
     <details>
       <summary>操作方法</summary>
       <p><b>VR（Meta Quest）</b>：利き手のコントローラーがラケット（シェークハンド）です。実際に振って打ちます。手のひらの側がフォア面です。<br>
-      サーブ：反対の手の上にボールがのっています。<b>トリガーを押して離す</b>とトス（トスのアシストがオンならまっすぐ真上へ）。<b>A / X</b> で自動トス。落ちてくるボールを、エンドラインの後ろで打ちます。<br>
+      試合のサーブ：反対の手の上にボールがのっています。<b>トリガーを押して離す</b>とトス（トスのアシストがオンならまっすぐ真上へ）。<b>A / X</b> で自動トス。落ちてくるボールを、エンドラインの後ろで打ちます。<br>
       ラケットの角度が手に合わないとき：ラケットを持つ手のスティック <b>上下</b> で先の向き、<b>左右</b> で面のひねりを 1° ずつ変えられます。<br>
       反対の手のスティック：台に沿って移動。<b>B / Y</b>：メニュー。スティックを押し込んで 1 秒：位置のリセット（いま向いている方がネット）。<br>
       遊ぶ広さの目安：2 m × 2 m。台は現実の床から 76 cm の高さに出ます（合わないときは「床の高さの補正」）。</p>
+      <p><b>手助け</b>：ネットやアウトになりそうな球を、少しだけ直して入れます。本物どおりがいいときは、メニューの「サーブ・手助け」で「なし」に。<br>
+      サーブやメニュー以外で「A ボタン」と出たら、右手の A か左手の X で「はい」です。</p>
       <p><b>PC</b>：体の移動とタイミングは自動で、あなたは打ち方と狙う所を決めます。マウスの位置が狙う所、<kbd>クリック</kbd> ドライブ、<kbd>右クリック</kbd> ツッツキ、<kbd>L</kbd> ループ、<kbd>Space</kbd> スマッシュ、<kbd>B</kbd> ブロック、<kbd>A</kbd> おまかせ。<kbd>M</kbd> / <kbd>Esc</kbd> メニュー。</p>
     </details>
   </div>
 </div>
+<button id="pc-ask" class="hidden"></button>
 <button id="pc-menu-btn" class="hidden">メニュー</button>
 <div id="pc-hud" class="hidden"></div>
 <script type="module" src="js/main.js"></script>

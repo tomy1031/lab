@@ -1,9 +1,10 @@
 // js/vrmenu.js — the menu inside VR (B / Y opens it; the game pauses). A panel of buttons in front of you, pointed
 // at with either controller's laser and clicked with its trigger.
 import * as THREE from 'three';
+import { HELP } from './coach.js';
 
 const FONT = '"Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", Meiryo, Arial, sans-serif';
-const W = 1024, H = 1100;
+export const W = 1024, H = 1250;
 
 export class VrMenu {
   /** actions: { resume, restart, exit, recenter } */
@@ -36,29 +37,31 @@ export class VrMenu {
     };
     row('', [{ text: '▶ 再開', act: () => this.actions.resume() }, { text: '↺ 最初から', act: () => this.actions.restart() }, { text: '⌖ 位置リセット', act: () => this.actions.recenter() }, { text: '✕ VR 終了', act: () => this.actions.exit() }]);
     const choice = (key, label, opts) => row(label, opts.map(([v, t]) => ({ text: t, on: S.get(key) === v, act: () => { S.set(key, v); if (['mode', 'level', 'bestOf'].includes(key)) this.actions.restart(); } })));
-    choice('mode', 'モード（変えると最初から）', [['match', '試合'], ['rally', 'ラリー'], ['machine', 'マシン'], ['serve', 'サーブ']]);
-    choice('level', '相手の強さ', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']]);
+    choice('mode', 'モード（変えると最初から）', [['rally', 'ラリー'], ['match', '試合'], ['machine', 'マシン'], ['serve', 'サーブ']]);
+    choice('assist', '手助け（ネットやアウトの球を、少し直して入れます）', HELP);
+    if (S.get('mode') === 'match') choice('level', '相手の強さ（変えると最初から）', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']]);
     row(`ラケットの角度　上下 ${S.get('gripTilt')}°・ひねり ${S.get('gripRoll')}°（スティックでも）`, [
       { text: '上下 −5°', act: () => S.set('gripTilt', S.get('gripTilt') - 5) }, { text: '上下 +5°', act: () => S.set('gripTilt', S.get('gripTilt') + 5) },
       { text: 'ひねり −5°', act: () => S.set('gripRoll', S.get('gripRoll') - 5) }, { text: 'ひねり +5°', act: () => S.set('gripRoll', S.get('gripRoll') + 5) },
     ]);
-    choice('machSpin', '球出しマシンの回転', [['top', '上'], ['back', '下'], ['side', '横'], ['none', 'ナックル'], ['mix', 'ミックス']]);
-    choice('machSpeed', '球出しマシンの速さ', [['slow', 'ゆっくり'], ['mid', 'ふつう'], ['fast', '速い']]);
-    choice('assist', '打球アシスト', [[0, 'なし（物理のまま）'], [0.25, '少し'], [0.5, '中'], [1, '強']]);
+    if (S.get('mode') === 'machine') {
+      choice('machSpin', '球出しマシンの回転', [['top', '上'], ['back', '下'], ['side', '横'], ['none', 'ナックル'], ['mix', 'ミックス']]);
+      choice('machSpeed', '球出しマシンの速さ', [['slow', 'ゆっくり'], ['mid', 'ふつう'], ['fast', '速い']]);
+    }
     row('表示', [
       { text: `速さ・回転 ${S.get('hitInfo') ? 'オン' : 'オフ'}`, on: S.get('hitInfo'), act: () => S.set('hitInfo', !S.get('hitInfo')) },
       { text: `軌跡 ${S.get('trail') ? 'オン' : 'オフ'}`, on: S.get('trail'), act: () => S.set('trail', !S.get('trail')) },
       { text: `トスアシスト ${S.get('tossAssist') ? 'オン' : 'オフ'}`, on: S.get('tossAssist'), act: () => S.set('tossAssist', !S.get('tossAssist')) },
     ]);
     this.buttons = B;
-    this.height = y;
+    this.height = y + 20;
   }
   draw() {
     this.layout();
     const g = this.g;
     g.clearRect(0, 0, W, H);
     g.fillStyle = 'rgba(8,14,28,0.92)';
-    g.beginPath(); g.roundRect ? g.roundRect(0, 0, W, H, 36) : g.rect(0, 0, W, H); g.fill();
+    g.beginPath(); g.roundRect ? g.roundRect(0, 0, W, this.height, 36) : g.rect(0, 0, W, this.height); g.fill();
     g.fillStyle = '#fff'; g.font = `900 56px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
     g.fillText('SPIN TABLE', 40, 62);
     g.fillStyle = '#7fffd4'; g.font = `bold 30px ${FONT}`; g.fillText('メニュー（B / Y で閉じる）', 420, 66);

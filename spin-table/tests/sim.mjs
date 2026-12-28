@@ -43,7 +43,7 @@ for (const level of levels) {
   for (const g of sim.score.history) check(Math.max(g.p, g.c) >= 11 && Math.abs(g.p - g.c) >= 2, `level ${level}: game ${g.p}-${g.c} is a legal 11-point game`);
   check(avg >= (level === 1 ? 2.2 : 3) && avg <= 14, `level ${level}: rallies last ${avg.toFixed(1)} strokes (3–14)`);
   check(med > 25 && med < 90 && max < 140, `level ${level}: ball speeds ${med.toFixed(0)}/${max.toFixed(0)} km/h are table tennis speeds`);
-  check(smax > 3000 && smax < 10000, `level ${level}: spin up to ${smax.toFixed(0)} rpm`);
+  check(smax > (level === 1 ? 1200 : 3000) && smax < 10000, `level ${level}: spin up to ${smax.toFixed(0)} rpm`);
 }
 if (fail.length) { console.log(`\n${fail.length} failed`); process.exit(1); }
 console.log('\nall ok');

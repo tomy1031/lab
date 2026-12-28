@@ -210,8 +210,8 @@ function dropBounce(h) {
 
 // ── settings ──
 {
-  check(sanitize('level', 9) === 5 && sanitize('level', 'x') === 3, 'settings: ranges are clamped, junk falls back to the default');
-  check(sanitize('mode', 'nope') === 'match' && sanitize('tossAssist', 'false') === false, 'settings: choices and toggles');
+  check(sanitize('level', 9) === 5 && sanitize('level', 'x') === 1, 'settings: ranges are clamped, junk falls back to the default');
+  check(sanitize('mode', 'nope') === 'rally' && sanitize('tossAssist', 'false') === false, 'settings: choices and toggles');
   const d = defaults();
   check(SETTINGS.every((s) => sanitize(s.key, d[s.key]) === d[s.key]), 'settings: every default is valid');
 }

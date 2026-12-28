@@ -11,12 +11,27 @@ import { solveSafe, solveShot, solveServe, solvePaddle, flyFirst } from './shot.
 // level 1 … 5: how players differ
 export const LEVELS = [
   null,
-  { name: '初心者', vmax: 2.2, acc: 5, react: 0.34, spinRead: 0.22, aim: 0.18, face: 2.0, swing: 0.045, pace: 0.62, attack: 0.15 },
-  { name: '初級', vmax: 2.6, acc: 6, react: 0.29, spinRead: 0.13, aim: 0.14, face: 1.4, swing: 0.032, pace: 0.76, attack: 0.3 },
+  { name: '初心者', vmax: 2.2, acc: 5, react: 0.34, spinRead: 0.22, aim: 0.18, face: 2.0, swing: 0.045, pace: 0.1, attack: 0.05 },
+  { name: '初級', vmax: 2.6, acc: 6, react: 0.29, spinRead: 0.13, aim: 0.14, face: 1.4, swing: 0.032, pace: 0.5, attack: 0.25 },
   { name: '中級', vmax: 3.0, acc: 7, react: 0.25, spinRead: 0.075, aim: 0.10, face: 0.95, swing: 0.024, pace: 0.9, attack: 0.5 },
   { name: '上級', vmax: 3.4, acc: 8, react: 0.21, spinRead: 0.05, aim: 0.075, face: 0.85, swing: 0.018, pace: 1.06, attack: 0.75 },
   { name: 'トップ', vmax: 3.8, acc: 9.5, react: 0.17, spinRead: 0.04, aim: 0.055, face: 0.75, swing: 0.014, pace: 1.22, attack: 0.95 },
 ];
+
+// the friend you rally with: quick on their feet, reads every spin, and puts the ball where you like it
+const FRIEND = { vmax: 4.6, acc: 13, react: 0.15, spinRead: 0, aim: 0.045, face: 0.25, swing: 0.006, pace: 0, attack: 0 };
+export const legsOf = (level, friend) => (friend ? FRIEND : LEVELS[level] || LEVELS[3]);
+/** how warm the rally is (1 … 5, and on to 14 within one long rally): speed (m/s), topspin (rev/s), where across (+ your forehand side), how far the
+ *  two spots are apart, depth (m from the net) */
+export const WARMTH = [
+  null,
+  { v: 6.4, top: 10, x: 0.26, apart: 0, z: 0.98 },
+  { v: 7.2, top: 16, x: 0.24, apart: 0.07, z: 1.0 },
+  { v: 8.2, top: 24, x: 0.04, apart: 0.30, z: 1.02 },
+  { v: 10, top: 34, x: 0, apart: 0.42, z: 1.06 },
+  { v: 12.5, top: 46, x: 0, apart: 0.52, z: 1.08 },
+];
+for (let w = 6; w <= 14; w++) WARMTH.push({ v: 12.5 + 0.8 * (w - 5), top: 46 + 2.5 * (w - 5), x: 0, apart: 0.52 + 0.012 * (w - 5), z: 1.08 });   // for those who never miss
 
 // a normal deviate from two uniforms
 const gauss = (u1, u2) => Math.sqrt(-2 * Math.log(Math.max(1e-9, u1))) * Math.cos(2 * Math.PI * u2);
@@ -107,11 +122,13 @@ export function wingFor(cx, bodyX, side, rnd = 0.5) {
 export const HAND_OFFSET = { fh: 0.46, bh: -0.04 };   // contact point from the body centre, to the right
 
 /**
- * The rally plan. job = { ball (state now), side, level (1–5), rnd: [uniforms], mode: 'match' | 'rally' | 'easy',
- *   bodyX, forced: { shot, target } (PC strokes), rubber, opp: {x} (the opponent's position) }
+ * The rally plan. job = { ball (state now), side, level (1–5), rnd: [uniforms], mode: 'match' | 'easy',
+ *   friend: { warmth, x } (a friendly rally: how warm, and where across the table to send it), bodyX,
+ *   forced: { shot, target } (PC strokes), rubber, opp: {x} (the opponent's position) }
  */
 export function planRally(job) {
-  const L = LEVELS[job.level] || LEVELS[3];
+  const warm = job.friend ? WARMTH[job.friend.warmth] || WARMTH[1] : null;
+  const L = legsOf(job.level, warm);
   const R = new Rnd(job.rnd);
   const side = job.side;
   const pred = predict(job.ball, side, 2.2, !!job.bounced);
@@ -133,7 +150,8 @@ export function planRally(job) {
   const zc = Math.abs(firstPick.s.p.z);
   const u = R.u();
   if (forced && forced.shot) shot = forced.shot;
-  else if (job.mode === 'rally' || job.mode === 'easy') shot = topSeen < -900 && zc < TABLE.halfL ? 'push' : 'drive';
+  else if (warm) shot = 'drive';
+  else if (job.mode === 'easy') shot = topSeen < -900 && zc < TABLE.halfL ? 'push' : 'drive';
   else if (apexY > TABLE.h + 0.40 && zc < TABLE.halfL + 0.9 && u < 0.4 + L.attack * 0.6) shot = 'smash';
   else if (topSeen < -700) {
     const short = pred.states[firstPick.i] && zc < TABLE.halfL - 0.05 && apexY < TABLE.h + 0.26;
@@ -154,8 +172,8 @@ export function planRally(job) {
   // what to send back
   const opp = -side;
   const pace = L.pace * (job.mode === 'easy' ? 0.75 : 1);
-  const S = {
-    drive: { v: 9 + 9 * pace, top: 38 + 28 * pace, depth: 0.82 + 0.25 * L.attack },
+  const S = warm ? { v: warm.v, top: warm.top, depth: warm.z } : {
+    drive: { v: 9 + 9 * pace, top: 20 + 46 * pace, depth: 0.82 + 0.25 * L.attack },
     loop: { v: 9 + 5 * pace, top: 60 + 35 * pace, depth: 0.85 + 0.2 * L.attack },
     block: { v: Math.min(13, vIn * 0.75), top: 18, depth: 1.0 },
     push: { v: 5.2 + 1.2 * pace, top: -(30 + 15 * pace), depth: R.u() < 0.6 ? 1.05 : 0.45 },
@@ -167,17 +185,17 @@ export function planRally(job) {
   else {
     // where: corners and the opponent's crossover point; easier players aim nearer the middle
     const corner = (R.u() < 0.5 ? -1 : 1);
-    const wide = job.mode === 'rally' || job.mode === 'easy' ? 0.35 : 0.25 + 0.35 * L.attack;
+    const wide = job.mode === 'easy' ? 0.35 : 0.25 + 0.35 * L.attack;
     tx = corner * wide * TABLE.halfW + (job.opp ? 0.15 * job.opp.x : 0);
-    if (job.mode === 'rally' && job.rallyTarget) tx = job.rallyTarget;
+    if (warm) tx = job.friend.x;
     tz = opp * S.depth;
     const aimErr = forced ? 0.03 : L.aim;
     tx += aimErr * R.n(); tz += opp * aimErr * 0.8 * R.n();
     tx = Math.max(-TABLE.halfW + 0.04, Math.min(TABLE.halfW - 0.04, tx));
     tz = opp * Math.max(0.25, Math.min(TABLE.halfL - 0.04, Math.abs(tz)));
   }
-  const speed = S.v * (1 + 0.06 * R.n());
-  let sol = solveSafe(s.p, { x: tx, z: tz }, speed, S.top * RPS, 0, shot === 'push' ? 0.04 : 0.05);
+  const speed = S.v * (1 + (warm ? 0.02 : 0.06) * R.n());
+  let sol = solveSafe(s.p, { x: tx, z: tz }, speed, S.top * RPS, 0, warm ? (job.friend.warmth > 4 ? 0.05 : 0.09) : shot === 'push' ? 0.04 : 0.05);
   if (!sol.ok) sol = solveShot(s.p, { x: tx * 0.5, z: opp * 0.9 }, 7, 10 * RPS, 0, 'high', opp);
   if (!sol.ok) return { ok: false, why: 'nosolution', shot };
   const pad = solvePaddle(seenBall, sol.v, sol.w, job.rubber || 'inverted');
@@ -204,14 +222,16 @@ function tilt(n, a, b) {
 }
 
 /**
- * A serve. job = { side, level, rnd, kind?: 'short-back' | 'long-top' | 'side' | 'no-spin' | 'long-back', x (where
+ * A serve. job = { side, level, rnd, kind?: 'short-back' | 'long-top' | 'side' | 'no-spin' | 'long-back' | 'feed' (easy, to job.tx), x (where
  * the server stands), tossH }. The toss leaves the hand at P0 straight up; the strike is on the way down.
  */
 export function planServe(job) {
   const L = LEVELS[job.level] || LEVELS[3];
   const R = new Rnd(job.rnd);
   const side = job.side, opp = -side;
-  const kinds = ['short-back', 'short-back', 'long-top', 'side', 'long-back', 'no-spin'];
+  // a beginner serves plain balls; the spin comes with the level
+  const kinds = job.level === 1 ? ['long-top', 'no-spin', 'feed'] : job.level === 2 ? ['long-top', 'no-spin', 'long-top', 'side', 'long-back']
+    : ['short-back', 'short-back', 'long-top', 'side', 'long-back', 'no-spin'];
   const kind = job.kind || kinds[Math.floor(R.u() * kinds.length) % kinds.length];
   const x0 = job.x !== undefined ? job.x : side * 0.25;
   const P0 = { x: x0, y: TABLE.h + 0.10, z: side * (TABLE.halfL + 0.22) };
@@ -228,6 +248,7 @@ export function planServe(job) {
     'long-back': { top: -(30 + 10 * L.pace), side: 0, T: { x: (R.u() < 0.5 ? -1 : 1) * 0.55, z: opp * 1.2 }, D1: 0.4 },
     'long-top': { top: 25 + 15 * L.pace, side: 0, T: { x: (R.u() < 0.5 ? -1 : 1) * 0.55, z: opp * 1.2 }, D1: 0.42 },
     'side': { top: 8, side: (R.u() < 0.5 ? -1 : 1) * (25 + 10 * L.pace), T: { x: (R.u() - 0.5) * 0.8, z: opp * 0.95 }, D1: 0.38 },
+    'feed': { top: 9, side: 0, T: { x: job.tx || 0, z: opp * 1.0 }, D1: 0.42 },
     'no-spin': { top: 3, side: 0, T: { x: (R.u() - 0.5) * 0.9, z: opp * (0.45 + 0.6 * R.u()) }, D1: 0.33 },
   }[kind];
   let sv = solveServe(P, spec.T, spec.top * RPS, spec.side * RPS, spec.D1);

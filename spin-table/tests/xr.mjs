@@ -149,7 +149,7 @@ const virtualSwing = (page, opts) => page.evaluate((o) => new Promise((resolve) 
     const aimed = await page.evaluate(async () => {
       const g = ST.game, T = ST.THREE, m = g.vrmenu, rc = window.__xrd.controllers.right;
       const btn = m.buttons.find((b) => b.text === 'ラリー');
-      const W = 1024, H = 1100;
+      const W = 1024, H = 1250;
       const local = new T.Vector3((btn.x + btn.w / 2) / W - 0.5, (0.5 - (btn.y + btn.h / 2) / H) * (H / W), 0);
       m.mesh.updateMatrixWorld(true);
       const target = m.mesh.localToWorld(local);

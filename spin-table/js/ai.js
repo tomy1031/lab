@@ -1,7 +1,7 @@
 // js/ai.js — a player driven by the planner: the CPU opponent, the "you" of the demo and of the PC strokes.
 // It reacts after its reaction time, runs (top speed and acceleration like a person), and meets the ball at the
 // planned moment with the planned paddle. If it cannot get there in time, it stretches (worse) or misses.
-import { LEVELS, HAND_OFFSET, wingFor, runJob } from './planner.js';
+import { legsOf, WARMTH, HAND_OFFSET, wingFor, runJob } from './planner.js';
 import { TABLE, contact, rubberCOR, RUBBERS, BALL_R } from './physics.js';
 
 /** posts planner jobs to a worker in the browser, or runs them at once (node, or if workers fail) */
@@ -61,10 +61,16 @@ export class Bot {
     this.lastShot = null;
     this.stretch = 0;
     this.forced = null;          // PC strokes: { shot, target }
-    this.rallyTarget = null;     // rally practice: where to return
+    this.friend = null;          // a friendly rally: { warmth (1 … 5), hand (your paddle side: ±1), x (where to send it) }
     this.swingT = -1;            // for the avatar: time of the last contact
   }
-  get L() { return LEVELS[this.level] || LEVELS[3]; }
+  get L() { return legsOf(this.level, this.friend); }
+  /** the next spot of the friendly rally: the same one while it is cool, then your forehand and backhand in turn */
+  spot() {
+    const f = this.friend, w = WARMTH[f.warmth];
+    f.flip = -(f.flip || -1);
+    return f.hand * (w.x + f.flip * w.apart * (f.warmth >= 5 ? 0.4 + 0.6 * this.rng() : 1));
+  }
   readyX() { return -0.12 * this.side; }
   readyZ() { return this.side * (TABLE.halfL + 0.62); }
   rnds(n = 24) { const a = []; for (let i = 0; i < n; i++) a.push(this.rng()); return a; }
@@ -82,12 +88,12 @@ export class Bot {
   /** read the ball and plan (called by the sim once the reaction time has passed) */
   think(sim) {
     this.thinkAt = -1;
-    if (this.mode === 'rally') { this.flip = -(this.flip || 1); this.rallyTarget = this.flip * 0.36; }
+    if (this.friend) this.friend.x = this.spot();
     const job = {
       type: 'rally', ball: plainBall(sim.ball), side: this.side, level: this.level, rnd: this.rnds(), mode: this.mode,
       bounced: !!(sim.rally && sim.rally.expect === 'return' && sim.rally.last !== this.who),
       body: { x: this.body.x, z: this.body.z }, delay: this.planner.worker ? 0.05 : 0.0,
-      forced: this.forced, rubber: this.rubber, opp: { x: sim.bodyOf(this.who === 'p' ? 'c' : 'p').x }, rallyTarget: this.rallyTarget,
+      forced: this.forced, rubber: this.rubber, opp: { x: sim.bodyOf(this.who === 'p' ? 'c' : 'p').x }, friend: this.friend && { ...this.friend },
     };
     const t0 = sim.time, token = (this.token = (this.token || 0) + 1);
     this.waiting = true;
@@ -108,7 +114,7 @@ export class Bot {
     const token = (this.token = (this.token || 0) + 1);
     const x = this.side * (0.2 + 0.25 * this.rng()) * (this.rng() < 0.75 ? 1 : -1) * 0.9;
     this.waiting = true;
-    this.planner.post({ type: 'serve', side: this.side, level: this.level, rnd: this.rnds(), kind, x, rubber: this.rubber }, (res) => {
+    this.planner.post({ type: 'serve', side: this.side, level: this.level, rnd: this.rnds(), kind, x, tx: kind === 'feed' ? this.friend.hand * 0.26 : undefined, rubber: this.rubber }, (res) => {
       if (token !== this.token) return;
       this.waiting = false;
       if (!res || !res.ok) { this.serve = { failed: true }; return; }

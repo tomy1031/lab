@@ -1,6 +1,6 @@
 // js/settings.js — the player's settings, saved in localStorage. Values are always valid for the schema.
 // ?set=key:value,… overrides them (tests).
-import { SETTINGS, defaults, sanitize } from './config.js';
+import { SETTINGS, OLD_DEFAULTS, defaults, sanitize } from './config.js';
 
 const KEY = 'spin-table:settings';
 
@@ -10,6 +10,8 @@ export class Settings {
     this.listeners = new Set();
     try {
       const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+      // every value was saved whenever one was changed: what still was the old first value follows the new one
+      if (!raw.v) for (const [k, old] of OLD_DEFAULTS) if (raw[k] === old) delete raw[k];
       for (const s of SETTINGS) if (raw[s.key] !== undefined) this.v[s.key] = sanitize(s.key, raw[s.key]);
     } catch { /* private mode or broken data: defaults */ }
     try {
@@ -30,6 +32,6 @@ export class Settings {
     for (const s of SETTINGS) if (!group || s.group === group) this.set(s.key, d[s.key]);
   }
   isDefault(k) { return this.v[k] === defaults()[k]; }
-  save() { try { localStorage.setItem(KEY, JSON.stringify(this.v)); } catch { /* ignore */ } }
+  save() { try { localStorage.setItem(KEY, JSON.stringify({ ...this.v, v: 2 })); } catch { /* ignore */ } }
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
 }
