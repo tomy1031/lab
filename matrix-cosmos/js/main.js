@@ -147,6 +147,7 @@ class ConstructCosmosApp {
 
   _onResize() {
     if (this.renderer.xr.isPresenting) return;
+    this._viewKey = null; // VR leaves its own projection behind
     this._fitView();
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -233,6 +234,7 @@ class ConstructCosmosApp {
         this.world.rotation.set(0, 0, 0);
         this.dock.mesh.visible = false;
         this._onResize();
+        if (this.current) this.switchRealm(this.realmIndex, false); // things stand a little differently on a screen
         $('hud').classList.toggle('hidden', !this.started);
       });
     } catch (err) {

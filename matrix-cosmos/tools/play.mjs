@@ -113,6 +113,14 @@ check(r.orbTwin.position.distanceTo(r.backdrop.position) < 0.42, 'VR: the twin s
 s.head.yaw = Math.PI; await s.run(0.1); app.switchRealm(0, false); await s.run(0.1);
 check(Math.abs(Math.abs(app.world.rotation.y) - Math.PI) < 1e-6, 'VR: a new scene opens in front, even after turning round');
 
+// ---- a tall phone: the scene fits between the words and the buttons ----
+{
+  const w = 390, h = 780; app.xrActive = false; s.vr = false;
+  globalThis.innerWidth = w; globalThis.innerHeight = h; app._viewKey = null; app._view = null;
+  app._fitView(); const p = V(0, 0, -4).add(app.camera.position).project(app.camera);
+  check(app.camera.aspect < 1 && app.camera.fov > 80 && Number.isFinite(p.y), 'a tall phone gets a taller view', app.camera.fov.toFixed(0));
+}
+
 check(s.errors.length === 0, 'no errors', s.errors[0] || '');
 console.log(bad ? `${bad} of ${n} FAILED` : `ALL ${n} OK`);
 process.exit(bad ? 1 : 0);
