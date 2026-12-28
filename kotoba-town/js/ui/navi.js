@@ -4,12 +4,12 @@
 // over a character: the game tells it when it may speak.
 import * as THREE from 'three';
 import { createNexmax, setOutlineViewport } from '../vendor/nexmax.js';
-import { Panel, THEME, rr, font, nameTag, text, fitWrap } from './panel.js';
+import { Panel, THEME, rr, font, nameTag, text, fitWrap, keepOnScreen } from './panel.js';
 
 const SKY = '#66b2f0';
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-/** What ネクマックス says. Simple kana with spaces (beginners), English below. */
+/** What ネクマックス says. Simple kana with spaces (beginners), English below. real: only while ほんばん can be played. */
 export const NAVI_LINES = {
   welcome: [
     { ja: 'ようこそ、ことばタウンへ！ ぼくは ネクマックス。', en: "Welcome to Kotoba Town! I'm Nexmax, your guide." },
@@ -17,21 +17,25 @@ export const NAVI_LINES = {
   ],
   town: [
     { ja: 'きょうは どこで はなす？', en: 'Where shall we talk today?' },
-    { ja: 'まずは「れんしゅう」。なれたら「ほんばん」に ちょうせん！', en: 'Start with practice. When it feels easy, try the real mode!' },
-    { ja: '「フリートーク」は だいほんが ないよ。じゆうに はなそう！', en: 'Free talk has no script — just chat!' },
+    { ja: 'まずは「れんしゅう」。なれたら「ほんばん」に ちょうせん！', en: 'Start with practice. When it feels easy, try the real mode!', real: true },
+    { ja: 'まずは「れんしゅう」！ こえを だして はなそう。', en: 'Start with practice — and say it out loud!', real: false },
+    { ja: '「フリートーク」は だいほんが ないよ。じゆうに はなそう！', en: 'Free talk has no script — just chat!', real: true },
     { ja: 'ITビジネスへんでは、めんせつも れんしゅう できるよ。', en: 'In the IT course you can even practise job interviews.' },
     { ja: '1かから 20かまで あるよ。じゅんばんに やってみよう！', en: 'There are lessons 1 to 20 — go through them in order!' },
   ],
   free: [
-    { ja: 'だれと はなす？ まよったら「おまかせ」！', en: 'Who will you talk to? If you can’t choose, try “Surprise me”!' },
-    { ja: 'レベルは あとから かえられるよ。', en: 'You can change the level any time.' },
+    { ja: 'だれと はなす？ まよったら「おまかせ」！', en: 'Who will you talk to? If you can’t choose, try “Surprise me”!', real: true },
+    { ja: 'レベルは あとから かえられるよ。', en: 'You can change the level any time.', real: true },
+    { ja: 'フリートークは ネットと Gemini の キーが いるよ。いまは「れんしゅう」で はなそう！', en: 'Free talk needs the internet and a Gemini key. For now, let’s talk in practice!', real: false },
   ],
   brief: [
-    { ja: '「れんしゅう」は こたえの れいが でるよ。', en: 'Practice shows example answers.' },
-    { ja: '「ほんばん」は ヒント なし！ ほんとうの まちと おなじだよ。', en: 'Real mode has no hints — just like the real town!' },
+    { ja: 'まず じぶんで かんがえて みて。れいは すこし あとに でるよ。', en: 'Think of your own answer first. Examples appear a moment later.' },
+    { ja: '「ほんばん」は ヒント なし！ ほんとうの まちと おなじだよ。', en: 'Real mode has no hints — just like the real town!', real: true },
     { ja: 'ミッションを みてから はじめよう。', en: 'Read the missions, then start.' },
   ],
   firstTurn: [{ ja: 'マイクは オン！ にほんごで こたえてね。', en: 'The mic is on — answer in Japanese!' }],
+  firstPush: [{ ja: '「おして はなす」を おして、にほんごで いってね。', en: 'Press “おして はなす”, then say it in Japanese!' }],
+  firstRead: [{ ja: 'マイクが つかえないみたい。こえに だして よんでから、おしてね。', en: 'The mic isn’t working here. Read it aloud, then press.' }],
   freeStart: [{ ja: 'じゆうに はなそう！ わだいは「わだいを かえる」で かえられるよ。', en: 'Talk freely! “Topic” changes the subject.' }],
   good: [
     { ja: 'いいね！', en: 'Nice!' }, { ja: 'すごい！', en: 'Great!' }, { ja: 'じょうず！', en: 'Well said!' }, { ja: 'その ちょうし！', en: 'Keep it up!' },
@@ -41,6 +45,8 @@ export const NAVI_LINES = {
     { ja: 'ゆっくりで いいよ。', en: 'Take your time.' },
     { ja: 'みじかくて いいよ。ひとことでも OK！', en: 'Short is fine — even one word!' },
   ],
+  heard: [{ ja: 'きこえたよ！ いい こえ！', en: 'I heard you — nice voice!' }, { ja: 'こえが だせたね！', en: 'You said it out loud!' }],
+  misfit: [{ ja: 'ふふ、ここでは ちがうかな。', en: 'Hehe, not quite for this moment.' }],
   hint: [
     { ja: 'こまったら「ヒント」を おしてね。', en: 'Stuck? Press “Hint”.' },
     { ja: 'もういちど ききたい ときは「もういちど」！', en: 'Want to hear it again? Press “もういちど”.' },
@@ -48,7 +54,10 @@ export const NAVI_LINES = {
   freeHint: [{ ja: '「ヒント」で はなせる ことが みられるよ。', en: '“Ideas” shows things you can say.' }],
   report: {
     3: [{ ja: 'やったね！ ほし みっつ！', en: 'You did it — three stars!' }],
-    2: [{ ja: 'いい かんじ！ つぎは「ほんばん」にも ちょうせん！', en: 'Nice! Next, try the real mode too!' }],
+    2: [
+      { ja: 'いい かんじ！ つぎは「ほんばん」にも ちょうせん！', en: 'Nice! Next, try the real mode too!', real: true },
+      { ja: 'いい かんじ！ つぎは どこで はなす？', en: 'Nice! Where shall we talk next?', real: false },
+    ],
     1: [{ ja: 'だいじょうぶ。もう いちど やって みよう！', en: 'No worries — let’s try once more!' }],
   },
   freeReport: [{ ja: 'たくさん はなせたね！ ✓の ことばを つぎに つかって みよう。', en: 'You talked a lot! Use the ✓ phrases next time.' }],
@@ -79,6 +88,7 @@ export class Navi {
     this.last = '';
     this.size = new THREE.Vector2();
     this.head = new THREE.Vector3();
+    this.canReal = () => true; // is ほんばん open (key + network)? The guide never sends anyone to a locked door
     app.onUpdate((dt) => this.update(dt));
   }
 
@@ -99,6 +109,8 @@ export class Navi {
    */
   follow({ side = 0.62, ahead = 0.82, below = 0.42, height = 0.4, shift = 0.17 } = {}) {
     this.mode = 'follow';
+    // a phone held upright has no room beside the person: smaller, closer in, at the shoulder
+    if (!this.app.inXR && this.app.camera.aspect < 1) { side = 0.27; below = 0.2; height = 0.24; shift = 0.1; }
     this.offset = { side, ahead, below };
     this.shift = shift;
     this.scale = height;
@@ -113,8 +125,10 @@ export class Navi {
   say(lines, { ms = 4500, pose = null, expr = 'happy', force = false } = {}) {
     if (!this.enabled || this.mode === 'hidden') return;
     if (!force && performance.now() < this.quietUntil) return;
-    const list = Array.isArray(lines) ? lines.filter((l) => l.ja !== this.last) : [lines];
-    const line = pick(list.length ? list : Array.isArray(lines) ? lines : [lines]);
+    const real = this.canReal();
+    const all = (Array.isArray(lines) ? lines : [lines]).filter((l) => l.real === undefined || l.real === real);
+    const fresh = all.filter((l) => l.ja !== this.last);
+    const line = pick(fresh.length ? fresh : all);
     if (!line) return;
     this.last = line.ja;
     this.nx.setExpression(expr);
@@ -145,11 +159,16 @@ export class Navi {
     switch (ev.type) {
       case 'npc': this.quiet(1500); this.nx.setExpression('happy'); break;
       case 'listen':
-        if (ev.k === 1) this.say(ev.free ? NAVI_LINES.freeStart : NAVI_LINES.firstTurn, { ms: 5000, pose: 'wave', force: true });
+        if (ev.k === 1) this.say(ev.free ? NAVI_LINES.freeStart : { push: NAVI_LINES.firstPush, read: NAVI_LINES.firstRead }[ev.ear] || NAVI_LINES.firstTurn, { ms: 5500, pose: 'wave', force: true });
         break;
       case 'judged': {
         if (ev.exam) break; // ほんばん: no feedback in between, not even from the guide
         const s = ev.score ?? 1;
+        if (ev.by === 'voice' || ev.by === 'read') { // nobody checked the words: no praise for them
+          this.act('wave', 1000, 'happy');
+          if (ev.by === 'voice' && Math.random() < 0.5) this.say(NAVI_LINES.heard, { ms: 1800, force: true });
+          break;
+        }
         if (s >= 2) {
           this.act('jump', 900, 'happy');
           if (s === 3 || Math.random() < 0.35) this.say(NAVI_LINES.good, { ms: 1800, force: true });
@@ -160,6 +179,7 @@ export class Navi {
         }
         break;
       }
+      case 'misfit': this.say(NAVI_LINES.misfit, { ms: 3000, pose: 'wave', force: true }); break;
       case 'hint': this.say(ev.free ? NAVI_LINES.freeHint : NAVI_LINES.hint, { ms: 4500, pose: 'wave', force: true }); break;
       case 'report': this.say(ev.free ? NAVI_LINES.freeReport : NAVI_LINES.report[ev.stars] || NAVI_LINES.report[2], { ms: 7000, pose: ev.stars >= 3 || ev.free ? 'jump' : 'wave', force: true }); break;
       default: break;
@@ -223,8 +243,8 @@ export class Navi {
       const p = this.root.position.clone(); p.y += this.scale * 1.12 + this.bubble.hM * 0.5;
       if (this.mode === 'stand') p.x += 0.25; // keep clear of the board's edge
       else if (this.yaw !== null && this.shift) { p.x -= Math.cos(this.yaw) * this.shift; p.z += Math.sin(this.yaw) * this.shift; } // toward the middle of the view
+      this.bubble.mesh.scale.setScalar(keepOnScreen(this.app, this.bubble, p, head, this.mode === 'stand' ? 1 : 0.62));
       this.bubble.placeFacing(p, head);
-      this.bubble.mesh.scale.setScalar(this.mode === 'stand' ? 1 : 0.62);
     }
   }
 }

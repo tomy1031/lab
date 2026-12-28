@@ -5,6 +5,8 @@ import { App } from './core/app.js';
 import { store } from './core/store.js';
 import { Sound } from './audio/sound.js';
 import { Mic } from './audio/mic.js';
+import { Ear } from './audio/ear.js';
+import { LineVoice } from './audio/voice.js';
 import { Ambience } from './audio/ambience.js';
 import { Stage } from './world/stage.js';
 import { SCENES } from './content/cast.js';
@@ -51,6 +53,10 @@ async function boot() {
   const app = new App($('#stage'));
   const sound = new Sound();
   const mic = new Mic(sound);
+  const ear = new Ear({ mic, log, allowed: () => online() && store.settings.speech !== false });
+  const voice = new LineVoice(sound, store.settings);
+  // on a phone the practice hands the microphone to the browser's recogniser (ear.js); Gemini Live needs it back
+  const needsMic = () => !mic.stream && (mic.state !== 'on' || (!!store.apiKey && online()));
   const amb = new Ambience(sound);
   const stage = new Stage(app, sound);
   const [courses, freeData] = await Promise.all([loadCourses(), loadFreeTalk(), loadVoiceIndex(), fontReady]);
@@ -60,23 +66,26 @@ async function boot() {
   const board = new Board(app, sound);
   // ネクマックス, the guide: by the board in the town square, small and floating beside the learner in scenes
   const navi = new Navi(app, store.settings);
+  navi.canReal = () => !!store.apiKey && online();
   let naviWelcomed = false;
   let runner = null;
   const turn = new TurnCard(app, {
     hint: () => runner?.hint(), again: () => runner?.again(), skip: () => runner?.skip(),
-    choose: (t) => runner?.choose(t), finish: () => runner?.endFree(),
+    press: (t) => runner?.press(t), say: (slow) => runner?.sayModel(slow), readAloud: () => runner?.readAloud(), keep: () => runner?.keep(), push: () => runner?.push(),
+    mine: () => runner?.hearMine(), model: (slow) => runner?.hearModel(slow), next: () => runner?.nextTurn(),
+    finish: () => runner?.endFree(),
     ideas: () => runner?.ideas?.(), topic: () => runner?.newTopic?.(),
   });
   turn.panel.onClickSound = () => sound.blip('pop');
-  const follow = new LazyFollow(app, turn.panel.mesh, { dist: 0.8, height: -0.42 });
-  const boardFollow = new LazyFollow(app, board.panel.mesh, { dist: 1.05, height: -0.12, threshold: 0.9 });
+  const follow = new LazyFollow(app, turn.panel, { dist: 0.8, height: -0.42, low: true });
+  const boardFollow = new LazyFollow(app, board.panel, { dist: 1.05, height: -0.12, threshold: 0.9, size: 0.62, px: 0.17, tall: 0.94 });
   let boardMode = 'world'; // 'world' = fixed in the hub, 'follow' = in front of the learner
 
   app.onUpdate((dt, t) => {
     stage.update(dt, t);
-    if (turn.panel.visible) { follow.update(dt); turn.setLevel(mic.sending ? mic.level : 0); }
+    if (turn.panel.visible) { follow.update(dt); turn.setLevel(mic.sending || (ear.listening && !ear.pushed) ? mic.level : 0); }
     if (board.panel.visible && boardMode === 'follow') boardFollow.update(dt);
-    board.panel.mesh.scale.setScalar(boardMode === 'follow' ? 0.62 : 1);
+    if (boardMode === 'world') board.panel.mesh.scale.setScalar(1);
   });
 
   const state = { lesson: null, variant: null, where: 'title', course: courses[0]?.id || 'minna', mode: 'practice', page: {}, free: null };
@@ -94,11 +103,19 @@ async function boot() {
     const a = stage.built.boardAnchor;
     board.panel.mesh.position.copy(a);
     board.panel.mesh.rotation.set(0, 0, 0);
-    navi.stand(new THREE.Vector3(a.x + 1.1, 0.6, a.z + 0.2), 0.78);
+    standNavi(a);
+    if (upright()) app.rig.position.z += 0.35; // the whole board between the edges of the screen
     showLessons();
     await stage.fade(0, 400);
     if (!naviWelcomed) { naviWelcomed = true; navi.say(NAVI_LINES.welcome[0], { ms: 4200, pose: 'wave', force: true }); setTimeout(() => { if (state.where === 'town') navi.say(NAVI_LINES.welcome[1], { ms: 5000, force: true }); }, 4400); }
     else navi.say(NAVI_LINES.town, { ms: 5000, pose: 'wave', force: true });
+  }
+
+  /** A phone held upright (narrow view). */
+  const upright = () => !app.inXR && app.camera.aspect < 1;
+  function standNavi(a) {
+    if (upright()) navi.stand(new THREE.Vector3(a.x + 0.42, 0.1, a.z + 0.45), 0.6); // under the board
+    else navi.stand(new THREE.Vector3(a.x + 1.1, 0.6, a.z + 0.2), 0.78);
   }
 
   const starsOf = (id, mode) => store.starsOf(id, mode);
@@ -204,7 +221,7 @@ async function boot() {
     for (const m of moves) await stage.learner(m);
     await sound.unlock();
     stage.ensureSpeakers();
-    if (mic.state !== 'on') await mic.start();
+    if (needsMic()) await mic.start();
     const place = { id: sel.place, ...placeName(sel.place) };
     navi.follow();
     navi.quiet(3000);
@@ -262,7 +279,7 @@ async function boot() {
     KT.brief = { live, offline: !online() };
     board.briefing({
       lesson: L, variant: v, cast: cast.map((c) => c.char), live, offline: !online(),
-      note: !online() ? `📴 ${OFFLINE_JA} · Offline: no live talk — the recorded voices and the script practice work.` : mic.state !== 'on' && live ? '🎙️ The microphone is not available — allow it in the browser to talk with Gemini Live.' : null,
+      note: !online() ? `📴 ${OFFLINE_JA} · Offline: no live talk — the recorded voices and the script practice work.` : mic.state === 'on' ? null : live ? '🎙️ The microphone is not available — allow it in the browser to talk with Gemini Live.' : '🎙️ マイクが つかえません。れんしゅうは、こえに だして よんで すすみます · No microphone: read aloud to go on',
       onPractice: () => start(L, v, 'practice'), onReal: () => start(L, v, 'real'), onBack: () => goTown(),
     });
     state.where = 'brief';
@@ -278,11 +295,11 @@ async function boot() {
     if (store.apiKey && !apiKey) setTimeout(() => toast.show(`📴 ${OFFLINE_JA}`, 4000), 0);
     await sound.unlock();
     stage.ensureSpeakers();
-    if (mic.state !== 'on') await mic.start();
+    if (needsMic()) await mic.start();
     navi.follow();
     navi.quiet(2500);
     runner = new Runner({
-      lesson: L, variant: v, stage, bubble, turn, toast, sound, mic, settings: store.settings, apiKey, log,
+      lesson: L, variant: v, stage, bubble, turn, toast, sound, mic, ear, voice, settings: store.settings, apiKey, log,
       mode: state.mode, events: (ev) => navi.event(ev),
       onDone: (res) => showReport(L, v, res, state.mode),
     });
@@ -341,10 +358,11 @@ async function boot() {
     const [xrErr, okMic] = await Promise.all([xr, micOk]);
     if (xrErr) toast.show(`VR: ${xrErr.message}`, 4000);
     log('mic', mic.state);
-    if (!okMic) toast.show(mic.state === 'denied' ? 'マイクが ブロックされています · Mic blocked' : 'マイクが ありません · No microphone', 4000);
+    if (!okMic) toast.show(mic.state === 'denied' ? 'マイクが ブロックされて います · Mic blocked' : 'マイクが つかえません · No microphone', 4000);
     stage.ensureSpeakers();
     await goTown();
   }
+  if (!window.matchMedia?.('(pointer: fine)').matches) pcBtn.textContent = 'ここで はじめる · Play here'; // phones and tablets
   vrBtn.addEventListener('click', () => begin(true));
   pcBtn.addEventListener('click', () => begin(false));
 
@@ -385,6 +403,7 @@ async function boot() {
     $('#set-slow').checked = store.settings.slowSpeaker;
     $('#set-music').checked = store.settings.music;
     $('#set-navi').checked = store.settings.navi !== false;
+    $('#set-speech').checked = store.settings.speech !== false;
     $('#set-model').innerHTML = ['', ...LIVE_MODELS].map((m) => `<option value="${m}">${m || 'auto (newest first)'}</option>`).join('');
     $('#set-model').value = store.settings.model;
     dlg.showModal();
@@ -396,7 +415,7 @@ async function boot() {
     Object.assign(store.settings, {
       name: $('#set-name').value.trim(), display: $('#set-display').value, romaji: $('#set-romaji').checked,
       english: $('#set-english').checked, rate: Number($('#set-rate').value) || 1, slowSpeaker: $('#set-slow').checked,
-      music: $('#set-music').checked, model: $('#set-model').value, navi: $('#set-navi').checked,
+      music: $('#set-music').checked, model: $('#set-model').value, navi: $('#set-navi').checked, speech: $('#set-speech').checked,
     });
     store.saveSettings();
     keyState();
@@ -418,7 +437,7 @@ async function boot() {
   // backdrop: the town square behind the title screen
   await stage.load('hub', { time: timeOfDay(), season: season(), weather: 'clear' }, []);
   board.panel.mesh.position.copy(stage.built.boardAnchor);
-  navi.stand(new THREE.Vector3(stage.built.boardAnchor.x + 1.1, 0.6, stage.built.boardAnchor.z + 0.2), 0.78);
+  standNavi(stage.built.boardAnchor);
   showLessons();
   app.yaw = 0.35; app.pitch = 0.05; app._applyLook();
   document.body.classList.add('ready');

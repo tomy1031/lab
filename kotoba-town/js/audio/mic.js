@@ -36,10 +36,13 @@ export class Mic {
     this.sending = false;
     this.level = 0;
     this.onChunk = null; // (base64) => void
+    this.onLevel = null; // (Int16Array, rms) => void: the ear of the practice (ear.js)
     this.state = 'off'; // off | on | denied | unsupported
   }
 
-  async start() {
+  start() { return (this.starting ||= this._start().finally(() => { this.starting = null; })); }
+
+  async _start() {
     if (this.stream) return true;
     if (!navigator.mediaDevices?.getUserMedia) { this.state = 'unsupported'; return false; }
     try {
@@ -50,10 +53,16 @@ export class Mic {
       this.state = e?.name === 'NotAllowedError' ? 'denied' : 'unsupported';
       return false;
     }
-    const ctx = await this.sound.unlock();
-    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
-    await ctx.audioWorklet.addModule(url);
-    const src = ctx.createMediaStreamSource(this.stream);
+    let ctx;
+    try {
+      ctx = await this.sound.unlock();
+      this.worklet ||= ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }))); // once per context
+      await this.worklet;
+    } catch (e) { // a browser without AudioWorklet: the microphone is of no use here
+      this.release(); this.worklet = null; this.state = 'unsupported';
+      return false;
+    }
+    const src = this.src = ctx.createMediaStreamSource(this.stream);
     this.node = new AudioWorkletNode(ctx, 'down16k');
     const mute = ctx.createGain();
     mute.gain.value = 0;
@@ -61,27 +70,24 @@ export class Mic {
     this.node.port.onmessage = (e) => {
       const { pcm, rms } = e.data;
       this.level += (Math.min(1, rms * 9) - this.level) * 0.5;
+      this.onLevel?.(new Int16Array(pcm), rms);
       if (this.sending && this.onChunk) this.onChunk(bytesToBase64(new Uint8Array(pcm)));
     };
     this.state = 'on';
     return true;
   }
 
-  stop() {
+  /** Give the device back but stay 'on' (phones: the browser's recogniser needs it alone). start() takes it again. */
+  release() {
     this.stream?.getTracks().forEach((t) => t.stop());
-    this.stream = null;
+    this.src?.disconnect(); this.node?.disconnect();
+    this.stream = this.src = this.node = null;
+    this.level = 0;
+  }
+
+  stop() {
+    this.release();
     this.state = 'off';
     this.sending = false;
   }
-}
-
-/** Browser speech recognition (Chrome desktop) for practice without an API key. Optional. */
-export function makeRecognizer() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return null;
-  const r = new SR();
-  r.lang = 'ja-JP';
-  r.interimResults = true;
-  r.continuous = false;
-  return r;
 }

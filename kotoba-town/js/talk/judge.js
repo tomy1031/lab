@@ -1,6 +1,8 @@
 // What Gemini Live is told, and how its verdicts are read. Pure functions — no DOM, no audio.
 // Also the offline judge used when there is no API key (choice / Web Speech practice mode).
 
+import { judgeSpoken } from './hear.js';
+
 export const UNIVERSAL_BRANCHES = ['repeat', 'dont_know', 'english', 'asks_npc', 'off_topic', 'unclear'];
 
 export const JUDGE_TOOL = {
@@ -254,28 +256,17 @@ export function similarity(a, b) {
   return lcs(x, y) / Math.max(x.length, y.length);
 }
 
-const ASK_AGAIN = /もう(いちど|一度)|もういっかい|ワンモア|once more|again|repeat/i;
-const DONT_KNOW = /わかりません|分かりません|しりません|知りません|don'?t know|help/i;
-
-/** Best-effort judge without Gemini (exact choice → that branch; free text → nearest example). */
+/** Best-effort judge without Gemini: an example answer → its branch; other text → the nearest one (hear.js). */
 export function offlineJudge(text, listen) {
   const said = String(text || '').trim();
   const base = { heard: said, score: 2, grammarUsed: listen.grammar || [], correction: said, tipEn: '', source: 'offline' };
-  if (!said) return { ...base, branch: 'unclear', score: 0 };
-  const tight = said.replace(/\s+/g, '');
-  if (ASK_AGAIN.test(tight)) return { ...base, branch: 'repeat' };
-  if (DONT_KNOW.test(tight)) return { ...base, branch: 'dont_know', score: 0 };
-  if (/^[\x00-\x7f]+$/.test(said)) return { ...base, branch: 'english', score: 0 };
-  let best = { id: 'unclear', sim: 0, ex: '' };
-  for (const b of listen.branches) {
-    for (const ex of [b.exampleJa, ...(b === listen.branches[0] ? listen.modelAnswers || [] : [])]) {
-      if (!ex) continue;
-      const sim = similarity(said, ex);
-      if (sim > best.sim) best = { id: b.id, sim, ex };
-    }
-  }
-  if (best.sim < 0.4) return { ...base, branch: 'off_topic', score: 1, tipEn: 'Try one of the suggested answers.' };
-  return { ...base, branch: best.id, score: best.sim > 0.85 ? 3 : best.sim > 0.6 ? 2 : 1, correction: best.sim > 0.85 ? said : best.ex };
+  const exact = listen.branches.find((b) => b.exampleJa === said);
+  if (exact) return { ...base, branch: exact.id, score: 3 };
+  const r = judgeSpoken(said, listen);
+  if (r.kind === 'nothing') return { ...base, branch: 'unclear', score: 0 };
+  if (r.kind === 'unsure') return { ...base, branch: 'off_topic', score: 1, tipEn: 'Try one of the suggested answers.' };
+  if (r.kind !== 'answer') return { ...base, branch: r.kind, score: r.kind === 'repeat' ? 2 : 0 };
+  return { ...base, branch: r.branch, score: r.score, correction: r.score === 3 ? said : r.ja };
 }
 
 /** Report computed locally (no key, or Live did not answer). */
@@ -284,6 +275,12 @@ export function offlineReport(turns) {
   const avg = scored.length ? scored.reduce((s, t) => s + t.score, 0) / scored.length : 0;
   const stars = avg >= 2.4 ? 3 : avg >= 1.5 ? 2 : 1;
   const weak = scored.filter((t) => t.score <= 1).map((t) => t.promptEn);
+  // practice where nobody could check the words: say so instead of praising them
+  const by = (k) => scored.filter((t) => t.by === k).length;
+  const [spoke, read] = [by('voice'), by('read')];
+  const unchecked = spoke + read > scored.length / 2 && (spoke >= read
+    ? { summaryEn: `You spoke up ${spoke} time${spoke > 1 ? 's' : ''}! Your words were not checked here, only your voice was heard.`, strengthsEn: 'You said your answers out loud — that is what makes them stick.', improveEn: 'Listen to the two voices again and copy the rhythm. ほんばん (with a Gemini key) checks the words too.' }
+    : { summaryEn: `You read ${read} answer${read > 1 ? 's' : ''} aloud. The microphone was not on, so nobody listened in.`, strengthsEn: 'You kept going until the end.', improveEn: 'Next time, let the browser use the microphone — then you can hear yourself.' });
   return {
     stars,
     summaryEn: stars === 3 ? 'Great conversation — you answered clearly and naturally!' : stars === 2 ? 'Nice work — you got your meaning across in most turns.' : 'Good start! Listen to the model answers and try again.',
@@ -291,6 +288,7 @@ export function offlineReport(turns) {
     improveEn: weak.length ? `Practise: ${weak.slice(0, 2).join('; ')}.` : 'Try the other variants of this lesson.',
     pronunciationEn: '',
     source: 'offline',
+    ...(unchecked || {}),
   };
 }
 

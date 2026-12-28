@@ -31,6 +31,9 @@ export class Sound {
     return this.ctx;
   }
 
+  /** Turn the town's background down while the learner compares voices. */
+  duck(on) { if (this.ctx) this.ambBus.gain.setTargetAtTime(on ? 0.16 : 0.55, this.ctx.currentTime, on ? 0.08 : 0.4); }
+
   /** Keep the Web Audio listener on the learner's head. */
   updateListener(camera) {
     if (!this.ctx) return;
