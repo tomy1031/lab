@@ -66,7 +66,10 @@ near(P.riverSpeed(0.6, 0.6), 1, 1e-12, 'the river runs at c exactly at the horiz
 { // inside out
   const p = [0.3, -0.8, 1.9], q = P.invert(p, 0.22), o = P.turnInsideOut(p, 0.22, Math.PI);
   near(Math.hypot(...p) * Math.hypot(...q), 0.22 ** 2, 1e-12, 'distance x mirrored distance = R^2');
-  near(Math.hypot(o[0] - q[0], o[1] + q[1], o[2] - q[2]), 0, 1e-9, 'the half turn in 4D is the inversion, upside down');
+  near(Math.hypot(o[0] - q[0], o[1] - q[1], o[2] + q[2]), 0, 1e-9, 'the half turn in 4D is the inversion, near and far swapped');
+  const side = (a) => Math.sign(P.turnInsideOut(a, 0.22, Math.PI / 2)[2]);
+  near(side([0.3, -0.8, 1.9]) + side([-3, 0.1, 0.2]) + side([0, 9, 0]), -3, 0, 'quarter turn: all of the outside lies beyond the wall');
+  near(side([0.03, -0.08, 0.1]) + side([-0.1, 0.1, -0.05]) + side([0, 0, -0.2]), 3, 0, 'quarter turn: all of the inside lies on this side');
   near(Math.hypot(...P.turnInsideOut(p, 0.22, 0).map((v, i) => v - p[i])), 0, 1e-9, 'no turn, no change');
 }
 console.log(ok ? 'ALL OK' : 'FAILED');

@@ -413,35 +413,53 @@ export function boostMaterial(u, { basic = false, map = null, road = false } = {
   return m;
 }
 
-// ---- space turned inside out around a ball (a rotation through a fourth direction; half a turn swaps far away and the centre) ----
-export function insideOutMaterial(u, { basic = false } = {}) {
-  const m = basic
-    ? new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })
-    : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false, side: THREE.DoubleSide });
+// ---- space turned inside out around a ball (a rotation through a fourth direction, away from you; half a turn swaps far away and the centre)
+// at a quarter turn the ball's surface is a flat wall: all of the outside is beyond it, all of the inside is on your side ----
+// Everything is worked out in the mesh's own space; u = { uC (centre), uR (radius), uTurn (0..2 PI), uYaw (which way the turn goes), uTone (tint) }
+export function insideOutMaterial(u, { basic = false, opacity = 1, grid = false } = {}) {
+  const o = { vertexColors: true, fog: false, side: THREE.DoubleSide, transparent: opacity < 1, opacity, depthWrite: opacity === 1 };
+  const m = basic ? new THREE.MeshBasicMaterial(o) : new THREE.MeshLambertMaterial({ ...o, flatShading: true });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
       .replace('void main() {', /* glsl */ `
-        uniform vec3 uC; uniform float uR; uniform float uTurn; uniform float uKeep; uniform float uFlipY;
-        varying float vFar; varying float vIn;
-        vec3 turned(vec3 wp) {
-          vec3 p = (wp - uC) / uR;
-          float n = dot(p, p), k = 1.0 / (n + 1.0), a = 2.0 * p.y * k, w = (n - 1.0) * k, c = cos(uTurn), s = sin(uTurn);
+        uniform vec3 uC; uniform float uR; uniform float uTurn; uniform float uYaw;
+        varying float vFar; varying float vIn; varying vec3 vP;
+        vec3 turned(vec3 q) {
+          vec3 p = (q - uC) / uR; vP = p;
+          float cy = cos(uYaw), sy = sin(uYaw);
+          p.xz = vec2(cy * p.x - sy * p.z, sy * p.x + cy * p.z);
+          float n = dot(p, p), k = 1.0 / (n + 1.0), a = 2.0 * p.z * k, w = (n - 1.0) * k, c = cos(uTurn), s = sin(uTurn);
           float a2 = c * a - s * w, w2 = s * a + c * w, d = 1.0 / max(1e-6, 1.0 - w2);
-          vec3 o = vec3(2.0 * p.x * k * d, a2 * d * uFlipY, 2.0 * p.z * k * d);
+          vec3 o = vec3(2.0 * p.x * k * d, 2.0 * p.y * k * d, a2 * d);
           vFar = length(o) * uR; vIn = n;
+          o.xz = vec2(cy * o.x + sy * o.z, -sy * o.x + cy * o.z);
           return uC + o * uR;
         }
         void main() {`)
       .replace('#include <project_vertex>', `
-        vec4 wPos = modelMatrix * vec4(transformed, 1.0);
-        vec4 mvPosition = viewMatrix * vec4(turned(wPos.xyz), 1.0);
+        vec4 mvPosition = viewMatrix * modelMatrix * vec4(turned(transformed), 1.0);
         gl_Position = projectionMatrix * mvPosition;`);
     s.fragmentShader = s.fragmentShader
-      .replace('void main() {', 'uniform float uKeep; varying float vFar; varying float vIn;\nvoid main() {\n if (vFar > 70.0 || (uKeep > 0.5 && vIn < 1.0)) discard;');
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb *= uTone;' + (grid ? /* glsl */ `
+          vec3 g = normalize(vP); vec2 ll = vec2(atan(g.x, g.z), asin(clamp(g.y, -1.0, 1.0))) * 57.2958 / 15.0;
+          vec2 e = abs(fract(ll - 0.5) - 0.5) / max(fwidth(ll), vec2(1e-4)); float line = 1.0 - min(min(e.x, e.y), 1.0);
+          gl_FragColor.a = mix(gl_FragColor.a, 0.75, line * smoothstep(14.0, 4.0, vFar)) * smoothstep(40.0, 14.0, vFar);` : ''))
+      .replace('void main() {', `uniform vec3 uTone; varying float vFar; varying float vIn; varying vec3 vP;
+        void main() {
+          if (vFar > 60.0 || vIn < 1.0) discard; // each copy draws only what began outside the ball`);
   };
-  m.customProgramCacheKey = () => 'insideout' + (basic ? 'b' : '');
+  m.customProgramCacheKey = () => 'insideout' + (basic ? 'b' : '') + (grid ? 'g' : '');
   return m;
+}
+
+// ---- standing where someone else stands ----
+// move a group so that the place `pos` in it, looking along `yaw` (0 = away, -z), comes to where the player is
+export function standAt(app, group, pos, yaw = 0) {
+  group.rotation.set(0, -yaw, 0);
+  group.position.copy(pos).negate().applyEuler(group.rotation);
+  if (!app.xrActive) group.position.z += 0.55; // the desktop camera stands a little back
+  group.updateMatrixWorld(true);
 }
 
 // put models into a throw-away group and bake them. spec: [key, x, z, scale, turn, y]

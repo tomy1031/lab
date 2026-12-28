@@ -83,11 +83,11 @@ export function shadowAngle(ro, rs) {
 // ---- turning space inside out ----
 // inversion in a sphere (centre 0, radius R): far away <-> the centre
 export const invert = (p, R) => { const k = (R * R) / (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]); return p.map((v) => v * k); };
-// the same thing reached smoothly: lift to a sphere in 4D, turn it by th in the (y, w) plane, project back.
-// th = 0: nothing; th = PI: inversion (with up and down swapped)
+// the same thing reached smoothly: lift to a sphere in 4D, turn it by th in the (z, w) plane, project back.
+// th = 0: nothing; th = PI: inversion (with near and far swapped)
 export function turnInsideOut([x, y, z], R, th) {
   const X = x / R, Y = y / R, Z = z / R, n = X * X + Y * Y + Z * Z, k = 1 / (n + 1);
-  const a = 2 * Y * k, w = (n - 1) * k, c = Math.cos(th), s = Math.sin(th);
+  const a = 2 * Z * k, w = (n - 1) * k, c = Math.cos(th), s = Math.sin(th);
   const a2 = c * a - s * w, w2 = s * a + c * w, d = 1 / Math.max(1e-9, 1 - w2);
-  return [2 * X * k * d * R, a2 * d * R, 2 * Z * k * d * R];
+  return [2 * X * k * d * R, 2 * Y * k * d * R, a2 * d * R];
 }
