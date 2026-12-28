@@ -1,5 +1,6 @@
-// world/flora.js — procedural jungle / beach / grassland vegetation, drawn with InstancedMesh. Each harvestable
-// instance is also a "node" in the resource registry (world/nodes.js) so it can be gathered, chopped and regrow.
+// world/flora.js — procedural jungle / beach / grassland vegetation. This file decides what grows where; what is drawn
+// from where you stand (and how finely) is world/flora/field.js. Each harvestable instance is also a "node" in the
+// resource registry (world/nodes.js) so it can be gathered, chopped and regrow.
 //
 // Node kinds: palm, tree, bamboo, bush_berry, bush, fern, grass_tuft, herb, rock, boulder, driftwood,
 //             banana, vine, mushroom, aloe, shell, seaweed, flint, clay, sugarcane, nest.
@@ -11,31 +12,63 @@ import { RNG, clamp, smoothstep } from '../core/rng.js';
 import { LAYOUT } from './terrain.js';
 import * as B from './flora/builders.js';
 import { GrassCarpet } from './flora/carpet.js';
+import { PlantField } from './flora/field.js';
 
-// -------------------------------------------------------------- the wind-sway material
-function swayMaterial(strength) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
-  m.userData.uniforms = { uTime: { value: 0 }, uWind: { value: 0.3 } };
+// -------------------------------------------------------------- the plant material: wind sway + growing in at a distance
+const WIND = { uTime: { value: 0 }, uWind: { value: 0.3 } };
+function plantMaterial(Mat, o, strength, fade, near) {
+  const m = new Mat({ vertexColors: true, ...o });
+  const own = { uSway: { value: strength }, uFade: { value: new THREE.Vector3(fade ? fade * 0.72 : 1e8, fade || 1e9, near) } };
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, m.userData.uniforms);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uWind;')
+    Object.assign(sh.uniforms, WIND, own);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uWind; uniform float uSway; uniform vec3 uFade;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
   vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
 #else
   vec3 ip = vec3(0.0);
 #endif
-  float sway = (${strength.toFixed(3)}) * max(0.0, transformed.y) * (0.25 + uWind * 1.3);
-  float ph = ip.x * 0.3 + ip.z * 0.2;
-  transformed.x += sin(uTime * (1.2 + uWind) + ph) * sway * 0.06;
-  transformed.z += cos(uTime * (1.0 + uWind) + ip.z * 0.3) * sway * 0.04;
-  // leaf flutter on the fine parts (tiny, scaled by height so trunks barely move)
-  float fl = sin(uTime * (2.6 + uWind * 2.0) + transformed.x * 2.1 + transformed.z * 1.7 + ph) * 0.012 * (0.3 + uWind) * min(1.0, transformed.y * 0.3);
-  transformed.y += fl * ${Math.min(1, strength + 0.2).toFixed(2)};
-  transformed.x += fl * 0.6;`);
+  if (uSway > 0.0) {
+    float sway = uSway * max(0.0, transformed.y) * (0.25 + uWind * 1.3);
+    float ph = ip.x * 0.3 + ip.z * 0.2;
+    transformed.x += sin(uTime * (1.2 + uWind) + ph) * sway * 0.06;
+    transformed.z += cos(uTime * (1.0 + uWind) + ip.z * 0.3) * sway * 0.04;
+    // leaf flutter on the fine parts (tiny, scaled by height so trunks barely move)
+    float fl = sin(uTime * (2.6 + uWind * 2.0) + transformed.x * 2.1 + transformed.z * 1.7 + ph) * 0.012 * (0.3 + uWind) * min(1.0, transformed.y * 0.3);
+    transformed.y += fl * min(1.0, uSway + 0.2);
+    transformed.x += fl * 0.6;
+  }
+  // grows in over the last metres; a thicket (uFade.z) gives way when you push through it
+  float away = distance(ip.xz, cameraPosition.xz);
+  transformed *= (1.0 - smoothstep(uFade.x, uFade.y, away)) * mix(1.0, smoothstep(0.35, 1.7, away), uFade.z);`);
   };
   return m;
 }
+const MATS = {
+  tree: [{ roughness: 0.85, side: THREE.DoubleSide }, 0.3], mid: [{ roughness: 0.85, side: THREE.DoubleSide }, 0.6], low: [{ roughness: 0.85, side: THREE.DoubleSide }, 1.2],
+  rock: [{ roughness: 0.95, flatShading: true }, 0], glass: [{ roughness: 0.28, metalness: 0.15, flatShading: true }, 0],
+  thicket: [{ roughness: 0.85, side: THREE.DoubleSide }, 0.6],
+  decal: [{ roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 0],
+};
+
+// how far each kind is drawn, in metres at low quality (js/world/flora/field.js): view = [full model until, light redraw
+// until, gone by] (0 = for ever); mids / fars = how many redrawn shapes stand in for all variants
+const VIEW = {
+  tree: { view: [42, 110, 0], mids: 9, fars: 4, pad: 8, group: (v) => (v < 3 ? 0 : 1) },
+  palm: { view: [40, 130, 0], mids: 5, fars: 2, pad: 5 },
+  bamboo: { view: [22, 80, 320], mids: 3, fars: 1, pad: 3 },
+  boulder: { view: [28, 0, 0], mids: 2, pad: 2.5 },
+  banana: { view: [15, 55, 150], mids: 2, fars: 1, pad: 3.5 },
+  vine: { view: [20, 0, 75], mids: 2, pad: 3 },
+  bush: { view: [16, 50, 140], mids: 3, fars: 1 }, bush_berry: { view: [16, 50, 120], mids: 1, fars: 1 },
+  bigleaf: { view: [15, 42, 100], mids: 2, fars: 1 }, thicket: { view: [18, 60, 170], mids: 3, fars: 1 },
+  fern: { view: [16, 0, 60], mids: 2 }, fern2: { view: [16, 0, 60], mids: 1 },
+  grass_tuft: { view: [16, 0, 70], mids: 1 }, tallgrass: { view: [17, 0, 110], mids: 1 }, dunegrass: { view: [17, 0, 85], mids: 1 },
+  groundleaf: { view: [14, 0, 50], mids: 1 }, creeper: { view: [16, 0, 55], mids: 1 },
+  reed: { view: [16, 0, 95], mids: 1 }, sugarcane: { view: [17, 0, 100], mids: 1 },
+  rock: { view: [17, 0, 70], mids: 1 }, driftwood: { view: [0, 0, 80] },
+};
+const SMALL = { view: [0, 0, 36] };
 
 const ALL_LAND = { beach: 1, rocks: 1, jungle: 1, grass: 1, hill: 1 };
 const TAU = Math.PI * 2;
@@ -48,21 +81,28 @@ export class Flora {
   constructor(scene, terrain, nodes, seed = 7, quality = 'high') {
     this.scene = scene; this.terrain = terrain; this.nodes = nodes; this.quality = quality;
     this.rng = new RNG(seed * 13 + 5);
+    this.deco = new RNG(seed * 13 + 6);
     this.dens = quality === 'low' ? 0.55 : quality === 'mid' ? 0.8 : 1;
-    this.materials = {
-      tree: swayMaterial(0.3),
-      mid: swayMaterial(0.6),
-      low: swayMaterial(1.2),
-      rock: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }),
-      glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.15, flatShading: true }),
-      decal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    };
-    this.meshes = {};
+    // the headset and phones get the cheap light model: on matt low-poly leaves you can hardly tell
+    this.Mat = quality === 'low' ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
+    this.materials = new Map();
+    this.field = new PlantField(scene, { reach: quality === 'low' ? 1 : quality === 'mid' ? 1.6 : 2.3, shadows: quality !== 'low' });
+    this.geos = {};
     this.counts = {};
     this.placed = {};
     this.carpet = null;
     const sp = terrain.shorePoint(Math.atan2(95, 150), 1.5);
     this.start = { x: sp.x, z: sp.z };
+  }
+
+  /** the material of a family, growing in over the last metres before `gone` (0 = drawn for ever) */
+  material(kind, gone = 0) {
+    const key = `${kind}:${gone}`;
+    if (!this.materials.has(key)) {
+      const [o, sway] = MATS[kind], { roughness, metalness, ...rest } = o;
+      this.materials.set(key, plantMaterial(this.Mat, this.Mat === THREE.MeshStandardMaterial ? o : rest, sway, gone, kind === 'thicket' ? 1 : 0));
+    }
+    return this.materials.get(key);
   }
 
   // ---------------------------------------------------------------- field helpers
@@ -159,6 +199,8 @@ export class Flora {
       gen: (ctx) => [...ctx.pickZone(['hill'], 14, 14), ...ctx.pickZone(['rocks'], 10, 0, (x, z, y) => y > 1.2), ...ctx.nearPlaced('palm', 14, 0.5, 1.1, ['beach', 'grass'])] });
 
     // ================================================================ decoration (unregistered)
+    out.push({ kind: 'thicket', reg: false, mat: 'thicket', count: 900, vars: [0.29, 0.34, 0.25].map((h) => plain(() => B.thicketGeometry(seed(), h), { s: [0.8, 1.2] })),
+      zones: { jungle: 1, grass: 0.03 }, minH: 3, maxH: 40, clump: [0.045, 0.0, 61], group: [1, 3, 3.5], minStream: 3.2, openStart: true, off: 1.6 });
     out.push({ kind: 'bigleaf', reg: false, mat: 'mid', count: 700, vars: [
       plain(() => B.bigLeafGeometry(seed(), 0), { s: [0.9, 1.4] }), plain(() => B.bigLeafGeometry(seed(), 0), { s: [0.9, 1.4] }),
       plain(() => B.bigLeafGeometry(seed(), 1), { s: [0.9, 1.4] }), plain(() => B.bigLeafGeometry(seed(), 1), { s: [0.9, 1.4] }), plain(() => B.bigLeafGeometry(seed(), 2), { s: [0.9, 1.3] }),
@@ -181,7 +223,8 @@ export class Flora {
 
   // ---------------------------------------------------------------- build
   build() {
-    const t = this.terrain, rng = this.rng;
+    const t = this.terrain;
+    let rng = this.rng;
     const dummy = new THREE.Object3D(), tint = new THREE.Color();
     // occupancy grid for solids (trunks must not overlap)
     const occ = new Map();
@@ -221,7 +264,9 @@ export class Flora {
     };
 
     for (const spec of this.specs()) {
-      const target = Math.round(spec.count * this.dens);
+      // decoration has dice of its own, so that how much there is of it changes nothing you can use
+      if (spec.reg === false) rng = this.deco;
+      const target = Math.round(spec.count * (spec.reg === false ? Math.max(0.85, this.dens) : this.dens));
       const vars = spec.vars;
       const geos = vars.map((v) => v.g || v.b());
       const items = [];
@@ -242,6 +287,7 @@ export class Flora {
           if (this.streamD(x, z) < (spec.minStream ?? 3.5)) return null;
           if (!t.isLand(x, z, 0.3)) return null;
         } else if (zone !== 'stream' && !t.isLand(x, z, 0.0)) return null;
+        if (spec.off && !occFree(x, z, spec.off)) return null;
         if (spec.openStart && Math.hypot(x - this.start.x, z - this.start.z) < 14) return null;
         return { zone, y };
       };
@@ -287,8 +333,8 @@ export class Flora {
     this._buildVines(dummy, tint);
 
     // ---- near-player grass carpet
-    this.carpet = new GrassCarpet(this.scene, t, this.materials.low, this.dens);
-    this.carpet.update({ x: this.start.x, z: this.start.z });
+    this.carpet = new GrassCarpet(this.scene, t, (r) => this.material('low', r), this.quality === 'low' ? 0.8 : this.dens);
+    this.field.extra.push(this.carpet);
   }
 
   _tint(c, amp, bananaTint) {
@@ -300,59 +346,43 @@ export class Flora {
   _emit(spec, geos, items, dummy, tint) {
     const per = geos.map(() => []);
     for (const it of items) per[it.v].push(it);
-    const reg = spec.reg !== false;
+    const V = VIEW[spec.kind] || SMALL, reg = spec.reg !== false, amp = spec.tint ?? 0.3;
+    const sets = this.field.addKind(geos.map((geo, v) => ({ geo, n: per[v].length })), { name: spec.kind, mat: this.material(spec.mat, V.view[2] * this.field.reach), cast: spec.cast, solid: spec.solid, ...V });
     geos.forEach((geo, v) => {
-      const list = per[v];
-      if (!list.length) return;
-      const mesh = new THREE.InstancedMesh(geo, this.materials[spec.mat], list.length);
-      mesh.castShadow = !!spec.cast;
-      mesh.receiveShadow = true;
-      mesh.name = `${spec.kind}#${v}`;
-      const vv = spec.vars[v];
-      const amp = spec.tint ?? 0.3;
+      const list = per[v], set = sets[v], vv = spec.vars[v];
       list.forEach((p, i) => {
         dummy.position.set(p.x, p.y - (spec.lift ?? 0.05), p.z);
         dummy.rotation.set(0, p.rot, 0);
         dummy.scale.setScalar(p.s);
         dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-        mesh.setColorAt(i, this._tint(tint, amp));
+        set.setMatrixAt(i, dummy.matrix);
+        set.setColorAt(i, this._tint(tint, amp));
         if (reg) {
           const cr = spec.solid ? (vv.cr || 0.4) * p.s : 0;
-          this.nodes.add({ kind: spec.kind, x: p.x, y: p.y, z: p.z, r: (vv.r ?? 0.6) * p.s, mesh, index: i, matrix: dummy.matrix.clone(), scale: p.s, height: geo.userData?.height, solid: !!spec.solid, cr, variant: v });
+          this.nodes.add({ kind: spec.kind, x: p.x, y: p.y, z: p.z, r: (vv.r ?? 0.6) * p.s, mesh: set, index: i, matrix: dummy.matrix.clone(), scale: p.s, height: geo.userData?.height, solid: !!spec.solid, cr, variant: v });
         }
       });
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
-      this.scene.add(mesh);
-      (this.meshes[spec.kind] ||= []).push(mesh);
-      this.counts[spec.kind] = (this.counts[spec.kind] || 0) + list.length;
+      if (list.length) this.counts[spec.kind] = (this.counts[spec.kind] || 0) + list.length;
     });
+    (this.geos[spec.kind] ||= []).push(...geos);
   }
 
   _buildVines(dummy, tint) {
     const trees = this.placed.tree || [];
     const rng = this.rng;
-    const treeSpec = this._treeVarsCache;
-    // rebuild the tree geometries' info: the tree meshes' geometries carry userData.top
-    const meshes = this.meshes.tree || [];
-    const byVariant = new Map();
-    for (const m of meshes) byVariant.set(+m.name.split('#')[1], m.geometry);
+    const byVariant = this.geos.tree || []; // the tree geometries carry userData.top
     const per = new Map();
     for (const p of trees) {
-      const g = byVariant.get(p.v);
+      const g = byVariant[p.v];
       if (!g || !g.userData.top || g.userData.crown !== 2.2 || p.s < 0.8) continue;
       if (!this._vineOK(p.v)) continue;
       if (rng.next() > 0.3) continue;
       (per.get(p.v) || per.set(p.v, []).get(p.v)).push(p);
     }
     for (const [v, list] of per) {
-      const tg = byVariant.get(v);
-      const geo = B.vineGeometry(rng.int(1, 1e6), tg);
+      const geo = B.vineGeometry(rng.int(1, 1e6), byVariant[v]);
       const { anchor } = geo.userData;
-      const mesh = new THREE.InstancedMesh(geo, this.materials.mid, list.length);
-      mesh.receiveShadow = true; mesh.name = `vine#${v}`;
+      const mesh = this.field.addKind([{ geo, n: list.length }], { name: `vine${v}`, mat: this.material('mid', VIEW.vine.view[2] * this.field.reach), ...VIEW.vine, mids: 1 })[0];
       list.forEach((p, i) => {
         dummy.position.set(p.x, p.y - 0.05, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
@@ -361,19 +391,31 @@ export class Flora {
         const vx = p.x + (anchor.x * cs + anchor.z * sn) * p.s, vz = p.z + (-anchor.x * sn + anchor.z * cs) * p.s;
         this.nodes.add({ kind: 'vine', x: vx, y: p.y, z: vz, r: 0.4, pickY: 1.2, mesh, index: i, matrix: dummy.matrix.clone(), scale: p.s, variant: v, solid: false, cr: 0 });
       });
-      mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; mesh.computeBoundingSphere();
-      this.scene.add(mesh);
-      (this.meshes.vine ||= []).push(mesh);
       this.counts.vine = (this.counts.vine || 0) + list.length;
     }
   }
   _vineOK(v) { return [3, 4, 5, 7].includes(v); }
 
-  update(time, wind, camPos) {
-    for (const m of [this.materials.tree, this.materials.mid, this.materials.low]) {
-      m.userData.uniforms.uTime.value = time;
-      m.userData.uniforms.uWind.value = wind;
-    }
-    if (camPos && this.carpet) this.carpet.update(camPos);
+  /** bare ground under buildings and fires: sites = [{ x, z, rot, def: { size: [w, d], water } }] */
+  clear(sites) {
+    const list = sites.filter((s) => s.def?.size && !s.def.water).map((s) => ({ x: s.x, z: s.z, c: Math.cos(s.rot || 0), s: Math.sin(s.rot || 0), w: s.def.size[0] / 2 + 0.2, d: s.def.size[1] / 2 + 0.2 }));
+    const key = JSON.stringify(list);
+    if (key === this.cleared) return;
+    this.cleared = key;
+    const inside = (x, z) => list.some((r) => { const dx = x - r.x, dz = z - r.z; return Math.abs(dx * r.c - dz * r.s) < r.w && Math.abs(dx * r.s + dz * r.c) < r.d; });
+    this.field.clear(inside);
+    this.carpet.clear(inside);
+    this.onClear?.(inside);
+    // what is under a floor cannot be picked either
+    for (const n of this.covered || []) if (!inside(n.x, n.z)) { n.covered = false; n.alive = true; }
+    this.covered = [];
+    for (const r of list) for (const n of this.nodes.query(r.x, r.z, Math.hypot(r.w, r.d), (q) => q.mesh && !q.solid && q.kind !== 'vine')) if (inside(n.x, n.z)) { n.covered = true; n.alive = false; }
+    for (const n of this.nodes.all.values()) if (n.covered) this.covered.push(n);
+  }
+
+  update(time, wind, camPos, camera, renderer) {
+    WIND.uTime.value = time;
+    WIND.uWind.value = wind;
+    if (camPos && camera) this.field.update(camPos, camera, renderer);
   }
 }

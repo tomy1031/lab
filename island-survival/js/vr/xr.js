@@ -19,6 +19,8 @@ import { defOf, nameOf } from '../ui/common.js';
 import { loadSettings, saveSettings } from '../core/save.js';
 import { StepDetector, ArmSwingDetector, swingAxis } from './locomotion.js';
 import { VRGuide } from './guide.js';
+import { VRHands } from './vrhands.js';
+import { FirePlay } from './fireplay.js';
 
 const SNAP = Math.PI / 6;
 const METHODS = [['tie', '結ぶ'], ['carve', '削る'], ['weave', '編む'], ['mix', '混ぜる'], ['knap', '割る'], ['heat', '火に かける'], ['pack', '詰める']];
@@ -88,7 +90,8 @@ export class IslandXR {
     g.vrActive = true;
     document.body.classList.add('in-vr');
     // the headset drives the frames from now on (the page's own loop stops itself, see Game.loopRaf)
-    r.setAnimationLoop((t) => g.frame(t));
+    // (on xr, not on the renderer: r.setAnimationLoop would also restart the page's loop and draw every frame twice)
+    r.xr.setAnimationLoop((t) => g.frame(t));
     this.guide.on = loadSettings().vrGuide !== false;
     this.toasts.push(this.guide.on ? 'VR で 島へ。手元の ガイドに ボタンの 使い方。消すのは B → ガイド' : 'VR で 島へ。左スティック：歩く　トリガー：する　B：メニュー', 'info');
     return s;
@@ -100,11 +103,12 @@ export class IslandXR {
     const g = this.game;
     this.session = null;
     g.vrActive = false;
-    this.r.setAnimationLoop(null);
+    this.r.xr.setAnimationLoop(null);
     this.r.xr.enabled = false;
     document.body.classList.remove('in-vr');
     if (this.group) this.group.visible = false;
     if (this.menuOpen) this.closeMenu();
+    if (this.fire?.active) this.fire.cancel();
     g.player.aim = null;
     g.player.vr = false;
     this.gestures = [];
@@ -121,22 +125,18 @@ export class IslandXR {
     if (this.group) { this.group.visible = true; if (this.group.parent !== scene) scene.add(this.group); return; }
     this.group = new THREE.Group(); this.group.name = 'vr';
     scene.add(this.group);
-    const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
     this.ctrl = [0, 1].map((i) => {
       const ray = this.r.xr.getController(i), grip = this.r.xr.getControllerGrip(i);
       const c = { i, ray, grip, hand: i ? 'right' : 'left', source: null, laser: new VRLaser() };
       ray.add(c.laser.mesh);
-      // a simple controller body (no network needed for models)
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.08, 4, 8), mat('#2a2923'));
-      body.rotation.x = Math.PI / 2 - 0.5; body.position.set(0, -0.01, 0.04);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 6, 18), mat('#1f7f86'));
-      ring.position.set(0, 0.02, -0.01); ring.rotation.x = 0.4;
-      grip.add(body, ring);
       ray.addEventListener('connected', (e) => { c.hand = e.data?.handedness || c.hand; c.source = e.data; this.placeWrist(); });
       ray.addEventListener('disconnected', () => { c.source = null; });
       this.group.add(ray, grip);
       return c;
     });
+    this.hands = new VRHands(this);
+    this.fire = this.game.fireplay = new FirePlay(this);
+    this.group.add(this.hands.group);
     this.wrist = new VRWrist();
     this.prompt = new VRPrompt();
     this.toasts = new VRToasts();
@@ -172,6 +172,13 @@ export class IslandXR {
 
   hand(side) { return this.ctrl?.find((c) => c.hand === side && c.source) || this.ctrl?.find((c) => c.hand === side) || (side === 'right' ? this.ctrl?.[1] : this.ctrl?.[0]); }
   gp(side) { return this.hand(side)?.source?.gamepad || null; }
+  /** shake the controller: side 'left' | 'right' | 'both', k 0…1, ms */
+  buzz(side, k, ms = 40) {
+    for (const s of side === 'both' ? ['left', 'right'] : [side]) {
+      const h = this.gp(s)?.hapticActuators?.[0];
+      try { h?.pulse?.(clamp(k, 0, 1), ms); } catch { /* no motor */ }
+    }
+  }
   edge(key, now) { const was = !!this.prev[key]; this.prev[key] = now; return now && !was; }
   fall(key, now) { const was = !!this.prev[key]; this.prev[key] = now; return !now && was; }
   headYaw() { this.game.renderer.camera.getWorldQuaternion(_q); _e.setFromQuaternion(_q); return _e.y; }
@@ -204,7 +211,7 @@ export class IslandXR {
     const paused = g.paused || P.frozen || g.sys.player?.sleeping;
     if (!paused && Number.isFinite(cam.position.x)) { P.pos.x = cam.position.x + ex; P.pos.z = cam.position.z + ez; }
     this.preMove = P.pos.clone();
-    const uiOpen = this.menuOpen || !!g.handwork?.active;
+    const uiOpen = this.menuOpen || !!g.handwork?.active || !!this.fire.active;
     const placing = !!g.placement?.active;
     const lx = L?.axes?.[2] ?? 0, ly = L?.axes?.[3] ?? 0, rx = R?.axes?.[2] ?? 0, ry = R?.axes?.[3] ?? 0;
     this.axes.x = uiOpen ? 0 : dz(lx); this.axes.y = uiOpen ? 0 : -dz(ly);
@@ -235,6 +242,7 @@ export class IslandXR {
     if (bDown || yDown) {
       if (this.menuOpen) this.closeMenu();
       else if (g.handwork?.active) g.handwork.cancel();
+      else if (this.fire.active) this.fire.cancel();
       else if (placing) g.placement.cancel();
       else if (it?.activity) it.cancelActivity();
       else this.openMenu(['result', 'rescue', 'item', 'eat'].includes(this.page) ? 'items' : this.page);
@@ -257,6 +265,12 @@ export class IslandXR {
       it.holdE = A || (trig && !!it.activity);
       this.motion(dt, yaw, grip, it);
     } else { this.relPrev = null; if (g.input?.mouse) g.input.mouse.left = false; if (it) it.holdE = false; }
+    this.hands.update(dt);
+    if (this.fire.active && !this.menuOpen) {
+      if (aDown) this.fire.auto();
+      if (this.fire.active && (trigDown || this.edge('LtrigF', btn(L, 0)))) this.fire.active.trig = true;
+      this.fire.update(dt);
+    }
     this.ui(dt);
   }
 
@@ -339,6 +353,7 @@ export class IslandXR {
     const c = Math.cos(d), s = Math.sin(d);
     this.W.x = cam.position.x - (hx * c + hz * s); this.W.z = cam.position.z - (-hx * s + hz * c);
     this.yaw += d;
+    if (this.hands) this.hands.skip = 3; // the world jumped, not the hand
     this.applyOffset();
   }
 
@@ -391,7 +406,7 @@ export class IslandXR {
       if (this.edge('mDown', ry > 0.7)) this.menuAction('scroll:down');
       if (this.edge('mUp', ry < -0.7)) this.menuAction('scroll:up');
     }
-    right.laser.mesh.visible = true;
+    right.laser.mesh.visible = !this.fire.active || this.menuOpen; // both hands are busy: nothing to point at
     right.laser.update({ length: hit ? len : (g.placement?.active || g.sys.interact?.target ? 2.4 : 1.2), hit, color });
     const left = this.hand('left'); if (left && left !== right) left.laser.mesh.visible = false;
     return hit || this.menuOpen || !!hw;
@@ -413,23 +428,22 @@ export class IslandXR {
       this.wristT = 0.5;
       const s = P.body.s, held = P.heldStack?.();
       this.wrist.update({ hp: s.hp, food: s.food, water: s.water, rest: s.rest, morale: s.morale, stamina: ((s.stamina ?? 100) / (s.staminaMax || 100)) * 100, bodyTemp: s.bodyTemp, wet: s.wet,
-        day: g.clock.day, days: g.setup?.days || 0, time: g.clock.label?.() || '', weather: g.sys.weather?.name || '', held: held ? nameOf(g, held) : '', conditions: (P.body.visible?.() || []).map((c) => c.name) });
+        day: g.clock.day, days: g.setup?.days || 0, time: (g.clock.label?.() || '').replace(/^.*日目\s*/, ''), weather: g.sys.weather?.name || '', held: held ? nameOf(g, held) : '', conditions: (P.body.visible?.() || []).map((c) => c.name) });
     }
     // the prompt by the view: what you point at and its options (↑↓ on the right stick), or the work in progress
     const it = g.sys.interact, t = it?.target, act = it?.activity ? g.activity : null;
-    const free = !this.menuOpen && !g.handwork?.active && !g.placement?.active && !g.paused;
+    const free = !this.menuOpen && !g.handwork?.active && !g.placement?.active && !g.paused, fire = this.fire.active && !this.menuOpen ? this.fire.hud : null;
     let pr = null;
-    if (free && act) {
-      const pc = Math.round(clamp(act.progress || 0, 0, 1) * 100);
-      const bar = '■'.repeat(Math.round(pc / 10)) + '□'.repeat(10 - Math.round(pc / 10));
-      pr = { label: `${vrText(act.label)}${act.phase && !/^[a-z_]+$/.test(act.phase) ? `（${vrText(act.phase)}）` : ''}`, options: [{ label: `${bar} ${pc}%`, ok: true }, ...(act.hint ? [{ label: vrText(act.hint), ok: true }] : [])], index: 0 };
+    if (fire) pr = fire;
+    else if (free && act) {
+      pr = { label: `${vrText(act.label)}${act.phase && !/^[a-z_]+$/.test(act.phase) ? `（${vrText(act.phase)}）` : ''}`, progress: Math.round(clamp(act.progress || 0, 0, 1) * 50) / 50, hint: act.hint ? vrText(act.hint) : '' };
     } else if (free && t) {
       const sp = t.node?.data?.species;
       const name = t.type === 'node' ? (sp && g.sys.knowledge?.nameOf?.(sp)) || '' : t.label || '';
       pr = { label: /^[a-z0-9_]+$/.test(name) ? '' : name, options: t.options.map((o) => ({ label: vrText(o.label), ok: o.ok !== false, reason: o.reason && vrText(o.reason) })), index: it.optIndex || 0 };
     }
     this.prompt.update(pr);
-    if (pr) { const a = yaw - 0.42; this.prompt.mesh.position.set(cam.position.x - Math.sin(a) * 0.85, cam.position.y - 0.2, cam.position.z - Math.cos(a) * 0.85); this.prompt.mesh.rotation.set(-0.2, a, 0, 'YXZ'); }
+    if (pr) { const a = yaw - (fire ? 0 : 0.42); this.prompt.mesh.position.set(cam.position.x - Math.sin(a) * 0.85, cam.position.y - 0.2, cam.position.z - Math.cos(a) * 0.85); this.prompt.mesh.rotation.set(-0.2, a, 0, 'YXZ'); }
     // toasts: lazily follow the view, below it
     _v.set(cam.position.x - Math.sin(yaw) * 1.1, cam.position.y - 0.55, cam.position.z - Math.cos(yaw) * 1.1);
     this.toasts.mesh.position.lerp(_v, 1 - Math.exp(-4 * dt));
@@ -452,7 +466,8 @@ export class IslandXR {
     if (this.gestures.length) this.gestureShown = 0.6;
     const mode = this.menuOpen ? 'menu' : g.handwork?.active ? 'work' : g.placement?.active ? 'place' : it?.activity ? 'activity' : 'world';
     const grips = { left: this.hand('left')?.source ? this.hand('left').grip : null, right: this.hand('right')?.source ? this.hand('right').grip : null };
-    this.guide.update(grips, cam, { mode, move: this.move, held: it?.heldInfo?.()?.kind, target: !!t }, { left: pressedOf(L, 'left'), right: pressedOf(R, 'right') });
+    this.guide.update(grips, cam, { mode, move: this.move, held: it?.heldInfo?.()?.kind, target: !!t }, { left: pressedOf(L, 'left'), right: pressedOf(R, 'right') },
+      { away: this.hands.busy(dt), tool: this.hands.name && this.hands.name !== 'none' });
     // the work table
     const hw = g.handwork?.active;
     if (hw && hw !== this.hwFor) {

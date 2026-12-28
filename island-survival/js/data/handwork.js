@@ -16,6 +16,7 @@ export const HINTS = {
   tend: ['色を 見る。きつね色に なったら 返す', '煙が 止まったら おろす'],
   place: ['下から 順に。こぼさない ように'],
   hold: ['力を 入れすぎず、ぬかず。帯の 中で じっと', 'はなす ときは そっと'],
+  blow: ['ふーっ、ふーっと 一定の 間で。せわしいと 散り、止めると 消える'],
 };
 
 /** how each input works, shown under the hint (mouse·keys / touch / gesture) */
@@ -28,6 +29,7 @@ export const CONTROLS = {
   stir: { mouse: '押したまま 円を 描く', touch: '指で 円を 描く', gesture: '人さし指で 円' },
   tend: { mouse: 'E・クリックで 返す／おろす、スペースで あおぐ', touch: 'タップで 返す、上へ スワイプで おろす', gesture: '手首を 返す／つかんで 引く' },
   place: { mouse: 'ドラッグして 枠へ', touch: 'ドラッグして 枠へ', gesture: 'つまんで 運んで はなす' },
+  blow: { mouse: 'クリックか スペースで ひと吹き', touch: 'タップで ひと吹き', gesture: '手を 前へ 押し出して あおぐ' },
   choose: { mouse: 'クリック（1・2・3 キーでも）', touch: 'タップ', gesture: 'つまんで 選ぶ' },
   hold: { mouse: '押したまま 上下で 力（W・S でも）。はなす ＝ 手を はなす', touch: '押したまま 指を 上下', gesture: 'グーの まま 手の 高さ' },
 };

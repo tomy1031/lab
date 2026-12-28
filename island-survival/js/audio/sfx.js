@@ -212,6 +212,34 @@ const SOUNDS = {
     v.n(1.5, 0.5, { f: 1000, q: 0.8, vol: 0.4 });
     v.o(1.75, 0.3, { f: 55, f2: 30, vol: 0.5 });
   },
+  // the axe going in: thud of the trunk + the dry bite of the edge (volume = how hard)
+  chop_bite(v) {
+    v.o(0, 0.2, { f: 165, f2: 58, vol: 1 });
+    v.o(0, 0.09, { type: 'triangle', f: 520, f2: 210, vol: 0.32 });
+    v.n(0, 0.1, { f: 820, q: 1.3, vol: 0.75 });
+    v.n(0, 0.018, { type: 'highpass', f: 3400, vol: 0.55 });
+    for (let i = 0; i < 3; i++) v.n(0.05 + i * rnd(0.03, 0.07), 0.03, { type: 'highpass', f: 2600, vol: 0.12 }); // chips
+  },
+  creak(v) {
+    const d = rnd(0.7, 1.2), base = rnd(85, 130), wob = Array.from({ length: 28 }, (_, i) => base + i * 0.8 + rnd(-14, 14));
+    v.o(0, d, { type: 'sawtooth', curve: wob, vol: 0.2, fl: 520, ft: 'bandpass', q: 7, a: 0.12 });
+    v.o(0.05, d * 0.8, { type: 'square', curve: wob.map((f) => f * 2.02), vol: 0.05, fl: 900, ft: 'bandpass', q: 5, a: 0.2 });
+  },
+  tree_crack(v) {
+    for (let i = 0; i < 9; i++) { const t = i * rnd(0.05, 0.13); v.n(t, 0.05, { type: 'highpass', f: rnd(1200, 2400), vol: rnd(0.25, 0.65) }); v.o(t, 0.05, { f: rnd(180, 340), f2: 80, vol: 0.4 }); }
+    const c = Array.from({ length: 30 }, (_, i) => 150 - i * 2.2 + rnd(-16, 16));
+    v.o(0, 1.7, { type: 'sawtooth', curve: c, vol: 0.22, fl: 480, ft: 'bandpass', q: 6, a: 0.1 });
+    v.n(0.7, 2.2, { buf: 'pink', f: 900, f2: 4200, q: 0.5, vol: 0.32, a: 1.4 }); // the crown rushing down
+  },
+  tree_down(v) {
+    v.n(0, 1.7, { buf: 'brown', type: 'lowpass', f: 700, f2: 110, vol: 1.1, a: 0.01 });
+    v.o(0, 0.75, { f: 72, f2: 27, vol: 1 });
+    v.n(0.02, 0.6, { f: 1000, q: 0.8, vol: 0.45 });
+    v.n(0.05, 1.5, { buf: 'pink', f: 4000, q: 0.5, vol: 0.4, a: 0.05 });
+    v.o(0.34, 0.35, { f: 58, f2: 30, vol: 0.5 });
+    for (let i = 0; i < 5; i++) v.n(0.08 + i * rnd(0.05, 0.16), 0.05, { type: 'highpass', f: 1700, vol: 0.3 });
+  },
+  whoosh(v) { v.n(0, 0.24, { buf: 'pink', f: 500, f2: 1700, q: 1.1, vol: 0.4, a: 0.09 }); },
   stone_hit(v) { stoneClack(v, 0, 0.7); },
   stone_break(v) {
     stoneClack(v, 0, 0.8);
@@ -351,6 +379,11 @@ const SOUNDS = {
   rub(v) {
     v.n(0, 0.26, { buf: 'pink', f: 1400, f2: 2600, q: 1.5, vol: 0.5, a: 0.05 });
     v.n(0.02, 0.2, { f: 4200, q: 2, vol: 0.1, a: 0.05 });
+  },
+  breath(v) { // blowing on an ember
+    v.n(0, 0.62, { buf: 'pink', f: 900, f2: 520, q: 0.7, vol: 0.5, a: 0.1 });
+    v.n(0.03, 0.5, { type: 'highpass', f: 3800, vol: 0.07, a: 0.12 });
+    for (let i = 0; i < 3; i++) v.n(rnd(0.15, 0.6), 0.02, { type: 'highpass', f: rnd(2500, 5500), vol: 0.16 });
   },
   ignite(v) {
     v.n(0, 0.9, { buf: 'brown', type: 'lowpass', f: 250, f2: 1000, vol: 1, a: 0.1 });

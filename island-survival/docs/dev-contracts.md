@@ -16,7 +16,9 @@ parallel. All code: plain ES modules, no build step, three.js r186 from the impo
 | Events, endings, score, achievements | `js/data/events.js`, `js/data/achievements.js`, `js/sim/events.js`, `js/sim/score.js`, `tests/events.mjs` | events agent |
 | UI | `css/style.css`, `js/ui/*`, `dev/ui.html`, `dev/mock-game.js` | UI agent(s) (see their brief) |
 | Sound | `js/audio/sfx.js` (done) | – |
-| Vegetation | `js/world/flora.js`, `js/world/flora/*` | flora agent |
+| Vegetation | `js/world/flora.js`, `js/world/flora/*` (`node.mesh` is a `PlantSet` of `flora/field.js`: the instance calls the game uses, drawn near / middle / far) | flora agent |
+| Cutting trees, flying bits, things on the ground | `js/player/chop.js`, `js/world/bits.js`, `js/world/props.js` (`propMesh(stack)`: a small 3D model for every item id) | lead |
+| Hands and tools (screen and VR) | `js/player/handmodels.js`, `js/player/viewmodel.js`, `js/vr/vrhands.js`, `js/vr/fireplay.js` (`handwork.run(flow, { table })`: a flow done somewhere else than on the work table) | lead |
 
 ## Item stacks (inventory)
 

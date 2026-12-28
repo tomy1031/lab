@@ -3,6 +3,7 @@
 // (nails, wire, sail cloth, rope, glass bottles, a barrel, a rusty tool box — §8.2 `wreck`).
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
+import { packMeshes } from './pack.js';
 
 export class Landmarks {
   constructor(game) {
@@ -46,6 +47,7 @@ export class Landmarks {
     roof.castShadow = true; grp.add(roof);
     for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(1.4, 4, 7), mat); w.position.set(sx * 3.6, 1.6, -3); grp.add(w); }
     const back = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), dark); back.position.set(0, 1.8, -6.4); grp.add(back);
+    packMeshes(grp, (o) => o.material !== dark);
     this.group.add(grp);
     // shelter zone: from the entrance inward
     const inward = new THREE.Vector3(0, 0, -3).applyAxisAngle(new THREE.Vector3(0, 1, 0), grp.rotation.y);
@@ -83,6 +85,7 @@ export class Landmarks {
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 6, 6), wood);
     mast.position.set(0.4, 2.2, 0.5); mast.rotation.z = 1.1; grp.add(mast);
     grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    packMeshes(grp);
     this.group.add(grp);
     // salvage on and around the wreck
     const rng = new RNG(1234);

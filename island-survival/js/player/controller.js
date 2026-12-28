@@ -29,6 +29,7 @@ export class PlayerController {
     this.forward = new THREE.Vector3();
     this.vr = false;       // in a VR session (vr/xr.js sets this and `aim` = { origin, dir } of the right controller)
     this.aim = null;
+    this.jolt = 0;
   }
 
   place(x, z, yaw = 0) {
@@ -142,6 +143,7 @@ export class PlayerController {
     const cam = this.camera;
     cam.position.set(this.pos.x, this.pos.y + this.eye + bobY + swimY, this.pos.z);
     cam.rotation.set(this.pitch, this.yaw, Math.sin(this.bob) * 0.006 * Math.min(1, sp / 4), 'YXZ');
+    if (this.jolt > 0.01) { this.jolt *= Math.exp(-7 * dt); const t = performance.now() / 1000; cam.rotation.x += Math.sin(t * 61) * 0.011 * this.jolt; cam.rotation.z += Math.sin(t * 47) * 0.008 * this.jolt; } // a tree hits the ground
     this.forward.set(0, 0, -1).applyQuaternion(cam.quaternion);
   }
 

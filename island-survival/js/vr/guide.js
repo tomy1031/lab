@@ -82,20 +82,22 @@ export class VRGuide {
 
   /**
    * every frame: grips = { left: Object3D|null, right: Object3D|null }, head = camera,
-   * state for guideRows, pressed = { left: Set, right: Set } of keys held now
+   * state for guideRows, pressed = { left: Set, right: Set } of keys held now;
+   * away = { left, right }: this hand is busy (swinging, turning the drill): its card is out of the way;
+   * tool: something long is in the right hand, the card stands beside it and not in front of it
    */
-  update(grips, head, state, pressed) {
+  update(grips, head, state, pressed, { away = {}, tool = false } = {}) {
     const rows = this.on ? guideRows(state) : null;
     for (const side of ['left', 'right']) {
       const card = this.cards[side], g = grips[side];
-      if (!rows || !g || !g.visible) { card.mesh.visible = false; continue; }
+      if (!rows || !g || !g.visible || away[side]) { card.mesh.visible = false; continue; }
       card.draw(rows[side], pressed[side] || new Set());
       // above the hand, a little to the outside, facing the eyes
       const p = new THREE.Vector3(); g.getWorldPosition(p);
       const hp = new THREE.Vector3(); head.getWorldPosition(hp);
       const toHead = hp.clone().sub(p); toHead.y = 0; const d = toHead.length() || 1; toHead.divideScalar(d);
-      const out = new THREE.Vector3(-toHead.z, 0, toHead.x).multiplyScalar(side === 'right' ? -0.05 : 0.05);
-      card.mesh.position.copy(p).add(new THREE.Vector3(0, 0.12, 0)).add(out);
+      const out = new THREE.Vector3(-toHead.z, 0, toHead.x).multiplyScalar(side === 'right' ? (tool ? -0.17 : -0.05) : 0.05);
+      card.mesh.position.copy(p).add(new THREE.Vector3(0, side === 'right' && tool ? 0.02 : 0.12, 0)).add(out);
       card.mesh.lookAt(hp);
       card.mesh.visible = true;
     }

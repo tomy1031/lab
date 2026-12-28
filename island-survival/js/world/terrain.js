@@ -307,11 +307,29 @@ float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 float gr = vnoise(vWPos.xz * 3.1) * 0.6 + vnoise(vWPos.xz * 11.0) * 0.4;
 diffuseColor.rgb *= 0.86 + 0.26 * gr;`);
     };
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.receiveShadow = true;
-    mesh.name = 'terrain';
-    this.mesh = mesh;
-    return mesh;
+    // cut into tiles that share the vertices, so that the ones behind you are skipped; the sea floor below 8 m is left
+    // out (the water on top of it is all but opaque)
+    const group = new THREE.Group(); group.name = 'terrain';
+    const T = 5, all = geo.index.array, tiles = Array.from({ length: T * T }, () => []), v = new THREE.Vector3();
+    for (let q = 0; q < all.length; q += 6) {
+      if ([0, 1, 2, 4].every((k) => pos.getY(all[q + k]) < -8)) continue;
+      const cell = q / 6, i = cell % segments, j = Math.floor(cell / segments);
+      const tile = tiles[Math.floor((j * T) / segments) * T + Math.floor((i * T) / segments)];
+      for (let k = 0; k < 6; k++) tile.push(all[q + k]);
+    }
+    for (const idx of tiles) {
+      if (!idx.length) continue;
+      const g = new THREE.BufferGeometry();
+      for (const k of ['position', 'normal', 'color']) g.setAttribute(k, geo.attributes[k]);
+      g.setIndex(pos.count > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+      const box = new THREE.Box3(); for (const k of idx) box.expandByPoint(v.fromBufferAttribute(pos, k));
+      g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.receiveShadow = true; mesh.name = 'terrain';
+      group.add(mesh);
+    }
+    this.mesh = group;
+    return group;
   }
 
   /** fresh water surfaces: stream ribbon + pond disc (animated by the ocean module's shared uniforms) */

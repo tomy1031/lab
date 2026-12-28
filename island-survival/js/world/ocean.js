@@ -1,4 +1,4 @@
-// world/ocean.js — the sea (a camera-following wave plane with depth tint and shore foam taken from the
+// world/ocean.js — the sea (a round net that follows the camera, fine near you and wide at the horizon, with depth tint and shore foam taken from the
 // terrain height texture), and the material for fresh water (stream / pond) sharing the same uniforms.
 import * as THREE from 'three';
 import { WORLD } from './terrain.js';
@@ -28,6 +28,7 @@ ${common}
 varying vec3 vW;
 varying vec2 vUv;
 #include <fog_pars_vertex>
+float far = 0.0; // how far from the middle of the net: the short waves fade out before its cells get wider than they are
 // a few directional sine waves; returns height and accumulates slope
 float waves(vec2 p, out vec2 slope){
   float h = 0.0; slope = vec2(0.0);
@@ -40,6 +41,7 @@ float waves(vec2 p, out vec2 slope){
   for (int i = 0; i < 4; i++) {
     float k = dirs[i].z; float w = dirs[i].w;
     float ph = dot(dirs[i].xy, p) * k + uTime * w;
+    if (uFresh < 0.5) amp[i] *= 1.0 - smoothstep(14.0, 26.0, k * far);
     h += amp[i] * sin(ph);
     slope += amp[i] * k * cos(ph) * dirs[i].xy;
   }
@@ -49,6 +51,7 @@ void main(){
   vUv = uv;
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vec2 sl;
+  far = length(position.xz);
   float depth = wp.y - groundAt(wp.xz);
   // waves calm down in very shallow water and on fresh water
   float k = uWave * (1.0 - uFresh) * smoothstep(0.0, 3.0, depth);
@@ -136,8 +139,19 @@ export class Ocean {
     };
     this.material = make(false);
     this.freshMaterial = make(true);
-    const geo = new THREE.PlaneGeometry(1400, 1400, 220, 220);
-    geo.rotateX(-Math.PI / 2);
+    // rings of 72 cells, each ring a little wider than the last: 5,000 triangles instead of a 97,000 square
+    const RINGS = 36, SPOKES = 72, pos = [0, 0, 0], uv = [0, 0], idx = [];
+    for (let i = 1; i <= RINGS; i++) {
+      const r = 4 * i * Math.pow(1.053, i) + (i === RINGS ? 300 : 0);
+      for (let j = 0; j < SPOKES; j++) { const a = ((j + (i % 2) * 0.5) / SPOKES) * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); uv.push(0, 0); }
+    }
+    for (let j = 0; j < SPOKES; j++) idx.push(0, 1 + ((j + 1) % SPOKES), 1 + j);
+    for (let i = 1; i < RINGS; i++) for (let j = 0; j < SPOKES; j++) {
+      const a = 1 + (i - 1) * SPOKES + j, b = 1 + (i - 1) * SPOKES + ((j + 1) % SPOKES), o = i % 2, c = 1 + i * SPOKES + ((j + o) % SPOKES), d = 1 + i * SPOKES + ((j + o + SPOKES - 1) % SPOKES);
+      if (o) idx.push(a, b, c, a, c, d); else idx.push(a, b, 1 + i * SPOKES + j, b, 1 + i * SPOKES + ((j + 1) % SPOKES), 1 + i * SPOKES + j);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
     this.mesh = new THREE.Mesh(geo, this.material);
     this.mesh.name = 'ocean';
     this.mesh.renderOrder = 1;
@@ -159,8 +173,7 @@ export class Ocean {
     if (env.sunColor) u.uSunColor.value.copy(env.sunColor);
     if (env.sky) u.uSky.value.copy(env.sky);
     if (env.horizon) u.uHorizon.value.copy(env.horizon);
-    // the plane follows the camera in whole grid steps so waves do not swim
-    const step = 1400 / 220;
-    this.mesh.position.set(Math.round(camera.position.x / step) * step, env.tide ?? 0, Math.round(camera.position.z / step) * step);
+    // the waves are a function of the place in the world, so the net may slide along with the camera
+    this.mesh.position.set(camera.position.x, env.tide ?? 0, camera.position.z);
   }
 }

@@ -829,8 +829,10 @@ export class Handwork {
   }
 
   async run(flowIn, opts = {}) {
-    if (this.active) return { ok: false, cancelled: true, p: 0 };
+    if (this.active || this.game.fireplay?.active) return { ok: false, cancelled: true, p: 0 };
     let mode = opts.mode || this.mode();
+    // opts.table: the work is not done on this table but with real hands in the headset (vr/fireplay.js) — every time in full
+    const table = mode !== 'auto' ? opts.table : null; if (table) opts = { ...opts, careful: true, mastered: this.isMastered(opts.key) };
     let flow = (flowIn || []).map((s) => ({ ...s }));
     let quick = false;
     // §26.10: at most 4 full hands-on tasks per game hour — after that "the same rhythm" (the last p of this task)
@@ -849,14 +851,20 @@ export class Handwork {
     this.failures = new Set(); this.extra = {};
     this.sc = { material: 'chert', chips: 0, depth: 0, wraps: 0, progress: 0, rows: 0, total: 12, mix: 0, shine: 0, taper: 0, notch: 0, straight: 0.4, layers: [], doneness: 0, bubbles: 0, steam: 0, coils: 0, smooth: 0, ...(opts.scene || {}) };
     this.tol = this.tolerance({ ...opts, mode });
-    const res = await new Promise((resolve) => this.open(flow, { ...opts, mode, quick }, resolve));
-    if (!res.cancelled && mode === 'manual' && !quick) { this.recent.push(now); if (opts.key) this.lastP[opts.key] = res.p; }
+    const res = table ? this.summary(await table(flow, { ...opts, mode, tol: this.tol })) : await new Promise((resolve) => this.open(flow, { ...opts, mode, quick }, resolve));
+    if (!res.cancelled && mode === 'manual' && !quick && !table) { this.recent.push(now); if (opts.key) this.lastP[opts.key] = res.p; }
     if (!res.cancelled && opts.key && mode === 'manual' && !quick) {
       const m = this.mastery[opts.key] || (this.mastery[opts.key] = { good: 0, sum: 0 });
       if (res.p >= 0.7) { m.good++; m.sum += res.p; if (m.good === 3) this.game.bus?.emit('toast', { text: `「${opts.title || opts.key}」は もう 手慣れた（次から ひと手で 仕上がる）`, kind: 'good' }); }
     }
     if (quick && !res.cancelled) { const m = this.mastery[opts.key]; res.p = Math.min(0.85, Math.max(0.55, 0.6 * (m.sum / Math.max(1, m.good)) + 0.4 * res.p)); res.feel = feelOf(res.p); res.feel.timeMul *= 0.85; }
     return res;
+  }
+
+  /** what another table brings back ({ cancelled, results: [{ kind, p, n }], extra }) in the shape of finish() */
+  summary({ cancelled = false, results = [], extra = {} }) {
+    const n = results.reduce((a, r) => a + r.n, 0) || 1, p = cancelled ? 0 : clamp01(results.reduce((a, r) => a + r.p * r.n, 0) / n);
+    return { ok: !cancelled, p, feel: feelOf(p), steps: results.map((x) => ({ kind: x.kind, p: x.p })), mode: 'manual', quick: false, cancelled, failures: [], extra };
   }
 
   // ---------------------------------------------------------------- overlay life cycle
@@ -975,10 +983,11 @@ export class Handwork {
     st.opts.onStep?.(step, st.idx - 1);
     const seen = this.seen[step.kind] || 0;
     const hintsOn = this.game.settings?.hints !== false;
-    const ctl = CONTROLS[step.kind] || {};
+    const say = step.mode === 'blow' ? 'blow' : step.kind; // blowing an ember is a tend of its own, with other words
+    const ctl = CONTROLS[say] || {};
     const how = this.game.hands?.ready ? ctl.gesture : this.game.setup?.control === 'touch' ? ctl.touch : ctl.mouse;
     st.root.querySelector('.hw-step').textContent = `${st.idx} / ${st.flow.length}　${step.label || KIND_NAMES[step.kind] || ''}`;
-    st.root.querySelector('.hw-hint').textContent = step.hint ? `${step.hint}　（${how || ''}）` : hintsOn && seen < 3 ? `${(HINTS[step.kind] || [''])[0]}　（${how || ''}）` : hintsOn ? `（${how || ''}）` : '';
+    st.root.querySelector('.hw-hint').textContent = step.hint ? `${step.hint}　（${how || ''}）` : hintsOn && seen < 3 ? `${(HINTS[say] || [''])[0]}　（${how || ''}）` : hintsOn ? `（${how || ''}）` : '';
     st.root.querySelector('.hw-badge').textContent = st.opts.quick ? '手慣れた：ひと手で 仕上げ' : st.opts.sameRhythm ? '同じ 調子で 続ける' : st.opts.mode === 'assist' ? '半自動' : st.opts.mode === 'auto' ? 'おまかせ' : '';
     this.seen[step.kind] = seen + 1;
   }
