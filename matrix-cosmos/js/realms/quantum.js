@@ -1,15 +1,15 @@
 // js/realms/quantum.js — Realm 02: 量子力学 (2 Deep Perspective-Shift Screens — Gimmick Chests Removed!)
-//   1) ① 覗き見で縞が消える : Translucent Double-Slit! Fire single photons -> zebra interference stripes build up;
+//   1) ① 消えるしま模様 : Translucent Double-Slit! Fire single photons -> zebra interference stripes build up;
 //      flip Peeping Eye ON -> YOUR act of knowing immediately collapses the stripes into 2 plain blobs!
-//   2) ② 観測者の視点で現実が違う（ウィグナーの友人）:
+//   2) ② 見る人で変わる（ウィグナーの友人）:
 //      - Inside Room (YOUR perspective): The Fox is 100% solid & decided on the roof!
 //      - Outside Room (FRIEND's perspective): Pull back outside the sealed glass lab -> YOU + THE FOX TOGETHER are still a shimmering wave superposition!
 import * as THREE from 'three';
 import { makeBadge } from '../hud3d.js';
 
 const SUBS = [
-  { id: 'slit', tab: '① 覗き見で縞が消える' },
-  { id: 'wigner', tab: '② 観測者の視点で現実が違う' },
+  { id: 'slit', tab: '① 消えるしま模様' },
+  { id: 'wigner', tab: '② 見る人で変わる' },
 ];
 
 export class QuantumRealm {
@@ -17,7 +17,7 @@ export class QuantumRealm {
     this.app = app;
     this.id = 'quantum';
     this.shortLabel = '02 視点と量子';
-    this.title = '02 // どの視点から見るかで現実が違う';
+    this.title = '02 // だれが見るかで、答えが変わる？';
     this.group = new THREE.Group();
 
     this.subIdx = 0;
@@ -86,7 +86,7 @@ export class QuantumRealm {
     this.flyPhoton = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
     this.slitGroup.add(this.waveRingL, this.waveRingR, this.flyPhoton);
 
-    this.slitBadge = makeBadge('覗き見 OFF：1粒が波になり「しま模様」を作る！', {
+    this.slitBadge = makeBadge('調べない：しま模様', {
       w: 1.75, h: 0.22, color: '#38bdf8', bg: 'rgba(10,16,30,0.88)', border: '#38bdf8', fontSize: 28,
     });
     this.slitBadge.position.set(0, 2.78, -4.6);
@@ -174,7 +174,7 @@ export class QuantumRealm {
     this.superGroup.visible = false;
     this.wignerStage.add(this.superGroup);
 
-    this.wignerBadge = makeBadge('部屋の中（あなたの視点）：キツネは左ベンチに100%確定！', {
+    this.wignerBadge = makeBadge('中のあなた：キツネは左', {
       w: 1.82, h: 0.22, color: '#0284c7', fontSize: 27,
     });
     this.wignerBadge.position.set(0, 2.48, -2.6);
@@ -223,7 +223,7 @@ export class QuantumRealm {
       this._clearScreen();
       this._firePhotonHit(200);
       this.slitBadge.userData.updateText(
-        this.peeping ? '覗き見 ON：通った穴を見た瞬間、しま模様が消えた！' : '覗き見 OFF：1粒が波になり「しま模様」を作る！',
+        this.peeping ? '調べる：2本のかたまり' : '調べない：しま模様',
         this.peeping ? '#ef4444' : '#38bdf8', 'rgba(10,16,30,0.88)', this.peeping ? '#ef4444' : '#38bdf8'
       );
       this.app.audio.chime(this.peeping ? 360 : 740, !this.peeping);
@@ -244,28 +244,32 @@ export class QuantumRealm {
 
     if (id === 'slit') {
       return {
+        task: this.peeping ? 'センサーを消して、しま模様が戻るか見る' : '「どちらの穴か調べる」を押して、模様をくらべる',
         headline: this.peeping
-          ? '「どっちの穴を通ったか」を覗いた瞬間、波のしま模様が消えて2本の塊に変わった！'
-          : '1粒ずつ飛ばしているのに、見ないと2つの穴を同時に通って「しま模様」を作る！',
+          ? '「どちらの穴を通ったか」が分かるようにすると、しま模様が消えて、2本のかたまりになります。'
+          : '1粒ずつ飛ばしても、たまっていくと「しま模様」になります。穴が1つだけなら、この模様は出ません。',
+        detail: { mark: 'sci', text: '電子や光の粒、大きな分子でも確かめられている実験です。1粒は1か所にぽつんと当たるのに、たくさん集めると波の模様が出ます。\n模様が消えるのは、人が見たからではありません。どちらを通ったかの記録が、センサーなどに残るからです。\n粒が「本当は何をしているのか」は、今も考え方が分かれています。' },
         subTabs,
-        slider: { label: '粒を飛ばす速さ', value: this.fireRate, readout: `${this._hitCount} 粒命中` },
+        slider: { label: '粒を飛ばす速さ', value: this.fireRate, readout: `${this._hitCount} 粒` },
         actions: [
-          { id: 'act:peep', label: this.peeping ? '🙈 覗き見センサーを消す' : '👁 穴を覗き見する！（縞が消える）', hot: true, active: this.peeping },
-          { id: 'act:burst', label: '✦ 140粒まとめて飛ばす' },
-          { id: 'act:next', label: '次へ：観測者の視点で現実が違う ▶' },
+          { id: 'act:peep', label: this.peeping ? 'センサーを消す' : 'どちらの穴か調べる', hot: true, active: this.peeping },
+          { id: 'act:burst', label: '140粒まとめて飛ばす' },
+          { id: 'act:next', label: '次へ：見る人で変わる ▶' },
         ],
       };
     }
 
     const out = this.outsideBlend > 0.5;
     return {
+      task: out ? '部屋の中に戻って、見くらべる' : '「部屋の外の友人になる」を押す',
       headline: out
-        ? '【外の友人の視点】閉じた部屋の外から見ると、キツネだけでなく「あなた自身」もまだ2通りの波のまま！'
-        : '【部屋の中のあなたの視点】目の前のキツネは左のベンチに100%確定している—部屋の外へ引いてみて！',
+        ? '外の友人には、まだ結果が届いていません。友人の計算では、キツネもあなたも、2通りが重なったままです。'
+        : 'あなたは部屋の中で、キツネが左のベンチにいるのを見ました。あなたにとっては、もう決まっています。',
+      detail: { mark: 'model', text: '「ウィグナーの友人」という、頭の中でする実験です。同じ出来事が、中の人には「決まった」、外の人には「まだ決まっていない」と書ける。量子力学の式は、この2つをどちらも許します。\n本物のキツネや人で試した人はいません。どう受けとめるかは、今も議論が続いています。2通りに重なって見える絵は、想像をたすけるための工夫です。' },
       subTabs,
-      slider: { label: '部屋の中（あなた） ↔ 外（友人）', value: this.targetOutside, readout: out ? '外の友人（両方とも波！）' : '中のあなた（100%確定）' },
+      slider: { label: '部屋の中 ↔ 部屋の外', value: this.targetOutside, readout: out ? '外の友人' : '中のあなた' },
       actions: [
-        { id: 'act:wigner', label: out ? '🏠 部屋の中（あなたの視点）へ戻る' : '🚪 部屋の外（友人の視点）へ引く！', hot: true, active: out },
+        { id: 'act:wigner', label: out ? '部屋の中へ戻る' : '部屋の外の友人になる', hot: true, active: out },
         { id: 'act:next', label: '最初へ：二重スリット ▶' },
       ],
     };
@@ -316,7 +320,7 @@ export class QuantumRealm {
       if (isOut !== this._lastWignerOut) {
         this._lastWignerOut = isOut;
         this.wignerBadge.userData.updateText(
-          isOut ? '部屋の外（友人の視点）：あなたもキツネもまだ2通りの波！' : '部屋の中（あなたの視点）：キツネは左ベンチに100%確定！',
+          isOut ? '外の友人：まだ2通り' : '中のあなた：キツネは左',
           isOut ? '#fbbf24' : '#0284c7',
           isOut ? 'rgba(10,16,30,0.9)' : 'rgba(255,255,255,0.95)',
           isOut ? '#fbbf24' : '#0284c7'

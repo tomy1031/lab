@@ -11,12 +11,12 @@ import * as THREE from 'three';
 import { makeBadge } from '../hud3d.js';
 
 const STAGES = [
-  { id: 'sleep', tab: '① 眠りのOS' },
-  { id: 'crack', tab: '② 物理の壁崩壊' },
-  { id: 'screen', tab: '③ 0cmスクリーン' },
-  { id: 'invert', tab: '④ 空間反転(ψ)' },
-  { id: 'cosmos', tab: '⑤ 宇宙の呼吸(ΩΦ)' },
-  { id: 'awake', tab: '⑥ 覚醒した日常' },
+  { id: 'sleep', tab: '① 頭の中の私' },
+  { id: 'crack', tab: '② ゆるんだ壁' },
+  { id: 'screen', tab: '③ 開いた窓' },
+  { id: 'invert', tab: '④ 裏返った街' },
+  { id: 'cosmos', tab: '⑤ 大きな呼吸' },
+  { id: 'awake', tab: '⑥ いつもの街' },
 ];
 
 export class AwakeningRealm {
@@ -25,7 +25,7 @@ export class AwakeningRealm {
     this.id = 'awakening';
     this.secret = true;
     this.shortLabel = 'S3 覚醒OS';
-    this.title = 'SECRET S3 // 統合体験：マトリックスからの覚醒OS';
+    this.title = 'SECRET S3 // 全部をつないで、いつもの街へ帰る';
     this.group = new THREE.Group();
 
     this.stageIdx = 0;
@@ -232,7 +232,7 @@ export class AwakeningRealm {
     this.cosmosGroup.add(earth, sunRing, this.phiTorusA, this.phiTorusB, this.galPoints);
     this.cosmosGroup.visible = false;
 
-    this.stageBadge = makeBadge('① 眠りのOS：狭い頭の中に閉じ込められている錯覚', {
+    this.stageBadge = makeBadge('① 頭の中の私', {
       w: 1.85, h: 0.22, color: '#0f172a', fontSize: 27,
     });
     this.stageBadge.position.set(0, 2.48, -2.5);
@@ -280,23 +280,24 @@ export class AwakeningRealm {
 
   getUIState() {
     const subTabs = STAGES.map((s, i) => ({ id: `sub:${s.id}`, label: s.tab, active: i === this.stageIdx }));
-    const copy = [
-      ['【① 眠りのOS】ちっぽけな頭蓋骨の穴から、硬い外の世界と他人の視線に囲まれて生きている思い込み', '眠りのOS', '⚡ 第1のベールを剥がす（物理崩壊）'],
-      ['【② 物理の壁崩壊】相対論・量子・物質の正体：硬い壁も絶対時間も確定した外の世界も存在しなかった！', '物理の壁崩壊', '👆 第2のベールを剥がす（0cm覚醒）'],
-      ['【③ 0cmスクリーン】頭蓋骨の檻が砕け散る！あなたはキャラではなく、世界を映す透明なスクリーンそのもの', '0cmスクリーン', '🌐 第3のベールを剥がす（空間反転）'],
-      ['【④ 空間コード反転】街と空があなたの内側へ1/r反転し、他者は外の敵から「世界を共に開く対存在」へ！', '空間反転(ψ)', '🌌 第4のベールを剥がす（宇宙呼吸）'],
-      ['【⑤ 宇宙の呼吸(Ω・Φ)】街・地球・銀河まで1つの巨大な意識の入れ子として、毎瞬生まれては還る呼吸そのもの', '宇宙の呼吸', '☀ 覚醒した目のまま日常へ戻る！'],
-      ['【⑥ 覚醒した日常】同じ街、同じ友達、同じキツネ—でももう頭の中に閉じ込められていない。ここが世界を包んでいる！', '覚醒OS完了', '↺ 眠りのOSと比べてみる'],
+    const [headline, readout, label] = [
+      ['「自分は頭の中にいて、小さな穴から外を見ている」。いつもの感じを、形にするとこうなります。', '頭の中の私', '壁をゆるめる'],
+      ['ここまでの領域では、時間の進み方も、粒の様子も、見る立場によって変わりました。外の世界は、思ったほど固くありません。', 'ゆるんだ壁', '指を自分へ向ける'],
+      ['指を自分へ向けます。そこに見えるのは顔ではなく、世界が開いている場所です。（S2の実験）', '開いた窓', '空間を裏返す'],
+      ['街と空を、自分の内側へ裏返します。相手の人たちは、こちらを見る敵ではなく、同じ世界を向こうから開く人になります。', '裏返った街', 'もっと遠くから見る'],
+      ['街、地球、銀河。小さなものが大きなものの中にあり、全体が息をするように動いています。', '大きな呼吸', 'いつもの街へ帰る'],
+      ['同じ街、同じ友だち、同じキツネ。何も変わっていません。変わったのは、自分がどこにいると感じるか、だけです。', 'いつもの街', '最初の感じとくらべる'],
     ][this.stageIdx];
 
     return {
-      headline: copy[0],
-      subTabs,
-      slider: { label: '眠りのOS → 覚醒OS', value: this.targetProg, readout: copy[1] },
+      task: this.stageIdx === 5 ? 'ゴーグルを外したら、本物の部屋でも同じように見てみる' : '急がずに、まわりを一周見てから次へ進む',
+      headline, subTabs,
+      detail: { mark: 'art', text: 'ここは、相対性理論、量子、ハーディングの実験、ヌース理論をつないだ、この作品の表現です。科学で確かめられた話ではなく、1つの見方として味わってください。\n科学の部分は01から05、ヌース理論の考え方と、その元になった文はS1の「くわしく」にあります。' },
+      slider: { label: '頭の中の私 → いつもの街', value: this.targetProg, readout },
       actions: [
-        { id: 'act:prev', label: '◀ 前の段階' },
-        { id: 'act:veil', label: copy[2], hot: true, active: this.stageIdx >= 2 },
-        { id: 'act:next', label: '次の段階 ▶' },
+        { id: 'act:prev', label: '◀ 前へ' },
+        { id: 'act:veil', label, hot: true, active: this.stageIdx >= 2 },
+        { id: 'act:next', label: '次へ ▶' },
       ],
     };
   }
@@ -402,12 +403,12 @@ export class AwakeningRealm {
     if (this.stageIdx !== this._lastBadgeIdx) {
       this._lastBadgeIdx = this.stageIdx;
       const bText = [
-        '① 眠りのOS：狭い頭の中に閉じ込められた錯覚',
-        '② 物理の壁崩壊：硬い物質も絶対時間も幻想だった',
-        '③ 0cmスクリーン：あなたは世界を映す透明な場そのもの',
-        '④ 空間反転：街と他者はあなたの内側から現れていた',
-        '⑤ 宇宙の呼吸：街→地球→銀河が1つの脈動として息づく',
-        '⑥ 覚醒した日常：同じ風景を「世界を包む側」から生きる',
+        '① 頭の中の私',
+        '② ゆるんだ壁',
+        '③ 開いた窓',
+        '④ 裏返った街',
+        '⑤ 大きな呼吸',
+        '⑥ いつもの街',
       ][this.stageIdx];
       const dark = this.stageIdx === 1 || this.stageIdx === 4;
       this.stageBadge.userData.updateText(

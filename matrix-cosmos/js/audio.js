@@ -80,6 +80,26 @@ export class ConstructAudio {
     this.shimmerOsc.frequency.setTargetAtTime(shimmerFreq, t, 0.35);
   }
 
+  // air rushing past, 0..1
+  wind(level) {
+    if (!this.ctx) return;
+    if (!this.windGain) {
+      const n = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate), d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = this.ctx.createBufferSource();
+      src.buffer = n; src.loop = true;
+      this.windFilter = this.ctx.createBiquadFilter();
+      this.windFilter.type = 'bandpass'; this.windFilter.Q.value = 0.8;
+      this.windGain = this.ctx.createGain();
+      this.windGain.gain.value = 0;
+      src.connect(this.windFilter); this.windFilter.connect(this.windGain); this.windGain.connect(this.master);
+      src.start();
+    }
+    const t = this.ctx.currentTime;
+    this.windGain.gain.setTargetAtTime(level * level * 0.5, t, 0.12);
+    this.windFilter.frequency.setTargetAtTime(220 + level * 900, t, 0.12);
+  }
+
   click(freq = 740) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;

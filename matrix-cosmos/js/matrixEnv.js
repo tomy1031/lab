@@ -76,6 +76,7 @@ void main() {
 const SKY_FRAG = /* glsl */ `
 uniform float uDark;
 uniform float uDoppler;
+uniform vec3 uDopplerDir;
 uniform vec3 uSkyHorizon;
 uniform vec3 uSkyZenith;
 varying vec3 vDir;
@@ -87,12 +88,13 @@ void main() {
   vec3 darkCol  = mix(vec3(0.03, 0.05, 0.10), vec3(0.01, 0.015, 0.035), pow(h, 0.8));
   vec3 col = mix(lightCol, darkCol, uDark);
 
-  // Subtle relativistic starbow tint when approaching light speed (-Z forward -> cool sapphire, +Z behind -> warm amber/red)
-  if (uDoppler > 0.01) {
-    float fwd = smoothstep(0.0, 0.9, -vDir.z);
-    float bwd = smoothstep(0.0, 0.9, vDir.z);
-    col = mix(col, vec3(0.75, 0.93, 1.0), fwd * uDoppler * 0.55);
-    col = mix(col, vec3(0.28, 0.08, 0.10), bwd * uDoppler * 0.5);
+  // sky colour when running near light speed: bluer ahead, redder and darker behind (a tint, not a spectrum)
+  if (abs(uDoppler) > 0.01) {
+    float ahead = dot(normalize(vDir), uDopplerDir) * sign(uDoppler);
+    float fwd = smoothstep(0.0, 0.9, ahead);
+    float bwd = smoothstep(0.0, 0.9, -ahead);
+    col = mix(col, vec3(0.62, 0.80, 1.0), fwd * abs(uDoppler) * 0.75);
+    col = mix(col, vec3(0.30, 0.09, 0.08), bwd * abs(uDoppler) * 0.8);
   }
   gl_FragColor = vec4(col, 1.0);
 }
@@ -126,6 +128,7 @@ export class ConstructEnvironment {
       darkTarget: 0.0, // 0 = bright white Construct, 1 = deep obsidian cosmos
       dark: 0.0,
       doppler: 0.0,
+      dopplerDir: new THREE.Vector3(0, 0, -1),
       contract: 1.0,
       gravityCenter: new THREE.Vector3(0, 1.4, -3.0),
       gravityStrength: 0.0,
@@ -146,6 +149,7 @@ export class ConstructEnvironment {
     this.skyUniforms = {
       uDark: { value: 0 },
       uDoppler: { value: 0 },
+      uDopplerDir: { value: this.state.dopplerDir },
       uSkyHorizon: { value: this.state.skyHorizon.clone() },
       uSkyZenith: { value: this.state.skyZenith.clone() },
     };

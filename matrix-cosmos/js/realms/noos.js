@@ -1,656 +1,554 @@
-// js/realms/noos.js — SECRET REALM S1: ヌース理論（ヌーソロジー）観察子体系 7画面
-// Grounded in Kohsen Handa's authentic spatial structure (cave syndrome / OCOT):
-//   1) α  空間観察子 : Space born from center via antagonism (負荷α1/対化α2 -> 直交回転α5-6 -> 膨張収縮α7-8 -> 凝縮化)
-//   2) ψ1-2 点球     : Depth collapses to 0cm — WHY it matters: Depth is YOUR SEEING ITSELF (持続空間), not an external ruler!
-//   3) ψ3-4 垂子     : Separation & the Hidden Backside — Your unseen back (ψ4) is literally THE OTHER'S FRONT! Switch eyes to see!
-//   4) ψ5-6 垂質     : True Self & Other are NOT face-to-face egos—they are BACK-TO-BACK INSIDE THE OBJECT (物の中で背中合わせ)!
-//   5) ψ7-8 球精神   : TRUE Conformal Sphere Inversion (r' = R² / r) — tiny head-center explodes into the outer horizon while the town inverts inside-out!
-//   6) Ω  大系観察子 : TRUE Seamless Nested Containment (凝縮化) — Town inside Earth, Earth inside Solar System, Solar System inside Galaxy!
-//   7) Φ  脈性観察子 : Cosmic Pulse (double-torus out-breath of creation & in-breath returning to zero-point stillness)
+// js/realms/noos.js — SECRET REALM S1: ヌース理論（ヌーソロジー）を、手と目でたどる
+// The ideas are Kohsen Handa's (半田広宣). Each scene keeps apart what is certain mathematics and what is his way of thinking.
+// Sources, and how sure each point is: docs/SCIENCE.md
+//   ① ψ1・ψ2 ふくらむ球       : 空間を拡げる・縮める。どこまで拡げても「ものの中」
+//   ② 奥行きの一点             : 1m から 30m までの玉が、見ている本人には1つに見える
+//   ③ ψ3・ψ4 裏返し           : 玉の外と中が入れかわる（4次元の回転を、そのまま計算）
+//   ④ ψ5・ψ6 前と後ろ         : 自分の前を回してできる球。後ろは、相手の前の中にある
+//   ⑤ ψ7・ψ8 みんなの前       : 一人ずつの前を重ねて、はじめて1つの塔になる
+//   ⑥ α・Ω・Φ                 : 前の版の図（本人の文では確かめていない）
 import * as THREE from 'three';
-import { makeBadge } from '../hud3d.js';
+import { Label, Grabber, bake, bakeModels, groundGeometry, insideOutMaterial, standAt, clamp, lerp } from '../kit.js';
+import { turnInsideOut } from '../physics.js';
+import { Overview } from './noosOverview.js';
 
-const SCREENS = [
-  { id: 'alpha', tab: 'α 空間' },
-  { id: 'psi12', tab: 'ψ1-2 奥行' },
-  { id: 'psi34', tab: 'ψ3-4 表裏と分離' },
-  { id: 'psi56', tab: 'ψ5-6 背中合わせ' },
-  { id: 'psi78', tab: 'ψ7-8 真・内外反転' },
-  { id: 'omega', tab: 'Ω 入れ子大系' },
-  { id: 'phi', tab: 'Φ 脈動' },
+const SUBS = [
+  { id: 'swell', tab: '① ふくらむ球' },
+  { id: 'line', tab: '② 奥行きの一点' },
+  { id: 'flip', tab: '③ 裏返し' },
+  { id: 'front', tab: '④ 前と後ろ' },
+  { id: 'all', tab: '⑤ みんなの前' },
+  { id: 'old', tab: '⑥ α・Ω・Φ' },
 ];
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const SC = V(0, 1.32, -0.75), S0 = 0.075, S1 = 45, D0 = 0.09, D1 = 0.8;   // ① centre, smallest and largest radius, hand travel
+const NB = 14;                                                              // ② balls from 1 m to 30 m
+const FC = V(0, 1.38, -0.82), FR = 0.42, FYAW = 0.6;                       // ③ the glass ball; the turn goes away from you and a little to the side
+const PLATES = 420, PR = 5.5, PARTNER = V(0, 0, -3.4);                      // ④
+const TOWER = V(0, 0, -5.4), NP = 8, ORDER = [0, 2, 4, 6, 1, 3, 5, 7];       // ⑤
 
 export class NoosRealm {
   constructor(app) {
     this.app = app;
     this.id = 'noos';
     this.secret = true;
-    this.shortLabel = 'S1 ヌース観察子';
-    this.title = 'SECRET S1 // ヌース観察子：α・ψ・Ω・Φ';
+    this.shortLabel = 'S1 ヌース理論';
+    this.title = 'SECRET S1 // ヌース理論：見ている自分は、どこにいる？';
     this.group = new THREE.Group();
-
-    this.screenIdx = 0;
-    this.val = 0.0;
-    this.targetVal = 0.0;
-    this.phiBreathAuto = true;
-    this.psi34View = 0; // 0 = Your eyes (ψ3 front), 1 = Other's eyes (ψ4 hidden back IS their front!), 2 = 3rd-person illusion (分離)
-
-    this._buildAlpha();
-    this._buildPsi12();
-    this._buildPsi34();
-    this._buildPsi56();
-    this._buildPsi78Inversion();
-    this._buildOmegaNested();
-    this._buildPhi();
-    this.setScreen(0, false);
+    this.grab = new Grabber(app);
+    this.subIdx = 0;
+    this._buildTown();
+    this._buildSwell();
+    this._buildLine();
+    this._buildFlip();
+    this._buildFront();
+    this._buildAll();
+    this.old = new Overview(app);
+    this.group.add(this.old.group);
+    this.setSub(0, false);
   }
 
-  // ---- 1) α 空間観察子: 負荷(α1) & 対化(α2) -> 直交回転(α5-6) -> 膨張収縮(α7-8) ----
-  _buildAlpha() {
-    this.alphaGroup = new THREE.Group();
-    this.alphaGroup.position.set(0, 1.5, -2.3);
-    this.group.add(this.alphaGroup);
+  get sub() { return SUBS[this.subIdx].id; }
+  get dockSide() { return this.sub === 'flip'; }
 
-    // Center Origin (重心 O)
-    this.alphaOrigin = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08, 20, 16),
-      new THREE.MeshBasicMaterial({ color: '#fef08a' })
-    );
-    this.alphaGroup.add(this.alphaOrigin);
-
-    // α1 (負荷: +X blue) & α2 (対化: -X amber)
-    this.alphaLineGroup = new THREE.Group();
-    const arrowA = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.022, 0.022, 1.0, 14).rotateZ(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8' })
-    );
-    arrowA.position.x = 0.5;
-    const arrowB = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.022, 0.022, 1.0, 14).rotateZ(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#f59e0b' })
-    );
-    arrowB.position.x = -0.5;
-    this.alphaLineGroup.add(arrowA, arrowB);
-    this.alphaGroup.add(this.alphaLineGroup);
-
-    // α5 & α6: Orthogonal Rotated Circles (直交による真の次元上昇!)
-    this.alphaOrthoGroup = new THREE.Group();
-    const ring5 = new THREE.Mesh(
-      new THREE.TorusGeometry(0.85, 0.022, 12, 64),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8' })
-    );
-    const ring6 = new THREE.Mesh(
-      new THREE.TorusGeometry(0.85, 0.022, 12, 64).rotateY(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#f59e0b' })
-    );
-    this.alphaOrthoGroup.add(ring5, ring6);
-    this.alphaGroup.add(this.alphaOrthoGroup);
-
-    // α7-8: Breathing Inner-Space Sphere (膨張・収縮 -> 凝縮化して ψ1-2 へ!)
-    this.alphaSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.95, 28, 20),
-      new THREE.MeshBasicMaterial({ color: '#7dd3fc', wireframe: true, transparent: true, opacity: 0.42 })
-    );
-    this.alphaGroup.add(this.alphaSphere);
-
-    this.alphaBadge = makeBadge('α1-2 負荷と対化：相反する2つの力が引き合う', {
-      w: 1.65, h: 0.22, color: '#38bdf8', bg: 'rgba(10,16,30,0.9)', border: '#38bdf8', fontSize: 28,
-    });
-    this.alphaBadge.position.set(0, 1.38, 0);
-    this.alphaGroup.add(this.alphaBadge);
-  }
-
-  // ---- 2) ψ1-2 点球: Depth collapses to 0cm -> Depth IS your own Seeing (持続空間), NOT distance! ----
-  _buildPsi12() {
-    const assets = this.app.assets;
-    this.psi12Group = new THREE.Group();
-    this.group.add(this.psi12Group);
-
-    const table = assets.spawn('table'); table.position.set(0, 0, -2.0);
-    const apple = assets.spawn('apple'); apple.scale.setScalar(0.75); apple.position.set(0, 0.78, -2.0);
-    const lh = assets.spawn('lighthouse'); lh.scale.setScalar(0.35); lh.position.set(0, 0, -12.0);
-    this.psi12Group.add(table, apple, lh);
-
-    // 2m Rod rotating straight into viewer's eye line + glowing "Seeing Ray" proving 2m = 0cm inside Seeing!
-    this.rodGroup = new THREE.Group();
-    this.rodGroup.position.set(0, 1.54, -1.7);
-    const bar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.026, 0.026, 2.0, 16).rotateZ(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#d97706' })
-    );
-    const capL = new THREE.Mesh(new THREE.SphereGeometry(0.065, 16, 12), new THREE.MeshBasicMaterial({ color: '#0284c7' }));
-    capL.position.x = -1.0;
-    const capR = new THREE.Mesh(new THREE.SphereGeometry(0.065, 16, 12), new THREE.MeshBasicMaterial({ color: '#dc2626' }));
-    capR.position.x = 1.0;
-    this.rodGroup.add(bar, capL, capR);
-    this.psi12Group.add(this.rodGroup);
-
-    // Luminous Golden "Seeing Ray" linking Lighthouse -> Apple -> Viewer's 0cm Eye when Depth collapses!
-    this.seeingBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.014, 0.014, 12.6, 12).rotateX(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.0 })
-    );
-    this.seeingBeam.position.set(0, 1.54, -5.8);
-    this.psi12Group.add(this.seeingBeam);
-
-    this.psi12Badge = makeBadge('横幅＝外の定規で測れる「2m」', { w: 1.55, h: 0.22, color: '#0284c7', fontSize: 30 });
-    this.psi12Badge.position.set(0, 2.18, -1.7);
-    this.psi12Group.add(this.psi12Badge);
-  }
-
-  // ---- 3) ψ3-4 垂子: Separation & Hidden Backside (Your unseen back IS the Other's front!) ----
-  _buildPsi34() {
-    const assets = this.app.assets;
-    this.psi34Stage = new THREE.Group();
-    this.group.add(this.psi34Stage);
-
-    // Central Object (Two-colored Apple + House so Front=Blue-lit & Back=Gold-lit are unmistakable!)
-    const apple = assets.spawn('apple');
-    apple.scale.setScalar(1.0);
-    apple.position.set(0, 0.78, -2.0);
-    const table = assets.spawn('table');
-    table.position.set(0, 0, -2.0);
-    this.psi34Stage.add(table, apple);
-
-    // Luminous Front Shield (ψ3: visible to YOU) & Back Shield (ψ4: invisible to YOU, visible to OTHER!)
-    const frontArc = new THREE.Mesh(
-      new THREE.SphereGeometry(0.45, 24, 18, 0, Math.PI),
-      new THREE.MeshBasicMaterial({ color: '#0284c7', wireframe: true, transparent: true, opacity: 0.65 })
-    );
-    frontArc.position.set(0, 1.15, -2.0);
-    const backArc = new THREE.Mesh(
-      new THREE.SphereGeometry(0.45, 24, 18, Math.PI, Math.PI),
-      new THREE.MeshBasicMaterial({ color: '#f59e0b', wireframe: true, transparent: true, opacity: 0.65 })
-    );
-    backArc.position.set(0, 1.15, -2.0);
-    this.psi34Stage.add(frontArc, backArc);
-
-    // YOU avatar at z = -0.3 (facing -Z) & OTHER avatar at z = -3.7 (facing +Z)
-    this.p34Self = assets.spawn('child');
-    this.p34Self.scale.setScalar(1.1);
-    this.p34Self.position.set(0, 0, -0.25);
-    this.p34Self.rotation.y = Math.PI;
-    this.p34Other = assets.spawn('adult');
-    this.p34Other.position.set(0, 0, -3.75);
-    this.psi34Stage.add(this.p34Self, this.p34Other);
-
-    this.p34Badge = makeBadge('ψ3 あなたの目：青い「表」だけが見え、裏は存在しない', {
-      w: 1.72, h: 0.22, color: '#0284c7', fontSize: 28,
-    });
-    this.p34Badge.position.set(0, 2.25, -2.0);
-    this.psi34Stage.add(this.p34Badge);
-  }
-
-  // ---- 4) ψ5-6 垂質: Face-to-Face Egos vs Back-to-Back INSIDE the Object (物の中で背中合わせ!) ----
-  _buildPsi56() {
-    const assets = this.app.assets;
-    this.psi56Group = new THREE.Group();
-    this.group.add(this.psi56Group);
-
-    // Central Object Sphere ("物" = the glowing Apple at z = -2.2 where Self & Other meet back-to-back!)
-    const objSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.62, 28, 20),
-      new THREE.MeshBasicMaterial({ color: '#fbbf24', wireframe: true, transparent: true, opacity: 0.35 })
-    );
-    objSphere.position.set(0, 1.15, -2.2);
-    const objApple = assets.spawn('apple');
-    objApple.scale.setScalar(0.85);
-    objApple.position.set(0, 0.72, -2.2);
-    this.psi56Group.add(objSphere, objApple);
-
-    // Self (left/blue) & Other (right/amber) that smoothly flip from "Face-to-Face across space" -> "BACK-TO-BACK inside the Object"!
-    this.p56Self = assets.spawn('child');
-    this.p56Self.scale.setScalar(1.05);
-    this.p56Other = assets.spawn('adult');
-    this.p56Other.scale.setScalar(0.95);
-    this.psi56Group.add(this.p56Self, this.p56Other);
-
-    // Radiant cones showing each consciousness radiating OUTWARD from the Object's center!
-    this.coneSelf = new THREE.Mesh(
-      new THREE.ConeGeometry(0.7, 2.2, 20, 1, true).rotateZ(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
-    );
-    this.coneOther = new THREE.Mesh(
-      new THREE.ConeGeometry(0.7, 2.2, 20, 1, true).rotateZ(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
-    );
-    this.psi56Group.add(this.coneSelf, this.coneOther);
-
-    this.p56Badge = makeBadge('いつもの錯覚：空間を挟んで「向かい合う自我と他我」', {
-      w: 1.72, h: 0.22, color: '#0284c7', fontSize: 28,
-    });
-    this.p56Badge.position.set(0, 2.38, -2.2);
-    this.psi56Group.add(this.p56Badge);
-  }
-
-  // ---- 5) ψ7-8 球精神: TRUE Conformal Sphere Inversion (r' = R² / r)! ----
-  // Narrow dark head-cage (r = 0.55m) explodes OUTWARD into the outermost horizon, while the distant outer town & sky invert INSIDE-OUT onto the concave inner wall wrapping 360° around & above you!
-  _buildPsi78Inversion() {
-    const assets = this.app.assets;
-    this.psi78Group = new THREE.Group();
-    this.group.add(this.psi78Group);
-
-    // Inner "Skull Cage" + subtle dark vignette ring around viewer (r = 0.55m -> explodes via 1/r to outer horizon!)
-    this.skullCage = new THREE.Mesh(
-      new THREE.SphereGeometry(0.55, 24, 18),
-      new THREE.MeshBasicMaterial({ color: '#334155', wireframe: true, transparent: true, opacity: 0.52 })
-    );
-    this.skullCage.position.set(0, 1.56, 0.55);
-    this.skullHood = new THREE.Mesh(
-      new THREE.RingGeometry(0.18, 1.4, 36),
-      new THREE.MeshBasicMaterial({ color: '#090d16', transparent: true, opacity: 0.85, side: THREE.DoubleSide })
-    );
-    this.skullHood.position.set(0, 1.56, 0.22);
-    this.psi78Group.add(this.skullCage, this.skullHood);
-
-    // Inverted Concave Awareness Dome (appears as the world turns inside-out!)
-    this.invDome = new THREE.Mesh(
-      new THREE.SphereGeometry(4.4, 32, 24),
-      new THREE.MeshBasicMaterial({ color: '#fbbf24', wireframe: true, transparent: true, opacity: 0.0, side: THREE.BackSide })
-    );
-    this.invDome.position.set(0, 1.56, 0.55);
-    this.psi78Group.add(this.invDome);
-
-    // Outer Town objects arranged on a 3D spherical shell that undergo TRUE radial 1/r inversion & flip inward onto the concave ceiling/walls!
-    this.invItems = [];
-    const keys = ['house', 'apple_tree', 'clock_tower', 'lighthouse', 'lamp', 'bench'];
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const key = keys[i % keys.length];
-      const m = assets.spawn(key);
-      const baseScale = key === 'house' ? 0.24 : key === 'clock_tower' || key === 'lighthouse' ? 0.2 : 0.48;
-      m.scale.setScalar(baseScale);
-      this.psi78Group.add(m);
-      this.invItems.push({ mesh: m, a, baseScale, elev: (i % 3) * 0.35 - 0.15 });
+  _apple(size) {
+    const g = new THREE.Group(), src = this.app.assets.spawn('apple').getObjectByName('apple');
+    if (src) {
+      src.position.set(0, 0, 0);
+      const b = new THREE.Box3().setFromObject(src), c = b.getCenter(V(0, 0, 0)), s = size / b.getSize(V(0, 0, 0)).x;
+      src.scale.multiplyScalar(s); src.position.copy(c).multiplyScalar(-s); g.add(src);
     }
+    return g;
+  }
 
-    this.psi78Badge = makeBadge('反転前：広い街の中に「小さな頭蓋骨」が閉じ込められている', {
-      w: 1.75, h: 0.22, color: '#475569', fontSize: 27,
+  // one town, used by ① and ③
+  _buildTown() {
+    const a = this.app.assets;
+    this.townGeo = bakeModels(a, [
+      ['house', -4.2, -5.2, 0.62, 0.5], ['clock_tower', 2.6, -6.4, 0.5, -0.3], ['apple_tree', -1.5, -4.2, 0.8, 0], ['lamp', 1.35, -3.1, 0.75, 0], ['bench', -1.4, -2.6, 0.7, 0.4],
+      ['windmill', 8.5, -11, 0.75, -0.6], ['lighthouse', -7, -17, 0.75, 0], ['apple_tree', 4.4, -3.2, 0.9, 1], ['house', 5.6, 3.6, 0.6, -2.2], ['apple_tree', -3.6, 2.6, 0.9, 2], ['lamp', -1.5, 2.4, 0.75, 0], ['house', -7.5, 6.5, 0.62, 2.4], ['apple_tree', 1.6, 4.4, 0.9, 0], ['bench', 2.4, 1.6, 0.7, -1.4],
+    ], 1.1);
+    const paint = (x, z, c) => {
+      const r = Math.hypot(x, z + 0.8);
+      if (r < 1.7) return c.set('#cbd5e1'); // the paved ring you stand on
+      const path = Math.abs(x) < 0.7 || Math.abs(z + 0.8) < 0.7;
+      return c.set(path ? '#b9c2ce' : (Math.floor(x / 1.5) + Math.floor(z / 1.5)) % 2 ? '#5f8f3e' : '#568438');
+    };
+    this.nearGround = groundGeometry(13, -7, 6, 0.42, paint).translate(0.11, 0, 0.07);
+    this.farGround = groundGeometry(72, -36, 36, 2.4, paint).translate(0.37, -0.025, 0.29); // no corner exactly under your eyes
+  }
+
+  // ---- ① the ball that swells ----
+  _buildSwell() {
+    this.swell = new THREE.Group();
+    this.group.add(this.swell);
+    this.su = { uC: { value: SC.clone() }, uR: { value: S0 } };
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, this.su);
+      s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vL;\nvoid main() {\n vL = position;');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uC; uniform float uR; varying vec3 vL;\nvoid main() {')
+        .replace('#include <opaque_fragment>', /* glsl */ `#include <opaque_fragment>
+          float dist = length(vL - uC), edge = max(0.012, uR * 0.02);
+          float outside = smoothstep(uR - edge * 0.2, uR + edge * 0.2, dist);
+          vec3 grey = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2))) * 0.55 + vec3(0.30, 0.33, 0.38);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, grey, outside * 0.92);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.72, 0.1), 1.0 - smoothstep(0.0, edge, abs(dist - uR)));`);
+    };
+    for (const g of [this.townGeo, this.nearGround, this.farGround]) { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; this.swell.add(m); }
+    this.shell = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position,1.0); vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        vec3 c = gl_FrontFacing ? vec3(1.0,0.72,0.15) : vec3(1.0,0.86,0.45); gl_FragColor = vec4(c, gl_FrontFacing ? 0.10 + 0.75 * f * f * f : 0.05 + 0.14 * f); }`,
+    }));
+    this.shell.position.copy(SC); this.shell.renderOrder = 4; this.shell.frustumCulled = false;
+    const apple = this._apple(0.085); apple.position.copy(SC);
+    this.pull = new THREE.Mesh(new THREE.SphereGeometry(0.035, 24, 16), new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.35 }));
+    this.pull.position.copy(SC).add(V(D0 + 0.05, 0, 0));
+    this.string = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 8).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: '#f97316' }));
+    this.string.position.copy(SC);
+    this.swellLab = new Label('', { cm: 5, color: '#fde68a', bg: 'rgba(8,14,28,0.9)' });
+    this.swell.add(this.shell, apple, this.pull, this.string, this.swellLab.mesh);
+    this.pullItem = this.grab.add({ obj: this.pull, r: 0.06, on: () => this.sub === 'swell', move: (p) => {
+      const d = p.sub(SC), l = clamp(d.length(), D0, D1);
+      this.reach = this.reachTo = l; this.pullDir.copy(d.lengthSq() > 1e-6 ? d.normalize() : V(1, 0, 0));
+    } });
+    this.pullDir = V(1, 0, 0);
+  }
+
+  _resetSwell() { this.reach = this.reachTo = D0 + 0.05; this.pullDir.set(1, 0, 0); this.wasIn = false; this.sawIn = false; this.sawTown = false; }
+  get ballR() { return S0 * Math.pow(S1 / S0, (this.reach - D0) / (D1 - D0)); }
+
+  _updateSwell(dt, t, input) {
+    const s = this._stick(input);
+    if (Math.abs(s) > 0.15) this.reachTo = clamp(this.reachTo + s * dt * 0.28, D0, D1);
+    this.reach += clamp(this.reachTo - this.reach, -dt * 0.34, dt * 0.34);
+    const R = this.ballR;
+    this.su.uR.value = R; this.shell.scale.setScalar(R);
+    this.pull.position.copy(SC).addScaledVector(this.pullDir, this.reach);
+    this.string.scale.y = this.reach; this.string.quaternion.setFromUnitVectors(V(0, 1, 0), this.pullDir);
+    const head = this.swell.worldToLocal(input.head.clone()), inside = head.distanceTo(SC) < R;
+    if (inside !== this.wasIn) { // the surface goes through you
+      this.wasIn = inside; if (inside) this.sawIn = true;
+      this.app.audio.realmShift(); input.L.haptic?.(0.8, 120); input.R.haptic?.(0.8, 120);
+    }
+    if (R > 22) this.sawTown = true;
+    this.swellLab.set(R < 1 ? `半径 ${(R * 100).toFixed(0)}cm` : `半径 ${R.toFixed(1)}m`).at(this.pull.position.x, this.pull.position.y + 0.1, this.pull.position.z).face(input.head);
+  }
+
+  // ---- ② the point of depth ----
+  _buildLine() {
+    this.line = new THREE.Group();
+    this.group.add(this.line);
+    const floor = new THREE.GridHelper(80, 80, '#33507a', '#1c2c47'); floor.position.y = 0.01;
+    this.balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 32, 22), new THREE.MeshStandardMaterial({ roughness: 0.4 }), NB);
+    this.balls.frustumCulled = false;
+    this.dist = Array.from({ length: NB }, (_, i) => Math.pow(30, i / (NB - 1)));
+    const c = new THREE.Color();
+    this.dist.forEach((d, i) => this.balls.setColorAt(i, c.setHSL(0.09 + 0.5 * (i / (NB - 1)), 0.85, 0.55)));
+    this.distLab = [0, 5, 9, NB - 1].map((i) => { const l = new Label(`${this.dist[i].toFixed(0)}m`, { cm: 4.5 * this.dist[i], color: '#e2e8f0', bg: 'rgba(8,14,28,0.85)' }); l.i = i; this.line.add(l.mesh); return l; });
+    this.you = this.app.assets.spawn('adult'); this.you.rotation.y = Math.PI; // models look towards +z
+    this.ruler = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: '#f97316' }));
+    this.rulerLab = new Label('横から見ると 29m', { cm: 90, color: '#fdba74', bg: 'rgba(8,14,28,0.9)' });
+    this.youLab = new Label('あなた', { cm: 60, color: '#fde047', bg: 'rgba(8,14,28,0.9)' });
+    this.line.add(floor, this.balls, this.you, this.ruler, this.rulerLab.mesh, this.youLab.mesh);
+    this.eye = V(0, 1.56, 0);
+  }
+
+  _align() { // put every ball on one straight line from the eye, each bigger exactly as it is farther
+    this.eye.copy(this.line.worldToLocal(this.app.input.head.clone()));
+    const m = new THREE.Matrix4();
+    this.dist.forEach((d, i) => { m.makeScale(d * 0.045, d * 0.045, d * 0.045).setPosition(this.eye.x, this.eye.y, this.eye.z - d); this.balls.setMatrixAt(i, m); });
+    this.balls.instanceMatrix.needsUpdate = true;
+    this.distLab.forEach((l) => l.at(this.eye.x, this.eye.y + this.dist[l.i] * (0.085 + (l.i % 2) * 0.05), this.eye.z - this.dist[l.i]));
+    this.ruler.position.set(this.eye.x, this.eye.y - 1.35, this.eye.z - 1); this.ruler.scale.z = 29;
+    this.rulerLab.at(this.eye.x, this.eye.y + 3.6, this.eye.z - 15); this.youLab.at(this.eye.x, 2.5, this.eye.z);
+    this.you.position.set(this.eye.x, 0, this.eye.z);
+  }
+
+  _resetLine() { this.side = false; this.stepped = false; this.sawSide = false; this.settle = 0.35; this.spread = 0; standAt(this.app, this.line, V(0, 0, this.app.xrActive ? 0 : 0.55)); }
+
+  _updateLine(dt, t, input) {
+    if (this.settle > 0) { this.settle -= dt; if (this.settle <= 0 || !this.stepped) this._align(); }
+    const p = this.line.worldToLocal(input.head.clone());
+    const a = Math.atan2(Math.hypot(p.x - this.eye.x, p.y - this.eye.y), Math.max(0.05, 1 + p.z - this.eye.z)); // between the first ball and the last
+    this.spread = this.side ? Math.PI / 3 : a;
+    if (this.settle <= 0 && !this.side && a > 0.12) this.stepped = true;
+    const show = this.side || a > 0.07;
+    this.distLab.forEach((l) => { l.mesh.visible = show; l.face(input.head); });
+    this.you.visible = this.ruler.visible = this.rulerLab.mesh.visible = this.youLab.mesh.visible = this.side;
+    if (this.side) { this.rulerLab.face(input.head); this.youLab.face(input.head); }
+  }
+
+  // ---- ③ inside out ----
+  _buildFlip() {
+    this.flip = new THREE.Group();
+    this.group.add(this.flip);
+    const uni = (tone) => ({ uC: { value: FC.clone() }, uR: { value: FR }, uTurn: { value: 0 }, uYaw: { value: FYAW }, uTone: { value: new THREE.Color(...tone) } });
+    this.uOut = uni([0.8, 0.95, 1.25]); this.uIn = uni([1.5, 1.12, 0.5]);
+    this.copies = [this.uOut, this.uIn].map((u) => {
+      const g = new THREE.Group(), mat = insideOutMaterial(u, { basic: false });
+      for (const geo of [this.townGeo, this.nearGround, this.farGround]) { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; g.add(m); }
+      this.flip.add(g);
+      return g;
     });
-    this.psi78Badge.position.set(0, 2.45, -2.4);
-    this.psi78Group.add(this.psi78Badge);
+    const sg = new THREE.SphereGeometry(FR * 1.003, 96, 64).toNonIndexed(), n = sg.attributes.position.count, c = new Float32Array(n * 3).fill(1);
+    sg.translate(FC.x, FC.y, FC.z); sg.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    this.uSkin = { ...uni([0.55, 0.8, 1]), uTurn: this.uOut.uTurn };
+    this.skin = new THREE.Mesh(sg, insideOutMaterial(this.uSkin, { basic: true, opacity: 0.14, grid: true }));
+    this.skin.frustumCulled = false; this.skin.renderOrder = 6;
+    this.backdrop = new THREE.Mesh(new THREE.SphereGeometry(FR * 0.97, 64, 40), new THREE.MeshBasicMaterial({ color: '#0b1a33', side: THREE.BackSide, fog: false }));
+    this.backdrop.position.copy(FC);
+    this.flip.add(this.skin, this.backdrop);
+    // a ball to hold, and its other self; your head, and its other self
+    const ball = (r, col) => new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, emissive: col, emissiveIntensity: 0.35 }));
+    this.orb = ball(0.045, '#f97316'); this.orbTwin = ball(0.045, '#f97316');
+    this.selfTwin = new THREE.Group();
+    const hd = ball(0.11, '#fde047'); this.selfTwin.add(hd);
+    for (const x of [-0.04, 0.04]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), new THREE.MeshBasicMaterial({ color: '#0f172a' })); e.position.set(x, 0.02, -0.1); this.selfTwin.add(e); }
+    this.twinLab = new Label('あなた', { cm: 2.2, color: '#fde047', bg: 'rgba(8,14,28,0.85)' });
+    this.flip.add(this.orb, this.orbTwin, this.selfTwin, this.twinLab.mesh);
+    this.orbItem = this.grab.add({ obj: this.orb, r: 0.07, on: () => this.sub === 'flip', move: (p) => {
+      const d = p.clone().sub(FC), l = d.length();
+      if (l < FR + 0.05) d.setLength(FR + 0.05);
+      this.orb.position.copy(FC).add(d); this.orbMoved = true;
+    } });
   }
 
-  // ---- 6) Ω 大系観察子: TRUE Seamless Nested Containment (街 INSIDE 地球 INSIDE 太陽系 INSIDE 銀河!) ----
-  _buildOmegaNested() {
-    const assets = this.app.assets;
-    this.omegaRoot = new THREE.Group();
-    this.omegaRoot.position.set(0, 1.48, -2.6);
-    this.group.add(this.omegaRoot);
+  _resetFlip() { this.turn = this.turnTo = 0; this.orb.position.set(0.52, 1.3, -0.52); this.orbMoved = false; this.turned = false; this.sawWall = false; }
 
-    this.omegaZoomNode = new THREE.Group();
-    this.omegaRoot.add(this.omegaZoomNode);
-
-    // Layer 1 (Town sitting directly ON the curved surface of Earth!)
-    const town = new THREE.Group();
-    for (const [k, x, z, sc] of [['house', -2.2, 0, 0.45], ['apple_tree', 2.0, 0.8, 0.8], ['lighthouse', 0, -2.4, 0.45], ['clock_tower', -3.6, -2.2, 0.4]]) {
-      const m = assets.spawn(k);
-      m.scale.setScalar(sc);
-      m.position.set(x, 0, z);
-      town.add(m);
-    }
-    this.omegaZoomNode.add(town);
-
-    // Layer 2 (Earth literally containing the Town on its north pole!)
-    const R = 24;
-    this.omEarth = new THREE.Mesh(
-      new THREE.SphereGeometry(R, 40, 30),
-      new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.55 })
-    );
-    this.omEarth.position.set(0, -R, 0);
-    const eWire = new THREE.Mesh(
-      new THREE.SphereGeometry(R + 0.3, 28, 20),
-      new THREE.MeshBasicMaterial({ color: '#7dd3fc', wireframe: true, transparent: true, opacity: 0.28 })
-    );
-    this.omEarth.add(eWire);
-    this.omegaZoomNode.add(this.omEarth);
-
-    // Layer 3 (Solar System containing Earth!)
-    const sun = new THREE.Mesh(new THREE.SphereGeometry(22, 28, 20), new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
-    sun.position.set(140, -R, -60);
-    const orbit = new THREE.Mesh(
-      new THREE.TorusGeometry(152, 1.5, 10, 96).rotateX(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.5 })
-    );
-    orbit.position.copy(sun.position);
-    this.omegaZoomNode.add(sun, orbit);
-
-    // Layer 4 (Milky Way Galaxy containing Solar System!)
-    const GN = 480;
-    const gPos = new Float32Array(GN * 3);
-    for (let i = 0; i < GN; i++) {
-      const arm = i % 3;
-      const rad = 160 + (i / GN) * 1900;
-      const ang = rad * 0.003 + (arm * Math.PI * 2) / 3 + (Math.random() - 0.5) * 0.5;
-      gPos[i * 3] = Math.cos(ang) * rad + 140;
-      gPos[i * 3 + 1] = (Math.random() - 0.5) * 160 - R;
-      gPos[i * 3 + 2] = Math.sin(ang) * rad - 60;
-    }
-    const gGeo = new THREE.BufferGeometry();
-    gGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
-    this.omGalaxy = new THREE.Points(gGeo, new THREE.PointsMaterial({ color: '#fef08a', size: 0.08, sizeAttenuation: false }));
-    this.omegaZoomNode.add(this.omGalaxy);
+  _twin(obj, p, size = 1) { // the same place on the other side of the surface
+    const up = V(0, 1, 0), d = p.clone().sub(FC).applyAxisAngle(up, -FYAW), q = turnInsideOut([d.x, d.y, d.z], FR, Math.PI);
+    obj.position.set(...q).applyAxisAngle(up, FYAW).add(FC);
+    obj.scale.setScalar(clamp((FR * FR) / d.lengthSq(), 0.02, 1) * size);
   }
 
-  // ---- 7) Φ 脈性観察子: Living Cosmic Double-Torus Pulse ----
-  _buildPhi() {
-    const assets = this.app.assets;
-    this.phiGroup = new THREE.Group();
-    this.phiGroup.position.set(0, 1.48, -2.5);
-    this.group.add(this.phiGroup);
-
-    this.phiTorusOuter = new THREE.Mesh(
-      new THREE.TorusGeometry(1.15, 0.42, 24, 64),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', wireframe: true, transparent: true, opacity: 0.35 })
-    );
-    this.phiTorusOuter.rotation.x = Math.PI / 2;
-    this.phiTorusInner = new THREE.Mesh(
-      new THREE.TorusGeometry(0.72, 0.26, 20, 48),
-      new THREE.MeshBasicMaterial({ color: '#fbbf24', wireframe: true, transparent: true, opacity: 0.5 })
-    );
-    this.phiTorusInner.rotation.x = Math.PI / 2;
-    this.phiCore = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 24, 18),
-      new THREE.MeshBasicMaterial({ color: '#fef08a' })
-    );
-    this.phiGroup.add(this.phiTorusOuter, this.phiTorusInner, this.phiCore);
-
-    this.phiBlooms = [];
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const m = i % 2 === 0 ? assets.spawn('apple') : new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), new THREE.MeshBasicMaterial({ color: '#fef08a' }));
-      if (i % 2 === 0) m.scale.setScalar(0.35);
-      this.phiGroup.add(m);
-      this.phiBlooms.push({ mesh: m, a });
-    }
+  _updateFlip(dt, t, input) {
+    const s = this._stick(input);
+    if (Math.abs(s) > 0.15) this.turnTo = clamp(this.turnTo + s * dt * 0.22, 0, 1);
+    const was = this.turn;
+    this.turn += clamp(this.turnTo - this.turn, -dt * 0.16, dt * 0.16);
+    const k = this.turn, th = k * Math.PI;
+    this.uOut.uTurn.value = th; this.uIn.uTurn.value = th + Math.PI;
+    if ((was - 0.5) * (k - 0.5) <= 0 && was !== k) { this.sawWall = true; this.app.audio.chime(392, true); input.L.haptic?.(0.6, 90); input.R.haptic?.(0.6, 90); }
+    if (k === 1 && was < 1) { this.turned = true; this.app.audio.chime(660, true); }
+    this.app.audio.wind?.(Math.abs(this.turn - was) > 1e-5 ? 0.35 : 0);
+    const rest = k < 0.004 || k > 0.996;
+    this.backdrop.visible = rest;
+    this.app.env.state.floorVisible = !rest; // something level to hold on to while everything turns
+    this.orbTwin.visible = this.selfTwin.visible = this.twinLab.mesh.visible = rest;
+    this._twin(this.orbTwin, this.orb.position);
+    const head = this.flip.worldToLocal(input.head.clone());
+    this._twin(this.selfTwin, head, 1.6);
+    this.twinLab.at(this.selfTwin.position.x, this.selfTwin.position.y + 0.035, this.selfTwin.position.z).face(input.head);
   }
 
-  setScreen(idx, playSound = true) {
-    this.screenIdx = (idx + SCREENS.length) % SCREENS.length;
-    const id = SCREENS[this.screenIdx].id;
+  // ---- ④ front and behind ----
+  _buildFront() {
+    const a = this.app.assets;
+    this.front = new THREE.Group();
+    this.group.add(this.front);
+    this.plate = [];
+    for (let i = 0; i < PLATES * 2.4; i++) {
+      const y = 1 - (2 * (i + 0.5)) / (PLATES * 2.4), r = Math.sqrt(1 - y * y), an = i * 2.399963;
+      if (y > -0.2 && y < 0.56) this.plate.push({ d: V(Math.cos(an) * r, y, Math.sin(an) * r), mine: 0, theirs: 0, k: -1 });
+    }
+    this.plates = new THREE.InstancedMesh(new THREE.CircleGeometry(0.2, 6), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false, transparent: true, opacity: 0.88 }), this.plate.length);
+    this.plates.frustumCulled = false;
+    this.front.add(this.plates);
+    const o = new THREE.Object3D(), c = new THREE.Color('#334155');
+    this.plate.forEach((p, i) => { o.position.copy(p.d).multiplyScalar(PR).add(V(0, 1.5, 0)); o.lookAt(0, 1.5, 0); o.scale.setScalar(0.35); o.updateMatrix(); p.m = o.matrix.clone(); this.plates.setMatrixAt(i, o.matrix); this.plates.setColorAt(i, c); });
+    this.partner = a.spawnAnimated('elder', 'Idle', 0.3); this.partner.root.position.copy(PARTNER);
+    this.self = a.spawnAnimated('adult', 'Idle', 0); this.self.root.rotation.y = Math.PI;
+    this.fox = a.spawnAnimated('fox', 'Idle', 0);
+    this.partnerLab = new Label('相手', { cm: 13, color: '#7dd3fc', bg: 'rgba(8,14,28,0.9)' }).at(PARTNER.x, 1.95, PARTNER.z);
+    this.selfLab = new Label('さっきのあなた', { cm: 12, color: '#fde047', bg: 'rgba(8,14,28,0.9)' }).at(0, 2.05, 0);
+    this.foxLab = new Label('ずっと、うしろにいた', { cm: 13, color: '#fdba74', bg: 'rgba(8,14,28,0.9)' });
+    this.front.add(this.partner.root, this.self.root, this.fox.root, this.partnerLab.mesh, this.selfLab.mesh, this.foxLab.mesh);
+  }
 
-    this.alphaGroup.visible = id === 'alpha';
-    this.psi12Group.visible = id === 'psi12';
-    this.psi34Stage.visible = id === 'psi34';
-    this.psi56Group.visible = id === 'psi56';
-    this.psi78Group.visible = id === 'psi78';
-    this.omegaRoot.visible = id === 'omega';
-    this.phiGroup.visible = id === 'phi';
+  _resetFront() {
+    this.swapped = false; this.sawSwap = false; this.foxYaw = null;
+    for (const p of this.plate) { p.mine = p.theirs = 0; p.k = -1; }
+    this.cover = 0; this.coverTheirs = 0;
+    standAt(this.app, this.front, V(0, 0, 0));
+  }
 
-    this.app.env.state.inversion = 0;
-    this.psi34View = 0;
-    this.targetVal = id === 'phi' ? 0.5 : 0.0;
-    this.val = this.targetVal;
-    if (playSound) this.app.audio.chime(440 + this.screenIdx * 55, true);
+  _swap(on) {
+    this.swapped = on; if (on) this.sawSwap = true;
+    this.app.faceFront(); if (!this.app.xrActive) this.app.input.pitch = -0.04;
+    standAt(this.app, this.front, on ? PARTNER : V(0, 0, 0), on ? Math.PI : 0);
+    this.app.env.triggerTransition(); this.app.audio.realmShift();
+  }
+
+  _updateFront(dt, t, input) {
+    const q = this.front.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const gaze = V(0, 0, -1).applyQuaternion(input.headQuat).applyQuaternion(q), head = this.front.worldToLocal(input.head.clone());
+    const cos = Math.cos(this.app.xrActive ? 0.5 : 0.62), c = new THREE.Color(), m = new THREE.Matrix4(), sc = V(0, 0, 0), dir = V(0, 0, 0);
+    let mine = 0, theirs = 0, fresh = 0;
+    this.plate.forEach((p, i) => {
+      dir.copy(p.d).multiplyScalar(PR); dir.y += 1.5; dir.sub(head).normalize();
+      if (dir.dot(gaze) > cos) { if (this.swapped) p.theirs = Math.min(1, p.theirs + dt * 2.5); else { if (p.mine === 0) fresh++; p.mine = Math.min(1, p.mine + dt * 2.5); } }
+      if (p.mine > 0.5) mine++; if (p.theirs > 0.5) theirs++;
+      const k = p.mine + p.theirs * 2;
+      if (Math.abs(k - p.k) < 0.004) return;
+      p.k = k;
+      c.set('#334155').lerp(_gold, p.mine); if (p.theirs > 0) c.lerp(p.mine > 0.5 ? _both : _blue, p.theirs);
+      this.plates.setColorAt(i, c);
+      this.plates.setMatrixAt(i, m.copy(p.m).scale(sc.setScalar(1 + Math.max(p.mine, p.theirs) * 1.5)));
+      this.plates.instanceMatrix.needsUpdate = true; this.plates.instanceColor.needsUpdate = true;
+    });
+    const was = this.cover;
+    this.cover = mine / this.plate.length; this.coverTheirs = theirs / this.plate.length;
+    if (fresh) this.app.audio.clockTick(0.25);
+    if (was < 0.85 && this.cover >= 0.85) this.app.audio.chime(660, true);
+
+    // the fox: always behind you, and gone if you turn on it
+    const F = this.fox, back = Math.atan2(gaze.x, gaze.z); // yaw of "behind"
+    this.partner.root.visible = this.partnerLab.mesh.visible = !this.swapped;
+    this.self.root.visible = this.selfLab.mesh.visible = this.foxLab.mesh.visible = this.swapped;
+    this.partner.mixer?.update(dt); this.self.mixer?.update(dt); F.mixer?.update(dt);
+    if (this.swapped) {
+      F.root.visible = true; F.root.position.set(-0.75, 0, 0.75); F.root.rotation.y = Math.PI + 0.5; F.play('Idle');
+      this.foxLab.at(-1.35, 1.25, 0.75).face(input.head); this.selfLab.face(input.head);
+      return;
+    }
+    this.partnerLab.face(input.head);
+    this.foxYaw ??= back - Math.PI;
+    const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
+    const want = back + Math.PI, diff = wrap(want - this.foxYaw); // direction from you to the fox
+    let step = clamp(diff, -dt * 5, dt * 5);
+    if (Math.abs(diff) > 1.35) step = diff; // about to be seen: already gone
+    this.foxYaw += step;
+    F.root.position.set(head.x - Math.sin(this.foxYaw) * -1.7, 0, head.z - Math.cos(this.foxYaw) * -1.7);
+    F.root.rotation.y = this.foxYaw + Math.PI;
+    F.play(Math.abs(diff) > 0.12 ? 'Run' : 'Idle');
+    if (Math.abs(diff) > 0.12) { this.steps = (this.steps || 0) - dt; if (this.steps <= 0) { this.steps = 0.16; this.app.audio.click(140 + Math.random() * 40); } }
+  }
+
+  // ---- ⑤ everyone's front ----
+  _buildAll() {
+    const a = this.app.assets;
+    this.all = new THREE.Group();
+    this.group.add(this.all);
+    const src = a.spawn('clock_tower'), root = new THREE.Group(); src.scale.setScalar(0.36); root.add(src);
+    const geo = bake(root, 60), n = geo.attributes.position.count, p = geo.attributes.position, nn = geo.attributes.normal, col = geo.attributes.color;
+    this.base = col.array.slice();
+    const c4 = new Float32Array(n * 4);
+    geo.setAttribute('color', new THREE.BufferAttribute(c4, 4));
+    this.tower = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, flatShading: true, side: THREE.DoubleSide }));
+    this.tower.position.copy(TOWER); this.tower.frustumCulled = false;
+    this.all.add(this.tower);
+    this.ghost = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: '#64748b', transparent: true, opacity: 0.55 }));
+    this.ghost.position.copy(TOWER); this.all.add(this.ghost);
+    this.people = []; this.NT = n / 3; this.shown = new Float32Array(this.NT);
+    const kinds = ['adult', 'child', 'elder', 'adult', 'elder', 'child', 'adult', 'elder'];
+    for (let i = 0; i < NP; i++) {
+      const an = (i / NP) * Math.PI * 2, pos = V(Math.sin(an) * 5.4, 0, Math.cos(an) * 5.4).add(TOWER);
+      const m = a.spawnAnimated(kinds[i], 'Idle', i * 0.37); m.root.position.copy(pos); m.root.rotation.y = an + Math.PI;
+      const eye = kinds[i] === 'child' ? 1.05 : 1.58, tint = new THREE.Color().setHSL(i / NP, 0.75, 0.6);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.15, 4.7, 28, 1, true).translate(0, -2.35, 0).rotateX(Math.PI / 2 * 1), new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      cone.position.set(pos.x, eye, pos.z); cone.rotation.y = an; cone.renderOrder = 3; // opens from the eyes towards the tower
+      const sees = []; // which faces of the tower are in front of this person
+      const e = V(pos.x - TOWER.x, eye + 0.4, pos.z - TOWER.z), v = V(0, 0, 0), nv = V(0, 0, 0);
+      for (let k = 0; k < this.NT; k++) {
+        v.set((p.getX(k * 3) + p.getX(k * 3 + 1) + p.getX(k * 3 + 2)) / 3, (p.getY(k * 3) + p.getY(k * 3 + 1) + p.getY(k * 3 + 2)) / 3, (p.getZ(k * 3) + p.getZ(k * 3 + 1) + p.getZ(k * 3 + 2)) / 3);
+        nv.set(nn.getX(k * 3), nn.getY(k * 3), nn.getZ(k * 3));
+        if (nv.dot(v.sub(e).normalize()) < -0.62) sees.push(k);
+      }
+      this.all.add(m.root, cone);
+      const P = { i, pos, yaw: an, m, cone, sees, seen: false };
+      const mark = new THREE.Object3D(); mark.position.set(pos.x, 1.1, pos.z); this.all.add(mark);
+      this.grab.add({ obj: mark, r: 0.42, hint: false, on: () => this.sub === 'all' && this.at !== i, start: () => { this.hopNext = i; }, move() {} });
+      this.people.push(P);
+    }
+    const reach = new Set(this.people.flatMap((q) => q.sees)); this.reachable = reach.size;
+    this.allLab = new Label('', { cm: 5.2, color: '#fde047', bg: 'rgba(8,14,28,0.9)' });
+    // a small copy to look at from every side: this is what everyone has built so far
+    this.mini = new THREE.Group();
+    const m1 = new THREE.Mesh(geo, this.tower.material), m2 = new THREE.LineSegments(this.ghost.geometry, this.ghost.material);
+    m1.frustumCulled = m2.frustumCulled = false; this.mini.add(m1, m2); this.mini.scale.setScalar(0.11);
+    this.group.add(this.mini, this.allLab.mesh);
+  }
+
+  _resetAll() { this.people.forEach((p) => { p.seen = false; }); this.shown.fill(0); this.faces = new Set(); this.hopNext = null; this.hops = 0; this.sawCentre = false; this._hop(0, false); }
+
+  _hop(i, sound = true) {
+    this.at = i;
+    if (i < 0) { standAt(this.app, this.all, V(TOWER.x, 0.35, TOWER.z), 0); this.sawCentre = true; }
+    else { const p = this.people[i]; if (!p.seen) { p.seen = true; p.sees.forEach((k) => this.faces.add(k)); } standAt(this.app, this.all, p.pos, p.yaw); this.hops++; }
+    this.done = this.faces.size / this.reachable;
+    if (!this.app.xrActive) this.app.input.pitch = i < 0 ? -0.05 : 0.1;
+    if (sound) { this.app.faceFront(); this.app.env.triggerTransition(); this.app.audio.chime(i < 0 ? 784 : 392 + this.hops * 40, true); }
+  }
+
+  _updateAll(dt, t, input) {
+    if (this.hopNext != null) { this._hop(this.hopNext); this.hopNext = null; }
+    const c = this.tower.geometry.attributes.color, b = this.base;
+    let dirty = !this.painted; this.painted = true;
+    for (let k = 0; k < this.NT; k++) {
+      const goal = this.faces.has(k) ? 1 : 0;
+      if (this.shown[k] === goal && !dirty) continue;
+      this.shown[k] += clamp(goal - this.shown[k], -dt * 2, dt * 0.8);
+      const s = this.shown[k];
+      for (let j = 0; j < 3; j++) { const q = k * 3 + j; c.setXYZW(q, lerp(0.35, b[q * 3], s), lerp(0.42, b[q * 3 + 1], s), lerp(0.55, b[q * 3 + 2], s), lerp(0.06, 1, s)); }
+      c.needsUpdate = true;
+    }
+    this.tower.visible = this.ghost.visible = this.at >= 0;
+    this.people.forEach((p) => { p.m.mixer?.update(dt); p.m.root.visible = p.i !== this.at; p.cone.visible = p.seen && p.i !== this.at; });
+    const tall = !this.app.xrActive && this.app.camera.aspect < 1;
+    this.mini.position.set(tall ? 0.3 : 0.72, 1.2, -1.05); this.mini.rotation.y = t * 0.7;
+    this.allLab.set(`みんなで作った塔\n${Math.round(this.done * 100)}%`).at(this.mini.position.x, 1.84, -1.05).face(input.head);
+  }
+
+  // ---- common ----
+  setSub(idx, sound = true) {
+    this.subIdx = (idx + SUBS.length) % SUBS.length;
+    const id = this.sub, st = this.app.env.state;
+    this.app.faceFront();
+    this.swell.visible = id === 'swell'; this.line.visible = id === 'line'; this.flip.visible = id === 'flip';
+    this.front.visible = id === 'front'; this.all.visible = id === 'all'; this.old.group.visible = id === 'old';
+    this.mini.visible = this.allLab.mesh.visible = id === 'all';
+    st.floorVisible = id === 'front' || id === 'all' || id === 'old';
+    st.darkTarget = { swell: 0, line: 0.93, flip: 0.72, front: 0.8, all: 0.62, old: 0.9 }[id];
+    this.app.audio.wind?.(0);
+    if (!this.app.xrActive) { this.app.camPos.set(0, 1.56, 0.55); this.app.input.pitch = { swell: -0.06, line: 0, flip: -0.1, front: -0.02, all: 0.16, old: 0 }[id]; }
+    if (id === 'swell') this._resetSwell(); else if (id === 'line') this._resetLine(); else if (id === 'flip') this._resetFlip();
+    else if (id === 'front') this._resetFront(); else if (id === 'all') { this.painted = false; this._resetAll(); } else { this.k = this.kTo = 0; }
+    if (sound) this.app.audio.chime(440 + this.subIdx * 55, true);
   }
 
   enter() {
     this.app.env.resetPhysics();
     this.app.audio.setAtmosphere({ baseFreq: 108, cutoff: 260, shimmer: 0.25, shimmerFreq: 528 });
-    this.setScreen(this.screenIdx, false);
+    this.setSub(this.subIdx, false);
   }
 
-  exit() {
-    this.app.env.state.inversion = 0;
-    this.app.env.state.darkTarget = 0;
-  }
+  exit() { const s = this.app.env.state; s.darkTarget = 0; s.floorVisible = true; this.app.audio.wind?.(0); }
 
   setSlider(v) {
-    this.targetVal = THREE.MathUtils.clamp(v, 0, 1);
-    if (SCREENS[this.screenIdx].id === 'phi') this.phiBreathAuto = false;
+    v = clamp(v, 0, 1);
+    if (this.sub === 'swell') this.reachTo = lerp(D0, D1, v);
+    else if (this.sub === 'line') { if (!this.app.xrActive) this.app.camPos.x = lerp(-1.4, 1.4, v); }
+    else if (this.sub === 'flip') this.turnTo = v;
+    else if (this.sub === 'old') this.kTo = v;
   }
 
   onAction(id) {
-    if (id.startsWith('sub:')) {
-      const idx = SCREENS.findIndex((s) => s.id === id.slice(4));
-      if (idx >= 0) this.setScreen(idx, true);
-      return;
-    }
-    if (id === 'act:prev') { this.setScreen(this.screenIdx - 1, true); return; }
-    if (id === 'act:next') { this.setScreen(this.screenIdx + 1, true); return; }
-    if (id === 'act:flip') {
-      const cur = SCREENS[this.screenIdx].id;
-      if (cur === 'phi') this.phiBreathAuto = !this.phiBreathAuto;
-      else if (cur === 'psi34') {
-        this.psi34View = (this.psi34View + 1) % 3;
-        this.targetVal = this.psi34View * 0.5;
-      } else if (cur === 'alpha') {
-        const stops = [0.0, 0.52, 1.0];
-        this.targetVal = stops.find((s) => s > this.targetVal + 0.12) ?? 0.0;
-      } else {
-        this.targetVal = this.targetVal > 0.5 ? 0.0 : 1.0;
-      }
-      this.app.audio.chime(this.targetVal > 0.5 ? 784 : 528, true);
-    }
+    if (id.startsWith('sub:')) { const i = SUBS.findIndex((s) => s.id === id.slice(4)); if (i >= 0) this.setSub(i); return; }
+    const au = this.app.audio;
+    if (id === 'act:next') this.setSub(this.subIdx + 1);
+    else if (id === 'act:grow') { this.reachTo = this.reachTo > 0.6 ? D0 : D1; au.click(560); }
+    else if (id === 'act:align') { if (!this.app.xrActive) this.app.camPos.set(0, 1.56, 0.55); this.side = false; standAt(this.app, this.line, V(0, 0, this.app.xrActive ? 0 : 0.55)); this.settle = 0.1; this.stepped = false; au.chime(520, true); }
+    else if (id === 'act:step') { this.app.camPos.x = this.app.camPos.x > 0.4 ? 0 : 0.9; au.click(520); }
+    else if (id === 'act:side') { this.side = !this.side; if (this.side) this.sawSide = true; standAt(this.app, this.line, this.side ? V(-19, 0, -14.5) : V(0, 0, this.app.xrActive ? 0 : 0.55), this.side ? -Math.PI / 2 : 0); if (!this.app.xrActive) this.app.camPos.x = 0; this.app.env.triggerTransition(); au.realmShift(); }
+    else if (id === 'act:turn') { this.turnTo = this.turnTo > 0.5 ? 0 : 1; au.chime(440, true); }
+    else if (id === 'act:swap') this._swap(!this.swapped);
+    else if (id === 'act:hop') { const i = ORDER.find((k) => !this.people[k].seen) ?? (Math.max(0, this.at) + 1) % NP; this._hop(i); }
+    else if (id === 'act:centre') this._hop(this.at < 0 ? 0 : -1);
+    else if (id.startsWith('act:old:')) { this.old.show(id.slice(8)); this.k = 0; this.kTo = 1; au.chime(500, true); }
   }
 
   getUIState() {
-    const id = SCREENS[this.screenIdx].id;
-    const k = this.val;
-    const subTabs = SCREENS.map((s, i) => ({ id: `sub:${s.id}`, label: s.tab, active: i === this.screenIdx }));
+    const id = this.sub, vr = this.app.xrActive;
+    const subTabs = SUBS.map((s, i) => ({ id: `sub:${s.id}`, label: s.tab, active: i === this.subIdx }));
+    const next = (label) => ({ id: 'act:next', label });
 
-    let headline = '';
-    let slider = { label: '体感', value: this.targetVal, readout: '' };
-    let flipLabel = '✦ 反転する';
-    let flipActive = k > 0.5;
-
-    if (id === 'alpha') {
-      const lv = k < 0.35 ? 0 : k < 0.72 ? 1 : 2;
-      headline = [
-        '【α1-2 負荷と対化】空間の始まり：1本の線(ヌース)に逆向きの力(ノス)が拮抗し止まる',
-        '【α5-6 直交回転】拮抗を解くため90°直交回転！これが空間の次元上昇を生む',
-        '【α7-8 膨張・収縮】直交する円が球の器へ統合され、ここから「見る意識(ψ)」が生まれる',
-      ][lv];
-      slider = { label: '空間の生成（α1 → α8）', value: this.targetVal, readout: ['α1-2 線と対化', 'α5-6 直交回転', 'α7-8 膨張収縮'][lv] };
-      flipLabel = lv >= 2 ? '↺ α1へ戻す' : '🌀 次の次元上昇へ！';
-    } else if (id === 'psi12') {
-      headline = k > 0.78
-        ? '【ψ1-2 奥行き＝見る力】2mが0cmに潰れた！だから「奥行き」は外の距離ではなく、あなたの意識そのもの'
-        : '【ψ1-2 点球】横幅は定規で測れる2m。では自分の目へ向けるとどうなる？（現実のペンでも試せる）';
-      slider = { label: '外の幅(2m) ↔ 奥行き(見る力)', value: this.targetVal, readout: k > 0.8 ? '0cm（意識そのもの）' : '幅 2.0m' };
-      flipLabel = k > 0.5 ? '↔ 横幅(2m)へ戻す' : '● 自分の目へ向ける！';
-    } else if (id === 'psi34') {
-      const mode = k < 0.28 ? 0 : k < 0.72 ? 1 : 2;
-      headline = [
-        '【ψ3 あなたの目】いま見えているのは青い「表」だけ。見えない裏側(ψ4)はどこにある？',
-        '【ψ4 向こう側の他者の目】あなたに見えなかった「裏側」は、実は他者が見ている「表」だった！',
-        '【分離の正体】外から横目に両方を見て「1つの硬いモノ」と合体させるから、私とモノが分離する！',
-      ][mode];
-      slider = { label: 'あなたの目 → 他者の目 → 横の錯覚', value: this.targetVal, readout: ['ψ3 自分の目', 'ψ4 他者の目！', '分離(3人称)'][mode] };
-      flipLabel = mode === 0 ? '⇄ 他者の目(裏側)へ入る！' : mode === 1 ? '👁 外から見る(分離の錯覚)' : '↺ 自分の目へ戻る';
-    } else if (id === 'psi56') {
-      headline = k > 0.55
-        ? '【ψ5-6 物の中で背中合わせ】本当の自己と他者は向かい合っていない—物の中心で背中合わせに世界を開いている！'
-        : '【いつもの錯覚】私たちは「空間を挟んで向かい合う自我と他我」と思い込んでいる—反転してみよう';
-      slider = { label: '向かい合う自我 ↔ 物の中で背中合わせ', value: this.targetVal, readout: k > 0.55 ? '背中合わせ(ψ5-6)！' : '向かい合う錯覚' };
-      flipLabel = k > 0.5 ? '⇄ 向かい合う錯覚へ戻す' : '✦ 物の中で背中合わせにする！';
-    } else if (id === 'psi78') {
-      headline = k > 0.65
-        ? '【ψ7-8 真・内外反転】頭蓋骨が外の果てへ爆拡し、街と空まるごとがあなたの内側の壁へ裏返った！'
-        : '【ψ7-8 内外反転】小さな頭蓋骨に閉じ込められた視点から、空間を1/rで完全に裏返してみよう';
-      slider = { label: '頭の中の私 ↔ 世界を包む内側(1/r反転)', value: this.targetVal, readout: k > 0.65 ? '完全反転(1/r)！' : '頭蓋骨の中' };
-      flipLabel = k > 0.5 ? '🌐 反転前へ戻す' : '🌐 空間を完全に裏返す！';
-    } else if (id === 'omega') {
-      headline = k < 0.25
-        ? '【Ω 入れ子大系】いま立っている街から切れ目なく引いてみよう—街は地球の中に包まれている'
-        : k < 0.6
-          ? '【街 ⊂ 地球】さっきの街がそのまま青い地球の表面に収まり、さらに太陽系へ包まれていく'
-          : '【地球 ⊂ 太陽系 ⊂ 銀河】個別の意識(ψ)がそのまま巨大な宇宙意識(Ω)の中へ凝縮されている！';
-      slider = { label: '街 ⊂ 地球 ⊂ 太陽系 ⊂ 銀河', value: this.targetVal, readout: k < 0.25 ? '日常の街' : k < 0.55 ? '地球の中' : k < 0.8 ? '太陽系の中' : '銀河大系 Ω' };
-      flipLabel = k > 0.5 ? '↺ 街へ一気に戻る' : '🌌 銀河まで入れ子を引く！';
-    } else {
-      headline = '【Φ 脈性観察子】α・ψ・Ωすべては静止画ではなく、毎瞬「生まれては静寂へ還る」1つの呼吸';
-      slider = {
-        label: '静寂（吸う） ↔ 展開（吐く）',
-        value: this.phiBreathAuto ? (0.5 + 0.5 * Math.sin(this.app.t * 0.9)) : this.targetVal,
-        readout: this.phiBreathAuto ? '宇宙の呼吸に連動' : (k > 0.5 ? '吐く（展開）' : '吸う（静寂）'),
+    if (id === 'swell') {
+      const R = this.ballR;
+      return {
+        task: !this.sawIn ? (vr ? 'オレンジの玉をにぎって、りんごから離すように引く' : 'オレンジの玉を、りんごから離すようにドラッグする') : !this.sawTown ? 'もっと引いて、街をまるごと包む' : '玉をりんごに近づけて、もとの大きさまで縮める',
+        headline: R > 22 ? '街をまるごと包みました。でも、大きくなっただけ。どこまで拡げても、見ている自分は出てきません。'
+          : this.wasIn ? '球の表面が、あなたの体を通りぬけました。今はあなたも、りんごと同じ球の中です。'
+          : '光る球は、りんごを包む空間です。手で引くと拡がり、近づけると縮みます。',
+        detail: { mark: 'noos', text: 'ヌース理論では、空間を拡げる意識をψ1、縮める意識をψ2とよび、合わせて「点球」といいます。りんごから街、宇宙まで、大きさの目もりの上を行き来する見方です。\n半田広宣さんは、これを「ものの内部」の意識だと説明しています。宇宙の果てまで拡げても、りんごの中を大きくしたのと同じ、というわけです。では、見ている自分はどこにいるのか。それが次の②です。\n（球の大きさは、手を同じだけ動かすと同じ倍率で変わります）' },
+        subTabs, slider: { label: '縮める ↔ 拡げる', value: clamp((this.reach - D0) / (D1 - D0), 0, 1), readout: R < 1 ? `${(R * 100).toFixed(0)}cm` : `${R.toFixed(1)}m` },
+        actions: [{ id: 'act:grow', label: this.reachTo > 0.6 ? '縮める' : '拡げる', hot: !this.sawTown }, next('次へ：奥行き ▶')],
       };
-      flipLabel = this.phiBreathAuto ? '⏸ 手動で呼吸する' : '🌊 自動の脈動へ戻す';
-      flipActive = this.phiBreathAuto;
     }
 
+    if (id === 'line') {
+      return {
+        task: this.side ? '「自分の目に戻る」を押して、見くらべる' : !this.stepped ? (vr ? 'まず片目をつぶって見る。それから、横へ1歩動く' : '横へ動く（つまみ、または A・D キー）') : !this.sawSide ? '「横にいる人の目で見る」を押す' : 'もう一度、玉が1つに重なる場所をさがす',
+        headline: this.side ? '横にいる人の目です。同じ奥行きが、29mの「幅」に見えます。長さとして測れるのは、いつも横から見た奥行きです。'
+          : this.spread > 0.07 ? '1つだと思った玉は、1mから30mまで14個。横へずれた分だけ、奥行きが幅に変わって見えてきます。'
+          : '玉は1つに見えます。でも、ここには14個ならんでいます。見ている本人には、奥行きは一点につぶれています。',
+        detail: { mark: 'noos', text: '遠い玉ほど、距離に比例して大きくしてあります。まっすぐ重なると1つに見えるのは、確かな数学です。\n半田さんは、奥行きは一点につぶれているのに、私たちは横から見た「幅」と同じものだと思いこんでいる、と書いています。だれかの奥行きは、横の人には幅に見える。でも本人の奥行きには、長さがありません。\nヌース理論は、この長さのない奥行きの側に「見ている自分」がいると考えます。ここからψ3が始まります。' },
+        subTabs, slider: vr || this.side ? null : { label: '左 ↔ 右へ動く', value: clamp((this.app.camPos.x + 1.4) / 2.8, 0, 1), readout: `玉のずれ ${(this.spread * 57.3).toFixed(0)}°` },
+        actions: [
+          ...(this.side ? [] : vr ? [{ id: 'act:align', label: 'ここから一列にする' }] : [{ id: 'act:step', label: this.app.camPos.x > 0.4 ? 'もとの場所へ' : '横へ1歩', hot: !this.stepped }]),
+          { id: 'act:side', label: this.side ? '自分の目に戻る' : '横にいる人の目で見る', hot: this.stepped && !this.sawSide, active: this.side }, next('次へ：裏返し ▶'),
+        ],
+      };
+    }
+
+    if (id === 'flip') {
+      const k = this.turn, mid = k > 0.42 && k < 0.58;
+      return {
+        task: !this.orbMoved ? (vr ? 'オレンジの玉を持って、ガラス玉の向こう側へ手をまわす' : 'オレンジの玉をドラッグして、近づけたり離したりする') : !this.turned ? '「裏返す」を押す（途中で止めるなら、つまみ）' : 'つまみを真ん中にして、表面がまっ平らになる所をさがす',
+        headline: mid ? 'ちょうど半分。玉の表面が、まっ平らな壁になりました。青い街は壁の向こう、金色の街はあなたの側です。'
+          : k > 0.996 ? '裏返りました。玉の中にあった金色の街が、あなたを包んでいます。青い街は、玉の中です。'
+          : k > 0.004 ? '玉の外が中へ、中が外へ。切ったり破いたりせずに、空間ごと入れかわっていきます。'
+          : 'ガラス玉の中の金色の街は、外の青い街と同じものです。遠い所ほど小さく、無限の遠くは玉の中心の一点です。',
+        detail: { mark: 'noos', text: '半田さんは、ψ3とψ4を「対象の背後と手前を、それぞれ半径に持つ、互いに反転した2つの球空間」と書いています。ものの背後の空間は、手前の空間の中に、小さく縮められて入りこんでいる、とも。見ている自分は、体の側ではなく、ものの向こう側の空間にいると考えます。\nここの裏返し方は、確かな数学です。空間を4次元の球の表面に写し、半回転させて戻しています（中心からの距離 × 玉の中での距離 ＝ いつも半径の2乗）。\nこの計算とψ3・ψ4を重ねて見せたのは、この作品の工夫です。' },
+        subTabs, slider: { label: 'もと ↔ 裏返し', value: this.turnTo, readout: `${Math.round(k * 180)}°` },
+        actions: [{ id: 'act:turn', label: this.turnTo > 0.5 ? 'もとに戻す' : '裏返す', hot: !this.turned }, next('次へ：前と後ろ ▶')],
+      };
+    }
+
+    if (id === 'front') {
+      const pc = Math.round(this.cover * 100);
+      return {
+        task: this.swapped ? '「自分の目に戻る」を押して、うしろを気にしながら回ってみる' : this.cover < 0.85 ? (vr ? 'その場でぐるりと一周して、まわりを全部見る' : '画面をドラッグ（または ← →）して、一周見まわす') : '「相手の目で見る」を押す',
+        headline: this.swapped ? '相手の目です。あなたのうしろには、ずっときつねがいました。あなたの「うしろ」は、相手の「前」の中にあります。'
+          : this.cover < 0.85 ? '目の前に来た板が、金色に光ります。あなたの「前」が通った跡です。'
+          : '一周しました。「前」だけで、球が1つできています。でも、今うしろにあるものは、いつも見えません。足音がしませんか。',
+        detail: { mark: 'noos', text: 'ヌース理論の学習記録では、「前」の方向をぐるりと回してできる球空間がψ5（自己）、「うしろ」の方向のほうがψ6（他者）と整理されています。\n半田さんは、前は「見えている世界」、うしろは「見えない世界」で、自分と相手では、この2つがたがいに入れかわっていると書いています。鏡や写真で見る自分のうしろも、だれかの前から見た姿です。\nきつねは、あなたが向きを変えるたびに、見えない側へ走っています。' },
+        subTabs, slider: null,
+        actions: [{ id: 'act:swap', label: this.swapped ? '自分の目に戻る' : '相手の目で見る', hot: this.cover >= 0.85 && !this.sawSwap, active: this.swapped }, { id: 'noop', label: `できた球 ${pc}%` }, next('次へ：みんなの前 ▶')],
+      };
+    }
+
+    if (id === 'all') {
+      const left = this.people.filter((p) => !p.seen).length;
+      return {
+        task: this.at < 0 ? 'その場で一周見まわす' : this.done < 0.995 ? (vr ? '「次の人の目へ」を押す（人を指してトリガーでも移れます）' : '「次の人の目へ」を押す（人をクリックしても移れます）') : '「塔の場所に立つ」を押す',
+        headline: this.at < 0 ? '8人の「前」が、ここに集まっています。だれの前でもあり、だれか一人の前ではない場所です。'
+          : this.done < 0.995 ? `見えた面だけが、本物の塔になります。今 ${Math.round(this.done * 100)}%。一人の前だけでは、塔は完成しません。`
+          : '全部の面がそろいました。私たちが「1つの塔がある」と思う時、見えていない面は、ほかの人の前から借りています。',
+        detail: { mark: 'noos', text: 'ψ7・ψ8は、ヌース理論の学習記録では「人間無数の外部に広がる空間」と書かれています。自分と相手の2人だけでなく、数えきれない人の前とうしろが重なってできる、みんなの空間です。\nこの場面は、その考えを8人と1つの塔で形にした、この作品の工夫です。半田さん本人の図ではありません。\n1つの面が見えるかどうかは、面の向きと目の位置から計算しています。' },
+        subTabs, slider: null,
+        actions: [{ id: 'act:hop', label: left ? `次の人の目へ（あと${left}人）` : '次の人の目へ', hot: this.done < 0.995 }, { id: 'act:centre', label: this.at < 0 ? '輪の中へ戻る' : '塔の場所に立つ', hot: this.done >= 0.995 && !this.sawCentre, active: this.at < 0 }, next('次へ：α・Ω・Φ ▶')],
+      };
+    }
+
+    const o = this.old.id;
     return {
-      headline,
-      subTabs,
-      slider,
-      actions: [
-        { id: 'act:prev', label: '◀ 前の観察子' },
-        { id: 'act:flip', label: flipLabel, hot: true, active: flipActive },
-        { id: 'act:next', label: '次の観察子 ▶' },
-      ],
+      task: '3つの図を、つまみで開いて見る',
+      headline: { alpha: 'α：空間が生まれる前の動き。2つの向きがつり合い、まわり、ふくらんだり縮んだりします。', omega: 'Ω：街、地球、太陽系、銀河。小さなものが、大きなものの中に入れ子になっています。', phi: 'Φ：全体が、息をするように、開いては閉じます。' }[o],
+      detail: { mark: 'model', text: 'この3枚は、前の版からある図です。名前はヌース理論のものですが、形や動きは自由に描いたもので、半田さん本人の文では確かめられていません。雰囲気をつかむための絵として見てください。' },
+      subTabs, slider: { label: '閉じる ↔ 開く', value: this.kTo, readout: `${Math.round(this.k * 100)}%` },
+      actions: [{ id: 'act:old:alpha', label: 'α', active: o === 'alpha' }, { id: 'act:old:omega', label: 'Ω', active: o === 'omega' }, { id: 'act:old:phi', label: 'Φ', active: o === 'phi' }, next('最初へ ▶')],
     };
   }
 
+  _stick(input) { return (input.R.valid ? -input.R.axes[1] : 0) + (input.L.valid ? -input.L.axes[1] : 0); }
+
   update(dt, t, input) {
-    const stickY = (input.R.valid ? -input.R.axes[1] : 0) + (input.L.valid ? -input.L.axes[1] : 0);
-    if (Math.abs(stickY) > 0.12) {
-      this.targetVal = THREE.MathUtils.clamp(this.targetVal + stickY * dt * 0.48, 0, 1);
-      if (SCREENS[this.screenIdx].id === 'phi') this.phiBreathAuto = false;
-    }
-    for (const h of [input.L, input.R]) {
-      if (h.valid && h.triggerDown && !this.app.lastHudHit) {
-        this.onAction('act:flip');
-        h.haptic(0.45, 30);
-      }
-    }
-
-    this.val = THREE.MathUtils.lerp(this.val, this.targetVal, Math.min(1, dt * 4.5));
-    const k = this.val;
-    const id = SCREENS[this.screenIdx].id;
-
-    this.app.env.state.darkTarget = (id === 'alpha' || id === 'phi') ? 0.9 : (id === 'omega' ? THREE.MathUtils.smoothstep(k, 0.35, 0.7) * 0.94 : 0.0);
-
-    if (id === 'alpha') {
-      this.alphaLineGroup.rotation.z = k * Math.PI * 0.5 + Math.sin(t * 1.5) * 0.08;
-      const orthoVis = THREE.MathUtils.smoothstep(k, 0.22, 0.58);
-      this.alphaOrthoGroup.scale.setScalar(Math.max(0.01, orthoVis));
-      this.alphaOrthoGroup.visible = orthoVis > 0.02;
-      this.alphaOrthoGroup.rotation.y = t * 0.7;
-      this.alphaOrthoGroup.rotation.x = t * 0.4;
-
-      const sphVis = THREE.MathUtils.smoothstep(k, 0.62, 0.95);
-      const pulse = 1 + Math.sin(t * 2.8) * 0.16;
-      this.alphaSphere.scale.setScalar(Math.max(0.01, sphVis * pulse));
-      this.alphaSphere.visible = sphVis > 0.02;
-
-      const lv = k < 0.35 ? 0 : k < 0.72 ? 1 : 2;
-      if (lv !== this._lastAlphaLv) {
-        this._lastAlphaLv = lv;
-        const txts = ['α1-2 負荷と対化：相反する2つの力が引き合う', 'α5-6 直交回転：90°ひねって新しい次元が誕生！', 'α7-8 膨張・収縮：空間の器が脈打ち ψ1-2 へ凝縮'];
-        this.alphaBadge.userData.updateText(txts[lv], lv === 2 ? '#fbbf24' : '#38bdf8', 'rgba(10,16,30,0.9)', lv === 2 ? '#fbbf24' : '#38bdf8');
-      }
-    } else if (id === 'psi12') {
-      this.rodGroup.rotation.y = k * (Math.PI / 2);
-      this.seeingBeam.material.opacity = THREE.MathUtils.smoothstep(k, 0.55, 0.98) * 0.52;
-      const isDot = k > 0.82;
-      if (isDot !== this._lastDot) {
-        this._lastDot = isDot;
-        this.psi12Badge.userData.updateText(
-          isDot ? '0cm の1点！奥行き＝「あなたの見る意識そのもの」' : '横幅＝外の定規で測れる「2m」',
-          isDot ? '#dc2626' : '#0284c7'
-        );
-      }
-    } else if (id === 'psi34') {
-      // Orbit smoothly around the central Apple at z = -2.0:
-      // k = 0 (0°: Your eyes seeing Blue Front) -> k = 0.5 (180°: Other's eyes seeing Gold Back AS Front!) -> k = 1.0 (90°: 3rd-person separation view!)
-      const ang = k < 0.5 ? (k / 0.5) * Math.PI : Math.PI - ((k - 0.5) / 0.5) * (Math.PI * 0.5);
-      const pz = -2.0;
-      this.psi34Stage.position.set(-Math.sin(ang) * pz, 0, pz - Math.cos(ang) * pz);
-      this.psi34Stage.rotation.y = ang;
-      this.p34Self.visible = k > 0.12;
-      this.p34Other.visible = Math.abs(k - 0.5) > 0.12;
-      this.p34Badge.rotation.y = -ang;
-      const mode = k < 0.28 ? 0 : k < 0.72 ? 1 : 2;
-      if (mode !== this._lastP34) {
-        this._lastP34 = mode;
-        const txts = [
-          ['ψ3 あなたの目：青い「表」だけが見える', '#0284c7'],
-          ['ψ4 他者の目：見えない裏側＝他者の「表」だった！', '#d97706'],
-          ['分離の錯覚：外から見て「1つのモノ」と切り離す', '#dc2626'],
-        ];
-        this.p34Badge.userData.updateText(txts[mode][0], txts[mode][1]);
-      }
-    } else if (id === 'psi56') {
-      // k = 0: Self (-1.75) & Other (+1.75) facing each other across the apple (向かい合う自我と他我)
-      // k = 1: Self (-0.32) & Other (+0.32) INSIDE the object sphere, facing OUTWARD BACK-TO-BACK (物の中で背中合わせ)!
-      this.p56Self.position.set(THREE.MathUtils.lerp(-1.75, -0.32, k), 0, -2.2);
-      this.p56Self.rotation.y = THREE.MathUtils.lerp(Math.PI / 2, -Math.PI / 2, k);
-      this.p56Other.position.set(THREE.MathUtils.lerp(1.75, 0.32, k), 0, -2.2);
-      this.p56Other.rotation.y = THREE.MathUtils.lerp(-Math.PI / 2, Math.PI / 2, k);
-
-      this.coneSelf.visible = this.coneOther.visible = k > 0.25;
-      this.coneSelf.position.set(-1.45, 1.15, -2.2);
-      this.coneOther.position.set(1.45, 1.15, -2.2);
-      this.coneSelf.material.opacity = THREE.MathUtils.smoothstep(k, 0.25, 0.85) * 0.28;
-      this.coneOther.material.opacity = this.coneSelf.material.opacity;
-      const flipped = k > 0.55;
-      if (flipped !== this._lastP56) {
-        this._lastP56 = flipped;
-        this.p56Badge.userData.updateText(
-          flipped ? 'ψ5-6：本当の自他は「物の中心で背中合わせ」に世界を開く！' : 'いつもの錯覚：空間を挟んで「向かい合う自我と他我」',
-          flipped ? '#b45309' : '#0284c7'
-        );
-      }
-    } else if (id === 'psi78') {
-      // TRUE Mathematical Sphere Inversion (r' = R² / r around viewer at (0, 1.56, 0.55))!
-      this.app.env.state.inversion = k;
-      const headLocal = this.group.worldToLocal(input.head.clone());
-      // Skull cage & narrow head-hood explode from r=0.55m -> infinite horizon!
-      const skullScale = Math.pow(24, k);
-      this.skullCage.position.copy(headLocal);
-      this.skullCage.scale.setScalar(skullScale);
-      this.skullCage.material.opacity = (1 - k) * 0.52;
-      this.skullHood.position.set(headLocal.x, headLocal.y, headLocal.z - 0.33);
-      this.skullHood.scale.setScalar(1 + k * 7.5);
-      this.skullHood.material.opacity = (1 - THREE.MathUtils.smoothstep(k, 0.1, 0.65)) * 0.85;
-      this.skullHood.visible = k < 0.72;
-      this.invDome.material.opacity = k * 0.32;
-      this.invDome.rotation.y = t * 0.08;
-
-      const cx = 0, cy = 1.56, cz = 0.55;
-      for (const item of this.invItems) {
-        // Before (k=0): standing upright outside on ground at r = 6.5m
-        // After (k=1): inverted onto the concave INNER dome at r = 3.8m, tilted radially inward & overhead!
-        const r = THREE.MathUtils.lerp(6.5, 3.8, k);
-        const y = THREE.MathUtils.lerp(0.0, cy + Math.sin(item.elev + 0.55) * 2.4, k);
-        const x = cx + Math.cos(item.a) * r;
-        const z = cz + Math.sin(item.a) * r;
-        item.mesh.position.set(x, y, z);
-        // Flip objects radially INWARD (pointing toward viewer's center = true inside-out!)
-        item.mesh.rotation.set(
-          Math.sin(item.a) * k * 1.45,
-          -item.a + Math.PI / 2,
-          -Math.cos(item.a) * k * 1.45
-        );
-      }
-      const invNow = k > 0.6;
-      if (invNow !== this._lastP78) {
-        this._lastP78 = invNow;
-        this.psi78Badge.userData.updateText(
-          invNow ? 'ψ7-8 完全反転：街と空があなたの「内側の壁」になった！' : '反転前：広い街の中に「小さな頭蓋骨」が閉じ込められている',
-          invNow ? '#b45309' : '#475569'
-        );
-      }
-    } else if (id === 'omega') {
-      // Seamless logarithmic containment zoom (Town -> Earth -> Solar System -> Galaxy)
-      const sc = Math.pow(0.0014, k);
-      this.omegaZoomNode.scale.setScalar(sc);
-      this.omegaZoomNode.position.y = THREE.MathUtils.lerp(-1.1, 0.25, k);
-      this.omEarth.rotation.y = t * 0.05;
-      this.omGalaxy.rotation.y = t * 0.05;
-    } else if (id === 'phi') {
-      const breath = this.phiBreathAuto ? (0.5 + 0.5 * Math.sin(t * 0.9)) : k;
-      this.phiTorusOuter.scale.setScalar(0.28 + breath * 1.18);
-      this.phiTorusOuter.rotation.z = t * 0.35;
-      this.phiTorusInner.scale.setScalar(0.35 + (1 - breath * 0.45) * 0.95);
-      this.phiTorusInner.rotation.z = -t * 0.55;
-      this.phiCore.scale.setScalar(0.75 + (1 - breath) * 0.9);
-      for (const b of this.phiBlooms) {
-        const r = 0.25 + breath * 1.65;
-        const ang = b.a + t * 0.4;
-        b.mesh.position.set(Math.cos(ang) * r, Math.sin(ang * 2 + t) * 0.25 * breath, Math.sin(ang) * r);
-        b.mesh.scale.setScalar(Math.max(0.01, breath * 0.45));
-      }
+    this.grab.update(dt, t, input);
+    const id = this.sub;
+    if (id === 'swell') this._updateSwell(dt, t, input);
+    else if (id === 'line') this._updateLine(dt, t, input);
+    else if (id === 'flip') this._updateFlip(dt, t, input);
+    else if (id === 'front') this._updateFront(dt, t, input);
+    else if (id === 'all') this._updateAll(dt, t, input);
+    else {
+      const s = this._stick(input);
+      if (Math.abs(s) > 0.15) this.kTo = clamp(this.kTo + s * dt * 0.5, 0, 1);
+      this.k = lerp(this.k, this.kTo, Math.min(1, dt * 1.6));
+      this.old.update(dt, t, this.k);
     }
   }
 }
+const _gold = new THREE.Color('#fbbf24'), _blue = new THREE.Color('#38bdf8'), _both = new THREE.Color('#f0fdf4');
