@@ -97,9 +97,10 @@ export function createCineUi(ctx, S, ui) {
         if (roll) { roll.t += dt; const H = innerHeight, k = Math.min(1, roll.t / roll.T); roll.d.style.transform = `translateY(${-k * (H + roll.h)}px)`; }
       }
       const show = vr && ((Cn.active && cur && (cur.line || cur.wait)) || (!Cn.active && barkNow && barkT > 0 && !ctx.ui?.menuOpen && !ctx.game?.npcs?.talking));
+      S.bark = !!show && !Cn.active;
       if (!show) { panel.mesh.visible = false; return; }
       _h.copy(ctx.input.head.pos); const yaw = ctx.input.head.yaw || 0; _t.set(_h.x + Math.sin(yaw) * 1.9, _h.y - (Cn.active ? 0.56 : 0.74), _h.z - Math.cos(yaw) * 1.9);
-      if (!panel.mesh.visible) panel.mesh.position.copy(_t);
+      if (!panel.mesh.visible || panel.mesh.position.distanceToSquared(_t) > 9) panel.mesh.position.copy(_t); else panel.mesh.position.add(S.carry);
       panel.mesh.position.lerp(_t, 1 - Math.exp(-dt / 0.24)); panel.mesh.lookAt(_h); panel.mesh.visible = true;
     },
     panel,

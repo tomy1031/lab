@@ -5,6 +5,7 @@
 //   3. アイス (Ice)     — Medium-range 4.2m Frost Burst that FREEZES enemies for 4.5s (MP 20, CD 2.2s)
 //   4. サンダー (Thunder) — Instant 38m Sky Lightning Strike + Guard Break + Chain Shock to 3 foes (MP 28, CD 2.8s)
 import * as THREE from 'three';
+import { glowBlend } from '../world/art.js';
 import { emit, fx, flash, heightAt, playerPos, toast } from './util.js';
 import { getLang, isEn, t } from '../core/i18n.js';
 
@@ -116,10 +117,10 @@ export function createMagic(ctx, G) {
   }
 
   function spawnRingBurst(pos, hex, maxR, life = 0.55) {
-    const mat = new THREE.MeshBasicMaterial({
+    const mat = glowBlend(new THREE.MeshBasicMaterial({
       color: hex, transparent: true, opacity: 0.82, side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending, depthWrite: false,
-    });
+    }));
     const m = new THREE.Mesh(ringGeo, mat);
     m.position.set(pos.x, heightAt(ctx, pos.x, pos.z) + 0.14, pos.z);
     m.scale.setScalar(0.3);
@@ -128,10 +129,10 @@ export function createMagic(ctx, G) {
   }
 
   function spawnLightningBolt(pos, hex = 0xffe364) {
-    const mat = new THREE.MeshBasicMaterial({
+    const mat = glowBlend(new THREE.MeshBasicMaterial({
       color: hex, transparent: true, opacity: 0.96,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-    });
+    }));
     const m = new THREE.Mesh(boltGeo, mat);
     m.position.set(pos.x, pos.y + 9, pos.z);
     root.add(m);
@@ -198,10 +199,10 @@ export function createMagic(ctx, G) {
       G.vitals?.heal?.(healAmt);
       const pp = new THREE.Vector3();
       playerPos(ctx, pp);
-      const mat = new THREE.MeshBasicMaterial({
+      const mat = glowBlend(new THREE.MeshBasicMaterial({
         color: 0x4ef29c, transparent: true, opacity: 0.42,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-      });
+      }));
       const col = new THREE.Mesh(pillarGeo, mat);
       col.position.set(pp.x, pp.y + 1.5, pp.z);
       root.add(col);

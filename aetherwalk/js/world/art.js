@@ -299,6 +299,19 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** 光を足して重ねるマテリアルの重ね方。PC は HDR の絵に足してから仕上げるが、VR・軽い段は sRGB の画面にじかに足すので、
+ *  そのまま足すと明るい空の上で白い塊になる。じかに足す道では、もう明るい所ほど足す量をへらして（スクリーン）色と形を残す。
+ *  シェーダーは同じまま、描くときの uHdr で重ね方だけを選ぶ（PC で VR に入っても合う） */
+export function glowBlend(m) {
+  Object.defineProperty(m, 'blending', { get: () => (U.uHdr.value > 0.5 ? THREE.AdditiveBlending : THREE.CustomBlending), set() {}, enumerable: true, configurable: true });
+  m.blendSrc = THREE.OneMinusDstColorFactor; m.blendDst = THREE.OneFactor;
+  m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor;
+  m.premultipliedAlpha = true; m.userData.glow = true;
+  const clone = m.clone;
+  m.clone = () => glowBlend(clone.call(m));
+  return m;
+}
+
 // 共有 uniform を参照のまま持つマテリアル（clone しても時刻の光に従う）
 export class AwMaterial extends THREE.ShaderMaterial {
   constructor(params) {
@@ -452,6 +465,7 @@ export function createArt() {
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false,
     });
     patchBasic(m, additive, fog);
+    if (additive) glowBlend(m);
     cache.set(key, m);
     return m;
   }
@@ -485,11 +499,11 @@ export function createArt() {
       #include <colorspace_fragment>
     }`;
   function glow({ color = 0xffd76a, size = 0.3, opacity = 1 } = {}) {
-    const m = new AwMaterial({
+    const m = glowBlend(new AwMaterial({
       uniforms: sharedUniforms(['uFogCol', 'uFogSunCol', 'uGlowDir', 'uFogP', 'uSunDir', 'uSunCol', 'uSkyCol', 'uGndCol', 'uTime'], { uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity } }),
       vertexShader: GLOW_VERT, fragmentShader: GLOW_FRAG,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    });
+    }));
     m.opacity = opacity;
     const mesh = new THREE.Mesh(glowGeo, m);
     mesh.scale.setScalar(size);

@@ -10,6 +10,7 @@ import { createTalk } from './talk.js';
 import { createCineUi } from './cineui.js';
 import { createWrist } from './wrist.js';
 import { createOverlay } from './overlay.js';
+import { createFirstSteps } from './firststeps.js';
 
 const REGION_NAMES = {
   meadow: ['ミドリノ草原', 'GREENFIELD PLAINS'], forest: ['キノハの森', 'WOODLEAF FOREST'], lake: ['ユラの湖', 'YURA LAKE'],
@@ -25,6 +26,7 @@ export async function createUI(ctx) {
     nearMemory: null, king: null,
     toastQueue: [], titleQueue: [], currentToast: null, currentTitle: null, combo: 0, comboT: 0, counterT: 0,
     hudVisible: true, domMenu: null,
+    carry: new THREE.Vector3(), bark: false,
   };
   const forceVR = !!(ctx.params && ctx.params.has && ctx.params.has('vrhud'));
   let ui = null;
@@ -38,6 +40,16 @@ export async function createUI(ctx) {
   fadeMesh.renderOrder = 100; fadeMesh.visible = false; fadeMesh.frustumCulled = false;
   if (ctx.camera) ctx.camera.add(fadeMesh);
   let fade = 0, fadeTarget = 0, activeRun = 0, nudged = false, lastRegionT = -99, teleportT = -99, pendingRegion = null, lastTownId = null;
+
+  // 歩いた・乗った・落ちた分は、うく板もいっしょに運ぶ（板が遅れてついてくるのは、首を回したときだけ）。
+  // こうしないと、走ると板が顔の前までせまり、体力の板はうしろへ取り残される
+  const _was = new THREE.Vector3(); let wasOk = false;
+  function carry() {
+    const p = ctx.player?.pos, r = ctx.rig?.position; if (!p || !r) return;
+    if (wasOk) S.carry.set(p.x - _was.x, r.y - _was.y, p.z - _was.z); else S.carry.set(0, 0, 0);
+    if (S.carry.lengthSq() > 4) S.carry.set(0, 0, 0);      // 場面や道しるべで飛んだとき
+    _was.set(p.x, r.y, p.z); wasOk = true;
+  }
 
   function toast(text, opts = {}) {
     if (!text) return;
@@ -66,7 +78,7 @@ export async function createUI(ctx) {
     setHudVisible(b) {
       S.hudVisible = !!b;
       document.body.classList.toggle('aw-nohud', !b);
-      if (!b) { hud.hideAll(); toasts.hideAll(); ui.tutorial.hideAll(); ui.labels.hideAll(); ui.combat.hideAll(); ui.talk.hideAll(); if (ui.wrist.open) ui.closeMenu(); }
+      if (!b) { hud.hideAll(); toasts.hideAll(); ui.tutorial.hideAll(); ui.labels.hideAll(); ui.combat.hideAll(); ui.talk.hideAll(); ui.firstSteps.hideAll(); if (ui.wrist.open) ui.closeMenu(); }
     },
     toast, title,
     openMenu(page = 'bag') {
@@ -94,6 +106,7 @@ export async function createUI(ctx) {
   ui.combat = createCombatCues(ctx, S, ui);
   ui.talk = createTalk(ctx, S, ui);
   ui.cine = createCineUi(ctx, S, ui);
+  ui.firstSteps = createFirstSteps(ctx, S);
   ui.hud = hud;
 
   function isVR() { return !!(ctx.renderer && ctx.renderer.xr && ctx.renderer.xr.isPresenting) || !!(ctx.flags && ctx.flags.xr); }
@@ -287,6 +300,7 @@ export async function createUI(ctx) {
       }
     }
     S.menuOpen = ui.wrist.open;
+    carry();
     hud.update(dt, vr);
     toasts.update(dt, vr);
     ui.tutorial.update(dt, vr);
@@ -295,6 +309,7 @@ export async function createUI(ctx) {
     ui.talk.update(dt, vr);
     if (vr && S.cine) { hud.hideAll(); toasts.hideAll(); ui.tutorial.hideAll(); ui.labels.hideAll(); ui.combat.hideAll(); }      // 場面のあいだは、字幕の板だけ
     ui.cine.update(dt, vr);
+    ui.firstSteps.update(dt, vr);
     ui.wrist.update(dt, vr);
     if (vr && ui.cine.panel.mesh.visible) hud.hideFloat();      // ひとことの板と重ねない
     ui.overlay.update(dt, isVR() || forceVR);   // ?vrhud shows what the headset shows (no PC overlay)

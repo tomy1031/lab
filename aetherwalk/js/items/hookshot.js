@@ -106,7 +106,7 @@ export function createHookshot(ctx, I) {
       if (o.isMesh && !o.isSkinnedMesh && o.geometry && o.material) {
         // Skip transparent additive beams/particles/water sheets
         const mat = Array.isArray(o.material) ? o.material[0] : o.material;
-        if (mat && mat.transparent && (mat.opacity < 0.45 || mat.blending === THREE.AdditiveBlending)) return;
+        if (mat && mat.transparent && (mat.opacity < 0.45 || mat.blending === THREE.AdditiveBlending || mat.userData.glow)) return;
         list.push(o);
       }
       if (o.children && o.children.length) {

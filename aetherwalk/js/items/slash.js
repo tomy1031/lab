@@ -38,7 +38,7 @@ export function createSlash(ctx) {
       }`,
     fragmentShader: /* glsl */`
       ${AW_PARS}
-      uniform sampler2D uNoiseTex;
+      uniform sampler2D uNoiseTex; uniform float uHdr;
       varying vec4 vS; varying vec3 vT, vC;
       void main() {
         float life = abs(vS.w);
@@ -65,8 +65,10 @@ export function createSlash(ctx) {
         }
         vec3 c = (vT * a * (0.55 + 0.9 * fade) + vC * core * 1.7) * fade;
         // 明るい空の前でも帯が消えないよう、少しだけ下の色をおさえる
-        gl_FragColor = vec4(c, clamp((a * 0.42 + core * 0.7) * fade, 0.0, 0.9) * step(0.001, max(vT.g, vC.g)));
+        gl_FragColor = vec4(c * mix(0.55, 1.0, uHdr), clamp((a * 0.42 + core * 0.7) * fade, 0.0, 0.9) * step(0.001, max(vT.g, vC.g)));
         #include <colorspace_fragment>
+        // 画面にじかに描く道（VR）では、光った分だけ下の色もおさえる（水色の板にせず、透ける風のままにする）
+        if (uHdr < 0.5) gl_FragColor.a += (1.0 - gl_FragColor.a) * 0.72 * min(max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)), 1.0);
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,

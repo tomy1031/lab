@@ -1,5 +1,6 @@
 // js/game/memories.js — 島に散ったミナの思い出（6つ）。柱にふれると、その日の場面が流れる（場面は storyScenes.js、せりふは story.data.js）
 import * as THREE from 'three';
+import { glowBlend } from '../world/art.js';
 import { heightAt, fx, flash, emit, toast, playerPos } from './util.js';
 import { t, isEn } from '../core/i18n.js';
 import { MEMORY_ACTS } from './storyScenes.js';
@@ -31,7 +32,7 @@ export function createMemories(ctx, G) {
   // 思い出の結晶：しずくの形の光、まわりをまわる二つの輪、空へのぼる光の帯
   const coreGeo = new THREE.OctahedronGeometry(0.2, 0).scale(1, 1.55, 1), shellGeo = new THREE.OctahedronGeometry(0.34, 0).scale(1, 1.5, 1);
   const ringGeo = new THREE.TorusGeometry(0.62, 0.012, 5, 56).rotateX(Math.PI / 2), beamGeo = new THREE.CylinderGeometry(0.1, 0.34, 26, 14, 1, true).translate(0, 13, 0);
-  const add = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const add = (color, opacity) => glowBlend(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   const beamMaterial = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(0x8ef0ff) }, a: { value: 0.4 } },
     vertexShader: 'varying float y; varying float f; void main(){ y=uv.y; vec4 p=modelViewMatrix*vec4(position,1.); f=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz))); gl_Position=projectionMatrix*p; }',
     fragmentShader: 'uniform vec3 c; uniform float a; varying float y, f; void main(){ gl_FragColor=vec4(c*a*f*f*pow(1.-y,1.8)*smoothstep(0.,.02,y),1.); }' });

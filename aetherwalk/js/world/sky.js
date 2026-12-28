@@ -202,7 +202,7 @@ export function createSky(ctx, rng) {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     const pts = new THREE.Points(starGeo, m);
-    pts.frustumCulled = false; pts.renderOrder = mirror ? 60 : 910;
+    pts.frustumCulled = false; pts.renderOrder = mirror ? 6 : -20;
     return pts;
   };
   const stars = mkStars(false), starsMirror = mkStars(true);
@@ -254,7 +254,7 @@ export function createSky(ctx, rng) {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
   const frags = new THREE.Mesh(fragGeo, fragMat);
-  frags.frustumCulled = false; frags.renderOrder = 905;
+  frags.frustumCulled = false; frags.renderOrder = -30;
   group.add(frags);
 
   // ── 雲：6 方向の光を前もって計算した積雲の絵（tools/bake_clouds.py）を、太陽の向きで混ぜて照らす ──
@@ -340,7 +340,7 @@ export function createSky(ctx, rng) {
     transparent: true, depthWrite: false,
   });
   const clouds = new THREE.Mesh(cg, cloudMat);
-  clouds.frustumCulled = false; clouds.renderOrder = 920; clouds.visible = false;
+  clouds.frustumCulled = false; clouds.renderOrder = -10; clouds.visible = false;
   group.add(clouds);
 
   const _v = new THREE.Vector3(), _size = new THREE.Vector2();
