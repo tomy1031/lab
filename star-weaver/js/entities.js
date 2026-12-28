@@ -136,6 +136,7 @@ export class Orb extends Entity {
         this.target.scale.set(s, s, 1);
         this.target.rotation.z = lead * 2.2;
       } else m.opacity = 0;
+      this.target.visible = m.opacity > 0;
       // contact
       const near = this.cur.z > e.pos.z - 0.75 && this.prev.z < e.pos.z + 0.4;
       if (near) {

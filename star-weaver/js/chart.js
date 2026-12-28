@@ -1,7 +1,10 @@
-// chart.js — turns a stage segment into timed events, one bar-sized pattern at a time.
+// chart.js — turns a stage segment into timed events, following its song (score.js) section by section.
 // Every pattern is a small exercise: open the chest, raise the arms, circle the shoulders, step sideways.
+// The stars of a 'tune' bar are the notes of the melody, and hang as high as the notes do;
+// the chorus belongs to the big sweeping moves, the quiet parts to poses and one long breath.
 import * as THREE from 'three';
-import { TAU, DEG } from './util.js';
+import { TAU, DEG, clamp } from './util.js';
+import { barAt } from './score.js';
 
 // [EN title, Japanese line, Japanese detail, icon]
 const HEALTH_TIPS = [
@@ -32,6 +35,9 @@ const CAPTIONS = {
 // ---------- patterns ----------
 // gen(g, beat) emits events starting at `beat` (beats from the stage downbeat); bars = length
 const P = {
+  rest: { bars: 1, gen() {} },
+  tune: { bars: 1, gen(g, b) { g.tune(b); } },
+  open: { bars: 1, gen(g, b) { g.pair(b, 'wide'); g.pair(b + 2, 'y'); } },
   frontHalf: { bars: 1, gen(g, b) { g.orb(b, 'L', 'front'); g.orb(b + 2, 'R', 'front'); } },
   frontAlt: { bars: 1, gen(g, b) { g.orb(b, 'L', 'front'); g.orb(b + 1, 'R', 'front'); g.orb(b + 2, 'L', 'front'); g.orb(b + 3, 'R', 'front'); } },
   climb: {
@@ -60,6 +66,14 @@ const P = {
       seq.forEach((k, i) => g.orb(b + i * 0.5, i % 2 ? 'R' : 'L', k, { optional: i % 2 === 1 && i !== 7 }));
     },
   },
+  // stars tumbling down: both arms sweep from overhead to the hips
+  fall: {
+    bars: 1, sided: true,
+    gen(g, b, s) {
+      const h = s < 0 ? 'LR' : 'RL';
+      ['high', 'high', 'y', 'y', 'wide', 'wide', 'low'].forEach((k, i) => g.orb(b + i * 0.5, h[i % 2], k, { optional: i % 2 === 1 }));
+    },
+  },
   crown: {
     bars: 2,
     gen(g, b) {
@@ -69,24 +83,66 @@ const P = {
   },
   circle: { bars: 2, sided: true, gen(g, b, s) { g.circle(b, 8, s < 0 ? 'L' : 'R', 2); } },
   butterfly: { bars: 2, gen(g, b) { const d = g.rng.chance(0.5) ? 1 : -1; g.circle(b, 8, 'L', 2, d, 'butterfly'); g.circle(b, 8, 'R', 2, d, 'butterfly'); } },
+  slow: { bars: 2, gen(g, b) { g.circle(b, 8, 'L', 1, 1, 'butterfly', true); g.circle(b, 8, 'R', 1, 1, 'butterfly', true); } },
   rainbow: { bars: 2, gen(g, b) { g.rainbow(b, 8, 'L', 2); g.rainbow(b, 8, 'R', 2); } },
   infinity: { bars: 2, gen(g, b) { g.infinity(b, 8); } },
   wing: { bars: 1, gen(g, b) { g.gate(b, 2, 'wing'); } },
   sky: { bars: 1, gen(g, b) { g.gate(b, 2, 'sky'); } },
-  step: { bars: 1, move: true, gen(g, b) { g.wall(b + 2); g.orb(b + 3.5, g.rng.chance(0.5) ? 'L' : 'R', 'front'); } },
+  step: { bars: 1, move: true, gen(g, b) { g.wall(b + 2); g.orb(b + 3, g.rng.chance(0.5) ? 'L' : 'R', 'front'); } },
   duck: { bars: 1, move: true, gen(g, b) { g.bar(b + 1); g.pair(b + 3, 'high'); } },
   stepWide: { bars: 1, move: true, gen(g, b) { g.pair(b, 'wide'); g.wall(b + 2.5); } },
+  home: { bars: 1, gen(g, b) { g.wallTo(b + 2, 0); } },
 };
 
-// weights per stage (patterns missing from a pool never appear there)
-const POOLS = {
-  warm: { frontHalf: 3, circle: 2.4, butterfly: 1.2, rainbow: 2, wing: 1.5, sky: 1.2 },
-  lake: { frontAlt: 3, frontHalf: 1, climb: 2.4, widePulse: 2.2, skyPress: 1.2, yRaise: 1.6, goldTop: 1, circle: 1.4, butterfly: 1, rainbow: 1, wing: 1.2, sky: 1 },
-  river: { frontAlt: 1.6, climb: 1.6, widePulse: 1.6, yRaise: 1, zigzag: 2.2, twist: 1.4, goldTop: 1, step: 3, stepWide: 1, infinity: 1, butterfly: 1, circle: 0.8, wing: 1 },
-  meteor: { frontAlt: 1, zigzag: 2, twist: 1.4, runs8: 2.2, crown: 1.6, step: 2.4, stepWide: 1, duck: 2.6, widePulse: 1.2, rainbow: 1, infinity: 0.8, sky: 1 },
-  aurora: { runs8: 2.6, crown: 2, zigzag: 2, step: 2.4, stepWide: 1.2, duck: 2.2, widePulse: 1.6, twist: 1.4, butterfly: 1, skyPress: 1, yRaise: 1, goldTop: 1 },
+// What each section is made of: a few four-bar phrases to draw from ('first' always opens the section).
+// Tune bars keep the ear on the melody; the bars between them carry the exercise.
+const lines = (str) => str.split('|').map((l) => l.trim().split(' '));
+const PLAN = {
+  warm: {
+    I: lines('rest frontHalf frontHalf frontHalf'),
+    V: { first: lines('tune tune circle'), rest: lines('tune tune rainbow | tune tune butterfly') },
+    O: lines('tune wing sky rest'),
+  },
+  lake: {
+    I: lines('rest frontAlt widePulse frontAlt | rest widePulse frontAlt climb | rest frontAlt frontHalf climb'),
+    V: lines('tune climb tune widePulse | tune yRaise tune wing | tune goldTop circle | tune skyPress tune frontAlt | tune frontAlt tune sky'),
+    B: lines('tune tune tune tune'),
+    C: { first: lines('open tune butterfly | open tune rainbow | butterfly tune widePulse'), rest: lines('tune tune rainbow | tune tune butterfly | tune tune tune wing | tune tune circle') },
+    K: lines('wing tune tune rest | sky tune tune rest'),
+  },
+  river: {
+    I: lines('rest frontHalf widePulse frontHalf | rest widePulse frontHalf step'),
+    V: lines('tune step tune stepWide | infinity tune step | tune twist step wing | tune step zigzag step | circle tune step'),
+    B: lines('tune tune tune tune'),
+    C: { first: lines('butterfly tune step | open tune infinity | open step rainbow'), rest: lines('tune step butterfly | tune step rainbow | tune tune infinity | circle tune sky') },
+    K: { first: lines('wing rest slow'), rest: lines('tune tune tune rest | tune tune sky rest') },
+    O: lines('tune widePulse wing rest'),
+  },
+  meteor: {
+    I: lines('rest frontAlt fall climb | rest widePulse frontAlt fall | rest fall frontAlt step'),
+    V: lines('tune step tune duck | tune fall tune step | tune zigzag step tune | tune twist duck tune | runs8 step tune duck | tune step wing duck'),
+    B: lines('tune tune tune tune'),
+    C: { first: lines('open fall butterfly | open step rainbow | butterfly tune fall'), rest: lines('tune step tune fall | tune duck crown | tune fall infinity | tune duck rainbow | tune fall tune sky') },
+    K: { first: lines('sky rest slow'), rest: lines('tune tune tune rest | tune tune wing rest') },
+  },
+  aurora: {
+    I: lines('rest frontAlt climb widePulse | rest climb frontAlt yRaise | rest frontAlt zigzag step'),
+    V: lines('tune climb tune step | tune runs8 tune duck | tune skyPress step tune | tune twist runs8 step | tune goldTop tune duck | tune step zigzag wing'),
+    B: lines('tune tune tune tune'),
+    C: { first: lines('open tune butterfly | open tune rainbow | butterfly tune runs8'), rest: lines('tune runs8 crown | tune step runs8 tune | tune runs8 butterfly | tune duck tune runs8 | tune duck rainbow') },
+    K: { first: lines('wing rest slow'), rest: lines('tune tune tune rest | tune tune sky rest') },
+    O: lines('tune tune wing rest'),
+  },
 };
-const REST = { warm: 0.3, lake: 0.14, river: 0.1, meteor: 0.07, aurora: 0.05 };
+// how a melody becomes stars: every = finest grid in sixteenths, most = stars per bar, at = height from low to high notes.
+// Only the top note of a phrase is a stretch straight up: shoulders get the peak, not a wall of it
+const TUNE = {
+  warm: { every: 4, most: 3, at: ['front', 'front', 'wide', 'y'] },
+  lake: { every: 4, most: 3, chorus: 2, at: ['low', 'front', 'wide', 'y'], peak: 'high' },
+  river: { every: 4, most: 3, at: ['low', 'front', 'wide', 'y'], peak: 'high' },
+  meteor: { every: 2, most: 4, at: ['low', 'front', 'wide', 'y'], peak: 'high' },
+  aurora: { every: 2, most: 4, at: ['low', 'front', 'wide', 'y'], peak: 'high' },
+};
 
 // cool-down: a fixed routine of slow holds (in beats)
 function coolRoutine(quick, backCare) {
@@ -113,37 +169,82 @@ export function coolBars(quick, backCare) {
 // ---------- generator ----------
 export class Gen {
   constructor(seg, ctx) {
-    this.seg = seg; this.ctx = ctx; this.rng = ctx.rng; this.body = ctx.body; this.events = [];
+    this.seg = seg; this.ctx = ctx; this.rng = ctx.rng; this.body = ctx.body; this.events = []; this.busy = {};
   }
   T(beat) { return this.seg.t0 + beat * this.seg.beatSec; }
   get laneX() { return this.ctx.lane * this.ctx.laneW; }
 
+  // the first time a move comes up: one line about it, just before. If another line is still up, wait for the next time
   introduce(key, t) {
-    if (this.ctx.seen.has(key) || !CAPTIONS[key]) return;
-    this.ctx.seen.add(key);
+    const c = this.ctx;
+    if (c.seen.has(key) || !CAPTIONS[key]) return;
+    const at = Math.max(t - this.seg.barSec * 1.4, c.talkUntil ?? -9);
+    if (at > t - 1) return;
+    c.seen.add(key);
+    c.talkUntil = at + 4;
     const [en, text, sub, icon] = CAPTIONS[key];
-    this.events.push({ type: 'caption', t: t - this.seg.barSec * 1.4, dur: 3.8, en, text, sub, icon, key });
+    this.events.push({ type: 'caption', t: at, dur: 3.8, en, text, sub, icon, key });
   }
 
-  orb(beat, hand, name, extra = {}) {
+  // what the music is doing under a beat: the melody note that starts there, or a chord note as high as the star
+  noteAt(beat, name) {
+    if (!this.seg.form) return 0; // tutorial
+    const step = Math.round(beat * 4), b = barAt(this.seg, Math.floor(step / 16)), n = b.notes.find((x) => x.step === step % 16);
+    if (n) return n.midi;
+    const T = b.chord.tones, k = { low: 0, front: 1, cross: 1, wide: 2, y: 3 }[name];
+    return k === undefined ? T[0] + 24 : T[k % T.length] + (k < T.length ? 12 : 24);
+  }
+
+  // a hand that has just come out of a sweep gets a beat to come back
+  tired(hand, beat) { const b = this.busy[hand]; return b !== undefined && beat < b + 0.75; }
+
+  orb(beat, hand, name, { alone = true, ...extra } = {}) {
+    if (hand === 'A' ? this.tired('L', beat) && this.tired('R', beat) : this.tired(hand, beat)) {
+      const other = hand === 'L' ? 'R' : 'L';
+      if (!alone || hand === 'A' || extra.twist || this.tired(other, beat)) return;
+      hand = other;
+    }
     const side = hand === 'L' ? -1 : hand === 'R' ? 1 : 0;
     const pos = this.body.target(name, side || 1);
     if (name === 'top') pos.x = 0;
     pos.x += this.laneX;
     const t = this.T(beat);
-    this.events.push({ type: 'orb', t, hand, kind: name, pos, ...extra });
+    this.events.push({ type: 'orb', t, hand, kind: name, pos, note: this.noteAt(beat, name), ...extra });
     this.introduce('orb', t);
     if (hand === 'A') this.introduce('gold', t);
     if (name === 'high') this.introduce('high', t);
     if (extra.twist) this.introduce('twist', t);
   }
   pair(beat, name) {
-    this.orb(beat, 'L', name); this.orb(beat, 'R', name);
+    const n = this.noteAt(beat, name);
+    this.orb(beat, 'L', name, { note: n && n - 12, alone: false }); this.orb(beat, 'R', name, { alone: false });
     this.introduce('both', this.T(beat));
+  }
+
+  // one bar of the melody as stars: high notes hang high, long notes take both arms, hands take turns
+  tune(beat) {
+    const seg = this.seg, c = this.ctx, b = barAt(seg, beat / 4), T = TUNE[seg.key];
+    if (!b.notes.length) { P.widePulse.gen(this, beat); return; }
+    const all = b.part.bars.flat().map((n) => n.midi + b.up), lo = Math.min(...all), hi = Math.max(...all);
+    const every = (b.type === 'C' || b.type === 'B') && T.chorus ? T.chorus : T.every;
+    let notes = b.notes.filter((n) => n.step % every === 0);
+    // too many for the arms: let go of the short ones between the beats first
+    const weight = (n) => (n.step % 8 === 0 ? 4 : n.step % 4 === 0 ? 2 : 0) + n.len / 8;
+    while (notes.length > T.most) { const w = notes.reduce((a, n) => (weight(n) < weight(a) ? n : a)); notes = notes.filter((n) => n !== w); }
+    for (const n of notes) {
+      const at = beat + n.step / 4, h = clamp((n.midi - lo) / Math.max(1, hi - lo), 0, 0.999);
+      let name = T.at[Math.floor(h * 4)];
+      if (T.peak && n.midi >= hi - 2 && at - (c.peakAt ?? -99) >= 6) { name = T.peak; c.peakAt = at; }
+      if (n.len >= 12 && at - (c.poseAt ?? -99) > 24) { this.gate(at, 2, h > 0.6 ? 'sky' : 'wing'); c.poseAt = at; continue; }
+      if (n.len >= 8 || (n.len >= 6 && n.step === 0 && b.type === 'C')) { this.pair(at, name === 'front' ? 'wide' : name); continue; }
+      c.side = -(c.side || 1);
+      this.orb(at, c.side < 0 ? 'L' : 'R', name, { optional: n.step % 4 !== 0 });
+    }
   }
 
   thread(beat, beats, hand, kind, path, loops, caption) {
     const t = this.T(beat);
+    for (const h of hand === 'A' ? 'LR' : hand) this.busy[h] = beat + beats;
     this.events.push({ type: 'thread', t, t1: this.T(beat + beats), hand, kind, path, loops, lead: this.seg.barSec });
     this.introduce(caption || kind, t);
   }
@@ -193,7 +294,10 @@ export class Gen {
     if (c.lane === 0) next = this.rng.chance(0.5) ? -1 : 1;
     else next = this.rng.chance(0.7) ? 0 : -c.lane;
     if (c.lane !== 0 && next === -c.lane && c.laneW > 0.5) next = 0; // never a double-width jump with large steps
-    const t = this.T(beat);
+    this.wallTo(beat, next);
+  }
+  wallTo(beat, next) {
+    const c = this.ctx, t = this.T(beat);
     this.events.push({ type: 'wall', t, from: c.lane, free: next, laneW: c.laneW });
     c.lane = next;
     c.moves++;
@@ -215,53 +319,56 @@ export class Gen {
   caption(beat, en, text, sub, icon, dur = 3.8) { this.events.push({ type: 'caption', t: this.T(beat), dur, en, text, sub, icon }); }
 }
 
+// one phrase after another, skipping what this player should not do
+const SWEEP = new Set(['circle', 'butterfly', 'rainbow', 'infinity', 'slow']);
+function phrase(plan, first, g, last, beat) {
+  let pool = Array.isArray(plan) ? plan : (first && plan.first) || plan.rest;
+  if (g.tired('L', beat) || g.tired('R', beat)) pool = pool.filter((l) => !SWEEP.has(l[0]));   // not one sweep straight into another
+  let line = g.rng.pick(pool);
+  for (let i = 0; i < 6 && line === last && pool.length > 1; i++) line = g.rng.pick(pool);
+  return line;
+}
+function fit(key, g) {
+  const c = g.ctx;
+  if (c.seated && (key === 'step' || key === 'stepWide')) return 'widePulse';
+  if (key === 'duck' && (c.seated || !c.squatDepth)) return 'skyPress';
+  if (c.backCare && key === 'twist' && g.rng.chance(0.5)) return 'yRaise';
+  if (c.backCare && key === 'infinity' && g.rng.chance(0.4)) return 'rainbow';
+  return key;
+}
+
 // ctx: { rng, body, lane, laneW, squatDepth, seated, backCare, quick, seen:Set, moves, tipIndex, last }
 export function generateStage(seg, ctx) {
   const g = new Gen(seg, ctx);
   if (seg.key === 'cool') return genCool(g, seg, ctx);
-  const pool = { ...POOLS[seg.key] };
-  if (ctx.seated) { delete pool.step; delete pool.stepWide; delete pool.duck; }
-  if (!ctx.squatDepth) delete pool.duck;
-  if (ctx.backCare) { if (pool.twist) pool.twist *= 0.5; if (pool.infinity) pool.infinity *= 0.6; }
-  const rest = Math.max(0.02, (REST[seg.key] ?? 0.1) - (seg.loop || 0) * 0.02);
-
-  let bar = 1;                 // bar 0 is the stage title
-  const lastBar = seg.bars - 1; // final bar stays empty for the transition
-  let prev = ctx.last, sideBias = 0, sinceMove = 9, sinceTip = 0;
-  while (bar < lastBar - (ctx.lane !== 0 ? 1 : 0)) {
-    const room = lastBar - bar - (ctx.lane !== 0 ? 1 : 0);
-    const table = {};
-    for (const k in pool) {
-      const p = P[k];
-      if (p.bars > room) continue;
-      if (k === prev) continue;
-      if (p.move && sinceMove < 2) continue;
-      table[k] = pool[k];
-    }
-    if (!Object.keys(table).length) break;
-    const key = g.rng.weighted(table);
-    const p = P[key];
-    let side = 0;
-    if (p.sided) { side = sideBias > 0 ? -1 : sideBias < 0 ? 1 : (g.rng.chance(0.5) ? -1 : 1); sideBias += side; }
-    p.gen(g, bar * 4, side);
-    prev = key;
-    sinceMove = p.move ? 0 : sinceMove + p.bars;
-    bar += p.bars;
-    sinceTip += p.bars;
-    if (sinceTip >= 12 && seg.key !== 'warm' && bar < lastBar - 2) {
+  const lastBar = seg.bars - 1; // the final bar stays empty for the transition
+  let sideBias = 0, sinceMove = 9, line = null;
+  for (const s of seg.form) {
+    const plan = PLAN[seg.key][s.type], end = Math.min(s.bar + s.n, lastBar);
+    let bar = s.bar;
+    // a word for the body, in the calmer parts
+    if (seg.key !== 'warm' && (s.type === 'K' || s.type === 'V') && g.T(s.bar * 4) > (ctx.tipT ?? -9) + (s.type === 'K' ? 12 : 45) && g.T(s.bar * 4) > (ctx.talkUntil ?? -9)) {
       const [en, text, sub, icon] = HEALTH_TIPS[ctx.tipIndex++ % HEALTH_TIPS.length];
-      g.caption(bar * 4, en, text, sub, icon);
-      sinceTip = 0;
+      g.caption(s.bar * 4, en, text, sub, icon);
+      ctx.tipT = g.T(s.bar * 4); ctx.talkUntil = ctx.tipT + 4;
     }
-    if (g.rng.chance(rest) && bar < lastBar - 1) bar += 1;
+    while (bar < end) {
+      line = phrase(plan, (bar - s.bar) % 8 === 0, g, line, bar * 4);
+      for (const want of line) {
+        if (bar >= end) break;
+        let key = fit(want, g);
+        if (bar === lastBar - 1 && ctx.lane !== 0) key = 'home';  // back to the centre before the next stage
+        else if (P[key].move && sinceMove < 2) key = 'tune';
+        if (bar + P[key].bars > end - (end === lastBar && ctx.lane !== 0 ? 1 : 0)) key = key === 'home' ? key : 'tune';
+        const p = P[key];
+        let side = 0;
+        if (p.sided) { side = sideBias > 0 ? -1 : sideBias < 0 ? 1 : (g.rng.chance(0.5) ? -1 : 1); sideBias += side; }
+        p.gen(g, bar * 4, side);
+        sinceMove = p.move ? 0 : sinceMove + p.bars;
+        bar += p.bars;
+      }
+    }
   }
-  // come back to the centre lane before the next stage
-  if (ctx.lane !== 0) {
-    const t = g.T((lastBar - 1) * 4 + 2);
-    g.events.push({ type: 'wall', t, from: ctx.lane, free: 0, laneW: ctx.laneW });
-    ctx.lane = 0;
-  }
-  ctx.last = prev;
   g.events.sort((a, b) => a.t - b.t);
   return g.events;
 }

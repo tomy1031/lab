@@ -5,13 +5,14 @@ import { todayKey } from './util.js';
 const KEY = 'star-weaver-v1';
 
 export const DEFAULT_SETTINGS = {
-  mode: 'journey',      // journey | quick | endless
+  mode: 'quick',        // journey | quick | endless
   stance: 'stand',      // stand | sit
   step: 'mid',          // small | mid | large  (sidestep width)
   squat: 'shallow',     // off | shallow | normal
   backCare: false,      // 腰いたわりモード: gentler twists, no side bends
   weight: 65,           // kg, for the calorie estimate
   volume: 'mid',        // low | mid | high
+  sync: 0,              // ms the headphones lag behind (Bluetooth), on top of what the browser reports
   coach: true,          // hologram coach demonstrates moves
 };
 
