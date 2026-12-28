@@ -1,4 +1,4 @@
-// js/world/blueprint.js — Dragon Quest Builders-style Real 3x3x3 Voxel House Blueprint!
+// js/world/blueprint.js — Dragon Quest Builders-style Real 3x3x3 Voxel House Blueprint (+ the story's later buildings, at the end)!
 // Step 0: Player lays down the "📜 House Blueprint" scroll on flat ground (default or chosen 3x3 spot!).
 // Steps 1-4: Player hand-builds all 24 real voxels directly onto the glowing 3D blueprint hologram:
 //   Layer 1 (dy=0): 7 cream_plush lower walls (open front doorway at dx=1, dz=2)
@@ -145,21 +145,22 @@ function cellSatisfied(voxelWorld, layer, wx, wy, wz) {
 }
 
 /**
- * Evaluate the real 3x3x3 voxel house progress directly from VoxelWorld at `origin`.
- * Returns `placed: false` if the player hasn't laid down their House Blueprint scroll yet!
+ * How far a build has come, read straight from the blocks that stand at `origin`.
+ * Returns `placed: false` if there is no origin yet (the House Blueprint scroll is still in the bag).
  */
-export function evaluateHouseBlueprint(voxelWorld, origin = null) {
+export function evaluateBuild(voxelWorld, layers, origin = null) {
+  const totalCount = layers.reduce((sum, l) => sum + l.offsets.length, 0);
   if (!origin) {
     return {
       placed: false,
       origin: null,
       doneCount: 0,
-      totalCount: HOUSE_BLUEPRINT_TOTAL,
+      totalCount,
       complete: false,
       activeLayerIndex: -1,
       activeLayer: null,
       missingInActiveLayer: [],
-      layerStats: HOUSE_BLUEPRINT_LAYERS.map((l) => ({
+      layerStats: layers.map((l) => ({
         ...l,
         placed: 0,
         total: l.offsets.length,
@@ -177,36 +178,21 @@ export function evaluateHouseBlueprint(voxelWorld, origin = null) {
   let missingInActiveLayer = [];
   const layerStats = [];
 
-  for (let i = 0; i < HOUSE_BLUEPRINT_LAYERS.length; i++) {
-    const layer = HOUSE_BLUEPRINT_LAYERS[i];
-    let placed = 0;
+  for (let i = 0; i < layers.length; i++) {
+    const layer = layers[i];
     const missing = [];
     for (const o of layer.offsets) {
-      const wx = ox + o.dx;
-      const wy = oy + o.dy;
-      const wz = oz + o.dz;
-      if (cellSatisfied(voxelWorld, layer, wx, wy, wz)) {
-        placed += 1;
-        doneCount += 1;
-      } else {
-        missing.push({
-          x: wx,
-          y: wy,
-          z: wz,
-          itemId: layer.itemId,
-          color: layer.color,
-          kind: layer.kind,
-        });
-      }
+      const x = ox + o.dx, y = oy + o.dy, z = oz + o.dz;
+      if (cellSatisfied(voxelWorld, layer, x, y, z)) doneCount += 1;
+      else missing.push({ x, y, z, itemId: layer.itemId, color: layer.color, kind: layer.kind });
     }
-    const stat = {
+    layerStats.push({
       ...layer,
-      placed,
+      placed: layer.offsets.length - missing.length,
       total: layer.offsets.length,
       remaining: missing.length,
       complete: missing.length === 0,
-    };
-    layerStats.push(stat);
+    });
     if (activeLayerIndex === -1 && missing.length > 0) {
       activeLayerIndex = i;
       missingInActiveLayer = missing;
@@ -217,11 +203,60 @@ export function evaluateHouseBlueprint(voxelWorld, origin = null) {
     placed: true,
     origin: { x: ox, y: oy, z: oz },
     doneCount,
-    totalCount: HOUSE_BLUEPRINT_TOTAL,
-    complete: doneCount >= HOUSE_BLUEPRINT_TOTAL,
+    totalCount,
+    complete: doneCount >= totalCount,
     activeLayerIndex,
     activeLayer: activeLayerIndex >= 0 ? layerStats[activeLayerIndex] : null,
     missingInActiveLayer,
     layerStats,
   };
 }
+
+export function evaluateHouseBlueprint(voxelWorld, origin = null) {
+  return evaluateBuild(voxelWorld, HOUSE_BLUEPRINT_LAYERS, origin);
+}
+
+// ---- The story's other buildings: a fixed spot on the friend's island, ghosts already there, blocks handed to you. ----
+
+/** 'x' marks a block; rows run along z, letters along x. */
+function plan(dy, rows) {
+  const out = [];
+  rows.forEach((row, dz) => { for (let dx = 0; dx < row.length; dx++) if (row[dx] === 'x') out.push({ dx, dy, dz }); });
+  return out;
+}
+const layer = (id, itemId, ...plans) => ({ id, itemId, color: ITEMS[itemId].color, kind: ITEMS[itemId].isLamp ? 'lantern' : 'wall', offsets: plans.flat() });
+
+export const STORY_BUILDS = {
+  // Yuzu's foot bath: a stone rim round warm tiles, a cloud roof at the back.
+  q2_4_hotspring: {
+    origin: { x: -48, y: 3, z: -2 }, w: 4, h: 4, d: 3,
+    layers: [
+      layer('rim', 'soft_stone', plan(0, ['xxxx', 'x..x', 'xxxx'])),
+      layer('bath', 'spring_tile', plan(0, ['....', '.xx.', '....'])),
+      layer('posts', 'wood_plank', plan(1, ['x...', '....', 'x...']), plan(2, ['x...', '....', 'x...'])),
+      layer('roof', 'cloud_block', plan(3, ['xx..', 'xx..', 'xx..'])),
+      layer('lamps', 'lantern', plan(1, ['...x', '....', '...x'])),
+    ],
+  },
+  // Miruku's giant cake: mint, cream, strawberry, one candle.
+  q3_2_bakery: {
+    origin: { x: -42, y: 5, z: -24 }, w: 3, h: 4, d: 3,
+    layers: [
+      layer('sponge', 'mint_plush', plan(0, ['xxx', 'x.x', 'xxx'])),
+      layer('cream', 'cream_plush', plan(1, ['xxx', 'x.x', 'xxx'])),
+      layer('berry', 'pink_plush', plan(2, ['.x.', 'xxx', '.x.'])),
+      layer('candle', 'lantern', plan(3, ['...', '.x.', '...'])),
+    ],
+  },
+  // Popo's star lighthouse: its light turns over the northern sky afterwards.
+  q4_2_aurora: {
+    origin: { x: 24, y: 8, z: -50 }, w: 3, h: 6, d: 3,
+    layers: [
+      layer('base', 'soft_stone', plan(0, ['xxx', 'x.x', 'xxx'])),
+      layer('tower', 'lavender_plush', plan(1, ['.x.', 'xxx', '.x.']), plan(2, ['...', '.x.', '...'])),
+      layer('deck', 'cream_plush', plan(3, ['.x.', 'xxx', '.x.'])),
+      layer('light', 'lantern', plan(4, ['...', '.x.', '...'])),
+      layer('star', 'star_block', plan(5, ['...', '.x.', '...'])),
+    ],
+  },
+};

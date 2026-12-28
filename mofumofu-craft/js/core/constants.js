@@ -626,7 +626,7 @@ export const RESIDENTS_DATA = [
     primaryColor: '#D6CCF2', accentColor: '#FFF8EB', outfitColor: '#FFE072',
     greetings: [
       'ホーホッ♪ ふくろうの星読みポポじゃよ。星の空島へようこそ。',
-      'Tキーかメニューで「星の夜」にすると、大樹とオーロラがまばゆく光るぞい！',
+      '空を「星の夜」にすると、大樹もオーロラも、まばゆく光るぞい！',
       '星のかけらで「星光ブロック」や「星のアーチ」をクラフトしてみるがよい♪',
     ],
     greetingsEn: [

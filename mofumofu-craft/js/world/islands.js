@@ -228,7 +228,7 @@ export function generateSkyWorld(world) {
 
   addResource('w_tree1', 'tree', -23.0, 3, 14.5, { wood: 4, cotton: 2 });
   addResource('w_tree2', 'tree', -12.5, 3, 20.0, { wood: 4, flower: 2 });
-  addResource('w_breeze1', 'breeze_bush', -16.5, 3, 16.5, { wind_feather: 2, cotton: 2 });
+  addResource('w_breeze1', 'breeze_bush', -12.2, 3, 16.4, { wind_feather: 2, cotton: 2 });
   addResource('w_breeze2', 'breeze_bush', -22.0, 3, 22.0, { wind_feather: 2, cotton: 2 });
   addResource('w_flower1', 'flower', -14.0, 3, 17.2, { flower: 3, seed: 3 });
 
@@ -255,7 +255,7 @@ export function generateSkyWorld(world) {
   landmarks.push({ kind: 'waterfall', x: 16.5, y: 2.4, z: 24.5, height: 14 });
 
   addResource('r_tree1', 'tree', 23.0, 4, 16.5, { wood: 4, flower: 3 });
-  addResource('r_yuzu1', 'yuzu_tree', 18.5, 3, 15.8, { yuzu_drop: 2, cotton: 2 });
+  addResource('r_yuzu1', 'yuzu_tree', 20.4, 3, 14.2, { yuzu_drop: 2, cotton: 2 });
   addResource('r_yuzu2', 'yuzu_tree', 14.5, 3, 19.5, { yuzu_drop: 2, wood: 2 });
   addResource('r_crys1', 'crystal', 21.0, 3, 22.0, { crystal: 3, flower: 1 });
   addResource('r_flower1', 'flower', 16.0, 3, 15.0, { flower: 4, seed: 3 });

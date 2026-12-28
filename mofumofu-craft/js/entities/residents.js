@@ -5,6 +5,8 @@ import { RESIDENTS_DATA } from '../core/constants.js';
 import { L } from '../core/i18n.js';
 import { applyPlushFresnel } from '../world/textures.js';
 
+const DETAIL = 13, DETAIL_OUT = 16; // metres: residents further away use their coarser twin
+
 function makeSpeechSprite(text, name) {
   const canvas = document.createElement('canvas');
   canvas.width = 560;
@@ -55,7 +57,7 @@ function makeSpeechSprite(text, name) {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false });
   const sp = new THREE.Sprite(mat);
   sp.scale.set(2.85, 0.88, 1);
   return sp;
@@ -65,6 +67,7 @@ export class ResidentManager {
   constructor(scene, worldRenderer) {
     this.scene = scene;
     this.worldRenderer = worldRenderer;
+    this.kit = worldRenderer.kit;
     this.group = new THREE.Group();
     scene.add(this.group);
 
@@ -91,7 +94,7 @@ export class ResidentManager {
   _addCuteFace(parent, eyeY, eyeZ, isBeak = false) {
     const eyeMat = new THREE.MeshStandardMaterial({ color: '#382940', roughness: 0.12, metalness: 0.08 });
     const glintMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
-    const cheekMat = new THREE.MeshBasicMaterial({ color: '#FFA4C8', transparent: true, opacity: 0.78 });
+    const cheekMat = new THREE.MeshBasicMaterial({ color: '#FFAFCD' });
 
     for (const side of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 12), eyeMat);
@@ -396,26 +399,20 @@ export class ResidentManager {
       this._addCuteFace(bodyGroup, 1.03, 0.34, false);
     }
 
-    const shadowDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.56, 16),
-      new THREE.MeshBasicMaterial({ color: '#584878', transparent: true, opacity: 0.22, depthWrite: false }),
-    );
-    shadowDisc.rotation.x = -Math.PI / 2;
-    shadowDisc.position.y = 0.025;
-    g.add(shadowDisc);
-
-    g.traverse((o) => {
-      if (o.isMesh && !o.material.transparent && !o.material.alphaMap) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
-    });
+    // The whole body is one mesh now; it still breathes, bounces and turns as before.
+    const body = this.kit.bake(bodyGroup);
+    const full = body.geometry, low = this.kit.weld(this.kit.collect(bodyGroup, { low: true }));
+    g.remove(bodyGroup);
+    g.add(body);
+    this.worldRenderer.groundShadows.add(data.home.x, data.home.y, data.home.z, 0.72);
     this.group.add(g);
 
     return {
       data,
       group: g,
-      bodyGroup,
+      bodyGroup: body,
+      full,
+      low,
       speechSprite: null,
       speechTimer: 0,
       happyBounce: 0,
@@ -425,6 +422,21 @@ export class ResidentManager {
 
   /** Spawn 14 adorable ambient plush animals across the 16 floating sky islands! */
   _spawnAmbientAnimals() {
+    const herd = (g, spots, r, hop = false) => {
+      const mesh = new THREE.InstancedMesh(this.kit.weld(this.kit.collect(g)), this.kit.material, spots.length);
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+      spots.forEach((s, i) => this.ambientAnimals.push({ mesh, i, x: s.x, y: s.y, z: s.z, r, shadow: this.worldRenderer.groundShadows.add(s.x, s.y, s.z, r), phase: s.phase, hop }));
+    };
+    const eyeMat = new THREE.MeshStandardMaterial({ color: '#382940', roughness: 0.3 }), cheekMat = new THREE.MeshStandardMaterial({ color: '#FFB6CE', roughness: 0.9 });
+    const eyes = (g, x, y, z, r) => {
+      for (const s of [-1, 1]) {
+        const e = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), eyeMat); e.position.set(s * x, y, z);
+        const c = new THREE.Mesh(new THREE.SphereGeometry(r * 1.15, 8, 6), cheekMat); c.scale.z = 0.4; c.position.set(s * x * 1.45, y - r * 1.9, z - r * 0.6);
+        g.add(e, c);
+      }
+    };
     const woolMat = this._plushMat('#FFF9F4');
     const faceMat = this._plushMat('#FFEBD9');
     const legMat = new THREE.MeshStandardMaterial({ color: '#D6B094', roughness: 0.85 });
@@ -439,9 +451,8 @@ export class ResidentManager {
       { x: -5.5, y: 10.0, z: -51.5, phase: 0.8 },
       { x: -2.2, y: 10.0, z: -51.0, phase: 5.0 },
     ];
-    for (const s of sheepSpots) {
+    {
       const g = new THREE.Group();
-      g.position.set(s.x, s.y, s.z);
       const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12), woolMat); b1.scale.set(1.05, 0.92, 1.25); b1.position.y = 0.46;
       const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), woolMat); b2.position.set(-0.2, 0.5, 0.1);
       const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), woolMat); b3.position.set(0.2, 0.5, -0.1);
@@ -449,11 +460,9 @@ export class ResidentManager {
       for (const [lx, lz] of [[-0.16, -0.2], [0.16, -0.2], [-0.16, 0.2], [0.16, 0.2]]) {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.26, 8), legMat); leg.position.set(lx, 0.13, lz); g.add(leg);
       }
-      const sh = new THREE.Mesh(new THREE.CircleGeometry(0.48, 14), new THREE.MeshBasicMaterial({ color: '#584878', transparent: true, opacity: 0.2, depthWrite: false }));
-      sh.rotation.x = -Math.PI / 2; sh.position.y = 0.025;
-      g.add(b1, b2, b3, head, sh);
-      this.group.add(g);
-      this.ambientAnimals.push({ group: g, baseX: s.x, baseZ: s.z, phase: s.phase, hop: false });
+      g.add(b1, b2, b3, head);
+      eyes(g, 0.095, 0.62, 0.61, 0.033);
+      herd(g, sheepSpots, 0.66);
     }
 
     // 2 Cute Pastel Spotted Cows (Starter Village Farm & Windmill Hill)
@@ -461,9 +470,8 @@ export class ResidentManager {
       { x: 3.2, y: 1.0, z: 4.6, phase: 1.2 },
       { x: -19.5, y: 3.0, z: 16.5, phase: 3.9 },
     ];
-    for (const cw of cowSpots) {
+    {
       const g = new THREE.Group();
-      g.position.set(cw.x, cw.y, cw.z);
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12), woolMat); body.scale.set(0.95, 0.92, 1.38); body.position.y = 0.54;
       const spotMat = new THREE.MeshStandardMaterial({ color: '#9E858C', roughness: 0.85 });
       const sp1 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), spotMat); sp1.position.set(0.32, 0.58, 0.08);
@@ -478,11 +486,9 @@ export class ResidentManager {
       for (const [lx, lz] of [[-0.22, -0.28], [0.22, -0.28], [-0.22, 0.28], [0.22, 0.28]]) {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.3, 8), spotMat); leg.position.set(lx, 0.15, lz); g.add(leg);
       }
-      const sh = new THREE.Mesh(new THREE.CircleGeometry(0.6, 14), new THREE.MeshBasicMaterial({ color: '#584878', transparent: true, opacity: 0.22, depthWrite: false }));
-      sh.rotation.x = -Math.PI / 2; sh.position.y = 0.025;
-      g.add(body, sp1, sp2, head, snout, sh);
-      this.group.add(g);
-      this.ambientAnimals.push({ group: g, baseX: cw.x, baseZ: cw.z, phase: cw.phase, hop: false });
+      g.add(body, sp1, sp2, head, snout);
+      eyes(g, 0.13, 0.79, 0.85, 0.036);
+      herd(g, cowSpots, 0.82);
     }
 
     // 5 Hopping Baby Chicks across Village, Meadow, Music Isle, Bakery & Library!
@@ -494,36 +500,27 @@ export class ResidentManager {
       { x: -35.8, y: 5.0, z: -26.5, phase: 4.4 },
       { x: 40.5, y: 4.0, z: 19.5, phase: 2.7 },
     ];
-    for (const c of chickSpots) {
+    {
       const g = new THREE.Group();
-      g.position.set(c.x, c.y, c.z);
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), chickMat); b.position.y = 0.24;
       const bk = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 6), new THREE.MeshStandardMaterial({ color: '#FF9E52' }));
       bk.rotation.x = Math.PI / 2; bk.position.set(0, 0.26, 0.24);
       g.add(b, bk);
-      this.group.add(g);
-      this.ambientAnimals.push({ group: g, baseX: c.x, baseY: c.y, baseZ: c.z, phase: c.phase, hop: true });
+      eyes(g, 0.085, 0.3, 0.195, 0.025);
+      herd(g, chickSpots, 0.32, true);
     }
   }
 
   raycast(origin, dir, maxDist = 7.5) {
-    const o = new THREE.Vector3(origin.x, origin.y, origin.z);
-    const d = new THREE.Vector3(dir.x, dir.y, dir.z).normalize();
-    let best = null;
-    let bestDist = maxDist;
-
+    const l = Math.hypot(dir.x, dir.y, dir.z) || 1, dx = dir.x / l, dy = dir.y / l, dz = dir.z / l;
+    let hit = null, bestDist = maxDist;
     for (const r of this.residents) {
-      const center = r.group.position.clone().add(new THREE.Vector3(0, 0.78, 0));
-      const oc = center.clone().sub(o);
-      const tca = oc.dot(d);
+      const p = r.group.position, ox = p.x - origin.x, oy = p.y + 0.78 - origin.y, oz = p.z - origin.z;
+      const tca = ox * dx + oy * dy + oz * dz;
       if (tca < 0.1 || tca > bestDist) continue;
-      const d2 = oc.lengthSq() - tca * tca;
-      if (d2 <= 0.76 * 0.76) {
-        bestDist = tca;
-        best = { resident: r, dist: tca };
-      }
+      if (ox * ox + oy * oy + oz * oz - tca * tca <= 0.76 * 0.76) { bestDist = tca; hit = r; }
     }
-    return best;
+    return hit && { resident: hit, dist: bestDist };
   }
 
   interact(resident, lang = 'ja', customLine = null) {
@@ -552,6 +549,20 @@ export class ResidentManager {
     return { id: resident.data.id, name: rName, role: rRole, line };
   }
 
+  /** Top of a resident's head, for the story bubble that hangs over it. */
+  headOf(id) {
+    const r = this.residents.find((x) => x.data.id === id);
+    if (!r) return null;
+    const v = this._head || (this._head = new THREE.Vector3());
+    return v.copy(r.group.position).setY(r.group.position.y + (r.data.species === 'chick' ? 1.05 : r.data.species === 'alpaca' ? 1.95 : 1.6));
+  }
+
+  /** Drop the little greeting bubble: this friend is about to tell a longer story. */
+  hush(id) {
+    const r = this.residents.find((x) => x.data.id === id);
+    if (r?.speechSprite) r.speechTimer = 0.01;
+  }
+
   _makeNameBadge(label, isQuestTarget = false) {
     const c = document.createElement('canvas');
     c.width = 256;
@@ -572,7 +583,7 @@ export class ResidentManager {
     ctx.fillText(isQuestTarget ? `★ ${label} !` : label, 128, 37);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false }));
     sp.scale.set(isQuestTarget ? 0.92 : 0.76, isQuestTarget ? 0.26 : 0.22, 1);
     return sp;
   }
@@ -617,6 +628,8 @@ export class ResidentManager {
         const dx = playerPos.x - r.group.position.x;
         const dz = playerPos.z - r.group.position.z;
         dist = Math.hypot(dx, dz);
+        const geo = dist < (r.bodyGroup.geometry === r.full ? DETAIL_OUT : DETAIL) ? r.full : r.low;
+        if (geo !== r.bodyGroup.geometry) r.bodyGroup.geometry = geo;
         if (dist < 11) {
           const targetYaw = Math.atan2(dx, dz);
           let diff = targetYaw - r.group.rotation.y;
@@ -629,7 +642,7 @@ export class ResidentManager {
       if (r.nameBadge) {
         const isTarget = !!r.nameBadge.userData.isTarget;
         const show = !r.speechSprite && (isTarget ? dist < 34 : dist < 12);
-        r.nameBadge.visible = show;
+        r.nameBadge.visible = show && this.talking !== r.data.id;
         if (show) {
           const bob = isTarget ? Math.sin(this._t * 4.2) * 0.1 : 0;
           r.nameBadge.position.y = r.nameBadge.userData.baseY + bob;
@@ -648,12 +661,14 @@ export class ResidentManager {
       }
     }
 
+    const m = this._m || (this._m = new THREE.Matrix4());
     for (const s of this.ambientAnimals) {
       const a = this._t * (s.hop ? 0.65 : 0.35) + s.phase;
-      s.group.position.x = s.baseX + Math.sin(a) * 0.85;
-      s.group.position.z = s.baseZ + Math.cos(a * 0.8) * 0.65;
-      if (s.hop) s.group.position.y = s.baseY + Math.abs(Math.sin(this._t * 5.0 + s.phase)) * 0.14;
-      s.group.rotation.y = Math.atan2(Math.cos(a) * 0.85, -Math.sin(a * 0.8) * 0.65);
+      const x = s.x + Math.sin(a) * 0.85, z = s.z + Math.cos(a * 0.8) * 0.65;
+      const y = s.y + (s.hop ? Math.abs(Math.sin(this._t * 5.0 + s.phase)) * 0.14 : 0);
+      s.mesh.setMatrixAt(s.i, m.makeRotationY(Math.atan2(Math.cos(a) * 0.85, -Math.sin(a * 0.8) * 0.65)).setPosition(x, y, z));
+      s.mesh.instanceMatrix.needsUpdate = true;
+      this.worldRenderer.groundShadows.move(s.shadow, x, s.y, z, s.r);
     }
   }
 }

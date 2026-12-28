@@ -128,6 +128,7 @@ function drawShaggyPlush(ctx, size, baseHex, lightHex, darkHex, seed = 1, downwa
  */
 export function applyPlushFresnel(material, rimHex = '#FFF6FA', power = 2.0, strength = 0.34) {
   const rimCol = new THREE.Color(rimHex);
+  material.userData.rim = strength; // read by plush.js when it bakes this material into vertices
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = { value: rimCol };
     shader.uniforms.uRimPower = { value: power };
@@ -135,7 +136,7 @@ export function applyPlushFresnel(material, rimHex = '#FFF6FA', power = 2.0, str
     shader.fragmentShader =
       `uniform vec3 uRimColor;\nuniform float uRimPower;\nuniform float uRimStrength;\n` +
       shader.fragmentShader.replace(
-        '#include <dithering_fragment>',
+        '#include <opaque_fragment>',
         `
         vec3 nView = normalize(vNormal);
         vec3 vDir = normalize(vViewPosition);
@@ -143,8 +144,8 @@ export function applyPlushFresnel(material, rimHex = '#FFF6FA', power = 2.0, str
         float fresnel = pow(1.0 - ndv, uRimPower);
         // Subtle velvet peach-cream edge scatter + top sunlit fluff glow
         float topBoost = clamp(nView.y * 0.5 + 0.5, 0.25, 1.0);
-        gl_FragColor.rgb += uRimColor * fresnel * uRimStrength * (0.72 + 0.30 * topBoost);
-        #include <dithering_fragment>
+        outgoingLight += uRimColor * fresnel * uRimStrength * (0.72 + 0.30 * topBoost);
+        #include <opaque_fragment>
         `,
       );
   };
@@ -224,6 +225,22 @@ export function addFurShells(baseMesh, colorHex = '#FFFFFF', mapTex = null, laye
     shell.receiveShadow = false;
     baseMesh.add(shell);
   }
+}
+
+/** Cloud emblem on the wristband watch. */
+export function drawWatchFace() {
+  const c = makeCanvas(128);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#6DC4FF';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = '#E0FAFF';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, 112, 112);
+  ctx.fillStyle = '#FFFFFF';
+  for (const [cx, cy, r] of [[44, 72, 18], [64, 58, 23], [86, 72, 17], [56, 76, 16], [74, 76, 16]]) {
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  }
+  return c;
 }
 
 export function createBlockTextures() {
@@ -600,5 +617,6 @@ export function createRoundedBoxGeometry(size = 0.996, radius = 0.15, segments =
     }
   }
   geo.computeVertexNormals();
+  geo.userData.low = new THREE.BoxGeometry(size, size, size);
   return geo;
 }

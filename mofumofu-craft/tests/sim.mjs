@@ -20,6 +20,8 @@ import {
   HOUSE_BLUEPRINT_TOTAL,
   canPlaceHouseBlueprint,
   evaluateHouseBlueprint,
+  evaluateBuild,
+  STORY_BUILDS,
 } from '../js/world/blueprint.js';
 import { BuildingSystem } from '../js/systems/building.js';
 import { FarmingSystem } from '../js/systems/farming.js';
@@ -41,6 +43,17 @@ function buildCompleteBlueprintHouse(world, state, building, origin = DEFAULT_BL
       assert.equal(res.ok, true, `Expected blueprint cell (${off.dx},${off.dy},${off.dz}) to place cleanly`);
       state.syncHouseBlueprint(evaluateHouseBlueprint(world, state.houseBlueprintOrigin));
     }
+  }
+}
+
+/** Fill a story building's glowing cells in order, with whatever the friend hands over. */
+function buildSite(world, state, building, id) {
+  assert.equal(state.getActiveQuest().id, id);
+  const b = STORY_BUILDS[id];
+  for (let ev = evaluateBuild(world, b.layers, b.origin); ; ev = evaluateBuild(world, b.layers, b.origin)) {
+    if (state.syncStoryBuild(ev).completed) return;
+    const c = ev.missingInActiveLayer[0];
+    assert.equal(building.placeAtCell(c.x, c.y, c.z, c.itemId).ok, true, `${id}: cell ${c.x},${c.y},${c.z} takes ${c.itemId}`);
   }
 }
 
@@ -278,17 +291,17 @@ test('Zero walk-only visit_island quests: all 30 episodes play through Minecraft
   gatherAndCraft({ wind_feather: 2 }, 'r_cloud_block'); // Ep.7 (Windmill Hill) -> unlocks rainbow
   gatherAndCraft({ yuzu_drop: 2 }, 'r_mint_plush'); // Ep.8 (Rainbow Falls) -> unlocks crystal
   state.addItem('crystal', 3); state.recordGather('crystal', 3); // Ep.9 (Crystal Cave) -> unlocks hotspring
-  gatherAndCraft({ yuzu_drop: 2 }, 'r_spring_tile'); // Ep.10 (Cloud Springs) -> unlocks music
+  buildSite(world, state, building, 'q2_4_hotspring'); // Ep.10 (Cloud Springs) -> unlocks music
   gatherAndCraft({ melody_gem: 2 }, 'r_music_box'); // Ep.11 (Music Box Isle)
   for (let i = 0; i < 5; i++) state.recordBlockPlaced('music_box'); // Ep.12 (Ch.2) -> unlocks harbor
   gatherAndCraft({ wind_feather: 2 }, 'r_sky_plush'); // Ep.13 (Balloon Harbor) -> unlocks bakery
-  gatherAndCraft({ sugar_berry: 2 }, 'r_macaron_block'); // Ep.14 (Sweet Pastry Isle) -> unlocks library
+  buildSite(world, state, building, 'q3_2_bakery'); // Ep.14 (Sweet Pastry Isle) -> unlocks library
   gatherAndCraft({ cloud_scroll: 2 }, 'r_bookshelf'); // Ep.15 (Cloud Library Isle) -> unlocks clockwork
   gatherAndCraft({ melody_gem: 2 }, 'r_toy_clock'); // Ep.16 (Toy Clockwork Isle)
   gatherAndCraft({ sugar_berry: 1 }, 'r_plush_sofa'); // Ep.17 (Home Furniture Craft)
   for (let i = 0; i < 3; i++) state.addFriendship('mokku', 1); // Ep.18 (Ch.3) -> unlocks star
   gatherAndCraft({ star_shard: 2, crystal: 1 }, 'r_star_block'); // Ep.19 (Star Sky Island) -> unlocks aurora
-  gatherAndCraft({ crystal: 2 }, 'r_window_block'); // Ep.20 (Aurora Crystal Isle)
+  buildSite(world, state, building, 'q4_2_aurora'); // Ep.20 (Aurora Crystal Isle)
   for (let i = 0; i < 2; i++) state.recordHarvest(); // Ep.21
   for (let i = 0; i < 3; i++) state.recordBlockPlaced('lantern'); // Ep.22
   state.addItem('star_shard', 3); state.recordGather('star_shard', 3); // Ep.23 (Star Crystal Mining)
@@ -310,8 +323,9 @@ test('Zero walk-only visit_island quests: all 30 episodes play through Minecraft
   world.set(4, 2, -2, 'lantern', 0, null);
 
   const snap = state.serialize(world, farming);
-  // 24 real hand-built house voxels + 2 extra blocks = 26 compact deltas (all 15 bridges stay clean in baseBlocks!)
-  assert.equal(snap.deltas.length, HOUSE_BLUEPRINT_TOTAL + 2);
+  // The house, the three story buildings and 2 extra blocks (all 15 bridges stay clean in baseBlocks!)
+  const siteTotal = Object.keys(STORY_BUILDS).reduce((n, id) => n + QUESTS.find((q) => q.id === id).target, 0);
+  assert.equal(snap.deltas.length, HOUSE_BLUEPRINT_TOTAL + siteTotal + 2);
   assert.deepEqual(snap.houseBlueprintOrigin, DEFAULT_BLUEPRINT_ORIGIN);
 
   const world2 = new VoxelWorld();
@@ -450,6 +464,32 @@ test('Progressive Disclosure & Dragon Quest Builders Blueprint: lay scroll -> 4 
   assert.equal(soilHit.block?.id, 'farm_soil');
   const soilRes = building.tickHoldRemove(REMOVE_HOLD_SEC * 2, true, soilHit);
   assert.equal(soilRes.removed, null, 'Farm soil is protected from hold-remove');
+});
+
+test('Story buildings: free level ground, targets match the plans, and a save from the craft version of the episode carries on', () => {
+  const world = new VoxelWorld();
+  const { resources, landmarks } = generateSkyWorld(world);
+  for (const [id, b] of Object.entries(STORY_BUILDS)) {
+    const q = QUESTS.find((k) => k.id === id), { x, y, z } = b.origin;
+    assert.equal(q.action, 'build_site');
+    assert.equal(q.target, evaluateBuild(world, b.layers, b.origin).totalCount, `${id} target`);
+    assert.deepEqual(q.guide.pos, { x: x + b.w / 2, y, z: z + b.d / 2 });
+    assert.ok(q.buildName && q.buildNameEn);
+    for (let dx = 0; dx < b.w; dx++) for (let dz = 0; dz < b.d; dz++) {
+      assert.ok(world.has(x + dx, y - 1, z + dz), `${id}: ground under ${dx},${dz}`);
+      for (let dy = 0; dy < b.h; dy++) assert.equal(world.has(x + dx, y + dy, z + dz), false, `${id}: free at ${dx},${dy},${dz}`);
+    }
+    for (const r of resources) assert.ok(r.x < x - 0.4 || r.x > x + b.w + 0.4 || r.z < z - 0.4 || r.z > z + b.d + 0.4 || Math.abs(r.y - y) > 2, `${id}: ${r.kind} in the way`);
+    for (const l of landmarks) if (l.kind !== 'bunting') assert.ok(Math.hypot(l.x - x - b.w / 2, l.z - z - b.d / 2) > 3 || Math.abs(l.y - y) > 3, `${id}: ${l.kind} in the way`);
+  }
+
+  // A player who stood at Ep.10 when it was still "craft a tile".
+  const state = new GameState();
+  const quests = Object.fromEntries(QUESTS.map((q) => [q.id, { progress: q.ep < 10 ? 1 : 0, done: q.ep < 10 }]));
+  state.applySnapshot({ version: 1, inventory: { wood: 3 }, quests, deltas: [] }, world);
+  buildSite(world, state, new BuildingSystem(null, world, state, null, null), 'q2_4_hotspring');
+  assert.equal(state.quests.q2_4_hotspring.done, true);
+  assert.equal(state.isIslandUnlocked('music'), true);
 });
 
 test('Rainbow Sky Bridges build step-by-step via buildBridgeSteps/placeBridgeStep & Ep.3 safety net prevents soft-lock', () => {

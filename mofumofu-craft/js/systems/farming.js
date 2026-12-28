@@ -15,6 +15,7 @@ export class FarmingSystem {
 
     this.crops = new Map(); // voxelKey of farm_soil -> { stage: 0|1|2, progress: 0..1, watered: bool, kind: 'carrot'|'flower' }
     this.meshes = new Map();
+    this._shapes = {}; // one melted mesh per growth stage
     this.group = scene ? new THREE.Group() : null;
     if (scene) scene.add(this.group);
 
@@ -152,7 +153,9 @@ export class FarmingSystem {
     const crop = this.crops.get(key);
     if (!crop) return;
     const { x, y, z } = parseKey(key);
-    const m = this._buildCropMesh(crop);
+    const kit = this.renderer?.kit, look = `${crop.stage}${crop.stage === 2 ? crop.kind : ''}`;
+    if (kit && !this._shapes[look]) this._shapes[look] = kit.weld(kit.collect(this._buildCropMesh(crop)));
+    const m = kit ? new THREE.Mesh(this._shapes[look], kit.material) : this._buildCropMesh(crop);
     m.position.set(x + 0.5, y + 1.0, z + 0.5);
     this.group.add(m);
     this.meshes.set(key, m);

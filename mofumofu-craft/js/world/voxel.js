@@ -1,4 +1,22 @@
 // js/world/voxel.js — Voxel world data store, base+delta tracking, fast 3D DDA raycast & collision helpers.
+import { DYE_COLORS, ITEMS } from '../core/constants.js';
+
+// A dense copy of the world for everything that asks every frame: item number | quarter turns << 7 | dye << 9.
+const GX = 224;
+const GY = 88;
+const GZ = 224;
+const OX = 112;
+const OY = 24;
+const OZ = 112;
+export const ITEM_IDS = [null, ...Object.keys(ITEMS)];
+const ITEM_NO = new Map(ITEM_IDS.map((id, i) => [id, i]));
+const DYE_NO = new Map(DYE_COLORS.map((d, i) => [d.hex, i + 1]));
+const SOLID = Uint8Array.from(ITEM_IDS, (id) => (id && ITEMS[id].kind === 'block' ? 1 : 0));
+
+export function cellIndex(x, y, z) {
+  const ix = x + OX, iy = y + OY, iz = z + OZ;
+  return ix >= 0 && iy >= 0 && iz >= 0 && ix < GX && iy < GY && iz < GZ ? (iy * GZ + iz) * GX + ix : -1;
+}
 
 export function voxelKey(x, y, z) {
   return `${x},${y},${z}`;
@@ -13,8 +31,28 @@ export class VoxelWorld {
   constructor() {
     this.blocks = new Map();       // key -> { id, rot, dye, locked? }
     this.baseBlocks = new Map();   // snapshot of generated terrain for compact delta saves
+    this.cells = new Uint16Array(GX * GY * GZ);
+    this.edits = [];      // [x, y, z, prevId, nextId] since the renderer last looked
+    this.reloaded = true; // everything may have changed
     this.dirty = true;
     this.version = 0;
+  }
+
+  _touch(x, y, z, prev, next) {
+    const i = cellIndex(x, y, z);
+    if (i >= 0) this.cells[i] = next ? (ITEM_NO.get(next.id) || 0) | ((next.rot & 3) << 7) | ((DYE_NO.get(next.dye) || 0) << 9) : 0;
+    if (!this.reloaded) {
+      this.edits.push([x, y, z, prev?.id || null, next?.id || null]);
+      if (this.edits.length > 400) this.reloaded = true;
+    }
+    this.dirty = true;
+    this.version += 1;
+  }
+
+  /** 0 = air (or a prop), 1 = a full block. */
+  solid(x, y, z) {
+    const i = cellIndex(x, y, z);
+    return i < 0 ? 0 : SOLID[this.cells[i] & 127];
   }
 
   /** Lock current blocks as the procedural base terrain (call once after island generation). */
@@ -26,11 +64,16 @@ export class VoxelWorld {
   }
 
   get(x, y, z) {
-    return this.blocks.get(voxelKey(Math.floor(x), Math.floor(y), Math.floor(z))) || null;
+    x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
+    const i = cellIndex(x, y, z);
+    if (i >= 0 && this.cells[i] === 0) return null;
+    return this.blocks.get(voxelKey(x, y, z)) || null;
   }
 
   has(x, y, z) {
-    return this.blocks.has(voxelKey(Math.floor(x), Math.floor(y), Math.floor(z)));
+    x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
+    const i = cellIndex(x, y, z);
+    return i >= 0 ? this.cells[i] !== 0 : this.blocks.has(voxelKey(x, y, z));
   }
 
   set(x, y, z, id, rot = 0, dye = null, locked = false) {
@@ -38,17 +81,14 @@ export class VoxelWorld {
     const iy = Math.floor(y);
     const iz = Math.floor(z);
     const k = voxelKey(ix, iy, iz);
+    const prev = this.blocks.get(k);
     if (!id) {
-      if (this.blocks.delete(k)) {
-        this.dirty = true;
-        this.version += 1;
-      }
+      if (this.blocks.delete(k)) this._touch(ix, iy, iz, prev, null);
       return null;
     }
     const entry = { id, rot: rot & 3, dye: dye || null, locked: !!locked };
     this.blocks.set(k, entry);
-    this.dirty = true;
-    this.version += 1;
+    this._touch(ix, iy, iz, prev, entry);
     return entry;
   }
 
@@ -60,8 +100,7 @@ export class VoxelWorld {
     const prev = this.blocks.get(k);
     if (!prev) return null;
     this.blocks.delete(k);
-    this.dirty = true;
-    this.version += 1;
+    this._touch(ix, iy, iz, prev, null);
     return prev;
   }
 
@@ -74,8 +113,7 @@ export class VoxelWorld {
     if (!cur) return null;
     const prev = { ...cur };
     cur.dye = dyeHex;
-    this.dirty = true;
-    this.version += 1;
+    this._touch(ix, iy, iz, cur, cur);
     return { prev, next: { ...cur } };
   }
 
@@ -103,13 +141,16 @@ export class VoxelWorld {
   /** Reset to generated base islands and apply saved deltas. */
   importDeltas(deltas) {
     this.blocks.clear();
+    this.cells.fill(0);
+    this.reloaded = true;
     for (const [k, v] of this.baseBlocks.entries()) {
-      this.blocks.set(k, { ...v });
+      const { x, y, z } = parseKey(k);
+      this.set(x, y, z, v.id, v.rot, v.dye, v.locked);
     }
     for (const d of deltas) {
       const [x, y, z, id, rot, dye] = d;
-      if (!id) this.blocks.delete(voxelKey(x, y, z));
-      else this.blocks.set(voxelKey(x, y, z), { id, rot: rot || 0, dye: dye || null, locked: false });
+      if (!id) this.remove(x, y, z);
+      else this.set(x, y, z, id, rot || 0, dye || null, false);
     }
     this.dirty = true;
     this.version += 1;

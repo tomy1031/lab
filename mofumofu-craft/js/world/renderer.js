@@ -1,13 +1,16 @@
-// js/world/renderer.js — High-craft InstancedMesh plush voxel renderer with velvet Fresnel rim glow,
-// soft shadows, storybook pastel cottages, windmill, market stall, bunting flags, 5-point star cloud tree,
-// instanced 3D wildflowers & clover tufts, gatherable nodes & burst particle effects.
+// js/world/renderer.js — The islands: pillow blocks, cottages, windmills, trees, furniture and flowers.
+// The builders below shape everything out of small meshes; it is then melted per island (plush.js), so an island costs
+// a handful of draw calls: blocks (blocks.js), scenery, furniture, and the few trees you can shake.
 import * as THREE from 'three';
-import { ITEMS } from '../core/constants.js';
-import { createBlockTextures, createRoundedBoxGeometry, applyPlushFresnel } from './textures.js';
+import { ISLANDS, ITEMS } from '../core/constants.js';
+import { createRoundedBoxGeometry, applyPlushFresnel } from './textures.js';
 import { parseKey } from './voxel.js';
+import { BlockField, regionOf } from './blocks.js';
+import { BuiltLife, Dots, GroundShadows, Sparks, puffTexture } from './fx.js';
+import { plushKit } from './plush.js';
 
-const MAX_INSTANCES_PER_TYPE = 9500;
-
+const FULL = 30, FULL_OUT = 35;   // metres from an island's shore where its scenery turns coarser
+const TOUCH = 12, TOUCH_OUT = 15; // closer than this, trees and bushes move on their own
 function createFivePointStarGeometry(outerR = 0.34, innerR = 0.15, depth = 0.12) {
   const shape = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
@@ -25,42 +28,49 @@ function createFivePointStarGeometry(outerR = 0.34, innerR = 0.15, depth = 0.12)
 }
 
 export class WorldRenderer {
-  constructor(scene, voxelWorld, resources, landmarks) {
+  constructor(scene, voxelWorld, resources, landmarks, { onChange = null } = {}) {
     this.scene = scene;
     this.world = voxelWorld;
     this.resources = resources;
     this.landmarks = landmarks;
+    this.onChange = onChange; // the still picture changed: the sun's shadows must be drawn again
 
-    this.textures = createBlockTextures();
+    this.kit = plushKit();
+    this.textures = this.kit.textures;
     this.roundedBoxGeo = createRoundedBoxGeometry(0.996, 0.15, 1);
     this.propBoxGeo = createRoundedBoxGeometry(0.96, 0.12, 1);
     this.warmGlowTex = this._makeGlowTexture();
     this.daisyTex = this._makeDaisyTexture();
 
-    this.blockGroup = new THREE.Group();
-    this.propGroup = new THREE.Group();
+    this.blocks = new BlockField(voxelWorld, this.kit, this.roundedBoxGeo);
+    this.sceneryGroup = new THREE.Group();
     this.resourceGroup = new THREE.Group();
-    this.landmarkGroup = new THREE.Group();
-    this.floraGroup = new THREE.Group();
+    this.liveGroup = new THREE.Group();
     this.fxGroup = new THREE.Group();
+    scene.add(this.blocks.group, this.sceneryGroup, this.resourceGroup, this.liveGroup, this.fxGroup);
 
-    scene.add(this.blockGroup, this.propGroup, this.resourceGroup, this.landmarkGroup, this.floraGroup, this.fxGroup);
+    this.puffs = new Dots(scene, { capacity: 200, map: puffTexture() });
+    this.glows = new Dots(scene, { capacity: 400, map: this.warmGlowTex, additive: true, order: 5 });
+    this.groundShadows = new GroundShadows(scene);
+    this.built = new BuiltLife(scene, this.puffs.mesh.material.uniforms.uMap.value);
+    this.sparks = new Sparks(scene);
+    this._fixedGlows = [];
 
-    this.instancedMeshes = new Map();
-    this.propMeshes = new Map();
+    this.regions = ISLANDS.map((isl, i) => ({ i, center: isl.center, radius: isl.radius, full: true, touch: null, props: new Map(), resources: [], sceneryParts: [], lowParts: [], resItems: [] }));
     this.resourceMeshes = new Map();
-    this.particles = [];
     this.windmillBlades = [];
-    this.hangingStars = [];
-    this.chimneys = [];
+    this.hangingStars = null;
     this.clockGears = [];
     this.auroraRings = [];
+    this._placePops = [];
+    this._propCache = new Map();
     this._t = 0;
+    this._v1 = new THREE.Vector3(); this._v2 = new THREE.Vector3(); this._m1 = new THREE.Matrix4(); this._q1 = new THREE.Quaternion(); this._e1 = new THREE.Euler();
 
-    this._initInstancedMeshes();
     this._buildAmbientLights();
     this._buildLandmarks();
     this._buildResources();
+    this._mountScenery();
     this._buildMeadowFlora();
     this.syncVoxels(true);
   }
@@ -111,99 +121,17 @@ export class WorldRenderer {
     return t;
   }
 
+  /** One warm light that glides to wherever the player is: the village, the crystal cave or the star tree. */
   _buildAmbientLights() {
-    const plazaGlow = new THREE.PointLight('#FFD782', 2.4, 18, 1.5);
-    plazaGlow.position.set(2.5, 3.6, -0.5);
-    const cottageGlow = new THREE.PointLight('#FFCE70', 2.2, 16, 1.5);
-    cottageGlow.position.set(6.0, 3.4, -2.5);
-    const crystalGlow = new THREE.PointLight('#7AE8FF', 3.0, 18, 1.4);
-    crystalGlow.position.set(-25.0, 3.8, -9.5);
-    const starGlow = new THREE.PointLight('#FFE37A', 2.8, 20, 1.4);
-    starGlow.position.set(8.5, 9.5, -27.5);
-    this.scene.add(plazaGlow, cottageGlow, crystalGlow, starGlow);
-  }
-
-  _initInstancedMeshes() {
-    for (const item of Object.values(ITEMS)) {
-      if (item.kind !== 'block') continue;
-      const tex = this.textures[item.texture] || this.textures.plush;
-
-      let mat;
-      if (item.id === 'grass') {
-        const sideMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
-          map: this.textures.grass,
-          normalMap: this.textures.plushNormal,
-          normalScale: new THREE.Vector2(0.55, 0.55),
-          roughness: 0.9,
-        }), '#FFF4EA', 2.1, 0.28);
-        const topMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
-          map: this.textures.grassTop,
-          normalMap: this.textures.grassNormal,
-          normalScale: new THREE.Vector2(0.62, 0.62),
-          roughness: 0.88,
-        }), '#EAFFD6', 2.0, 0.28);
-        const bottomMat = new THREE.MeshStandardMaterial({ color: '#E8C4A0', roughness: 0.92 });
-        mat = [sideMat, sideMat, topMat, bottomMat, sideMat, sideMat];
-      } else if (item.id === 'pink_plush') {
-        const sideMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
-          map: this.textures.plush_two_tone,
-          normalMap: this.textures.plushNormal,
-          normalScale: new THREE.Vector2(0.58, 0.58),
-          roughness: 0.92,
-        }), '#FFF4FA', 2.0, 0.34);
-        const topMat = applyPlushFresnel(new THREE.MeshStandardMaterial({
-          map: this.textures.plush_pink_top,
-          normalMap: this.textures.plushNormal,
-          normalScale: new THREE.Vector2(0.62, 0.62),
-          roughness: 0.92,
-        }), '#FFF6FA', 2.0, 0.36);
-        const bottomMat = new THREE.MeshStandardMaterial({
-          map: this.textures.plush_cream_bottom,
-          roughness: 0.92,
-        });
-        mat = [sideMat, sideMat, topMat, bottomMat, sideMat, sideMat];
-      } else if (item.id === 'crystal_block') {
-        mat = new THREE.MeshStandardMaterial({
-          map: tex,
-          color: 0xffffff,
-          emissive: new THREE.Color(item.emissive || '#38B8E8'),
-          emissiveIntensity: 0.58,
-          roughness: 0.14,
-          metalness: 0.12,
-          transparent: true,
-          opacity: 0.88,
-        });
-      } else if (item.id === 'star_block') {
-        mat = new THREE.MeshStandardMaterial({
-          map: tex,
-          color: 0xffffff,
-          emissive: new THREE.Color(item.emissive || '#FFD65A'),
-          emissiveIntensity: 0.72,
-          roughness: 0.28,
-        });
-      } else {
-        const isWood = item.texture === 'wood';
-        const isStone = item.texture === 'stone';
-        const m = new THREE.MeshStandardMaterial({
-          map: tex,
-          normalMap: isWood ? this.textures.woodNormal : isStone ? this.textures.stoneNormal : this.textures.plushNormal,
-          normalScale: isWood ? new THREE.Vector2(0.50, 0.50) : isStone ? new THREE.Vector2(0.45, 0.45) : new THREE.Vector2(0.55, 0.55),
-          color: 0xffffff,
-          roughness: isWood ? 0.8 : 0.92,
-        });
-        mat = isWood
-          ? m
-          : applyPlushFresnel(m, '#FFF6FB', 2.05, isStone ? 0.20 : 0.34);
-      }
-
-      const im = new THREE.InstancedMesh(this.roundedBoxGeo, mat, MAX_INSTANCES_PER_TYPE);
-      im.count = 0;
-      im.frustumCulled = false;
-      im.castShadow = item.id !== 'crystal_block';
-      im.receiveShadow = true;
-      this.blockGroup.add(im);
-      this.instancedMeshes.set(item.id, im);
-    }
+    this.glowSpots = [
+      { p: new THREE.Vector3(3.9, 3.7, -1.2), c: new THREE.Color('#FFD37A'), k: 3.6 },
+      { p: new THREE.Vector3(-25.0, 3.8, -9.5), c: new THREE.Color('#7AE8FF'), k: 3.0 },
+      { p: new THREE.Vector3(8.5, 9.5, -27.5), c: new THREE.Color('#FFE37A'), k: 2.8 },
+    ];
+    this.glowLight = new THREE.PointLight('#FFD37A', 3.6, 18, 1.5);
+    this.glowLight.position.copy(this.glowSpots[0].p);
+    this._glowAt = this.glowSpots[0];
+    this.scene.add(this.glowLight);
   }
 
   /** Build cozy procedural 3D meshes for sculpted architectural parts & furniture. */
@@ -364,91 +292,112 @@ export class WorldRenderer {
       g.add(seat, back, crown);
     }
 
-    g.traverse((o) => {
-      if (o.isMesh && !o.material.transparent) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
-    });
     return g;
   }
 
-  _isOpaqueSolid(x, y, z) {
-    const nb = this.world.get(x, y, z);
-    if (!nb) return false;
-    const it = ITEMS[nb.id];
-    return !!it && it.kind === 'block' && nb.id !== 'crystal_block';
+  /** A piece of furniture, melted once per colour; its lamp glow comes along. */
+  _propPiece(id, dye) {
+    const key = `${id}|${dye || ''}`;
+    let p = this._propCache.get(key);
+    if (!p) {
+      const g = this._createPropMesh(id, dye);
+      const parts = this.kit.collect(g);
+      p = { geo: this.kit.weld(parts), glow: parts.left.filter((o) => o.isSprite).map((o) => ({ y: o.position.y, size: o.scale.x, alpha: o.material.opacity })) };
+      this._propCache.set(key, p);
+    }
+    return p;
+  }
+
+  _syncProps(r) {
+    const items = [];
+    r.glows = [];
+    for (const [key, b] of r.props) {
+      const { x, y, z } = parseKey(key), p = this._propPiece(b.id, b.dye);
+      items.push({ geo: p.geo, x: x + 0.5, y: y + 0.5, z: z + 0.5, turn: b.rot || 0 });
+      for (const g of p.glow) r.glows.push({ x: x + 0.5, y: y + 0.5 + g.y, z: z + 0.5, size: g.size, color: '#FFE082', alpha: g.alpha });
+    }
+    if (r.propMesh) { this.sceneryGroup.remove(r.propMesh); r.propMesh.geometry.dispose(); r.propMesh = null; }
+    if (items.length) r.propMesh = this._still(this.kit.join(items));
+  }
+
+  _still(geo) {
+    const m = new THREE.Mesh(geo, this.kit.material);
+    m.castShadow = m.receiveShadow = true;
+    m.matrixAutoUpdate = false;
+    this.sceneryGroup.add(m);
+    return m;
   }
 
   syncVoxels(force = false) {
-    if (!force && !this.world.dirty) return;
-    this.world.dirty = false;
+    const w = this.world;
+    if (!force && !w.dirty) return;
+    w.dirty = false;
+    const blocks = new Set(), props = new Set();
+    const isProp = (id) => !!id && ITEMS[id]?.kind === 'prop';
 
-    const counts = new Map();
-    for (const id of this.instancedMeshes.keys()) counts.set(id, 0);
-
-    const dummy = new THREE.Object3D();
-    const colorTmp = new THREE.Color();
-    const activePropKeys = new Set();
-
-    for (const [key, b] of this.world.blocks.entries()) {
-      const item = ITEMS[b.id];
-      if (!item) continue;
-      const { x, y, z } = parseKey(key);
-
-      if (item.kind === 'block') {
-        if (b.id !== 'crystal_block' &&
-          this._isOpaqueSolid(x + 1, y, z) && this._isOpaqueSolid(x - 1, y, z) &&
-          this._isOpaqueSolid(x, y + 1, z) && this._isOpaqueSolid(x, y - 1, z) &&
-          this._isOpaqueSolid(x, y, z + 1) && this._isOpaqueSolid(x, y, z - 1)) {
-          continue;
+    if (w.reloaded) {
+      w.reloaded = false;
+      for (const r of this.regions) { r.props.clear(); blocks.add(r.i); props.add(r.i); }
+      for (const r of this.blocks.regions) r.box = null;
+      for (const [key, b] of w.blocks) {
+        const { x, y, z } = parseKey(key);
+        if (isProp(b.id)) this.regions[regionOf(x, z)].props.set(key, b);
+        else this.blocks.grow(x, y, z);
+      }
+      this._syncFlora(null);
+    } else {
+      for (const [x, y, z, prev, next] of w.edits) {
+        const r = this.regions[regionOf(x, z)], key = `${x},${y},${z}`;
+        if (isProp(prev) || isProp(next)) {
+          if (isProp(next)) r.props.set(key, w.blocks.get(key)); else r.props.delete(key);
+          props.add(r.i);
         }
-        const im = this.instancedMeshes.get(b.id);
-        if (!im) continue;
-        const idx = counts.get(b.id);
-        if (idx >= MAX_INSTANCES_PER_TYPE) continue;
-
-        dummy.position.set(x + 0.5, y + 0.5, z + 0.5);
-        dummy.rotation.set(0, (b.rot || 0) * Math.PI * 0.5, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        im.setMatrixAt(idx, dummy.matrix);
-
-        if (b.dye) colorTmp.set(b.dye);
-        else if (
-          b.id === 'cream_plush' || b.id === 'sky_plush' || b.id === 'lavender_plush' ||
-          b.id === 'peach_plush' || b.id === 'mint_plush' || b.id === 'macaron_block' || b.id === 'spring_tile'
-        ) colorTmp.set(item.color);
-        else colorTmp.set(0xffffff);
-        im.setColorAt(idx, colorTmp);
-        counts.set(b.id, idx + 1);
-      } else if (item.kind === 'prop') {
-        activePropKeys.add(key);
-        const existing = this.propMeshes.get(key);
-        const sig = `${b.id}|${b.rot}|${b.dye || ''}`;
-        if (!existing || existing.userData.sig !== sig) {
-          if (existing) this.propGroup.remove(existing);
-          const mesh = this._createPropMesh(b.id, b.dye);
-          mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
-          mesh.rotation.y = (b.rot || 0) * Math.PI * 0.5;
-          mesh.userData.sig = sig;
-          this.propGroup.add(mesh);
-          this.propMeshes.set(key, mesh);
+        if ((prev && !isProp(prev)) || (next && !isProp(next))) {
+          this.blocks.grow(x, y, z);
+          for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) blocks.add(regionOf(x + dx, z + dz));
         }
       }
+      this._syncFlora(w.edits);
     }
+    w.edits.length = 0;
 
-    for (const [id, im] of this.instancedMeshes.entries()) {
-      im.count = counts.get(id) || 0;
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    for (const i of blocks) this.blocks.rebuild(i);
+    if (props.size) {
+      for (const i of props) this._syncProps(this.regions[i]);
+      this.glows.clear();
+      for (const g of this._fixedGlows) this.glows.add(g);
+      for (const r of this.regions) for (const g of r.glows || []) this.glows.add(g);
     }
+    if (blocks.size || props.size) this.onChange?.();
+  }
 
-    for (const [key, mesh] of this.propMeshes.entries()) {
-      if (!activePropKeys.has(key)) {
-        this.propGroup.remove(mesh);
-        this.propMeshes.delete(key);
-      }
+  /** Melt what the builders made, once per island: a full version and a coarser one for far away. */
+  _mountScenery() {
+    for (const r of this.regions) {
+      const res = r.resItems.length ? this.kit.join(r.resItems) : null;
+      r.fullMesh = r.sceneryParts.length ? this._still(this.kit.weld(r.sceneryParts)) : null;
+      r.lowMesh = r.lowParts.length ? this._still(this.kit.weld(r.lowParts)) : null;
+      r.resMesh = res ? this._still(res) : null;
+      r.sceneryParts = r.lowParts = r.resItems = null;
+    }
+  }
+
+  /** Detail follows the player (or the title camera). */
+  _focus(p) {
+    this.blocks.focus(p);
+    let spot = this.glowSpots[0], sd = Infinity;
+    for (const g of this.glowSpots) { const d = g.p.distanceToSquared(p); if (d < sd) { sd = d; spot = g; } }
+    this._glowAt = spot;
+    for (const r of this.regions) {
+      const d = Math.hypot(p.x - r.center.x, (p.y - r.center.y) * 0.7, p.z - r.center.z) - r.radius;
+      r.dist = d;
+      const full = d < (r.full ? FULL_OUT : FULL), touch = d < (r.touch ? TOUCH_OUT : TOUCH);
+      if (full === r.full && touch === r.touch) continue;
+      r.full = full; r.touch = touch;
+      if (r.fullMesh) r.fullMesh.visible = full;
+      if (r.lowMesh) r.lowMesh.visible = !full;
+      if (r.resMesh) r.resMesh.visible = full && !touch;
+      for (const m of r.resources) m.userData.shown = touch;
     }
   }
 
@@ -581,28 +530,42 @@ export class WorldRenderer {
     chimney.position.set(1.0, 3.6, -0.7);
     g.add(chimney);
 
-    const smokePuffs = [];
-    for (let i = 0; i < 3; i++) {
-      const sp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.72 }));
-      sp.position.set(1.0, 4.45 + i * 0.65, -0.7);
-      g.add(sp);
-      smokePuffs.push({ mesh: sp, phase: i * 2.1 });
-    }
-    this.chimneys.push(smokePuffs);
+    g.updateMatrixWorld(true);
+    const top = new THREE.Vector3(1.0, 4.3, -0.7).applyMatrix4(g.matrixWorld);
+    for (let i = 0; i < 3; i++) this.puffs.add({ x: top.x, y: top.y, z: top.z, size: 0.62, alpha: 0.85, kind: 1, phase: i * 0.8 + lm.x });
 
-    g.traverse((o) => {
-      if (o.isMesh && !o.material.transparent) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
-    });
     return g;
   }
 
   _buildLandmarks() {
     for (const lm of this.landmarks) {
+      const g = this._buildLandmark(lm);
+      if (!g) continue;
+      const r = this.regions[regionOf(lm.x ?? (lm.x1 + lm.x2) / 2, lm.z ?? (lm.z1 + lm.z2) / 2)];
+      const live = new Set();
+      g.traverse((o) => { if (o.userData.live) o.traverse((c) => live.add(c)); });
+      const skip = (o) => live.has(o);
+      this.kit.collect(g, { world: true, skip, out: r.sceneryParts });
+      this.kit.collect(g, { world: true, skip, low: true, out: r.lowParts });
+      for (const o of r.sceneryParts.left) {
+        const p = o.getWorldPosition(new THREE.Vector3());
+        if (o.isSprite) this._fixedGlows.push({ x: p.x, y: p.y, z: p.z, size: o.scale.x, color: '#FFE080', alpha: o.material.opacity });
+      }
+      r.sceneryParts.left = []; r.lowParts.left = [];
+      this.scene.add(g); // moving parts keep their own mesh, at the place the builder gave them
+      g.updateMatrixWorld(true);
+      for (const o of live) if (o.userData.live) this.liveGroup.attach(o);
+      this.scene.remove(g);
+    }
+    for (const list of [this.windmillBlades, this.clockGears]) {
+      list.forEach((o, i) => { const m = this.kit.bake(o); this.liveGroup.remove(o); this.liveGroup.add(m); list[i] = m; });
+    }
+  }
+
+  _buildLandmark(lm) {
+    {
       if (lm.kind === 'cottage') {
-        this.landmarkGroup.add(this._buildCottage(lm));
+        return this._buildCottage(lm);
       } else if (lm.kind === 'windmill') {
         const g = new THREE.Group();
         g.position.set(lm.x, lm.y, lm.z);
@@ -650,9 +613,9 @@ export class WorldRenderer {
           rotor.add(arm);
         }
         g.add(tower, baseRing, cap, door, win, rotor);
-        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        this.landmarkGroup.add(g);
+        rotor.userData.live = true;
         this.windmillBlades.push(rotor);
+        return g;
       } else if (lm.kind === 'market_stall') {
         const g = new THREE.Group();
         g.position.set(lm.x, lm.y, lm.z);
@@ -677,8 +640,7 @@ export class WorldRenderer {
         const cottonBall = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.85 }));
         cottonBall.position.set(0.45, 1.12, 0);
         g.add(counter, pL, pR, roof, crate, gem1, gem2, cottonBall);
-        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        this.landmarkGroup.add(g);
+        return g;
       } else if (lm.kind === 'bunting') {
         const g = new THREE.Group();
         const p1 = new THREE.Vector3(lm.x1, lm.y1, lm.z1);
@@ -701,12 +663,15 @@ export class WorldRenderer {
             g.add(flag);
           }
         }
-        const rope = new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(pts),
-          new THREE.LineBasicMaterial({ color: '#FFF4E8' }),
-        );
-        g.add(rope);
-        this.landmarkGroup.add(g);
+        const ropeMat = new THREE.MeshBasicMaterial({ color: '#FFF4E8' });
+        for (let i = 0; i < steps; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const bit = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, a.distanceTo(b)), ropeMat);
+          bit.position.copy(a).lerp(b, 0.5);
+          bit.lookAt(b);
+          g.add(bit);
+        }
+        return g;
       } else if (lm.kind === 'bridge_arch') {
         const g = new THREE.Group();
         g.position.set(lm.x, lm.y, lm.z);
@@ -715,7 +680,7 @@ export class WorldRenderer {
         arc1.position.set(0, -2.5, -0.8);
         const arc2 = arc1.clone(); arc2.position.z = 0.0;
         g.add(arc1, arc2);
-        this.landmarkGroup.add(g);
+        return g;
       } else if (lm.kind === 'arch') {
         const g = new THREE.Group();
         g.position.set(lm.x, lm.y, lm.z);
@@ -725,8 +690,7 @@ export class WorldRenderer {
         const arc = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.32, 8, 20, Math.PI), mat);
         arc.position.set(0, 2.8, 0);
         g.add(pL, pR, arc);
-        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        this.landmarkGroup.add(g);
+        return g;
       } else if (lm.kind === 'cloud_star_tree') {
         // Iconic Giant Cloud-Star Tree with extruded 5-point glowing golden stars (09_タイトルイメージ.jpg!)
         const g = new THREE.Group();
@@ -762,22 +726,19 @@ export class WorldRenderer {
           roughness: 0.2,
         });
         const stringMat = new THREE.MeshBasicMaterial({ color: '#FFF8D6' });
+        const cord = new THREE.CylinderGeometry(0.02, 0.02, 1, 4);
+        cord.translate(0, -0.5, 0);
+        const piece = (geo, m) => this.kit.weld(this.kit.collect(new THREE.Mesh(geo, m)));
+        const cords = new THREE.InstancedMesh(piece(cord, stringMat), this.kit.material, 10);
+        const stars = new THREE.InstancedMesh(piece(starGeo, starMat), this.kit.material, 10);
+        const list = [];
         for (let i = 0; i < 10; i++) {
-          const ang = (i / 10) * Math.PI * 2;
-          const r = 2.6 + (i % 2) * 0.9;
-          const len = 0.85 + (i % 3) * 0.52;
-          const sg = new THREE.Group();
-          sg.position.set(Math.cos(ang) * r, 4.5, Math.sin(ang) * r);
-          const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, len, 4), stringMat);
-          cord.position.y = -len * 0.5;
-          const star = new THREE.Mesh(starGeo, starMat);
-          star.position.y = -len - 0.2;
-          sg.add(cord, star);
-          g.add(sg);
-          this.hangingStars.push({ group: sg, phase: i * 0.78 });
+          const ang = (i / 10) * Math.PI * 2, r = 2.6 + (i % 2) * 0.9;
+          list.push({ p: new THREE.Vector3(lm.x + Math.cos(ang) * r, lm.y + 4.5, lm.z + Math.sin(ang) * r), len: 0.85 + (i % 3) * 0.52, phase: i * 0.78 });
         }
-        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        this.landmarkGroup.add(g);
+        for (const m of [cords, stars]) { m.boundingSphere = new THREE.Sphere(new THREE.Vector3(lm.x, lm.y + 3, lm.z), 5); this.liveGroup.add(m); }
+        this.hangingStars = { cords, stars, list };
+        return g;
       } else if (lm.kind === 'grand_windmill') {
         // Tall breezy pastel Windmill for Windmill Hill!
         const g = new THREE.Group();
@@ -811,9 +772,9 @@ export class WorldRenderer {
           rotor.add(arm);
         }
         g.add(tower, cap, rotor);
-        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        this.landmarkGroup.add(g);
+        rotor.userData.live = true;
         this.windmillBlades.push(rotor);
+        return g;
       } else if (lm.kind === 'pavilion') {
         // Cozy Rainbow Falls Lakeside Pavilion with fluffy cloud-puff dome!
         const g = new THREE.Group();
@@ -835,8 +796,7 @@ export class WorldRenderer {
         const finial = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.72 }));
         finial.position.y = 5.15;
         g.add(dome, finial);
-        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        this.landmarkGroup.add(g);
+        return g;
       } else if (lm.kind === 'grand_castle') {
         // Walkable Pastel Cloud Castle (inspired by 01_世界全景.jpg & 02_浮遊島の村.jpg!)
         const g = new THREE.Group();
@@ -926,21 +886,20 @@ export class WorldRenderer {
         // Glowing celestial cyan halo ring behind the Cloud Castle!
         const halo = new THREE.Mesh(
           new THREE.TorusGeometry(6.8, 0.22, 8, 44, Math.PI * 1.12),
-          new THREE.MeshBasicMaterial({ color: '#94F2FF', transparent: true, opacity: 0.8 }),
+          new THREE.MeshBasicMaterial({ color: '#94F2FF' }),
         );
         halo.position.set(0, 5.0, -2.8);
         halo.rotation.z = -0.2;
         g.add(halo);
 
-        g.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
-        this.landmarkGroup.add(g);
+        return g;
       } else if (lm.kind === 'hotspring_pool') {
         // Steaming turquoise cloud spa pool with floating golden yuzu & plush boulder rim!
         const g = new THREE.Group();
         g.position.set(lm.x, lm.y, lm.z);
         const water = new THREE.Mesh(
           new THREE.CylinderGeometry(2.35, 2.35, 0.16, 18),
-          new THREE.MeshStandardMaterial({ color: '#8CF4FF', emissive: '#38D4EC', emissiveIntensity: 0.42, roughness: 0.15, transparent: true, opacity: 0.88 }),
+          new THREE.MeshStandardMaterial({ color: '#8CF4FF', emissive: '#38D4EC', emissiveIntensity: 0.42, roughness: 0.15 }),
         );
         g.add(water);
         const rockMat = new THREE.MeshStandardMaterial({ color: '#D6D0E4', map: this.textures.stone, roughness: 0.85 });
@@ -957,15 +916,10 @@ export class WorldRenderer {
           yzMesh.position.set(yx, 0.16, yz);
           g.add(yzMesh);
         }
-        const steamPuffs = [];
-        for (let i = 0; i < 4; i++) {
-          const sp = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 }));
-          sp.position.set((i - 1.5) * 0.75, 0.9, ((i % 2) - 0.5) * 0.7);
-          g.add(sp);
-          steamPuffs.push({ mesh: sp, phase: i * 1.6 });
+        for (let i = 0; i < 8; i++) {
+          this.puffs.add({ x: lm.x + Math.cos(i * 2.4) * 1.5, y: lm.y + 0.25, z: lm.z + Math.sin(i * 2.4) * 1.5, size: 1.15, alpha: 0.6, kind: 1, phase: i * 0.31 });
         }
-        this.chimneys.push(steamPuffs);
-        this.landmarkGroup.add(g);
+        return g;
       } else if (lm.kind === 'music_gazebo') {
         // Pastel Music Box Gazebo with hanging golden notes & glowing crystal bell!
         const g = new THREE.Group();
@@ -987,7 +941,7 @@ export class WorldRenderer {
         const noteStar = new THREE.Mesh(createFivePointStarGeometry(0.55, 0.24, 0.16), new THREE.MeshStandardMaterial({ color: '#FFF4A8', emissive: '#FFD048', emissiveIntensity: 1.25 }));
         noteStar.position.y = 5.55;
         g.add(roof, noteStar);
-        this.landmarkGroup.add(g);
+        return g;
       } else if (lm.kind === 'balloon_dock') {
         // Sky Balloon Harbor Mast + tethered colorful hot-air balloon!
         const g = new THREE.Group();
@@ -1003,8 +957,7 @@ export class WorldRenderer {
         const band = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.16, 8, 20), new THREE.MeshStandardMaterial({ color: '#FFE072', emissive: '#FFCC42', emissiveIntensity: 0.4 }));
         band.rotation.x = Math.PI / 2; band.position.set(1.8, 5.4, 0);
         g.add(mast, basket, env, band);
-        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        this.landmarkGroup.add(g);
+        return g;
       } else if (lm.kind === 'library_dome') {
         // Domed Cloud Library with warm arched glowing windows!
         const g = new THREE.Group();
@@ -1017,8 +970,7 @@ export class WorldRenderer {
         const win = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.24, 14), glowMat); win.rotation.x = Math.PI / 2; win.position.set(0, 1.7, 2.86);
         const finial = new THREE.Mesh(createFivePointStarGeometry(0.45, 0.2, 0.14), glowMat); finial.position.y = 6.2;
         g.add(cyl, dome, win, finial);
-        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        this.landmarkGroup.add(g);
+        return g;
       } else if (lm.kind === 'clock_tower') {
         // Whimsical Wooden Toy Clock Tower with spinning pastel gears!
         const g = new THREE.Group();
@@ -1034,9 +986,9 @@ export class WorldRenderer {
         const gear2 = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.12, 6, 10), new THREE.MeshStandardMaterial({ color: '#8ED0F9', roughness: 0.4 }));
         gear2.position.set(-1.32, 2.4, 0.6); gear2.rotation.y = Math.PI / 2;
         g.add(tower, cap, face, gear1, gear2);
+        gear1.userData.live = gear2.userData.live = true;
         this.clockGears.push(gear1, gear2);
-        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        this.landmarkGroup.add(g);
+        return g;
       } else if (lm.kind === 'aurora_ring') {
         // Shimmering Triple Pastel Aurora Crystal Rings!
         const g = new THREE.Group();
@@ -1049,13 +1001,14 @@ export class WorldRenderer {
           );
           rMesh.position.y = 3.2;
           rMesh.rotation.set(0.35 * i, 0.5 * i, 0.25 * i);
+          rMesh.userData.live = true;
           g.add(rMesh);
           this.auroraRings.push({ mesh: rMesh, speed: (i % 2 === 0 ? 1 : -1) * (0.28 + i * 0.12) });
         });
         const coreStar = new THREE.Mesh(createFivePointStarGeometry(0.9, 0.4, 0.24), new THREE.MeshStandardMaterial({ color: '#FFFFEA', emissive: '#FFE066', emissiveIntensity: 1.6 }));
         coreStar.position.y = 3.2;
         g.add(coreStar);
-        this.landmarkGroup.add(g);
+        return g;
       } else if (lm.kind === 'sheep_monument') {
         // Sacred Giant Golden-Crowned Plush Sheep Monument at Sheep Cloud Sanctuary!
         const g = new THREE.Group();
@@ -1066,11 +1019,10 @@ export class WorldRenderer {
         const body = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 12), cloudMat); body.scale.set(1.15, 0.95, 1.25); body.position.y = 2.6;
         const head = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), applyPlushFresnel(new THREE.MeshStandardMaterial({ color: '#FFEBD9', roughness: 0.85 }), '#FFFFFF', 2.0, 0.3)); head.position.set(0, 3.3, 2.0);
         const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.52, 0.55, 6), goldMat); crown.position.set(0, 4.55, 1.95);
-        const halo = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.18, 8, 36), new THREE.MeshBasicMaterial({ color: '#FFE88A', transparent: true, opacity: 0.85 }));
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.18, 8, 36), new THREE.MeshBasicMaterial({ color: '#FFE88A' }));
         halo.position.set(0, 3.8, -0.5);
         g.add(ped, body, head, crown, halo);
-        g.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
-        this.landmarkGroup.add(g);
+        return g;
       }
     }
   }
@@ -1089,10 +1041,8 @@ export class WorldRenderer {
       roughness: 0.8,
     }), '#FFFFFF', 2.2, 0.34);
 
-    for (const r of this.resources) {
+    const shape = (r) => {
       const g = new THREE.Group();
-      g.position.set(r.x, r.y, r.z);
-      g.userData.resourceId = r.id;
 
       if (r.kind === 'tree') {
         const trunk = new THREE.Mesh(
@@ -1101,7 +1051,7 @@ export class WorldRenderer {
         );
         trunk.position.y = 1.1;
         g.add(trunk);
-        // Lush 10-puff cotton-candy sakura blossom canopy + soft grounding shadow disc!
+        // Lush 10-puff cotton-candy sakura blossom canopy!
         const clusters = [
           [0, 2.8, 0, 1.32, sakuraMat],
           [-0.95, 2.38, 0.45, 0.94, sakuraLightMat],
@@ -1120,12 +1070,6 @@ export class WorldRenderer {
           sp.position.set(cx, cy, cz);
           g.add(sp);
         }
-        const treeSh = new THREE.Mesh(
-          new THREE.CircleGeometry(1.55, 18),
-          new THREE.MeshBasicMaterial({ color: '#584878', transparent: true, opacity: 0.18, depthWrite: false }),
-        );
-        treeSh.rotation.x = -Math.PI / 2; treeSh.position.y = 0.03;
-        g.add(treeSh);
       } else if (r.kind === 'cotton') {
         const bush = new THREE.Mesh(
           new THREE.SphereGeometry(0.68, 10, 8),
@@ -1299,220 +1243,182 @@ export class WorldRenderer {
         }
       }
 
-      g.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
-      this.resourceGroup.add(g);
-      this.resourceMeshes.set(r.id, g);
+      return g;
+    };
+
+    // One shape per kind. Up close each is a mesh of its own (it wobbles and regrows), further away it sits in the island's.
+    const kinds = new Map();
+    for (const r of this.resources) {
+      let k = kinds.get(r.kind);
+      if (!k) {
+        const g = shape(r);
+        kinds.set(r.kind, (k = { geo: this.kit.weld(this.kit.collect(g)), low: this.kit.collect(g, { low: true }) }));
+      }
+      const reg = this.regions[regionOf(r.x, r.z)];
+      const m = new THREE.Mesh(k.geo, this.kit.material);
+      m.position.set(r.x, r.y, r.z);
+      m.castShadow = m.receiveShadow = true;
+      m.visible = false;
+      this.resourceGroup.add(m);
+      this.resourceMeshes.set(r.id, m);
+      reg.resources.push(m);
+      reg.resItems.push({ geo: k.geo, x: r.x, y: r.y, z: r.z });
+      const at = new THREE.Matrix4().makeTranslation(r.x, r.y, r.z);
+      for (const p of k.low) reg.lowParts.push({ ...p, m4: at.clone().multiply(p.m4) });
+      if (/tree/.test(r.kind)) this.groundShadows.add(r.x, r.y, r.z, 1.9);
+      else if (r.kind !== 'flower') this.groundShadows.add(r.x, r.y, r.z, 0.95);
     }
   }
 
-  /** Scatter 160+ adorable 5-petal pastel daisy clusters across all grassy islands (2 crossed-quad draw calls!). */
+  /** Little daisies on the grass of every island: two crossed cards each, one draw call for all of them. */
   _buildMeadowFlora() {
     const spots = [];
-    for (const [key, b] of this.world.blocks.entries()) {
+    for (const [key, b] of this.world.blocks) {
       if (b.id !== 'grass' && b.id !== 'flower_block') continue;
       const { x, y, z } = parseKey(key);
       if (this.world.has(x, y + 1, z)) continue;
       if (x >= -4 && x <= -1 && z >= -5 && z <= -2) continue;
       const h = Math.abs(Math.sin(x * 73.1 + z * 151.7) * 43758.5) % 1;
-      if (h < 0.34) {
-        spots.push({ x: x + 0.22 + (h * 1.4), y: y + 1.0, z: z + 0.22 + (((h * 17) % 1) * 0.56), h });
-      }
+      if (h < 0.34) spots.push({ cx: x, cy: y, cz: z, x: x + 0.22 + h * 1.4, y: y + 1.0, z: z + 0.22 + ((h * 17) % 1) * 0.56, h });
     }
-    if (spots.length === 0) return;
+    const pos = [], uv = [], index = [];
+    for (const [ax, az] of [[0.27, 0], [0, 0.27]]) {
+      const o = pos.length / 3;
+      pos.push(-ax, 0, -az, ax, 0, az, ax, 0.54, az, -ax, 0.54, -az);
+      uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+      index.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(index);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: this.daisyTex, alphaTest: 0.35, side: THREE.DoubleSide }), Math.max(1, spots.length));
+    mesh.count = spots.length;
+    mesh.frustumCulled = false;
+    this.scene.add(mesh);
+    this.flora = { mesh, spots, at: new Map(spots.map((s, i) => [`${s.cx},${s.cy},${s.cz}`, i])) };
+  }
 
-    const planeGeo = new THREE.PlaneGeometry(0.54, 0.54);
-    const daisyMat = new THREE.MeshBasicMaterial({
-      map: this.daisyTex,
-      transparent: true,
-      alphaTest: 0.2,
-      side: THREE.DoubleSide,
-    });
-    const instA = new THREE.InstancedMesh(planeGeo, daisyMat, spots.length);
-    const instB = new THREE.InstancedMesh(planeGeo, daisyMat, spots.length);
-    const dummy = new THREE.Object3D();
-
-    spots.forEach((s, i) => {
-      const sc = 0.78 + (i % 4) * 0.14;
-      const ry = s.h * Math.PI * 2;
-      dummy.position.set(s.x, s.y + 0.24 * sc, s.z);
-      dummy.rotation.set(0, ry, 0);
-      dummy.scale.setScalar(sc);
-      dummy.updateMatrix();
-      instA.setMatrixAt(i, dummy.matrix);
-
-      dummy.rotation.set(0, ry + Math.PI * 0.5, 0);
-      dummy.updateMatrix();
-      instB.setMatrixAt(i, dummy.matrix);
-    });
-    instA.instanceMatrix.needsUpdate = true;
-    instB.instanceMatrix.needsUpdate = true;
-    this.floraGroup.add(instA, instB);
+  /** A daisy needs its grass under it and air above it. */
+  _syncFlora(edits) {
+    const { mesh, spots, at } = this.flora, m = new THREE.Matrix4(), w = this.world;
+    const set = (i) => {
+      const s = spots[i], below = w.get(s.cx, s.cy, s.cz)?.id;
+      const ok = (below === 'grass' || below === 'flower_block') && !w.has(s.cx, s.cy + 1, s.cz);
+      m.makeRotationY(s.h * Math.PI * 2).scale(this._v1.setScalar(ok ? 0.78 + (i % 4) * 0.14 : 0));
+      m.setPosition(s.x, s.y, s.z);
+      mesh.setMatrixAt(i, m);
+    };
+    if (!edits) spots.forEach((_, i) => set(i));
+    else for (const [x, y, z] of edits) for (const cy of [y, y - 1]) { const i = at.get(`${x},${cy},${z}`); if (i !== undefined) set(i); }
+    mesh.instanceMatrix.needsUpdate = true;
   }
 
   spawnBurst(x, y, z, colorHex = '#FFFFFF', count = 10, kind = 'puff') {
-    const geo = kind === 'heart' ? new THREE.OctahedronGeometry(0.12, 0) : new THREE.SphereGeometry(0.11, 6, 5);
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
-    for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      const ang = Math.random() * Math.PI * 2;
-      const spd = kind === 'heart' ? 0.6 + Math.random() * 0.5 : 1.1 + Math.random() * 1.8;
-      this.fxGroup.add(m);
-      this.particles.push({
-        mesh: m,
-        vx: Math.cos(ang) * spd,
-        vy: kind === 'heart' ? 1.5 + Math.random() * 0.7 : 1.4 + Math.random() * 1.8,
-        vz: Math.sin(ang) * spd,
-        life: 0,
-        maxLife: 0.55 + Math.random() * 0.35,
-        gravity: kind === 'heart' ? -0.4 : 4.2,
-      });
-    }
+    this.sparks.burst(x, y, z, colorHex, count, kind);
   }
 
   /** Lightweight 0.24s elastic squash-pop & pastel ground ripple when placing a block/prop! */
   spawnPlacePop(x, y, z, colorHex = '#FFF4E8') {
-    if (!this.fxGroup) return;
-    if (!this._placePops) this._placePops = [];
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.32, 0.52, 20),
-      new THREE.MeshBasicMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.82,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      }),
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x + 0.5, y + 0.04, z + 0.5);
-
-    const pulse = new THREE.Mesh(
-      this.roundedBoxGeo || new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshBasicMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.34,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
-    pulse.position.set(x + 0.5, y + 0.5, z + 0.5);
-    pulse.scale.set(1.18, 0.78, 1.18);
-
-    this.fxGroup.add(ring, pulse);
-    this._placePops.push({ ring, pulse, life: 0, maxLife: 0.25 });
+    let pp = this._placePops.find((p) => p.life >= 1);
+    if (!pp) {
+      if (this._placePops.length >= 6) return;
+      const flat = { transparent: true, depthWrite: false };
+      const ring = new THREE.Mesh(this._ringGeo || (this._ringGeo = new THREE.RingGeometry(0.32, 0.52, 20)), new THREE.MeshBasicMaterial({ ...flat, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2;
+      const pulse = new THREE.Mesh(this.propBoxGeo, new THREE.MeshBasicMaterial({ ...flat, blending: THREE.AdditiveBlending }));
+      this.fxGroup.add(ring, pulse);
+      this._placePops.push((pp = { ring, pulse, life: 1 }));
+    }
+    pp.life = 0;
+    pp.ring.visible = pp.pulse.visible = true;
+    pp.ring.material.color.set(colorHex); pp.pulse.material.color.set(colorHex);
+    pp.ring.position.set(x + 0.5, y + 0.04, z + 0.5);
+    pp.pulse.position.set(x + 0.5, y + 0.5, z + 0.5);
   }
+
+  /** The story buildings that stand ({ id, origin, w, d }): each gets its bit of life. */
+  showBuilt(list) { this.built.show(list); }
 
   raycastResources(origin, dir, maxDist = 7.5) {
-    let best = null;
-    let bestDist = maxDist;
-    const o = new THREE.Vector3(origin.x, origin.y, origin.z);
-    const d = new THREE.Vector3(dir.x, dir.y, dir.z).normalize();
-
+    let best = null, bestDist = maxDist;
+    const l = Math.hypot(dir.x, dir.y, dir.z) || 1, dx = dir.x / l, dy = dir.y / l, dz = dir.z / l;
     for (const r of this.resources) {
       if (r.cooldown > 0) continue;
-      const center = new THREE.Vector3(r.x, r.y + (r.kind === 'tree' ? 1.5 : 0.65), r.z);
-      const radius = r.kind === 'tree' ? 1.3 : 0.85;
-      const oc = center.clone().sub(o);
-      const tca = oc.dot(d);
+      const tree = r.kind === 'tree', radius = tree ? 1.3 : 0.85;
+      const ox = r.x - origin.x, oy = r.y + (tree ? 1.5 : 0.65) - origin.y, oz = r.z - origin.z;
+      const tca = ox * dx + oy * dy + oz * dz;
       if (tca < 0.1 || tca > bestDist) continue;
-      const d2 = oc.lengthSq() - tca * tca;
-      if (d2 <= radius * radius) {
-        bestDist = tca;
-        best = { resource: r, dist: tca, point: center };
-      }
+      if (ox * ox + oy * oy + oz * oz - tca * tca <= radius * radius) { bestDist = tca; best = r; }
     }
-    return best;
+    return best ? { resource: best, dist: bestDist, point: new THREE.Vector3(best.x, best.y + (best.kind === 'tree' ? 1.5 : 0.65), best.z) } : null;
   }
 
-  update(dt) {
+  update(dt, eye, vr = false) {
     this._t += dt;
+    this.glows.gain.value = vr ? 0.5 : 1;
+    this.puffs.time.value = this.glows.time.value = this._t;
+    this.built.update(dt, this._t);
+    this._focus(eye);
     this.syncVoxels(false);
 
+    // The one warm light fades over to the next place instead of jumping.
+    const gl = this.glowLight, at = this._glowAt;
+    if (gl.position.equals(at.p)) gl.intensity += (at.k - gl.intensity) * Math.min(1, dt * 3);
+    else if ((gl.intensity -= dt * 6) <= 0) { gl.intensity = 0; gl.position.copy(at.p); gl.color.copy(at.c); }
+
     for (const rotor of this.windmillBlades) rotor.rotation.z -= dt * 0.55;
-    for (let i = 0; i < this.clockGears.length; i++) {
-      this.clockGears[i].rotation.x += dt * (i % 2 === 0 ? 0.65 : -0.85);
-    }
+    for (let i = 0; i < this.clockGears.length; i++) this.clockGears[i].rotation.x += dt * (i % 2 === 0 ? 0.65 : -0.85);
     for (const ar of this.auroraRings) {
       ar.mesh.rotation.y += dt * ar.speed;
       ar.mesh.rotation.z += dt * ar.speed * 0.4;
     }
 
-    for (const hs of this.hangingStars) {
-      hs.group.rotation.z = Math.sin(this._t * 1.6 + hs.phase) * 0.12;
-      hs.group.rotation.x = Math.cos(this._t * 1.3 + hs.phase) * 0.08;
-    }
-
-    // Gentle chimney smoke / hot-spring steam puffs rising
-    for (const list of this.chimneys) {
-      for (const sp of list) {
-        const cycle = (this._t * 0.45 + sp.phase) % 2.4;
-        sp.mesh.position.y = (sp.mesh.geometry.parameters.radius > 0.35 ? 0.65 : 4.35) + cycle * 0.85;
-        sp.mesh.scale.setScalar(0.55 + cycle * 0.35);
-        sp.mesh.material.opacity = Math.max(0, 0.72 * (1 - cycle / 2.4));
-      }
+    const hs = this.hangingStars;
+    if (hs && hs.stars.boundingSphere.center.distanceToSquared(eye) < 3600) {
+      const m = this._m1, q = this._q1, e = this._e1;
+      hs.list.forEach((s, i) => {
+        q.setFromEuler(e.set(Math.cos(this._t * 1.3 + s.phase) * 0.08, 0, Math.sin(this._t * 1.6 + s.phase) * 0.12));
+        hs.cords.setMatrixAt(i, m.compose(s.p, q, this._v1.set(1, s.len, 1)));
+        this._v2.set(0, -s.len - 0.2, 0).applyQuaternion(q).add(s.p);
+        hs.stars.setMatrixAt(i, m.compose(this._v2, q, this._v1.set(1, 1, 1)));
+      });
+      hs.cords.instanceMatrix.needsUpdate = hs.stars.instanceMatrix.needsUpdate = true;
     }
 
     for (const r of this.resources) {
       const m = this.resourceMeshes.get(r.id);
-      if (!m) continue;
       if (r.cooldown > 0) {
+        if (m.userData.up !== false) { m.userData.up = false; this.onChange?.(); }
         r.cooldown = Math.max(0, r.cooldown - dt);
-        const regrow = r.cooldown === 0 ? 1 : Math.max(0.01, 1 - r.cooldown / 18);
-        m.scale.setScalar(r.cooldown > 1.5 ? 0.01 : Math.min(1, regrow));
-        m.visible = r.cooldown <= 1.5;
-        if (r.cooldown === 0) r.hp = r.maxHp;
+        m.scale.setScalar(r.cooldown > 1.5 ? 0.01 : Math.max(0.01, 1 - r.cooldown / 1.5));
+        m.visible = m.userData.shown && r.cooldown <= 1.5;
+        if (r.cooldown === 0) { r.hp = r.maxHp; m.userData.up = true; m.scale.setScalar(1); this.onChange?.(); }
       } else {
-        m.visible = true;
+        m.visible = !!m.userData.shown;
         if (r.wobble > 0) {
           r.wobble = Math.max(0, r.wobble - dt * 4.5);
           m.rotation.z = Math.sin(r.wobble * 22) * 0.18 * r.wobble;
           const s = 1 + Math.sin(r.wobble * Math.PI) * 0.12;
           m.scale.set(s, 2 - s, s);
-        } else {
+        } else if (m.rotation.z !== 0 || m.scale.x !== 1) {
           m.rotation.z = 0;
           m.scale.set(1, 1, 1);
         }
       }
     }
 
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.life += dt;
-      if (p.life >= p.maxLife) {
-        this.fxGroup.remove(p.mesh);
-        this.particles.splice(i, 1);
-        continue;
-      }
-      p.vy -= p.gravity * dt;
-      p.mesh.position.x += p.vx * dt;
-      p.mesh.position.y += p.vy * dt;
-      p.mesh.position.z += p.vz * dt;
-      const k = 1 - p.life / p.maxLife;
-      p.mesh.scale.setScalar(Math.max(0.05, k));
-    }
-
-    if (this._placePops) {
-      for (let i = this._placePops.length - 1; i >= 0; i--) {
-        const pp = this._placePops[i];
-        pp.life += dt;
-        const u = Math.min(1, pp.life / pp.maxLife);
-        if (u >= 1) {
-          this.fxGroup.remove(pp.ring, pp.pulse);
-          pp.ring.material.dispose();
-          pp.pulse.material.dispose();
-          this._placePops.splice(i, 1);
-          continue;
-        }
-        // Expanding pastel landing ripple + squash-to-overshoot pop
-        pp.ring.scale.setScalar(0.8 + u * 1.45);
-        pp.ring.material.opacity = 0.82 * (1 - u);
-        const sx = 1.18 - u * 0.16 + Math.sin(u * Math.PI) * 0.08;
-        const sy = 0.78 + u * 0.28 + Math.sin(u * Math.PI) * 0.1;
-        pp.pulse.scale.set(sx, sy, sx);
-        pp.pulse.material.opacity = 0.34 * (1 - u);
-      }
+    this.sparks.update(dt, eye);
+    for (const pp of this._placePops) {
+      if (pp.life >= 1) continue;
+      const u = (pp.life = Math.min(1, pp.life + dt / 0.25));
+      if (u >= 1) { pp.ring.visible = pp.pulse.visible = false; continue; }
+      // Expanding pastel landing ripple + squash-to-overshoot pop
+      pp.ring.scale.setScalar(0.8 + u * 1.45);
+      pp.ring.material.opacity = 0.82 * (1 - u);
+      const sx = 1.18 - u * 0.16 + Math.sin(u * Math.PI) * 0.08;
+      pp.pulse.scale.set(sx, 0.78 + u * 0.28 + Math.sin(u * Math.PI) * 0.1, sx);
+      pp.pulse.material.opacity = 0.34 * (1 - u);
     }
   }
 }

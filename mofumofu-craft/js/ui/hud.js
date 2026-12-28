@@ -267,6 +267,13 @@ export class HudUI {
     this.el.storyDialog.classList.remove('hidden');
   }
 
+  /** Entering VR: the headset shows the story in its own bubble. */
+  closeStoryDialog() {
+    this._storyQueue.length = 0;
+    this.el.storyDialog?.classList.add('hidden');
+    this._currentStoryBridgeId = null;
+  }
+
   isStoryDialogOpen() {
     return !!this.el.storyDialog && !this.el.storyDialog.classList.contains('hidden');
   }
@@ -324,6 +331,7 @@ export class HudUI {
   }
 
   toast(msg, duration = 3400) {
+    this.cb?.onToast?.(msg, duration);
     if (!this.el.toast) return;
     this.el.toast.textContent = msg;
     this.el.toast.classList.remove('hidden');
@@ -637,6 +645,8 @@ export class HudUI {
         const activeLayer = Array.isArray(layers) ? layers.find((l) => !l.complete) : null;
         pulseId = activeLayer?.itemId || 'cream_plush';
       }
+    } else if (activeQ?.action === 'build_site') {
+      pulseId = this.state.siteLayer?.stats.find((l) => !l.complete)?.itemId;
     } else if (activeQ?.id === 'q5_farm') {
       pulseId = this.state.getSelectedItemId() === 'watering_can' ? 'watering_can' : 'seed';
     }
@@ -668,12 +678,13 @@ export class HudUI {
   renderBlueprintPanel(q) {
     const el = this.el.blueprintPanel;
     if (!el) return;
-    const show = !!q && q.id === 'q3_house' && !!this.state.houseBlueprintOrigin;
+    const site = q?.action === 'build_site' && this.state.siteLayer?.id === q.id ? this.state.siteLayer.stats : null;
+    const show = !!site || (!!q && q.id === 'q3_house' && !!this.state.houseBlueprintOrigin);
     el.classList.toggle('hidden', !show);
     if (!show) return;
 
     const lang = this.lang;
-    const stats = this.state.stats.ep3LayerStats || [
+    const stats = site || this.state.stats.ep3LayerStats || [
       { id: 'wall_low', itemId: 'cream_plush', placed: 0, total: 7, complete: false },
       { id: 'wall_high', itemId: 'pink_plush', placed: 0, total: 7, complete: false },
       { id: 'roof', itemId: 'roof_block', placed: 0, total: 9, complete: false },
@@ -684,7 +695,7 @@ export class HudUI {
 
     el.innerHTML = `
       <div class="bp-head">
-        <span>${t(lang, 'bpCardTitle')}</span>
+        <span>${site ? L(q, 'buildName', lang) : t(lang, 'bpCardTitle')}</span>
         <span class="bp-total">${q.progress}/${q.target}</span>
       </div>
       ${stats.map((l, i) => {
@@ -694,7 +705,7 @@ export class HudUI {
           <div class="bp-row ${cls}">
             <span class="bp-row-left">
               <span class="bp-ico">${renderItemIconSvg(l.itemId)}</span>
-              <span>${t(lang, stepKeys[i] || 'bpStep1')}</span>
+              <span>${site ? L(ITEMS[l.itemId], 'name', lang) : t(lang, stepKeys[i] || 'bpStep1')}</span>
             </span>
             <span class="bp-cnt">${cntLabel}</span>
           </div>
@@ -744,6 +755,8 @@ export class HudUI {
     let progressLabel = `${q.progress}/${q.target}`;
     if (q.id === 'q3_house') {
       progressLabel = bpPlaced ? `🏠 ${q.progress}/${q.target}` : '📜 0/1';
+    } else if (q.action === 'build_site') {
+      progressLabel = `🧱 ${q.progress}/${q.target}`;
     } else if (isCraftItemQ) {
       progressLabel = craftReady
         ? '🔨 OK!'
