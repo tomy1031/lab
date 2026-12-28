@@ -31,7 +31,7 @@ function signed(v, unit) { return `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.a
 /**
  * The VR menus. Screens: 'songs' | 'loading' { title, sub } | 'pause' | 'results' { results, song, newBest } |
  * 'message' { title, text }. Events: play { songId, difficulty, loadout, envId } · resume · restart · quit · back ·
- * loadout { loadout } · preview { songId | null }.
+ * loadout { loadout } · preview { songId | null } · lesson (like play: practise the weapons held) · continue · giveup.
  */
 export class Menus extends Emitter {
   /** @param {{rig: object, audio: object, library: object, settings: import('../core/settings.js').Settings}} opts */
@@ -62,12 +62,19 @@ export class Menus extends Emitter {
     this._readSongs();
   }
 
+  /** What PLAY would start now: { songId, difficulty, loadout, envId }, with some of it given. */
+  choice(over = {}) {
+    const s = this._selSong() || this._songs.find((q) => q.status === 'ready') || {};
+    return { songId: s.id, difficulty: difficultyById(this.settings.get('difficulty')).id, loadout: this._loadout(), envId: this._resolveEnv(s), ...over };
+  }
+
   /** true while a screen is shown. */
   get visible() { return this._visible; }
 
   /**
    * Show a screen (replaces the current one).
-   * @param {'songs'|'loading'|'pause'|'results'|'message'|'calibrate'} screen
+   * @param {'songs'|'loading'|'pause'|'results'|'message'|'calibrate'|'fallen'} screen
+   *   fallen: data { at, from, duration, song, continues }; buttons emit 'continue', 'restart', 'giveup'
    *   calibrate: data { text: () => string, phase: () => 'running'|'result', canApply: () => boolean }; buttons emit
    *   'calib' { action: 'apply' | 'retry' | 'cancel' } (main.js owns the calibration)
    * @param {object} [data]
@@ -85,6 +92,7 @@ export class Menus extends Emitter {
     if (screen === 'loading') this._showLoading();
     else if (screen === 'pause') this._showPause();
     else if (screen === 'results') this._showResults();
+    else if (screen === 'fallen') this._showFallen();
     else if (screen === 'message') this._showMessage();
     else if (screen === 'calibrate') this._showCalib();
     else if (!onSongs) throw new Error(`unknown menu screen: ${screen}`);
@@ -225,7 +233,7 @@ export class Menus extends Emitter {
   _play() {
     const s = this._selSong();
     if (!s || s.status !== 'ready') return;
-    this.emit('play', { songId: s.id, difficulty: difficultyById(this.settings.get('difficulty')).id, loadout: this._loadout(), envId: this._resolveEnv(s) });
+    this.emit('play', this.choice());
   }
 
   _clearTransient() {
@@ -492,9 +500,14 @@ export class Menus extends Emitter {
     for (const [jp, id, col] of entries) {
       const W = WEAPONS[id];
       drawText(ctx, `${jp}・${W.name}`, X + 28, ty, { size: 30, weight: 700, color: col });
-      ty = drawParagraph(ctx, W.how, X + 28, ty + 42, IW - 56, { size: 30, color: THEME.text, lineHeight: 40, maxLines: entries.length > 1 ? 2 : 4 }) + 10;
+      ty = drawParagraph(ctx, this._how(id), X + 28, ty + 42, IW - 56 - 300, { size: 30, color: THEME.text, lineHeight: 38, maxLines: entries.length > 1 ? 2 : 4 }) + 10;
     }
+    p.add(button({ id: 'lesson', x: X + IW - 304, y: y + 76, w: 280, h: 120, label: 'れんしゅう', en: 'LESSON', size: 34, enSize: 22,
+      disabled: () => !this._canPlay(), onClick: () => this.emit('lesson', this.choice()) }));
   }
+
+  /** How a weapon is used — with a mouse or a finger in the window. */
+  _how(id) { return (this.rig.mode === 'desktop' && WEAPONS[id].pointer) || WEAPONS[id].how; }
 
   _buildOptions(p, ctx) {
     const X = 40, IW = p.w - 80, st = this.settings;
@@ -502,7 +515,7 @@ export class Menus extends Emitter {
       id, x: X, y, w: IW, h: 124, label, en, desc, get: () => !!st.get(id),
       set: (v) => { this._set(id, v); this.pC.invalidate(); },
     }));
-    flag('noFail', 176, 'ノーフェイル', 'NO FAIL', 'ライフが 0 になっても最後まで遊べます');
+    flag('noFail', 176, 'ノーフェイル', 'NO FAIL', 'ライフが 0 でも最後まで（やさしいは、いつもそうです）');
     flag('walls', 314, '障壁', 'WALLS', 'よけて通る光の壁（むずかしい以上）');
     flag('mines', 452, '不協和', 'MINES', 'さわってはいけない音晶（むずかしい以上）');
     p.add(slider({
@@ -594,7 +607,7 @@ export class Menus extends Emitter {
         drawWeapon(ctx, id, X + 56, y + 58, 100, col, { color2: HAND_COL[1] });
         const who = ids.length === 1 ? (id === 'staff' ? '両手' : '両手とも') : HAND_JP[i];
         drawText(ctx, `${who}・${WEAPONS[id].name}`, X + 140, y + 30, { size: 30, weight: 700, color: col });
-        drawParagraph(ctx, WEAPONS[id].how, X + 140, y + 74, IW - 140, { size: 30, lineHeight: 40, maxLines: 2 });
+        drawParagraph(ctx, this._how(id), X + 140, y + 74, IW - 140, { size: 30, lineHeight: 40, maxLines: 2 });
         y += 150;
       });
     });
@@ -609,6 +622,31 @@ export class Menus extends Emitter {
       pp.add(button({ id: 'resume', x: bx, y: 214, w: bw, h: 172, style: 'primary', icon: 'play', label: 'つづける', en: 'RESUME', size: 50, onClick: () => this.emit('resume', {}) }));
       pp.add(button({ id: 'restart', x: bx, y: 412, w: bw, h: 172, icon: 'retry', label: 'やりなおす', en: 'RESTART', size: 46, onClick: () => this.emit('restart', {}) }));
       pp.add(button({ id: 'quit', x: bx, y: 610, w: bw, h: 172, icon: 'x', label: 'やめる', en: 'QUIT', size: 46, sound: 'ui_back', onClick: () => this.emit('quit', {}) }));
+    });
+  }
+
+  /** After a fall: how far it went, and the way back in. */
+  _showFallen() {
+    const d = this.data, dur = Math.max(1, d.duration || 1), left = Math.max(0, dur - d.at);
+    const p = this._transientPanel('fallen', 1180, d.continues >= 2 ? 930 : 880);
+    p.setBuild((pp, ctx) => {
+      const X = 80, IW = pp.w - 160, cx = pp.w / 2;
+      const near = d.at / dur >= 0.6;
+      drawText(ctx, near ? 'SO CLOSE' : 'NICE TRY', cx, 96, { size: 26, weight: 700, color: THEME.amber, align: 'center', ls: 5 });
+      drawText(ctx, near ? `あと ${Math.max(1, Math.round(left))} 秒だった！` : `${fmtTime(d.at)} まで来た`, cx, 184, { size: 72, weight: 800, align: 'center', maxW: IW });
+      // the song as a line: played, the place to go on from, the rest
+      const y = 262, at = X + IW * Math.min(1, d.at / dur), from = X + IW * Math.min(1, d.from / dur);
+      rr(ctx, X, y, IW, 14, 7); ctx.fillStyle = THEME.well; ctx.fill();
+      rr(ctx, X, y, Math.max(14, at - X), 14, 7); ctx.fillStyle = withAlpha(THEME.amber, 0.5); ctx.fill();
+      rr(ctx, from, y, Math.max(14, at - from), 14, 7); ctx.fillStyle = THEME.cyan; ctx.fill();
+      ctx.beginPath(); ctx.arc(from, y + 7, 15, 0, Math.PI * 2); ctx.fillStyle = THEME.cyan; ctx.fill();
+      drawText(ctx, `${fmtTime(d.from)} から`, Math.max(X + 70, Math.min(X + IW - 70, from)), y + 62, { size: 30, weight: 700, color: THEME.cyanHot, align: 'center' });
+      pp.add(button({ id: 'continue', x: X, y: 366, w: IW, h: 190, style: 'primary', icon: 'play', label: 'ここから つづける', en: 'CONTINUE', size: 56, onClick: () => this.emit('continue', {}) }));
+      const bw = (IW - 24) / 2;
+      pp.add(button({ id: 'restart', x: X, y: 584, w: bw, h: 160, icon: 'retry', label: '最初から', en: 'RESTART', size: 42, onClick: () => this.emit('restart', {}) }));
+      pp.add(button({ id: 'giveup', x: X + bw + 24, y: 584, w: bw, h: 160, icon: 'list', label: '結果を見る', en: 'RESULTS', size: 42, sound: 'ui_back', onClick: () => this.emit('giveup', {}) }));
+      drawText(ctx, 'つづけると、ライフが戻ります。記録には残りません', cx, 830, { size: 32, color: THEME.dim, align: 'center', maxW: IW });
+      if (d.continues >= 2) drawText(ctx, `${d.continues} 回目のつづき。ひとつやさしくしても楽しいよ`, cx, 884, { size: 30, color: THEME.amberHot, align: 'center', maxW: IW });
     });
   }
 
@@ -660,7 +698,7 @@ export class Menus extends Emitter {
     const rank = r.rank || (r.failed ? 'F' : '');
     p.setBuild((pp, ctx) => {
       const X = 64;
-      drawText(ctx, r.failed ? 'FAILED' : 'RESULTS', X, 90, { size: 26, weight: 700, color: r.failed ? THEME.danger : THEME.amber, ls: 5 });
+      drawText(ctx, r.failed ? 'FAILED ・ ここまで' : 'RESULTS', X, 90, { size: 26, weight: 700, color: r.failed ? THEME.danger : THEME.amber, ls: 5 });
       drawText(ctx, (song && song.title) || '—', X, 158, { size: 54, weight: 800, maxW: pp.w - 2 * X });
       const diff = difficultyById(r.difficulty || this.settings.get('difficulty'));
       const lo = normalizeLoadout(r.loadout || this._loadout());
@@ -683,6 +721,7 @@ export class Menus extends Emitter {
         drawText(ctx, 'FULL COMBO', X + 270, by + 41, { size: 32, weight: 800, color: THEME.ink, align: 'center', ls: 3 });
         by += 80;
       }
+      if (r.continues) drawText(ctx, `つづき ${r.continues} 回（記録なし）`, X + 270, by + 40, { size: 32, weight: 700, color: THEME.dim, align: 'center', maxW: 540 });
       if (d.newBest) {
         drawIcon(ctx, 'crown', X + 270 - 150, by + 26, 36, THEME.amberHot);
         drawText(ctx, '自己ベスト更新！', X + 270 + 20, by + 40, { size: 38, weight: 800, color: THEME.amberHot, align: 'center', glow: withAlpha(THEME.amber, 0.8), glowBlur: 14 });

@@ -95,6 +95,8 @@ export class Feedback {
     this._chain = -1;
     this._chainCount = 0;
     this._lastCombo = 0;
+    /** true while the lesson's ghost plays: heard, not felt. */
+    this.mute = false;
     /** Demo play: note / bead entities whose sound is scheduled ahead (set with setAutoplay before bind). */
     this.autoplay = false;
     this._pending = [];
@@ -178,6 +180,7 @@ export class Feedback {
   setLoadout(loadout) { this.loadout = loadout; }
 
   _pulse(hand, intensity, ms) {
+    if (this.mute) return;
     const hands = this.rig.hands;
     if (hands[hand]) hands[hand].pulse(intensity, ms);
     // a two-handed weapon is felt in both hands

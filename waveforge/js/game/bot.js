@@ -65,7 +65,7 @@ function makeHand(index) {
 }
 
 /** Quaternion whose −Z axis is `dir` and whose +X axis is as close to world +X as possible. */
-function quatNegZ(dir, out) {
+export function quatNegZ(dir, out) {
   _z.copy(dir).negate();
   _x.set(1, 0, 0).addScaledVector(_z, -_z.x);
   if (_x.lengthSq() < 0.02) _x.set(0, 1, 0).addScaledVector(_z, -_z.y);
@@ -75,7 +75,7 @@ function quatNegZ(dir, out) {
 }
 
 /** Quaternion whose −Y axis (knuckles / shield face) is `dir`, with −Z (towards the thumb) as close to up as possible. */
-function quatNegY(dir, out) {
+export function quatNegY(dir, out) {
   _y.copy(dir).negate();
   _z.set(0, -1, 0).addScaledVector(_y, _y.y);
   if (_z.lengthSq() < 0.02) _z.set(0, 0, 1).addScaledVector(_y, -_y.z);

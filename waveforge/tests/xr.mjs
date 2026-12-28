@@ -134,7 +134,12 @@ try {
   // watch the states the game goes through
   await page.evaluate(() => { window.__states = []; let last = ''; setInterval(() => { if (WF.state !== last) { last = WF.state; window.__states.push(last); } }, 5); });
   await clickWidget(page, 'play');
+  await page.waitForFunction(() => WF.state === 'lesson' || WF.errors.length, null, { timeout: 120000 }).catch(() => {});
+  const les = await page.evaluate(() => ({ state: WF.state, phrases: WF.lesson && WF.lesson.phrases.length }));
+  check(les.state === 'lesson' && les.phrases === 3, `the first PLAY with a weapon opens its lesson (${les.state}, ${les.phrases} phrases)`);
+  await press(page, 'right', 'b-button');
   await page.waitForFunction(() => WF.state === 'playing' || WF.errors.length, null, { timeout: 120000 }).catch(() => {});
+  check(await page.evaluate(() => WF.settings.get('hintsSeen').blade === 1), 'B skips it, and it will not come by itself again');
   const b1 = await page.evaluate(() => ({ states: window.__states.slice(), state: WF.state, bot: !!WF.bot, errors: WF.errors.slice() }));
   check(b1.states.includes('loading') && b1.state === 'playing', `PLAY with the ray and the trigger → loading → playing (${b1.states.join(' → ')})`);
   check(!b1.bot, 'no demo bot in VR (autoplay off)');

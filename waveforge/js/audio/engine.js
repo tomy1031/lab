@@ -243,6 +243,7 @@ export class AudioEngine extends Emitter {
   play({ from = 0, delay = 0 } = {}) {
     this.stopPreview();
     this.resetMuffle();
+    this._bus(1);
     this._killSource();
     this._finished = false;
     this._mode = 'playing';
@@ -273,10 +274,28 @@ export class AudioEngine extends Emitter {
     this._schedule(this._pausedRaw, this.ctx.currentTime + Math.max(0, delay));
   }
 
+  /** The song runs down like a tape that is let go (the run stops); call stop() afterwards. songTime means nothing then. */
+  runDown(seconds = 0.9) {
+    const t = this.ctx.currentTime, s = this._src;
+    if (s) {
+      s.playbackRate.setValueAtTime(1, t);
+      s.playbackRate.linearRampToValueAtTime(0.15, t + seconds);
+    }
+    this._bus(0, seconds);
+  }
+
+  /** Level of the song bus: at once, or over some seconds. */
+  _bus(v, seconds = 0) {
+    const g = this.musicBus.gain, t = this.ctx.currentTime;
+    g.cancelScheduledValues(0);
+    if (seconds > 0) { g.setValueAtTime(1, t); g.linearRampToValueAtTime(v, t + seconds); } else g.setValueAtTime(v, t);
+  }
+
   /** Stop the song. songTime becomes 0. No 'ended' event. */
   stop() {
     this.resetMuffle();
     this._killSource();
+    this._bus(1);
     this._mode = 'stopped';
     this._finished = false;
   }

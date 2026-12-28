@@ -67,8 +67,19 @@ export const SCORE = Object.freeze({
   ranks: [['SS', 0.95], ['S', 0.9], ['A', 0.8], ['B', 0.65], ['C', 0.5], ['D', 0]], // by score / maxScore; a failed run is 'F'
 });
 
-/** Energy (life) 0..1. The run fails at 0 unless settings.noFail. */
-export const ENERGY = Object.freeze({ start: 0.5, perfect: 0.012, great: 0.008, good: 0.004, bead: 0.002, miss: -0.1, bad: -0.08, mine: -0.15, wallPerSec: -0.25 });
+/**
+ * Energy (life) 0..1 by difficulty. The run stops at 0 unless settings.noFail; with a `floor` it never gets that far:
+ * easy never throws anyone out. Break-even share of notes hit: easy ≈ 0.6, normal ≈ 0.63, hard ≈ 0.8, expert ≈ 0.9
+ * (tests/energy.mjs plays beginners of every kind against these numbers).
+ */
+export const ENERGY_RULES = Object.freeze({
+  easy: Object.freeze({ start: 0.6, perfect: 0.02, great: 0.018, good: 0.015, bead: 0.003, miss: -0.03, bad: -0.02, mine: -0.06, wallPerSec: -0.08, floor: 0.26 }),
+  normal: Object.freeze({ start: 0.6, perfect: 0.018, great: 0.016, good: 0.014, bead: 0.003, miss: -0.03, bad: -0.024, mine: -0.08, wallPerSec: -0.15, floor: 0 }),
+  hard: Object.freeze({ start: 0.55, perfect: 0.014, great: 0.011, good: 0.008, bead: 0.002, miss: -0.052, bad: -0.042, mine: -0.1, wallPerSec: -0.2, floor: 0 }),
+  expert: Object.freeze({ start: 0.5, perfect: 0.012, great: 0.008, good: 0.004, bead: 0.002, miss: -0.1, bad: -0.08, mine: -0.15, wallPerSec: -0.25, floor: 0 }),
+});
+/** The energy numbers of a difficulty id (unknown → normal). */
+export function energyRule(id) { return ENERGY_RULES[id] || ENERGY_RULES.normal; }
 
 /** Slash: the swing must be within this angle of the note's direction, and at least this fast at the contact point. */
 export const SLASH = Object.freeze({ maxAngle: Math.PI / 3, minSpeed: 1.2, fullSpeed: 6.0 });

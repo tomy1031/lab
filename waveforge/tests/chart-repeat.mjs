@@ -34,8 +34,9 @@ export function fingerprint(gen) {
 /** Recorded from the generator before `repeats` and `dynamics` existed (node tests/chart-repeat.mjs --fingerprint <its generate.js>),
  *  then re-recorded on purpose once: select.js repairGaps (hard / expert: close again the gaps > GAP_BEATS that the
  *  hand assignment opened by leaving a pick out) changed 46 of 800 options-off reference charts, all hard / expert.
+ *  … and once more for the openings of easy / normal (select.js OPEN_*, CALM_GAP); hard / expert stayed the same to the byte.
  *  It changes only when the generator itself is changed on purpose, never because of the bundled analyses. */
-const BEFORE = '134824380';
+const BEFORE = '3236955353';
 
 /** A copy of an analysis with the small differences two hearings of one phrase have in a real detection. */
 export function perturb(a, seed) {

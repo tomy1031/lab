@@ -10,6 +10,9 @@
     "icons": "node tools/icons.mjs",
     "test:sim": "node tests/sim.mjs",
     "test:chart": "node tests/chart.mjs",
+    "test:energy": "node tests/energy.mjs",
+    "test:pointer": "node tests/pointer.mjs",
+    "test:lesson": "node tests/lesson.mjs",
     "test:music": "node tests/music.mjs",
     "test:analysis": "node tests/analysis.mjs",
     "test:sfx": "node tests/sfx.mjs",
@@ -27,7 +30,7 @@
     "test:import": "node tests/import.mjs",
     "test:analysis-file": "node tests/analysis-file.mjs",
     "test:import-file": "node tests/import-file.mjs",
-    "test": "npm run -s test:sim && npm run -s test:chart && npm run -s test:music && npm run -s test:analysis && npm run -s test:sfx && npm run -s test:key && npm run -s test:id3 && npm run -s test:db && npm run -s test:analysis-file && npm run -s test:library && npm run -s test:audio && npm run -s test:dom && npm run -s test:rig && npm run -s test:smoke && npm run -s test:xr && npm run -s test:timing && npm run -s test:autotiming && npm run -s test:import && npm run -s test:import-file && npm run -s test:offline",
+    "test": "npm run -s test:sim && npm run -s test:chart && npm run -s test:energy && npm run -s test:pointer && npm run -s test:lesson && npm run -s test:music && npm run -s test:analysis && npm run -s test:sfx && npm run -s test:key && npm run -s test:id3 && npm run -s test:db && npm run -s test:analysis-file && npm run -s test:library && npm run -s test:audio && npm run -s test:dom && npm run -s test:rig && npm run -s test:smoke && npm run -s test:xr && npm run -s test:timing && npm run -s test:autotiming && npm run -s test:import && npm run -s test:import-file && npm run -s test:offline",
     "test:chart-align": "node tests/chart-align.mjs",
     "bench:analysis": "node tests/analysis-bench.mjs",
     "test:stability": "node tests/analysis-stability.mjs --quick"
