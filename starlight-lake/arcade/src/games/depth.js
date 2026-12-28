@@ -85,7 +85,7 @@ export class DepthOrder extends ArcadeGame {
     if (b.rank === this.next) {
       b.done = true; b.f.uniforms.uFlash.value = 1;
       app.sound.pop(b.pos, this.balls.length - 1 - this.next);
-      app.fx.burst(b.pos, { count: 18, color: [1, 1, 1], speed: 0.4, size: 0.012 });
+      app.cheer.spray(1, b.pos, 6, null, { speed: 0.4, size: 0.03, life: 0.5, grav: 0.8 });
       if (p) app.input.pulse(p, 0.4, 20);
       this.next--;
       if (this.next < 0) {
@@ -95,7 +95,7 @@ export class DepthOrder extends ArcadeGame {
         app.sound.good(b.pos, this.combo);
         this.phase = 'show'; this.pt = 0.6;
       }
-    } else this.lose(b, 'ちがう！');
+    } else { this.lose(b, 'ちがう！'); if (p) app.input.pulse(p, 0.25, 70); }
   }
 
   lose(b, word) {

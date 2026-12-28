@@ -51,22 +51,22 @@ export class Effects {
         uniforms: { uColor: { value: new THREE.Vector3(0.7, 0.95, 1) }, uA: { value: 0 } },
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
         vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'uniform vec3 uColor; uniform float uA; varying vec2 vP; void main(){ float r = length(vP); float a = smoothstep(0.8, 0.92, r) * smoothstep(1.0, 0.94, r); gl_FragColor = vec4(uColor * a * uA, 1.0); }',
+        fragmentShader: 'uniform vec3 uColor; uniform float uA; varying vec2 vP; void main(){ float r = length(vP); float a = smoothstep(0.84, 0.955, r) * smoothstep(1.0, 0.965, r); gl_FragColor = vec4(uColor * a * uA, 1.0); }',
       }));
-      m.visible = false; m.renderOrder = 45; m.frustumCulled = false;
+      m.visible = false; m.renderOrder = 14; m.frustumCulled = false;   // passes behind the stimuli, never over their stripes
       this.group.add(m);
       this.rings.push({ m, t: 1, life: 0.6, size: 0.3 });
     }
     this.ringCursor = 0;
   }
 
-  burst(p, { count = 40, color = [0.7, 0.95, 1.0], speed = 0.8, size = 0.03, life = 0.9, spread = 1 } = {}) {
+  burst(p, { count = 40, color = [0.7, 0.95, 1.0], speed = 0.8, size = 0.03, life = 0.9, spread = 1, rise = 0 } = {}) {
     for (let k = 0; k < count; k++) {
       const i = this.cursor; this.cursor = (this.cursor + 1) % this.N;
       this.pos.set([p.x, p.y, p.z], i * 3);
       const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, s = speed * (0.35 + Math.random() * 0.65);
       const r = Math.sqrt(1 - u * u);
-      this.vel.set([r * Math.cos(a) * s * spread, u * s, r * Math.sin(a) * s * spread], i * 3);
+      this.vel.set([r * Math.cos(a) * s * spread, u * s + rise, r * Math.sin(a) * s * spread], i * 3);
       const tint = 0.75 + Math.random() * 0.25;
       this.col.set([color[0] * tint, color[1] * tint, color[2] * tint], i * 3);
       this.life[i] = this.max[i] = life * (0.6 + Math.random() * 0.6);
@@ -74,18 +74,24 @@ export class Effects {
     }
   }
 
-  text(str, p, { color = '#e8f6ff', size = 0.16, life = 1.3, rise = 0.25, font = FONT, glow = 'rgba(120,200,255,0.9)', weight = 700 } = {}) {
+  text(str, p, { color = '#e8f6ff', size = 0.16, life = 1.3, rise = 0.25, font = FONT, glow = 'rgba(120,200,255,0.9)', weight = 700, outline = false } = {}) {
     const t = this.texts[this.textCursor]; this.textCursor = (this.textCursor + 1) % this.texts.length;
     const g = t.c.getContext('2d');
     g.clearRect(0, 0, 512, 128);
     g.font = `${weight} 76px ${font}`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.shadowColor = glow; g.shadowBlur = 18;
     if (str.length > 10) g.font = `${weight} ${Math.round(76 * 10 / str.length)}px ${font}`;
+    // outline: solid letters for a bright sky (white edge, soft shadow) that bounce in; otherwise a glow for the night
+    if (outline) {
+      g.shadowColor = 'rgba(30,45,110,0.55)'; g.shadowBlur = 12; g.shadowOffsetY = 3;
+      g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#ffffff'; g.strokeText(str, 256, 66);
+      g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
+    } else { g.shadowColor = glow; g.shadowBlur = 18; }
     g.fillStyle = color; g.fillText(str, 256, 66);
     t.tex.needsUpdate = true;
     t.m.position.copy(p);
-    t.m.scale.setScalar(size / 0.25);
+    t.size = size / 0.25; t.bounce = outline;
+    t.m.scale.setScalar(t.size * (outline ? 0.4 : 1));
     t.m.visible = true;
     t.life = t.max = life;
     t.vel.set(0, rise, 0);
@@ -143,6 +149,7 @@ export class Effects {
       t.life -= dt;
       if (t.life <= 0) { t.m.visible = false; continue; }
       t.m.position.addScaledVector(t.vel, dt);
+      if (t.bounce) { const a = t.max - t.life; t.m.scale.setScalar(t.size * (1 - 0.6 * Math.exp(-a * 16) * Math.cos(a * 24))); }
       t.m.material.opacity = Math.min(1, t.life / (t.max * 0.4));
       t.m.lookAt(head);
     }

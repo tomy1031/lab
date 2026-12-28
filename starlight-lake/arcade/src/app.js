@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { Input } from '../../src/input.js';
 import { UIManager, Panel } from '../../src/ui.js';
 import { Effects } from '../../src/fx.js';
-import { sph } from '../../src/util.js';
+import { Cheer } from './cheer.js';
+import { sph, fovFor } from '../../src/util.js';
 import { DEG } from '../../src/config.js';
 import { ArcadeSound } from './sound.js';
 import { ArcadeWorld } from './world.js';
@@ -35,7 +36,7 @@ export class ArcadeApp {
     r.xr.setReferenceSpaceType('local-floor');
     container.appendChild(r.domElement);
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.05, 2000);
+    this.camera = new THREE.PerspectiveCamera(fovFor(window.innerWidth / window.innerHeight), window.innerWidth / window.innerHeight, 0.05, 2000);
     this.camera.position.set(0, 1.6, 0);
     this.scene.add(this.camera);
     this.head = this.camera.position;
@@ -49,7 +50,8 @@ export class ArcadeApp {
     this.world = new ArcadeWorld(this);
     this.scene.add(this.world.group, this.world.sky);
     this.fx = new Effects(this);
-    this.scene.add(this.fx.group);
+    this.cheer = new Cheer(this);
+    this.scene.add(this.fx.group, this.cheer.group);
     this.ui = new UIManager(this);
     this.stage = new THREE.Object3D(); this.stageYaw = 0; this.scene.add(this.stage);
     this.screens = new Screens(this);
@@ -77,6 +79,8 @@ export class ArcadeApp {
     const H = this.renderer?.getDrawingBufferSize(new THREE.Vector2()).y ?? window.innerHeight;
     const ppd = (H / 2) / Math.tan((c.fov * DEG) / 2) * DEG;
     this.view.ppd = ppd;
+    const hfov = 2 * Math.atan(Math.tan((c.fov * DEG) / 2) * c.aspect) / DEG;
+    this.view.field = { az: Math.min(32, hfov / 2 - 4), el: 18 };          // an upright phone sees less to the sides
     this.view.sfBands = bandsFor(ppd);
   }
   computeXRView() {
@@ -92,6 +96,7 @@ export class ArcadeApp {
   onResize() {
     if (this.renderer.xr.isPresenting) return;
     this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.fov = fovFor(this.camera.aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.computeDesktopView();
@@ -109,7 +114,7 @@ export class ArcadeApp {
   uiPlacement(dist, el) { return { dist, el }; }
   say(text) { this.banner(text, '#3a4466', 0.06, 1.8, -12); }
   banner(text, color = '#ff4f9a', size = 0.13, life = 1.6, el = 10) {
-    this.fx.text(text, this.stagePoint(0, el, 1.8), { color, size, life, font: NUM_FONT, glow: 'rgba(255,255,255,0.95)', rise: 0.12 });
+    this.fx.text(text, this.stagePoint(0, el, 1.8), { color, size, life, font: NUM_FONT, outline: true, rise: 0.12 });
   }
 
   // ---------- input routing ----------
@@ -149,7 +154,7 @@ export class ArcadeApp {
     if (this.dailyIndex < this.dailyList.length) this.intro(this.dailyList[this.dailyIndex], { daily: true });
     else this.dailyDone();
   }
-  dailyDone() { this.sound.stamp(); this.fx.burst(this.stagePoint(0, 8, 1.6), { count: 120, color: [1, 0.6, 0.8], speed: 1.4, size: 0.02, life: 1.6 }); this.screens.dailyDone(this.lastStamped); this.mode = 'menu'; }
+  dailyDone() { this.sound.stamp(); this.cheer.rain(); this.cheer.fireworks(); this.screens.dailyDone(this.lastStamped); this.mode = 'menu'; }
 
   intro(id, { daily }) {
     this.recenter();
@@ -183,6 +188,8 @@ export class ArcadeApp {
     this.sound.whistle();
     this.sound.setMode('quiet');
     this.banner('FINISH!', '#3fb8ff', 0.2, 1.4, 6);
+    this.cheer.rain(); this.cheer.fountains(26);
+    for (const p of this.input.pointers) if (p.kind === 'xr') this.input.pulse(p, 0.7, 180);
   }
 
   showResult() {
@@ -196,7 +203,7 @@ export class ArcadeApp {
     this.lastStamped = rec.stamped;
     this.mode = 'result';
     if (rec.levelUp || rec.newBest) setTimeout(() => this.sound.levelUp(), 1300);
-    if (rec.rank.r === 'S' || rec.newBest) setTimeout(() => this.fx.burst(this.stagePoint(0, 10, 1.6), { count: 90, color: [1, 0.8, 0.4], speed: 1.2, size: 0.02, life: 1.4 }), 1300);
+    if (rec.rank.r === 'S' || rec.newBest || rec.firstPlay) setTimeout(() => { if (this.mode === 'result') this.cheer.fireworks(); }, 1300);
     this.screens.result(id, res, rec, { daily, last });
     for (const f of this.onRecord || []) f();
   }
@@ -293,6 +300,7 @@ export class ArcadeApp {
     if (sp?.animUntil && performance.now() < sp.animUntil + 50) sp.redraw();
     this.world.update(this.time, dt, this.head);
     this.fx.update(dt, this.head, this.view.ppd);
+    this.cheer.update(dt, this.head, this.view.ppd);
     _v.set(0, 0, -1).applyQuaternion(this.headQuat);
     this.sound.setListener(this.head, _v, new THREE.Vector3(0, 1, 0).applyQuaternion(this.headQuat));
     this.sound.update();

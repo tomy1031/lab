@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { Module } from './base.js';
-import { Triplet, Glow, RuneRing } from '../stimuli.js';
+import { Triplet, Glow, MoonGate } from '../stimuli.js';
 import { CellGrid } from '../staircase.js';
-import { pick, clamp } from '../util.js';
-import { STIM_DIST } from '../config.js';
+import { pick, clamp, smooth, easeOutCubic } from '../util.js';
+import { STIM_DIST, DEG } from '../config.js';
 import { noteOf } from '../audio.js';
+
+const _p = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1);
 
 // Star Gates — lateral masking with brief presentations, a spatial two-alternative forced choice.
 // Two flanker triplets flash on either side of a fixation star; only one has the faint central
@@ -41,12 +43,10 @@ export class GatesModule extends Module {
     const tri = new Triplet();
     group.add(tri.mesh);
     this.app.eye(tri.mesh, 'weak');
-    const rune = new RuneRing();
-    const ring = rune.mesh;
-    ring.renderOrder = 17;
-    group.add(ring);
+    const body = new MoonGate();
+    group.add(body.mesh);
     this.root.add(group);
-    return { group, tri, ring, pos: new THREE.Vector3(), flash: 0, az: 0, hover: 0 };
+    return { group, tri, body, pos: new THREE.Vector3(), flash: 0, az: 0, hover: 0, end: '' };
   }
 
   newTrial() {
@@ -61,18 +61,19 @@ export class GatesModule extends Module {
     const ct = demo ? Math.max(0.6, cell.st.value) : cell.st.value;
     if (demo) this.app.caption(`お手本：${target === 0 ? '左' : '右'}の門が当たり（縞が3つ、真ん中にもある）。左右どちらかを指してえらぶ`, 6);
     const H = 2 * sep + 6 * sigma, W = 6 * sigma;
-    // gates sit a few degrees either side of fixation; a small screen squeezes them inwards
-    const room = this.app.view.field.az * 1.15 - H / 2 - 0.4;
-    const gx = Math.max(W / 2 + 0.45, Math.min(Math.max(2.4, W / 2 + 1.6), room));
+    // gates sit a few degrees either side of fixation, with open water between their frames even
+    // when they lie on their sides; a small screen squeezes them inwards
+    const half = W / 2 + (H - W) / 2 * Math.abs(Math.sin(THREE.MathUtils.degToRad(cell.ori))) + MoonGate.frame(W);
+    const room = this.app.view.field.az * 1.15 - half - 0.1;
+    const gx = Math.max(W / 2 + 0.45, Math.min(Math.max(2.4, W / 2 + 1.6, half + 0.9), room));
     this.gates.forEach((g, i) => {
       g.az = i === 0 ? -gx : gx;
       g.tri.set({ sf, sigma, sep, dist: STIM_DIST, cf: 0.6, ct: i === target ? ct : 0 });
       g.tri.mesh.rotation.z = THREE.MathUtils.degToRad(cell.ori);
       g.tri.uniforms.uShow.value = 0;
-      const margin = Math.min(0.6, H * 0.12);
-      const r = STIM_DIST * Math.tan(THREE.MathUtils.degToRad(H / 2 + margin));
-      g.ring.scale.setScalar(r);
-      g.radiusDeg = H / 2 + margin;
+      g.body.fit(g.tri, STIM_DIST);
+      g.body.mesh.rotation.z = g.tri.mesh.rotation.z;
+      g.end = '';
     });
     this.phase = 'ready'; this.pt = 0;
   }
@@ -90,12 +91,9 @@ export class GatesModule extends Module {
       g.flash = Math.max(0, g.flash - dt * 2);
       const hovered = this.phase === 'respond' && app.input.pointers.some((p) => this.pickGate(p.ray) === g);
       g.hover += ((hovered ? 1 : 0) - g.hover) * Math.min(1, dt * 12);
-      const ru = g.ring.material.uniforms;
-      ru.uTime.value = this.t * (1 + g.flash * 6);
-      ru.uA.value = 0.45 + 0.5 * g.hover + 1.2 * g.flash;
-      ru.uColor.value.set(0.62 + g.flash * (g.good ? 0.38 : 0.4), 0.85 + g.flash * (g.good ? 0.05 : -0.3), 1.0 - g.flash * (g.good ? 0.45 : 0.4));
     }
     this.pt += dt;
+    for (const g of this.gates) this.dress(g);
     if (this.phase === 'ready') {
       this.fix.opacity = 0.6 + 0.4 * Math.sin(this.pt * 9);
       if (this.pt > 0.75) {
@@ -120,6 +118,38 @@ export class GatesModule extends Module {
     }
   }
 
+  /**
+   * How a gate looks right now. It rises softly and fills with light until the flash, stands still
+   * while the stripes show, breathes while it waits for an answer, and the one you got right
+   * turns to light. Only the frame does this; the stripes are never dimmed or scaled.
+   */
+  dress(g) {
+    const u = g.body.uniforms, t = this.pt, ph = this.phase;
+    u.uTime.value = this.t;
+    let a = 1, panel = 1, size = 1, lit = 0.3;
+    u.uFill.value = 1.1; u.uWarm.value = 0; u.uBreak.value = 0;
+    if (ph === 'ready') {
+      a = panel = smooth(Math.min(1, t / 0.4));
+      size = 0.9 + 0.1 * a;
+      u.uFill.value = -0.1 + 1.2 * Math.min(1, t / 0.7);
+    } else if (ph === 'respond') {
+      lit = 0.3 + 0.12 * Math.sin(t * 3.2) + 0.7 * g.hover;
+    } else if (ph === 'feedback') {
+      const out = smooth(clamp((t - 0.55) / 0.25, 0, 1));
+      if (g.end === 'won') {
+        u.uWarm.value = Math.min(1, t / 0.08);
+        u.uBreak.value = clamp((t - 0.12) / 0.6, 0, 1);
+        panel = 1 - smooth(clamp((t - 0.06) / 0.3, 0, 1));
+        size = 1 + 0.07 * easeOutCubic(Math.min(1, t / 0.5));
+        lit = 0.4 + g.flash;
+      } else if (g.end === 'shown') { lit = 0.3 + 0.8 * g.flash; u.uWarm.value = 0.75; a = panel = 1 - out; }
+      else { lit = 0; a = 1 - smooth(Math.min(1, t / 0.35)) * 0.6 - out * 0.4; panel = a; }
+    }
+    u.uA.value = a; u.uLit.value = lit;
+    g.tri.uniforms.uOpacity.value = panel;
+    g.group.scale.setScalar(size);
+  }
+
   /** The gate on the side the pointer is on: anywhere left or right of the star counts. */
   pickGate(ray) {
     const [a0, a1] = this.gates.map((g) => Module.rayAngle(ray, g.pos));
@@ -139,9 +169,19 @@ export class GatesModule extends Module {
     if (g) this.answer(this.gates.indexOf(g), p);
   }
 
-  onDirection(dir) {
+  onDirection(dir, p) {
     if (this.phase !== 'respond') return;
-    if (dir === 0) this.answer(1); else if (dir === 2) this.answer(0);
+    if (dir === 0) this.answer(1, p); else if (dir === 2) this.answer(0, p);
+  }
+
+  /** Motes of light all along the frame of a gate that was answered right. */
+  shed(g) {
+    const u = g.body.uniforms, k = STIM_DIST * DEG, R = (u.uW.value / 2 + u.uFrame.value * 0.4) * k, L = (u.uH.value - u.uW.value) / 2 * k;
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      _p.set(Math.cos(a) * R, Math.sin(a) * R + Math.sign(Math.sin(a)) * L, 0).applyAxisAngle(_z, g.tri.mesh.rotation.z).applyQuaternion(g.group.quaternion).add(g.pos);
+      this.app.fx.burst(_p, { count: 3, color: i % 3 ? [1.0, 0.86, 0.55] : [0.75, 0.9, 1.0], speed: 0.16, size: 0.014, life: 1.1, rise: 0.3 });
+    }
   }
 
   answer(choice, p) {
@@ -159,9 +199,9 @@ export class GatesModule extends Module {
       if (!tr.demo) this.stats.correct++;
       const pts = app.score.reward(80, chosen.pos);
       this.stats.score += pts;
-      chosen.flash = 1; chosen.good = true;
+      chosen.flash = 1; chosen.end = 'won';
       if (p) app.input.pulse(p, 0.5, 30);
-      app.fx.burst(chosen.pos, { count: 22, color: [0.75, 0.9, 1.0], speed: 0.45, size: 0.02 });
+      this.shed(chosen);
       const dir = app.env.constellations.nextStarDir();
       const fly = dir || new THREE.Vector3(0, 0.7, -0.7).normalize();
       app.fx.fly(chosen.pos, fly, () => {
@@ -175,7 +215,8 @@ export class GatesModule extends Module {
       });
     } else {
       app.score.miss(right.pos, choice >= 0);
-      right.flash = 1; right.good = true;
+      right.flash = 1; right.end = 'shown';
+      if (p) app.input.pulse(p, 0.2, 60);
       // show where it was, clearly, for a moment: feedback helps the learning stick
       right.tri.uniforms.uCT.value = Math.max(0.35, tr.cell.st.value);
       right.tri.uniforms.uShow.value = 1;

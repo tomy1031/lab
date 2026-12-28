@@ -6,7 +6,8 @@ import { noteOf } from '../audio.js';
 import { WATER_Y } from '../config.js';
 
 // Still Water — the quiet chapter between the games.
-//  - Breathing, 4 s in / 2 s hold / 6 s out (slow breathing with a long exhale calms the body):
+//  - Breathing, 4 s in / 2 s hold / 6 s out (slow breathing with a long exhale calms the body;
+//    the first night opens with just one shorter breath, 'hello'):
 //    a lotus of light opens and closes with the breath, a ring shows where you are in the
 //    breath, and a stream of light runs between the lotus and the far lighthouse: in toward
 //    you as you breathe in, out to the lighthouse as you breathe out. Following its leading
@@ -16,7 +17,7 @@ import { WATER_Y } from '../config.js';
 //  - Blinks: blink rate drops in VR; three slow bowls, three blinks.
 //  - Far Screen mode: a real 20-20-20 break, eyes off the screen to the far distance.
 
-const IN = 4, HOLD = 2, OUT = 6, CYCLE = IN + HOLD + OUT;
+const SLOW = { in: 4, hold: 2, out: 6 }, HELLO = { in: 3, hold: 1, out: 4 };
 
 function petalGeometry() {
   const g = new THREE.PlaneGeometry(1, 1, 4, 8);
@@ -88,7 +89,10 @@ export class RestModule extends Module {
     this.variant = this.opts.variant || 'far';
     this.sc = app.env.scenery;
     this.steps = [];
-    if (this.variant === 'screen') {
+    const T = this.T = this.variant === 'hello' ? HELLO : SLOW;
+    const CYCLE = this.cycle = T.in + T.hold + T.out;
+    if (this.variant === 'hello') this.steps.push({ kind: 'breath', dur: CYCLE });
+    else if (this.variant === 'screen') {
       this.steps.push({ kind: 'window', dur: 22 });
     } else {
       this.steps.push({ kind: 'breath', dur: CYCLE * (this.variant === 'intro' ? 3 : 2) });
@@ -158,7 +162,7 @@ export class RestModule extends Module {
     const s = this.steps[this.si];
     if (!s) { this.done = true; return; }
     const app = this.app;
-    if (s.kind === 'breath') app.caption('光の蓮に合わせて、ゆっくり呼吸しましょう', 4);
+    if (s.kind === 'breath') app.caption('光の蓮に合わせて、ゆっくり呼吸しましょう', 4, this.skipNote());
     if (s.kind === 'far') { app.caption('遠くの灯台の光を、ぼんやりと眺めましょう', s.dur); this.sc.path.wave(); this.nextWave = 3.4; }
     if (s.kind === 'blink') { app.caption('灯台の光に合わせて、ゆっくり3回まばたき', s.dur); this.blinks = 0; }
     if (s.kind === 'window') { app.caption('画面から目を離して、窓の外のいちばん遠くを20秒眺めましょう', s.dur); app.audio.bowl(null, 50, 0.3, 6); }
@@ -189,6 +193,7 @@ export class RestModule extends Module {
 
     let breath = 0, stream = 0, dir = 0, lead = -1;
     if (s.kind === 'breath') {
+      const IN = this.T.in, HOLD = this.T.hold, OUT = this.T.out, CYCLE = this.cycle;
       const c = this.st % CYCLE;
       const phase = c < IN ? 'in' : c < IN + HOLD ? 'hold' : 'out';
       if (phase !== this.lastPhase) this.onPhase(phase);
@@ -206,7 +211,7 @@ export class RestModule extends Module {
       const sec = Math.ceil(remain);
       if (sec !== this.lastSec || phase !== this.lastCapPhase) {
         this.lastSec = sec; this.lastCapPhase = phase;
-        app.caption(`${phase === 'in' ? '吸って' : phase === 'hold' ? '止めて' : '吐いて'}   ${sec}`, 1.2);
+        app.caption(`${phase === 'in' ? '吸って' : phase === 'hold' ? '止めて' : '吐いて'}   ${sec}`, 1.2, this.skipNote());
       }
     } else {
       lot.open += (0 - lot.open) * Math.min(1, dt * 2);
@@ -277,23 +282,37 @@ export class RestModule extends Module {
     const app = this.app;
     if (phase === 'in') {
       app.audio.bowl(this.anchor, 50, 0.28, 7);
-      app.audio.breathSwell('in', IN);
+      app.audio.breathSwell('in', this.T.in);
     } else if (phase === 'hold') {
-      app.audio.breathSwell('hold', HOLD);
+      app.audio.breathSwell('hold', this.T.hold);
       app.fx.burst(this.anchor, { count: 24, color: [1.0, 0.92, 0.8], speed: 0.25, size: 0.02, life: 1.4 });
     } else {
-      app.audio.breathSwell('out', OUT);
+      app.audio.breathSwell('out', this.T.out);
       app.audio.bell(this.anchor, { midi: noteOf(0) + 12, vel: 0.12, dur: 4, bright: 0.8 });
       const r = this.ripples.find((x) => x.t > 6.5) || this.ripples[0];
       r.t = 0;
     }
   }
 
-  onSelectStart() {
-    // a tap during the far gaze skips ahead gently
-    const s = this.steps[this.si];
-    if (s && s.kind !== 'breath' && this.st > 4) this.next();
+  /** The breathing that opens a night can be left with one press; the rests between games ask for a few seconds first. */
+  get opening() { return this.variant === 'intro' || this.variant === 'hello'; }
+
+  skipNote() {
+    if (!this.opening) return '';
+    const app = this.app;
+    if (app.view.kind !== 'vr') return matchMedia('(pointer: coarse)').matches ? 'タップで先へ' : 'クリックで先へ';
+    return app.input.pointers.some((p) => p.isHand && p.active) ? 'つまむと先へ' : 'トリガーで先へ';
   }
+
+  onSelectStart(p) {
+    if (this.done || !this.steps[this.si]) return;
+    if (this.opening) {
+      if (p) this.app.input.pulse(p, 0.3, 30);
+      this.app.captionBox.show('', 0);
+      this.done = true;
+    } else if (this.st > 4) this.next();
+  }
+  onConfirm() { this.onSelectStart(null); }
 
   stop() {
     this.app.env.breath = 0;

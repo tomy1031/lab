@@ -33,6 +33,9 @@ export function sph(az, el, d, out = new THREE.Vector3()) {
   return out.set(Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, -Math.cos(a) * Math.cos(e) * d);
 }
 
+/** Vertical field of view for a plain screen: 62 degrees, taller on an upright phone so the menus fit its width. */
+export const fovFor = (aspect) => Math.max(62, 2 * Math.atan(Math.tan(22 * DEG) / aspect) / DEG);
+
 /** Physical size (m) that subtends `deg` degrees at distance d. */
 export const sizeForAngle = (deg, d) => 2 * d * Math.tan((deg * DEG) / 2);
 

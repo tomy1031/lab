@@ -117,7 +117,11 @@ export class Input {
         this.look.dragging = true; this.look.lastX = e.clientX; this.look.lastY = e.clientY;
         return;
       }
-      if (e.button === 0) { this.app.audio.init(); this.updateMouseRay(); this.selectStart(this.mouse); }
+      if (e.button === 0) {
+        this.app.audio.init(); this.updateMouseRay();
+        this.mouse.hoverUI = this.app.ui.hit(this.mouse.ray);      // a finger arrives without hovering first
+        this.selectStart(this.mouse);
+      }
     });
     window.addEventListener('pointermove', (e) => {
       this.setNdc(e);
@@ -165,7 +169,7 @@ export class Input {
     if (p.consumed) {
       p.consumed = false;
       const h = this.app.ui.hit(p.ray);
-      if (h?.button) { this.pulse(p, 0.35, 25); this.app.audio.bell(h.point, { midi: 81, vel: 0.25, dur: 0.5 }); h.button.onClick?.(); }
+      if (h?.button) { this.pulse(p, 0.35, 25); this.app.audio.bell(h.point, { midi: 81, vel: 0.25, dur: 0.5 }); h.button.onClick?.(p); }
       return;
     }
     this.app.onSelectEnd(p);

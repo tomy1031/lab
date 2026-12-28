@@ -73,7 +73,7 @@ export class SpiritsModule extends Module {
     this.place(s);
     this.spirits.push(s);
     if (golden) {
-      s.label = app.fx.text('×3', this.labelPos(s), { color: '#ffe29a', size: 0.075, life, rise: 0, glow: 'rgba(255,200,90,0.9)' });
+      s.label = app.fx.text('×3', this.labelPos(s), { color: '#ffe29a', size: v.kind === 'screen' ? 0.025 : 0.075, life, rise: 0, glow: 'rgba(255,200,90,0.9)' });
       if (!app.goldHintShown) {
         app.goldHintShown = true;
         app.caption('金色は得点3倍のチャンス。やることは同じ：縞があれば触れる、無地なら見送る', 4.5);
@@ -92,9 +92,14 @@ export class SpiritsModule extends Module {
     s.halo.mesh.position.copy(s.pos);
     s.halo.mesh.quaternion.copy(s.g.mesh.quaternion);
     s.halo.uniforms.uTime.value = this.t;
-    // the halo blooms open as the wisp appears and drifts away when it goes
+    // the halo blooms open as the wisp appears, and once more when it is caught
     const k = s.state === 'live' ? Math.min(1, s.age / 0.35) : 1 + (0.35 - s.fade) * 2;
-    s.halo.fit(s.g.radiusM * (0.6 + 0.4 * Math.min(1, k)) * (k > 1 ? k : 1));
+    if (s.caught) {
+      // caught: the disc draws together and the light closes over it
+      s.halo.uniforms.uOpen.value = Math.min(1, (k - 1) * 2.4);
+      s.g.mesh.scale.setScalar(s.size * (1 - 0.7 * (k - 1)));
+    }
+    s.halo.fit(s.g.radiusM * (0.6 + 0.4 * Math.min(1, k)) * (s.caught ? k : 1));
     s.halo.uniforms.uA.value = s.g.uniforms.uOpacity.value * (s.golden ? 1.2 : 0.85) * (1 + s.hover * 0.6);
   }
 
@@ -170,10 +175,12 @@ export class SpiritsModule extends Module {
       if (s.golden) app.fx.text(`GOLD  +${pts}`, s.pos.clone().add(new THREE.Vector3(0, 0.12, 0)), { color: '#ffe29a', size: 0.09 });
       app.input.pulse(p, 0.6, 30);
       app.store.data.totals.spirits++;
+      s.caught = true; s.size = s.g.mesh.scale.x;
       this.vanish(s);
     } else {
       this.fas++;
       this.faHistory.push(1);
+      app.input.pulse(p, 0.2, 60);
       app.score.miss(s.pos, true);
       app.fx.burst(s.pos, { count: 10, color: [0.6, 0.6, 0.75], speed: 0.2, size: 0.015 });
       if (this.fas % 3 === 1) app.caption('それは無地の精。縞が見えるものだけ触れよう', 3);

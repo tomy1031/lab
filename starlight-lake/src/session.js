@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Panel, wrapText, roundRect } from './ui.js';
-import { FONT, TITLE_FONT, MODULE_INFO, PLAN_VR, PLAN_SCREEN, CHAPTERS } from './config.js';
+import { FONT, TITLE_FONT, MODULE_INFO, PLAN_VR, PLAN_SCREEN, FIRST_BREATH, CHAPTERS } from './config.js';
 import { noteOf } from './audio.js';
 import { LanternModule } from './games/lantern.js';
 import { SpiritsModule } from './games/spirits.js';
@@ -35,7 +35,7 @@ export class Score {
     app.audio.bell(pos, { midi: noteOf(step), vel: 0.42, dur: 1.6 });
     if (golden) app.audio.fanfare(pos);
     app.env.platform.pulse(0.25);
-    if (pos) app.fx.ring(pos, { color: golden ? [1.0, 0.85, 0.45] : this.fever ? [1.0, 0.8, 1.0] : [0.7, 0.95, 1.0], size: golden ? 0.5 : 0.32 });
+    if (pos) app.fx.ring(pos, { color: golden ? [1.0, 0.85, 0.45] : this.fever ? [1.0, 0.8, 1.0] : [0.7, 0.95, 1.0], size: (golden ? 0.36 : 0.2) * (app.view.kind === 'screen' ? 0.3 : 1) });
     if (this.combo === 10 && !this.fever) this.startFever();
     else if (this.combo % 10 === 0) {
       app.audio.fanfare(pos);
@@ -178,13 +178,14 @@ export class Caption {
         g.shadowColor = 'rgba(0,10,30,0.95)'; g.shadowBlur = 16;
         g.fillStyle = '#eef6ff';
         wrapText(g, this.text, W / 2, H / 2 - (g.measureText(this.text).width > W - 80 ? 32 : 0), W - 80, 64, { align: 'center' });
+        if (this.note) { g.font = `400 34px ${FONT}`; g.fillStyle = 'rgba(200,220,250,0.85)'; g.fillText(this.note, W / 2, H - 28); }
       },
     });
     this.panel.mesh.renderOrder = 55;
     app.ui.add(this.panel);
     this.life = 0;
   }
-  show(text, sec = 3) { this.text = text; this.life = sec; this.max = sec; this.panel.redraw(); }
+  show(text, sec = 3, note = '') { this.text = text; this.note = note; this.life = sec; this.max = sec; this.panel.redraw(); }
   update(dt) {
     this.life -= dt;
     const a = this.life > 0 ? Math.min(1, this.life / 0.5, (this.max - this.life) / 0.3 + 0.01) : 0;
@@ -212,7 +213,14 @@ export class Director {
     return CHAPTERS.filter((c) => v.stereo || c !== 'depth');
   }
 
+  /** Tonight's steps. Until one night has been finished, the long breathing at the start is one breath. */
   plan() {
+    const steps = this.course();
+    if (!this.app.store.data.totals.nights && steps[0].variant === 'intro') steps[0] = { ...FIRST_BREATH };
+    return steps;
+  }
+
+  course() {
     const app = this.app, kind = app.view.kind, set = app.settings;
     const restVariant = kind === 'screen' ? 'screen' : 'far';
     if (set.course === 'custom') {
@@ -274,7 +282,7 @@ export class Director {
     if (this.idx >= this.steps.length) { this.finish(); return; }
     this.step = this.steps[this.idx];
     this.stepTime = 0;
-    this.card(this.step);
+    if (this.step.variant === 'hello') this.startStep(); else this.card(this.step);
   }
 
   card(step) {
