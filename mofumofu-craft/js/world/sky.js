@@ -2,13 +2,15 @@
 // soft real-time shadows, smooth pastel rainbow, billowing pink/cream cloud sea, detailed hot-air balloon,
 // distant fairy castle island with glowing sky halo (02_浮遊島の村.jpg), waterfalls & drifting sakura petals.
 import * as THREE from 'three';
+import { buildWaterfalls } from './fx.js';
+import { plushKit } from './plush.js';
 
 const TIME_PRESETS = {
   day: {
-    zenith: new THREE.Color('#1B86FF'),
-    horizon: new THREE.Color('#6EC9FF'),
-    bottom: new THREE.Color('#D2EEFF'),
-    fog: new THREE.Color('#A8DCFF'),
+    zenith: new THREE.Color('#5686E8'),
+    horizon: new THREE.Color('#A4D0FF'),
+    bottom: new THREE.Color('#F0EEFF'),
+    fog: new THREE.Color('#C0DEFF'),
     sunColor: new THREE.Color('#FFF7DF'),
     sunIntensity: 2.45,
     hemiSky: new THREE.Color('#9EDBFF'),
@@ -94,8 +96,10 @@ function makeStarGlintTexture() {
 }
 
 export class SkyEnvironment {
-  constructor(scene, landmarks = []) {
+  constructor(scene, { onSunMoved = null } = {}) {
     this.scene = scene;
+    this.kit = plushKit();
+    this.onSunMoved = onSunMoved; // the shadow map covers another place now: draw it again
     this.timeMode = 'day';
     this._t = 0;
 
@@ -157,12 +161,14 @@ export class SkyEnvironment {
         void main() {
           float h = vDir.y;
           vec3 col = h >= 0.0
-            ? mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.44))
+            ? mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.58))
             : mix(uHorizon, uBottom, pow(clamp(-h * 2.2, 0.0, 1.0), 0.62));
           float sunDot = max(dot(normalize(vDir), uSunDir), 0.0);
           col += vec3(1.0, 0.97, 0.88) * pow(sunDot, 9.0) * 0.36;
           col += vec3(0.92, 0.97, 1.0) * pow(1.0 - abs(h), 4.5) * 0.10;
           gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
     });
@@ -189,22 +195,16 @@ export class SkyEnvironment {
     this._buildSunbeams();
     this._buildSkySparkles();
     this.driftingClouds = [];
+    this._cm = new THREE.Matrix4();
     this._buildClouds();
-    this.balloon = this._buildBalloon();
+    this.balloon = this.kit.bake(this._buildBalloon(), { cast: false });
     this.balloon.position.set(17, 13.5, -16);
     scene.add(this.balloon);
-    this.balloonLeft = this._buildBalloon();
+    this.balloonLeft = new THREE.Mesh(this.balloon.geometry, this.kit.material);
     this.balloonLeft.scale.setScalar(0.74);
     this.balloonLeft.position.set(-22, 14.5, -24);
     scene.add(this.balloonLeft);
     this._buildDistantIslands();
-
-    this.waterfalls = [];
-    for (const lm of landmarks) {
-      if (lm.kind === 'waterfall') {
-        this._buildWaterfall(lm.x, lm.y, lm.z, lm.height || 14);
-      }
-    }
 
     this._buildSakuraPetals();
     this.setTimeOfDay('day', true);
@@ -233,29 +233,33 @@ export class SkyEnvironment {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    this.scene.add(new THREE.Points(geo, this.starsMat));
+    this.stars = new THREE.Points(geo, this.starsMat);
+    this.scene.add(this.stars);
   }
 
   _buildRainbow() {
-    const group = new THREE.Group();
     const bands = ['#FFAEC4', '#FFD6A2', '#FFF4AE', '#B6F2C8', '#9CD7FF', '#D1BCFF'];
-    this.rainbowMats = [];
-    bands.forEach((hex, idx) => {
-      const r = 64 - idx * 1.4;
-      const geo = new THREE.TorusGeometry(r, 0.82, 8, 56, Math.PI);
-      const mat = new THREE.MeshBasicMaterial({
-        color: hex,
-        transparent: true,
-        opacity: 0.52,
-        fog: false,
-        depthWrite: false,
-      });
-      this.rainbowMats.push(mat);
-      group.add(new THREE.Mesh(geo, mat));
+    const pos = [], col = [], index = [], c = new THREE.Color(), n = 64;
+    bands.forEach((hex, b) => {
+      c.set(hex);
+      const o = pos.length / 3, r = 64.7 - b * 1.4;
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n) * Math.PI, cx = Math.cos(a), sy = Math.sin(a);
+        pos.push(cx * r, sy * r, 0, cx * (r - 1.42), sy * (r - 1.42), 0);
+        const lift = Math.min(1, Math.min(i, n - i) / 9); // both feet melt into the clouds
+        for (let k = 0; k < 2; k++) col.push(c.r, c.g, c.b, lift);
+        if (i < n) { const p = o + i * 2; index.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); }
+      }
     });
-    group.position.set(6, -1, -76);
-    group.rotation.y = -0.18;
-    this.scene.add(group);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    geo.setIndex(index);
+    this.rainbowMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.52, fog: false, depthWrite: false, side: THREE.DoubleSide });
+    const bow = new THREE.Mesh(geo, this.rainbowMat);
+    bow.position.set(6, -1, -76);
+    bow.rotation.y = -0.18;
+    this.scene.add(bow);
   }
 
   _buildSunbeams() {
@@ -279,7 +283,10 @@ export class SkyEnvironment {
     const beamTex = new THREE.CanvasTexture(c);
     beamTex.colorSpace = THREE.SRGBColorSpace;
 
-    this.sunbeamMats = [];
+    this.sunbeamMat = new THREE.MeshBasicMaterial({
+      map: beamTex, transparent: true, opacity: 0.24, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    });
+    const pos = [], uv = [], index = [], v = new THREE.Vector3(), e = new THREE.Euler(), q = new THREE.Quaternion();
     const specs = [
       [34, 24, -22, 13, 62, -0.58],
       [44, 26, -34, 16, 70, -0.54],
@@ -287,21 +294,20 @@ export class SkyEnvironment {
       [54, 25, -16, 14, 60, -0.52],
     ];
     for (const [bx, by, bz, bw, bh, rz] of specs) {
-      const mat = new THREE.MeshBasicMaterial({
-        map: beamTex,
-        transparent: true,
-        opacity: 0.24,
-        depthWrite: false,
-        fog: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-      });
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), mat);
-      m.position.set(bx, by, bz);
-      m.rotation.set(0.12, -0.22, rz);
-      this.scene.add(m);
-      this.sunbeamMats.push(mat);
+      const o = pos.length / 3;
+      q.setFromEuler(e.set(0.12, -0.22, rz));
+      for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        v.set((x * bw) / 2, (y * bh) / 2, 0).applyQuaternion(q);
+        pos.push(v.x + bx, v.y + by, v.z + bz);
+        uv.push((x + 1) / 2, (y + 1) / 2);
+      }
+      index.push(o, o + 1, o + 2, o, o + 2, o + 3);
     }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(index);
+    this.scene.add(new THREE.Mesh(geo, this.sunbeamMat));
   }
 
   _buildSkySparkles() {
@@ -319,7 +325,7 @@ export class SkyEnvironment {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.sparkleMat = new THREE.PointsMaterial({
       size: 1.9,
-      map: makeStarGlintTexture(),
+      map: this._starTex,
       color: '#FFFDF5',
       transparent: true,
       opacity: 0.85,
@@ -336,10 +342,10 @@ export class SkyEnvironment {
     const mat = new THREE.MeshStandardMaterial({
       color: tint,
       roughness: 0.9,
-      emissive: new THREE.Color('#FFF0F8'),
-      emissiveIntensity: 0.24,
+      emissive: new THREE.Color('#F4EEFF'),
+      emissiveIntensity: 0.36,
     });
-    const puffGeo = new THREE.SphereGeometry(1, 10, 8);
+    const puffGeo = new THREE.SphereGeometry(1, 14, 10);
     const offsets = [
       [0, 0, 0, 1.38],
       [-1.15, -0.18, 0.2, 1.02],
@@ -360,36 +366,34 @@ export class SkyEnvironment {
 
   _buildClouds() {
     // Rich multi-tiered pastel cream & cotton-candy cloud sea spanning all 16 islands!
-    const puffGeo = new THREE.SphereGeometry(1, 10, 8);
+    // Only the tops are ever seen, so the spheres have no underside.
+    const puffGeo = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
     const seaMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.92,
       emissive: new THREE.Color('#FFEDF7'),
       emissiveIntensity: 0.28,
     });
-    const count = 240;
-    const sea = new THREE.InstancedMesh(puffGeo, seaMat, count);
-    const dummy = new THREE.Object3D();
-    const col = new THREE.Color();
+    const count = 240, sectors = 6;
+    const col = new THREE.Color(), m = new THREE.Matrix4(), v = new THREE.Vector3(), sc = new THREE.Vector3(), q0 = new THREE.Quaternion();
     const tints = ['#FFFFFF', '#FFF5FA', '#FFE9F5', '#EEF8FF'];
-
+    const parts = Array.from({ length: sectors }, () => []);
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2 + (i % 7) * 0.41;
       const dist = 12 + ((i * 29) % 165);
-      const yBase = -10.5 - (i % 5) * 2.1 + Math.sin(angle * 3) * 1.8;
-      dummy.position.set(Math.cos(angle) * dist, yBase, Math.sin(angle) * dist - 14);
-      const sx = 8.5 + (i % 7) * 2.5;
-      const sy = 3.5 + (i % 4) * 1.1;
-      const sz = 7.8 + ((i * 3) % 6) * 2.2;
-      dummy.scale.set(sx, sy, sz);
-      dummy.updateMatrix();
-      sea.setMatrixAt(i, dummy.matrix);
-      col.set(tints[i % tints.length]);
-      sea.setColorAt(i, col);
+      const y = -10.5 - (i % 5) * 2.1 + Math.sin(angle * 3) * 1.8;
+      const x = Math.cos(angle) * dist, z = Math.sin(angle) * dist - 14;
+      parts[Math.floor(((Math.atan2(z + 14, x) / (Math.PI * 2) + 1) % 1) * sectors)].push({ i, x, y, z, sx: 8.5 + (i % 7) * 2.5, sy: 3.5 + (i % 4) * 1.1, sz: 7.8 + ((i * 3) % 6) * 2.2 });
     }
-    sea.instanceMatrix.needsUpdate = true;
-    if (sea.instanceColor) sea.instanceColor.needsUpdate = true;
-    this.scene.add(sea);
+    for (const list of parts) { // slices of the sea, so what is behind you is not drawn
+      const sea = new THREE.InstancedMesh(puffGeo, seaMat, list.length);
+      list.forEach((c, k) => {
+        sea.setMatrixAt(k, m.compose(v.set(c.x, c.y, c.z), q0, sc.set(c.sx, c.sy, c.sz)));
+        sea.setColorAt(k, col.set(tints[c.i % tints.length]));
+      });
+      sea.computeBoundingSphere();
+      this.scene.add(sea);
+    }
 
     // Upper sky drifting fluffy clouds (framed cleanly around the distant Fairy Castle)
     const positions = [
@@ -397,12 +401,14 @@ export class SkyEnvironment {
       [-52, 18, 12, 4.1], [36, 22, 28, 3.5], [-18, 27, 36, 3.8],
       [4, 29, -66, 4.8], [-48, 26, -12, 3.4], [30, 17, 6, 2.8],
     ];
+    const shape = this.kit.bake(this._makeCloudCluster(1));
+    this.clouds = new THREE.InstancedMesh(shape.geometry, this.kit.material, positions.length);
+    this.clouds.frustumCulled = false;
     positions.forEach(([x, y, z, s], idx) => {
-      const c = this._makeCloudCluster(s, idx % 2 === 0 ? 0xffffff : 0xffedf5);
-      c.position.set(x, y, z);
-      this.scene.add(c);
-      this.driftingClouds.push({ mesh: c, baseX: x, speed: 0.24 + (idx % 3) * 0.12, phase: idx * 1.1 });
+      this.clouds.setColorAt(idx, col.set(idx % 2 === 0 ? 0xffffff : 0xffedf5));
+      this.driftingClouds.push({ x, y, z, s, speed: 0.24 + (idx % 3) * 0.12, phase: idx * 1.1 });
     });
+    this.scene.add(this.clouds);
   }
 
   _buildBalloon() {
@@ -489,25 +495,21 @@ export class SkyEnvironment {
     // Glowing sky-blue halo arc behind the castle spire!
     const halo = new THREE.Mesh(
       new THREE.TorusGeometry(9.5, 0.34, 8, 42, Math.PI * 1.15),
-      new THREE.MeshBasicMaterial({ color: '#8AEFFF', transparent: true, opacity: 0.78 }),
+      new THREE.MeshBasicMaterial({ color: '#8AEFFF' }),
     );
     halo.position.set(0, 6.5, -2.0);
     halo.rotation.z = -0.22;
     castle.add(halo);
 
-    // Mini distant waterfall spilling off castle island + soft cloud base wrap
-    const wf = new THREE.Mesh(
-      new THREE.BoxGeometry(2.2, 16, 0.5),
-      new THREE.MeshBasicMaterial({ color: '#9BE5FF', transparent: true, opacity: 0.7 }),
-    );
-    wf.position.set(1.5, -8, 10.5);
-    castle.add(wf);
+    // Distant waterfall spilling off castle island + soft cloud base wrap
+    this.farFall = { x: 59.5, y: 18.4, z: -67.3, height: 17 };
     const baseCloud = this._makeCloudCluster(5.8, 0xffffff);
     baseCloud.position.set(0, -6.5, 0);
     castle.add(baseCloud);
 
+    const far = new THREE.Group();
     castle.position.set(58, 18, -78);
-    this.scene.add(castle);
+    far.add(castle);
 
     // 2. Distant Sakura Blossom Islet (East-South horizon)
     const islet = new THREE.Group();
@@ -523,8 +525,10 @@ export class SkyEnvironment {
       islet.add(b);
     }
     islet.add(ib, it, trunk);
-    islet.position.set(52, 8, 22);
-    this.scene.add(islet);
+    // Well clear of the islands one can stand on: up close they are only rough shapes.
+    islet.position.set(82, 12, 38);
+    islet.scale.setScalar(1.5);
+    far.add(islet);
 
     // 3. Distant Windmill Islet (West-North horizon)
     const wmIsl = new THREE.Group();
@@ -536,56 +540,17 @@ export class SkyEnvironment {
     const cap = new THREE.Mesh(new THREE.ConeGeometry(1.4, 1.4, 8), new THREE.MeshStandardMaterial({ color: '#FFB8D2' }));
     cap.position.y = 5.1;
     wmIsl.add(wb, wt, tower, cap);
-    wmIsl.position.set(-54, 10, 14);
-    this.scene.add(wmIsl);
+    wmIsl.position.set(-88, 14, 28);
+    wmIsl.scale.setScalar(1.5);
+    far.add(wmIsl);
+    const still = (o) => { const m = this.kit.bake(o, { world: true, cast: false }); m.receiveShadow = false; this.scene.add(m); };
+    [castle, islet, wmIsl].forEach(still);
   }
 
-  _buildWaterfall(x, y, z, height) {
-    const g = new THREE.Group();
-    // Sparkling sky-blue water pond basin at the lip
-    const pond = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.5, 1.5, 0.14, 14),
-      new THREE.MeshStandardMaterial({
-        color: '#8BE6FF',
-        emissive: '#38B8E8',
-        emissiveIntensity: 0.25,
-        roughness: 0.15,
-        transparent: true,
-        opacity: 0.86,
-      }),
-    );
-    pond.position.set(x, y + 0.55, z - 0.85);
-    g.add(pond);
-
-    // Multi-layered shimmering water curtain
-    const outerStream = new THREE.Mesh(
-      new THREE.BoxGeometry(1.9, height, 0.36),
-      new THREE.MeshBasicMaterial({ color: '#8BE3FF', transparent: true, opacity: 0.72 }),
-    );
-    outerStream.position.set(x, y - height * 0.5 + 0.35, z);
-    const innerFoam = new THREE.Mesh(
-      new THREE.BoxGeometry(1.2, height, 0.42),
-      new THREE.MeshBasicMaterial({ color: '#E8FAFF', transparent: true, opacity: 0.45 }),
-    );
-    innerFoam.position.set(x, y - height * 0.5 + 0.35, z + 0.04);
-    g.add(outerStream, innerFoam);
-
-    // Billowing mist foam clouds at top lip & bottom cloud sea
-    const foamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
-    const foams = [];
-    for (let i = 0; i < 8; i++) {
-      const f = new THREE.Mesh(new THREE.SphereGeometry(0.48 + (i % 3) * 0.18, 8, 6), foamMat);
-      const isTop = i < 3;
-      f.position.set(
-        x + ((i % 3) - 1) * 0.52,
-        isTop ? y + 0.35 : y - height + 0.85,
-        z + 0.22,
-      );
-      g.add(f);
-      foams.push({ mesh: f, baseY: f.position.y });
-    }
-    this.scene.add(g);
-    this.waterfalls.push({ innerFoam, foams, phase: x * 0.5 });
+  /** Curtains of water for every fall in the world (the foam shares the renderer's puffs). */
+  addWaterfalls(landmarks, puffs) {
+    const falls = landmarks.filter((l) => l.kind === 'waterfall').map((l) => ({ x: l.x, y: l.y, z: l.z, height: l.height || 14 }));
+    buildWaterfalls(this.scene, [...falls, this.farFall], puffs, puffs.time);
   }
 
   _buildSakuraPetals() {
@@ -644,36 +609,33 @@ export class SkyEnvironment {
     this.hemi.groundColor.lerp(p.hemiGround, alpha);
     this.hemi.intensity += (p.hemiIntensity - this.hemi.intensity) * alpha;
     this.starsMat.opacity += (p.starsOpacity - this.starsMat.opacity) * alpha;
-    this.sunHalo.material.opacity += (p.haloOpacity - this.sunHalo.material.opacity) * alpha;
-    for (const m of this.rainbowMats) {
-      m.opacity += (p.rainbowOpacity - m.opacity) * alpha;
-    }
-    if (this.sunbeamMats) {
-      for (const m of this.sunbeamMats) {
-        m.opacity += ((p.sunbeamOpacity ?? 0.2) - m.opacity) * alpha;
-      }
-    }
-    if (this.sparkleMat) {
-      this.sparkleMat.opacity += ((p.sparkleOpacity ?? 0.85) - this.sparkleMat.opacity) * alpha;
-    }
+    this.sunHalo.material.opacity += (p.haloOpacity * (this.glare ?? 1) - this.sunHalo.material.opacity) * alpha;
+    this.stars.visible = this.starsMat.opacity > 0.01;
+    this.rainbowMat.opacity += (p.rainbowOpacity - this.rainbowMat.opacity) * alpha;
+    this.sunbeamMat.opacity += (p.sunbeamOpacity * (this.glare ?? 1) - this.sunbeamMat.opacity) * alpha;
+    this.sparkleMat.opacity += (p.sparkleOpacity - this.sparkleMat.opacity) * alpha;
   }
 
-  update(dt, focusPos = null) {
+  update(dt, focusPos = null, vr = false) {
     this._t += dt;
+    this.glare = vr ? 0.4 : 1; // light added straight onto the headset's picture counts for more
     const p = TIME_PRESETS[this.timeMode] || TIME_PRESETS.day;
     this._applyPreset(p, Math.min(1, dt * 2.4));
 
-    // Gently keep directional shadow frustum centered near player
-    if (focusPos) {
-      this.sun.target.position.set(focusPos.x, focusPos.y, focusPos.z);
-      this.sun.position.set(focusPos.x + 28, focusPos.y + 44, focusPos.z + 18);
+    // The sun's shadows are drawn once and stay; they follow only when the player has walked on a few metres.
+    const c = this.sun.target.position;
+    if (focusPos && (!this._sunPlaced || Math.hypot(focusPos.x - c.x, focusPos.z - c.z) > 8 || Math.abs(focusPos.y - c.y) > 4)) {
+      this._sunPlaced = true;
+      c.set(Math.round(focusPos.x), Math.round(focusPos.y), Math.round(focusPos.z));
+      this.sun.position.set(c.x + 28, c.y + 44, c.z + 18);
+      this.onSunMoved?.();
     }
 
     // Bob both pastel hot-air balloons gracefully
     this.balloon.position.y = 13.5 + Math.sin(this._t * 0.55) * 1.1;
     this.balloon.position.x = 17 + Math.cos(this._t * 0.12) * 2.5;
     this.balloon.rotation.y = Math.sin(this._t * 0.3) * 0.25;
-    if (this.balloonLeft) {
+    {
       this.balloonLeft.position.y = 14.5 + Math.cos(this._t * 0.48) * 0.9;
       this.balloonLeft.position.x = -22 + Math.sin(this._t * 0.11) * 2.2;
       this.balloonLeft.rotation.y = Math.cos(this._t * 0.28) * 0.25;
@@ -685,19 +647,11 @@ export class SkyEnvironment {
     }
 
     // Drift sky clouds
-    for (const c of this.driftingClouds) {
-      c.mesh.position.x = c.baseX + Math.sin(this._t * 0.08 * c.speed + c.phase) * 7.5;
-    }
-
-    // Animate waterfall shimmer & foam
-    for (const wf of this.waterfalls) {
-      wf.innerFoam.material.opacity = 0.36 + 0.16 * Math.sin(this._t * 5.2 + wf.phase);
-      wf.foams.forEach((f, idx) => {
-        const s = 0.85 + 0.3 * Math.sin(this._t * 3.8 + idx * 1.1 + wf.phase);
-        f.mesh.scale.setScalar(s);
-        f.mesh.position.y = f.baseY + Math.sin(this._t * 2.4 + idx) * 0.28;
-      });
-    }
+    this.driftingClouds.forEach((c, i) => {
+      this._cm.makeScale(c.s, c.s, c.s).setPosition(c.x + Math.sin(this._t * 0.08 * c.speed + c.phase) * 7.5, c.y, c.z);
+      this.clouds.setMatrixAt(i, this._cm);
+    });
+    this.clouds.instanceMatrix.needsUpdate = true;
 
     // Drift sakura petals & golden sunlit motes
     const posAttr = this.petals.geometry.attributes.position;

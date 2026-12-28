@@ -4,12 +4,14 @@
 import * as THREE from 'three';
 import { EYE_HEIGHT_STANDING, EYE_HEIGHT_SEATED_OFFSET, ITEMS } from '../core/constants.js';
 import { applyPlushFresnel } from '../world/textures.js';
+import { plushKit } from '../world/plush.js';
 
 export class PlayerRig {
   constructor(renderer, scene, camera, voxelWorld, state, audio) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
+    this.kit = plushKit();
     this.world = voxelWorld;
     this.state = state;
     this.audio = audio;
@@ -83,6 +85,7 @@ export class PlayerRig {
     this.desktopHandAnchor.add(this.desktopHeldAnchor);
 
     this._handSwing = 0;
+    this._minis = new Map();
     this._heldVisible = true;
     this._lastWatchHandedness = null;
     this._blockTextures = null;
@@ -125,7 +128,10 @@ export class PlayerRig {
     const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.062, 0.15, 14), furMat);
     wrist.rotation.x = Math.PI / 2;
     wrist.position.z = 0.11;
-    g.add(palm, thumb, wrist);
+    const cuff = new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 10), furMat);
+    cuff.scale.z = 0.6;
+    cuff.position.z = 0.185;
+    g.add(palm, thumb, wrist, cuff);
 
     if (withWatch) {
       // Glowing pastel cloud wristband watch (05_VR操作とメニュー.jpg & 06_クラフトと持ち物.jpg!)
@@ -134,24 +140,9 @@ export class PlayerRig {
         new THREE.MeshStandardMaterial({ color: '#9FD6FF', emissive: '#58B4FF', emissiveIntensity: 0.65 }),
       );
       band.position.z = 0.095;
-      const wc = document.createElement('canvas');
-      wc.width = 128; wc.height = 128;
-      const wctx = wc.getContext('2d');
-      wctx.fillStyle = '#6DC4FF';
-      wctx.fillRect(0, 0, 128, 128);
-      wctx.strokeStyle = '#E0FAFF';
-      wctx.lineWidth = 10;
-      wctx.strokeRect(8, 8, 112, 112);
-      // Cute white cloud silhouette emblem
-      wctx.fillStyle = '#FFFFFF';
-      for (const [cx, cy, r] of [[44, 72, 18], [64, 58, 23], [86, 72, 17], [56, 76, 16], [74, 76, 16]]) {
-        wctx.beginPath(); wctx.arc(cx, cy, r, 0, Math.PI * 2); wctx.fill();
-      }
-      const wTex = new THREE.CanvasTexture(wc);
-      wTex.colorSpace = THREE.SRGBColorSpace;
       const face = new THREE.Mesh(
         new THREE.BoxGeometry(0.062, 0.02, 0.062),
-        new THREE.MeshStandardMaterial({ map: wTex, emissiveMap: wTex, emissive: '#A8ECFF', emissiveIntensity: 0.75 }),
+        new THREE.MeshStandardMaterial({ map: this.kit.textures.watch, emissive: '#A8ECFF', emissiveIntensity: 0.22 }),
       );
       face.position.set(0, 0.06, 0.095);
       g.add(band, face);
@@ -159,12 +150,12 @@ export class PlayerRig {
       // Delicate glowing pastel cyan wrist ring (matches image.png right hand!)
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(0.058, 0.006, 8, 20),
-        new THREE.MeshBasicMaterial({ color: '#B4F0FF', transparent: true, opacity: 0.85 }),
+        new THREE.MeshBasicMaterial({ color: '#B4F0FF' }),
       );
       ring.position.z = 0.085;
       g.add(ring);
     }
-    return g;
+    return this.kit.bake(g, { cast: false });
   }
 
   _syncControllerHandVisuals() {
@@ -257,7 +248,7 @@ export class PlayerRig {
     const ctx = canvas.getContext('2d');
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false });
     const sprite = new THREE.Sprite(mat);
     sprite.scale.set(sx, sy, 1);
     sprite.renderOrder = 15;
@@ -279,7 +270,10 @@ export class PlayerRig {
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = fg;
-    ctx.font = `900 ${Math.round(h * 0.36)}px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif`;
+    const font = (px) => { ctx.font = `900 ${Math.round(px)}px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif`; };
+    font(h * 0.36);
+    const over = ctx.measureText(text).width / (w - 52);
+    if (over > 1) font((h * 0.36) / over);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, w / 2, h / 2 + 1);
@@ -567,11 +561,13 @@ export class PlayerRig {
       return g;
     };
 
-    while (this.desktopHeldAnchor.children.length) this.desktopHeldAnchor.remove(this.desktopHeldAnchor.children[0]);
-    this.desktopHeldAnchor.add(makeMini());
-
-    while (this.vrHeldAnchor.children.length) this.vrHeldAnchor.remove(this.vrHeldAnchor.children[0]);
-    this.vrHeldAnchor.add(makeMini());
+    const key = `${itemId}|${itemId === 'dye_brush' ? this.state.getCurrentDye().hex : ''}|${!!this._miniBoxGeo}`;
+    let mini = this._minis.get(key);
+    if (!mini) this._minis.set(key, (mini = this.kit.bake(makeMini()).geometry));
+    for (const a of [this.desktopHeldAnchor, this.vrHeldAnchor]) {
+      if (!a.children.length) { const m = new THREE.Mesh(mini, this.kit.material); m.receiveShadow = true; a.add(m); }
+      a.children[0].geometry = mini;
+    }
   }
 
   getDominantController() {
@@ -597,6 +593,12 @@ export class PlayerRig {
     this.velY = 0;
     this.lastSafePos.set(x, y, z);
     if (this.audio) this.audio.playTeleport();
+  }
+
+  /** Turn the whole room so that the player looks along `yaw` (only ever on a button press, like a warp). */
+  faceYaw(yaw) {
+    const d = this.camera.getWorldDirection(this._v || (this._v = new THREE.Vector3()));
+    this.root.rotation.y += yaw - Math.atan2(-d.x, -d.z);
   }
 
   /** Get world-space aim ray { origin, dir } from VR dominant hand OR Desktop center camera. */

@@ -2,6 +2,7 @@
 // Single-Focus 3D Action Signpost, Glowing Ep.3 House Plot Frame & Animated Rainbow Bridge Arches!
 import * as THREE from 'three';
 import { SKY_BRIDGES } from './bridges.js';
+import { plushKit } from './plush.js';
 
 export class GuidanceSystem {
   constructor(scene) {
@@ -15,16 +16,21 @@ export class GuidanceSystem {
     this.beaconGroup = new THREE.Group();
     this.beaconGroup.visible = false;
 
-    const beamGeo = new THREE.CylinderGeometry(0.18, 0.42, 16, 14, 1, true);
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: '#FFE87A',
-      transparent: true,
-      opacity: 0.24,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    this.beam = new THREE.Mesh(beamGeo, beamMat);
+    // A soft pillar of light: one upright card that always turns to the player.
+    const bc = document.createElement('canvas');
+    bc.width = 64; bc.height = 128;
+    const bx = bc.getContext('2d');
+    const across = bx.createLinearGradient(0, 0, 64, 0), up = bx.createLinearGradient(0, 0, 0, 128);
+    for (const [o, a] of [[0, 0], [0.3, 0.28], [0.5, 1], [0.7, 0.28], [1, 0]]) across.addColorStop(o, `rgba(255,240,170,${a})`);
+    for (const [o, a] of [[0, 0], [0.45, 0.7], [1, 1]]) up.addColorStop(o, `rgba(0,0,0,${a})`);
+    bx.fillStyle = across; bx.fillRect(0, 0, 64, 128);
+    bx.globalCompositeOperation = 'destination-in';
+    bx.fillStyle = up; bx.fillRect(0, 0, 64, 128);
+    const beamTex = new THREE.CanvasTexture(bc);
+    beamTex.colorSpace = THREE.SRGBColorSpace;
+    this.beam = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 16), new THREE.MeshBasicMaterial({
+      map: beamTex, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
     this.beam.position.y = 8.4;
 
     const starGeo = new THREE.OctahedronGeometry(0.36, 0);
@@ -65,31 +71,20 @@ export class GuidanceSystem {
     scene.add(this.beaconGroup);
 
     // 2. Flowing 3D Stardust Firefly Trail (6 delicate foot-level glowing orbs drifting from feet -> target!)
-    this.trailGroup = new THREE.Group();
-    this.trailOrbs = [];
     const trailCols = ['#FFE97A', '#FFA8D6', '#84DCFF', '#C4A8FF', '#94ECC0', '#FFD87A'];
-    const orbGeo = new THREE.SphereGeometry(0.068, 10, 8);
-    const glowRingGeo = new THREE.SphereGeometry(0.12, 8, 6);
-    for (let i = 0; i < 6; i++) {
-      const wrap = new THREE.Group();
-      const coreMat = new THREE.MeshBasicMaterial({
-        color: trailCols[i],
-        transparent: true,
-        opacity: 0.9,
-      });
-      const glowMat = new THREE.MeshBasicMaterial({
-        color: trailCols[i],
-        transparent: true,
-        opacity: 0.28,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      });
-      wrap.add(new THREE.Mesh(orbGeo, coreMat), new THREE.Mesh(glowRingGeo, glowMat));
-      wrap.visible = false;
-      this.trailGroup.add(wrap);
-      this.trailOrbs.push({ wrap, coreMat, glowMat, baseCol: trailCols[i], phase: i / 6 });
-    }
-    scene.add(this.trailGroup);
+    this.trailOrbs = trailCols.map((c, i) => ({ col: new THREE.Color(c), phase: i / 6 }));
+    const orbs = (r, mat) => {
+      const m = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial(mat), 6);
+      m.setColorAt(0, this.trailOrbs[0].col);
+      m.frustumCulled = false;
+      m.visible = false;
+      scene.add(m);
+      return m;
+    };
+    this.trailCore = orbs(0.068, {});
+    this.trailGlow = orbs(0.13, { transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
+    this._m = new THREE.Matrix4();
+    this._c = new THREE.Color();
 
     // 3. Single-Focus World-Space 3D Action Signpost (floats ONLY over the current active objective!)
     this._signCanvas = document.createElement('canvas');
@@ -121,7 +116,7 @@ export class GuidanceSystem {
     this.blueprintPreviewGroup.visible = false;
     scene.add(this.blueprintPreviewGroup);
 
-    // 4c. Laid-Down 3D Blueprint Parchment Mat + Interactive 9-Slot Layer-by-Layer Ghost Pool!
+    // 4c. Laid-Down 3D Blueprint Parchment Mat + Interactive Layer-by-Layer Ghost Pool!
     this.blueprintMatGroup = this._buildBlueprintMat();
     this.blueprintMatGroup.visible = false;
     scene.add(this.blueprintMatGroup);
@@ -325,6 +320,7 @@ export class GuidanceSystem {
     const gemGeo = new THREE.OctahedronGeometry(0.11, 0);
     const gemMat = new THREE.MeshBasicMaterial({ color: '#FFE67A' });
     this._bpMatGems = [];
+    this._bpMatStakes = [];
     for (const [cx, cz] of [[-1.65, -1.65], [1.65, -1.65], [-1.65, 1.65], [1.65, 1.65]]) {
       const st = new THREE.Mesh(stakeGeo, stakeMat);
       st.position.set(cx, 0.27, cz);
@@ -332,6 +328,7 @@ export class GuidanceSystem {
       gm.position.set(cx, 0.68, cz);
       g.add(st, gm);
       this._bpMatGems.push(gm);
+      this._bpMatStakes.push(st, gm);
     }
     return g;
   }
@@ -339,12 +336,13 @@ export class GuidanceSystem {
   _buildBlueprintGhostPool() {
     const boxGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
     const edgeGeo = new THREE.EdgesGeometry(boxGeo);
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       const wrap = new THREE.Group();
       const fillMat = new THREE.MeshBasicMaterial({
+        map: plushKit().textures.ghostFace || null,
         color: '#FFF4DA',
         transparent: true,
-        opacity: 0.36,
+        opacity: 0.5,
         depthWrite: false,
       });
       const edgeMat = new THREE.LineBasicMaterial({
@@ -395,75 +393,79 @@ export class GuidanceSystem {
     }
   }
 
-  _buildBridgeArches() {
-    const rainbowCols = ['#FFA8CE', '#FFE084', '#A4F0D0', '#96D8FF', '#CBB8FF'];
-    for (const br of SKY_BRIDGES) {
-      const g = new THREE.Group();
-      const midX = (br.from.x + br.to.x) * 0.5 + 0.5;
-      const midY = (br.from.y + br.to.y) * 0.5 + 0.6;
-      const midZ = (br.from.z + br.to.z) * 0.5 + 0.5;
-      const dx = br.to.x - br.from.x;
-      const dz = br.to.z - br.from.z;
-      const dist = Math.hypot(dx, dz);
-      const yaw = Math.atan2(dx, dz);
-
-      const openGroup = new THREE.Group();
-      openGroup.position.set(midX, midY, midZ);
-      openGroup.rotation.y = yaw;
-
-      const archRadius = Math.max(2.6, Math.min(6.2, dist * 0.42));
-      rainbowCols.forEach((hex, idx) => {
-        const arc = new THREE.Mesh(
-          new THREE.TorusGeometry(archRadius - idx * 0.14, 0.075, 8, 28, Math.PI),
-          new THREE.MeshBasicMaterial({
-            color: hex,
-            transparent: true,
-            opacity: 0.56,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-          }),
-        );
-        arc.rotation.y = Math.PI / 2;
-        openGroup.add(arc);
-      });
-
-      // Glowing star orbs at start & end of the bridge
-      const orbGeo = new THREE.SphereGeometry(0.24, 12, 10);
-      const orbMat = new THREE.MeshBasicMaterial({ color: br.color || '#FFF0A0' });
-      for (const end of [br.from, br.to]) {
-        const orb = new THREE.Mesh(orbGeo, orbMat);
-        orb.position.set(end.x + 0.5, end.y + 1.55, end.z + 0.5);
-        g.add(orb);
-      }
-
-      openGroup.visible = false;
-      g.visible = false;
-      g.add(openGroup);
-      this.bridgeGroup.add(g);
-      this._bridgeMeshes.set(br.toIsland, { root: g, openGroup });
+  /** Shape of one bridge's rainbow, a gate across it that fades out at the feet, or of the lamp orbs beside its ends. */
+  _bridgeShape(br, orbs) {
+    const pos = [], col = [], index = [], c = new THREE.Color();
+    const push = (geo, matrix, hex, fade = 0) => {
+      const o = pos.length / 3, p = geo.attributes.position, v = new THREE.Vector3();
+      c.set(hex);
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(matrix); const k = fade ? Math.min(1, Math.max(0, v.y / fade)) : 1; pos.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b, k); }
+      for (let i = 0; i < geo.index.count; i++) index.push(o + geo.index.getX(i));
+    };
+    const dx = br.to.x - br.from.x, dz = br.to.z - br.from.z, len = Math.hypot(dx, dz) || 1;
+    if (orbs) {
+      for (const e of [br.from, br.to]) for (const s of [-2.1, 2.1]) push(new THREE.SphereGeometry(0.2, 10, 8), new THREE.Matrix4().makeTranslation(e.x + 0.5 - (dz / len) * s, e.y + 1.35, e.z + 0.5 + (dx / len) * s), br.color || '#FFF0A0');
+    } else {
+      const m = new THREE.Matrix4().makeRotationY(Math.atan2(dx, dz));
+      const r = Math.max(3.4, Math.min(6.2, len * 0.42));
+      ['#FF93BE', '#FFD063', '#86E8BC', '#74C8FF', '#B79CFF'].forEach((hex, i) => push(new THREE.TorusGeometry(r - i * 0.15, 0.078, 6, 26, Math.PI), m, hex, r * 0.45));
     }
+    return { pos, col, index };
+  }
+
+  _bridgeMesh(shapes, material) {
+    const g = new THREE.BufferGeometry(), pos = [], col = [], index = [];
+    for (const { s, x = 0, y = 0, z = 0 } of shapes) {
+      const o = pos.length / 3;
+      for (let i = 0; i < s.pos.length; i += 3) pos.push(s.pos[i] + x, s.pos[i + 1] + y, s.pos[i + 2] + z);
+      for (const c of s.col) col.push(c);
+      for (const i of s.index) index.push(o + i);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    g.setIndex(index);
+    const m = new THREE.Mesh(g, material);
+    m.frustumCulled = false;
+    this.bridgeGroup.add(m);
+    return m;
+  }
+
+  _buildBridgeArches() {
+    this._arcMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false });
+    this._orbMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    for (const br of SKY_BRIDGES) {
+      const mid = { x: (br.from.x + br.to.x) * 0.5 + 0.5, y: (br.from.y + br.to.y) * 0.5 + 0.6, z: (br.from.z + br.to.z) * 0.5 + 0.5 };
+      this._bridgeMeshes.set(br.toIsland, { arc: this._bridgeShape(br, false), orbs: this._bridgeShape(br, true), mid, open: false });
+    }
+  }
+
+  /** All open arches are one mesh; one that is just opening is on its own until it has popped up. */
+  _meltArches() {
+    for (const m of [this._arcs, this._orbs]) if (m) { this.bridgeGroup.remove(m); m.geometry.dispose(); }
+    this._arcs = this._orbs = null;
+    const open = [...this._bridgeMeshes].filter(([, e]) => e.open);
+    if (!open.length) return;
+    this._orbs = this._bridgeMesh(open.map(([, e]) => ({ s: e.orbs })), this._orbMat);
+    const still = open.filter(([id]) => !this._archReveals.has(id));
+    if (still.length) this._arcs = this._bridgeMesh(still.map(([, e]) => ({ s: e.arc, ...e.mid })), this._arcMat);
   }
 
   syncBridges(unlockedIslandIds) {
     const unlocked = new Set(unlockedIslandIds || ['village']);
-    for (const [islandId, entry] of this._bridgeMeshes.entries()) {
-      const open = unlocked.has(islandId);
-      entry.root.visible = open;
-      entry.openGroup.visible = open;
-      if (open && !this._archReveals.has(islandId)) {
-        entry.openGroup.scale.setScalar(1);
-      }
-    }
+    for (const [islandId, e] of this._bridgeMeshes) e.open = unlocked.has(islandId);
+    this._meltArches();
   }
 
   /** Play elastic scale-in reveal on a freshly built Rainbow Sky Bridge arch! */
   playBridgeArchReveal(islandId) {
-    const entry = this._bridgeMeshes.get(islandId);
-    if (!entry) return;
-    entry.root.visible = true;
-    entry.openGroup.visible = true;
-    entry.openGroup.scale.setScalar(0.01);
+    const e = this._bridgeMeshes.get(islandId);
+    if (!e) return;
+    e.open = true;
     this._archReveals.set(islandId, 0);
+    e.pop = this._bridgeMesh([{ s: e.arc }], this._arcMat);
+    e.pop.position.set(e.mid.x, e.mid.y, e.mid.z);
+    e.pop.scale.setScalar(0.01);
+    this._meltArches();
   }
 
   /** Briefly pulse the stardust trail in rainbow colors (ideal VR cue when a new bridge opens!). */
@@ -471,11 +473,13 @@ export class GuidanceSystem {
     this._rainbowTrailTimer = Math.max(this._rainbowTrailTimer, seconds);
   }
 
-  setTarget(pos) {
+  /** lift: how much higher the star hangs, to clear something being built under it. */
+  setTarget(pos, lift = 0) {
+    this._starY = 2.75 + lift;
     if (!pos) {
       this.targetPos = null;
       this.beaconGroup.visible = false;
-      for (const o of this.trailOrbs) o.wrap.visible = false;
+      this.trailCore.visible = this.trailGlow.visible = false;
       return;
     }
     const next = new THREE.Vector3(pos.x, pos.y, pos.z);
@@ -505,19 +509,22 @@ export class GuidanceSystem {
     this.blueprintPreviewGroup.visible = this.visible;
   }
 
-  /** Show or hide the laid-down 3D Blueprint Parchment Mat on the ground at `origin`. */
-  setBlueprintMat(origin, active = true) {
+  /** Show or hide the laid-down blueprint at `origin`. A story building has no parchment, only its stakes ({ w, d }). */
+  setBlueprintMat(origin, active = true, site = null) {
     if (!origin || !active) {
       this._bpMatActive = false;
       this.blueprintMatGroup.visible = false;
       return;
     }
     this._bpMatActive = true;
-    this.blueprintMatGroup.position.set(origin.x + 1.5, origin.y, origin.z + 1.5);
+    const w = site?.w || 3, d = site?.d || 3;
+    this.blueprintMatGroup.position.set(origin.x + w / 2, origin.y, origin.z + d / 2);
+    this._bpMatPlane.visible = !site;
+    for (const s of this._bpMatStakes) { s.position.x = Math.sign(s.position.x) * (w / 2 + 0.15); s.position.z = Math.sign(s.position.z) * (d / 2 + 0.15); }
     this.blueprintMatGroup.visible = this.visible;
   }
 
-  /** Populate the interactive 9-slot 3D Blueprint Ghost Pool with the missing cells of the active layer. */
+  /** Populate the 3D Blueprint Ghost Pool (one slot per cell of the biggest layer) with the missing cells of the active layer. */
   setBlueprintCells(cells = []) {
     this._bpActiveCells = Array.isArray(cells) ? cells : [];
     const hasAny = this._bpActiveCells.length > 0;
@@ -540,7 +547,7 @@ export class GuidanceSystem {
       slot.edges.visible = !isLantern;
       slot.lanternGroup.visible = isLantern;
       if (!isLantern) {
-        slot.fillMat.color.set(cell.color || '#FFF4DA');
+        slot.tint = (slot.tint || new THREE.Color()).set(cell.color || '#FFF4DA').lerp(this._c.set('#B8F6FF'), 0.35);
       }
     }
   }
@@ -687,7 +694,7 @@ export class GuidanceSystem {
     return { dist: Math.round(dist), arrow };
   }
 
-  update(dt, playerPos = null) {
+  update(dt, playerPos = null, vr = false) {
     this._t += dt;
     if (this._rainbowTrailTimer > 0) this._rainbowTrailTimer = Math.max(0, this._rainbowTrailTimer - dt);
 
@@ -695,67 +702,50 @@ export class GuidanceSystem {
     if (this.targetPos && this.beaconGroup.visible) {
       this.beaconGroup.position.lerp(this.targetPos, Math.min(1, dt * 8));
       this.star.rotation.y = this._t * 1.9;
-      this.star.position.y = 2.75 + Math.sin(this._t * 3.1) * 0.24;
+      this.star.position.y = this._starY + Math.sin(this._t * 3.1) * 0.24;
       this.halo.position.y = this.star.position.y;
       this.halo.rotation.z = this._t * 1.4;
       const pulse = 0.85 + 0.25 * Math.sin(this._t * 3.6);
       this.groundRing.scale.setScalar(pulse);
-      this.beam.material.opacity = 0.18 + 0.08 * Math.sin(this._t * 2.4);
+      this.beam.material.opacity = (0.46 + 0.12 * Math.sin(this._t * 2.4)) * (vr ? 0.6 : 1);
+      if (playerPos) this.beam.rotation.y = Math.atan2(playerPos.x - this.beaconGroup.position.x, playerPos.z - this.beaconGroup.position.z);
+      this.trailGlow.material.opacity = vr ? 0.16 : 0.4;
     }
 
     // 2. Flowing Stardust Trail hugging the ground from player feet -> active target (auto-hides within 3.5m!)
-    const showTrail = this.visible && this.targetPos && playerPos;
+    const dx = this.targetPos && playerPos ? this.targetPos.x - playerPos.x : 0;
+    const dz = this.targetPos && playerPos ? this.targetPos.z - playerPos.z : 0;
+    const horizDist = Math.hypot(dx, dz);
+    const showTrail = this.visible && horizDist >= 3.5;
+    this.trailCore.visible = this.trailGlow.visible = showTrail;
     if (showTrail) {
-      const dx = this.targetPos.x - playerPos.x;
-      const dz = this.targetPos.z - playerPos.z;
-      const horizDist = Math.hypot(dx, dz);
-      if (horizDist < 3.5) {
-        for (const o of this.trailOrbs) o.wrap.visible = false;
-      } else {
-        const fadeNear = Math.min(1, (horizDist - 3.5) / 2.2);
-        const dirX = dx / horizDist;
-        const dirZ = dz / horizDist;
-        const startX = playerPos.x + dirX * 1.6;
-        const startY = playerPos.y + 0.22;
-        const startZ = playerPos.z + dirZ * 1.6;
-        const endDist = Math.min(horizDist - 1.1, 14.0);
-        const endX = playerPos.x + dirX * endDist;
-        const endY = this.targetPos.y + 0.22;
-        const endZ = playerPos.z + dirZ * endDist;
-        const rainbowActive = this._rainbowTrailTimer > 0;
-
-        for (let i = 0; i < this.trailOrbs.length; i++) {
-          const o = this.trailOrbs[i];
-          const u = (this._t * 0.42 + o.phase) % 1;
-          const arcY = Math.sin(u * Math.PI) * 0.24 + Math.sin(this._t * 3.5 + i) * 0.05;
-          const sway = Math.sin(u * Math.PI * 2 + this._t * 2.2) * 0.26;
-          const px = startX + (endX - startX) * u - dirZ * sway;
-          const py = startY + (endY - startY) * u + arcY;
-          const pz = startZ + (endZ - startZ) * u + dirX * sway;
-          o.wrap.position.set(px, py, pz);
-          o.wrap.visible = true;
-          const edgeFade = Math.sin(u * Math.PI);
-          const sc = (0.68 + 0.48 * edgeFade) * (rainbowActive ? 1.32 : 1.0);
-          o.wrap.scale.setScalar(sc);
-          o.coreMat.opacity = Math.min(0.95, fadeNear * edgeFade * 1.15);
-          o.glowMat.opacity = Math.min(0.38, fadeNear * edgeFade * (rainbowActive ? 0.6 : 0.34));
-          if (rainbowActive) {
-            o.coreMat.color.setHSL(((this._t * 0.7 + i * 0.16) % 1), 0.9, 0.74);
-            o.glowMat.color.copy(o.coreMat.color);
-          } else {
-            o.coreMat.color.set(o.baseCol);
-            o.glowMat.color.set(o.baseCol);
-          }
-        }
-      }
-    } else {
-      for (const o of this.trailOrbs) o.wrap.visible = false;
+      const fadeNear = Math.min(1, (horizDist - 3.5) / 2.2);
+      const dirX = dx / horizDist, dirZ = dz / horizDist;
+      const startX = playerPos.x + dirX * 1.6, startY = playerPos.y + 0.22, startZ = playerPos.z + dirZ * 1.6;
+      const endDist = Math.min(horizDist - 1.1, 14.0);
+      const endX = playerPos.x + dirX * endDist, endY = this.targetPos.y + 0.22, endZ = playerPos.z + dirZ * endDist;
+      const rainbow = this._rainbowTrailTimer > 0;
+      this.trailOrbs.forEach((o, i) => {
+        const u = (this._t * 0.42 + o.phase) % 1;
+        const arcY = Math.sin(u * Math.PI) * 0.24 + Math.sin(this._t * 3.5 + i) * 0.05;
+        const sway = Math.sin(u * Math.PI * 2 + this._t * 2.2) * 0.26;
+        const fade = Math.sin(u * Math.PI) * fadeNear;
+        const s = Math.max(0.001, fade * (rainbow ? 1.5 : 1.15));
+        this._m.makeScale(s, s, s).setPosition(startX + (endX - startX) * u - dirZ * sway, startY + (endY - startY) * u + arcY, startZ + (endZ - startZ) * u + dirX * sway);
+        if (rainbow) this._c.setHSL((this._t * 0.7 + i * 0.16) % 1, 0.9, 0.74); else this._c.copy(o.col);
+        for (const m of [this.trailCore, this.trailGlow]) { m.setMatrixAt(i, this._m); m.setColorAt(i, this._c); }
+      });
+      for (const m of [this.trailCore, this.trailGlow]) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
     }
 
     // 3. Gentle float on the single 3D Action Signpost
-    this.signSprite.visible = this.visible && !!this._signActive;
+    this.signSprite.visible = this.visible && !!this._signActive && !this.signCovered;
     if (this.signSprite.visible) {
-      this.signSprite.position.y = this._signBaseY + Math.sin(this._t * 2.8) * 0.08;
+      const sp = this.signSprite.position;
+      sp.y = this._signBaseY + Math.sin(this._t * 2.8) * 0.08;
+      // Close by it would fill the view: from 6 m in it keeps the size it has at 6 m.
+      const k = playerPos ? Math.max(0.4, Math.min(1, Math.hypot(sp.x - playerPos.x, sp.z - playerPos.z, sp.y - playerPos.y - 1.5) / 6)) : 1;
+      this.signSprite.scale.set(2.55 * k, 0.56 * k, 1);
     }
 
     // 4. Recommended Sunny House Plot Marker (before blueprint is laid down!)
@@ -789,13 +779,14 @@ export class GuidanceSystem {
         if (!s.cell) continue;
         const key = `${s.cell.x},${s.cell.y},${s.cell.z}`;
         const hovered = key === this._bpHoveredKey;
+        s.fillMat.depthTest = s.edgeMat.depthTest = s.lCoreMat.depthTest = !hovered; // the one you point at shines through what is in front
         if (s.cell.kind === 'lantern') {
           s.lCoreMat.opacity = hovered ? 0.88 : (0.5 + b * 0.28);
           s.wrap.position.y = s.baseY + Math.sin(this._t * 3.6) * 0.05;
           s.wrap.scale.setScalar(hovered ? 1.15 : (1.0 + b * 0.06));
         } else {
-          s.fillMat.color.set(hovered ? '#FFF9B0' : (s.cell.color || '#FFF4DA'));
-          s.fillMat.opacity = hovered ? 0.68 : (0.28 + b * 0.16);
+          if (hovered) s.fillMat.color.set('#FFF1A0'); else s.fillMat.color.copy(s.tint);
+          s.fillMat.opacity = hovered ? 0.85 : (0.42 + b * 0.24);
           s.edgeMat.color.set(hovered ? '#FFE054' : '#FFFFFF');
           s.wrap.position.y = s.baseY + Math.sin(this._t * 2.6 + i * 0.7) * 0.025;
           s.wrap.scale.setScalar(hovered ? 1.04 : 1.0);
@@ -804,18 +795,15 @@ export class GuidanceSystem {
     }
 
     // 5. Elastic reveal animation for newly unlocked Rainbow Bridge Light Arches
-    for (const [islandId, p] of Array.from(this._archReveals.entries())) {
-      const next = Math.min(1, p + dt * 1.35);
-      const entry = this._bridgeMeshes.get(islandId);
-      if (entry) {
-        // Elastic ease-out pop (0 -> 1.06 -> 1.0)
-        const s = next < 0.75
-          ? (next / 0.75) * 1.06
-          : 1.06 - ((next - 0.75) / 0.25) * 0.06;
-        entry.openGroup.scale.setScalar(Math.max(0.01, s));
-      }
-      if (next >= 1) this._archReveals.delete(islandId);
-      else this._archReveals.set(islandId, next);
+    for (const [islandId, p] of this._archReveals) {
+      const next = Math.min(1, p + dt * 1.35), e = this._bridgeMeshes.get(islandId);
+      // Elastic ease-out pop (0 -> 1.06 -> 1.0)
+      e.pop.scale.setScalar(Math.max(0.01, next < 0.75 ? (next / 0.75) * 1.06 : 1.06 - ((next - 0.75) / 0.25) * 0.06));
+      if (next < 1) { this._archReveals.set(islandId, next); continue; }
+      this._archReveals.delete(islandId);
+      this.bridgeGroup.remove(e.pop);
+      e.pop.geometry.dispose();
+      this._meltArches();
     }
   }
 }

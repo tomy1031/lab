@@ -34,6 +34,8 @@ export class VRWristMenu {
     const mat = new THREE.MeshBasicMaterial({
       map: this.texture,
       transparent: true,
+      toneMapped: false,
+      fog: false,
       side: THREE.DoubleSide,
     });
     this.mesh = new THREE.Mesh(geo, mat);
@@ -165,8 +167,16 @@ export class VRWristMenu {
       ctx.font = 'bold 20px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      const goalTxt = `${t(lang, 'vrGoalPrefix')} [${t(lang, 'stepShort', { ep: activeQ.ep })}] ${L(activeQ, 'stepHint', lang) || L(activeQ, 'desc', lang)}`;
-      ctx.fillText(goalTxt.slice(0, 44), 252, 46);
+      const goalTxt = `★ ${t(lang, 'stepShort', { ep: activeQ.ep })}  ${L(activeQ, 'title', lang).replace(/^\d+-\d+\.\s*/, '')}`;
+      ctx.fillText(goalTxt, 252, 46, 480);
+      ctx.fillStyle = this.hoveredId === 'goal' ? '#FF86B2' : '#FFFFFF';
+      ctx.beginPath(); ctx.roundRect(744, 29, 170, 34, 14); ctx.fill();
+      ctx.fillStyle = this.hoveredId === 'goal' ? '#FFFFFF' : '#8C5800';
+      ctx.font = 'bold 17px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(t(lang, 'vrGoalRead'), 829, 47);
+      ctx.font = 'bold 20px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
+      this._addBtn('goal', 236, 24, 756, 44, () => { this.toggle(false); this.cb?.onReadStory?.(); });
       ctx.textAlign = 'right';
       ctx.fillStyle = '#8C5800';
       ctx.fillText(prog, 976, 46);

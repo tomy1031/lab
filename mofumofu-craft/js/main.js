@@ -2,6 +2,7 @@
 // Three.js / WebXR, 16 floating sky islands, 16 original plush residents + 14 animals,
 // 5-chapter 30-episode story, radiant pastel bloom, bilingual JA/EN UI & offline PWA.
 import * as THREE from 'three';
+import { VR_EXPOSURE } from './world/look.js';
 import { ISLANDS, ITEMS, MAX_REACH, PLACEABLE_KINDS, RESIDENTS_DATA, STORY_CHAPTERS } from './core/constants.js';
 import { t, L } from './core/i18n.js';
 import { GameState } from './core/state.js';
@@ -15,6 +16,8 @@ import {
   canPlaceHouseBlueprint,
   computeBlueprintOriginFromHit,
   evaluateHouseBlueprint,
+  evaluateBuild,
+  STORY_BUILDS,
 } from './world/blueprint.js';
 import { GuidanceSystem } from './world/guidance.js';
 import { SkyEnvironment } from './world/sky.js';
@@ -25,6 +28,7 @@ import { BuildingSystem } from './systems/building.js';
 import { FarmingSystem } from './systems/farming.js';
 import { PlayerRig } from './xr/rig.js';
 import { VRWristMenu } from './xr/wristMenu.js';
+import { StoryPanel } from './xr/storyPanel.js';
 import { HudUI } from './ui/hud.js';
 
 // === 1. Renderer, Scene & Camera ===
@@ -36,10 +40,13 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMapping = THREE.CustomToneMapping; // look.js: bloom.js's grade, for WebXR
+renderer.toneMappingExposure = VR_EXPOSURE;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false; // the world stands still: shadows are drawn again only when something changed
+const redrawShadows = () => { renderer.shadowMap.needsUpdate = true; };
+redrawShadows();
 renderer.xr.enabled = true;
 stage.appendChild(renderer.domElement);
 
@@ -67,8 +74,9 @@ audio.setTimeOfDay(state.settings.timeOfDay || 'day');
 const voxelWorld = new VoxelWorld();
 const { resources, landmarks } = generateSkyWorld(voxelWorld);
 
-const sky = new SkyEnvironment(scene, landmarks);
-const worldRenderer = new WorldRenderer(scene, voxelWorld, resources, landmarks);
+const sky = new SkyEnvironment(scene, { onSunMoved: redrawShadows });
+const worldRenderer = new WorldRenderer(scene, voxelWorld, resources, landmarks, { onChange: redrawShadows });
+sky.addWaterfalls(landmarks, worldRenderer.puffs);
 const guidance = new GuidanceSystem(scene);
 const residents = new ResidentManager(scene, worldRenderer);
 const building = new BuildingSystem(scene, voxelWorld, state, worldRenderer, audio);
@@ -91,6 +99,7 @@ let vrSupportState = 'checking';
 const activeBridgeBuilds = []; // [{ bridge, rows, idx, timer }]
 let bridgeCameraPan = null;    // { targetYaw, targetPitch, remaining }
 const _camFwd = new THREE.Vector3();
+const TITLE_FOCUS = new THREE.Vector3(0, 1, 0);
 
 function scheduleSave() {
   clearTimeout(saveDebounce);
@@ -102,6 +111,25 @@ function scheduleSave() {
 function getHouseCenter(origin) {
   const o = origin || DEFAULT_BLUEPRINT_ORIGIN;
   return { x: o.x + 1.5, y: o.y, z: o.z + 1.5 };
+}
+
+/** What is being built by glowing guide right now: the house once its scroll is down, or a story building on its own spot. */
+function activeBuild(q = state.getActiveQuest()) {
+  if (q?.id === 'q3_house') return state.houseBlueprintOrigin && { origin: state.houseBlueprintOrigin };
+  return (q && STORY_BUILDS[q.id]) || null;
+}
+
+function buildCenter(b) {
+  return { x: b.origin.x + b.w / 2, y: b.origin.y, z: b.origin.z + b.d / 2 };
+}
+
+/** The glowing cell you point at. It wins over blocks a few steps in front of it too, but never through the ground. */
+function ghostHit(q, origin, dir, hit) {
+  const b = activeBuild(q);
+  const g = b && guidance.raycastBlueprint(origin, dir, MAX_REACH);
+  if (!g) return null;
+  if (!hit || g.dist <= hit.dist + 0.12) return g;
+  return hit.y >= b.origin.y && g.dist < hit.dist + 3.5 ? g : null;
 }
 
 function updateActiveSignpost(q) {
@@ -136,6 +164,9 @@ function updateActiveSignpost(q) {
       }
       guidance.setSignpost({ x: center.x, y: signY, z: center.z }, label);
     }
+  } else if (STORY_BUILDS[q.id]) {
+    const b = STORY_BUILDS[q.id], c = buildCenter(b), l = evaluateBuild(voxelWorld, b.layers, b.origin).activeLayer;
+    if (l) guidance.setSignpost({ x: c.x, y: c.y + b.h + 0.9, z: c.z }, t(lg, vr ? 'signSiteVr' : 'signSitePc', { name: L(ITEMS[l.itemId], 'name', lg), left: l.remaining }));
   } else if (q.id === 'q5_farm') {
     guidance.setSignpost({ x: 6.5, y: 2.35, z: 4.0 }, t(lg, vr ? 'signFarmVr' : 'signFarmPc'));
   } else if ((q.action === 'craft_item' || q.action === 'gather_item') && q.guide?.pos) {
@@ -157,8 +188,32 @@ function updateActiveSignpost(q) {
   }
 }
 
+function syncStoryBuildVisuals(playLayerChime) {
+  const b = STORY_BUILDS[state.getActiveQuest().id];
+  const evalRes = evaluateBuild(voxelWorld, b.layers, b.origin);
+  const res = state.syncStoryBuild(evalRes);
+  if (res.completed) return { evalRes, ...res }; // the next episode has taken over
+  guidance.setHousePlotVisible(false);
+  guidance.setBlueprintPreview(null);
+  guidance.setBlueprintMat(b.origin, true, b);
+  guidance.setBlueprintCells(evalRes.missingInActiveLayer);
+  guidance.setTarget(buildCenter(b), b.h - 0.3);
+  updateActiveSignpost(state.getActiveQuest());
+  if (playLayerChime && res.layerCompleted) {
+    const c = buildCenter(b), y = c.y + b.h * 0.6;
+    audio.playCraft();
+    worldRenderer.spawnBurst(c.x, y + 0.2, c.z, '#FFE880', 14, 'star');
+    worldRenderer.spawnBurst(c.x, y, c.z, '#FFB8DC', 10, 'puff');
+    hud?.toast(t(lang(), 'toastSiteLayer', { name: L(ITEMS[evalRes.activeLayer.itemId], 'name', lang()) }), 3000);
+  }
+  hud?.renderHotbar();
+  hud?.renderQuest();
+  return { evalRes, ...res };
+}
+
 function syncHouseBlueprintVisuals(playLayerChime = false) {
   const q = state.getActiveQuest();
+  if (q && STORY_BUILDS[q.id]) return syncStoryBuildVisuals(playLayerChime);
   const isEp3 = q?.id === 'q3_house';
   const evalRes = evaluateHouseBlueprint(voxelWorld, state.houseBlueprintOrigin);
   const res = state.syncHouseBlueprint(evalRes);
@@ -176,7 +231,7 @@ function syncHouseBlueprintVisuals(playLayerChime = false) {
       guidance.setBlueprintPreview(null);
       guidance.setBlueprintMat(state.houseBlueprintOrigin, true);
       guidance.setBlueprintCells(evalRes.missingInActiveLayer);
-      guidance.setTarget(getHouseCenter(state.houseBlueprintOrigin));
+      guidance.setTarget(getHouseCenter(state.houseBlueprintOrigin), 2.6);
     }
     updateActiveSignpost(state.getActiveQuest());
   } else {
@@ -208,6 +263,8 @@ function syncStoryProgressionVisuals(skipBridgeSync = false) {
     guidance.syncBridges(unlocked);
   }
 
+  worldRenderer.showBuilt(Object.keys(STORY_BUILDS).filter((id) => state.quests[id]?.done).map((id) => ({ id, ...STORY_BUILDS[id] })));
+
   const q = state.getActiveQuest();
   if (!q) {
     guidance.setTarget(null);
@@ -220,7 +277,7 @@ function syncStoryProgressionVisuals(skipBridgeSync = false) {
     return;
   }
 
-  if (q.id === 'q3_house') {
+  if (q.id === 'q3_house' || STORY_BUILDS[q.id]) {
     syncHouseBlueprintVisuals(false);
   } else {
     guidance.setTarget(q.guide?.pos || null);
@@ -260,6 +317,7 @@ function goToBridgeForIsland(islandId) {
     rig.teleportTo(br.dockView.x, br.dockView.y, br.dockView.z);
     rig.yaw = br.dockView.yaw;
     rig.pitch = -0.06;
+    if (rig.inXR) rig.faceYaw(br.dockView.yaw);
   }
   currentIslandId = br.fromIsland;
   hud.setIslandById(br.fromIsland);
@@ -290,12 +348,48 @@ function takePhotoSnapshot() {
   hud.toast(t(lang(), 'toastPhoto'));
 }
 
+/** The same hint for someone holding a trigger instead of a mouse. */
+function vrWords(s) {
+  if (lang() !== 'ja') return s.replace(/press E\b/gi, 'open the wrist menu').replace(/Open Menu \(E\)/g, 'Open the wrist menu').replace(/\bclick( on)?\b/gi, (m) => (m[0] === 'C' ? 'Trigger' : 'trigger')).replace(/\bclicking\b/gi, 'pulling the trigger');
+  return s
+    .replace(/Eキー（または作業台）で|Eキー（作業台）で/g, '作業台か手首メニューで')
+    .replace(/（Eキーまたは作業台）/g, '（作業台か手首メニューで）')
+    .replace(/Eキー→/g, '手首メニューの')
+    .replace(/左クリック/g, 'トリガー')
+    .replace(/をクリック(する|し|！|$)/g, 'にトリガー$1')
+    .replace(/クリック採掘/g, '採掘')
+    .replace(/クリック/g, 'トリガー');
+}
+
+function tellInHeadset(q, field, who, chapter, line, celebrate) {
+  const lg = lang();
+  const br = celebrate && q.unlocksIsland ? getBridgeForIsland(q.unlocksIsland) : null;
+  const isl = (id) => L(ISLANDS.find((i) => i.id === id), 'name', lg);
+  const next = field === 'outro' ? state.getActiveQuest() : q;
+  residents.hush(who.id);
+  audio.playChirp(who.species);
+  storyPanel.show({
+    who,
+    name: L(who, 'name', lg),
+    role: L(who, 'role', lg),
+    chapter: q.chapterClear && field === 'outro' ? t(lg, 'storyChapterClear', { chapter: L(chapter, 'title', lg).split(/[：:]/)[0] }) : t(lg, 'stepShort', { ep: q.ep }),
+    text: line,
+    at: () => residents.headOf(who.id),
+    bridge: br && { text: t(lg, 'vrStoryBridge', { from: isl(br.fromIsland), to: isl(br.toIsland) }), visit: () => goToBridgeForIsland(br.toIsland) },
+    goal: next ? vrWords(L(next, 'stepHint', lg)) : null,
+  }, { replace: true });
+}
+
 function showEpisodeStoryLine(questDef, field = 'outro', withBridgeCelebration = false) {
   if (!questDef) return;
   const line = L(questDef, field, lang());
   if (!line) return;
   const sp = RESIDENTS_DATA.find((r) => r.id === questDef.speaker) || RESIDENTS_DATA[0];
   const ch = STORY_CHAPTERS.find((c) => c.id === questDef.chapter);
+  if (renderer.xr.isPresenting) {
+    tellInHeadset(questDef, field, sp, ch, line, withBridgeCelebration);
+    return;
+  }
   const speakerLabel = `${L(sp, 'name', lang())}（${L(sp, 'role', lang())}）`;
   const epLabel = questDef.chapterClear && field === 'outro' && ch
     ? t(lang(), 'storyChapterClear', { chapter: L(ch, 'title', lang()) })
@@ -330,6 +424,7 @@ function exportIslandFile() {
 }
 
 let pendingEp2Outro = null;
+const heardIntro = new Set();
 
 function focusCameraOn(targetPos, duration = 2.1) {
   if (!targetPos) return;
@@ -377,10 +472,23 @@ const wristMenu = new VRWristMenu(state, audio, {
     state.saveToStorage(voxelWorld, farming);
     hud.toast(t(lang(), 'toastSaved'));
   },
+  onReadStory: () => {
+    const active = state.getActiveQuest();
+    if (active) showEpisodeStoryLine(active, 'intro');
+  },
 });
 scene.add(wristMenu.group);
 
+const storyPanel = new StoryPanel(scene, {
+  labels: () => ({ next: t(lang(), 'vrStoryNext'), close: t(lang(), 'vrStoryClose'), goal: t(lang(), 'vrStoryGoal'), visit: t(lang(), 'vrStoryVisit') }),
+  onTurn: () => { audio.playUiClick(); rig.pulseHaptic(rig.getDominantController(), 0.18, 18); },
+});
+
 const hud = new HudUI(state, audio, {
+  onToast: (msg, ms) => {
+    // What a friend says already hangs over them as a bubble.
+    if (renderer.xr.isPresenting && !msg.startsWith('💬')) storyPanel.say(vrWords(msg), ms / 1000);
+  },
   onMenuToggle: () => {},
   onTeleportIsland: warpToIsland,
   onGoToBridge: goToBridgeForIsland,
@@ -464,7 +572,9 @@ function startBridgeBuildAnimation(islandId) {
   if (rows.length === 0) return;
   activeBridgeBuilds.push({ bridge: br, rows, idx: 0, timer: 0.02 });
 
-  // Guide player's gaze cleanly toward the emerging Rainbow Sky Bridge!
+  // Guide player's gaze cleanly toward the emerging Rainbow Sky Bridge (if it is near enough to be seen)!
+  const p = rig.getPlayerWorldPos();
+  if (Math.hypot((br.from.x + br.to.x) / 2 - p.x, (br.from.z + br.to.z) / 2 - p.z) > 34) return;
   focusCameraOn({
     x: (br.from.x + br.to.x) * 0.5 + 0.5,
     y: (br.from.y + br.to.y) * 0.5 + 1.2,
@@ -495,7 +605,7 @@ state.onChange((ev, payload) => {
   }
   if (ev === 'bridgeUnlocked' && payload?.islandId) {
     // On Ep.3 clear, let the player admire their own hand-built house first (1.55s), then build the Rainbow Bridge!
-    if (payload.quest?.id === 'q3_house') {
+    if (payload.quest?.id === 'q3_house' || STORY_BUILDS[payload.quest?.id]) {
       setTimeout(() => startBridgeBuildAnimation(payload.islandId), 1550);
     } else {
       startBridgeBuildAnimation(payload.islandId);
@@ -514,8 +624,16 @@ state.onChange((ev, payload) => {
       audio.playCraft();
       focusCameraOn({ x: c.x, y: c.y + 1.6, z: c.z }, 1.45);
     }
+    if (STORY_BUILDS[payload.id]) {
+      const b = STORY_BUILDS[payload.id], c = buildCenter(b);
+      worldRenderer.spawnBurst(c.x, c.y + b.h * 0.8, c.z, '#FFE47A', 24, 'star');
+      worldRenderer.spawnBurst(c.x, c.y + b.h * 0.6, c.z, '#FFA4CE', 16, 'heart');
+      audio.playCraft();
+      focusCameraOn({ x: c.x, y: c.y + b.h * 0.5, z: c.z }, 1.45);
+    }
     // Clean commercial celebration: 1 crisp ribbon + 1 concise dialog (top mission pill updates immediately to next step!)
     hud.showEpisodeClearBanner(`✨ ${L(payload, 'title', lang())} — CLEAR!`);
+    if (renderer.xr.isPresenting) storyPanel.say(`✨ ${t(lang(), 'stepShort', { ep: payload.ep })} CLEAR!`, 3.2, true);
     if (payload.id === 'q2_craft' && !rig.inXR && hud.menuOpen) {
       // Wait 1.18s for the Craft Celebration pop-out animation & camera pan to House Plot before showing Mokku's tip!
       pendingEp2Outro = payload;
@@ -547,8 +665,15 @@ function performPrimaryAction(fromVRController = null, allowBlockPlace = true) {
     }
   }
 
-  // Talk / Pat any of the 16 plush residents
-  const resHit = residents.raycast(origin, dir, 7.0);
+  if (rig.inXR && storyPanel.open) {
+    const on = storyPanel.raycast(origin, dir);
+    if (on) { storyPanel.press(on); return; }
+  }
+
+  // Talk / Pat any of the 16 plush residents (unless a glowing cell is in front of them)
+  const cellFirst = allowBlockPlace && activeBuild(activeQ) ? guidance.raycastBlueprint(origin, dir, MAX_REACH)?.dist ?? 99 : 99;
+  const near = (h) => (h && h.dist < cellFirst - 0.4 ? h : null);
+  const resHit = near(residents.raycast(origin, dir, 7.0));
   if (resHit) {
     const r = resHit.resident;
     const wasEp1 = !state.quests.q1_meet?.done;
@@ -563,6 +688,13 @@ function performPrimaryAction(fromVRController = null, allowBlockPlace = true) {
       customLine = t(lang(), 'fuwariQuest5Done');
     }
     const info = residents.interact(r, lang(), customLine);
+    // The friend an episode belongs to tells it in person, once per visit.
+    const own = state.getActiveQuest();
+    if (own?.speaker === r.data.id && !heardIntro.has(own.id) && !storyPanel.open && !hud.isStoryDialogOpen()) {
+      heardIntro.add(own.id);
+      showEpisodeStoryLine(own, 'intro');
+    }
+    if (storyPanel.cur?.who === r.data) residents.hush(r.data.id);
     audio.playChirp(r.data.species);
     rig.pulseHaptic(fromVRController, 0.25, 30);
     if (giftedLantern) {
@@ -574,7 +706,7 @@ function performPrimaryAction(fromVRController = null, allowBlockPlace = true) {
   }
 
   // Gather Resource Node (Minecraft-style Biome Material Gathering & Recipe Discovery!)
-  const nodeHit = worldRenderer.raycastResources(origin, dir, 7.0);
+  const nodeHit = near(worldRenderer.raycastResources(origin, dir, 7.0));
   if (nodeHit) {
     const node = nodeHit.resource;
     const isTreeLike = node.kind === 'tree' || node.kind === 'peach_tree' || node.kind === 'book_tree';
@@ -660,12 +792,13 @@ function performPrimaryAction(fromVRController = null, allowBlockPlace = true) {
   }
 
   // DQB Steps 1-4: Direct raycast-snap onto any glowing 3D Blueprint Ghost cell!
-  if (allowBlockPlace && activeQ?.id === 'q3_house' && state.houseBlueprintOrigin) {
-    const bpHit = guidance.raycastBlueprint(origin, dir, MAX_REACH);
-    if (bpHit && (!hit || bpHit.dist <= hit.dist + 0.12)) {
+  if (allowBlockPlace && activeBuild(activeQ)) {
+    const bpHit = ghostHit(activeQ, origin, dir, hit);
+    if (bpHit) {
       const cell = bpHit.cell;
       const selIsLamp = !!selItem.isLamp;
-      const selMatches = cell.kind === 'lantern'
+      // The house takes any block you fancy; the friends' buildings keep the look they asked for.
+      const selMatches = STORY_BUILDS[activeQ.id] ? selItem.id === cell.itemId : cell.kind === 'lantern'
         ? selIsLamp
         : (PLACEABLE_KINDS.has(selItem.kind) && !selIsLamp);
       let placeId = selMatches && state.hasItem(selItem.id, 1) ? selItem.id : cell.itemId;
@@ -684,7 +817,7 @@ function performPrimaryAction(fromVRController = null, allowBlockPlace = true) {
     }
   }
 
-  if (!hit) return;
+  if (!hit) { storyPanel.advance(); return; } // pulling the trigger at the open sky turns the page
 
   // P0-1 Fix: Clicking a Workbench ALWAYS opens Craft regardless of held item!
   if (hit.block.id === 'workbench') {
@@ -765,7 +898,7 @@ function performPrimaryAction(fromVRController = null, allowBlockPlace = true) {
     } else if (placed.reason === 'no_stock') {
       hud.toast(t(lang(), 'toastNoStock', { name: L(selItem, 'name', lang()) }));
     }
-  }
+  } else storyPanel.advance();
 }
 
 // === 5. Landing Title Screen & WebXR Controls ===
@@ -791,7 +924,7 @@ function enterPlayMode() {
     rig.pitch = -0.04;
     state.stats.prologueSeen = true;
     const firstEp = state.getActiveQuest();
-    if (firstEp) showEpisodeStoryLine(firstEp, 'intro');
+    if (firstEp) { heardIntro.add(firstEp.id); showEpisodeStoryLine(firstEp, 'intro'); }
     return;
   }
 
@@ -832,7 +965,8 @@ async function startVrSession() {
     const session = await navigator.xr.requestSession('immersive-vr', {
       optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'],
     });
-    session.addEventListener('end', () => wristMenu.toggle(false));
+    session.addEventListener('end', () => { wristMenu.toggle(false); storyPanel.clear(); guidance.signCovered = false; });
+    hud.closeStoryDialog();
     await renderer.xr.setSession(session);
     enterPlayMode();
   } catch (err) {
@@ -1075,9 +1209,12 @@ renderer.setAnimationLoop((now) => {
       if (dom.triggerDown) performPrimaryAction(dom);
     }
 
-    const resHit = residents.raycast(origin, dir, 7.0);
-    const nodeHit = !resHit ? worldRenderer.raycastResources(origin, dir, 7.0) : null;
-    const hit = !resHit && !nodeHit ? voxelWorld.raycast(origin, dir, MAX_REACH) : null;
+    const onStory = rig.inXR && storyPanel.raycast(origin, dir);
+    const cellFirst = activeBuild(activeQ) ? guidance.raycastBlueprint(origin, dir, MAX_REACH)?.dist ?? 99 : 99;
+    const near = (h) => (h && h.dist < cellFirst - 0.4 ? h : null);
+    const resHit = onStory ? null : near(residents.raycast(origin, dir, 7.0));
+    const nodeHit = !resHit && !onStory ? near(worldRenderer.raycastResources(origin, dir, 7.0)) : null;
+    const hit = !resHit && !nodeHit && !onStory ? voxelWorld.raycast(origin, dir, MAX_REACH) : null;
 
     // Dragon Quest Builders live preview:
     //  1) Holding 📜 House Blueprint -> live 3x3 parchment footprint preview!
@@ -1092,12 +1229,7 @@ renderer.setAnimationLoop((now) => {
       building.updatePreview(null, pPos, dir);
     } else {
       guidance.setBlueprintPreview(null);
-      if (!resHit && !nodeHit && activeQ?.id === 'q3_house' && state.houseBlueprintOrigin) {
-        const rawBp = guidance.raycastBlueprint(origin, dir, MAX_REACH);
-        if (rawBp && (!hit || rawBp.dist <= hit.dist + 0.12)) {
-          bpHoverHit = rawBp;
-        }
-      }
+      if (!resHit && !nodeHit && !onStory) bpHoverHit = ghostHit(activeQ, origin, dir, hit);
       guidance.setHoveredBlueprintCell(bpHoverHit ? bpHoverHit.cell : null);
       building.updatePreview(stage >= 3 && !bpHoverHit ? hit : null, pPos, dir);
     }
@@ -1211,15 +1343,19 @@ renderer.setAnimationLoop((now) => {
       const prog = q.id === 'q3_house'
         ? (state.houseBlueprintOrigin ? `🏠${q.progress}/${q.target}` : '📜0/1')
         : `${q.progress}/${q.target}`;
-      vrGoal = `★ ${t(lg, 'stepShort', { ep: q.ep })} ${L(q, 'title', lg).slice(0, 14)} (${prog})`;
+      vrGoal = `★ ${t(lg, 'stepShort', { ep: q.ep })} ${L(q, 'title', lg).replace(/^\d+-\d+\.\s*/, '').slice(0, 18)} (${prog})`;
     }
+    const eye = rig.getHeadWorldPos();
+    storyPanel.update(dt, eye, camera.getWorldDirection(_camFwd));
+    guidance.signCovered = storyPanel.covers(guidance.signSprite.position, eye);
     rig.updateVrOverlays(dt, vrGoal, t(lg, 'vrCueMove'), t(lg, 'vrCueAction'), wristMenu.visible);
   }
 
-  sky.update(dt, curPlayerPos || new THREE.Vector3(0, 1, 0));
-  guidance.update(dt, curPlayerPos);
+  sky.update(dt, curPlayerPos || TITLE_FOCUS, rig.inXR);
+  guidance.update(dt, curPlayerPos, rig.inXR);
   farming.update(dt);
-  worldRenderer.update(dt);
+  worldRenderer.update(dt, rig.getHeadWorldPos(), rig.inXR);
+  residents.talking = rig.inXR ? storyPanel.speaker : null;
   residents.update(dt, rig.getPlayerWorldPos());
 
   bloom.render(scene, camera);
@@ -1424,7 +1560,7 @@ if (shotMode) {
     sky.update(dt, pPos || new THREE.Vector3(0, 1, 0));
     guidance.update(dt, pPos);
     farming.update(dt);
-    worldRenderer.update(dt);
+    worldRenderer.update(dt, rig.getHeadWorldPos(), rig.inXR);
     residents.update(dt, rig.getPlayerWorldPos());
     bloom.render(scene, camera);
     framesLeft -= 1;
@@ -1432,7 +1568,7 @@ if (shotMode) {
   });
 }
 
-window.__MOFUMOFU__ = { state, voxelWorld, building, farming, sky, rig, residents, bloom, guidance, warpToIsland, goToBridgeForIsland };
+window.__MOFUMOFU__ = { worldRenderer, storyPanel, wristMenu, state, voxelWorld, building, farming, sky, rig, residents, bloom, guidance, warpToIsland, goToBridgeForIsland };
 
 if ('serviceWorker' in navigator && window.MOFUMOFU_BUILD) {
   navigator.serviceWorker.register('./sw.js').then((reg) => {

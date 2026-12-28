@@ -386,6 +386,26 @@ export class GameState {
     return { layerCompleted, completed: false };
   }
 
+  /** The same for the story's other buildings: they have their own spot, and whatever runs out is handed to you. */
+  syncStoryBuild(ev) {
+    const q = this.getActiveQuest();
+    if (q?.action !== 'build_site' || !ev) return { layerCompleted: null, completed: false };
+    const st = this.quests[q.id];
+    const before = this.siteLayer?.id === q.id ? this.siteLayer.n : 0;
+    const n = ev.complete ? ev.layerStats.length : ev.activeLayerIndex;
+    this.siteLayer = { id: q.id, n, stats: ev.layerStats };
+    const layerCompleted = n > before ? n : null;
+    if (ev.activeLayer) {
+      const need = ev.activeLayer.itemId;
+      if (this.getCount(need) < ev.activeLayer.remaining) this.addItem(need, ev.activeLayer.remaining - this.getCount(need));
+    }
+    const moved = st.progress !== ev.doneCount;
+    st.progress = ev.doneCount;
+    if (ev.complete) return { layerCompleted, completed: this.advanceQuest(q.id, ev.totalCount) };
+    if (moved) this.emit('questProgress', { def: q, st });
+    return { layerCompleted, completed: false };
+  }
+
   recordBlockPlaced(itemId, x = undefined, y = undefined, z = undefined) {
     this.stats.blocksPlaced += 1;
     const isLamp = !!ITEMS[itemId]?.isLamp;
