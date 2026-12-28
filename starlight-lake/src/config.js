@@ -29,6 +29,10 @@ export const PLAN_VR = [
   { id: 'lantern', dur: 100, variant: 'finale' },
 ];
 
+// The very first night opens with a single breath instead, so the first lantern is on its way
+// about a quarter of a minute after the start button. (No chapter card before it, either.)
+export const FIRST_BREATH = { id: 'rest', dur: 8, variant: 'hello' };
+
 // Screen mode: uncorrected, 2.5-4 m from a PC/TV. No stereo, small field: contrast work at high SF.
 export const PLAN_SCREEN = [
   { id: 'rest', dur: 25, variant: 'screen' },

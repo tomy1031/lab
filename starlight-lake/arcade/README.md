@@ -7,6 +7,7 @@
 - スコア、S〜D のランク、自己ベスト（NEW RECORD!）
 - ゲームごとの **レベル（1〜50）**：難しさの自動調整の値から決まるので、目が実際にうまくなったときだけ上がる
 - 5つの力のレーダー（**EYE POWER**）、遊ぶほど上がる **EYE LEVEL** と称号、連続日数とスタンプ
+- 当たるたびに星とリング、シャボン玉はしずくになってはじける。5連続で紙ふぶき、10連続で空がピンクに染まる
 - 明るい空のステージ（雲の海、浮島、熱気球、虹）、軽快なBGM、正解するほど高くなる効果音
 
 ![EYE GYM](../docs/arcade-preview.jpg)
@@ -29,7 +30,7 @@
 
 ## つくり
 
-`src/app.js`（進行）、`src/games/`（5ゲーム）、`src/screens.js`（メニュー・結果・記録）、`src/progress.js`（レベル・ランク・デイリー・記録）、`src/world.js`（空のステージ）、`src/sound.js`（BGM と効果音、すべて合成）、`src/visuals.js`（シャボン玉・リング・ボール・星・目のキャラ）。入力・UI・効果・難易度調整は Starlight Lake の `src/` を共有しています。記録はブラウザ内（localStorage）だけに保存されます。
+`src/app.js`（進行）、`src/games/`（5ゲーム）、`src/screens.js`（メニュー・結果・記録）、`src/progress.js`（レベル・ランク・デイリー・記録）、`src/world.js`（空のステージ）、`src/sound.js`（BGM と効果音、すべて合成）、`src/visuals.js`（シャボン玉・リング・ボール・星・目のキャラ）、`src/cheer.js`（しずく・星・紙ふぶき）。縞の面、リングの「C」の大きさ、星の大きさと表示時間は飾りとは別に決めています。入力・UI・効果・難易度調整は Starlight Lake の `src/` を共有しています。記録はブラウザ内（localStorage）だけに保存されます。
 
 `index.html?emulate=quest3` で、ヘッドセットなしに VR モードを試せます。
 

@@ -102,14 +102,14 @@ export class ArcadeWorld {
     }
     // rainbow far away
     const rainbow = new THREE.Mesh(new THREE.TorusGeometry(380, 22, 8, 96, Math.PI), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uMood: this.skyU.uMood }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */`
-        varying vec3 vP;
+        uniform float uMood; varying vec3 vP;
         void main(){
           float r = (length(vP.xy) - 358.0) / 44.0;
           vec3 c = 0.5 + 0.5 * cos(6.2831 * (r * 0.8 + vec3(0.0, 0.33, 0.67)));
-          float a = smoothstep(0.0, 0.15, r) * smoothstep(1.0, 0.85, r) * 0.32;
+          float a = smoothstep(0.0, 0.15, r) * smoothstep(1.0, 0.85, r) * (0.32 + 0.4 * uMood);
           gl_FragColor = vec4(c, a);
         }`,
     }));
@@ -189,11 +189,15 @@ export class ArcadeWorld {
 
   /** Brief celebration light on the stage. */
   pulse(v = 0.8) { this.stage.material.uniforms.uPulse.value = Math.min(1.5, this.stage.material.uniforms.uPulse.value + v); }
+  /** 1 = the sky of a long streak: pink light and a stronger rainbow. It changes slowly. */
+  setMood(v) { this.moodTo = v; }
   setAccent(hex) { this.stage.material.uniforms.uColor.value.setHex(hex, THREE.LinearSRGBColorSpace); }
 
   update(t, dt, head) {
     this.skyU.uTime.value = t;
     this.sky.position.copy(head);
+    const mood = this.skyU.uMood;
+    mood.value += ((this.moodTo || 0) * 0.75 - mood.value) * Math.min(1, dt * 1.6);
     const su = this.stage.material.uniforms;
     su.uPulse.value = Math.max(0, su.uPulse.value - dt * 1.5);
     for (const c of this.clouds) {

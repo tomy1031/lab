@@ -282,11 +282,13 @@ export class ArcadeHud {
     this.panel.visible = true;
     const left = Math.ceil(game.remaining());
     const st = { title: game.def.title, color: game.def.color, score: game.score, combo: game.combo, time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` };
+    if (st.score > (this.state.score || 0) && st.title === this.state.title) this.bumpAt = app.time;     // the strip jumps when you score
     if (app.hudDirty || st.time !== this.state.time || st.title !== this.state.title) {
       this.state = st; this.panel.redraw(); app.hudDirty = false;
     }
     this.panel.mesh.position.copy(app.stagePoint(0, -22, 1.45));
     this.panel.mesh.lookAt(app.head);
+    this.panel.mesh.scale.setScalar(1 + 0.09 * Math.exp(-(app.time - (this.bumpAt ?? -9)) * 9));
   }
 }
 

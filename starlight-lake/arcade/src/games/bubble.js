@@ -9,6 +9,8 @@ import { rand, pick } from '../../../src/util.js';
 // a controller or a pinch, and let the plain ones float away. Stripe contrast adapts per
 // spatial frequency x orientation (3-down-1-up), so the bubbles get fainter as you improve.
 
+const _h = new THREE.Vector3();
+
 export class BubblePop extends ArcadeGame {
   constructor(app) { super(app, 'bubble'); }
 
@@ -28,15 +30,19 @@ export class BubblePop extends ArcadeGame {
   }
 
   spawn() {
-    const isTarget = Math.random() > 0.32;
+    const app = this.app, isTarget = Math.random() > 0.32;
     const cell = this.grid.pick();
     const golden = Math.random() < 0.07;
     const b = new Bubble(pick(BUBBLE_COLORS), golden);
     b.set({ sf: cell.sf, contrast: isTarget ? cell.st.value : 0, ori: cell.ori, discDeg: 5.4, dist: this.dist });
     this.root.add(b.mesh);
+    // rise clear of the bubbles that came just before, so none hides another's stripes
+    const wide = Math.min(26, app.view.field.az);
+    let az = rand(-wide, wide);
+    for (let k = 0; k < 8 && this.bubbles.some((q) => q.state === 'live' && q.el < -6 && Math.abs(q.az - az) < 9); k++) az = rand(-wide, wide);
     const o = {
       b, cell, isTarget, golden, state: 'live', age: 0, pos: new THREE.Vector3(), hover: 0,
-      az: rand(-26, 26), el: -24, vEl: rand(5.5, 8) * (1 + this.t / 120), wob: rand(0, 6), dz: rand(-0.06, 0.06),
+      az, el: -24, vEl: rand(5.5, 8) * (1 + this.t / 120), wob: rand(0, 6), dz: rand(-0.06, 0.06),
     };
     this.bubbles.push(o);
     this.place(o);
@@ -67,11 +73,11 @@ export class BubblePop extends ArcadeGame {
         const hov = this.app.input.pointers.some((p) => p._bubble === o) ? 1 : 0;
         o.hover += (hov - o.hover) * Math.min(1, dt * 12);
         u.uHover.value = o.hover;
+        u.uWobble.value = 0.6 + 1.1 * o.hover;
         if (o.el > 26) this.escape(o);
       } else {
         o.pt += dt;
-        u.uOpacity.value = Math.max(0, 1 - o.pt / 0.18);
-        o.b.mesh.scale.multiplyScalar(1 + dt * 3);
+        if (o.popped) u.uPop.value = Math.min(1, o.pt / 0.13); else u.uOpacity.value = Math.max(0, 1 - o.pt / 0.18);
         if (o.pt > 0.18) { o.b.mesh.removeFromParent(); o.b.mesh.material.dispose(); this.bubbles.splice(i, 1); continue; }
       }
       if (o.state === 'live') this.place(o);
@@ -100,27 +106,30 @@ export class BubblePop extends ArcadeGame {
   touch(points) {
     for (const o of this.bubbles) {
       if (o.state !== 'live') continue;
-      for (const t of points) if (t.pos.distanceTo(o.pos) < o.b.radiusM * 1.15) { this.pop(o, t.pointer); break; }
+      for (const t of points) if (t.pos.distanceTo(o.pos) < o.b.radiusM * 1.15) { this.pop(o, t.pointer, t.pos); break; }
     }
   }
 
   guessing() { const h = this.fa.slice(-10); return h.length >= 5 && h.reduce((a, b) => a + b, 0) / h.length > 0.34; }
 
-  pop(o, p) {
-    const app = this.app;
-    o.state = 'gone'; o.pt = 0;
+  /** `at`: the fingertip or controller that touched it; otherwise the pointer's ray decides where the film tears. */
+  pop(o, p, at) {
+    const app = this.app, u = o.b.uniforms;
+    o.state = 'gone'; o.pt = 0; o.popped = true;
+    if (at) _h.copy(at); else if (p) p.ray.closestPointToPoint(o.pos, _h); else _h.copy(o.pos);
+    o.b.mesh.worldToLocal(_h);
+    u.uHole.value.set(_h.x, _h.y).clampLength(0, 0.36);
+    const c = u.uColor.value, col = [Math.sqrt(c.x), Math.sqrt(c.y), Math.sqrt(c.z)];
+    app.cheer.pop(o.pos, o.b.radiusM, col, o.golden);
     if (o.isTarget) {
       if (!this.guessing()) o.cell.st.update(true);
       app.sound.pop(o.pos, this.combo);
-      const c = o.b.uniforms.uColor.value;
-      const col = [Math.min(1, c.x * 1.8), Math.min(1, c.y * 1.8), Math.min(1, c.z * 1.8)];
-      app.fx.burst(o.pos, { count: o.golden ? 60 : 28, color: o.golden ? [1, 0.85, 0.4] : col, speed: 0.35, size: 0.012, life: 0.6 });
-      this.reward(o.pos, { mult: o.golden ? 3 : 1, word: o.golden ? 'GOLD!' : undefined, color: o.golden ? '#ffb52e' : undefined });
-      if (p) app.input.pulse(p, 0.6, 30);
+      if (p) app.input.pulse(p, o.golden ? 0.9 : 0.6, o.golden ? 60 : 30);
+      this.reward(o.pos, { mult: o.golden ? 3 : 1, word: o.golden ? 'GOLD!' : undefined, color: o.golden ? '#ffb52e' : undefined, big: o.golden });
     } else {
       this.fa.push(1);
       this.fail(o.pos, { word: 'しまなし!' });
-      app.fx.burst(o.pos, { count: 10, color: [0.7, 0.75, 0.85], speed: 0.15, size: 0.01 });
+      if (p) app.input.pulse(p, 0.2, 60);
     }
   }
 

@@ -98,11 +98,11 @@ export class DepthModule extends Module {
     if (x) this.answer(this.orbs.indexOf(x), p);
   }
 
-  onDirection(dir) {
+  onDirection(dir, p) {
     if (this.phase === 'show') { this.phase = 'respond'; this.pt = 0; }
     if (this.phase !== 'respond') return;
     const map = { 2: 0, 1: 1, 3: 1, 0: 2 };
-    this.answer(map[dir]);
+    this.answer(map[dir], p);
   }
 
   answer(i, p) {
@@ -119,6 +119,7 @@ export class DepthModule extends Module {
       app.fx.burst(t.pos, { count: 28, color: [0.85, 0.8, 1.0], speed: 0.5, size: 0.02 });
     } else {
       app.score.miss(t.pos, i >= 0);
+      if (p) app.input.pulse(p, 0.2, 60);
     }
     t.flash = 1;
     this.phase = 'feedback'; this.pt = 0;

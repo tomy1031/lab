@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { ArcadeGame } from './base.js';
-import { Star } from '../visuals.js';
+import { Star, NightPane } from '../visuals.js';
 import { Staircase } from '../../../src/staircase.js';
 import { Panel } from '../../../src/ui.js';
 import { levelFrom } from '../progress.js';
-import { rand, pick } from '../../../src/util.js';
+import { rand, pick, smooth } from '../../../src/util.js';
 import { NUM_FONT, POP_FONT } from '../fonts.js';
 
 // Flash Count (speed of seeing): stars flash for a moment, then a sparkle mask; how many were
@@ -22,9 +22,10 @@ export class FlashCount extends ArcadeGame {
     const app = this.app;
     this.st = new Staircase({ start: 700, min: 40, max: 1500, easier: 1, steps: [0.15, 0.09, 0.05] }, app.progress.stair('eg-flash'));
     this.stars = Array.from({ length: 14 }, () => { const s = new Star(); s.mesh.visible = false; this.root.add(s.mesh); return s; });
+    this.pane = new NightPane(0xffb52e); this.root.add(this.pane.mesh);
     this.dot = new Star(0xffffff); this.root.add(this.dot.mesh);
     this.panel = null;
-    this.onKey = (e) => { if (this.phase === 'answer' && /^[1-9]$/.test(e.key)) this.answer(+e.key); };
+    this.onKey = (e) => { if (this.phase === 'answer' && !this.app.paused && /^[1-9]$/.test(e.key)) this.answer(+e.key); };
     window.addEventListener('keydown', this.onKey);
     this.newTrial();
   }
@@ -52,11 +53,21 @@ export class FlashCount extends ArcadeGame {
     this.face(s.mesh);
   }
 
+  /** The night pane stands a little behind the stars and covers everywhere they (or the mask) can be. */
+  placePane(dt) {
+    const m = this.pane.mesh, u = this.pane.uniforms, d = 2.3, h = 2 * d * Math.tan(THREE.MathUtils.degToRad(9.2));
+    this.at(0, 0.7, d, m.position); this.face(m);
+    m.scale.set(h * u.uAspect.value * 1.2, h * 1.2, 1);
+    u.uA.value = smooth(Math.min(1, this.t / 0.5));
+    u.uLit.value = Math.max(0, u.uLit.value - dt * 1.8);
+  }
+
   update(dt) {
     super.update(dt);
     this.pt += dt;
     this.placeStar(this.dot, 0, 0.5, 0.9);
     this.dot.uniforms.uSpin.value = this.t;
+    this.placePane(dt);
     const dur = this.st.value / 1000;
     if (this.phase === 'ready') {
       this.dot.uniforms.uOpacity.value = 0.5 + 0.5 * Math.sin(this.pt * 12);
@@ -77,6 +88,7 @@ export class FlashCount extends ArcadeGame {
     } else if (this.phase === 'answer') {
       if (this.pt > 7) this.answer(-1);
     } else if (this.phase === 'feedback') {
+      this.countUp();
       if (this.pt > 0.9) this.newTrial();
     }
   }
@@ -92,7 +104,7 @@ export class FlashCount extends ArcadeGame {
       draw: (g, W, H, panel) => {
         g.fillStyle = '#3a4466'; g.font = `700 40px ${POP_FONT}`; g.textAlign = 'center';
         g.fillText('星はいくつ？', W / 2, 70);
-        opts.forEach((v, i) => panel.button('n' + v, 40 + i * 260, 100, 240, 170, String(v), { color: ['#ff6fa8', '#3fb8ff', '#ffb52e', '#4fcf6f'][i], font: `700 110px ${NUM_FONT}`, onClick: () => this.answer(v) }));
+        opts.forEach((v, i) => panel.button('n' + v, 40 + i * 260, 100, 240, 170, String(v), { color: ['#ff6fa8', '#3fb8ff', '#ffb52e', '#4fcf6f'][i], font: `700 110px ${NUM_FONT}`, onClick: (p) => this.answer(v, p) }));
       },
     }));
     const p = this.at(0, -14, 1.5);
@@ -102,23 +114,37 @@ export class FlashCount extends ArcadeGame {
 
   closePanel() { if (this.panel) { this.app.ui.remove(this.panel); this.panel = null; } }
 
-  answer(v) {
+  answer(v, p) {
     if (this.phase !== 'answer') return;
     const ok = v === this.n;
     this.st.update(ok);
-    const pos = this.at(0, 2, 2);
+    const pos = this.at(0, 10.5, 2);          // above the pane, clear of the stars being counted
     if (ok) {
       const rt = this.t - this.answerStart;
+      if (p) this.app.input.pulse(p, 0.7, 50);
       this.reward(pos, { mult: 1 + Math.max(0, (3 - rt) / 3) * 0.6 });
       this.app.sound.good(pos, this.combo);
-      this.app.fx.burst(pos, { count: 36, color: [1, 0.85, 0.4], speed: 0.6, size: 0.02 });
+      this.pane.uniforms.uLit.value = 1;
     } else {
       this.fail(pos, { word: v < 0 ? 'TIME UP' : `${this.n}こ でした` });
+      if (p) this.app.input.pulse(p, 0.2, 80);
     }
     // show the answer again, clearly
-    this.pts.forEach((p, i) => { const s = this.stars[i]; s.mesh.visible = true; s.uniforms.uOpacity.value = ok ? 0.9 : 0.6; this.placeStar(s, p.az, p.el, 2.8); });
+    this.pts.forEach((p, i) => { const s = this.stars[i]; s.mesh.visible = true; s.uniforms.uOpacity.value = 0.45; this.placeStar(s, p.az, p.el, 2.8); });
     this.closePanel();
-    this.phase = 'feedback'; this.pt = 0;
+    this.phase = 'feedback'; this.pt = 0; this.counted = 0; this.ok = ok;
+  }
+
+  /** While the answer is shown, the stars light up one after another: one, two, three... */
+  countUp() {
+    const n = this.pts.length, due = Math.min(n, Math.floor((this.pt - 0.05) / Math.min(0.12, 0.7 / n)) + 1);
+    for (; this.counted < due; this.counted++) {
+      const s = this.stars[this.counted];
+      s.uniforms.uOpacity.value = 1;
+      this.app.cheer.ring(s.mesh.position, [1, 1, 1], 0.11, 0.3);
+      this.app.sound.pop(s.mesh.position, this.counted);
+      if (this.ok) this.app.cheer.spray(1, s.mesh.position, 4, null, { speed: 0.3, size: 0.03, life: 0.45, grav: 0.5 });
+    }
   }
 
   stop() {

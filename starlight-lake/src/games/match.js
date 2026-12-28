@@ -195,6 +195,7 @@ export class MatchModule extends Module {
       this.recent.push(1);
       r.wrong++;
       it.state = 'wrong'; it.flash = 1;
+      app.input.pulse(p, 0.2, 60);
       it.g.uniforms.uRimColor.value.set(1.0, 0.45, 0.45);
       app.score.miss(it.pos, true);
       if (r.wrong % 3 === 1 && this.rounds <= 3) app.caption('縞の向きが見本と違う星でした。同じ向きのものだけ', 3);

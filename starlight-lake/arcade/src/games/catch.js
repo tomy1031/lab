@@ -34,7 +34,7 @@ export class SideCatch extends ArcadeGame {
     const s = new Star(pick(COLORS));
     this.root.add(s.mesh);
     const ang = rand(0, Math.PI * 2), ecc = rand(15, 34);
-    const o = { s, az: Math.cos(ang) * ecc, el: Math.sin(ang) * ecc * 0.62, age: 0, life: this.st.value, pos: new THREE.Vector3(), state: 'live', red: this.angry > 0.5, hover: 0, spin: rand(0, 6) };
+    const o = { s, az: Math.cos(ang) * (this.app.view.kind === 'vr' ? ecc : Math.min(ecc, this.app.view.field.az + 1)), el: Math.sin(ang) * ecc * 0.62, age: 0, life: this.st.value, pos: new THREE.Vector3(), state: 'live', red: this.angry > 0.5, hover: 0, spin: rand(0, 6) };
     this.place(o);
     this.stars.push(o);
     this.app.sound.cue(o.pos, 7);
@@ -113,12 +113,11 @@ export class SideCatch extends ArcadeGame {
     if (!o) return;
     const app = this.app;
     o.state = 'gone'; o.pt = 0;
-    if (this.angry > 0.5) { this.fail(o.pos, { word: 'ストップ中！' }); return; }
+    if (this.angry > 0.5) { this.fail(o.pos, { word: 'ストップ中！' }); if (p) app.input.pulse(p, 0.25, 70); return; }
     this.st.update(true);
+    if (p) app.input.pulse(p, 0.5, 25);
     this.reward(o.pos, { mult: 1 + (1 - o.age / o.life) * 0.5 });
     app.sound.pop(o.pos, this.combo);
-    app.fx.burst(o.pos, { count: 24, color: [1, 0.9, 0.5], speed: 0.5, size: 0.015 });
-    if (p) app.input.pulse(p, 0.5, 25);
   }
 
   stop() { this.app.progress.setStair('eg-catch', this.st.toJSON()); this.app.progress.save(); return super.stop(); }

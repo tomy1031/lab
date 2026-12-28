@@ -7,7 +7,7 @@ import { UIManager, Panel, wrapText } from './ui.js';
 import { Input } from './input.js';
 import { Score, Hud, Caption, Director, Goal } from './session.js';
 import { FONT, TITLE_FONT, APP_NAME, DEG, CHAPTERS, CHAPTER_HINT, MODULE_INFO } from './config.js';
-import { sph } from './util.js';
+import { sph, fovFor } from './util.js';
 
 const _q = new THREE.Quaternion();
 const _v = new THREE.Vector3();
@@ -37,7 +37,7 @@ export class App {
     container.appendChild(r.domElement);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.05, 2000);
+    this.camera = new THREE.PerspectiveCamera(fovFor(window.innerWidth / window.innerHeight), window.innerWidth / window.innerHeight, 0.05, 2000);
     this.camera.position.set(0, 1.6, 0);
     this.camera.layers.enable(1); this.camera.layers.enable(2);   // desktop sees both eye layers
     this.scene.add(this.camera);
@@ -143,6 +143,7 @@ export class App {
   onResize() {
     if (this.renderer.xr.isPresenting) return;
     this.camera.aspect = window.innerWidth / window.innerHeight;
+    if (this.view.kind !== 'screen') this.camera.fov = fovFor(this.camera.aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     if (this.view.kind === 'screen' && this.calib) this.setScreenCalibration(this.calib.pxPerMm, this.calib.distance);
@@ -190,7 +191,7 @@ export class App {
     return out.add(this.stage.position);
   }
 
-  caption(text, sec) { this.captionBox.show(text, sec); }
+  caption(text, sec, note) { this.captionBox.show(text, sec, note); }
 
   /**
    * Where a UI element of w x h metres should sit. VR and desktop keep the designed distance and
@@ -211,7 +212,8 @@ export class App {
   onDirection(dir, p) { if (!this.paused) this.director.module?.onDirection(dir, p); }
   pointerTarget(p) { return this.paused ? null : this.director.module?.pointerTarget(p) ?? null; }
   onConfirm() {
-    if (this.director.running && !this.director.module && !this.paused) this.director.startStep();
+    if (!this.director.running || this.paused) return;
+    if (this.director.module) this.director.module.onConfirm?.(); else this.director.startStep();
   }
 
   togglePause() {
@@ -347,7 +349,7 @@ export class App {
 
   startDesktop() {
     this.audio.init();
-    this.camera.fov = 62; this.camera.updateProjectionMatrix();
+    this.camera.fov = fovFor(this.camera.aspect); this.camera.updateProjectionMatrix();
     this.view.kind = 'desktop'; this.view.stereo = false;
     this.computeDesktopView();
     this.env.setPpd(this.view.ppd);
@@ -369,7 +371,7 @@ export class App {
     this.director.running = false;
     this.paused = false;
     this.hud.panel.visible = false;
-    this.camera.fov = 62; this.camera.updateProjectionMatrix();
+    this.camera.fov = fovFor(this.camera.aspect); this.camera.updateProjectionMatrix();
     this.view.kind = 'preview';
     this.computeDesktopView();
     this.env.setPpd(this.view.ppd);

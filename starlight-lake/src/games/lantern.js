@@ -185,7 +185,7 @@ export class LanternModule extends Module {
   }
 
   onSelectStart(p) {
-    if (this.beacon && Module.rayAngle(p.ray, this.beacon.g.mesh.position) < 5) { this.catchBeacon(); return; }
+    if (this.beacon && Module.rayAngle(p.ray, this.beacon.g.mesh.position) < 5) { this.catchBeacon(p); return; }
     const o = this.target(p.ray);       // pinch anywhere: no need to hit the lantern
     if (o) this.held.set(p, o);
   }
@@ -199,16 +199,16 @@ export class LanternModule extends Module {
       if (this.hint++ % 3 === 0) this.app.caption('輪の切れ目の方向へ、つまんだまま「はじく」ように動かしてね', 3.5);
       return;
     }
-    this.answer(o, dir);
+    this.answer(o, dir, p);
   }
 
   /** Thumbstick or arrow keys: the same loose choice of lantern as a flick. */
   onDirection(dir, p) {
     const o = this.target((p || this.app.input.mouse).ray);
-    if (o) this.answer(o, dir);
+    if (o) this.answer(o, dir, p);
   }
 
-  answer(o, dir) {
+  answer(o, dir, p) {
     const app = this.app;
     this.stats.trials++;
     if (dir === o.gap) {
@@ -218,6 +218,8 @@ export class LanternModule extends Module {
       this.distances.push(+d.toFixed(1));
       const pts = app.score.reward(100 + Math.round(d * 8), o.pos, { golden: o.golden });
       this.stats.score += pts;
+      // a push you can feel: the nearer the lantern, the more weight behind it
+      if (p) app.input.pulse(p, o.golden ? 0.9 : 0.75 - 0.4 * Math.min(1, d / FAR), o.golden ? 70 : 45);
       o.flash = 1;
       o.state = 'return'; o.rt = 0; o.from = d;
       o.label?.remove(); o.label = null;
@@ -232,6 +234,7 @@ export class LanternModule extends Module {
       o.wrongs++;
       this.streak = 0;
       app.score.miss(o.pos, true);
+      if (p) app.input.pulse(p, 0.2, 60);
       o.l.uniforms.uFlashColor.value.set(1.0, 0.55, 0.55);
       o.flash = 0.8;
       setTimeout(() => o.l.uniforms.uFlashColor.value.set(0.62, 1.0, 0.82), 400);
@@ -249,8 +252,9 @@ export class LanternModule extends Module {
     o.label?.remove(); o.label = null;
   }
 
-  catchBeacon() {
+  catchBeacon(p) {
     const app = this.app, b = this.beacon;
+    app.input.pulse(p, 0.6, 80);
     const pos = b.g.mesh.position.clone();
     const pts = app.score.reward(300, null);
     this.stats.score += pts;
