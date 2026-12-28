@@ -6,6 +6,10 @@ import fs from 'node:fs';
 import { LiveBrain } from '../js/talk/brain.js';
 import { turnNote, readJudge, offlineJudge, offlineReport, UNIVERSAL_BRANCHES, JUDGE_TOOL, freeSystemInstruction, freeTool, freeReplyInstruction, readReport, offlineFreeReport, freeEndNote } from '../js/talk/judge.js';
 import { topicsFor } from '../js/talk/free.js';
+import { compareAnswer, judgeSpoken, openAnswer, readableKana, readingsFrom } from '../js/talk/hear.js';
+import { misfitsFor, MISFITS } from '../js/talk/misfit.js';
+import { firstWords } from '../js/talk/runner.js';
+import { VoiceGate, voiceNeed } from '../js/audio/ear.js';
 import { toRomaji } from '../js/content/index.js';
 import { closeReason, resample, floatToPcm16, bytesToBase64, pcm16Base64ToFloat } from '../js/talk/live.js';
 
@@ -37,6 +41,89 @@ await test('offline judge picks the nearest branch example', () => {
   assert.equal(offlineJudge('I am Lin', listen).branch, 'english');
   assert.equal(offlineJudge('', listen).branch, 'unclear');
   assert.ok(offlineReport([{ score: 3 }, { score: 3 }]).stars === 3);
+});
+
+// ------------------------------------------------------- practice: what the browser's recogniser wrote
+const turnOf = (unit, node) => {
+  const L = JSON.parse(fs.readFileSync(new URL(`../data/${unit[0] === 'b' ? 'business' : 'lessons'}/${unit.slice(0, 3)}.json`, import.meta.url)));
+  return L.variants.find((v) => v.id === unit).nodes.find((n) => n.id === node).listen;
+};
+const check = (li, rows, o) => { for (const [heard, kind, branch, score] of rows) { const r = judgeSpoken(heard, li, o); assert.deepEqual([r.kind, r.branch, r.score], [kind, branch, score], `${heard} → ${r.kind} ${r.branch} ${r.score} (${r.sim?.toFixed(2)})`); } };
+
+await test('spoken answers: kanji, own name and country, missing particles, long vowels', () => {
+  check(turnOf('l01a', 'n1'), [
+    ['はじめましてリンですカンボジアから来ました', 'answer', 'with_country', 3],
+    ['初めまして ソックです ベトナムから来ました', 'answer', 'with_country', 3], // her own name and country
+    ['ええと、はじめまして、私はダラです', 'answer', 'name_only', 3],
+    ['ダラですカンボジア来ました', 'answer', 'with_country', 2], // no greeting, no から
+    ['今日はいい天気ですね', 'unsure', 'with_country', 0],
+    ['もう一度お願いします', 'repeat', undefined, 0],
+    ['すみません わかりません', 'dont_know', undefined, 0],
+    ['my name is Dara', 'english', undefined, 0],
+    ['', 'nothing', undefined, 0],
+  ]);
+  check(turnOf('l13a', 'n1'), [['冷たいお茶が飲みたいです', 'answer', 'soft', 3], ['コーラ飲みたいです', 'answer', 'alcohol', 3], ['水が飲みたいです', 'answer', 'alcohol', 3], ['ビール', 'unsure', 'alcohol', 0]]);
+  check(turnOf('l11c', 'n5'), [['毎日二時間くらい勉強します', 'answer', 'two_hours_or_more', 3], ['一時間だけ勉強します', 'answer', 'under_two_hours', 3]]);
+  assert.ok(compareAnswer('コヒをください', 'コーヒーを ください。').sim > 0.9);
+});
+
+await test('spoken answers: yes and no are never mixed up', () => {
+  check(turnOf('l01a', 'n2'), [
+    ['はいアメリカ人です', 'answer', 'yes_american', 3], ['いいえアメリカ人じゃありませんカンボジア人です', 'answer', 'not_american', 3],
+    ['いいえ カンボジア人です', 'answer', 'not_american', 2], ['はい', 'answer', 'yes_american', 1], ['いいえ違います', 'answer', 'not_american', 2],
+  ]);
+  check(turnOf('l19a', 'n7'), [['はい2回入ったことがあります', 'answer', 'yes', 3], ['いいえ一度もありません', 'answer', 'no', 3]]);
+});
+
+await test('spoken answers: every example in the course is recognised as itself', () => {
+  for (const dir of ['lessons', 'business']) for (const f of fs.readdirSync(new URL(`../data/${dir}/`, import.meta.url))) {
+    for (const v of JSON.parse(fs.readFileSync(new URL(`../data/${dir}/${f}`, import.meta.url))).variants) for (const n of v.nodes) for (const b of n.listen?.branches || []) {
+      const r = judgeSpoken(b.exampleJa.replace(/[\s。、]/g, ''), n.listen);
+      assert.ok(r.branch === b.id && r.score === 3, `${v.id}/${n.id} ${b.exampleJa} → ${r.kind} ${r.branch} ${r.score}`);
+    }
+  }
+});
+
+await test('spoken answers: the sentence comes back in the learner\'s own words, with what was missing', () => {
+  const li = turnOf('l01a', 'n1');
+  assert.equal(openAnswer(li.branches[0].exampleJa, li.hintJa), 'はじめまして。＿＿です。＿＿から きました。');
+  assert.equal(judgeSpoken('はじめましてソックですベトナムから来ました', li).ja, 'はじめまして。ソックです。ベトナムから きました。');
+  const r = judgeSpoken('ダラですカンボジア来ました', li);
+  assert.deepEqual(r.parts.filter((p) => !p.ok).map((p) => p.t.trim()), ['はじめまして。', 'から']);
+  assert.equal(readableKana('カンボジアから来ました。今日は日本語を勉強します'), 'カンボジアからきました。きょうはにほんごをべんきょうします');
+  assert.deepEqual(readingsFrom([{ ja: '青木です。', kana: 'あおきです。' }]), { 青木: ['あおき'] });
+});
+
+await test('a phrase that does not belong: only where it surely does not fit, and heard as such', () => {
+  const L = JSON.parse(fs.readFileSync(new URL('../data/lessons/l17.json', import.meta.url)));
+  const clinic = misfitsFor(L.variants.find((v) => v.scene === 'clinic')).map((m) => m.ja);
+  assert.ok(!clinic.includes('おだいじに。') && clinic.includes('いらっしゃいませ。'));
+  for (const m of MISFITS) assert.ok(/ことば$/.test(m.whyJa) && m.whyEn);
+  const misfit = MISFITS.find((m) => m.ja === 'おだいじに。');
+  assert.equal(judgeSpoken('お大事に', turnOf('l01a', 'n1'), { misfit }).kind, 'misfit');
+  assert.equal(judgeSpoken('はじめましてリンです', turnOf('l01a', 'n1'), { misfit }).kind, 'answer');
+});
+
+await test('first words of the hidden examples', () => {
+  assert.deepEqual(firstWords(['はじめまして。リンです。', 'はじめまして。リンです。カンボジアから きました。']).map((x) => x.first), ['はじめまして。']);
+  assert.deepEqual(firstWords(['ありがとう。']).map((x) => x.first), ['あり…']);
+});
+
+await test('voice gate: an answer, a cough, silence, a noisy fan', () => {
+  const run = (rms, o) => { const g = new VoiceGate(o); const out = []; rms.forEach((r) => { const e = g.push(r); if (e) out.push(e); }); return out; };
+  const quiet = (n) => new Array(n).fill(0.002); const talk = (n) => Array.from({ length: n }, (_, i) => (i % 5 === 4 ? 0.02 : 0.12));
+  assert.deepEqual(run([...quiet(20), ...talk(12), ...quiet(12)]), ['start', 'end']);
+  assert.deepEqual(run([...quiet(20), 0.2, 0.15, 0.1, ...quiet(20)], { need: 600 }), ['start', 'short']);
+  assert.deepEqual(run(quiet(100)), []);
+  assert.deepEqual(run(Array.from({ length: 200 }, (_, i) => 0.05 + (i % 3) * 0.006)).filter((e) => e === 'end'), []);
+  assert.ok(voiceNeed('はい') === 300 && voiceNeed('あ'.repeat(60)) === 1200);
+});
+
+await test('offline report: says so when nobody checked the words', () => {
+  assert.match(offlineReport([{ score: 2, by: 'voice' }, { score: 2, by: 'voice' }]).summaryEn, /not checked/);
+  assert.match(offlineReport([{ score: 2, by: 'read' }]).summaryEn, /not on/);
+  assert.equal(offlineReport([{ score: 2, by: 'read' }]).stars, 2);
+  assert.match(offlineReport([{ score: 3, by: 'sr' }]).summaryEn, /Great/);
 });
 
 await test('turn note names who spoke and lists branches', () => {

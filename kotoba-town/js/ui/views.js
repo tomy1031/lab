@@ -1,7 +1,7 @@
 // The game's UI pieces, drawn on Panels: speech bubble, the learner's turn card, the big board
 // (lesson list, scenario cards, briefing, report) and toasts.
 import * as THREE from 'three';
-import { Panel, THEME, rr, font, wrap, card, nameTag, stars, star, text, shade, fitWrap } from './panel.js';
+import { Panel, THEME, rr, font, wrap, card, nameTag, stars, star, text, shade, fitWrap, screenAt, keepOnScreen } from './panel.js';
 import { toRomaji } from '../content/index.js';
 import { RUBRIC_INFO, VERDICTS } from '../talk/judge.js';
 
@@ -21,6 +21,45 @@ function dots(g, x, y, score, color) {
     g.fillStyle = i < score ? color : '#e8dfcf';
     g.beginPath(); g.arc(x + i * 30, y, 11, 0, Math.PI * 2); g.fill();
   }
+}
+
+/** A sentence in pieces [{ t, ok }]: what was not heard stands out. Same wrapping for measuring and drawing. */
+function richLines(g, parts, maxW, px) {
+  g.font = font(px, 800);
+  const marks = []; for (const p of parts) for (const c of p.t) marks.push([c, p.ok]);
+  let at = 0;
+  return wrap(g, parts.map((p) => p.t).join(''), maxW).map((l) => {
+    const runs = [];
+    for (const c of l) {
+      while (at < marks.length && marks[at][0] !== c) at++; // spaces dropped at a line's end
+      const ok = marks[at++]?.[1] ?? true; const last = runs.at(-1);
+      if (last && last.ok === ok) last.t += c; else runs.push({ t: c, ok });
+    }
+    return runs;
+  });
+}
+const richHeight = (g, parts, maxW, px) => richLines(g, parts, maxW, px).length * px * 1.5;
+function rich(g, parts, x0, y, maxW, px, { lh = 1.5, center = false } = {}) {
+  g.textAlign = 'left'; g.textBaseline = 'top';
+  for (const runs of richLines(g, parts, maxW, px)) {
+    let x = center ? x0 + (maxW - runs.reduce((a, r) => a + g.measureText(r.t).width, 0)) / 2 : x0;
+    for (const r of runs) {
+      const w = g.measureText(r.t).width;
+      if (!r.ok && r.t.trim()) { g.fillStyle = '#ffe2bd'; rr(g, x - 3, y - 4, w + 4, px * 1.28, 10); g.fill(); }
+      g.fillStyle = r.ok ? THEME.leafDark : '#b4591c'; g.fillText(r.t, x, y);
+      x += w;
+    }
+    y += px * lh;
+  }
+}
+
+/** What to do with the examples right now: [text, colour]. */
+function choiceLabel(s) {
+  if (s.live && s.ear !== 'read') return ['Examples — say one, or your own answer:'];
+  if (s.ear === 'read') return [s.picked ? 'こえに だして よんで、「よんだよ」を おしてね · Read it aloud, then press' : s.first ? 'マイクが つかえません。ひとつ えらんで、こえに だして よんでね · No microphone: pick one and read it aloud' : 'ひとつ えらんで、こえに だして よんでね · Pick one, read it aloud', '#a3622a'];
+  if (s.spoke) return ['👂 きこえたよ！ どれに ちかい？ · I heard you! Which one is it closest to?', THEME.leafDark];
+  if (s.picked) return ['いって みよう！ · Now you say it', THEME.leafDark];
+  return [s.canSay ? 'おすと おてほんが きけるよ。いって みよう！ · Tap to hear one, then say it' : 'ひとつ えらんで、いって みよう！ · Pick one and say it'];
 }
 
 const NAME_COLORS = ['#ffd36b', '#9ad8b7', '#f6b3c6', '#a9cdf0', '#f7c08a', '#c9b6ef'];
@@ -109,7 +148,10 @@ export class SpeechBubble {
 
   /** Keep the bubble above a speaker, turned toward the learner. */
   follow(worldPos, head) {
-    this.panel.placeFacing(worldPos.clone().add(new THREE.Vector3(0, 0.3, 0)), head);
+    const { app, panel } = this;
+    const pos = worldPos.clone().add(new THREE.Vector3(0, 0.3, 0));
+    panel.mesh.scale.setScalar(keepOnScreen(app, panel, pos, head));
+    panel.placeFacing(pos, head);
   }
 
   hide() { this.panel.visible = false; this.data = null; }
@@ -119,7 +161,9 @@ export class SpeechBubble {
 export class TurnCard {
   constructor(app, handlers) {
     this.app = app;
-    this.h = handlers; // { hint(), again(), skip(), choose(text), finish() }
+    // hint(), again(), skip(), press(text), say(slow), readAloud(), keep(), push(); after an answer: mine(), model(slow), next();
+    // free talk: finish(), ideas(), topic()
+    this.h = handlers;
     this.panel = new Panel(app, 1200, 860, 0.6, { name: 'turn' });
     this.panel.visible = false;
     app.scene.add(this.panel.mesh);
@@ -127,9 +171,13 @@ export class TurnCard {
     this.level = 0;
   }
 
-  /** state: { mode:'listen'|'npc'|'feedback'|'free', promptEn, hintJa, showHint, model, choices, heard, mic, feedback, live, settings, attempt } */
+  /**
+   * state: { mode:'listen'|'npc'|'feedback'|'free', promptEn, hintJa, showHint, heard, mic, feedback, live, settings, … }
+   * practice: fold { firsts, left, of } (examples still hidden), choices, picked, out (a choice that turned out not to fit),
+   * ear ('live'|'sr'|'push'|'voice'|'read'), hearing, spoke, near { ja, parts } (closest example, what was missing), canSay (a model voice exists), mayRead, mayKeep, playing
+   */
   set(state) { this.state = { ...this.state, ...state }; this.panel.visible = true; this.redraw(); }
-  hide() { this.panel.visible = false; }
+  hide() { this.panel.visible = false; this.state = null; }
 
   setLevel(v) {
     if (Math.abs(v - this.level) < 0.04) return;
@@ -139,6 +187,8 @@ export class TurnCard {
 
   /** How tall the card must be to show the prompt, hint and every example in full at a readable size. */
   needHeight(s) {
+    if (s.mode === 'npc' && !s.room) return 236; // only 「きいて」: leave the view to the person who talks
+    if (s.mode === 'feedback' && !s.feedback?.interview) return Math.ceil(160 + this.feedbackBlocks(s).reduce((a, b) => a + b.h, 0) + 140);
     if (s.mode !== 'listen' && s.mode !== 'free') return 860;
     const g = this.panel.g; const W = this.panel.canvas.width;
     const m = (str, px, mw, weight = 700) => { g.font = font(px, weight); return wrap(g, str, mw).length * px * 1.45; };
@@ -150,16 +200,115 @@ export class TurnCard {
       if (s.starters?.length) y += 40 + m(s.starters.join('　／　'), 30, W - 160, 800) + 20;
       return Math.min(1600, Math.max(860, Math.ceil(y + 160)));
     }
-    let y = 140 + Math.min(m(s.promptEn || '', 34, W - 240), 170) + 10;
-    if (s.heard) y += Math.min(m(`🎤 ${s.heard}`, 31, W - 160), 110) + 54;
-    if (s.showHint && s.hintJa) y += Math.min(m(`💡 ${s.hintJa}`, 33, W - 160, 800), 120) + 58;
-    if (s.notice) y += 2 * 30 * 1.45 + 6;
-    if (s.choices?.length) {
-      y += 40;
-      g.font = font(28, 800);
-      for (const c of s.choices.slice(0, 4)) y += Math.max(74, wrap(g, c, W - 160).length * 28 * 1.3 + 30) + 12;
+    return Math.max(560, Math.ceil(140 + this.listenBlocks(s).reduce((a, b) => a + b.h, 0) + 146));
+  }
+
+  /** The learner's turn, from top to bottom: [{ h, draw(y) }]. Measuring and drawing use the same list. */
+  listenBlocks(s) {
+    const g = this.panel.g; const p = this.panel; const W = p.canvas.width; const out = [];
+    const block = (h, draw) => out.push({ h, draw });
+    const boxed = (str, fill, color, maxH, sizes, o = {}) => {
+      const f = fitWrap(g, str, W - 160, maxH, sizes, o);
+      block(f.height + 48, (y) => { g.fillStyle = fill; rr(g, 50, y, W - 100, f.height + 36, 26); g.fill(); text(g, str, 76, y + 18, W - 160, f.px, { color, ...o }); });
+    };
+    const label = (str, color = THEME.soft, px = 28) => {
+      const f = fitWrap(g, str, W - 120, 84, [px, 26, 24]);
+      block(f.height + 10, (y) => text(g, str, 60, y, W - 120, f.px, { color }));
+    };
+    const pf = fitWrap(g, s.promptEn || '', W - 260, 170, [40, 34, 30, 27]);
+    block(pf.height + 14, (y) => text(g, s.promptEn || '', 60, y, W - 260, pf.px));
+    if (s.heard) boxed(`🎤 ${s.heard}`, '#f1eadb', THEME.ink, 110, [36, 31, 27, 24]);
+    if (s.notice) { const f = fitWrap(g, s.notice, W - 120, 130, [32, 29, 26]); block(f.height + 14, (y) => text(g, s.notice, 60, y, W - 120, f.px, { color: '#a3622a', weight: 800 })); }
+    if (s.showHint && s.hintJa) boxed(`💡 ${s.hintJa}`, '#fff3cf', '#8a6416', 120, [38, 33, 29, 25], { weight: 800 });
+    if (s.fold) {
+      // think first: only the first word of each example, the rest comes by itself (or with one press)
+      label('まず、じぶんで かんがえて みよう · Think of your own answer first', THEME.leafDark, 32);
+      for (const f of s.fold.firsts.slice(0, 4)) {
+        block(82, (y) => {
+          g.fillStyle = '#f7f1e2'; rr(g, 50, y, W - 100, 70, 35); g.fill();
+          g.font = font(34, 800); g.fillStyle = '#a08e78'; g.textAlign = 'left'; g.textBaseline = 'middle';
+          g.fillText(f.first, 92, y + 36);
+          g.fillStyle = '#d9ccb4'; const x0 = 92 + g.measureText(f.first).width + 34;
+          for (let x = x0, i = 0; i < f.rest && x < W - 100; x += 34, i++) { g.beginPath(); g.arc(x, y + 36, 8, 0, Math.PI * 2); g.fill(); }
+        });
+      }
+      // the examples open when the dots run out
+      block(34, (y) => { for (let i = 0; i < s.fold.of; i++) { g.fillStyle = i < s.fold.left ? THEME.sun : '#ece3d2'; g.beginPath(); g.arc(W / 2 + (i - (s.fold.of - 1) / 2) * 36, y + 16, 9, 0, Math.PI * 2); g.fill(); } });
     }
-    return Math.min(1500, Math.max(860, Math.ceil(y + 146)));
+    if (s.choices?.length) {
+      if (!s.notice || s.picked) label(...choiceLabel(s));
+      // the largest type at which every example fits as a whole (several lines per button if needed)
+      const list = s.choices.slice(0, 4); let laid = null;
+      for (const px of [34, 30, 27, 24]) {
+        g.font = font(px, 800);
+        const rows = list.map((c) => wrap(g, c, W - 190)); const hs = rows.map((r) => Math.max(78, r.length * px * 1.3 + 32));
+        laid = { px, rows, hs };
+        if (hs.reduce((a, b) => a + b, 0) <= 420) break;
+      }
+      list.forEach((c, i) => {
+        const h = laid.hs[i]; const on = s.picked === c; const out2 = s.out === c;
+        const near = s.near?.ja === c ? s.near.parts : null; // the closest one shows which words did not arrive
+        block(h + 12, (y) => {
+          p.button(`c${i}`, 50, y, W - 100, h, c, () => this.h.press(c), { color: out2 ? '#eee7da' : on ? '#d9f0e3' : '#ffffff', fg: out2 ? '#b9ad98' : THEME.ink, outline: on ? THEME.leaf : THEME.line, size: laid.px, lines: near ? [] : laid.rows[i], lineHeight: laid.px * 1.3, disabled: out2 });
+          if (near) rich(g, near, 95, y + (h - laid.rows[i].length * laid.px * 1.3) / 2 + 3, W - 190, laid.px, { lh: 1.3, center: true });
+        });
+        if (!on || !(s.canSay || s.mayRead)) return;
+        block(94, (y) => {
+          let x = 90; const b = (id, w, str, fn, o) => { p.button(id, x, y, w, 76, str, fn, { size: 30, ...o }); x += w + 16; };
+          if (s.canSay) {
+            b('say', 300, 'おてほん · Listen', () => this.h.say(false), { color: s.playing === 'model' ? THEME.sun : '#a9cdf0', fg: THEME.ink });
+            b('slow', 290, 'ゆっくり · Slowly', () => this.h.say(true), { color: '#d3e4f5', fg: THEME.ink });
+          }
+          if (s.mayRead) b('read', 370, 'よんだよ！ · I read it', () => this.h.readAloud(), { color: THEME.leaf });
+        });
+      });
+    }
+    if (s.ear === 'push' && !s.spoke) {
+      block(116, (y) => p.button('push', 50, y + 6, W - 100, 94, s.hearing ? 'きいて いるよ… · Listening' : '🎤 おして はなす · Press and speak', () => this.h.push(), { color: s.hearing ? THEME.sun : THEME.leaf, fg: s.hearing ? THEME.ink : '#ffffff', size: 38 }));
+    }
+    if (s.note) label(s.note, '#8a9aa6', 24);
+    return out;
+  }
+
+  /** After an answer in the practice / with Gemini: what was heard, the model, and both voices to compare. */
+  feedbackBlocks(s) {
+    const g = this.panel.g; const p = this.panel; const W = p.canvas.width; const f = s.feedback; const out = [];
+    const block = (h, draw) => out.push({ h, draw });
+    const line = (str, px, color, { gap = 8, ...o } = {}) => { const k = fitWrap(g, str, W - 120, px * 1.45 * 3.2, [px, px * 0.88, px * 0.78], o); block(k.height + gap, (y) => text(g, str, 60, y, W - 120, k.px, { color, ...o })); };
+    if (f.by === 'voice') {
+      line('👂 こえが きこえたよ！ · I heard your voice', 40, THEME.ink, { weight: 800 });
+      line(s.canSay ? 'ことばは チェックして いないよ。ふたつの こえを くらべてね。 · Words are not checked here: compare the two voices.' : 'ことばは チェックして いないよ。じぶんの こえを きいて みてね。 · Words are not checked here: listen to yourself.', 28, '#6c7d8a', { gap: 14 });
+    } else if (f.by === 'read') {
+      line('📖 よんだね！ · You read it aloud', 40, THEME.ink, { weight: 800, gap: 14 });
+    } else {
+      block(76, (y) => {
+        stars(g, 60, y, f.score, 3, 56);
+        g.font = font(40, 800); g.fillStyle = THEME.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+        g.fillText(['だいじょうぶ！ · No worries', 'その ちょうし！ · Good try', 'いいね！ · Good', 'すごい！ · Excellent'][f.score] || '', 280, y + 8);
+      });
+      if (f.heard) line(`🎤 ${f.heard}`, 34, THEME.soft);
+    }
+    const parts = f.parts || (f.correction && f.correction !== f.heard ? [{ t: f.correction, ok: true }] : null);
+    if (parts) {
+      const all = f.by === 'voice' || f.by === 'read' ? parts : [{ t: '✓ ', ok: true }, ...parts];
+      const h = richHeight(g, all, W - 160, 40);
+      block(h + 54, (y) => { g.fillStyle = '#eaf6ef'; rr(g, 50, y + 4, W - 100, h + 38, 28); g.fill(); rich(g, all, 76, y + 23, W - 160, 40); });
+    }
+    if (f.tipEn) line(f.tipEn, 30, '#6c7d8a');
+    return out;
+  }
+
+  /** じぶんの こえ ／ おてほん ／ ゆっくり ／ つぎへ */
+  compareButtons(s, y) {
+    const f = s.feedback; const p = this.panel; const list = [];
+    if (f.hasMine) list.push(['mine', 330, 'じぶんの こえ', () => this.h.mine(), { color: s.playing === 'mine' ? THEME.sun : '#f7d9b8', fg: THEME.ink }]);
+    if (s.canSay && f.model) {
+      list.push(['model', 250, 'おてほん', () => this.h.model(false), { color: s.playing === 'model' ? THEME.sun : '#a9cdf0', fg: THEME.ink }]);
+      list.push(['mslow', 210, 'ゆっくり', () => this.h.model(true), { color: '#d3e4f5', fg: THEME.ink }]);
+    }
+    let x = 50;
+    for (const [id, w, str, fn, o] of list) { p.button(id, x, y, w, 84, str, fn, { size: 32, ...o }); x += w + 14; }
+    p.button('next', p.canvas.width - 50 - 220, y, 220, 84, 'つぎへ ▶', () => this.h.next(), { color: THEME.leaf, size: 34 });
   }
 
   redraw() {
@@ -176,14 +325,14 @@ export class TurnCard {
       else nameTag(g, 50 + tagW + 16, 46, s.exam ? 'ほんばん' : 'れんしゅう', s.exam ? '#f7a35c' : '#d7ecdf', s.exam ? '#ffffff' : THEME.leafDark, 28);
       // mic indicator
       const cx = W - 120; const cy = 92;
-      const micOn = listening && s.mic === 'on';
+      const micOn = listening && s.mic === 'on' && (!s.ear || s.hearing);
       g.fillStyle = micOn ? 'rgba(124,197,160,0.25)' : 'rgba(0,0,0,0.06)';
       g.beginPath(); g.arc(cx, cy, 44 + (micOn ? this.level * 30 : 0), 0, Math.PI * 2); g.fill();
       g.fillStyle = micOn ? THEME.leafDark : s.mic === 'denied' ? THEME.red : '#b9ad98';
       g.beginPath(); g.arc(cx, cy, 40, 0, Math.PI * 2); g.fill();
       drawMic(g, cx, cy, 22, '#ffffff');
       g.font = font(22, 800); g.textAlign = 'center'; g.fillStyle = THEME.soft;
-      g.fillText(micOn ? 'listening' : s.mic === 'denied' ? 'mic blocked' : s.mode === 'npc' || s.waiting ? 'wait…' : 'mic', cx, cy + 74);
+      g.fillText(micOn ? 'listening' : s.mic === 'denied' ? 'mic blocked' : s.mic !== 'on' ? 'no mic' : s.mode === 'npc' || s.waiting || (s.mode === 'listen' && !s.spoke && s.ear !== 'push') ? 'wait…' : 'mic', cx, cy + 74);
 
       let y = 140;
       if (s.mode === 'npc') {
@@ -193,9 +342,10 @@ export class TurnCard {
       if (s.mode === 'feedback' && s.feedback?.interview) {
         // job interview: how an interviewer would take this answer
         const f = s.feedback;
-        stars(g, 60, y - 6, f.score, 3, 48);
+        const unheard = f.by === 'voice' || f.by === 'read'; // the words were not checked: no stars here
+        if (!unheard) stars(g, 60, y - 6, f.score, 3, 48);
         g.font = font(36, 800); g.fillStyle = THEME.ink; g.textAlign = 'left';
-        g.fillText(['もう いちど 考えよう', 'もう 少し', 'いい 答えです', 'すばらしい 答えです'][f.score] || '', 250, y + 4);
+        g.fillText(unheard ? '言えましたね。例と くらべて みましょう' : ['もう いちど 考えよう', 'もう 少し', 'いい 答えです', 'すばらしい 答えです'][f.score] || '', unheard ? 60 : 250, y + 4);
         y += 72;
         if (f.heard) y = text(g, `🎤 ${f.heard}`, 60, y, W - 120, 28, { color: THEME.soft, maxLines: 2 });
         let cx = 60; const cy = y + 6; let any = false;
@@ -210,66 +360,20 @@ export class TurnCard {
           text(g, f.correction, 76, y + 52, W - 160, 32, { color: THEME.leafDark, weight: 800, maxLines: 4 });
           y += 214;
         }
-        if (f.tipEn) text(g, `${f.offline ? '👂' : '🌱'} ${f.tipEn}`, 60, y + 4, W - 120, 28, { color: '#6c7d8a', maxLines: 3 });
+        if (f.tipEn) text(g, `${f.offline ? '👂' : '🌱'} ${f.tipEn}`, 60, y + 4, W - 120, 28, { color: '#6c7d8a', maxLines: 2 });
+        this.compareButtons(s, H - 130);
         return;
       }
       if (s.mode === 'feedback' && s.feedback) {
-        const f = s.feedback;
-        stars(g, 60, y, f.score, 3, 56);
-        g.font = font(40, 800); g.fillStyle = THEME.ink; g.textAlign = 'left';
-        g.fillText(['Let\'s try again', 'Good try!', 'Good!', 'Excellent!'][f.score] || '', 280, y + 10);
-        y += 90;
-        if (f.heard) y = text(g, `🎤 ${f.heard}`, 60, y, W - 120, 34, { color: THEME.soft, maxLines: 2 });
-        if (f.correction && f.correction !== f.heard) {
-          y += 8;
-          g.fillStyle = '#eaf6ef'; rr(g, 50, y, W - 100, 120, 28); g.fill();
-          text(g, '✓ ' + f.correction, 76, y + 22, W - 160, 38, { color: THEME.leafDark, weight: 800, maxLines: 2 });
-          y += 140;
-        }
-        if (f.tipEn) y = text(g, f.tipEn, 60, y + 4, W - 120, 32, { color: '#6c7d8a', maxLines: 3 });
+        y = 150;
+        for (const b of this.feedbackBlocks(s)) { b.draw(y); y += b.h; }
+        this.compareButtons(s, H - 130);
         return;
       }
       if (s.room) { this.drawRoom(g, W, H, p, s); return; }
       // listen / free — every text is shown in full (wrapped, smaller type only when it must)
       const by = H - 130;
-      const pf = fitWrap(g, s.promptEn || '', W - 240, 170, [40, 34, 30, 27]);
-      y = text(g, s.promptEn || '', 60, y, W - 240, pf.px);
-      y += 10;
-      if (s.heard) {
-        const hf = fitWrap(g, `🎤 ${s.heard}`, W - 160, 110, [36, 31, 27, 24]);
-        g.fillStyle = '#f1eadb'; rr(g, 50, y, W - 100, hf.height + 40, 26); g.fill();
-        text(g, `🎤 ${s.heard}`, 76, y + 20, W - 160, hf.px, { color: THEME.ink });
-        y += hf.height + 54;
-      }
-      if (s.showHint && s.hintJa) {
-        const kf = fitWrap(g, `💡 ${s.hintJa}`, W - 160, 120, [38, 33, 29, 25], { weight: 800 });
-        g.fillStyle = '#fff3cf'; rr(g, 50, y, W - 100, kf.height + 44, 26); g.fill();
-        text(g, `💡 ${s.hintJa}`, 76, y + 22, W - 160, kf.px, { color: '#8a6416', weight: 800 });
-        y += kf.height + 58;
-      }
-      if (s.notice) { y = text(g, s.notice, 60, y, W - 120, 30, { color: THEME.red, maxLines: 2 }) + 6; }
-      if (s.choices?.length) {
-        g.font = font(26, 700); g.fillStyle = THEME.soft; g.textAlign = 'left'; g.textBaseline = 'top';
-        g.fillText(s.live ? 'Examples — say one, or your own answer:' : 'Read one aloud, then tap it:', 60, y);
-        y += 40;
-        // the largest type at which every example fits as a whole (several lines per button if needed)
-        const list = s.choices.slice(0, 4);
-        const room = by - 16 - y;
-        let size = 34; let laid = null;
-        for (const px of [34, 30, 27, 24, 21, 19]) {
-          g.font = font(px, 800);
-          const rows = list.map((c) => wrap(g, c, W - 160));
-          const hs = rows.map((r) => Math.max(74, r.length * px * 1.3 + 30));
-          const total = hs.reduce((a, b) => a + b, 0) + (list.length - 1) * 12;
-          size = px; laid = { rows, hs };
-          if (total <= room) break;
-        }
-        for (const [i, c] of list.entries()) {
-          const h = laid.hs[i];
-          p.button(`c${i}`, 50, y, W - 100, h, c, () => this.h.choose(c), { color: '#ffffff', fg: THEME.ink, outline: THEME.line, size, lines: laid.rows[i], lineHeight: size * 1.3 });
-          y += h + 12;
-        }
-      }
+      for (const b of this.listenBlocks(s)) { b.draw(y); y += b.h; }
       // bottom buttons
       if (s.mode === 'free' && !s.room) {
         p.button('finish', W / 2 - 170, by, 340, 84, 'おわる · Finish', () => this.h.finish(), { color: THEME.blue });
@@ -280,9 +384,10 @@ export class TurnCard {
         p.button('again', 50, by, 460, 84, 'もういちど きく', () => this.h.again(), { color: '#a9cdf0', fg: THEME.ink });
         p.button('skip', 530, by, 460, 84, 'スキップ', () => this.h.skip(), { color: '#e8dccb', fg: THEME.soft });
       } else {
-        p.button('hint', 50, by, 300, 84, 'ヒント · Hint', () => this.h.hint(), { color: THEME.sun, fg: THEME.ink });
-        p.button('again', 370, by, 300, 84, 'もういちど', () => this.h.again(), { color: '#a9cdf0', fg: THEME.ink });
-        p.button('skip', 690, by, 300, 84, 'スキップ', () => this.h.skip(), { color: '#e8dccb', fg: THEME.soft });
+        p.button('hint', 50, by, 430, 84, s.fold ? 'れいを みる · Examples' : 'ヒント · Hint', () => this.h.hint(), { color: THEME.sun, fg: THEME.ink, size: 34, disabled: s.showHint });
+        p.button('again', 500, by, 320, 84, 'もういちど きく', () => this.h.again(), { color: '#a9cdf0', fg: THEME.ink, size: 34 });
+        if (s.mayKeep) p.button('keep', 840, by, 310, 84, 'これで いい ▶', () => this.h.keep(), { color: THEME.leaf, size: 34 });
+        else p.button('skip', 840, by, 310, 84, 'スキップ', () => this.h.skip(), { color: '#e8dccb', fg: THEME.soft, size: 34 });
       }
     });
   }
@@ -644,7 +749,7 @@ export class Board {
       // the two modes
       const bx = 70; const bw = (W - 140 - 30) / 2; const by = H - 330;
       g.fillStyle = '#eef6f1'; rr(g, bx, by, bw, 168, 30); g.fill();
-      text(g, '📗 れんしゅう · Practice — answer examples are shown from the start, hints help you. Read one aloud or say your own answer.', bx + 26, by + 22, bw - 52, 25, { color: THEME.leafDark, maxLines: 4 });
+      text(g, '📗 れんしゅう · Practice — think of your own answer first, then examples and hints help you. Say it out loud and compare.', bx + 26, by + 22, bw - 52, 25, { color: THEME.leafDark, maxLines: 4 });
       g.fillStyle = live ? '#fff1e3' : '#f2eee6'; rr(g, bx + bw + 30, by, bw, 168, 30); g.fill();
       text(g, live ? '🎯 ほんばん · Real — no examples, no hints. Just listen and answer, like at work or in town. Judged by Gemini Live.' : offline ? '🎯 ほんばん · オフラインのため できません（Gemini Live が ひつよう）。れんしゅうで お手本の音声と台本を どうぞ。' : '🎯 ほんばん · Real needs a Gemini API key (せってい · Settings). Without it, practise first.', bx + bw + 56, by + 22, bw - 52, 25, { color: live ? '#a3622a' : THEME.soft, maxLines: 4 });
       if (note) text(g, note, 80, by - 44, W - 160, 24, { color: THEME.red, maxLines: 1 });
@@ -681,7 +786,7 @@ export class Board {
       for (const t of turns.slice(-6)) {
         if (ty > H - 260) break;
         stars(g, tx, ty + 2, t.score, 3, 26);
-        ty = Math.max(ty + 38, text(g, t.heard || '—', tx + 110, ty, colW - 120, 26, { maxLines: 2 }));
+        ty = Math.max(ty + 38, text(g, `${{ voice: '👂 ', read: '📖 ' }[t.by] || ''}${t.heard || '—'}`, tx + 110, ty, colW - 120, 26, { maxLines: 2 }));
         if (t.correction && t.correction !== t.heard) ty = text(g, `→ ${t.correction}`, tx + 110, ty, colW - 120, 24, { color: THEME.leafDark, maxLines: 2 }) + 4;
         ty += 10;
       }
@@ -810,24 +915,46 @@ export class Toast {
   hide() { this.panel.visible = false; }
 }
 
-/** Keeps a panel comfortably in front of the learner (lazy follow on yaw). */
+/**
+ * Keeps a panel comfortably in front of the learner (lazy follow on yaw). On a screen it is also kept inside the
+ * view and large enough to read: px = CSS pixels a panel pixel should at least get (0 = by the kind of screen), low = sit at the bottom edge.
+ */
 export class LazyFollow {
-  constructor(app, obj, { dist = 0.95, height = -0.32, threshold = 0.6 } = {}) {
-    Object.assign(this, { app, obj, dist, height, threshold });
+  constructor(app, panel, { dist = 0.95, height = -0.32, threshold = 0.6, size = 1, px = 0, tall = 0, low = false } = {}) {
+    Object.assign(this, { app, panel, obj: panel.mesh, dist, height, threshold, size, px, tall, low });
     this.yaw = null;
+    this.dir = new THREE.Vector3(); this.target = new THREE.Vector3(); this.head = new THREE.Vector3();
   }
+
+  /** Scale and place for this view: [scale, height of the centre, how far to the right]. */
+  fit() {
+    const { panel, size, app } = this;
+    if (app.inXR) return [size, this.low ? this.height - Math.max(0, 0.43 - panel.hM * size) / 2 : this.height, 0]; // a short card keeps its lower edge
+    const v = screenAt(app, this.dist);
+    const perPx = window.innerHeight / v.h * (panel.wM / panel.canvas.width);
+    const k = Math.min(Math.max(size, Math.min(size * 1.8, (this.px || (window.innerHeight < 480 || app.camera.aspect < 1 ? 0.31 : 0.26)) / perPx)), 0.96 * v.w / panel.wM, (this.tall || (app.camera.aspect < 1 || window.innerHeight < 480 ? 0.62 : 0.5)) * v.h / panel.hM);
+    const edge = v.h / 2 * (app.camera.aspect < 1 ? 0.96 : 0.975) - panel.hM * k / 2;
+    // no room for a card under the person's face (a phone held sideways, or both sitting at a table): put it beside them
+    const beside = this.low && app.camera.aspect > 1.5 && (window.innerHeight < 480 || app.seatOffset < 0) ? v.w * 0.49 - panel.wM * k / 2 : 0;
+    return [k, this.low ? -edge : Math.max(-edge, Math.min(edge, this.height)), beside];
+  }
+
   update(dt, force = false) {
-    const head = this.app.headPosition();
-    const dir = new THREE.Vector3(); this.app.camera.getWorldDirection(dir);
+    const head = this.app.headPosition(this.head);
+    const dir = this.app.camera.getWorldDirection(this.dir);
     const yawNow = Math.atan2(dir.x, dir.z);
     if (this.yaw === null || force) this.yaw = yawNow;
     let d = yawNow - this.yaw;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
     if (Math.abs(d) > this.threshold) this.yaw += d * Math.min(1, dt * 2.5);
-    const target = new THREE.Vector3(head.x + Math.sin(this.yaw) * this.dist, head.y + this.height, head.z + Math.cos(this.yaw) * this.dist);
+    const [k, height, side] = this.fit();
+    this.obj.scale.setScalar(k);
+    const sx = Math.sin(this.yaw); const cz = Math.cos(this.yaw);
+    const target = this.target.set(head.x + sx * this.dist - cz * side, head.y + height, head.z + cz * this.dist + sx * side);
     if (force) this.obj.position.copy(target); else this.obj.position.lerp(target, Math.min(1, dt * 6));
-    this.obj.lookAt(head.x, head.y + this.height * 0.4, head.z);
+    if (this.app.inXR) this.obj.lookAt(head.x, head.y + height * 0.4, head.z);
+    else this.obj.rotation.set(0, this.yaw + Math.PI, 0); // flat to the screen
   }
 }
 

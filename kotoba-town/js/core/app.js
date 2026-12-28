@@ -29,7 +29,7 @@ export class App {
     this.renderer = r;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.03, 400);
+    this.camera = new THREE.PerspectiveCamera(viewAngle(), window.innerWidth / window.innerHeight, 0.03, 400);
     this.camera.position.set(0, EYE_HEIGHT, 0);
     this.rig = new THREE.Group(); // moved to the learner's spot in each scene
     this.rig.add(this.camera);
@@ -57,6 +57,7 @@ export class App {
   resize() {
     const w = window.innerWidth; const h = window.innerHeight;
     this.camera.aspect = w / h;
+    this.camera.fov = viewAngle();
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   }
@@ -323,6 +324,12 @@ export class App {
       c.userData.btn = pressed;
     }
   }
+}
+
+/** Vertical field of view: 70°, wider on a phone held upright so that people and cards fit across. */
+function viewAngle() {
+  const aspect = window.innerWidth / window.innerHeight;
+  return aspect >= 1 ? 70 : Math.min(95, Math.max(70, 2 * Math.atan(Math.tan(23 * Math.PI / 180) / aspect) * 180 / Math.PI));
 }
 
 function isShown(o) {

@@ -166,6 +166,22 @@ export class Panel {
   }
 }
 
+/** Size of the screen's view (m) at a distance from the eyes. */
+export function screenAt(app, dist) { const h = 2 * dist * Math.tan(app.camera.fov * Math.PI / 360); return { w: h * app.camera.aspect, h }; }
+
+/** A phone held upright: move pos sideways so the whole panel stays on the screen. Returns the scale that fits. */
+export function keepOnScreen(app, panel, pos, head, k = 1) {
+  if (app.inXR || app.camera.aspect >= 1) return k;
+  const dir = app.camera.getWorldDirection(new THREE.Vector3());
+  const right = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+  const to = pos.clone().sub(head); const deep = Math.max(0.4, to.dot(dir)); const x = to.dot(right);
+  const { w } = screenAt(app, deep);
+  k = Math.min(k, 0.94 * w / panel.wM);
+  const room = Math.max(0, (w * 0.97 - panel.wM * k) / 2);
+  if (Math.abs(x) < deep) pos.addScaledVector(right, Math.max(-room, Math.min(room, x)) - x); // not when it is behind or far aside
+  return k;
+}
+
 export function shade(hex, k) { const c = new THREE.Color(hex); c.multiplyScalar(k); return `#${c.getHexString()}`; }
 
 /** Card background: soft cream rounded rect with a subtle dotted border, like a paper note. */

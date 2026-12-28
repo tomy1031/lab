@@ -78,8 +78,11 @@
   #pc-hud { position: fixed; right: 14px; top: 14px; z-index: 6; display: none; gap: 10px; }
   body:not(.landing):not(.xr) #pc-hud { display: flex; }
   #pc-hud button { font: inherit; font-weight: 800; border: 0; border-radius: 999px; padding: 10px 18px; background: var(--cream); color: var(--ink); box-shadow: 0 4px 0 var(--line); cursor: pointer; }
-  #pc-tip { position: fixed; left: 14px; bottom: 14px; z-index: 6; background: rgba(255,250,240,0.9); border-radius: 18px; padding: 8px 14px; font-size: 12px; display: none; }
+  #pc-tip { position: fixed; left: 14px; bottom: 14px; z-index: 6; background: rgba(255,250,240,0.9); border-radius: 18px; padding: 8px 14px; font-size: 12px; display: none; pointer-events: none; }
   body:not(.landing):not(.xr) #pc-tip { display: block; }
+  /* phones: the cards use the lower edge, so the tip goes up and leaves by itself */
+  @media (pointer: coarse) { #pc-tip { top: 66px; right: 14px; left: auto; bottom: auto; animation: tip 9s forwards; } #pc-tip .esc { display: none; } }
+  @keyframes tip { 80% { opacity: 1; } 100% { opacity: 0; } }
   @media (max-width: 520px) { .grid2 { grid-template-columns: 1fr; } .btn { width: 100%; } }
 </style>
 </head>
@@ -108,19 +111,19 @@
       <div id="boot-error"></div>
       <div class="steps">
         <div class="step"><h3><span class="n">1</span>えらぶ · Choose</h3>Pick a course on the town board — <b>みんなの日本語編</b> (lessons 1–20) or <b>ITビジネス編</b> (IT work and job interviews) — then a situation, and <b>れんしゅう</b> (with examples) or <b>ほんばん</b> (no help). Or open <b>フリートーク</b>: pick a partner, a place and a topic — or 🎲 おまかせ — and talk with no script.</div>
-        <div class="step"><h3><span class="n">2</span>はなす · Talk</h3>The mic turns on when you start. When the card says <b>あなたの ばん</b>, just answer in Japanese.</div>
-        <div class="step"><h3><span class="n">3</span>ふりかえる · Review</h3>Get stars, a corrected sentence and tips after every answer, and a report at the end.</div>
+        <div class="step"><h3><span class="n">2</span>はなす · Talk</h3>The mic turns on when you start. When the card says <b>あなたの ばん</b>, think, then say it in Japanese. Examples appear a moment later.</div>
+        <div class="step"><h3><span class="n">3</span>ふりかえる · Review</h3>After every answer, compare your voice with a model sentence — with stars where your words can be recognised — and get a report at the end.</div>
       </div>
       <div class="foot">
         PC: drag to look around, click the cards · Esc = menu. VR (Meta Quest): point and pull the trigger · A/X = menu · stick = turn.<br>
-        Without a Gemini API key you can still practise: read an answer aloud and tap it. Your key stays in this browser and is sent only to Google's Gemini Live API.
+        Without a Gemini API key you can still practise out loud. Chrome and Edge recognise your words; on Quest the game listens for your voice and plays it back to you. Your key stays in this browser and is sent only to Google's Gemini Live API.
       </div>
     </div>
   </div>
 </div>
 
 <div id="pc-hud"><button id="hud-town">まちへ · Town</button><button id="hud-settings">せってい</button></div>
-<div id="pc-tip">ドラッグで みまわす · drag to look · Esc = menu</div>
+<div id="pc-tip">ドラッグで みまわす · drag to look<span class="esc"> · Esc = menu</span></div>
 
 <dialog id="settings">
   <form method="dialog">
@@ -138,6 +141,7 @@
     <label class="row"><input id="set-english" type="checkbox"> English translation under each line</label>
     <label class="row"><input id="set-romaji" type="checkbox"> Romaji</label>
     <label class="row"><input id="set-slow" type="checkbox"> I pause a lot when I speak (wait longer before judging)</label>
+    <label class="row"><input id="set-speech" type="checkbox"> <span>こえを ことばに する · Turn my voice into words in practice <span class="hint">（ブラウザの サービスを つかいます。The browser’s own speech service — Google’s in Chrome — may receive your voice. Without a Gemini key, the game itself never saves or sends it.）</span></span></label>
     <label class="row"><input id="set-music" type="checkbox"> Town square music</label>
     <label class="row"><input id="set-navi" type="checkbox"> ネクマックスの あんない · Nexmax the guide (tips and cheers)</label>
     <label>Gemini Live model <select id="set-model"></select></label>

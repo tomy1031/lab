@@ -1,20 +1,36 @@
 // Runner: plays one scenario variant — NPC lines (pre-generated voices), the learner's spoken
 // answers (Gemini Live judges them and picks the branch), retries/hints, off-script replies in the
-// NPC's own Live voice, optional free talk, and the closing report.
+// NPC's own Live voice, optional free talk, and the closing report. Without Gemini Live the Ear listens instead
+// (audio/ear.js): recognised words are compared with the example answers (hear.js); where nothing can recognise
+// them, an answer opens only after a voice was heard, and the learner compares both voices by ear.
 import { LiveBrain } from './brain.js';
 import { turnNote, freeTalkNote, endNote, offlineJudge, offlineReport, offlineInterviewReport } from './judge.js';
 import { LIVE_MODELS, THINKING_MODEL } from './live.js';
 import { resolveCharacter } from '../content/lines.js';
 import { voiceUrl } from '../content/index.js';
 import { UTILITY_LINES } from '../content/cast.js';
+import { judgeSpoken, readingsFrom, readableKana } from './hear.js';
+import { misfitsFor } from './misfit.js';
+import { voiceNeed } from '../audio/ear.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const shuffle = (arr) => arr.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 
+/** The first word of each example, and how much is still to come: 「はじめまして。 ・・・・」 */
+export function firstWords(list) {
+  const out = new Map();
+  for (const x of list) {
+    let first = x.match(/^[^\s、。！？]+[、。！？]?/u)?.[0] || x;
+    if (first.replace(/[、。！？]/gu, '').length > x.replace(/[\s、。！？]/gu, '').length * 0.6) first = `${[...x].slice(0, 2).join('')}…`;
+    out.set(first, Math.max(out.get(first) || 0, [...x].length - [...first].length));
+  }
+  return [...out].map(([first, rest]) => ({ first, rest }));
+}
+
 export class Runner {
   constructor(o) {
-    Object.assign(this, o); // lesson, variant, stage, bubble, turn, toast, sound, mic, settings, apiKey, onDone, log, events
+    Object.assign(this, o); // lesson, variant, stage, bubble, turn, toast, sound, mic, ear, voice, settings, apiKey, onDone, log, events
     this.chars = Object.fromEntries(this.variant.characters.map((c) => { const r = resolveCharacter(c); return [r.id, r]; }));
     this.main = resolveCharacter(this.variant.characters[0]);
     this.nodes = Object.fromEntries(this.variant.nodes.map((n) => [n.id, n]));
@@ -28,8 +44,10 @@ export class Runner {
     this.stopped = false;
     this.npcBusy = false;
     this.log = o.log || (() => {});
-    // 'practice' = れんしゅう: answer examples shown from the start, hints. 'real' = ほんばん: no examples, no hints.
+    // 'practice' = れんしゅう: hints, and answer examples after a moment to think. 'real' = ほんばん: no examples, no hints.
     this.mode = o.mode === 'real' && o.apiKey ? 'real' : 'practice';
+    this.misfits = shuffle(misfitsFor(this.variant)); // set phrases that do not belong here, one per use
+    this.voice.onChange = () => { if (this.cur) this.promptCard(); else if (this.fb) this.turn.set({ playing: this.voice.playing }); };
   }
 
   get live() { return !!this.brain?.live; }
@@ -89,7 +107,9 @@ export class Runner {
     this.closeMic();
     this.brain?.close();
     this.brain = null;
-    clearTimeout(this.idleTimer); clearTimeout(this.idleTimer2);
+    this.stopTimers();
+    this.voice.onChange = null; this.voice.stop();
+    this.fb?.next();
     for (const p of this.stage.people.values()) p.speaker?.stop();
     this.bubble.hide();
     this.turn.hide();
@@ -206,6 +226,7 @@ export class Runner {
 
   // ----------------------------------------------------------------- listen
   openMic() {
+    if (!this.live) { this.openEar(); return; }
     if (this.mic.state !== 'on') return;
     this.mic.sending = true;
     this.sound.blip('listen');
@@ -213,17 +234,54 @@ export class Runner {
 
   closeMic() {
     if (this.mic.sending) { this.mic.sending = false; this.brain?.micPause(); }
+    this.ear.close();
   }
+
+  /** Practice without Gemini Live: wait for the learner's voice (or, with no microphone, for 「よんだよ」). */
+  openEar() {
+    const c = this.cur;
+    if (!c || c.free || this.npcBusy || this.voice.playing || this.stopped) return;
+    const mode = this.ear.mode;
+    if (mode !== 'read') {
+      if (mode !== 'push') this.sound.blip('listen');
+      const shortest = Math.min(...c.li.branches.map((b) => [...(b.exampleJa || '')].length));
+      this.ear.open({
+        partial: (t) => { c.talking = true; c.heard = this.readable(t); c.notice = null; this.promptCard(); },
+        speech: (guesses) => { if (this.cur === c) this.onSpeech(guesses); },
+        voice: ({ unsure }) => { if (this.cur === c) this.onVoice(unsure); },
+        short: (alone) => { c.talking = false; if (alone) this.promptCard({ notice: 'もう すこし ながく いって みて！ · A little longer, please' }); },
+        idle: () => { c.talking = false; c.heard = ''; c.mayRead = !!c.picked; this.promptCard({ notice: 'きこえなかった。もう いちど おしてね · I heard nothing — press and try again' }); },
+        mode: () => { c.talking = false; c.heard = ''; this.openMic(); this.promptCard(); },
+      }, { need: voiceNeed('あ'.repeat(shortest)), quiet: this.settings.slowSpeaker ? 1700 : this.interview ? 1500 : 900 });
+    }
+    this.promptCard();
+  }
+
+  /** Readings of the kanji in this scene (names, places) from the lines that carry both. */
+  get readings() {
+    return (this._readings ||= readingsFrom([...(this.lesson.vocab || []), ...this.variant.nodes.flatMap((n) => n.say || [])]));
+  }
+
+  readable(t) { return t && this.settings.display !== 'kanji' ? readableKana(t, this.readings) : t || ''; }
 
   /** Wait for the learner's answer to a node; resolves with the next node id. */
   listen(node) {
     const li = node.listen;
     return new Promise((resolve) => {
-      this.cur = { node, li, attempts: 0, reacts: 0, resolve, showHint: false, choices: null, heard: '', question: this.lastSpoken || [] };
+      const c = this.cur = { node, li, attempts: 0, reacts: 0, tries: 0, resolve, showHint: false, choices: null, heard: '', question: this.lastSpoken || [], fold: this.mode === 'practice' };
       this.k += 1;
-      this.emit({ type: 'listen', k: this.k });
+      this.emit({ type: 'listen', k: this.k, ear: this.live ? (this.mic.state === 'on' ? 'live' : 'read') : this.ear.mode });
       if (this.live) {
         this.brain.setTurn(turnNote({ k: this.k, character: this.main, npcLines: this.lastSpoken || [], listen: li, grammar: this.lesson.grammar }), li.branches.map((b) => b.id));
+      }
+      if (c.fold) {
+        const all = li.branches.map((b) => b.exampleJa).filter(Boolean);
+        c.real = all;
+        c.misfit = this.pickMisfit(all);
+        c.choices = shuffle(c.misfit ? [...all, c.misfit.ja] : all);
+        // time to think: longer sentences get a little more
+        c.left = c.of = Math.round((4 + Math.min(4, Math.max(...all.map((x) => x.length)) / 14)) * (this.settings.slowSpeaker ? 1.6 : 1));
+        this.foldTimer = setInterval(() => { if (c.talking) return; c.left -= 1; if (c.left <= 0) this.unfold(); else this.promptCard(); }, 1000);
       }
       this.promptCard();
       this.openMic();
@@ -231,30 +289,57 @@ export class Runner {
     });
   }
 
+  /** Now and then one example is a phrase that does not belong here (never at the start, never in interviews). */
+  pickMisfit(all) {
+    if (this.live || this.interview || this.k < 2 || !this.misfits.length || all.length > 3) return null;
+    if ((this.misfitAt && this.k - this.misfitAt < 4) || Math.min(...all.map((x) => x.length)) > 26 || Math.random() < 0.4) return null;
+    this.misfitAt = this.k;
+    return this.misfits.shift();
+  }
+
+  /** Show the example answers (the time to think is over, or 「れいを みる」 was pressed). */
+  unfold() {
+    clearInterval(this.foldTimer);
+    if (!this.cur?.fold) return;
+    this.cur.fold = false;
+    this.sound.blip('soft');
+    this.promptCard();
+  }
+
   promptCard(extra = {}) {
     const c = this.cur; if (!c) return;
-    const practice = this.mode === 'practice';
-    if (practice && !c.choices && !c.free) c.choices = shuffle(c.li.branches.map((b) => b.exampleJa).filter(Boolean));
+    const practice = this.mode === 'practice' && !c.free;
+    if ('notice' in extra) c.notice = extra.notice;
+    const ear = !this.live ? this.ear.mode : !practice ? null : this.mic.state === 'on' ? 'live' : 'read';
     this.turn.set({
+      room: false,
       mode: c.free ? 'free' : 'listen',
-      exam: !practice,
+      exam: this.mode === 'real',
       promptEn: c.free ? this.variant.freeTalk.topicEn : c.li.promptEn,
       hintJa: c.li?.hintJa,
       showHint: practice && c.showHint,
-      choices: practice && !c.free ? c.choices : null,
+      fold: practice && c.fold ? { firsts: firstWords(c.real), left: c.left, of: c.of } : null,
+      choices: practice && !c.fold ? c.choices : null,
+      picked: c.picked || null, out: c.out || null, spoke: !!c.spoke,
+      ear, hearing: this.live ? this.mic.sending : ear === 'push' ? this.ear.pushed : this.ear.listening,
+      near: c.near || null,
+      canSay: !!this.voice.ja, playing: this.voice.playing,
+      mayRead: practice && !c.spoke && !!c.picked && (ear === 'read' || !!c.mayRead), mayKeep: practice && !!c.mayKeep,
       heard: c.heard,
       mic: this.mic.state,
-      live: this.live,
-      notice: extra.notice || null,
+      live: this.live, first: this.k === 1,
+      notice: c.notice || null,
+      note: practice && this.k === 1 && (ear === 'sr' || ear === 'push') ? 'こえを ことばに する ときは、ブラウザの サービスを つかうよ · Your browser’s own speech service turns your voice into words' : null,
       settings: this.settings,
     });
   }
 
+  stopTimers() { clearTimeout(this.idleTimer); clearTimeout(this.readTimer); clearInterval(this.foldTimer); }
+
   armIdle() {
-    clearTimeout(this.idleTimer); clearTimeout(this.idleTimer2);
+    clearTimeout(this.idleTimer);
     if (this.cur?.free || this.mode === 'real') return; // ほんばん: no automatic help
-    this.idleTimer = setTimeout(() => { if (this.cur && !this.cur.showHint) { this.cur.showHint = true; this.sound.blip('hint'); this.promptCard(); this.emit({ type: 'hint' }); } }, 14000);
-    this.idleTimer2 = setTimeout(() => { if (this.cur) { this.cur.showChoices = true; this.cur.choices ||= shuffle(this.cur.li.branches.map((b) => b.exampleJa)); this.promptCard(); } }, 30000);
+    this.idleTimer = setTimeout(() => { const c = this.cur; if (c && !c.showHint && !c.picked && !c.spoke && !c.talking) { c.showHint = true; this.unfold(); this.sound.blip('hint'); this.promptCard(); this.emit({ type: 'hint' }); } }, 16000);
   }
 
   onHeard(t) {
@@ -263,34 +348,171 @@ export class Runner {
     this.promptCard();
   }
 
-  /** Turn-card buttons. */
+  /** Turn-card buttons. One press on 「ヒント」/「れいを みる」 shows everything there is. */
   hint() {
-    if (!this.cur || this.cur.free || this.mode === 'real') return;
-    if (!this.cur.showHint) this.cur.showHint = true;
-    else { this.cur.showChoices = true; this.cur.choices ||= shuffle(this.cur.li.branches.map((b) => b.exampleJa)); }
+    const c = this.cur;
+    if (!c || c.free || this.mode === 'real') return;
+    c.showHint = true;
+    this.unfold();
     this.promptCard();
   }
 
   async again() {
     if (!this.cur || this.npcBusy) return;
-    this.closeMic();
+    const c = this.cur;
+    c.heard = ''; c.notice = null;
+    this.closeMic(); this.voice.stop();
     await this.say(this.lastSay || [], { remember: false });
+    if (this.cur !== c || this.stopped) return;
     this.promptCard(); this.openMic();
   }
 
   skip() {
     const c = this.cur; if (!c || c.free) return;
     this.record({ heard: '', score: 0, correction: c.li.modelAnswers?.[0] || '', tipEn: 'Skipped — here is a model answer.', branch: 'skipped' });
-    this.accept(c.li.fallback, { score: 0, heard: '', correction: c.li.modelAnswers?.[0], tipEn: 'Skipped. Model answer shown.' });
+    this.accept(c.li.fallback, { score: 0, heard: '', correction: c.li.modelAnswers?.[0], tipEn: 'Skipped — this is one way to say it.' });
   }
 
-  /** The learner tapped a suggested answer (offline practice, or as a fallback). */
-  choose(textJa) {
+  // ------------------------------------------------- practice: the examples and the learner's voice
+  /** An example was pressed: hear it, then say it. If the voice was already heard, this is what was said. */
+  press(textJa) {
+    const c = this.cur;
+    if (!c || c.free || this.npcBusy || c.out === textJa) return;
+    if (c.spoke) { this.settle(textJa, 'voice'); return; }
+    if (this.live && c.picked === textJa && !this.voice.ja) { this.choose(textJa); return; }
+    c.picked = textJa; c.notice = null; c.near = null;
+    clearTimeout(this.readTimer);
+    // nothing arrives from the microphone: reading aloud and saying so is always a way on
+    this.readTimer = setTimeout(() => { if (this.cur === c && !c.spoke && !c.talking) { c.mayRead = true; this.promptCard(); } }, 9000);
+    this.sayExample(textJa);
+  }
+
+  /** Play the model voice for the picked example, with the ears closed. */
+  async sayExample(textJa, slow = false) {
+    const c = this.cur;
+    if (!this.voice.ja) { this.promptCard(); return; }
+    this.closeMic();
+    c.modelHeard = textJa;
+    const ok = await this.voice.say(textJa, { slow });
+    if (this.cur === c && (ok || !this.voice.playing) && !this.npcBusy) this.openMic();
+    if (this.cur === c) this.promptCard();
+  }
+
+  sayModel(slow) { if (this.cur?.picked && !this.npcBusy) this.sayExample(this.cur.picked, slow); }
+
+  /** 「よんだよ」: no microphone, or it hears nothing. */
+  readAloud() { const c = this.cur; if (c?.picked && !this.npcBusy) this.live ? this.choose(c.picked) : this.settle(c.picked, 'read'); }
+
+  /** Phones: the recogniser starts inside the press. */
+  push() {
+    const c = this.cur; if (!c || this.npcBusy) return;
+    this.voice.stop();
+    if (!this.ear.listening) this.openEar();
+    c.notice = null; c.heard = '';
+    this.ear.push();
+    this.promptCard();
+  }
+
+  /** An example is taken as the answer without the words being checked. by: 'voice' (a voice was heard) | 'read' */
+  settle(textJa, by) {
     const c = this.cur; if (!c || c.free) return;
-    const r = offlineJudge(textJa, c.li);
-    r.score = Math.min(r.score, this.live ? 1 : 2);
-    if (this.live) r.tipEn = 'Tapped — next time try saying it out loud!';
+    if (c.misfit?.ja === textJa) { this.onMisfit(); return; }
+    const r = { ...offlineJudge(textJa, c.li), by, model: textJa, parts: [{ t: textJa, ok: true }], clip: by === 'voice' ? c.clip : null };
+    r.score = Math.min(r.score, 2); // three stars need words that were really recognised
+    if (this.live) { r.score = 1; r.tipEn = 'Tapped — next time try saying it out loud!'; }
     this.handle(r);
+  }
+
+  choose(textJa) { this.settle(textJa, 'read'); }
+
+  /** The browser recognised words. */
+  onSpeech(guesses) {
+    const c = this.cur;
+    c.talking = false; c.spoke = false; c.clip = this.ear.clip;
+    const r = judgeSpoken(guesses, c.li, { misfit: c.fold ? null : c.misfit, readings: this.readings });
+    const heard = this.readable(r.heard);
+    c.heard = heard; c.near = null;
+    this.log('speech', r.kind, r.branch || '', r.sim?.toFixed(2) || '', r.heard);
+    if (r.kind === 'nothing') { this.openMic(); return; }
+    if (r.kind === 'repeat') { this.again(); return; }
+    if (r.kind === 'misfit') { this.onMisfit(); return; }
+    if (r.kind === 'dont_know') { this.handle({ ...r, branch: 'dont_know' }); return; }
+    if (r.kind === 'english') { c.showHint = true; this.npcRespond('hmm', 'にほんごで いって みよう！ · Try it in Japanese'); return; }
+    if (r.kind === 'answer') {
+      const alone = c.fold; // said before the examples were shown
+      const tipEn = r.missed ? 'The orange part was missing — listen and say the whole sentence next time.' : alone ? 'れいを みないで いえたね！ · You did it without the examples!' : '';
+      this.handle({ branch: r.branch, score: r.missed ? Math.min(2, r.score) : r.score, heard, correction: r.missed || r.score < 3 ? r.ja : heard, model: r.ja, parts: r.parts, grammarUsed: c.li.grammar || [], tipEn, source: 'offline', by: 'sr', clip: c.clip });
+      return;
+    }
+    // something else: maybe the recogniser's mistake, maybe the learner's own good answer — the learner decides
+    c.tries += 1;
+    c.best = r.sim >= 0.3 ? r.branch : null;
+    this.unfold();
+    if (c.tries >= 3) { this.giveUp(); return; }
+    c.near = r.sim >= 0.25 ? { ja: r.ja, parts: r.parts } : null; c.mayKeep = true; c.picked = null;
+    const notice = 'れいとは ちがうね。もう いちど いう？ それとも「これで いい」？ · Not like the examples. Say it again, or keep it?';
+    if (c.tries === 1) this.npcRespond('again', notice); else { this.promptCard({ notice }); this.openMic(); }
+  }
+
+  /** 「これで いい」: the learner stands by their own words. */
+  keep() {
+    const c = this.cur; if (!c || this.npcBusy) return;
+    const b = c.li.branches.find((x) => x.id === c.best);
+    const model = b?.exampleJa || c.li.modelAnswers?.[0] || c.li.branches[0].exampleJa;
+    const r = { branch: b?.id || 'fallback', score: 1, heard: c.heard, correction: model, model, tipEn: 'Your own words: they are not checked here. Compare them with the example.', source: 'offline', by: 'sr', clip: c.clip };
+    this.record(r);
+    this.accept(b ? b.next : c.li.fallback, r);
+  }
+
+  /** A voice was heard, but not which words. */
+  onVoice(unsure) {
+    const c = this.cur;
+    c.talking = false; c.spoke = true; c.clip = this.ear.clip; c.heard = ''; c.notice = null;
+    this.log('voice', `${((c.clip?.length || 0) / 16000).toFixed(1)}s`, unsure ? 'no words' : '');
+    if (c.picked) { this.settle(c.picked, 'voice'); return; }
+    this.sound.blip('good');
+    this.unfold();
+    this.promptCard();
+  }
+
+  /** The phrase that does not belong here: say when people use it, and go on. No attempt is lost. */
+  onMisfit() {
+    const c = this.cur; const m = c.misfit;
+    c.out = m.ja; c.picked = null; c.spoke = false; c.clip = null; c.heard = ''; c.near = null;
+    this.emit({ type: 'misfit' });
+    this.stage.people.get(this.mainSpeakerId())?.person?.gesture('think');
+    this.npcRespond('hmm', `「${m.ja.replace('。', '')}」は ${m.whyJa} だよ。ほかのは どう？ · ${m.whyEn[0].toUpperCase()}${m.whyEn.slice(1)}. Try another one.`);
+  }
+
+  // the feedback card: hear yourself and the model as often as you like, then go on
+  hearMine() { if (this.fb?.clip) this.replay(() => this.voice.mine(this.fb.clip)); }
+  hearModel(slow) { if (this.fb?.model) this.replay(() => this.voice.say(this.fb.model, { slow })); }
+  nextTurn() { this.fb?.next(); }
+  async replay(play) {
+    const fb = this.fb; fb.manual = true; clearTimeout(fb.timer);
+    const ok = await play();
+    if (ok !== false && this.fb === fb) fb.arm(7000);
+  }
+
+  /** Let the learner hear their line, then wait a moment (or for 「つぎへ」). */
+  async compare(c, r, ms) {
+    let next; const over = new Promise((res) => { next = res; });
+    const fb = this.fb = { clip: r.clip || null, model: r.model || r.correction || '', next, timer: 0 };
+    fb.arm = (t) => { clearTimeout(fb.timer); fb.timer = setTimeout(next, t); };
+    (async () => {
+      const on = () => this.fb === fb && !fb.manual;
+      if (this.mode === 'practice' && !this.live) {
+        await sleep(450);
+        if (on() && r.by === 'voice' && fb.clip) { await this.voice.mine(fb.clip); await sleep(250); }
+        // the model once, unless it was just heard and the words were right
+        if (on() && fb.model && (r.by === 'voice' ? !!fb.clip : c.modelHeard !== fb.model)) await this.voice.say(fb.model);
+      }
+      if (on()) fb.arm(ms);
+    })();
+    await over;
+    clearTimeout(fb.timer);
+    this.fb = null;
+    this.voice.stop();
   }
 
   /** Verdict from Gemini Live (or from the transcript fallback). Returns what the model may say. */
@@ -356,10 +578,14 @@ export class Runner {
   /** Short NPC utility response, then listen again (or give up after 3 tries). */
   async npcRespond(key, notice) {
     const c = this.cur;
-    this.closeMic();
+    this.closeMic(); this.voice.stop();
     if (c.attempts >= 3) { this.giveUp(); return; }
+    this.unfold(); // whoever is stuck gets to see the examples
+    this.npcBusy = true;
+    if (notice) this.promptCard({ notice });
     await this.playUtility(key, this.mainSpeakerId());
-    if (this.cur !== c) return;
+    if (this.cur !== c || this.stopped) return;
+    this.npcBusy = false;
     this.promptCard(notice ? { notice } : {});
     this.openMic();
     this.armIdle();
@@ -376,31 +602,32 @@ export class Runner {
   async accept(next, r) {
     const c = this.cur;
     this.cur = null;
-    clearTimeout(this.idleTimer); clearTimeout(this.idleTimer2);
-    this.closeMic();
+    this.stopTimers();
+    this.closeMic(); this.voice.stop();
     this.sound.blip(r.score >= 2 ? 'good' : 'soft');
+    const shared = { room: false, canSay: !!this.voice.ja, playing: null, mic: this.mic.state };
     if (this.interview) {
       // ほんばん is a real interview: no feedback in between, everything comes in the evaluation at the end
       if (this.mode === 'real') { this.turn.set({ mode: 'npc', promptEn: '…', mic: this.mic.state }); await sleep(500); c.resolve(next); return; }
       const better = r.betterAnswer || (r.source === 'live' ? r.correction : c.li.modelAnswers?.[0]) || '';
+      const said = { voice: `👂 ${r.heard}`, read: `📖 ${r.heard}` }[r.by] || r.heard;
       this.turn.set({
-        mode: 'feedback',
-        feedback: { score: r.score, heard: r.heard, correction: better, tipEn: r.improveEn || r.tipEn || c.li.lookForEn || '', criteriaMet: r.criteriaMet || [], criteriaMissed: r.criteriaMissed || [], interview: true, offline: r.source !== 'live' },
-        mic: this.mic.state,
+        ...shared, mode: 'feedback',
+        feedback: { score: r.score, heard: said, correction: better, tipEn: r.improveEn || r.tipEn || c.li.lookForEn || '', criteriaMet: r.criteriaMet || [], criteriaMissed: r.criteriaMissed || [], interview: true, offline: r.source !== 'live', by: r.by, hasMine: !!r.clip, model: better || r.model || '' },
       });
-      await sleep(better && better !== r.heard ? 6500 : 3500);
+      await this.compare(c, { ...r, model: better || r.model }, better && better !== r.heard ? 6500 : 3500);
       c.resolve(next);
       return;
     }
-    this.turn.set({ mode: 'feedback', feedback: { score: r.score, heard: r.heard, correction: r.correction, tipEn: r.tipEn }, mic: this.mic.state });
-    await sleep(r.score >= 2 && (!r.correction || r.correction === r.heard) ? 1600 : 3200);
+    this.turn.set({ ...shared, mode: 'feedback', feedback: { score: r.score, heard: r.heard, correction: r.correction, tipEn: r.tipEn, by: r.by, parts: r.parts || null, hasMine: !!r.clip, model: r.model || r.correction || '' } });
+    await this.compare(c, r, r.score >= 2 && r.by !== 'voice' && (!r.correction || r.correction === r.heard) ? 1600 : 3200);
     c.resolve(next);
   }
 
   record(r) {
     const c = this.cur;
-    this.emit({ type: 'judged', score: r.score ?? 0 });
-    this.turns.push({
+    this.emit({ type: 'judged', score: r.score ?? 0, by: r.by });
+    this.turns.push({ by: r.by || r.source || '',
       nodeId: c.node?.id, promptEn: c.free ? 'Free talk' : c.li.promptEn, heard: r.heard || '', score: r.score ?? 0,
       correction: r.correction || '', tipEn: r.tipEn || '', branch: r.branch, grammar: c.li?.grammar || [], grammarUsed: r.grammarUsed || [],
       ...(this.interview && !c.free ? {
