@@ -33,6 +33,9 @@ const charts = await page.evaluate(async () => {
       out[`${mode}/${diff}`] = { ...c, total: notes.length, sameHandTooFast: !!sameHandTooFast, duckSteps };
     }
   }
+  const l = new GenPlayer({}, songById('skank'), { length: 'short', lesson: true });
+  const ln = buildChart({ bars: l.bars, grid: l.grid, mode: 'off', diff: 'normal', seed: 3 });
+  out.lesson = { end: l.lessonEnd, parts: [...new Set(ln.filter((n) => n.lesson).map((n) => n.lesson))].join(' '), inside: ln.every((n) => !!n.lesson === n.t < l.lessonEnd) };
   const p = new GenPlayer({}, songById('canopy'), {});
   out.seated = chartSummary(buildChart({ bars: p.bars, grid: p.grid, mode: 'off', diff: 'hard', seated: true, seed: 3 }));
   return out;
@@ -47,6 +50,8 @@ check(Object.values(charts).every((c) => !c.sameHandTooFast), 'no hand is asked 
 check(Object.entries(charts).filter(([k]) => k.includes('/')).every(([, c]) => c.duckSteps.every((s) => s === 0)), 'branches to duck under come only on the downbeat');
 check(charts.seated.duck === 0, 'seated: no ducking');
 check(charts['off/hard'].hook > 0 && charts['off/hard'].upper > 0 && charts['off/easy'].hook === 0, 'hooks and uppercuts on hard, none on easy');
+
+check(charts.lesson.parts === 'on off mix' && charts.lesson.inside && charts.lesson.end < 45, `practice before a first song: ${charts.lesson.parts}, ${charts.lesson.end.toFixed(0)} s, straight punches only until the song begins`);
 
 // 2. autoplay a short song to the end
 await page.click('#btn-auto');

@@ -32,7 +32,7 @@ let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok ' : 'BAD'} ${msg}`); ok = ok && !!cond; };
 const until = (fn, arg, timeout = 20000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
 
-await page.goto(base + '?quality=low&song=canopy&mode=off&diff=normal&length=short&seed=5', { waitUntil: 'load' });
+await page.goto(base + '?quality=low&song=canopy&mode=off&diff=normal&length=short&seed=5&lesson=0', { waitUntil: 'load' });
 await until(() => window.__app && !document.getElementById('btn-vr').disabled);
 await page.click('#btn-vr');
 await until(() => window.__app.xr && window.__app.menu.visible);

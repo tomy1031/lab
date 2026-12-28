@@ -82,9 +82,17 @@ export function buildChart({ bars, grid, mode, diff, seated = false, seed = 1 })
     const templates = pat.map((steps, k) => makeTemplate(steps, k, e, D, R, grid.spb));
     phrase.forEach((bar, j) => {
       const b = p + j;
-      if (b < 2 || b >= nb - 1) return; // the first two bars are for listening, the last one for the ending
-      if (e === 0 && bar.sec !== 'track' && (j % 2 === 1)) return; // quiet parts: every other bar
       const barT = grid.t0 + b * grid.spb * 4;
+      if (bar.lesson) { // the practice: straight punches only, left and right in turns
+        bar.lesson.steps.forEach((s, i) => {
+          const hand = i % 2 ? 'R' : 'L', pos = POS.straight;
+          notes.push({ kind: 'straight', hand, t: barT + s * step, bar: b, step: s, sub: subOf(s), label: labelOf(s), x: hand === 'L' ? -pos.x : pos.x, y: pos.y, z: pos.z, dir: dirOf('straight', hand), lesson: bar.lesson.part });
+          lastByHand[hand] = barT + s * step;
+        });
+        return;
+      }
+      if (b < 2 || b >= nb - 1 || bar.rest) return; // the first two bars are for listening, the last one for the ending
+      if (e === 0 && bar.sec !== 'track' && bar.sec !== 'intro' && (j % 2 === 1)) return; // quiet parts: every other bar
       const duck = !seated && D >= 1 && ((e === 0.5 && j % 2 === 0) || (e >= 3 && j === 0 && D === 2) || (e >= 3 && j === 0 && p % 8 === 0));
       if (duck) notes.push({ kind: 'duck', t: barT, bar: b, step: 0, sub: 'on', label: '1', hand: null });
       let tpl = templates[j % templates.length];

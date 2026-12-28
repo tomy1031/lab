@@ -47,6 +47,7 @@
   .play .vr:disabled { background: var(--chip); color: var(--muted); cursor: default; }
   .play .sec { padding: 11px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); font-weight: 800; }
   .play .sec:hover, .chip:hover, .song:hover { background: var(--chip-hover); }
+  #lesson-row { grid-column: 1 / -1; margin: 4px 0 0; }
   #vr-note { grid-column: 1 / -1; margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
   .songs { display: grid; gap: 6px; }
   .song { text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); }
@@ -157,6 +158,7 @@
     <button class="vr" id="btn-vr" disabled>VR で遊ぶ</button>
     <button class="sec" id="btn-pc">PC・スマホで遊ぶ</button>
     <button class="sec" id="btn-auto">オートプレイを見る</button>
+    <label class="field" id="lesson-row"><span>はじめに れんしゅうをする（表 → 裏 → 両方、約40秒）</span><input type="checkbox" id="lesson"></label>
     <p id="vr-note">VR の対応を確認しています…</p>
   </div>
 

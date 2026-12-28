@@ -126,7 +126,9 @@ export class MenuPanel extends Panel {
       this.button(x, 'bpm+', X + 490, 664, 140, 54, '+5', { onClick: () => a.choose({ drillBpm: Math.min(160, s.drillBpm + 5) }) });
     }
     if (a.menuMsg) this.wrap(x, a.menuMsg, X, 704, W, 22, C.gold);
-    this.button(x, 'start', X, 738, W, 120, '▶  START', { sel: true, color: C.accent, big: true, onClick: () => a.start() });
+    const canLearn = !ys && s.song !== 'track';
+    this.button(x, 'start', X, 738, canLearn ? W - 208 : W, 120, '▶  START', { sel: true, color: C.accent, big: true, onClick: () => a.start() });
+    if (canLearn) this.button(x, 'lesson', X + W - 196, 738, 196, 120, 'れんしゅう', { sel: s.lesson, sub: s.lesson ? 'はじめに 約40秒' : 'なし', onClick: () => a.choose({ lesson: !s.lesson }) });
     // footer: the tip for this song and mode, and the best score
     const tip = ys ? ys.tip + (a.ytSync(ys) ? '' : '最初の1回は START で曲を約20秒聞いて、拍の位置を自分で調べます（マイクを使います）。')
       : s.song === 'track' ? 'じぶんの曲：テンポは自動で検出しました。ずれる場合はPC画面で調整できます。' : song.tip;
@@ -203,6 +205,32 @@ export class ResultsPanel extends Panel {
   wrap(x, s, px, py, w, size, color) { MenuPanel.prototype.wrap.call(this, x, s, px, py, w, size, color); }
 }
 
+// a few words above the scoreboard: what to do now (hold) or a short remark that takes its place (say)
+export class Coach extends Panel {
+  constructor() { super(1200, 120, 1.6); this.mesh.renderOrder = 7; this.line = ''; this.base = ''; this.left = 0; this.alpha = 0; this.shown = ''; }
+  hold(s) { this.base = s; }
+  say(s, sec) { this.line = s; this.left = sec; }
+  clear() { this.base = this.line = this.shown = ''; this.left = this.alpha = 0; this.mesh.visible = false; }
+  update(dt) {
+    if (this.left > 0) this.left -= dt; else this.line = '';
+    const want = this.line || this.base;
+    // fade the old words out, change them, fade the new ones in
+    const target = want && want === this.shown ? 1 : 0;
+    this.alpha += Math.sign(target - this.alpha) * Math.min(Math.abs(target - this.alpha), dt * 6);
+    if (this.alpha <= 0 && want !== this.shown) { this.shown = want; if (want) this.redraw(); }
+    this.mesh.visible = this.alpha > 0.01;
+    this.mesh.material.opacity = this.alpha;
+  }
+  draw(x) {
+    x.font = `800 58px ${FONT}`;
+    const w = Math.min(this.w - 12, x.measureText(this.shown).width + 96);
+    x.fillStyle = 'rgba(12,28,22,0.72)';
+    roundRect(x, (this.w - w) / 2, 8, w, this.h - 16, (this.h - 16) / 2);
+    x.fill();
+    this.text(x, this.shown, this.w / 2, this.h / 2 + 3, 58, C.ink, 800, 'center', this.w - 90);
+  }
+}
+
 // score, combo, the count of the bar ("1 ウラ 2 ウラ 3 ウラ 4 ウラ") and the last timing
 export class Hud extends Panel {
   constructor() { super(1200, 260, 1.6); this.mesh.renderOrder = 7; this.state = {}; }
@@ -225,9 +253,15 @@ export class Hud extends Panel {
     x.lineWidth = 3;
     x.stroke();
     // score and combo
-    this.text(x, 'SCORE', 44, 46, 22, C.muted, 800);
-    this.text(x, (s.score || 0).toLocaleString(), 42, 100, 60, C.ink, 900);
-    if (s.combo > 1) {
+    if (s.part) { // the practice isn't scored
+      const [big, col] = { on: ['表', C.ink], off: ['裏', C.gold], mix: ['表と裏', C.ink], toMix: ['表と裏', C.ink], toOff: ['裏', C.gold] }[s.part] || ['', C.ink];
+      this.text(x, 'れんしゅう', 44, 50, 28, C.muted, 800);
+      this.text(x, big, 42, 126, 84, col, 900);
+    } else {
+      this.text(x, 'SCORE', 44, 46, 22, C.muted, 800);
+      this.text(x, (s.score || 0).toLocaleString(), 42, 100, 60, C.ink, 900);
+    }
+    if (s.combo > 1 && !s.part) {
       const hot = s.mult >= 4 ? '#fff0a0' : s.mult >= 2 ? C.gold : C.accent;
       this.text(x, `${s.combo}`, 42, 170, 48, hot, 900);
       x.font = `900 48px ${FONT}`;

@@ -84,9 +84,9 @@ export function bakeSky(renderer, sunDir, width = 4096) {
 export const SKY_UV = /* glsl */ `
 vec2 skyUv(vec3 d) { return vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5); }`;
 
-export function skyDome(tex) {
+export function skyDome(tex, sunDir) {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { tSky: { value: tex } },
+    uniforms: { tSky: { value: tex }, uSun: { value: sunDir.clone() }, uWarm: { value: 0 } }, // uWarm: how golden the light is right now
     vertexShader: /* glsl */ `
       varying vec3 vDir;
       void main() {
@@ -95,11 +95,14 @@ export function skyDome(tex) {
         gl_Position = p.xyww;
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D tSky;
+      uniform sampler2D tSky; uniform vec3 uSun; uniform float uWarm;
       varying vec3 vDir;
       ${SKY_UV}
       void main() {
-        gl_FragColor = texture2D(tSky, skyUv(normalize(vDir)));
+        vec3 d = normalize(vDir);
+        gl_FragColor = texture2D(tSky, skyUv(d));
+        float near = max(dot(d, uSun), 0.0), low = 1.0 - smoothstep(0.0, 0.42, d.y);
+        gl_FragColor.rgb += vec3(1.0, 0.56, 0.2) * uWarm * uWarm * (near * near * 0.3 + near * near * near * near * near * 0.4 + low * 0.24);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

@@ -140,6 +140,17 @@ function makeSamples(ctx) {
       d[i] = Math.sin(ph) * Math.exp(-t * 20) * 0.8 + lp.run(rnd()) * Math.exp(-t * 40) * 0.7;
     }
   });
+  // a thin shell breaking: a dry snap, then a few bright bits falling
+  B.crack = makeBuf(ctx, 0.32, (d, sr) => {
+    const hp = new Biquad('highpass', 1900, 0.7, sr);
+    const bits = Array.from({ length: 7 }, (_, k) => ({ t: 0.012 + k * 0.021 + Math.random() * 0.014, f: 2300 + Math.random() * 3600, a: 0.3 * Math.exp(-k * 0.35) }));
+    for (let i = 0; i < d.length; i++) {
+      const t = i / sr;
+      let v = hp.run(rnd()) * (Math.exp(-t * 95) * 0.95 + Math.exp(-t * 20) * 0.12);
+      for (const b of bits) if (t > b.t) v += Math.sin(TAU * b.f * (t - b.t)) * Math.exp(-(t - b.t) * 75) * b.a;
+      d[i] = v * 0.8;
+    }
+  });
   B.whiff = makeBuf(ctx, 0.28, (d, sr) => {
     const bp = new Biquad('bandpass', 600, 1.5, sr);
     for (let i = 0; i < d.length; i++) {
@@ -350,11 +361,19 @@ export class AudioEngine {
     for (let i = 0; i < beats; i++) this.play(i % 4 === 0 ? 'blockAccent' : 'blockOn', t0 + i * spb, 0.6, seg ? seg.guide : this.guideBus);
   }
 
-  // hit feedback: a body thump plus a short pitched "pop" tuned to the current chord
-  hitSound(grade, midi = 72, pan = 0) {
+  // hit feedback: the thump of the glove, the crack of the shell, and a note of the chord that is playing
+  // (midi null = the chord isn't known, so no note). beatT: when a slightly early punch may sing its note,
+  // exactly on the grid, so your punches become part of the music.
+  hitSound(grade, midi, pan = 0, power = 4, beatT = 0) {
     if (!this.ctx) return;
-    const ctx = this.ctx, t = ctx.currentTime;
-    this.play('punch', t, grade === 'weak' ? 0.4 : 0.75, this.sfxBus, 1, pan * 0.4);
+    const ctx = this.ctx, now = ctx.currentTime;
+    const clean = grade === 'perfect' || grade === 'great';
+    const hard = Math.min(1, 0.45 + power * 0.09);
+    this.play('punch', now, (grade === 'weak' ? 0.4 : 0.8) * hard, this.sfxBus, clean ? 0.94 : 1.12, pan * 0.4);
+    if (grade === 'bad' || grade === 'weak') { this.play('thunk', now, 0.3, this.sfxBus, 1.2, pan * 0.4); return; }
+    this.play('crack', now + 0.045, grade === 'perfect' ? 0.5 : clean ? 0.34 : 0.2, this.sfxBus, grade === 'perfect' ? 0.92 : 1.1, pan * 0.4);
+    if (midi == null) return;
+    const t = Math.min(now + 0.06, Math.max(now, beatT || 0));
     const o = ctx.createOscillator();
     o.type = 'triangle';
     const f = mtof(midi);
@@ -379,6 +398,32 @@ export class AudioEngine {
       o2.start(t);
       o2.stop(t + 0.4);
     }
+  }
+
+  // the valley answers: a soft bell far away, at AudioContext time t
+  echo(t, midi, level = 1, pan = 0) {
+    if (!this.ctx || midi == null) return;
+    const ctx = this.ctx;
+    t = Math.max(t, ctx.currentTime);
+    const g = ctx.createGain(), p = ctx.createStereoPanner(), wet = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.13 * level, t + 0.006);
+    g.gain.setTargetAtTime(0, t + 0.02, 0.22);
+    p.pan.value = pan;
+    wet.gain.value = 0.9;
+    for (const [mul, lv] of [[1, 1], [2.01, 0.35], [3.02, 0.12]]) {
+      const o = ctx.createOscillator(), a = ctx.createGain();
+      o.frequency.value = mtof(midi) * mul;
+      a.gain.value = lv;
+      o.connect(a);
+      a.connect(g);
+      o.start(t);
+      o.stop(t + 1.4);
+    }
+    g.connect(p);
+    p.connect(this.sfxBus);
+    p.connect(wet);
+    wet.connect(this.reverbIn);
   }
 
   chime(midi = 79) {
