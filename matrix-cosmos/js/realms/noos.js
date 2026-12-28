@@ -25,7 +25,7 @@ const SC = V(0, 1.32, -0.75), S0 = 0.075, S1 = 45, D0 = 0.09, D1 = 0.8;   // ①
 const NB = 14;                                                              // ② balls from 1 m to 30 m
 const FC = V(0, 1.38, -0.82), FR = 0.42, FYAW = 0.6;                       // ③ the glass ball; the turn goes away from you and a little to the side
 const PLATES = 420, PR = 5.5, PARTNER = V(0, 0, -3.4);                      // ④
-const TOWER = V(0, 0, -5.4), NP = 8, ORDER = [0, 3, 6, 1, 4, 7, 2, 5];       // ⑤
+const TOWER = V(0, 0, -5.4), NP = 8, ORDER = [0, 2, 4, 6, 1, 3, 5, 7];       // ⑤
 
 export class NoosRealm {
   constructor(app) {
@@ -49,6 +49,7 @@ export class NoosRealm {
   }
 
   get sub() { return SUBS[this.subIdx].id; }
+  get dockSide() { return this.sub === 'flip'; }
 
   _apple(size) {
     const g = new THREE.Group(), src = this.app.assets.spawn('apple').getObjectByName('apple');
@@ -73,8 +74,8 @@ export class NoosRealm {
       const path = Math.abs(x) < 0.7 || Math.abs(z + 0.8) < 0.7;
       return c.set(path ? '#b9c2ce' : (Math.floor(x / 1.5) + Math.floor(z / 1.5)) % 2 ? '#5f8f3e' : '#568438');
     };
-    this.nearGround = groundGeometry(13, -7, 6, 0.42, paint);
-    this.farGround = groundGeometry(72, -36, 36, 2.4, paint).translate(0, -0.025, 0);
+    this.nearGround = groundGeometry(13, -7, 6, 0.42, paint).translate(0.11, 0, 0.07);
+    this.farGround = groundGeometry(72, -36, 36, 2.4, paint).translate(0.37, -0.025, 0.29); // no corner exactly under your eyes
   }
 
   // ---- ① the ball that swells ----
@@ -354,7 +355,7 @@ export class NoosRealm {
       for (let k = 0; k < this.NT; k++) {
         v.set((p.getX(k * 3) + p.getX(k * 3 + 1) + p.getX(k * 3 + 2)) / 3, (p.getY(k * 3) + p.getY(k * 3 + 1) + p.getY(k * 3 + 2)) / 3, (p.getZ(k * 3) + p.getZ(k * 3 + 1) + p.getZ(k * 3 + 2)) / 3);
         nv.set(nn.getX(k * 3), nn.getY(k * 3), nn.getZ(k * 3));
-        if (nv.dot(v.sub(e).normalize()) < -0.35) sees.push(k);
+        if (nv.dot(v.sub(e).normalize()) < -0.62) sees.push(k);
       }
       this.all.add(m.root, cone);
       const P = { i, pos, yaw: an, m, cone, sees, seen: false };
