@@ -2,16 +2,16 @@
 import * as T from 'three';
 export const U = {
   uTime: { value: 0 }, uFogCol: { value: new T.Color('#b8cfe2') }, uFogSun: { value: new T.Color('#ffe9c4') }, uFogDen: { value: .0024 }, uSunDir: { value: new T.Vector3(.5, .7, .4).normalize() },
-  uGray: { value: 0 }, uGrayIn: { value: 0 }, uWaveC: { value: new T.Vector3() }, uWaveR: { value: -10 }, uWaveCol: { value: new T.Color(0, 0, 0) }, uSat: { value: 1.06 }, uDim: { value: 1 }, uLift: { value: new T.Color(0, 0, 0) },
+  uGray: { value: 0 }, uGrayIn: { value: 0 }, uWaveC: { value: new T.Vector3() }, uWaveR: { value: -10 }, uWaveCol: { value: new T.Color(0, 0, 0) }, uSat: { value: 1.06 }, uDim: { value: 1 }, uKeep: { value: 0 }, uLift: { value: new T.Color(0, 0, 0) },
 };
-const pars = `uniform float uTime,uFogDen,uGray,uGrayIn,uWaveR,uSat,uDim; uniform vec3 uFogCol,uFogSun,uSunDir,uWaveC,uWaveCol,uLift;`;
+const pars = `uniform float uTime,uFogDen,uGray,uGrayIn,uWaveR,uSat,uDim,uKeep; uniform vec3 uFogCol,uFogSun,uSunDir,uWaveC,uWaveCol,uLift;`;
 export const airGLSL = `
 vec3 airColor(vec3 c, vec3 wp, float fd){
   vec3 vd=(wp-cameraPosition)/max(fd,.001); float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,uSat);
   float ff=1.-exp(-pow(fd*uFogDen,1.5)); ff*=1.-.45*smoothstep(10.,120.,wp.y); float sg=pow(max(dot(vd,uSunDir),0.),5.);
   c=mix(c,mix(uFogCol,uFogSun,sg*.75),clamp(ff,0.,1.)); return c; }
 vec3 stopColor(vec3 c, vec3 wp){
-  float w=distance(wp,uWaveC), ins=1.-smoothstep(uWaveR-3.,uWaveR,w), g=mix(uGray,uGrayIn,ins), l=dot(c,vec3(.299,.587,.114));
+  float w=distance(wp,uWaveC), ins=1.-smoothstep(uWaveR-3.,uWaveR,w), g=mix(uGray,uGrayIn,ins)*(1.-uKeep), l=dot(c,vec3(.299,.587,.114));
   c=mix(c,vec3(.80,.90,1.0)*(l*.80+.10),g); c+=uWaveCol*(exp(-abs(w-uWaveR)*.22)+.35*exp(-max(uWaveR-w,0.)*.03)*step(w,uWaveR)); return c*uDim+uLift; }`;
 T.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
 varying float vFogDepth; varying vec3 vWPos;
@@ -26,7 +26,9 @@ T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 gl_FragColor.rgb=stopColor(airColor(gl_FragColor.rgb,vWPos,vFogDepth),vWPos);
 #endif`;
 export const bind = (sh) => { Object.assign(sh.uniforms, U); };
-T.Material.prototype.onBeforeCompile = function (sh) { bind(sh); };
+T.Material.prototype.onBeforeCompile = function (sh) { bind(sh); if (this.userData.keep) sh.uniforms.uKeep = this.userData.keep; };
+/** 時が 止まっても 色を 失わない（鈴を もつ 人・敵） */
+export const keep = (m, v = 1) => { m.userData.keep = { value: v }; return m; };
 export const airPars = pars;
 export function patch(m, key, fn) { m.onBeforeCompile = (sh) => { bind(sh); fn(sh); }; m.customProgramCacheKey = () => key; return m; }
 

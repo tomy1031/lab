@@ -12,7 +12,7 @@ export class World {
   }
   async setEra(id, flags = {}) {
     const e = this.era = { ...ERAS[id], ...flags.look }; this.id = id; this.flags = flags; if (this.built) { this.scene.remove(this.built.g); this.built.g.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
-    this.built = buildEra(id, flags); this.scene.add(this.built.g); this.solid.load(this.built.cols, this.built.plats); this.heroTree(flags.tree); this.land.palette(e); this.flora.plant(e, (x, z, p = 1.6) => this.solid.blocked(x, z, p)); FU.uLeaf.value.set(e.leaf); FU.uLeaf2.value.set(e.leaf2); FU.uGrassT.value.set(e.grassT); FU.uWind.value = e.still ? 0 : 1; for (const b of this.flora.byK || []) for (const t of b) if (t.near || 1) this.solid.add(this.solid.cells, { x: t.x, z: t.z, r: .32 * t.s, y0: t.y - 2, y1: t.y + 5 }, 1);
+    this.built = buildEra(id, flags); this.scene.add(this.built.g); this.solid.load(this.built.cols, this.built.plats); this.heroTree(flags.tree); this.land.palette(e); this.flora.plant(e, (x, z, p = 1.6) => this.solid.blocked(x, z, p)); FU.uLeaf.value.set(e.leaf); FU.uLeaf2.value.set(e.leaf2); FU.uGrassT.value.set(e.grassT); FU.uDye.value = e.dye ?? 0; FU.uWind.value = e.still ? 0 : 1; for (const b of this.flora.byK || []) for (const t of b) if (t.near || 1) this.solid.add(this.solid.cells, { x: t.x, z: t.z, r: .32 * t.s, y0: t.y - 2, y1: t.y + 5 }, 1);
     this.light(e); await this.sky.set(e.sky, this.rot(e), e.tint); return this.built;
   }
   rot(e) { const s = this.skyInfo[e.sky].sun, a = Math.atan2(s[2], s[0]), b = Math.atan2(e.dir[2], e.dir[0]); return (a - b) / (Math.PI * 2) + .0; }
