@@ -55,6 +55,16 @@ details.sm summary{cursor:pointer}details.sm ul{padding-left:1.2em;margin-top:6p
   </ul></details>
   <p class="sm"><a href="CREDITS.txt" data-ja="音楽とモデルのクレジット" data-en="Music and model credits"></a>　<a href="../" data-ja="lab にもどる" data-en="Back to lab"></a></p>
 </div></main>
+<script>
+// 3D の 準備を 待たずに、文字を 先に 出す。3D が 使えない ときは、その ことを 伝える
+(function () {
+  var l; try { l = JSON.parse(localStorage.getItem('minamo-yoga') || '{}').lang; } catch (e) { /* 保存なし */ }
+  l = new URLSearchParams(location.search).get('lang') || l || ((navigator.language || 'ja').indexOf('ja') === 0 ? 'ja' : 'en');
+  document.documentElement.lang = l; document.querySelectorAll('[data-ja]').forEach(function (e) { e.textContent = e.dataset[l === 'en' ? 'en' : 'ja']; });
+  var ok = false; try { var g = document.createElement('canvas').getContext('webgl2'); ok = !!g; if (g) { var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) { ok = false; }
+  if (!ok) { document.getElementById('bar').hidden = true; document.getElementById('note').textContent = l === 'en' ? 'This browser cannot show 3D right now. Please open the page in another browser, or on your Meta Quest.' : 'このブラウザでは、いま3Dを表示できません。別のブラウザか、Meta Quest で開いてください。'; }
+})();
+</script>
 <script type="module" src="./js/main.js"></script>
 </body>
 </html>
