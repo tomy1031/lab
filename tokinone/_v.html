@@ -1,5 +1,0 @@
-<!doctype html><body style="margin:0"><script type="importmap">{"imports":{"three":"./js/vendor/three/three.module.min.js"}}</script><div id=s></div><script type="module">
-import * as T from 'three';import {Stage,initTex,U} from './js/core/gfx.js';import {Person,loadPerson} from './js/game/person.js';
-const q=new URLSearchParams(location.search);const st=new Stage(document.getElementById('s'));st.scene.background=new T.Color('#a9c4d8');await initTex();U.uFogDen.value=0;U.uSunDir.value.set(.5,.8,.75).normalize();st.follow(new T.Vector3());
-const L=q.get('c').split(','),pz=(q.get('p')||'idle').split(',');for(let i=0;i<L.length;i++){const p=new Person(await loadPerson(L[i]),{pose:pz[i%pz.length]});p.pos.set((i-(L.length-1)/2)*(+q.get('g')||.8),0,0);p.yaw=+(q.get('y')||0);if(q.get('w'))p.speed=1.4;p.emo=JSON.parse(q.get('e')||'{}');for(let k=0;k<40;k++){if(q.get('w')){p.speed=1.4;p.pos.z=0}p.update(.05,null)}p.pos.z=0;st.scene.add(p.root)}
-const z=+(q.get('z')||4),h=+(q.get('h')||.9);st.camera.fov=30;st.camera.position.set(0,h+.05,z);st.camera.lookAt(0,h,0);st.camera.updateProjectionMatrix();st.renderer.render(st.scene,st.camera);window.READY=1</script>
