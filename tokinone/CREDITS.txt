@@ -1,0 +1,55 @@
+トキノネ — クレジット / Tokinone — Credits
+==========================================
+
+世界の素材 / World assets
+  Poly Haven（https://polyhaven.com/ja）— CC0 1.0。クレジットは お礼として / credited with thanks
+  空 HDRIs（8）
+    kloofendal_48d_partly_cloudy_puresky, belfast_sunset_puresky, qwantani_dawn_puresky,
+    kloofendal_overcast_puresky, qwantani_sunrise_puresky, industrial_sunset_puresky,
+    sunflowers_puresky, rogland_clear_night
+  地面・壁・屋根 Textures（22）
+    leafy_grass, withered_grass, forest_leaves_03, grass_path_2, rock_face_03, aerial_rocks_02,
+    coast_sand_01, snow_02, burned_ground_01, medieval_blocks_02, castle_wall_slates,
+    castle_brick_07, cobblestone_floor_08, plastered_wall, medieval_wood,
+    weathered_brown_planks, wood_floor_worn, clay_roof_tiles_02, roof_slates_02,
+    thatch_roof_angled, marble_01, bark_brown_02
+  木・草・道具 Models（64）
+    island_tree_01, island_tree_02, tree_small_02, fir_tree_01, searsia_lucida, shrub_02,
+    shrub_04, fern_02, flower_gazania, flower_ursinia, celandine_01, dandelion_01,
+    periwinkle_plant, dead_tree_trunk, tree_stump_01, root_cluster_01, namaqualand_boulder_02,
+    namaqualand_boulder_04, namaqualand_cliff_02, rock_moss_set_01, rock_face_02,
+    treasure_chest, Barrel_01, wine_barrel_01, wooden_crate_01, wooden_bucket_01,
+    wooden_lantern_01, large_castle_door, large_iron_gate, stone_fire_pit, kite_shield,
+    antique_estoc, ornate_medieval_dagger, ornate_medieval_mace, ornate_war_hammer,
+    gothic_statue, horse_statue_01, lion_head, GothicBed_01, GothicCabinet_01, GothicCommode_01,
+    round_wooden_table_01, wooden_stool_01, painted_wooden_bench, wooden_bookshelf_worn,
+    vintage_grandfather_clock_01, vintage_pocket_watch, brass_pot_01, brass_candleholders,
+    spinning_wheel_01, wooden_bowl_01, wicker_basket_01, ceramic_vase_01, jug_01,
+    book_encyclopedia_set_01, lantern_chandelier_01, Rockingchair_01, dutch_ship_medium,
+    planter_pot_clay, wooden_axe, concrete_cat_statue, wooden_picnic_table, grass_medium_01,
+    grass_medium_02
+  変更: Blender で 形を軽くし、絵を まとめ、色を 時代に合わせました（tools/blender/）。
+  Edited: decimated, baked into atlases and recoloured in Blender.
+
+人物 / Characters
+  VRoid Studio の CC0 サンプルモデル（Sendagaya Shino・Sendagaya Shibu・Vivi・Sakurada Fumiriya・HairSample Male / Female）
+  pixiv Inc. — CC0 1.0。 顔と髪と手を使い、服・ひげ・ぼうし・よろい・動きは このゲームのために作りました。
+  入手元 / Source: https://github.com/madjin/vrm-samples （vroid/beta）
+
+音楽 / Music
+  17曲すべて、このゲームのために作った曲です（tools/music/compose.py）。
+  楽器の音: GeneralUser GS (c) S. Christian Collins — GeneralUser GS License（音楽に自由に使えます）
+  All 17 tracks are original, rendered with the GeneralUser GS SoundFont.
+
+効果音 / Sound effects
+  すべて、このゲームのプログラムが その場で作っています。 Synthesised at run time.
+
+文字 / Fonts（SIL Open Font License 1.1）
+  Zen Maru Gothic (c) The Zen Maru Gothic Project Authors
+  Kaisei Decol (c) The Kaisei Project Authors
+
+ライブラリ / Library
+  three.js（MIT）
+
+お話・台詞・曲・城や家や塔・魔物・動きは、このゲームのために作りました。
+作りはじめに参考にしたのは「王道の中世RPG」と「時間旅行の物語」という型だけで、特定の作品の人物・名前・曲・絵は使っていません。

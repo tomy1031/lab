@@ -188,6 +188,15 @@ on:
       - 'minamo-calm/sw.js'
       - 'minamo-calm/*.webmanifest'
       - 'minamo-calm/img/**'
+      - 'tokinone/index.html'
+      - 'tokinone/manifest.webmanifest'
+      - 'tokinone/sw.js'
+      - 'tokinone/CREDITS.txt'
+      - 'tokinone/js/**'
+      - 'tokinone/img/**'
+      - 'tokinone/audio/**'
+      - 'tokinone/assets/**'
+      - 'tokinone/docs/preview.jpg'
       - '.github/workflows/pages.yml'
   schedule:
     - cron: '23 18 * * *' # daily, picks up changes on the other project branches

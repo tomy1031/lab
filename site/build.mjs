@@ -28,6 +28,7 @@
 //   TENOHIRA_REF   てのひら王国 (tenohira-kingdom/)  default: HEAD
 //   OUCHI_REF      むくもの おうち建国記 (ouchi-kenkoku/)  default: HEAD
 //   MINAMO_REF     Minamo の 5 つの アプリ (minamo-yoga/ qigong/ taichi/ pilates/ calm/ と minamo-core/)  default: HEAD
+//   TOKINONE_REF   トキノネ (tokinone/)  default: HEAD
 // The site pages themselves (site/*.html, site/img) are taken from the working tree.
 // SKIP_AIC=1 skips the AI COMPANY build (it needs `npm ci`), leaving a page that links to GitHub.
 import { execSync } from 'node:child_process';
@@ -69,6 +70,7 @@ const refs = {
   tenohira: process.env.TENOHIRA_REF || 'HEAD',
   ouchi: process.env.OUCHI_REF || 'HEAD',
   minamo: process.env.MINAMO_REF || 'HEAD',
+  tokinone: process.env.TOKINONE_REF || 'HEAD',
 };
 // once the reel's branch is merged and deleted, take it from the films branch it was merged into
 const hasRef = (ref) => { try { sh(`git -C "${root}" rev-parse --verify --quiet "${ref}^{commit}"`); return true; } catch { return false; } };
@@ -750,6 +752,29 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
+// ── トキノネ (tokinone/) ──
+{
+  const dest = path.join(out, 'tokinone');
+  try {
+    const src = exportDir(refs.tokinone, 'tokinone');
+    fs.mkdirSync(dest, { recursive: true });
+    for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', 'CREDITS.txt', 'js', 'img', 'audio', 'assets']) copy(path.join(src, f), path.join(dest, f));
+    copy(path.join(src, 'docs', 'preview.jpg'), path.join(out, 'img', 'tokinone.jpg'));
+    // every file the service worker precaches must exist, or the offline copy never becomes complete
+    const list = JSON.parse(/const FILES = (\[.*?\]);/.exec(fs.readFileSync(path.join(dest, 'sw.js'), 'utf8'))[1]);
+    const absent = list.filter((f) => !fs.existsSync(path.join(dest, f)));
+    if (absent.length) console.warn(`tokinone: ${absent.join(', ')} in sw.js but not published (run node tools/files.mjs)`);
+    console.log(`tokinone: ${list.length} files for offline use`);
+  } catch (e) {
+    console.warn(`tokinone not found at ${refs.tokinone}; publishing a link page instead:`, e.message);
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'index.html'),
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>トキノネ</title>' +
+      '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>');
+  }
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 const size = sh(`du -sh "${out}" | cut -f1`, { shell: '/bin/bash' });
-console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} kotei=${refs.kotei} selfintro=${refs.selfintro} khmergt=${refs.khmergt} matrixcosmos=${refs.matrixcosmos} spintable=${refs.spintable} starwanderer=${refs.starwanderer} projectzen=${refs.projectzen} waveforge=${refs.waveforge} mofumofucraft=${refs.mofumofucraft} tenohira=${refs.tenohira} ouchi=${refs.ouchi} minamo=${refs.minamo}`);
+console.log(`site built in ${out} (${size}) from yokohama=${refs.yokohama} films=${refs.films} aic=${refs.aic} undokai=${refs.undokai} starlight=${refs.starlight} starweaver=${refs.starweaver} aetherwalk=${refs.aetherwalk} kotoba=${refs.kotoba} offbeat=${refs.offbeat} dreamdrift=${refs.dreamdrift} rally=${refs.rally} island=${refs.island} skyatlas=${refs.skyatlas} anakata=${refs.anakata} powder=${refs.powder} kotei=${refs.kotei} selfintro=${refs.selfintro} khmergt=${refs.khmergt} matrixcosmos=${refs.matrixcosmos} spintable=${refs.spintable} starwanderer=${refs.starwanderer} projectzen=${refs.projectzen} waveforge=${refs.waveforge} mofumofucraft=${refs.mofumofucraft} tenohira=${refs.tenohira} ouchi=${refs.ouchi} minamo=${refs.minamo} tokinone=${refs.tokinone}`);
