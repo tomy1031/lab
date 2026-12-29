@@ -26,7 +26,7 @@ for (const k of COL) G['c_' + k] = { value: C('#888888') }; for (const k of ['di
 const COMMON = /* glsl */`
 uniform float uT,uBreath,uFade,n_disc,n_cloud,n_star,n_lamp,n_mist,n_bug,n_amb; uniform vec3 uSun,uLampA,uLampB,c_top,c_mid,c_hor,c_hill,c_near,c_water,c_sun,c_cl,c_cd,c_key,c_ambC,c_leaf,c_wood,c_glow; uniform sampler2D uNoise;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
-vec3 haze(vec3 d){ float s=max(dot(normalize(vec3(d.x,0.,d.z)),normalize(vec3(uSun.x,.0001,uSun.z))),0.); return mix(c_hor,c_sun,pow(s,5.)*.38*step(-.05,uSun.y)); }
+vec3 haze(vec3 d){ float s=max(dot(normalize(vec3(d.x,0.,d.z)),normalize(vec3(uSun.x,.0001,uSun.z))),0.); return mix(c_hor,c_sun,pow(s,5.)*.38*smoothstep(-.10,.04,uSun.y)); }
 `;
 const DONE = 'vec3 done(vec3 c){ c+=(hash(gl_FragCoord.xy+fract(uT))-.5)/255.*1.4; return c*uFade; }\n';
 export function shader(vert, frag, o = {}) { const { uniforms = {}, ...rest } = o; return new THREE.ShaderMaterial({ uniforms: { ...G, ...uniforms }, vertexShader: COMMON + vert, fragmentShader: COMMON + DONE + frag, ...rest }); }
@@ -194,9 +194,10 @@ varying vec3 n,w,k; varying vec2 l; uniform float uOpen; void main(){ vec3 p=pos
   /** 時間帯 a から b へ k（0〜1） */
   mix(a, b, k) {
     this.a = a; this.b = b; this.k = k; const A = SKIES[a], B = SKIES[b], S = this.S || (this.S = {}); for (const n of COL) G['c_' + n].value.copy(C(A[n])).lerp(C(B[n]), k); for (const n of NUM) S[n] = lerp(A[n], B[n], k); for (const n of ['disc', 'cloud', 'star', 'lamp', 'mist', 'bug', 'amb']) G['n_' + n].value = S[n];
-    const az = S.az * Math.PI / 180, el = S.el * Math.PI / 180; G.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
+    if ((a === 'night') !== (b === 'night')) { const u = k * 2; S.az = k < .5 ? A.az : B.az; S.el = k < .5 ? lerp(A.el, -8, sstep(u, 0, 1)) : lerp(-8, B.el, sstep(u - 1, 0, 1)); }
+    const kx = Math.sin(lerp(A.az, B.az, k) * Math.PI / 180) * .85, az = S.az * Math.PI / 180, el = S.el * Math.PI / 180; G.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
     // 先生を てらす 光。逆光でも 顔が 見えるように、前から やわらかく
-    const f = G.uFade.value, d = G.uSun.value; this.key.color.setStyle(`#${C(A.key).lerp(C(B.key), k).getHexString(THREE.LinearSRGBColorSpace)}`); this.key.intensity = S.keyI * f * 1.05; this.key.position.set(d.x * .9 + .5, 1.6, 2.2); this.amb.color.setStyle(`#${C(A.ambC).lerp(C(B.ambC), k).getHexString(THREE.LinearSRGBColorSpace)}`); this.amb.intensity = S.amb * f * 1.25; this.warm.intensity = S.lamp * f * 1.5;
+    const f = G.uFade.value, d = G.uSun.value; this.key.color.setStyle(`#${C(A.key).lerp(C(B.key), k).getHexString(THREE.LinearSRGBColorSpace)}`); this.key.intensity = S.keyI * f * 1.05; this.key.position.set(kx * .9 + .5, 1.6, 2.2); void d; this.amb.color.setStyle(`#${C(A.ambC).lerp(C(B.ambC), k).getHexString(THREE.LinearSRGBColorSpace)}`); this.amb.intensity = S.amb * f * 1.25; this.warm.intensity = S.lamp * f * 1.5;
   }
   fade(v) { G.uFade.value = v; this.mix(this.a, this.b, this.k); }
   bake(n = 6) { const r = this.r, xr = r.xr.enabled, rt = r.getRenderTarget(), af = r.getActiveCubeFace(), am = r.getActiveMipmapLevel(); r.xr.enabled = false; const f = G.uFade.value; G.uFade.value = 1; this.waterMat.uniforms.uEnv.value = null; if (this.cube.coordinateSystem !== r.coordinateSystem) { this.cube.coordinateSystem = r.coordinateSystem; this.cube.updateCoordinateSystem(); } this.cube.updateMatrixWorld(true); const cs = this.cube.children; for (let i = 0; i < n; i++) { const k = this.face; this.cubeRT.texture.generateMipmaps = k === 5 || n === 6 && i === 5; r.setRenderTarget(this.cubeRT, k); r.clear(); r.render(this.scene, cs[k]); this.face = (k + 1) % 6; } G.uFade.value = f; r.setRenderTarget(rt, af, am); r.xr.enabled = xr; this.waterMat.uniforms.uEnv.value = this.cubeRT.texture; }

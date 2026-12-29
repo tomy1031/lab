@@ -102,4 +102,42 @@ export const LINES = {
   d04: ['ほかのことを考えても、大丈夫。気づいたら、また呼吸に戻りましょう。', 'If your mind wanders, that is fine. Just come back to your breath.'],
   d05: ['最後に、大きく、ひと呼吸。', 'And now, one last deep breath.'],
   d06: ['おつかれさまでした。また、いつでも来てくださいね。', 'Well done. Come back any time you like.'],
+
+  // ── 通し：はじまり
+  setup: ['時間と、ポーズの組み合わせを、選んでください。', 'Choose how long, and which poses you would like.'],
+  f01: ['こんにちは。ハルです。今日は、頭から足まで、ひと通りほぐしていきましょう。', "Hello, I'm Haru. Today we'll go through the whole body, from head to toe.", 'こんにちは。ハルです。今日は、頭から足まで、ひととおり、ほぐしていきましょう。'],
+  g01: ['こんにちは。ハルです。がんばった首と肩と背中を、ゆっくりほぐしましょう。', "Hello, I'm Haru. Let's give your neck, shoulders and back some gentle care."],
+  h01: ['こんにちは。ハルです。今日は、腰と足を、ゆっくりゆるめていきましょう。', "Hello, I'm Haru. Today, let's slowly loosen your hips and legs."],
+  d00: ['こんにちは。ハルです。いっしょに、ゆっくり呼吸しましょう。', "Hello, I'm Haru. Let's breathe together, nice and slowly."],
+  // ── 通し：つなぎ
+  t01: ['ゆっくり、立ち上がりましょう。片方のひざに手をついて、あわてずに。', "Let's come up to standing. Put your hands on one knee, and take your time.", 'ゆっくり、立ち上がりましょう。かたほうのひざに手をついて、あわてずに。'],
+  t02: ['ここからは、床で行います。手をつきながら、ゆっくりすわりましょう。', 'The rest is on the floor. Use your hands, and slowly sit down.', 'ここからは、床でおこないます。手をつきながら、ゆっくりすわりましょう。'],
+  t03: ['あおむけに寝ます。頭の下に、まくらかタオルを置いてください。', 'Now, lie down on your back, with a pillow or a towel under your head.'],
+  t04: ['両足を、前に伸ばします。ひざは、曲げたままで大丈夫。', 'Stretch both legs forward. Your knees can stay bent.'],
+  t05: ['ゆっくり横を向いて、手で床を押しながら、起き上がります。', 'Roll onto your side, and press yourself up with your hands.'],
+  t06: ['ここまでで、だいたい半分です。いいペースですよ。', "You are about halfway through. You're doing well."],
+  t07: ['もう一周しましょう。今度は、もっとゆっくり、呼吸に合わせて。', "Let's go around once more. Even slower this time, moving with your breath.", 'もういっしゅう、しましょう。今度は、もっとゆっくり、呼吸に合わせて。'],
+  // ── 通し：長く とどまる ときの ひとこと
+  k1: ['吐くたびに、少しずつ、ほどけていきます。', 'With every breath out, you soften a little more.'],
+  k2: ['自分の呼吸の音を、聞いてみましょう。', 'Listen to the sound of your own breath.'],
+  k3: ['顔の力も、抜いてみましょう。', 'Let your face soften, too.', '顔のちからも、抜いてみましょう。'],
+  k4: ['急がなくて、大丈夫。', 'There is no hurry.'],
+  k5: ['伸びているところに、息を送るように。', 'Send your breath to the place that is stretching.', '伸びているところに、いきを送るように。'],
+  k6: ['いま、できているところで、じゅうぶんです。', 'Where you are right now is enough.'],
+  // ── ランジ（ひざを ついた まま）
+  l01: ['ランジのポーズです。ひざ立ちから、右足を大きく前へ出します。', 'Low Lunge. From your knees, step your right foot well forward.', 'ランジのポーズです。ひざだちから、右足を大きく前へ出します。'],
+  l02: ['両手を右のひざに置いて、腰をゆっくり前へ。左足のつけ根が、伸びます。', 'Rest your hands on your right knee, and ease your hips forward. Feel the front of your left hip open.', '両手を右のひざに置いて、腰をゆっくり前へ。左足のつけねが、伸びます。'],
+  l03: ['反対です。左足を、大きく前へ出します。', 'Now the other side. Step your left foot well forward.'],
+  l04: ['両手を左のひざに置いて、腰をゆっくり前へ。', 'Rest your hands on your left knee, and ease your hips forward.'],
+  l05: ['足をもどして、ひざ立ちになります。', 'Bring your foot back, and kneel tall.', '足をもどして、ひざだちになります。'],
+  l06: ['床のひざが痛いときは、タオルを敷いてください。', 'If your knee is sore on the floor, slide a folded towel under it.'],
+  // ── 寝て ねじる
+  m01: ['ひざを立てて、両手を横に広げます。', 'Bend your knees, feet on the floor, and open your arms out to the sides.'],
+  m02: ['吐きながら、両ひざを右へ、そっと倒します。肩は、床につけたまま。', 'As you breathe out, let both knees fall to the right. Keep your shoulders on the floor.'],
+  m03: ['吸いながら、ひざをまんなかに戻します。', 'As you breathe in, bring your knees back to the center.'],
+  m04: ['反対です。両ひざを左へ、そっと倒します。', 'And the other side. Let both knees fall gently to the left.'],
+  // ── 通し：おわり
+  e01: ['このまま、空を、ながめていましょう。', 'Stay here for a while, and watch the sky.'],
+  e02: ['最後に、らくにすわって、手を合わせます。', 'Finally, sit comfortably, and bring your palms together.'],
+  e03: ['おつかれさまでした。体に、ありがとうを伝えて、おわりましょう。', 'Well done. Thank your body, and we will finish here.'],
 };

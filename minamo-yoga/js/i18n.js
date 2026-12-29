@@ -1,7 +1,10 @@
 // js/i18n.js — 画面の ことば（日本語・英語）
 const T = {
   title: ['みなもヨガ', 'Minamo Yoga'], tag: ['湖の上で、ゆっくりほどける', 'Slowly unwind on a quiet lake'],
-  ask: ['今日は、どれにしますか', 'What would you like today?'], min: ['約{n}分', '~{n} min'],
+  range: ['{a}〜{b}分', '{a}–{b} min'], mins: ['{n}分', '{n} min'], time: ['時間', 'Time'], style: ['すすめ方', 'Style'], more: ['ポーズを多めに', 'More poses'], long: ['1つを長めに', 'Longer holds'],
+  focus: ['中心にする所', 'Focus'], poses: ['ポーズ', 'Poses'], chips: ['さわって、足す・はずす', 'Tap to add or remove'], reset: ['おまかせに戻す', 'Reset'], begin: ['はじめる', 'Begin'], est: ['約{n}分', 'About {n} min'], count: ['{n}ポーズ', '{n} poses'], short: ['このポーズだと、約{n}分です', 'With these poses: about {n} min'],
+  sitAny: ['光の輪に合わせて、ゆっくり呼吸するだけです。', 'Simply breathe along with the ring of light.'],
+  left: ['あと約{n}分', '~{n} min left'], leftLast: ['もうすぐ、おわります', 'Almost there'],
   practice: ['ポーズをひとつずつ', 'One pose at a time'], stay: ['ただ、ながめる', 'Just be here'], settings: ['設定', 'Settings'], back: ['もどる', 'Back'], close: ['とじる', 'Close'],
   pause: ['ひと休み', 'Pause'], resume: ['つづける', 'Resume'], next: ['つぎへ', 'Next'], end: ['おわる', 'End'], prev: ['まえへ', 'Previous'],
   inhale: ['吸う', 'in'], exhale: ['吐く', 'out'], turnL: ['左から見る', 'From the left'], turnR: ['右から見る', 'From the right'], front: ['正面', 'Front'],

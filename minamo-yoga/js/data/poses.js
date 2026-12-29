@@ -65,6 +65,22 @@ const lieBent = { hp: [0, .105, 0], hr: [-88, 0, 0], bk: [2, 0, 0], nk: [6, 0, 0
 const hugKnees = { ...lieBent, hr: [-82, 0, 0], ...legs((s) => ({ a: [s * .06, .40, .15], k: [s * .12, .6, -1], f: [s * .05, .35, 1], n: [0, -1, .35] })), ...arms((s) => ({ w: ['knee' + (s > 0 ? 'R' : 'L'), s * .012, .035, .085], e: [s, -.25, .1], f: [-s * .85, .15, .1], n: [0, -.55, -.8], g: .5 })) };
 const rest = { ...lieBent, hr: [-90, 0, 0], ...legs((s) => ({ a: [s * .165, .058, .795], k: [s * .35, 1, 0], f: [s * .62, .78, .28], n: [0, -.3, 1] })), ...arms((s) => ({ w: [s * .36, .052, -.09], e: [s, -.3, 0], f: [s * .45, 0, 1], n: [0, 1, .1], g: .34 })) };
 
-const R = { side: sideR, wide: wideR, warrior: warriorR, tree: treeR, treePray: treePrayR, neck: neckR, reach: reachR, sideSit: sideSitR, twistSet: twistSetR, twist: twistR };
-export const POSES = { stand, mountain, tee: teeStand, armsUp, fold, chair, standPray, hello, sit, shoulderUp, shoulderBack, sitPray, sitUp, kneel, fours, cow, cat, fly, flyFold, longSit, longFold, leanBack, lieBent, hugKnees, rest };
+// ── つなぎ：立つ ⇄ ひざ立ち
+const onOwnKnee = (s) => ({ w: ['kneeR', s * .035, .068, .01 - s * .02], e: [s, -.2, -.5], f: [-s * .2, -.35, 1], n: [0, -1, -.15], g: .28 });
+const halfKneelR = { hp: [0, .462, -.235], hr: [6, 0, 0], bk: [4, 0, 0], lR: { a: [.10, .101, .175], k: [.12, .5, 1], f: [.08, 0, 1] }, lL: kneelLegs.lL, ...arms(onOwnKnee), step: 1 };
+const riseR = { hp: [0, .690, -.15], hr: [30, 0, 0], bk: [8, 0, 0], nk: [-20, 0, 0], lR: { a: [.10, .101, .12], k: [.1, .3, 1], f: [.08, 0, 1] }, lL: { a: [-.085, .150, -.50], k: [-.04, -.1, 1], f: [-.04, -.66, .75], t: 50 }, ...arms(onOwnKnee), step: 1 };
+const upright = { ...stand, step: 1 };
+
+// ── ランジ（後ろの ひざは 床）
+const lungeSetR = { ...halfKneelR, hp: [0, .462, -.215], hr: [2, 0, 0], bk: [0, 0, 0], lR: { a: [.10, .101, .40], k: [.10, .8, 1], f: [.08, 0, 1] } };
+const lungeR = { ...lungeSetR, hp: [0, .358, -.03], hr: [6, 0, 0], bk: [-8, 0, 0], nk: [-4, 0, 0] };
+
+// ── 寝て ねじる
+const lieTee = { ...lieBent, ...arms((s) => ({ w: ['sh', s * .42, -.045, .06], e: [0, -.2, 1], f: [s, 0, .1], n: [0, 1, 0], g: .2 })) };
+const lieTwistR = { ...lieTee, hp: [-.03, .135, 0], hr: [-88, 58, 0], bk: [2, 0, -56], nk: [6, 0, -16], lR: { a: [.10, .062, .36], k: [1, .02, .12], f: [.55, -.05, .8], n: [-.55, -.45, .5] }, lL: { a: [.06, .150, .385], k: [1, .32, .12], f: [.60, -.12, .8], n: [-.5, -.45, .55] } };
+const lieSideR = { hp: [.02, .175, 0], hr: [-88, 82, 0], bk: [10, 0, 0], nk: [10, -8, 0], lR: { a: [.16, .062, .34], k: [1, 0, .15], f: [.55, -.05, .8], n: [-.5, -.5, .5] }, lL: { a: [.20, .185, .34], k: [1, .10, .15], f: [.6, -.12, .8], n: [-.5, -.5, .5] }, aR: { w: [.42, .055, -.62], e: [0, -.3, 1], f: [.7, 0, -.7], n: [0, -1, 0], g: .2 }, aL: { w: [.36, .055, -.30], e: [0, 1, .2], f: [1, 0, -.1], n: [0, -1, 0], g: .1 } };
+const pushUpR = { hp: [.0, .135, 0], hr: [-22, 26, 34], bk: [14, 6, 0], nk: [0, -14, 0], lR: { a: [.02, .062, .30], k: [1, .06, .25], f: [-.2, -.1, 1], n: [-.4, -.6, .3] }, lL: { a: [.16, .075, .37], k: [.6, .7, .35], f: [.5, -.1, .85], n: [-.4, -.8, .2] }, aR: { w: [.40, .055, -.20], e: [.4, .1, -1], f: [.8, 0, -.4], n: [0, -1, 0], g: .1 }, aL: { w: [.27, .055, .06], e: [-.2, .4, 1], f: [1, 0, .2], n: [0, -1, 0], g: .1 } };
+
+const R = { side: sideR, wide: wideR, warrior: warriorR, tree: treeR, treePray: treePrayR, neck: neckR, reach: reachR, sideSit: sideSitR, twistSet: twistSetR, twist: twistR, halfKneel: halfKneelR, rise: riseR, lungeSet: lungeSetR, lunge: lungeR, lieTwist: lieTwistR, lieSide: lieSideR, pushUp: pushUpR };
+export const POSES = { stand, mountain, tee: teeStand, armsUp, fold, chair, standPray, hello, sit, shoulderUp, shoulderBack, sitPray, sitUp, kneel, fours, cow, cat, fly, flyFold, longSit, longFold, leanBack, lieBent, hugKnees, rest, upright, lieTee };
 for (const [n, p] of Object.entries(R)) { POSES[n + 'R'] = p; POSES[n + 'L'] = mirror(p); }
