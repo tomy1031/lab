@@ -19,5 +19,7 @@ export class World {
   }
   rot(e) { const s = this.skyInfo[e.sky].sun, a = Math.atan2(s[2], s[0]), b = Math.atan2(e.dir[2], e.dir[0]); return (a - b) / (Math.PI * 2) + .0; }
   light(e) { const s = this.stage; s.sun.color.set(e.sun); s.sun.intensity = e.sunI; s.hemi.color.set(e.hemiS); s.hemi.groundColor.set(e.hemiG); s.hemi.intensity = e.hemiI; const f = (u, c) => { u.value.set(c); u.value.convertLinearToSRGB(); }; f(U.uFogCol, e.fog); f(U.uFogSun, e.fogSun); U.uFogDen.value = e.den; U.uSunDir.value.fromArray(e.dir).normalize(); s.lightDir = V(...e.dir).normalize(); s.lightDir.y = Math.max(s.lightDir.y, .34); s.lightDir.normalize(); s.shAt.set(1e9, 0, 0); if (!e.keepGray) { U.uGray.value = e.gray || 0; U.uGrayIn.value = e.gray || 0; U.uWaveR.value = -10; } WIN.value = 1; }
-  update(dt, p) { this.land.update(p); this.flora.update(p); this.stage.follow(p); }
+  update(dt, p) { this.land.update(p); this.flora.update(p); this.stage.follow(p); if ((this.fc = (this.fc || 0) + 1) % 15 === 0) this.fogCull(p); }
+  /** 霧や 吹雪で もう 見えない 建物は かかない（高い 塔は のこす） */
+  fogCull(p) { const G = this.built?.g; if (!G || !G.visible) return; const lim = 2.5 / Math.max(.0005, U.uFogDen.value) + 12; for (const m of G.children) { const b = m.userData.fb ??= new T.Box3().setFromObject(m); if (b.isEmpty()) continue; const dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x), dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z); m.visible = b.max.y > 96 || Math.hypot(dx, dz) < lim; } }
 }

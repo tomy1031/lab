@@ -20,6 +20,7 @@
 h1{font:700 clamp(3.4rem,10vw,5.6rem)/1.02 "Kaisei Decol",serif;letter-spacing:.02em;color:#fff6dc}h1+p{font:700 clamp(1.05rem,2.6vw,1.4rem)/1.5 "Kaisei Decol",serif;color:#ffe2a0;margin-top:-8px}
 .go{display:flex;flex-wrap:wrap;gap:12px}button{font:inherit;color:inherit;cursor:pointer;border:0}.go button{font-weight:700;font-size:1.08rem;padding:.72em 1.5em;border-radius:14px;background:rgba(9,13,34,.86);box-shadow:inset 0 0 0 3px #f7f3e6}.go button.main,.go #vr{background:#ffe08a;color:#1a2550;box-shadow:none;text-shadow:none}button:focus-visible{outline:3px solid #8fd0ff;outline-offset:3px}
 .pick{display:grid;gap:8px}.pick button{text-align:left;padding:.6em 1em;border-radius:12px;background:rgba(9,13,34,.62);display:flex;gap:.7em;align-items:baseline}.pick button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffe08a;background:rgba(9,13,34,.88)}.pick span{color:#ffe08a;font-size:.92rem}
+#chapL{gap:6px;margin-top:8px}#chapL button{font-size:.92rem;padding:.55em 1em}#chap p{margin:.6em 0 0}
 #recapB{font-size:.92rem;line-height:1.7;background:rgba(9,13,34,.62);border-radius:12px;padding:.8em 1em}
 #bar{height:6px;width:min(280px,74%);background:rgba(255,255,255,.2);border-radius:9px;overflow:hidden}#bar i{display:block;height:100%;width:3%;background:#ffe08a}
 .sm{font-size:.88rem;line-height:1.7;color:#e6ebfb}.sm a{color:#ffe08a}details summary{cursor:pointer;padding:4px 0}details table{border-collapse:collapse;margin-top:4px}td{padding:3px 12px 3px 0;vertical-align:top}td:first-child{white-space:nowrap;color:#ffe2a0}#note{color:#ffd0c0}#note:empty,#off:empty{display:none}
@@ -38,6 +39,7 @@ h1{font:700 clamp(3.4rem,10vw,5.6rem)/1.02 "Kaisei Decol",serif;letter-spacing:.
   <div id="start" hidden style="display:grid;gap:14px">
     <div class="pick"><button id="cont" hidden aria-pressed="true">つづきから <span id="contT"></span></button><button id="new" hidden aria-pressed="false">はじめから</button></div>
     <div class="go"><button id="vr" hidden>VRではじめる</button><button id="flat">この画面ではじめる</button></div>
+    <details id="chap" class="sm" hidden><summary>章をえらんで始める</summary><p>えらんだら、上のボタンで始めます。今までの記録は、その章から上書きされます。</p><div id="chapL" class="pick"></div></details>
     <div id="recapB" hidden><b>これまでのお話</b><br><span id="recap"></span></div>
   </div>
   <p id="novr" class="sm" hidden>VRで遊ぶときは、Meta Quest のブラウザでこのページを開いてください。</p>
@@ -49,7 +51,7 @@ h1{font:700 clamp(3.4rem,10vw,5.6rem)/1.02 "Kaisei Decol",serif;letter-spacing:.
     <tr><td>戦う</td><td>剣をふる。左手の盾でふせぐ。左トリガーをためて魔法</td></tr>
     <tr><td>行き先・メニュー</td><td>X で行き先、Y でメニューと年表</td></tr>
     <tr><td>PC</td><td>WASD・マウス・E・クリック・右クリック・Q・G・Tab</td></tr></table>
-    <p>まわりに物がない場所で、ゆっくり遊んでください。気分が悪くなったら、すぐにヘッドセットを外してください。物語は 1時間ほど。途中で自動的に記録されます。</p></details>
+    <p>まわりに物がない場所で、ゆっくり遊んでください。気分が悪くなったら、すぐにヘッドセットを外してください。物語は 5時間ほど。途中で自動的に記録されるので、少しずつ進められます。</p></details>
   <p id="off" class="sm"></p>
   <p class="sm"><a href="CREDITS.txt">素材のクレジット</a>　<a href="../">lab にもどる</a></p>
 </div></main>
@@ -59,7 +61,7 @@ h1{font:700 clamp(3.4rem,10vw,5.6rem)/1.02 "Kaisei Decol",serif;letter-spacing:.
 (function(){var n=document.querySelector('#note'),b=document.querySelector('#bar'),t=0;function say(m){if(document.body.classList.contains('ready')||t)return;t=1;b.hidden=true;n.textContent=m}
 var c=document.createElement('canvas'),g=null;try{g=c.getContext('webgl2')}catch(e){}if(!g)say('このブラウザでは、3D の表示（WebGL2）が使えないため、始められません。Meta Quest のブラウザか、新しい Chrome・Safari・Edge で開いてください。');else{var x=g.getExtension('WEBGL_lose_context');x&&x.loseContext()}
 addEventListener('unhandledrejection',function(){say('読みこみに失敗しました。通信を確かめて、ページを開き直してください。')});
-setTimeout(function(){if(!t&&!document.body.classList.contains('ready'))n.textContent='読みこみに時間がかかっています。はじめての時は、約 40 MB を読みこみます。'},25000)})();
+setTimeout(function(){if(!t&&!document.body.classList.contains('ready'))n.textContent='読みこみに時間がかかっています。はじめての時は、約 55 MB を読みこみます。'},25000)})();
 </script>
 <script type="module" src="js/main.js"></script>
 </body>

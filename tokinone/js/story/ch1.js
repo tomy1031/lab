@@ -9,7 +9,7 @@ export const ch1 = {
         L切: ねえ、旅人さん。ちょっとだけ、よっても いい？
         L切: あれ、わたしの 家。……きのうから、まだ 入って ないの。`); l.busy = 1; l.walkTo(local(HOME, .9, 4.6)); await go(g, 'リーネの 家へ 行こう', local(HOME, 0, 5), 2.6); l.faceTo(local(HOME, 0, 0));
       await talk(g, W, `
-        : （ここは……。\n　ばあちゃんの 家と、おなじ 場所だ）
+        : （ここは……。／　ばあちゃんの 家と、おなじ 場所だ）
         L微: どうしたの？ へんな 顔して。
         ? ばあちゃんの 家に にてる／なんでもない
         0> L笑: へえ！ じゃあ、おばあちゃんとは しゅみが 合いそう。
@@ -47,19 +47,16 @@ export const ch1 = {
         L悲: ……まっくろだ。
         @s sip
         @w .8
-        : ……にがい。\n……あれ？ この 味、しってる。
+        : ……にがい。／……あれ？ この 味、しってる。
         ? でも、あたたかい／おかわり
         0> L切: ……お父さんも、いつも そう 言って くれた。
         1> L驚: ええっ！？ ……むり しなくて いいよ？
         L笑: ふふっ。へんなの。
         L微: きょうは、とまって いって。あしたの 朝、お城へ 行こう。
         @hum
-        : その夜、リーネは となりの 部屋で、\nおそくまで 日記を 書いて いた。`); g.save.flags.soup1 = 1; await out(g); }, cut: 1 },
-  castle: { name: '影に ふさがれた 城', recap: 'リーネの 家で、お父さんの『鐘の 日記』を 見つけた。鐘の「舌」を とりかえしに、橋を わたって お城へ 向かう。', async set(g) { await g.era('war', { tree: TREE.war }); at(g, V(-138, 0, 152), V(-104, 0, 128)); await withLene(g, -140, 154); },
-    async run(g) { const l = g.lene, W = { L: l }; field(g, 'war'); g.noWild = false; const gt = cas(0, 38), s = await g.person('soldier', cas(5.6, 41).x, cas(5.6, 41).z, { name: '傷ついた 兵士', pose: 'kneel', to: cas(0, 60) }); s.express({ sorrow: .6 }); const B = barrier(g, (() => { const p = cas(0, 36.4); p.y = height(p.x, p.z); return p; })(), C0.ry, 7.4, 5.5); let said = 0; g.ui.setGoal('橋を わたって、お城へ 行こう', cas(0, 41)); await g.until(() => { if (!said && near(g, V(31, 0, 47), 9) && !g.ui.busy && !g.mons.some((m) => m.ag)) { said = 1; talk(g, W, `
-        L: この 川の 水、六十年 たっても 流れてる？
-        ? 流れてるよ
-        L笑: そっか。……よかった。`); } return near(g, cas(0, 41), 7) || (g.fast && (g.player.place(cas(0, 42), 0), true)); }); await g.until(() => !g.ui.busy); g.noWild = true; g.ui.setGoal(null); l.express({ sorrow: .5 }); W.S = s;
+        : その夜、リーネは となりの 部屋で、／おそくまで 日記を 書いて いた。`); g.save.flags.soup1 = 1; await out(g); }, cut: 1 },
+  castle: { name: '影に ふさがれた 城', recap: '橋で、にげて きた 人びとを 助けた。みんなは、ガントの いる 村へ もどって いった。鐘の「舌」を とりかえしに、お城へ 向かう。', async set(g) { await g.era('war', { tree: TREE.war }); at(g, V(60, 0, 40), V(92, 0, 38)); await withLene(g, 58.4, 41.4); },
+    async run(g) { const l = g.lene, W = { L: l }; field(g, 'war'); g.noWild = false; const gt = cas(0, 38), s = await g.person('soldier', cas(5.6, 41).x, cas(5.6, 41).z, { name: '傷ついた 兵士', pose: 'kneel', to: cas(0, 60) }); s.express({ sorrow: .6 }); const B = barrier(g, (() => { const p = cas(0, 36.4); p.y = height(p.x, p.z); return p; })(), C0.ry, 7.4, 5.5); g.ui.setGoal('お城へ 行こう', cas(0, 41)); await g.until(() => { return near(g, cas(0, 41), 7) || (g.fast && (g.player.place(cas(0, 42), 0), true)); }); await g.until(() => !g.ui.busy); g.noWild = true; g.ui.setGoal(null); l.express({ sorrow: .5 }); W.S = s;
       await talk(g, W, `
         L驚: 門が、影で ふさがれてる……！
         S悲: う……。きみたち、にげろ。中には 影の将軍が いる。
@@ -94,7 +91,7 @@ export const ch1 = {
       await talk(g, W, `
         L悲: うう、まっくら。……ねえ、手、つないでて いい？
         L驚: あ、火ばちだ。ヒノの まほうで、火を つけて みて！`); g.ui.note(vr(g) ? '左トリガーを ためて、火ばちに 投げよう\n近くで A ボタンでも つけられる' : 'Q を ためて 投げるか、近くで E', 5); await braziers(g, [S.B, S.C], '火ばちに 火を ともそう'); await g.openGate('X'); await g.say(l, 'ひらいた！', { joy: .7 });
-      const free = async (gate, w, lines) => { await g.openGate(gate); w.basePose = 'idle'; w.setPose('idle').express({ joy: .8 }); w.faceTo(g.player.head); await talk(g, W, lines); w.busy = 1; };
+      const free = async (gate, w, lines) => { await g.openGate(gate); w.basePose = 'idle'; w.setPose('idle').express({ joy: .8 }); const q = g.player.pos; await Promise.race([w.walkTo(V(q.x, 0, q.z), { near: 1.7, speed: 3.8 }), g.wait(7)]); w.stop(); w.faceTo(g.player.head); await talk(g, W, lines); w.busy = 1; };
       await fight(g, [['kage', D.X(8), D.Z(2), Y], ['kage', D.X(12), D.Z(3), Y]], { quiet: 1 }); await lever(g, V(D.X(12), D.Y, D.Z(1) - .9), 0, { goal: 'レバーを 引いて、牢を あけよう' });
       await free('G', this.p[0], `
         A泣: ああ……ありがとう。もう だめかと 思って いました。
@@ -103,7 +100,7 @@ export const ch1 = {
       await free('H', this.p[1], `
         B泣: うわああん！ こわかったよう……！
         L切: もう だいじょうぶ。……だいじょうぶ、だいじょうぶ。
-        : （……その 言葉。\n　ばあちゃんの 口ぐせだ）
+        : （……その 言葉。／　ばあちゃんの 口ぐせだ）
         L微: お父さんがね、こわい ときに いつも 言って くれたの。
         B微: ……うん。だいじょうぶ、だいじょうぶ。`);
       await fight(g, [['kage', D.X(5), D.Z(7), Y], ['kage', D.X(3), D.Z(9), Y], ['tomo', D.X(8), D.Z(8), Y]], { quiet: 1 }); await lever(g, S.L, 0, { goal: '左の 部屋の レバーを 引こう' });
@@ -125,7 +122,7 @@ export const ch1 = {
         L: この 先が、城の 中庭だ。……将軍が いる。
         L怒: お父さんの 鐘を、かえして もらう。`); await go(g, '階段を 上がって、中庭へ', S.E, 1.6); await out(g); }, cut: 1 },
   shogun: { name: '影の将軍', recap: '地下牢の 人びとを 助けだした。この 先の 中庭に、鐘の「舌」を ぬすんだ 影の将軍が いる。', async set(g) { await g.era('war', { tree: TREE.war, field: false }); at(g, cas(0, 31), cas(0, 10)); const p = cas(1.6, 32); await withLene(g, p.x, p.z); field(g, 'war'); g.noWild = true; },
-    async run(g) { const l = g.lene, court = cas(0, 21), W = { L: l, S: '影の将軍' }; g.noWild = true; delete W.S; await go(g, '城の 中庭へ', court, 9); g.fieldMusic = null; g.snd.music(null, { out: .6 }); g.sfx('roar'); const far = cas(0, 13.5), m = await g.spawn('shogun', far.x, far.z, { hits: 30, pow: .22, sight: 90, leash: 200, y: 22 }); m.script = () => { m.wantMv = 0; m.wantYaw = Math.atan2(g.player.head.x - m.pos.x, g.player.head.z - m.pos.z); }; await g.wait(1.2); l.setPose('scared'); await talk(g, W, `
+    async run(g) { const l = g.lene, court = cas(0, 21), W = { L: l, S: '影の将軍' }; g.noWild = true; delete W.S; await go(g, '城の 中庭へ', court, 9); g.fieldMusic = null; g.snd.music(null, { out: .6 }); g.sfx('roar'); const far = cas(0, 13.5), m = await g.spawn('shogun', far.x, far.z, { hits: 40, pow: .22, sight: 90, leash: 200, y: 22 }); m.script = () => { m.wantMv = 0; m.wantYaw = Math.atan2(g.player.head.x - m.pos.x, g.player.head.z - m.pos.z); }; await g.wait(1.2); l.setPose('scared'); await talk(g, W, `
         影の将軍: ……鐘は、もう 鳴らぬ。
         影の将軍: 時は、わが 主の もの。あしたなど、来なくて よい。`); l.setPose('idle').express({ angry: .7 }); await g.say(l, 'そんなの、だれも たのんでない！ 舌を かえして！'); g.boss = m; g.lockMusic = true; g.snd.music('boss', { in: .1 }); g.ui.note('赤い 輪の 外へ よけて、\nすきを ねらおう！', 4); m.script = shogun(); if (g.fast) m.hp = 1; g.player.bound = { x: court.x, z: court.z, r: 22 }; await g.until(() => !m.alive); g.boss = null; g.player.bound = null; for (const q of g.mons) if (q !== m && q.alive) q.hurt(9999); g.snd.music(null, { out: 1.5 }); await g.wait(1.4); await g.say('影の将軍', '主よ……。どうか、あの子を……。'); await item(g, '「鐘の 舌」を とりもどした！'); g.lockMusic = false; field(g, 'war'); l.faceTo(g.player.head); await talk(g, W, `
         L笑: やった……！ これで 鐘が 鳴らせる！
@@ -147,7 +144,7 @@ export const ch1 = {
         @i とどかなかった 手紙を 五つ あずかった`); g.save.flags.mail = 1; know(g, '郵便屋から 手紙を 五つ あずかった。あて先の 人は、道ばたに いる'); await go(g, '宿の 娘に、部屋を たのもう', P.maid.pos, 2.3); await talk(g, W, `
         M笑: お部屋、とって ありますよ。お代は いりません！
         M: 鐘守さんは……あら、屋根の 上に のぼって いっちゃいました。`); g.dismiss(l); await out(g); }, cut: 1 },
-  roof: { name: '時計の 親子', recap: '城下町の お祝いの 夜。ねむれない リーネが、ひとりで 空を 見て いる。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: NIGHT }); g.peace = true; g.noWild = true; const p = V(100, 0, 58); at(g, V(97.5, 0, 55), V(104, 0, 66)); const l = await withLene(g, 100.5, 59, { pose: 'sit', look: false }); l.busy = 1; l.faceTo(V(110, 0, 90)); l.yaw = l.tyaw; g.snd.music('camp', { v: .7 }); g.fieldMusic = null; },
+  roof: { name: '時計の 親子', recap: '城下町の お祝いの 夜。ねむれない リーネが、ひとりで 空を 見て いる。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: NIGHT }); g.peace = true; g.noWild = true; at(g, V(131.5, 0, 65), V(127, 0, 59)); const l = await withLene(g, 126.4, 59.6, { pose: 'sit', look: false }); l.busy = 1; l.faceTo(V(110, 0, 34)); l.yaw = l.tyaw; g.snd.music('camp', { v: .7 }); g.fieldMusic = null; },
     async run(g) { const l = g.lene, W = { L: l }; g.noSword = true; await go(g, 'リーネの となりへ 行こう', l.pos, 2.2); l.look = () => g.player.head; await talk(g, W, `
         L微: ……あ、旅人さんも ねむれないの？
         L切: 屋根から おりて、ここまで 来ちゃった。町が あかるくて、星が 見えなくて。
@@ -158,7 +155,7 @@ export const ch1 = {
         L: 「きのうより、一日ぶん さきに すすんでる」って。
         L切: そのときは、わかんなかった。
         @w 1
-        L驚: あ、見て！ 『時計の 親子』だ！`); l.look = null; const yaw = Math.atan2(-(110 - g.player.pos.x), -(90 - g.player.pos.z)); g.ui.setGoal('星を つないで、星座を 見つけよう'); await stars(g, yaw, [[-16, 24], [-11, 38], [-3, 33], [3, 40], [9, 30], [17, 26]]); g.ui.setGoal(null); l.look = () => g.player.head; await talk(g, W, `
+        L驚: あ、見て！ 『時計の 親子』だ！`); l.look = null; const yaw = Math.atan2(17, 25); g.ui.setGoal('星を つないで、星座を 見つけよう'); await stars(g, yaw, [[-16, 24], [-11, 38], [-3, 33], [3, 40], [9, 30], [17, 26]]); g.ui.setGoal(null); l.look = () => g.player.head; await talk(g, W, `
         L笑: 大きいのが お父さん、小さいのが 女の子。
         L: 女の子が、お父さんを 時計から ひっぱって いこうと してるんだって。むかしから ある 星座なの。
         ? どこへ？／なぜ？

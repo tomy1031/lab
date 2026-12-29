@@ -10,6 +10,7 @@ export const FOLK = {
   moku: ['モック', 'dawn', 'ミアの 遊び友だちの からくり人形。かくれんぼの 名人', ['found', '九百四十年 かくれて いた。丘の 木の 下で 花を 待つ']],
   post: ['郵便屋', 'war', '戦で とどかなかった 手紙を、いまも もって いる'],
   nagi: ['ナギ', 'war', '港の 男の子。父の 船が 帰るのを 待つ', ['sea', '父が 帰って きた。船乗りに なるのが ゆめ']],
+  martha: ['マーサ', 'war', '港の おかみさん。船長の 夫を 半月 待って いた。「おつかれさま」と 言った'],
   tosan: ['ナギの 父', 'war', '灯台の 光を たよりに、あらしの 海から 帰って きた'],
   roi: ['ロイ', 'war', 'ガントの 友だち。北の 砦で 仲間を かばった'],
   king: ['王さま', 'war', 'アルデ城の 王さま。旅人の 剣を くれた'],
@@ -18,5 +19,5 @@ export const folkText = (g, id) => { const [n, e, t, ...m] = FOLK[id]; let s = t
 /** 店。list: [[品, ねだん, できるか, すること]] */
 export async function shop(g, who, hello) {
   const S = g.st; await g.say(who, hello || 'いらっしゃい。なにに する？'); for (;;) { S.fruit ??= 0; S.gem ??= 0; S.armor ??= 0; S.whet ??= 0; const A = ['皮の よろい', 'くさりかたびら', '銀の よろい', '星の よろい'], L = [[`薬草　20`, 20, S.herb < 9, () => { S.herb++; }], S.armor < 4 && [`${A[S.armor]}（まもり＋4）　${[90, 220, 460, 900][S.armor]}`, [90, 220, 460, 900][S.armor], 1, () => { S.armor++; }], [`とぎ石（こうげき＋2）　${80 + S.whet * 70}`, 80 + S.whet * 70, S.whet < 6, () => { S.whet++; }], [`いのちの 実（たいりょく＋12）　${70 + S.fruit * 60}`, 70 + S.fruit * 60, S.fruit < 8, () => { S.fruit++; S.mhp += 12; S.hp = S.mhp; }], ['やめる', 0, 1, null]].filter(Boolean);
-    const i = await g.ui.choose(L.map((l) => l[0]), `おかね ${S.gold} ゴールド`), q = L[i]; if (!q[3]) break; if (!q[2]) { await g.say(who, 'それは、もう いっぱい みたいですね。'); continue; } if (S.gold < q[1]) { await g.say(who, 'あら、おかねが たりない みたい。'); continue; } S.gold -= q[1]; q[3](); g.sfx('coin'); g.ui.sk = ''; g.ui.note(`${q[0].split('　')[0]} を 買った！`, 2); await g.say(who, 'まいど ありがとう！'); if (g.auto_) break; } await g.say(who, 'また 来てね。');
+    const i = await g.ui.choose(L.map((l) => l[0]), `おかね ${S.gold} ゴールド`), q = L[i]; if (!q[3]) break; if (!q[2]) { await g.say(who, 'それは、もう いっぱい みたいですね。'); if (g.auto_) break; continue; } if (S.gold < q[1]) { await g.say(who, 'あら、おかねが たりない みたい。'); if (g.auto_) break; continue; } S.gold -= q[1]; q[3](); g.sfx('coin'); g.ui.sk = ''; g.ui.note(`${q[0].split('　')[0]} を 買った！`, 2); await g.say(who, 'まいど ありがとう！'); if (g.auto_) break; } await g.say(who, 'また 来てね。');
 }
