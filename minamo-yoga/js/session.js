@@ -1,0 +1,60 @@
+// js/session.js — レッスンを 進める。ひと休み・つぎへ・まえへ が いつでも できる
+import { COURSES, PRACTICE, secondsOf } from './data/courses.js';
+import { POSES } from './data/poses.js';
+import { ease } from './rig.js';
+class Stop extends Error {}
+const IDS = (p) => p.beats.flatMap((b) => [b.s, ...Object.values(b.at || {}), ...(b.cue ? ['in1', 'in2', 'out1', 'out2'] : [])]).filter(Boolean);
+
+export class Session {
+  constructor(app) { this.app = app; this.breath = { phase: null, v: 0, on: false }; this.waits = []; this.paused = false; this.run = 0; }
+  get T() { return this.app.teacher; } get S() { return this.app.sound; }
+  // ── 時間：止まっている 間は 進まない
+  tick(dt) { if (this.paused) return; this.time = (this.time || 0) + dt; for (const w of [...this.waits]) { w.left -= dt; w.on?.(1 - Math.max(0, w.left) / w.all); if (w.left <= 0) { this.waits.splice(this.waits.indexOf(w), 1); w.ok(); } } }
+  wait(s, on) { const r = this.run; if (s <= 0) return Promise.resolve(); return new Promise((ok, ng) => { this.waits.push({ left: s, all: s, on, ok: () => (r === this.run ? ok() : ng(new Stop())), ng }); }); }
+  cut() { this.run++; const w = this.waits; this.waits = []; for (const x of w) x.ng(new Stop()); this.S.hush(); this.breath.phase = null; this.breath.on = false; }
+  check(r) { if (r !== this.run) throw new Stop(); }
+  async speak(id) { const r = this.run; this.app.caption(id); const m = await this.S.say(id); this.check(r); return m; }
+
+  async start(id) {
+    const c = this.course = COURSES.find((x) => x.id === id), T = this.T; this.cut(); this.paused = false; this.active = true; this.part = 0; this.time = 0; this.total = secondsOf(c, (s) => this.S.duration(s)); this.jump = null;
+    this.S.preload([...new Set(c.parts.slice(0, 2).flatMap(IDS))]);
+    for (this.part = 0; this.part < c.parts.length;) {
+      const p = c.parts[this.part]; this.app.onPart(p, this.part, c); if (c.parts[this.part + 1]) this.S.preload([...new Set(IDS(c.parts[this.part + 1]))]);
+      try { await this.play(p, this.run); this.part++; } catch (e) { if (!(e instanceof Stop)) throw e; if (this.jump === 'end') { this.active = false; return false; } if (this.jump === null) return false; this.part = Math.max(0, this.part + this.jump); this.jump = null; if (this.part < c.parts.length) { const nx = c.parts[this.part], first = this.basePose(this.part); if (T.name !== first) T.pose(first, 3); void nx; } }
+    }
+    this.breath.phase = null; this.active = false; T.setLook(null); this.app.onDone(c, this.time); return true;
+  }
+  basePose(i) { return { night: ['sit', 'sit', 'sit', 'fly', 'lieBent', 'lieBent'], morning: ['stand', 'mountain', 'mountain', 'mountain', 'mountain', 'mountain', 'stand', 'stand'], seated: Array(6).fill('sit'), breath: ['sit'] }[this.course.id][i] || this.course.base; }
+  async play(p, r) {
+    const T = this.T; T.setLook(p.look, p.turn || 0); T.dim = !!p.dim; T.eyesTo = p.dim ? 1 : 0; this.palms = p.palms || null;
+    for (const b of p.beats) {
+      this.check(r);
+      if (b.s) { const t0 = this.time; const m = await this.speak(b.s); this.check(r); if (b.p) { await this.wait(.35); this.check(r); T.pose(b.p, b.t); } await m.end; this.check(r); await this.resumeGate(); this.check(r); const left = b.p ? b.t + .5 - (this.time - t0) : 0; await this.wait(Math.max(left, 0) + .75); this.app.captionOff(); }
+      else if (b.b) await this.breathe(b, r);
+      else await this.wait(b.w);
+    }
+  }
+  async resumeGate() { while (this.paused) await this.wait(.05); }
+  async breathe(b, r) {
+    const T = this.T, B = this.breath; B.on = true; T.ringTo = b.still ? .55 : 1; T.showLabel = !b.still && !b.eyes; if (b.eyes) T.eyesTo = 1; if (b.still) this.app.quiet(true);
+    for (let n = 0; n < b.b; n++) {
+      const cue = n < (b.cue || 0), line = b.at?.[n];
+      if (b.pi) T.pose(b.pi, b.i * .96); if (cue) this.speak(n % 2 ? 'in2' : 'in1').catch(() => {}); else if (line) this.speak(line).catch(() => {}); else if (n && !cue) this.app.captionOff();
+      B.phase = 'in'; await this.wait(b.i, (k) => { B.v = ease(k); B.k = k; }); this.check(r);
+      if (b.po) T.pose(b.po, b.o * .94); if (cue) this.speak(n % 2 ? 'out2' : 'out1').catch(() => {});
+      B.phase = 'out'; await this.wait(b.o, (k) => { B.v = 1 - ease(k); B.k = k; }); this.check(r);
+    }
+    B.phase = null; B.on = false; this.app.captionOff(); if (this.S.speaking) await this.S.speaking.end; this.check(r); if (b.eyes) T.eyesTo = 0; if (b.still) this.app.quiet(false); await this.wait(.4);
+  }
+  pause(on = !this.paused) { if (!this.active || this.paused === on) return; this.paused = on; if (on) { this.S.ctx?.suspend && this.app.softPause(true); } else this.app.softPause(false); }
+  skip(d) { if (!this.active) return; if (this.paused) this.pause(false); if (typeof this.jump === 'number') d += this.jump; this.jump = d; const n = this.part + d; if (n >= this.course.parts.length) { this.jump = 'end'; this.cut(); this.app.onDone(this.course, this.time); return; } this.cut(); this.cutFixed = true; }
+  stop() { this.jump = 'end'; this.active = false; this.practice = null; this.paused = false; this.cut(); this.app.captionOff(); this.T.dim = false; this.T.eyesTo = 0; this.T.ringTo = 0; this.T.setLook(null); this.palms = null; }
+
+  // ── ポーズを ひとつずつ
+  async loop(id) {
+    this.stop(); const P = this.practice = PRACTICE.find((x) => x.id === id), r = this.run, T = this.T; T.setLook(P.look, P.turn || 0); this.palms = /side|warrior|sky|chair/.test(P.id) ? (/side/.test(P.id) ? 'side' : 1) : null; if (T.name !== P.base) { const far = (POSES[T.name].hp[1] < .5) !== (POSES[P.base].hp[1] < .5) || P.base === 'fours' || P.base === 'lieBent' || T.name === 'fours' || T.name === 'cat' || T.name === 'cow' || T.name === 'lieBent' || T.name === 'hugKnees'; if (far) T.travel({ pos: T.home, pose: P.base, turn: P.turn || 0 }); else T.pose(P.base, 3); }
+    try { await this.wait(3); this.check(r); this.S.preload(P.say); let i = 0; const B = this.breath; T.ringTo = 1; T.showLabel = true; const L = [...P.say];
+      for (;;) { this.check(r); const inn = i % 2 === 0; if (L.length && inn) this.speak(L.shift()).catch(() => {}); else if (inn && !this.S.speaking) this.app.captionOff(); T.pose(P.seq[i % P.seq.length], inn ? 4.2 : 5.6); B.on = true; B.phase = inn ? 'in' : 'out'; await this.wait(inn ? 4.5 : 6, (k) => { B.v = inn ? ease(k) : 1 - ease(k); }); i++; } } catch (e) { if (!(e instanceof Stop)) throw e; }
+  }
+}
+export { COURSES, PRACTICE };

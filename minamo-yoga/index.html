@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>みなもヨガ — 湖の上の、はじめてのヨガ</title>
+<meta name="description" content="静かな湖の上で、先生ハルといっしょに。ヨガが初めてでも分かる、声と動きの案内つきVRヨガ（日本語・英語、Meta Quest・PC・スマホ）。">
+<meta name="theme-color" content="#28304f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<style>
+@font-face{font-family:"Zen Maru Gothic";font-weight:400;src:url(img/maru-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Zen Maru Gothic";font-weight:500 700;src:url(img/maru-500.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#1b2240;color:#fdf6e8;font:400 16px/1.8 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#stage,#stage canvas{position:fixed;inset:0;display:block;touch-action:none}
+#home{position:fixed;inset:0;display:flex;overflow:auto;padding:max(28px,env(safe-area-inset-top)) clamp(22px,6vw,88px) max(28px,env(safe-area-inset-bottom));background:linear-gradient(90deg,rgba(22,28,54,.72),rgba(22,28,54,.30) 58%,rgba(22,28,54,0))}
+#home[hidden],[hidden]{display:none!important}
+.in{margin:auto 0;max-width:30rem;display:grid;gap:18px;text-shadow:0 1px 14px rgba(14,18,40,.55)}
+h1{font-weight:500;font-size:clamp(2.5rem,7.4vw,4.1rem);line-height:1.18;letter-spacing:.04em}
+.lead{font-size:clamp(1rem,2.4vw,1.16rem)}
+.go{display:flex;flex-wrap:wrap;gap:12px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid rgba(255,240,214,.45);background:rgba(255,246,228,.12);border-radius:99px;padding:.62em 1.5em;backdrop-filter:blur(8px);transition:background .3s}
+button:hover{background:rgba(255,232,190,.28)}button:focus-visible{outline:3px solid #ffe3b5;outline-offset:3px}
+button.main{background:#ffe3b5;color:#2a3050;border-color:#ffe3b5;font-weight:500;text-shadow:none}button.main:hover{background:#fff0d2}
+.lang{display:flex;gap:8px}.lang button{padding:.2em 1.1em;font-size:.92rem}.lang [aria-pressed=true]{background:rgba(255,227,181,.32);border-color:#ffe3b5}
+#bar{height:4px;width:min(260px,70%);background:rgba(255,246,228,.2);border-radius:9px;overflow:hidden}#bar i{display:block;height:100%;width:4%;background:#ffe3b5;transition:width .4s}
+.sm{font-size:.86rem;line-height:1.75;color:rgba(253,246,232,.86)}.sm a{color:#ffe3b5}
+details.sm summary{cursor:pointer}details.sm ul{padding-left:1.2em;margin-top:6px}
+#note:empty{display:none}
+@media (max-width:700px){#home{background:linear-gradient(180deg,rgba(22,28,54,.10),rgba(22,28,54,.74) 46%)}.in{margin:auto 0 0;gap:14px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./js/vendor/three/three.module.min.js","@pixiv/three-vrm":"./js/vendor/three-vrm/three-vrm.module.js"}}</script>
+</head>
+<body>
+<div id="stage"></div>
+<main id="home"><div class="in">
+  <h1 data-ja="みなもヨガ" data-en="Minamo Yoga"></h1>
+  <p class="lead" data-ja="静かな湖の上で、先生のハルといっしょに。ヨガが初めてでも、声と動きをまねするだけで大丈夫です。" data-en="A quiet lake, and Haru to guide you. If you have never tried yoga, just follow her voice and her movements."></p>
+  <div class="lang"><button data-lang="ja">日本語</button><button data-lang="en">English</button></div>
+  <div id="bar"><i></i></div>
+  <div id="start" class="go" hidden>
+    <button id="vr" class="main" hidden data-ja="VRではじめる" data-en="Start in VR"></button>
+    <button id="flat" data-ja="この画面ではじめる" data-en="Start on this screen"></button>
+  </div>
+  <p id="novr" class="sm" hidden data-ja="VRで楽しむときは、Meta Quest のブラウザでこのページを開いてください。" data-en="For VR, open this page in the browser on your Meta Quest."></p>
+  <p id="note" class="sm" role="status"></p>
+  <details class="sm"><summary data-ja="はじめる前に" data-en="Before you start"></summary><ul>
+    <li data-ja="両手を広げてもぶつからない場所で。床にはマットか布を敷いてください。" data-en="Use a space where you can stretch out both arms, with a mat or a cloth on the floor."></li>
+    <li data-ja="痛みやめまいがあったら、すぐに止めて休んでください。" data-en="If you feel pain or dizziness, stop and rest."></li>
+    <li data-ja="妊娠中の方、高血圧・緑内障・坐骨神経痛・関節炎のある方は、避けたほうがよい姿勢があります。先に医師に相談してください。" data-en="Some poses may need to be avoided if you are pregnant, or have high blood pressure, glaucoma, sciatica or arthritis. Please check with your doctor first."></li>
+    <li data-ja="眠くなったら、ヘッドセットをはずしてください。" data-en="If you get sleepy, take off the headset."></li>
+  </ul></details>
+  <p class="sm"><a href="CREDITS.txt" data-ja="音楽とモデルのクレジット" data-en="Music and model credits"></a>　<a href="../" data-ja="lab にもどる" data-en="Back to lab"></a></p>
+</div></main>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

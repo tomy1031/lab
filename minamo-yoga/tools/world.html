@@ -1,0 +1,8 @@
+<!doctype html><body style="margin:0;background:#000"><script type="importmap">{"imports":{"three":"../js/vendor/three/three.module.min.js","@pixiv/three-vrm":"../js/vendor/three-vrm/three-vrm.module.js"}}</script><script type="module">
+// tools/world.html?s=dawn,night&y=0,90 — 世界だけを ならべて 見る
+import * as THREE from 'three';import {World,G} from '../js/world.js';
+const U=new URLSearchParams(location.search),S=(U.get('s')||'dawn,morning,day,dusk,night').split(','),Y=(U.get('y')||'0').split(',').map(Number),P=+(U.get('p')||-4),w=+(U.get('w')||760),h=+(U.get('h')||430),cols=+(U.get('c')||2),eye=+(U.get('e')||1.45),fov=+(U.get('f')||70);
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(cols*w,Math.ceil(S.length*Y.length/cols)*h);r.setScissorTest(false);document.body.append(r.domElement);const s=new THREE.Scene();const W=new World(s,r);W.starPx.value=2;const c=new THREE.PerspectiveCamera(fov,w/h,.05,2000);c.rotation.order='YXZ';let i=0;
+for(const n of S){W.mix(n,n,0);W.update(37,.5,2.2);r.setScissorTest(false);W.bake(6);for(const y of Y){const x=(i%cols)*w,yy=(Math.ceil(S.length*Y.length/cols)-1-Math.floor(i/cols))*h;r.setScissorTest(true);r.setViewport(x,yy,w,h);r.setScissor(x,yy,w,h);c.position.set(0,eye,.4);c.rotation.set(P*Math.PI/180,-y*Math.PI/180,0);r.render(s,c);i++}}
+console.log(JSON.stringify(r.info.render));window.done=1;
+</script>

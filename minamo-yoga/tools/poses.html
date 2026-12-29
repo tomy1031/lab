@@ -1,0 +1,13 @@
+<!doctype html><body style="margin:0;background:#cde"><script type="importmap">{"imports":{"three":"../js/vendor/three/three.module.min.js","@pixiv/three-vrm":"../js/vendor/three-vrm/three-vrm.module.js"}}</script><script type="module">
+// tools/poses.html?p=sit,cat&v=0,90 — ポーズを ならべて 見る（v は 見る 角度）
+import * as THREE from 'three';import {GLTFLoader} from '../js/vendor/jsm/loaders/GLTFLoader.js';import {VRMLoaderPlugin} from '@pixiv/three-vrm';import {Rig} from '../js/rig.js';import {POSES} from '../js/data/poses.js';
+const U=new URLSearchParams(location.search),names=(U.get('p')||Object.keys(POSES).join()).split(','),views=(U.get('v')||'0,90').split(',').map(Number),cols=+(U.get('c')||6),K=+(U.get('k')||1),from=U.get('from'),w=+(U.get('w')||300),hh=+(U.get('h')||300),zoom=+(U.get('z')||1),ey=+(U.get('ey')||.35),TY=U.get('ty');
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});const n=names.length*views.length,rows=Math.ceil(n/cols);r.setSize(cols*w,rows*hh);document.body.append(r.domElement);r.setScissorTest(true);
+const s=new THREE.Scene();s.background=new THREE.Color('#cfe3ea');const c=new THREE.PerspectiveCamera(24,w/hh,.1,50);s.add(new THREE.AmbientLight(0xffffff,1.1));const d=new THREE.DirectionalLight(0xffffff,1.8);d.position.set(1,2.5,3);s.add(d);
+const g=new THREE.Mesh(new THREE.BoxGeometry(1.1,.01,1.9),new THREE.MeshBasicMaterial({color:'#7fa8a0'}));g.position.y=-.006;s.add(g);s.add(new THREE.GridHelper(4,20,0x88aabb,0xb5ccd6));
+const L=new GLTFLoader();L.register(p=>new VRMLoaderPlugin(p));const v=(await L.loadAsync('../models/haru.vrm')).userData.vrm;s.add(v.scene);v.scene.traverse(o=>o.frustumCulled=false);
+const h=v.humanoid,rest={};h.normalizedHumanBonesRoot.updateWorldMatrix(true,true);for(const b of Object.keys(h.normalizedHumanBones)){rest[b]=h.getNormalizedBoneNode(b).getWorldPosition(new THREE.Vector3())}const rig=new Rig(rest);
+let i=0;for(const nm of names){const P=POSES[nm];if(!P){console.log('no pose',nm);continue}rig.solve(from?POSES[from]:P,P,K);rig.apply(h);v.springBoneManager?.reset();for(let t=0;t<140;t++)v.update(.016);
+ const low=P.hp[1]<.5,ty=TY?+TY:low?.3:.8,dist=(low?4.4:4.6)/zoom;for(const a of views){const x=(i%cols)*w,y=(rows-1-Math.floor(i/cols))*hh;r.setViewport(x,y,w,hh);r.setScissor(x,y,w,hh);const t=a*Math.PI/180;c.position.set(Math.sin(t)*dist,ty+ey*(low?2:1),Math.cos(t)*dist);c.lookAt(0,ty,0);r.render(s,c);const e=document.createElement('div');e.textContent=nm+' '+a;e.style.cssText=`position:absolute;left:${x+6}px;top:${Math.floor(i/cols)*hh+4}px;font:14px sans-serif`;document.body.append(e);i++}}
+window.done=1;
+</script>
