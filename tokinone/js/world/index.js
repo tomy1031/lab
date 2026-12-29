@@ -1,0 +1,21 @@
+// 世界を まとめる：時代を えらぶと、地面・空・建物・木・草が そろう
+import * as T from 'three'; import { U, tex } from '../core/gfx.js'; import { buildHeight, height, P } from './map.js'; import { Land, Sky } from './land.js'; import { Flora, loadTree, FU } from './flora.js'; import { ERAS } from './eras.js'; import { buildEra } from './places.js'; import { loadProps, WIN } from './kit.js'; import { Solid } from './collide.js'; import { V, damp, lerp } from '../core/util.js';
+export const Q = { high: { near: 34, treeR: 50, grass: 4200, radius: 27, cell: .52 }, mid: { near: 24, treeR: 40, grass: 2600, radius: 22, cell: .56 }, low: { near: 12, treeR: 26, grass: 1100, radius: 15, cell: .62 } };
+export class World {
+  constructor(stage, q = 'high') { this.stage = stage; this.scene = stage.scene; this.q = Q[q]; this.solid = new Solid(); this.ground = (x, z, y) => this.solid.ground(x, z, y); }
+  async init() {
+    buildHeight(); const trees = {}; await Promise.all([loadProps(), ...['oak', 'elm', 'birch', 'fir'].map(async (n) => { trees[n] = await loadTree(n); })]); this.kit = trees; this.skyInfo = await Sky.info(); this.land = new Land(this.scene); this.sky = new Sky(this.scene); this.flora = new Flora(this.scene, trees, this.q); this.hero = new T.Group(); this.scene.add(this.hero);
+  }
+  heroTree(o) { // 丘の 上の 大きな 木（トキノネ）
+    this.hero.clear(); this.tree = o; if (!o) return; const t = this.kit.oak, s = o.s, y = height(...P.tree); this.hero.position.set(P.tree[0], y - .3 * s, P.tree[1]); const tr = new T.Mesh(t.trunk, t.bark); tr.scale.setScalar(s); tr.castShadow = true; this.hero.add(tr); if (!o.bare) { const m = this.heroMat = t.leaf.clone(); m.onBeforeCompile = t.leaf.onBeforeCompile; const hu = { uLeaf: { value: new T.Color(o.leaf || '#fff') }, uLeaf2: { value: new T.Color(o.leaf || '#fff') } }; m.onBeforeCompile = (sh) => { t.leaf.onBeforeCompile(sh); Object.assign(sh.uniforms, hu); sh.fragmentShader = sh.fragmentShader.replace('max(gr,.55)', '1.').replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*${(o.glow || 0).toFixed(2)};\n#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'hero' + (o.glow || 0) + (o.leaf || ''); for (let i = 0; i < 3; i++) { const l = new T.Mesh(t.leafG, m); l.scale.set(s * (1 + i * .03), s * (1 - i * .035), s * (1 + i * .03)); l.rotation.y = i * 2.1; l.castShadow = i === 0; this.hero.add(l); } }
+    this.solid.add(this.solid.cells, { x: P.tree[0], z: P.tree[1], r: .75 * s, y0: y - 3, y1: y + 12 }, 3);
+  }
+  async setEra(id, flags = {}) {
+    const e = this.era = { ...ERAS[id], ...flags.look }; this.id = id; this.flags = flags; if (this.built) { this.scene.remove(this.built.g); this.built.g.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
+    this.built = buildEra(id, flags); this.scene.add(this.built.g); this.solid.load(this.built.cols, this.built.plats); this.heroTree(flags.tree); this.land.palette(e); this.flora.plant(e, (x, z, p = 1.6) => this.solid.blocked(x, z, p)); FU.uLeaf.value.set(e.leaf); FU.uLeaf2.value.set(e.leaf2); FU.uGrassT.value.set(e.grassT); FU.uWind.value = e.still ? 0 : 1; for (const b of this.flora.byK || []) for (const t of b) if (t.near || 1) this.solid.add(this.solid.cells, { x: t.x, z: t.z, r: .32 * t.s, y0: t.y - 2, y1: t.y + 5 }, 1);
+    this.light(e); await this.sky.set(e.sky, this.rot(e), e.tint); return this.built;
+  }
+  rot(e) { const s = this.skyInfo[e.sky].sun, a = Math.atan2(s[2], s[0]), b = Math.atan2(e.dir[2], e.dir[0]); return (a - b) / (Math.PI * 2) + .0; }
+  light(e) { const s = this.stage; s.sun.color.set(e.sun); s.sun.intensity = e.sunI; s.hemi.color.set(e.hemiS); s.hemi.groundColor.set(e.hemiG); s.hemi.intensity = e.hemiI; const f = (u, c) => { u.value.set(c); u.value.convertLinearToSRGB(); }; f(U.uFogCol, e.fog); f(U.uFogSun, e.fogSun); U.uFogDen.value = e.den; U.uSunDir.value.fromArray(e.dir).normalize(); s.lightDir = V(...e.dir).normalize(); s.lightDir.y = Math.max(s.lightDir.y, .34); s.lightDir.normalize(); s.shAt.set(1e9, 0, 0); if (!e.keepGray) { U.uGray.value = e.gray || 0; U.uGrayIn.value = e.gray || 0; U.uWaveR.value = -10; } WIN.value = 1; }
+  update(dt, p) { this.land.update(p); this.flora.update(p); this.stage.follow(p); }
+}
