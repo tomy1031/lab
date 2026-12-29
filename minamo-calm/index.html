@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- minamo-core/tools/build_apps.mjs が 書き出す。直すのは minamo-core/tools/app.template.html と minamo-core/apps.mjs -->
+<html lang="ja" data-app="calm" data-ja="星の水面で瞑想 — 何もしない、静かな時間" data-en="Meditation on a Sea of Stars — quiet time">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>星の水面で瞑想 — 何もしない、静かな時間</title>
+<meta name="description" content="星空をうつす水面で、先生のハルといっしょに。すわっても、寝ていても、声を聞くだけで大丈夫です。（日本語・英語、Meta Quest・PC・スマホ、オフライン対応）">
+<meta name="theme-color" content="#121a3c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="星の瞑想">
+<style>
+@font-face{font-family:"Zen Maru Gothic";font-weight:400;src:url(../minamo-core/img/maru-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Zen Maru Gothic";font-weight:500 700;src:url(../minamo-core/img/maru-500.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#0b1230;color:#fdf6e8;font:400 16px/1.8 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#stage,#stage canvas{position:fixed;inset:0;display:block;touch-action:none}
+#home{position:fixed;inset:0;display:flex;overflow:auto;padding:max(28px,env(safe-area-inset-top)) clamp(22px,6vw,88px) max(28px,env(safe-area-inset-bottom));background:linear-gradient(90deg,rgba(12,17,44,.72),rgba(12,17,44,.30) 58%,rgba(12,17,44,0))}
+#home[hidden],[hidden]{display:none!important}
+.in{margin:auto 0;max-width:30rem;display:grid;gap:18px;text-shadow:0 1px 14px rgba(12,17,44,.7)}
+h1{font-weight:500;font-size:clamp(2.5rem,7.4vw,4.1rem);line-height:1.18;letter-spacing:.04em}
+h1.go{font-size:clamp(2.05rem,5vw,3.1rem);word-break:keep-all;text-wrap:balance}
+.lead{font-size:clamp(1rem,2.4vw,1.16rem)}
+.go{display:flex;flex-wrap:wrap;gap:12px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid rgba(255,240,214,.45);background:rgba(255,246,228,.12);border-radius:99px;padding:.62em 1.5em;backdrop-filter:blur(8px);transition:background .3s}
+button:hover{background:rgba(255,232,190,.28)}button:focus-visible{outline:3px solid #ffe3b5;outline-offset:3px}
+button.main{background:#ffe3b5;color:#2a3050;border-color:#ffe3b5;font-weight:500;text-shadow:none}button.main:hover{background:#fff0d2}
+.lang{display:flex;gap:8px}.lang button{padding:.2em 1.1em;font-size:.92rem}.lang [aria-pressed=true]{background:rgba(255,227,181,.32);border-color:#ffe3b5}
+#bar{height:4px;width:min(260px,70%);background:rgba(255,246,228,.2);border-radius:9px;overflow:hidden}#bar i{display:block;height:100%;width:4%;background:#ffe3b5;transition:width .4s}
+.sm{font-size:.86rem;line-height:1.75;color:rgba(253,246,232,.86)}.sm a{color:#ffe3b5}
+details.sm summary{cursor:pointer}details.sm ul{padding-left:1.2em;margin-top:6px}
+#note:empty,#off:empty{display:none}
+.pwa{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.pwa button{padding:.32em 1.2em;font-size:.92rem}.pwa:not(:has(>:not([hidden]):not(:empty))){display:none}
+@media (max-width:700px){#home{background:linear-gradient(180deg,rgba(12,17,44,.10),rgba(12,17,44,.74) 46%)}.in{margin:auto 0 0;gap:14px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"../minamo-core/js/vendor/three/three.module.min.js","@pixiv/three-vrm":"../minamo-core/js/vendor/three-vrm/three-vrm.module.js"}}</script>
+</head>
+<body>
+<div id="stage"></div>
+<main id="home"><div class="in">
+  <h1 class="go" data-ja="星の水面で瞑想" data-en="Meditation on a Sea of Stars"></h1>
+  <p class="lead" data-ja="星空をうつす水面で、先生のハルといっしょに。すわっても、寝ていても、声を聞くだけで大丈夫です。" data-en="A mirror of water under the stars, with Haru to guide you. Sit or lie down, and just listen."></p>
+  <div class="lang"><button data-lang="ja">日本語</button><button data-lang="en">English</button></div>
+  <div id="bar"><i></i></div>
+  <div id="start" class="go" hidden>
+    <button id="vr" class="main" hidden data-ja="VRではじめる" data-en="Start in VR"></button>
+    <button id="flat" data-ja="この画面ではじめる" data-en="Start on this screen"></button>
+  </div>
+  <p id="novr" class="sm" hidden data-ja="VRで楽しむときは、Meta Quest のブラウザでこのページを開いてください。" data-en="For VR, open this page in the browser on your Meta Quest."></p>
+  <p id="note" class="sm" role="status"></p>
+  <div class="pwa"><button id="install" hidden></button><p id="ios" class="sm" hidden></p><p id="off" class="sm" role="status"></p></div>
+  <details class="sm"><summary data-ja="はじめる前に" data-en="Before you start"></summary><ul>
+    <li data-ja="運転や作業をしながら聞かないでください。" data-en="Do not listen while driving or working."></li>
+    <li data-ja="息を止めるところが苦しいときは、ふつうに呼吸してください。" data-en="If holding your breath feels uncomfortable, just breathe normally."></li>
+    <li data-ja="つらい気持ちが強くなったら、目を開けて、そこで止めて大丈夫です。" data-en="If difficult feelings come up, open your eyes and stop there. That is all right."></li>
+    <li data-ja="眠くなったら、ヘッドセットをはずしてください。" data-en="If you get sleepy, take off the headset."></li>
+  </ul></details>
+  <p class="sm"><a href="../minamo-core/CREDITS.txt" data-ja="音楽とモデルのクレジット" data-en="Music and model credits"></a><span data-web>　<a href="../" data-ja="lab にもどる" data-en="Back to lab"></a></span></p>
+</div></main>
+<script>
+// 3D の 準備を 待たずに、文字を 先に 出す。3D が 使えない ときは、その ことを 伝える
+// 「アプリとして 入れる」の 合図は 早く 来るので、ここで 受けておく（js/pwa.js が つかう）
+addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.minamoAsk = e; });
+(function () {
+  var l; try { l = JSON.parse(localStorage.getItem('minamo-calm') || '{}').lang; } catch (e) { /* 保存なし */ }
+  l = new URLSearchParams(location.search).get('lang') || l || ((navigator.language || 'ja').indexOf('ja') === 0 ? 'ja' : 'en');
+  document.documentElement.lang = l; if (l === 'en') { document.querySelector('link[rel=manifest]').href = 'manifest.en.webmanifest'; document.title = document.documentElement.dataset.en; } document.querySelectorAll('[data-ja]:not(html)').forEach(function (e) { e.textContent = e.dataset[l === 'en' ? 'en' : 'ja']; });
+  var ok = false; try { var g = document.createElement('canvas').getContext('webgl2'); ok = !!g; if (g) { var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) { ok = false; }
+  if (!ok) { document.getElementById('bar').hidden = true; document.getElementById('note').textContent = l === 'en' ? 'This browser cannot show 3D right now. Please open the page in another browser, or on your Meta Quest.' : 'このブラウザでは、いま3Dを表示できません。別のブラウザか、Meta Quest で開いてください。'; }
+})();
+</script>
+<script type="module" src="../minamo-core/js/main.js"></script>
+</body>
+</html>
