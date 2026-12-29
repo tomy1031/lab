@@ -1,0 +1,18 @@
+{
+  "name": "みなもヨガ — Minamo Yoga",
+  "short_name": "みなもヨガ",
+  "description": "静かな湖の上で、先生ハルといっしょに。ヨガが初めてでも分かるVRヨガ",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#28304f",
+  "background_color": "#1b2240",
+  "categories": ["health", "lifestyle"],
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

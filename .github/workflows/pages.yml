@@ -163,6 +163,15 @@ on:
       - 'ouchi-kenkoku/js/**'
       - 'ouchi-kenkoku/img/**'
       - 'ouchi-kenkoku/docs/preview.jpg'
+      - 'minamo-yoga/index.html'
+      - 'minamo-yoga/manifest.webmanifest'
+      - 'minamo-yoga/sw.js'
+      - 'minamo-yoga/CREDITS.txt'
+      - 'minamo-yoga/js/**'
+      - 'minamo-yoga/img/**'
+      - 'minamo-yoga/audio/**'
+      - 'minamo-yoga/models/**'
+      - 'minamo-yoga/docs/preview.jpg'
       - '.github/workflows/pages.yml'
   schedule:
     - cron: '23 18 * * *' # daily, picks up changes on the other project branches
