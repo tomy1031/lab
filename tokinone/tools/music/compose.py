@@ -204,5 +204,57 @@ def ending():
         if k == 4: s.mel('bx', mm, t, 76); s.pad('st', c, t, 38)
         s.note('tb', t, 72+tr, 5, 60); t += 32
     [s.note('dr', x, 49, 3, 78) for x in (96, 160)]; s.save('ending', 192, tail=6, drumkit=48, lufs=-17)
-for f in (home, theme, village, field, battle, boss, war, dawn, mia, still, gray, farewell, sixty, tower, final, final2, ending):
+# ───────── 海・森・雪・たき火・洞くつ・思い出 ─────────
+def port():
+    s = Song(126, 41); [s.inst(*a) for a in (('ac', 21, 78, 74, 70), ('gt', 24, 84, 46, 50), ('fl', 73, 72, 84, 80), ('cb', 32, 84, 60, 40), ('vn', 40, 66, 88, 80), ('mb', 12, 60, 40, 60))]
+    H = 'G.3 D@f#.3 Em.3 C.3 G@b.3 Am7.3 D.3 D7.3'; M = 'b4 d5 g5 | f#5/2 d5 | e5 g5 b5 | a5/2 g5 | d5 g5 b5 | c6 b5 a5 | f#5/3 | r d5 e5'; H2 = 'C.3 D.3 Bm.3 Em.3 C.3 G@b.3 Am7.3 D7.3'; M2 = 'e5 g5 c6 | a5/2 f#5 | d5 f#5 b5 | g5/3 | c6 b5 a5 | b5 g5 d5 | e5 c5 a5 | f#5/3'; H3 = 'G.3 D@f#.3 Em.3 C.3 G@d.3 D7.3 G.3 G.3'; M3 = 'b4 d5 g5 | f#5/2 d5 | e5 g5 b5 | c6/2 e6 | d6 b5 g5 | a5 f#5 d5 | g5/3 | r/3'; t = 0
+    for k, (m, h) in enumerate(((M, H), (M3, H3), (M2, H2), (M3, H3), (M, H), (M3, H3), (M2, H2), (M3, H3))):
+        c = C(h); s.mel('ac' if k % 4 < 3 else 'fl', N(m), t, 78, .92, acc=8); [[s.note('gt', t+b*3+o, p, .8, 50) for p in (c[b][0]+x+12 for x in c[b][1][:3]) for o in (1, 2)] for b in range(8)]; s.bass('cb', c, ((0, 1.6), (2, .8)), t, 76, fifth=(2,)); k > 3 and s.mel('vn', N(m, 12), t, 56, .9); k % 2 and s.arp('mb', c, [2, 3, 4], 1, t, 44, 1, .8); t += 24
+    s.drum({42: [(1, .5), (2, .4)], 36: [(0, .6)]}, 64, beats=3, v=52); s.save('port', 192, lufs=-18)
+def sea():
+    s = Song(92, 43); [s.inst(*a) for a in (('st', 48, 92, 60, 90), ('hn', 60, 92, 50, 90), ('hp', 46, 84, 40, 90), ('fl', 73, 82, 80, 90), ('vn', 48, 92, 78, 90), ('cb', 43, 88, 64, 70), ('ch', 52, 64, 64, 110), ('ti', 47, 70, 64, 90))]
+    H = 'D.4 A@c#.4 Bm7.4 G.4 D@f#.4 G.4 Em7.4 A.4'; M = 'f#5/1.5 e5/.5 d5 a5 | e5/3 r | d5 f#5 b5/1.5 a5/.5 | g5/2 f#5 e5 | a5/1.5 g5/.5 f#5 d6 | b5/3 a5 | g5 f#5 e5 b5 | a5/4'; H2 = 'G.4 A.4 F#m7.4 Bm.4 G.4 D@f#.4 Em7.4 A7.4'; M2 = 'b5/1.5 c#6/.5 d6/2 | c#6 b5 a5/2 | a5/1.5 b5/.5 c#6 e6 | d6/3 r | b5 d6 g6 f#6 | e6 d6 a5/2 | g5 b5 e6 d6 | c#6/4'; t = 0
+    for k, (m, h) in enumerate(((M, H), (M2, H2), (M, H), (M2, H2))): c = C(h); s.arp('hp', c, [0, 1, 2, 3, 4, 3, 2, 1], .5, t, 58); s.pad('st', c, t, 52+k*6); s.mel('hn' if k == 0 else 'fl' if k == 1 else 'vn', N(m, -12 if k == 0 else 0), t, 84, swell=30); k == 3 and s.mel('hn', N(m, -12), t, 78, swell=24); k > 1 and s.pad('ch', c, t, 46); s.bass('cb', c, ((0, 2), (2, 2)), t, 66); t += 32
+    [s.note('dr', x, 49, 3, 56) for x in (64, 96)]; s.save('sea', 128, drumkit=48, lufs=-18)
+def wood():
+    s = Song(88, 47); [s.inst(*a) for a in (('oc', 79, 82, 74, 110), ('ka', 108, 84, 44, 90), ('pz', 45, 76, 60, 80), ('pd', 89, 56, 64, 110), ('bn', 70, 76, 54, 90), ('gl', 9, 48, 88, 110), ('vc', 42, 62, 48, 90))]
+    H = 'Em9.4 C.4 Am7.4 Bm7.4 Em.4 G.4 Am7.4 Bsus4.4'.replace('Em9', 'Em7'); M = 'r e5 g5 b5 | a5/1.5 g5/.5 e5/2 | r c5 e5 g5 | f#5/3 d5 | r e5 b5 d6 | b5/1.5 a5/.5 g5/2 | e5 g5 a5 c6 | b5/4'; H2 = 'C.4 D.4 Em.4 Em.4 C.4 G@b.4 Am7.4 B7.4'; M2 = 'g5/1.5 a5/.5 g5 e5 | f#5/2 a5/2 | b5/1.5 a5/.5 g5 f#5 | e5/3 r | g5 a5 c6 e6 | d6 b5 g5/2 | a5 g5 e5 c5 | d#5/4'; t = 0
+    for k, (m, h) in enumerate(((M, H), (M2, H2), (M, H), (M2, H2))): c = C(h); s.arp('ka', c, [0, 2, None, 3, 4, None, 3, 2], .5, t, 60, leg=1.2); s.arp('pz', c, [0, None, None, 1, None, 2, None, None], .5, t, 62, leg=.6); s.pad('pd', c, t, 40); s.mel('oc' if k != 2 else 'bn', N(m, 0 if k != 2 else -12), t, 74, swell=34); k == 3 and s.pad('vc', c, t, 40, -1); s.mel('gl', N('r/12 b6/.5 e7/.5 r/3 | r/16'), t, 40); t += 32
+    s.save('wood', 128, lufs=-20)
+def snow():
+    s = Song(66, 53); [s.inst(*a) for a in (('ce', 8, 84, 76, 110), ('st', 49, 82, 60, 110), ('vc', 42, 84, 46, 90), ('hn', 60, 70, 54, 110), ('hp', 46, 70, 40, 100), ('cb', 43, 72, 64, 80), ('fl', 73, 66, 82, 110))]
+    H = 'Dm.4 Bb.4 F.4 C.4 Gm7.4 Dm@f.4 Bb.4 A.4'; M = 'd5 f5 a5/2 | bb5 a5 f5/2 | c6 a5 f5 g5 | g5/2 e5/2 | bb5 a5 g5 f5 | a5 f5 d5/2 | d5 f5 bb5 a5 | c#5/4'; H2 = 'Bb.4 C.4 Am7.4 Dm.4 Bb.4 F@a.4 Gm7.4 A7sus4.2 A.2'; M2 = 'd6/1.5 c6/.5 bb5/2 | e6 d6 c6/2 | c6/1.5 bb5/.5 a5 g5 | f5/3 r | d6 f6 e6 d6 | c6 a5 f5/2 | bb5 a5 g5 d5 | e5/4'; t = 0
+    for k, (m, h) in enumerate(((M, H), (M2, H2), (M, H), (M2, H2))): c = C(h); s.pad('st', c, t, 44+k*5); s.arp('hp', c, [0, 2, 3, 4], 1, t, 48); s.mel('ce' if k == 0 else 'vc' if k == 2 else 'fl', N(m, -12 if k == 2 else 0), t, 72, swell=30); k and s.mel('ce', N('r/3 a6/.5 d7/.5 | r/4')*4, t, 38); k == 3 and s.mel('hn', N(m, -12), t, 66, swell=30); s.bass('cb', c, ((0, 4),), t, 54); t += 32
+    s.save('snow', 128, lufs=-19)
+def camp():
+    s = Song(70, 59); [s.inst(*a) for a in (('gt', 24, 96, 56, 60), ('hm', 22, 66, 76, 100), ('st', 49, 48, 64, 110), ('bx', 10, 54, 84, 110))]
+    H = 'D.4 A@c#.4 Bm7.4 F#m7.4 G.4 D@f#.4 Em7.4 A.4'; M = 'f#5 a5 b5/2 | a5 e5/3 | f#5 a5 d6/2 | c#6 a5/3 | b5 d6 e6/1.5 d6/.5 | c#6 a5 f#5/2 | g5 b5 a5 f#5 | e5/4'; H2 = 'G.4 A.4 F#m7.4 Bm7.4 G.4 D@f#.4 Em7.2 A7.2 D.4'; M2 = 'b5/1.5 a5/.5 b5 d6 | c#6/1.5 b5/.5 a5/2 | a5 c#6 f#6/1.5 e6/.5 | d6/3 r | b5 a5 g5 d6 | c#6 b5 a5 f#5 | g5 e5 f#5 e5 | d5/4'; t = 0
+    for k, (m, h) in enumerate(((M, H), (M2, H2), (M, H), (M2, H2))): c = C(h); s.arp('gt', c, [0, 2, 3, 4, 3, 4, 3, 2], .5, t, 58, leg=2.2); s.mel('gt', N(m), t, 70) if k == 0 else s.mel('hm', N(m), t, 60, swell=40) if k != 2 else s.mel('bx', N(m), t, 62); k and s.pad('st', c, t, 34); t += 32
+    s.save('camp', 128, lufs=-21)
+def cave():
+    s = Song(80, 61); [s.inst(*a) for a in (('mb', 12, 76, 50, 110), ('pd', 95, 60, 64, 110), ('cb', 43, 80, 64, 90), ('pz', 45, 70, 76, 90), ('cl', 71, 64, 44, 110), ('gl', 92, 44, 84, 120), ('ti', 47, 64, 64, 100))]
+    H = 'Cm.4 Cm.4 Ab.4 G.4 Fm.4 Cm@eb.4 Db.4 G7.4'; t = 0
+    for k in range(4): c = C(H); s.pad('pd', c, t, 44, -1); s.arp('mb', c, [2, None, 3, 2, None, 4, None, 3], .5, t, 50, leg=.7); s.arp('pz', c, [0, None, None, None, 1, None, 0, None], .5, t, 60, -1, .5); s.bass('cb', c, ((0, 1.5), (2.5, 1)), t, 62); k % 2 and s.mel('cl', N('r/2 g4 ab4 | g4/3 eb4 | c5/2 bb4 ab4 | g4/4 | r/2 ab4 c5 | bb4/2 g4/2 | f4/2 ab4/2 | g4/4'), t, 62, swell=40); s.mel('gl', N('r/15 g6 | r/16'), t, 40); s.note('ti', t, 43, 1, 50); t += 32
+    s.save('cave', 128, drumkit=48, lufs=-21)
+def moku():
+    s = Song(84, 67); [s.inst(*a) for a in (('bn', 70, 84, 58, 90), ('bx', 10, 78, 78, 110), ('pz', 45, 74, 50, 70), ('st', 49, 60, 64, 110), ('cl', 71, 66, 46, 90), ('mb', 12, 56, 84, 80))]
+    H = 'F.4 C@e.4 Dm7.4 Am7.4 Bb.4 F@a.4 Gm7.4 C.4'; M = 'c5 f5 a5 g5 | g5/2 e5/2 | f5 a5 c6 a5 | c6/2 e5/2 | d5 f5 bb5 a5 | a5 f5 c5/2 | bb4 d5 g5 f5 | e5/4'; H2 = 'Bb.4 C.4 Am7.4 Dm7.4 Gm7.4 C7.4 F.4 F.4'; M2 = 'd6 bb5 f5/2 | e6 c6 g5/2 | c6 a5 e5 g5 | f5/3 r | bb5 a5 g5 d5 | e5 g5 c6 e5 | f5/4 | r/4'; t = 0
+    for k, (m, h) in enumerate(((M, H), (M2, H2), (M, H), (M2, H2))): c = C(h); s.arp('pz', c, [0, None, 2, None, 1, None, 3, None], .5, t, 60, leg=.6); s.mel('bn' if k < 2 else 'bx', N(m, -12 if k < 2 else 0), t, 74, .9); k > 1 and s.pad('st', c, t, 42); k == 3 and s.mel('cl', N(m, -12), t, 60, swell=30); k % 2 and s.arp('mb', c, [3, 4], 2, t, 42); t += 32
+    s.save('moku', 128, lufs=-20)
+def memory():
+    s = Song(56, 71); [s.inst(*a) for a in (('bx', 10, 82, 70, 120), ('st', 49, 72, 60, 120), ('pn', 0, 72, 54, 110), ('vc', 42, 76, 46, 100), ('ch', 53, 54, 64, 120), ('wb', 115, 40, 84, 60))]
+    H = 'Am.4 Em@g.4 F.4 C@e.4 Dm7.4 Am@c.4 Bdim.4 E7.4'; M = 'e5 c5 b4 c5 | b4/4 | a4 c5 e5 f5 | e5/4 | f5 e5 c5 a4 | e5/2 c5/2 | b4 c5 d5 f4 | b4/4'; t = 0
+    for k in range(3): c = C(H); s.arp('pn', c, [0, 2, 3, 4], 1, t, 40, leg=2); s.mel('bx' if k != 1 else 'vc', N(m0(M), 0 if k != 1 else 0), t, 60, swell=30 if k == 1 else 0); k and s.pad('st', c, t, 40+k*4, -1); k == 2 and s.pad('ch', c, t, 40); [s.note('wb', t+b, 76 if b % 2 else 72, .1, 34) for b in range(32)]; t += 32
+    s.save('memory', 96, tail=5, lufs=-22)
+def m0(x): return x
+def eve():
+    s = Song(66, 73); [s.inst(*a) for a in (('gt', 24, 90, 48, 60), ('fl', 73, 78, 76, 100), ('st', 48, 74, 60, 110), ('ch', 53, 70, 64, 120), ('vn', 48, 84, 78, 100), ('hp', 46, 70, 40, 90), ('vc', 42, 76, 46, 90))]; t = 0
+    for k, (m, h) in enumerate(((A, hA), (B, hB), (B2, hB2))): c = C(h, 2); s.arp('gt', c, [0, 2, 3, 4, 3, 2, 3, 2], .5, t, 52, leg=2); s.mel('fl' if k == 0 else 'vn', N(m, 2 if k else 2), t, 70+k*6, swell=34); s.pad('st', c, t, 36+k*8); k and s.pad('ch', c, t, 40+k*6); k and s.arp('hp', c, [0, 1, 2, 3, 4, 5, 4, 3], .5, t, 42); s.bass('vc', c, ((0, 4),), t, 50, 1); t += 32
+    s.save('eve', 96, lufs=-19)
+def hope():
+    s = Song(126, 79); [s.inst(*a) for a in (('st', 48, 100, 46, 60), ('tp', 56, 90, 70, 80), ('hn', 60, 100, 52, 80), ('cb', 43, 98, 64, 50), ('ch', 52, 88, 64, 90), ('ti', 47, 96, 64, 70), ('vn', 48, 100, 82, 70), ('tb', 14, 86, 88, 110), ('tr', 57, 88, 56, 70))]; t = 0
+    for k, (m, h) in enumerate(((B, hB), (B2, hB2), (A, hA), (B2, hB2))):
+        c = C(h); s.arp('st', c, [1, 2, 3, 2, 4, 2, 3, 2], .5, t, 72, leg=.8); s.bass('cb', c, ((0, .9), (1, .9), (2, .9), (3, .9)), t, 88); s.mel('hn', N(m, -12), t, 94, swell=16); s.mel('vn', N(m), t, 94, swell=18); k % 2 and s.mel('tp', N(m), t, 88); s.pad('ch', c, t, 66+k*4); s.pad('tr', c, t, 58, -1); [s.note('tb', t+x, p, 4, 78) for x, p in ((0, 72), (8, 79), (16, 76), (24, 74))]; t += 32
+    s.drum({36: [(0, 1), (2, .8)], 38: [(1, .7), (3, .8), (3.5, .4)], 42: [(x*.5, .35) for x in range(8)]}, 32, v=84); [s.note('dr', b, 49, 2, 96) for b in range(0, 128, 16)]; s.save('hope', 128, drumkit=48, lufs=-15)
+for f in (home, theme, village, field, battle, boss, war, dawn, mia, still, gray, farewell, sixty, tower, final, final2, ending, port, sea, wood, snow, camp, cave, moku, memory, eve, hope):
     if not only or f.__name__ in only: f()

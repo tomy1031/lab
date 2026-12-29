@@ -2,7 +2,7 @@
 import * as T from 'three'; import { surf, bin, json, tex, patch } from '../core/gfx.js'; import { hash, lerp, clamp, smooth } from '../core/util.js';
 const v = new T.Vector3(), n = new T.Vector3(), c = new T.Color();
 export const PAL = {
-  stone: ['stone', '#c4b6a4', 2.6], castle: ['slate', '#d9d2c4', 3.2], cobble: ['cobble', '#b9b0a4', 3], plaster: ['plaster', '#f1e6d0', 3.4], timber: ['timber', '#6b4a30', 1.3], plank: ['plank', '#a07a52', 2.2], floor: ['floor', '#a87a4a', 2.6], tile: ['tile', '#cc5f3c', 2.8], tile2: ['tile', '#b7763f', 2.8], blue: ['shingle', '#46719c', 3], slate: ['shingle', '#7c8794', 3], thatch: ['thatch', '#cda868', 2.2], marble: ['marble', '#e8e0d2', 4], brick: ['brick', '#b0644a', 2.6], black: ['slate', '#3a3644', 4], blackm: ['marble', '#4a4458', 4], char: ['plank', '#2c2624', 2], moss: ['mossrock', '#7d8a5a', 4],
+  stone: ['stone', '#c4b6a4', 2.6], castle: ['slate', '#d9d2c4', 3.2], cobble: ['cobble', '#b9b0a4', 3], plaster: ['plaster', '#f1e6d0', 3.4], timber: ['timber', '#6b4a30', 1.3], plank: ['plank', '#a07a52', 2.2], floor: ['floor', '#a87a4a', 2.6], tile: ['tile', '#cc5f3c', 2.8], tile2: ['tile', '#b7763f', 2.8], blue: ['shingle', '#46719c', 3], slate: ['shingle', '#7c8794', 3], thatch: ['thatch', '#cda868', 2.2], marble: ['marble', '#e8e0d2', 4], brick: ['brick', '#b0644a', 2.6], black: ['slate', '#3a3644', 4], blackm: ['marble', '#4a4458', 4], char: ['plank', '#2c2624', 2], moss: ['mossrock', '#7d8a5a', 4], bark: ['plank', '#6a5236', 3.4],
 };
 export class Kit {
   constructor(pal = {}) { this.pal = { ...PAL, ...pal }; this.b = {}; this.m = new T.Matrix4(); this.st = []; this.col = []; this.plat = []; this.inst = []; this.em = []; this.y0 = 0; }

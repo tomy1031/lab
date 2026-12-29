@@ -259,7 +259,7 @@ def build(name, src, hair, scale=1., skin=None, eye=None, old=0, **o):
 S, V, SK, SB, HM, SH = 'Sendagaya_Shino', 'Vivi', 'Sakurada_Fumiriya', 'Sendagaya_Shibu', 'HairSample_Male', 'HairSample_Female'
 CAST = dict(
  lene=dict(src=S, hair='9a4f2c', eye='4f8f5a', sleeve='f3ead8', cuff='e0cfa8', flare=.035, bodice='f3ead8', corset='7a4a2c', skirt=dict(c='2f5a86', trim='e2c98a', hem=.20, r=.33, split='3a6c9c'), belt='5a3520', scarf='2f7fc4', boots='6a4228', legs='e8dcc4'),
- baba=dict(src=S, hair='ece8e2', eye='5d8a62', old=1, scale=.93, sleeve='b9a58a', cuff='8d7a62', bodice='8d7a62', corset='6f5b49', skirt=dict(c='6f5b49', trim='54443a', hem=.06, r=.33, apron='efe6d2'), shawl='8fb0c9', shawl_trim='5f86a8', shawl_len=.30, hat='kerchief', hatc='f1e8d6'),
+ baba=dict(src=S, hair='ece8e2', eye='5d8a62', old=1, scale=.93, sleeve='b9a58a', cuff='8d7a62', bodice='8d7a62', corset='6f5b49', skirt=dict(c='6f5b49', trim='54443a', hem=.06, r=.33, apron='efe6d2'), shawl='8fb0c9', shawl_trim='5f86a8', shawl_len=.30, hat='kerchief', hatc='86a8c6'),
  mia=dict(src=V, hair='c98f4a', scale=.74, sleeve='fff6e6', cuff='f3c9a0', flare=.03, bodice='e88f6a', skirt=dict(c='e88f6a', trim='fff3dc', hem=.34, r=.30, apron='fff6e6'), belt='b8573a', boots='8a5a38', legs='f3e3cf'),
  ordo=dict(src=SK, hair='7d7468', eye='6a7fa8', sleeve='2c3350', cuff='c7a255', flare=.05, bodice='2c3350', corset='38405f', skirt=dict(c='2c3350', trim='c7a255', hem=.05, r=.33, split='39426a'), belt='c7a255', shawl='1f2540', shawl_trim='c7a255', shawl_len=.22, beard=.13),
  gant=dict(src=HM, hair='4a3222', eye='6b4a2c', sleeve='8c8f96', cuff='5a4a3a', flare=.0, bodice='77797f', skirt=dict(c='77797f', trim='5f6166', hem=.52, r=.235), belt='4a3020', armor='9aa3ad', tabard='2f5f9a', hat='kettle', hatc='a4acb4', legs='4b4038', boots='3c2a1e'),
@@ -270,6 +270,11 @@ CAST = dict(
  maid=dict(src=SH, hair='d8b46a', eye='6a8f5a', sleeve='f6efe2', cuff='c98a8a', bodice='a65a5a', corset='7d3f42', skirt=dict(c='a65a5a', trim='f0dcc0', hem=.12, r=.34, apron='f6efe2'), belt='6a3436', hat='kerchief', hatc='c98a8a'),
  man=dict(src=HM, hair='6b4526', sleeve='c9a878', cuff='8a6a44', bodice='8a6a44', corset='6e5234', skirt=dict(c='8a6a44', trim='6e5234', hem=.50, r=.245), belt='3e2a1c', legs='5a4a3c', boots='3f2c1f'),
  merchant=dict(src=SK, hair='4a2f22', sleeve='d8c08a', cuff='7a4a86', flare=.045, bodice='6a4a7c', corset='5a3d6a', skirt=dict(c='6a4a7c', trim='d8b45a', hem=.10, r=.32, split='7d5a90'), belt='d8b45a', shawl='8a6a9c', shawl_trim='d8b45a', shawl_len=.15),
+ nagi=dict(src=V, hair='33456b', eye='4a9ab8', scale=.80, sleeve='f4eedd', cuff='3f6a9a', flare=.02, bodice='f4eedd', skirt=dict(c='3f6a9a', trim='f4eedd', hem=.50, r=.20), belt='5a4030', scarf='d9503f', legs='6a6a74', boots='4a3a2c'),
+ tosan=dict(src=HM, hair='2c3c5e', eye='4a8aa8', sleeve='e8e0cc', cuff='2f4a74', bodice='2f4a74', corset='263d62', skirt=dict(c='2f4a74', trim='22365a', hem=.48, r=.25), belt='4a3020', beard=.06, hat='kerchief', hatc='d9503f', legs='5a5a64', boots='3a2a1e'),
+ roi=dict(src=SK, hair='d9b45c', eye='5a8ab0', sleeve='8c8f96', cuff='5a4a3a', flare=.0, bodice='77797f', skirt=dict(c='77797f', trim='5f6166', hem=.52, r=.235), belt='4a3020', armor='a9b2bc', tabard='2f7a5f', scarf='e8e2d4', legs='4b4038', boots='3c2a1e'),
+ post=dict(src=SH, hair='7a3a2c', eye='5f8a5a', sleeve='f3ead6', cuff='2f6f5c', flare=.02, bodice='2f6f5c', corset='6a4a2c', skirt=dict(c='2f6f5c', trim='e2c070', hem=.30, r=.30), belt='6a4a2c', scarf='e2b04a', hat='straw', hatc='c9a462', boots='6a4228', legs='e8dcc4'),
+ nagiold=dict(src=HM, hair='ecebe6', eye='4a8aa8', old=1, sleeve='f0ead8', cuff='2f4a74', bodice='2f4a74', corset='263d62', skirt=dict(c='2f4a74', trim='d9b45c', hem=.44, r=.25), belt='4a3020', beard=.09, scarf='d9503f', legs='5a5a64', boots='3a2a1e'),
  kid=dict(src=V, hair='5a3a24', eye='7a5a34', scale=.78, sleeve='d9c9a4', cuff='a8895a', bodice='6a8a9a', skirt=dict(c='6a8a9a', trim='55707e', hem=.50, r=.20), belt='4a3020', legs='7a6248', boots='5a3f2a'),
 )
 def hands():   # プレイヤーの 手：ひらいた 形と にぎった 形（同じ 頂点）

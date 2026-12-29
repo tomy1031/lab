@@ -37,9 +37,9 @@
   入手元 / Source: https://github.com/madjin/vrm-samples （vroid/beta）
 
 音楽 / Music
-  17曲すべて、このゲームのために作った曲です（tools/music/compose.py）。
+  27曲すべて、このゲームのために作った曲です（tools/music/compose.py）。
   楽器の音: GeneralUser GS (c) S. Christian Collins — GeneralUser GS License（音楽に自由に使えます）
-  All 17 tracks are original, rendered with the GeneralUser GS SoundFont.
+  All 27 tracks are original, rendered with the GeneralUser GS SoundFont.
 
 効果音 / Sound effects
   すべて、このゲームのプログラムが その場で作っています。 Synthesised at run time.
