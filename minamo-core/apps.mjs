@@ -1,0 +1,20 @@
+// apps.mjs — 5 つの アプリの 名前・はじめの ページの ことば・色。tools/build_apps.mjs が これを 読んで、../minamo-<id>/ を 書き出す
+const SPACE = ['両手を広げてもぶつからない場所で。', 'Use a space where you can stretch out both arms.'], MAT = ['両手を広げてもぶつからない場所で。床にはマットか布を敷いてください。', 'Use a space where you can stretch out both arms, with a mat or a cloth on the floor.'];
+const PAIN = ['痛みやめまいがあったら、すぐに止めて休んでください。', 'If you feel pain or dizziness, stop and rest.'], SLEEPY = ['眠くなったら、ヘッドセットをはずしてください。', 'If you get sleepy, take off the headset.'];
+export const APPS = [
+  { id: 'yoga', name: ['みなもヨガ', 'Minamo Yoga'], title: ['みなもヨガ — 湖の上の、はじめてのヨガ', 'Minamo Yoga — first yoga on a quiet lake'], short: ['みなもヨガ', 'Minamo Yoga'], theme: '#28304f', bg: '#1b2240', veil: '22,28,54',
+    lead: ['静かな湖の上で、先生のハルといっしょに。ヨガが初めてでも、声と動きをまねするだけで大丈夫です。', 'A quiet lake, and Haru to guide you. If you have never tried yoga, just follow her voice and her movements.'],
+    care: [MAT, PAIN, ['妊娠中の方、高血圧・緑内障・坐骨神経痛・関節炎のある方は、避けたほうがよい姿勢があります。先に医師に相談してください。', 'Some poses may need to be avoided if you are pregnant, or have high blood pressure, glaucoma, sciatica or arthritis. Please check with your doctor first.'], SLEEPY] },
+  { id: 'qigong', name: ['雲の上の気功', 'Qigong Above the Clouds'], title: ['雲の上の気功 — はじめての八段錦', 'Qigong Above the Clouds — the Eight Brocades'], short: ['雲の上の気功', 'Qigong'], theme: '#3b4a5e', bg: '#27333f', veil: '30,40,54',
+    lead: ['雲の上の石の舞台で、先生のハルといっしょに。八段錦の八つの動きを、声と動きをまねするだけで大丈夫です。', 'A stone terrace above the clouds, with Haru to guide you. Just follow her voice and movements through the Eight Brocades.'],
+    care: [SPACE, ['ひざが痛い方は、浅く立ったままで。体がゆれる方は、いすか壁のそばで。', 'If your knees are sore, stay higher. If you feel unsteady, stand near a chair or a wall.'], PAIN, ['妊娠中の方、治療中の病気やけがのある方は、先に医師に相談してください。', 'If you are pregnant, or have an illness or injury under treatment, please check with your doctor first.']] },
+  { id: 'taichi', name: ['竹林の太極拳', 'Tai Chi in the Bamboo'], title: ['竹林の太極拳 — はじめての七つの動き', 'Tai Chi in the Bamboo — seven first movements'], short: ['竹林の太極拳', 'Tai Chi'], theme: '#24443c', bg: '#17302a', veil: '16,38,33',
+    lead: ['朝の竹林で、先生のハルといっしょに。雲の手や白い鶴など七つの動きを、ひとつずつ、ゆっくり覚えられます。', 'A bamboo grove in the morning, with Haru to guide you. Learn seven movements, from Cloud Hands to White Crane, one slow step at a time.'],
+    care: [['両手を広げて、前へ一歩出てもぶつからない場所で。', 'Use a space where you can stretch out both arms and take one step forward.'], ['ひざが痛い方は、浅く立ったままで。体がゆれる方は、いすか壁のそばで。', 'If your knees are sore, stay higher. If you feel unsteady, stand near a chair or a wall.'], PAIN, ['妊娠中の方、治療中の病気やけがのある方は、先に医師に相談してください。', 'If you are pregnant, or have an illness or injury under treatment, please check with your doctor first.']] },
+  { id: 'pilates', name: ['潮風のピラティス', 'Seaside Pilates'], title: ['潮風のピラティス — 海のそばの、はじめてのピラティス', 'Seaside Pilates — first Pilates by the sea'], short: ['潮風のピラティス', 'Pilates'], theme: '#2f5468', bg: '#203c4c', veil: '24,46,60',
+    lead: ['海のそばの明るいスタジオで、先生のハルといっしょに。ピラティスが初めてでも、声と動きをまねするだけで大丈夫です。', 'A bright studio by the sea, with Haru to guide you. New to Pilates? Just follow her voice and movements.'],
+    care: [MAT, PAIN, ['妊娠中・産後の方、骨粗しょう症の方、腰や首にけがのある方は、先に医師に相談してください。', 'If you are pregnant or have recently given birth, or have osteoporosis or a back or neck injury, please check with your doctor first.'], ['首がつかれたら、頭は床に置いたままで。', 'If your neck gets tired, keep your head on the floor.']] },
+  { id: 'calm', name: ['星の水面で瞑想', 'Meditation on a Sea of Stars'], title: ['星の水面で瞑想 — 何もしない、静かな時間', 'Meditation on a Sea of Stars — quiet time'], short: ['星の瞑想', 'Meditation'], theme: '#121a3c', bg: '#0b1230', veil: '12,17,44',
+    lead: ['星空をうつす水面で、先生のハルといっしょに。すわっても、寝ていても、声を聞くだけで大丈夫です。', 'A mirror of water under the stars, with Haru to guide you. Sit or lie down, and just listen.'],
+    care: [['運転や作業をしながら聞かないでください。', 'Do not listen while driving or working.'], ['息を止めるところが苦しいときは、ふつうに呼吸してください。', 'If holding your breath feels uncomfortable, just breathe normally.'], ['つらい気持ちが強くなったら、目を開けて、そこで止めて大丈夫です。', 'If difficult feelings come up, open your eyes and stop there. That is all right.'], SLEEPY] },
+];

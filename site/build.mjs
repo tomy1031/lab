@@ -27,10 +27,11 @@
 //   WAVEFORGE_REF  WAVEFORGE (waveforge/)  default: HEAD if it has waveforge/, else origin/claude/intelligent-maxwell-lwvwnn
 //   TENOHIRA_REF   てのひら王国 (tenohira-kingdom/)  default: HEAD
 //   OUCHI_REF      むくもの おうち建国記 (ouchi-kenkoku/)  default: HEAD
-//   MINAMO_REF     みなもヨガ (minamo-yoga/)  default: HEAD
+//   MINAMO_REF     Minamo の 5 つの アプリ (minamo-yoga/ qigong/ taichi/ pilates/ calm/ と minamo-core/)  default: HEAD
 // The site pages themselves (site/*.html, site/img) are taken from the working tree.
 // SKIP_AIC=1 skips the AI COMPANY build (it needs `npm ci`), leaving a page that links to GitHub.
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -722,26 +723,30 @@ copy(path.join(siteSrc, 'img'), path.join(out, 'img'));
   }
 }
 
-// ── みなもヨガ (minamo-yoga/) ──
+// ── Minamo：ヨガ・気功・太極拳・ピラティス・瞑想の 5 つの アプリ（minamo-<id>/）と、その 共通の 部品（minamo-core/） ──
 {
-  const dest = path.join(out, 'minamo-yoga');
+  const IDS = ['yoga', 'qigong', 'taichi', 'pilates', 'calm'];
+  const blank = (dir) => { const dest = path.join(out, dir); fs.rmSync(dest, { recursive: true, force: true }); fs.mkdirSync(dest, { recursive: true }); fs.writeFileSync(path.join(dest, 'index.html'),
+    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Minamo</title>' +
+    '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>'); };
   try {
-    const src = exportDir(refs.minamo, 'minamo-yoga');
+    const core = exportDir(refs.minamo, 'minamo-core'), dest = path.join(out, 'minamo-core');
     fs.mkdirSync(dest, { recursive: true });
-    for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', 'CREDITS.txt', 'js', 'img', 'audio', 'models']) copy(path.join(src, f), path.join(dest, f));
-    copy(path.join(src, 'docs', 'preview.jpg'), path.join(out, 'img', 'minamo-yoga.jpg'));
-    // every file the service worker precaches must exist, or the offline copy never becomes complete
-    const list = JSON.parse(/const FILES = (\[.*?\]);/.exec(fs.readFileSync(path.join(dest, 'sw.js'), 'utf8'))[1]);
-    const absent = list.filter((f) => !fs.existsSync(path.join(dest, f)));
-    if (absent.length) console.warn(`minamo-yoga: ${absent.join(', ')} in sw.js but not published (run node tools/files.mjs)`);
-    console.log(`minamo-yoga: ${list.length} files for offline use`);
+    for (const f of ['CREDITS.txt', 'js', 'img', 'audio', 'models']) copy(path.join(core, f), path.join(dest, f));
+    for (const id of IDS) {
+      const dir = `minamo-${id}`, src = exportDir(refs.minamo, dir), to = path.join(out, dir);
+      fs.mkdirSync(to, { recursive: true });
+      for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', 'manifest.en.webmanifest', 'img']) copy(path.join(src, f), path.join(to, f));
+      copy(path.join(src, 'img', 'preview.jpg'), path.join(out, 'img', `${dir}.jpg`));
+      // every file the service worker precaches must exist with the same content, or the offline copy never becomes complete
+      const list = JSON.parse(/const HASH = (\{.*?\});/.exec(fs.readFileSync(path.join(to, 'sw.js'), 'utf8'))[1]);
+      const bad = Object.entries(list).filter(([f, h]) => { const p = path.join(to, f); return !fs.existsSync(p) || createHash('sha1').update(fs.readFileSync(p)).digest('hex').slice(0, 10) !== h; }).map(([f]) => f);
+      if (bad.length) console.warn(`${dir}/sw.js does not match the files (run node minamo-core/tools/build_apps.mjs): ${bad.slice(0, 5).join(', ')}`);
+      console.log(`${dir}: ${Object.keys(list).length} files for offline use`);
+    }
   } catch (e) {
-    console.warn(`minamo-yoga not found at ${refs.minamo}; publishing a link page instead:`, e.message);
-    fs.rmSync(dest, { recursive: true, force: true });
-    fs.mkdirSync(dest, { recursive: true });
-    fs.writeFileSync(path.join(dest, 'index.html'),
-      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>みなもヨガ</title>' +
-      '<p style="font-family:sans-serif;padding:24px">準備中です。<a href="../">lab にもどる</a></p>');
+    console.warn(`Minamo apps not published from ${refs.minamo}; publishing link pages instead:`, e.message);
+    for (const id of IDS) blank(`minamo-${id}`);
   }
 }
 
