@@ -8,12 +8,15 @@ const STYLE = {
   ja: 'ヨガの先生ハルとして、大人の女性の、やわらかく澄んだ声で、眠る前に話しかけるように静かに、ゆっくり、おだやかに話してください。',
   en: 'Speak as Haru, a yoga teacher: an adult woman with a soft, clear, warm voice. Quiet, slow and soothing, as if speaking to someone about to fall asleep.',
 };
+// 明るく 高い 声に なりやすかった 行（tools の F0 の 確認で 見つけた）。低めに と 念を おす
+const CALM = new Set(['ja/a01', 'ja/a17', 'ja/a18', 'ja/b02', 'ja/b14', 'ja/c15', 'en/b05']);
+const LOW = { ja: 'とくにこの行は、いつもより低めの声で、息をまぜて、ささやくように落ち着いて。', en: 'For this line, keep the pitch low and even, almost a whisper.' };
 const hash = (...a) => crypto.createHash('sha1').update(a.join('\0')).digest('hex').slice(0, 10);
 export function build() {
   const lines = [];
   for (const lang of ['ja', 'en']) for (const [id, [ja, en, say]] of Object.entries(LINES)) {
-    const text = lang === 'ja' ? (say || ja) : en;
-    lines.push({ id: `yoga/${lang}/${id}`, who: 'haru', voice: VOICE, text, displayText: lang === 'ja' ? ja : en, style: STYLE[lang], hash: hash(VOICE, text, STYLE[lang]) });
+    const text = lang === 'ja' ? (say || ja) : en, style = STYLE[lang] + (CALM.has(`${lang}/${id}`) ? LOW[lang] : '');
+    lines.push({ id: `yoga/${lang}/${id}`, who: 'haru', voice: VOICE, text, displayText: lang === 'ja' ? ja : en, style, hash: hash(VOICE, text, style) });
   }
   return lines;
 }
