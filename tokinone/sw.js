@@ -3,7 +3,7 @@
 // VERSION と FILES は `node tools/files.mjs` が 書きかえる（ファイルを 足した・直した ときは もう一度）。
 // 新しい VERSION は 全部 そろってから 古い ものと 入れかわる。しくみは ouchi-kenkoku/sw.js と 同じ。
 
-const VERSION = '00570f323b0f'; // @version
+const VERSION = '1f1e2cc9806a'; // @version
 const PREFIX = 'tokinone-';
 const CACHE = PREFIX + VERSION;
 const SCOPE = new URL('./', self.location.href).href;
