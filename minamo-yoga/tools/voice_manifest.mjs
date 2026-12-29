@@ -9,7 +9,7 @@ const STYLE = {
   en: 'Speak as Haru, a yoga teacher: an adult woman with a soft, clear, warm voice. Quiet, slow and soothing, as if speaking to someone about to fall asleep.',
 };
 // 明るく 高い 声に なりやすかった 行（tools の F0 の 確認で 見つけた）。低めに と 念を おす
-const CALM = new Set(['ja/a01', 'ja/a17', 'ja/a18', 'ja/b02', 'ja/b14', 'ja/c15', 'en/b05']);
+const CALM = new Set(['ja/a01', 'ja/a17', 'ja/a18', 'ja/b02', 'ja/b14', 'ja/c15', 'ja/l01', 'ja/l03', 'ja/l05', 'ja/t07', 'en/b05']);
 const LOW = { ja: 'とくにこの行は、いつもより低めの声で、息をまぜて、ささやくように落ち着いて。', en: 'For this line, keep the pitch low and even, almost a whisper.' };
 const hash = (...a) => crypto.createHash('sha1').update(a.join('\0')).digest('hex').slice(0, 10);
 export function build() {

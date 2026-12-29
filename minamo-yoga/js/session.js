@@ -1,6 +1,5 @@
 // js/session.js — レッスンを 進める。ひと休み・つぎへ・まえへ が いつでも できる
-import { COURSES, PRACTICE, secondsOf } from './data/courses.js';
-import { POSES } from './data/poses.js';
+import { PRACTICE, postureOf } from './data/blocks.js';
 import { ease } from './rig.js';
 class Stop extends Error {}
 const IDS = (p) => p.beats.flatMap((b) => [b.s, ...Object.values(b.at || {}), ...(b.cue ? ['in1', 'in2', 'out1', 'out2'] : [])]).filter(Boolean);
@@ -15,22 +14,29 @@ export class Session {
   check(r) { if (r !== this.run) throw new Stop(); }
   async speak(id) { const r = this.run; this.app.caption(id); const m = await this.S.say(id); this.check(r); return m; }
 
-  async start(id) {
-    const c = this.course = COURSES.find((x) => x.id === id), T = this.T; this.cut(); this.paused = false; this.active = true; this.part = 0; this.time = 0; this.total = secondsOf(c, (s) => this.S.duration(s)); this.jump = null;
+  /** c: js/data/programs.js の compose が 作った レッスン */
+  async start(c) {
+    this.course = c; const T = this.T; this.cut(); this.paused = false; this.active = true; this.part = 0; this.time = 0; this.total = c.sec; this.jump = null;
     this.S.preload([...new Set(c.parts.slice(0, 2).flatMap(IDS))]);
     for (this.part = 0; this.part < c.parts.length;) {
-      const p = c.parts[this.part]; this.app.onPart(p, this.part, c); if (c.parts[this.part + 1]) this.S.preload([...new Set(IDS(c.parts[this.part + 1]))]);
-      try { await this.play(p, this.run); this.part++; } catch (e) { if (!(e instanceof Stop)) throw e; if (this.jump === 'end') { this.active = false; return false; } if (this.jump === null) return false; this.part = Math.max(0, this.part + this.jump); this.jump = null; if (this.part < c.parts.length) { const nx = c.parts[this.part], first = this.basePose(this.part); if (T.name !== first) T.pose(first, 3); void nx; } }
+      let p = c.parts[this.part]; this.at0 = this.time; if (c.parts[this.part + 1]) this.S.preload([...new Set(IDS(c.parts[this.part + 1]))]);
+      if (this.jumped) { this.jumped = false; p = { ...p, beats: p.make(T.name).filter((b) => b.s !== 't06') }; this.S.preload([...new Set(IDS(p))]); }   // とばした ときは、いまの 姿勢から つなぎなおす
+      this.app.onPart(p, this.part, c);
+      try { await this.play(p, this.run); this.part++; } catch (e) { if (!(e instanceof Stop)) throw e; if (this.jump === 'end') { this.active = false; return false; } if (this.jump === null) return false; this.part = Math.max(0, this.part + this.jump); this.jump = null; this.jumped = true; }
     }
     this.breath.phase = null; this.active = false; this.app.onDone(c, this.time); return true;
   }
-  basePose(i) { return { night: ['sit', 'sit', 'sit', 'fly', 'lieBent', 'lieBent'], morning: ['stand', 'mountain', 'mountain', 'mountain', 'mountain', 'mountain', 'stand', 'stand'], seated: Array(6).fill('sit'), breath: ['sit'] }[this.course.id][i] || this.course.base; }
+  /** 全体の どこまで 来たか（0〜1） */
+  get progress() { const c = this.course, p = c?.parts[this.part]; return p ? Math.min(1, (p.t0 + Math.min(p.sec, this.time - (this.at0 || 0))) / c.sec) : c ? 1 : 0; }
+  /** ならびの 途中の ポーズに もう いる ときは、その つぎから */
+  way(p) { if (!Array.isArray(p)) return p; const i = p.lastIndexOf(this.T.name); return i >= 0 && i < p.length - 1 ? p.slice(i + 1) : p; }
   async play(p, r) {
     const T = this.T; T.setLook(p.look, p.turn || 0); T.dim = !!p.dim; T.eyesTo = p.dim ? 1 : 0; this.palms = p.palms || null;
     for (const b of p.beats) {
-      this.check(r);
-      if (b.s) { const t0 = this.time; const m = await this.speak(b.s); this.check(r); if (b.p) { await this.wait(.35); this.check(r); T.pose(b.p, b.t); } await m.end; this.check(r); await this.resumeGate(); this.check(r); const left = b.p ? b.t + .5 - (this.time - t0) : 0; await this.wait(Math.max(left, 0) + .75); this.app.captionOff(); }
+      this.check(r); if (b.turn !== undefined) T.turn = b.turn;
+      if (b.s) { const t0 = this.time; const m = await this.speak(b.s); this.check(r); if (b.p) { await this.wait(.35); this.check(r); T.pose(this.way(b.p), b.t); } await m.end; this.check(r); await this.resumeGate(); this.check(r); const left = b.p ? b.t + .5 - (this.time - t0) : 0; await this.wait(Math.max(left, 0) + .75); this.app.captionOff(); }
       else if (b.b) await this.breathe(b, r);
+      else if (b.cal) { T.turn = p.turn || 0; this.app.calibrate(); }
       else await this.wait(b.w);
     }
   }
@@ -52,9 +58,9 @@ export class Session {
 
   // ── ポーズを ひとつずつ
   async loop(id) {
-    this.stop(); const P = this.practice = PRACTICE.find((x) => x.id === id), r = this.run, T = this.T; T.setLook(P.look, P.turn || 0); this.palms = /side|warrior|sky|chair/.test(P.id) ? (/side/.test(P.id) ? 'side' : 1) : null; if (T.name !== P.base) { const far = (POSES[T.name].hp[1] < .5) !== (POSES[P.base].hp[1] < .5) || P.base === 'fours' || P.base === 'lieBent' || T.name === 'fours' || T.name === 'cat' || T.name === 'cow' || T.name === 'lieBent' || T.name === 'hugKnees'; if (far) T.travel({ pos: T.home, pose: P.base, turn: P.turn || 0 }); else T.pose(P.base, 3); }
+    this.stop(); const P = this.practice = PRACTICE.find((x) => x.id === id), r = this.run, T = this.T; T.setLook(P.look, P.turn || 0); this.palms = P.palms || null; if (T.name !== P.base) { if (postureOf(T.name) !== postureOf(P.base)) T.travel({ pos: T.home, pose: P.base, turn: P.turn || 0 }); else T.pose(P.base, 3); }
     try { await this.wait(3); this.check(r); this.S.preload(P.say); let i = 0; const B = this.breath; T.ringTo = 1; T.showLabel = true; const L = [...P.say];
       for (;;) { this.check(r); const inn = i % 2 === 0; if (L.length && inn) this.speak(L.shift()).catch(() => {}); else if (inn && !this.S.speaking) this.app.captionOff(); T.pose(P.seq[i % P.seq.length], inn ? 4.2 : 5.6); B.on = true; B.phase = inn ? 'in' : 'out'; await this.wait(inn ? 4.5 : 6, (k) => { B.v = inn ? ease(k) : 1 - ease(k); }); i++; } } catch (e) { if (!(e instanceof Stop)) throw e; }
   }
 }
-export { COURSES, PRACTICE };
+export { PRACTICE };
