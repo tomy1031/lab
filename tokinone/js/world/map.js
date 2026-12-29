@@ -1,7 +1,7 @@
 // 島の かたち：高さ・道・川。四つの 時代は、すべて この 同じ 島
 import { clamp, lerp, smooth, fbm, noise, segDist } from '../core/util.js';
 export const HALF = 448, STEP = 2, N = HALF * 2 / STEP + 1;
-export const P = { village: [-150, 165], home: [-172, 186], hill: [-62, 82], castle: [178, -52], town: [150, 0], tower: [6, -268], cottage: [6, -240], forest: [-205, -90], bridge: [31, 44], pier: [128, 262], cave: [-118, -232], lake: [36, -92], gateC: [120, 36], gateT: [-22, -196], bell: [-60, 87], tree: [-71, 73], ring: [-50, 74] };
+export const P = { village: [-150, 165], home: [-172, 186], hill: [-62, 82], castle: [178, -52], town: [150, 0], tower: [6, -268], cottage: [6, -240], forest: [-205, -90], bridge: [31, 44], pier: [128, 262], cave: [-118, -232], lake: [36, -92], gateC: [120, 36], gateT: [-22, -196], bell: [-60, 87], tree: [-71, 73], ring: [-50, 74], port: [128, 246], light: [206, 284], rock: [262, 378], fort: [146, -214], hollow: [-258, -150] };
 export const CASTLE_RY = Math.atan2(-28, 60);
 export const RIVER = [[46, -172, 30], [42, -140, 19], [36, -96, 13], [16, -46, 9.5], [30, 14, 6.4], [32, 60, 4.2], [6, 122, 2.2], [26, 190, .8], [54, 262, -.4], [40, 330, -1]];
 export const ROADS = [
@@ -10,10 +10,13 @@ export const ROADS = [
   [[92, 38], [88, 0], [76, -52], [84, -110], [78, -170], [40, -206], [6, -232]],                      // 城下 → 時の塔
   [[-60, 126], [-110, 60], [-150, 0], [-190, -60], [-170, -130], [-118, -180], [-60, -196], [-22, -200], [6, -232]],  // 森まわり
   [[120, 30], [136, 90], [140, 160], [130, 226], [128, 258]],                                        // 港
+  [[130, 226], [160, 238], [186, 258], [203, 279]],                                                   // 港 → 灯台
+  [[84, -110], [108, -150], [132, -186], [146, -206]],                                                // 北の 砦
+  [[-190, -60], [-222, -92], [-246, -126], [-255, -143]],                                             // 深い 森
   [[-62, 82], [-72, 40], [-66, -10], [-48, -70], [-40, -130], [-22, -198], [6, -232]],                         // 丘 → 時の塔（まっすぐ）
 ];
 // [x, z, 平らにする半径, ぼかし, 高さ]
-const FLAT = [[...P.village, 46, 26, 9.5], [...P.hill, 15, 34, 33], [150, 8, 30, 26, 17], [...P.castle, 58, 30, 22], [6, -262, 34, 50, 66], [...P.forest, 20, 30, 17], [...P.pier, 12, 20, 1.6], [120, 36, 12, 16, 12.5], [-22, -198, 12, 26, 51], [-118, -228, 14, 22, 33]];
+const FLAT = [[...P.village, 46, 26, 9.5], [...P.hill, 15, 34, 33], [150, 8, 30, 26, 17], [...P.castle, 58, 30, 22], [6, -262, 34, 50, 66], [...P.forest, 20, 30, 17], [...P.port, 24, 22, 2.2], [...P.light, 10, 20, 8.5], [...P.fort, 21, 30, 46], [...P.hollow, 14, 20, 21], [120, 36, 12, 16, 12.5], [-22, -198, 12, 26, 51], [-118, -228, 14, 22, 33]];
 const near = (pts, x, z) => { let d = 1e9, h = 0; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], [q, t] = segDist(x, z, a[0], a[1], b[0], b[1]); if (q < d) { d = q; h = lerp(a[2] ?? 0, b[2] ?? 0, t); } } return [d, h]; };
 export const riverAt = (x, z) => { const r = near(RIVER, x, z), l = Math.hypot(x - 36, z + 92) - 22; return l < r[0] ? [l, 13] : r; }; const rawRiver = (x, z) => near(RIVER, x, z);
 export const roadDist = (x, z) => { let d = 1e9; for (const r of ROADS) d = Math.min(d, near(r, x, z)[0]); return d; };
@@ -35,6 +38,7 @@ export function buildHeight() {
     let fl = 0; for (const [fx, fz, fr, fb, fh] of FLAT) { const w = 1 - smooth(fr, fr + fb, Math.hypot(x - fx, z - fz)); h = lerp(h, fh, w); fl = Math.max(fl, w); }
     if (rd < 22) h = lerp(h, rh, (1 - smooth(3.5, 20, rd)) * (1 - fl * .9));
     const [vd, vh] = rawRiver(x, z), lake = Math.hypot(x - 36, z + 92); const w = 5.5 + 1.2 * Math.sin(z * .06); if (lake < 60) { h = lerp(h, 14.4, 1 - smooth(27, 56, lake)); h = lerp(h, 9.6, 1 - smooth(16, 28, lake)); } if (vd < 40) { h = lerp(h, vh + 1.4 + vd * .06, 1 - smooth(w + 1, w + 24, vd)); h = lerp(h, vh - 1.7, 1 - smooth(w - 2.5, w + 1.6, vd)); }
+    { const b = Math.hypot((x - 142) / 56, (z - 328) / 56); if (b < 1.2) h = lerp(h, -5, 1 - smooth(.84, 1.10, b)); const q = Math.hypot(x - P.rock[0], z - P.rock[1]); if (q < 38) h = lerp(h, 4.6 + 1.0 * (noise(x * .2, z * .2, 4) - .5), 1 - smooth(8, 37, q)); } // 入り江と、沖の 岩の 島
     H[j * N + i] = h; S[(j * N + i) * 3] = 1 - smooth(1.7, 3.3, rd + (fbm(x * .2, z * .2, 2) - .5) * 2); S[(j * N + i) * 3 + 1] = 1 - smooth(w, w + 5, vd); S[(j * N + i) * 3 + 2] = fl;
   }
 }
