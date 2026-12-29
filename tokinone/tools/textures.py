@@ -5,7 +5,7 @@ from PIL import Image
 PH, OUT = sys.argv[1:3]; os.makedirs(f'{OUT}/tex', exist_ok=True); os.makedirs(f'{OUT}/sky', exist_ok=True)
 # 名前: (Poly Haven の 名前, 大きさ, 凹凸も 使うか)
 T = dict(grass=('leafy_grass', 1024, 0), dry=('withered_grass', 512, 0), leaf=('forest_leaves_03', 512, 0), path=('grass_path_2', 512, 0), rock=('rock_face_03', 1024, 0), mossrock=('aerial_rocks_02', 1024, 0), sand=('coast_sand_01', 512, 0), snow=('snow_02', 512, 0), ash=('burned_ground_01', 512, 0),
- stone=('medieval_blocks_02', 1024, 1), slate=('castle_wall_slates', 1024, 1), brick=('castle_brick_07', 512, 0), cobble=('cobblestone_floor_08', 1024, 1), plaster=('medieval_wall_01', 512, 1), timber=('medieval_wood', 512, 0), plank=('weathered_brown_planks', 512, 1), floor=('wood_floor_worn', 512, 0), tile=('clay_roof_tiles_02', 1024, 1), shingle=('roof_slates_02', 1024, 1), thatch=('thatch_roof_angled', 512, 1), marble=('marble_01', 1024, 0), bark=('bark_brown_02', 512, 0))
+ stone=('medieval_blocks_02', 1024, 1), slate=('castle_wall_slates', 1024, 1), brick=('castle_brick_07', 512, 0), cobble=('cobblestone_floor_08', 1024, 1), plaster=('plastered_wall', 512, 1), timber=('medieval_wood', 512, 0), plank=('weathered_brown_planks', 512, 1), floor=('wood_floor_worn', 512, 0), tile=('clay_roof_tiles_02', 1024, 1), shingle=('roof_slates_02', 1024, 1), thatch=('thatch_roof_angled', 512, 1), marble=('marble_01', 1024, 0), bark=('bark_brown_02', 512, 0))
 info = {}
 for k, (s, n, nor) in T.items():
     a = Image.open(f'{PH}/textures/{s}/diff.jpg').convert('RGB').resize((n, n), Image.LANCZOS); v = np.asarray(a).astype(np.float64)/255; lin = np.where(v <= .04045, v/12.92, ((v+.055)/1.055)**2.4); info[k] = dict(avg=[round(float(x), 4) for x in lin.mean((0, 1))], n=nor, src=s)

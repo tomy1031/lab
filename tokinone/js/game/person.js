@@ -12,7 +12,7 @@ export function loadPerson(name) {
       o.boundingSphere = new T.Sphere(V(0, .9, 0), 1.4); g[k] = o;
     }
     const mat = new T.MeshToonMaterial({ map: tex(`char/${name}.webp`), gradientMap: ramp(), vertexColors: true, alphaTest: .42, side: T.DoubleSide });
-    return tex(`char/${name}.webp`).ready.then(() => ({ m, g, mat }));
+    return tex(`char/${name}.webp`).ready.then(() => ({ name, m, g, mat }));
   })); return store.get(name);
 }
 // ポーズ：[前へ, 開き(下げるほど 大), ひじ, ひねり] ×左右、sp=背, hd=頭[x,y,z], kn=腰を 落とす
@@ -32,6 +32,7 @@ export class Person {
     for (const k of ['body', 'face']) { const s = new T.SkinnedMesh(g[k], mat); s.frustumCulled = false; this.body.add(s); s.bind(sk, new T.Matrix4()); this.meshes.push(s); if (k === 'face') this.face = s; }
     this.mi = Object.fromEntries(g.morphs.map((n, i) => [n, i])); this.eyeH = P.leftEye[1] * this.scale; this.cur = JSON.parse(JSON.stringify(REST)); Object.assign(this.cur, { sit: 0, kneel: 0, lie: 0, shake: 0, wag: 0, stir: 0, pull: 0, sway: 0 }); this.pose = o.pose || 'idle'; this.basePose = this.pose; this.t = Math.random() * 9; this.blinkT = 2; this.yaw = 0; this.speed = 0; this.ph = 0; this.emo = {}; this.emoC = {}; this.talk = 0; this.look = null; this.lk = [0, 0]; this.held = null; this.alive = 1; this.pathDone = null; this.root.userData.person = this;
     this.pos = this.root.position; this.run = 0; this.old = o.old || 0;
+    if (o.old && d.name === 'baba') { const g_ = new T.Group(), m_ = new T.MeshStandardMaterial({ color: '#c9a04a', roughness: .3, metalness: .5, emissive: '#3a2806' }), E = P.leftEye, H = P.head; for (const s of [-1, 1]) { const r = new T.Mesh(new T.TorusGeometry(.0215, .0017, 6, 26), m_); r.position.x = s * (Math.abs(E[0]) + .004); r.scale.y = .92; g_.add(r); const tp = new T.Mesh(new T.CylinderGeometry(.0013, .0013, .075, 5).rotateX(Math.PI / 2), m_); tp.position.set(s * (Math.abs(E[0]) + .026), .004, -.036); tp.rotation.y = s * .12; g_.add(tp); } const br_ = new T.Mesh(new T.CylinderGeometry(.0014, .0014, .02, 5).rotateZ(Math.PI / 2), m_); g_.add(br_); g_.position.set(0, E[1] - H[1] - .010, E[2] - H[2] + .068); this.b.head.add(g_); this.minBlink = .30; }
     this.shadow = blob(.36 * this.scale); this.root.add(this.shadow);
   }
   setPose(p) { this.pose = POSES[p] ? p : 'idle'; return this; } express(e = {}) { this.emo = e; return this; }
@@ -66,7 +67,7 @@ export class Person {
     if (this.held) { this.heldK = damp(this.heldK || 0, 1, 5, dt); this.reach(this.held.side, this.held.at(), this.heldK); } else this.heldK = 0;
     // 表情
     this.blinkT -= dt; if (this.blinkT < 0) this.blinkT = 1.6 + Math.random() * 3.6; const bl = this.blinkT < .14 ? 1 - Math.abs(this.blinkT / .07 - 1) : 0; if (this.talk > 0) this.talk -= dt; const mo = this.talk > 0 ? .28 + .5 * Math.abs(Math.sin(this.t * 13)) * (.5 + .5 * Math.sin(this.t * 3.1)) : 0; const I = this.face.morphTargetInfluences;
-    for (const n in this.mi) { const w = n === 'blink' ? Math.max(this.emo.blink || 0, bl * (1 - (this.emo.joy || 0))) : n === 'a' ? Math.max(this.emo.a || 0, mo) : (this.emo[n] || 0); this.emoC[n] = damp(this.emoC[n] || 0, w, n === 'blink' || n === 'a' ? 30 : 6, dt); I[this.mi[n]] = this.emoC[n]; }
+    for (const n in this.mi) { const w = n === 'blink' ? Math.max(this.emo.blink || 0, (this.minBlink || 0) * (1 - (this.emo.joy || 0)), bl * (1 - (this.emo.joy || 0))) : n === 'a' ? Math.max(this.emo.a || 0, mo) : (this.emo[n] || 0); this.emoC[n] = damp(this.emoC[n] || 0, w, n === 'blink' || n === 'a' ? 30 : 6, dt); I[this.mi[n]] = this.emoC[n]; }
   }
   /** 手を その 場所へ のばす（2本の 骨の 計算） */
   reach(sd, target, k = 1) {
