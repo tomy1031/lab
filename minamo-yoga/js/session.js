@@ -22,7 +22,7 @@ export class Session {
       const p = c.parts[this.part]; this.app.onPart(p, this.part, c); if (c.parts[this.part + 1]) this.S.preload([...new Set(IDS(c.parts[this.part + 1]))]);
       try { await this.play(p, this.run); this.part++; } catch (e) { if (!(e instanceof Stop)) throw e; if (this.jump === 'end') { this.active = false; return false; } if (this.jump === null) return false; this.part = Math.max(0, this.part + this.jump); this.jump = null; if (this.part < c.parts.length) { const nx = c.parts[this.part], first = this.basePose(this.part); if (T.name !== first) T.pose(first, 3); void nx; } }
     }
-    this.breath.phase = null; this.active = false; T.setLook(null); this.app.onDone(c, this.time); return true;
+    this.breath.phase = null; this.active = false; this.app.onDone(c, this.time); return true;
   }
   basePose(i) { return { night: ['sit', 'sit', 'sit', 'fly', 'lieBent', 'lieBent'], morning: ['stand', 'mountain', 'mountain', 'mountain', 'mountain', 'mountain', 'stand', 'stand'], seated: Array(6).fill('sit'), breath: ['sit'] }[this.course.id][i] || this.course.base; }
   async play(p, r) {
