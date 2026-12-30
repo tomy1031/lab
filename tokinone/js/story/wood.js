@@ -1,12 +1,12 @@
 // 第四章 森：九百四十年の かくれんぼ
-import { MP, height, V, clamp, T, U, L, EVE, NIGHT, TREE, ask, at, bellAt, boss, diary, fight, flag, go, item, know, meet, out, pal, propMesh, solved, statue, talk, treeP, use, useAll, vr, withLene } from './lib.js'; import { chimes, lever, mirrors } from './gim.js'; import { kareki } from './bosses.js'; import { mail } from './mail.js';
+import { MP, height, V, clamp, T, U, L, EVE, NIGHT, TREE, ask, at, bellAt, boss, diary, fight, flag, go, item, know, meet, out, pal, propMesh, solved, statue, talk, treeP, use, useAll, vr, withElsie } from './lib.js'; import { chimes, lever, mirrors } from './gim.js'; import { kareki } from './bosses.js'; import { mail } from './mail.js';
 const H = MP.hollow, DUSK = { sky: 'war', rot: .1, tint: '#d8c890', sun: '#ffb860', sunI: 2.1, dir: [.80, .22, .5], hemiS: '#cfd8a8', hemiG: '#6a6238', hemiI: 1.5, fog: '#8a8a58', fogSun: '#e8c070', den: .0085 };
 const flies = (g) => { g.fx.em = [...g.fx.em, { type: 'fly', p: V(0, 0, 0), fn: (f, dt) => { const c = g.player.head; if (Math.random() < dt * 12) f.add(V(c.x + (Math.random() - .5) * 18, c.y + (Math.random() - .4) * 3, c.z + (Math.random() - .5) * 18), { k: 0, c: '#d8ff8a', s0: .045, s1: .03, life: 3.4, sway: .9, vy: .12, fi: .4 }); } }]; };
 /** ミアの 花の しるしが ついた 石 */
 const mark = (g, x, z, on) => { const G = new T.Group(), y = g.world.ground(x, z, 1e9); G.position.set(x, y, z); const r = propMesh('rockA', .62); r.position.y = .05; G.add(r); if (on) for (let i = 0; i < 6; i++) { const p = new T.Mesh(new T.SphereGeometry(.075, 10, 8), new T.MeshBasicMaterial({ color: i ? '#ffb8d4' : '#ffe27a' })); p.scale.z = .35; p.position.set(i ? Math.sin(i * 1.257) * .13 : 0, 1.05 + (i ? Math.cos(i * 1.257) * .13 : 0), .62); G.add(p); } else for (let i = 0; i < 4; i++) { const p = new T.Mesh(new T.SphereGeometry(.12, 8, 6), new T.MeshToonMaterial({ color: '#6f9a3e' })); p.scale.y = .5; p.position.set(Math.sin(i * 1.9) * .35, .9 + (i % 2) * .12, Math.cos(i * 1.9) * .3); G.add(p); } g.stage.scene.add(G); return G; };
 export const wood = {
-  wd1: { name: '夕ぐれの 森', recap: 'のこる 鐘は、深い 森の「夕の鐘」。そこには、千年近く かくれて いる モックが いる。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: DUSK }); at(g, V(-203, 0, -72), V(-222, 0, -92)); await withLene(g, -201.6, -70.6); g.snd.music('wood', { v: .75 }); g.fieldMusic = null; g.lockMusic = true; flies(g); await mail(g); },
-    async run(g) { const l = g.lene, W = { L: l }; g.noWild = true; await talk(g, W, `
+  wd1: { name: '夕ぐれの 森', recap: 'のこる 鐘は、深い 森の「夕の鐘」。そこには、千年近く かくれて いる モックが いる。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: DUSK }); at(g, V(-203, 0, -72), V(-222, 0, -92)); await withElsie(g, -201.6, -70.6); g.snd.music('wood', { v: .75 }); g.fieldMusic = null; g.lockMusic = true; flies(g); await mail(g); },
+    async run(g) { const l = g.elsie, W = { L: l }; g.noWild = true; await talk(g, W, `
         L: ……ずっと 夕ぐれだ。ここだけ、夜に ならない みたい。
         L: モック、ほんとうに いるかな。
         ? よんで みよう
@@ -52,8 +52,8 @@ export const wood = {
    t....M....#
    #..o...o..#
    #.........#
-   ###########` }), S = D.spots; at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withLene(g, S.P.x - 1.2, S.P.z + .6, { y: D.Y }); g.snd.music('wood', { v: .6 }); g.fieldMusic = null; g.lockMusic = true; this.k = await g.moku(S.M.x, S.M.z, { y: D.Y, moss: 1, lit: .15, pose: 'hide', look: false, yaw: 0 }); },
-    async run(g) { const l = g.lene, D = this.D, S = D.spots, k = this.k, W = { L: l, K: k }, Y = { y: D.Y }; g.noWild = true; await talk(g, W, `
+   ###########` }), S = D.spots; at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withElsie(g, S.P.x - 1.2, S.P.z + .6, { y: D.Y }); g.snd.music('wood', { v: .6 }); g.fieldMusic = null; g.lockMusic = true; this.k = await g.moku(S.M.x, S.M.z, { y: D.Y, moss: 1, lit: .15, pose: 'hide', look: false, yaw: 0 }); },
+    async run(g) { const l = g.elsie, D = this.D, S = D.spots, k = this.k, W = { L: l, K: k }, Y = { y: D.Y }; g.noWild = true; await talk(g, W, `
         L: 木の 中が、部屋に なってる……。
         L: 根っこが、九百年も かけて、つつんで いったんだ。`); await go(g, 'うろの おくへ', V(S.C.x, D.Y, S.C.z - 2.4), 2.6); await fight(g, [['kino', S.C.x - 5, S.C.z, Y], ['kino', S.C.x + 5, S.C.z + 1, Y], ['tomo', S.C.x, S.C.z + 4, Y]], { quiet: 1 }); await talk(g, W, `
         L: 小さな 鐘が、つるに つるして ある。
@@ -64,8 +64,8 @@ export const wood = {
         L泣: モック！ いま、行くからね！`); await g.openGate('X'); await go(g, 'もっと おくへ', V(D.X(8), D.Y, D.Z(12)), 2.4); await fight(g, [['kino', D.X(4), D.Z(15), Y], ['tomo', D.X(11), D.Z(14), Y], ['koke', D.X(9), D.Z(17), Y], ['koke', D.X(5), D.Z(17), Y]], { quiet: 1 }); await mirrors(g, D, { from: 'F', dir: [0, 1], to: 'T', cells: [{ at: 'A', s: 0 }, { at: 'B', s: 0 }], want: [1, 1], goal: '光を、木の 芯まで とどけよう', col: '#e8ff9a' }); await g.openGate('Y'); g.snd.music(null, { out: 2 }); await go(g, 'いちばん おくへ', V(S.M.x, D.Y, S.M.z - 3.6), 2.0); await g.say('', '根っこの かげに、\nまるい せなかが 見えた。'); await use(g, S.M, 'そっと 近づく', { goal: 'まるい せなかに 近づこう', r: 1.9 }); g.snd.music('moku', { v: .6, in: 3 }); k.wake(.7); k.look = () => g.player.head; k.setPose('hide'); await g.wait(1.2); k.faceTo(g.player.head); await talk(g, W, `
         K: ……モウ、イイヨ？
         @w 1
-        L泣: モック……！ わたし！ リーネだよ！`); k.wake(1); k.basePose = 'idle'; k.setPose('idle'); await talk(g, W, `
-        K: リーネ。……ソレニ、旅ノ 人。
+        L泣: モック……！ わたし！ エルシーだよ！`); k.wake(1); k.basePose = 'idle'; k.setPose('idle'); await talk(g, W, `
+        K: エルシー。……ソレニ、旅ノ 人。
         K: ヒサシブリ、デス。スコシ、コケガ ハエ マシタ。
         K: ミアハ、ドコ デスカ。
         @w 1.4
@@ -88,7 +88,7 @@ export const wood = {
         K: ヤクソク デス カラ。
         @w 1.6
         L泣: …………うわあああん！`); l.setPose('cry'); k.setPose('hug'); await g.wait(2); await talk(g, W, `
-        K: リーネ。イタイノ、イタイノ、トンデイケ。
+        K: エルシー。イタイノ、イタイノ、トンデイケ。
         K: ミアノ オマジナイ デス。
         ? モックの となりに すわる
         @w 1
@@ -97,14 +97,14 @@ export const wood = {
         ? まだ。でも、大きな 木に なったよ
         K: ……オオキナ 木。
         K: アシタヲ、マッテ イルノ デスネ。……ミアト、オナジ デス。`); l.setPose('idle'); k.setPose('idle'); g.save.flags.found = 1; meet(g, 'moku'); solved(g, 'モックは、いまも どこかに かくれて いるのか'); await talk(g, W, `
-        K: ……リーネ。旅ノ 人。
+        K: ……エルシー。旅ノ 人。
         K: 見セタイ モノガ、アリマス。モックノ、九百四十年 デス。
         L泣: ……うん。見る。ぜんぶ、見るよ。`); await out(g); }, cut: 1 },
-  wd3: { name: '夕の鐘', recap: 'うろの おくで、モックを 見つけた。ミアが いない ことを 知って いて、それでも 約束を まもって いた。外で、森の ヌシが あばれだした。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: DUSK }); const c = V(-250, 0, -133); at(g, V(H[0] + 6.4, 0, H[1] + 11), c); await withLene(g, H[0] + 4.6, H[1] + 11.6); this.k = pal(g, await g.moku(H[0] + 8, H[1] + 9.6, { moss: 1, to: c })); g.snd.music(null); g.fieldMusic = null; g.lockMusic = true; flies(g); },
-    async run(g) { const l = g.lene, k = this.k, W = { L: l, K: k }; g.noWild = true; const c = V(-248.5, 0, -131), m = await boss(g, 'kareki', c.x - 3, c.z + 6, kareki(), { hits: 56, pow: .2, y: 21, bound: { x: c.x, z: c.z, r: 9 } }); g.sfx('roar'); g.player.bound = { x: c.x, z: c.z, r: 12 }; await talk(g, W, `
+  wd3: { name: '夕の鐘', recap: 'うろの おくで、モックを 見つけた。ミアが いない ことを 知って いて、それでも 約束を まもって いた。外で、森の ヌシが あばれだした。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: DUSK }); const c = V(-250, 0, -133); at(g, V(H[0] + 6.4, 0, H[1] + 11), c); await withElsie(g, H[0] + 4.6, H[1] + 11.6); this.k = pal(g, await g.moku(H[0] + 8, H[1] + 9.6, { moss: 1, to: c })); g.snd.music(null); g.fieldMusic = null; g.lockMusic = true; flies(g); },
+    async run(g) { const l = g.elsie, k = this.k, W = { L: l, K: k }; g.noWild = true; const c = V(-248.5, 0, -131), m = await boss(g, 'kareki', c.x - 3, c.z + 6, kareki(), { hits: 56, pow: .2, y: 21, bound: { x: c.x, z: c.z, r: 9 } }); g.sfx('roar'); g.player.bound = { x: c.x, z: c.z, r: 12 }; await talk(g, W, `
         カレキノヌシ: ……ウゴクナ。サクナ。カレルナ。……トワニ、ユウグレデ アレ。
         L怒: 花は、さいたら 枯れるよ。……でも、また さくもん！
-        K: リーネノ 言ウ トオリ デス。`); g.ui.note('のびる 根は、赤い しるしから 出る', 4); await m.begin(); g.player.bound = null; await talk(g, W, `
+        K: ソノ トオリ デス、エルシー。`); g.ui.note('のびる 根は、赤い しるしから 出る', 4); await m.begin(); g.player.bound = null; await talk(g, W, `
         L: ……枯れ木から、小さな 芽が 出てる。
         K: ヌシモ、コワカッタ ダケ デス。`); const B = bellAt(g, 'wood'); const b = B.pos; await go(g, '夕の鐘の ところへ 行こう', b, 3); l.busy = k.busy = 1; l.walkTo(V(b.x - 1.6, 0, b.z + 1.0)); k.walkTo(V(b.x + 1.5, 0, b.z + 1.2)); await g.wait(1.6); l.faceTo(g.player.head); k.faceTo(g.player.head); await talk(g, W, `
         L: これが、夕の鐘。……ひもを 引くね。
@@ -132,8 +132,8 @@ export const wood = {
         K: ミアニ、キコエ マシタカ。
         L泣: うん。……ぜったい、きこえたよ。
         : 夕ぐれの 森に、九百年ぶりの／夜が おりて くる。`); know(g, '森の「夕の鐘」は、モックの 心で 鳴る'); await out(g, '#0a1020', 2.4); }, cut: 1 },
-  wd4: { name: '花を 待つ', recap: 'モックは、自分の 心（時の石の かけら）を 夕の鐘に あげた。もうすぐ うごけなく なる。ミアの 木の 下で、花を 待ちたいと いう。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: NIGHT }); at(g, V(-64, 0, 82), treeP); await withLene(g, -62.4, 81.4); this.k = await g.moku(-65.6, 80, { moss: 1, to: treeP, lit: .75 }); flies(g); g.snd.music('moku', { v: .6 }); g.fieldMusic = null; g.lockMusic = true; },
-    async run(g) { const l = g.lene, k = this.k, W = { L: l, K: k }; g.noWild = true; g.noSword = true; g.peace = true; const sp = V(MP.tree[0] + 2.9, 0, MP.tree[1] + 1.9); k.walkTo(sp, { speed: .8, near: .12 }); await go(g, 'モックと いっしょに、丘の 木へ', sp, 3.0); await Promise.race([g.until(() => !k.dest), g.wait(9)]); k.stop(); k.pos.x = sp.x; k.pos.z = sp.z; k.tyaw = .9; await g.wait(1); await talk(g, W, `
+  wd4: { name: '花を 待つ', recap: 'モックは、自分の 心（時の石の かけら）を 夕の鐘に あげた。もうすぐ うごけなく なる。ミアの 木の 下で、花を 待ちたいと いう。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: NIGHT }); at(g, V(-64, 0, 82), treeP); await withElsie(g, -62.4, 81.4); this.k = await g.moku(-65.6, 80, { moss: 1, to: treeP, lit: .75 }); flies(g); g.snd.music('moku', { v: .6 }); g.fieldMusic = null; g.lockMusic = true; },
+    async run(g) { const l = g.elsie, k = this.k, W = { L: l, K: k }; g.noWild = true; g.noSword = true; g.peace = true; const sp = V(MP.tree[0] + 2.9, 0, MP.tree[1] + 1.9); k.walkTo(sp, { speed: .8, near: .12 }); await go(g, 'モックと いっしょに、丘の 木へ', sp, 3.0); await Promise.race([g.until(() => !k.dest), g.wait(9)]); k.stop(); k.pos.x = sp.x; k.pos.z = sp.z; k.tyaw = .9; await g.wait(1); await talk(g, W, `
         K: ……コレガ、ミアノ 木。
         K: オオキク、ナリ マシタネ。`); k.basePose = 'sit'; k.setPose('sit'); await g.wait(1); await talk(g, W, `
         : モックは、木の 下に すわった。／目の 光が、ゆっくり 弱く なって いく。

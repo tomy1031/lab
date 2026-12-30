@@ -2,12 +2,12 @@
 import { MP, HOME, local, height, V, T, U, BABA, L, TREE, ask, at, field, know, people, vr, talk, go, use, useAll, meet, item, propMesh, humOff } from './lib.js'; import { carry, seek } from './gim.js';
 export const ch0 = {
   chores: { name: '村の 朝', recap: '十八の 誕生日の 朝。ばあちゃんに、丘の「時の鐘」を 鳴らす ことを たのまれた。', async set(g) { await g.era('now', { tree: TREE.now, field: false }); g.peace = true; await people.now(g); field(g, 'village'); g.player.bell.visible = true; at(g, local(HOME, .3, 6.2), local(HOME, 0, 3)); const h = local(HOME, 0, 4.4); this.b = await g.person('baba', h.x, h.z, { name: BABA, old: 1, yaw: HOME.ry }); const n = V(-139.5, 0, 172.5); this.n = await g.person('nagiold', n.x, n.z, { name: 'ナギじいさん', old: .5, to: V(-150, 0, 168) }); this.k = []; for (const [x, z, s] of [[-176, 153, .95], [-120.5, 181, 1.05], [-137, 147.5, .9]]) { const k = await g.person('kid', x, z, { name: '村の 子', scale: s, to: V(-150, 0, 165), pose: 'kneel' }); this.k.push(k); } },
-    async run(g) { const b = this.b, G = g.people.find((p) => p.gid === 'gantold'), W = { B: b, G, N: this.n, K: this.k[0], K2: this.k[1], K3: this.k[2] }; g.noSword = true;
+    async run(g) { const b = this.b, G = g.people.find((p) => p.gid === 'johanold'), W = { B: b, G, N: this.n, K: this.k[0], K2: this.k[1], K3: this.k[2] }; g.noSword = true;
       await talk(g, W, `
         B: ああ、ちょっと まっておくれ。
-        B微: 丘へ 行く まえに、この スープを ガントじいさんに とどけて やって くれるかい。
+        B微: 丘へ 行く まえに、この スープを ヨハンじいさんに とどけて やって くれるかい。
         B: 井戸の そばに いるから。……こぼすんじゃ ないよ。`); meet(g, 'baba');
-      const pot = propMesh('cpot', .62), hp = b.handPos('right').clone(); hp.y -= .1; await carry(g, pot, hp, G.pos.clone().add(V(-.9, 0, .4)), { goal1: 'ばあちゃんから スープを うけとろう', goal2: '井戸の そばの ガントじいさんに とどけよう', label: 'スープを うけとる', put: 'スープを わたす', r: 2.4, r2: 2.6 }); G.faceTo(g.player.head);
+      const pot = propMesh('cpot', .62), hp = b.handPos('right').clone(); hp.y -= .1; await carry(g, pot, hp, G.pos.clone().add(V(-.9, 0, .4)), { goal1: 'ばあちゃんから スープを うけとろう', goal2: '井戸の そばの ヨハンじいさんに とどけよう', label: 'スープを うけとる', put: 'スープを わたす', r: 2.4, r2: 2.6 }); G.faceTo(g.player.head);
       await talk(g, W, `
         G微: おお、すまんのう。どれ……。
         @s sip
@@ -19,7 +19,7 @@ export const ch0 = {
         0> G微: 「ちゃんと『おかえり』を 言うためだよ」とな。……だれに 言うんじゃろうな。
         1> G笑: 食べるとも。これを のまんと、一日が はじまらんのじゃ。
         1> G微: ばあさんは 言っておった。「おかえりを 言う 日の ための 練習」とな。
-        G: そうじゃ、ナギの やつが おまえさんを さがしとったぞ。港から 魚を 売りに 来とる。`); meet(g, 'gant'); ask(g, 'ばあちゃんは、だれに「おかえり」を 言うのだろう');
+        G: そうじゃ、ナギの やつが おまえさんを さがしとったぞ。港から 魚を 売りに 来とる。`); meet(g, 'johan'); ask(g, 'ばあちゃんは、だれに「おかえり」を 言うのだろう');
       await go(g, 'ナギじいさんに あいさつしよう', this.n.pos, 2.4);
       await talk(g, W, `
         N笑: よう！ 十八だってな。大きく なったもんだ！

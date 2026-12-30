@@ -1,8 +1,8 @@
 // 第三章の 追加：止まった 城の 書庫。待ったまま 止まった 人たちと、四つの 鐘
-import { T, V, U, L, TREE, ask, at, diary, fight, flag, go, item, know, meet, out, propMesh, solved, talk, use, useAll, vr, withLene } from './lib.js'; import { chimes, lever } from './gim.js';
+import { T, V, U, L, TREE, ask, at, diary, fight, flag, go, item, know, meet, out, propMesh, solved, talk, use, useAll, vr, withElsie } from './lib.js'; import { chimes, lever } from './gim.js';
 export const stopped = async (g, n, x, z, o = {}) => { const p = await g.person(n, x, z, { name: '', look: false, ...o }); for (let i = 0; i < 30; i++) p.update(.05, null); p.frozen = 1; return p; };
 export const ch3 = {
-  books: { name: '止まった 城の 書庫', recap: '時が 止まった 百年後の 世界。リーネが いないと、鐘が 鳴らず、時が 止まって しまう。どうすれば いいのか、城の 書庫で しらべる。', async set(g) { const D = this.D = await g.enter({ theme: 'hall', era: 'gray', gates: 'XY', map: `
+  books: { name: '止まった 城の 書庫', recap: '時が 止まった 百年後の 世界。エルシーが いないと、鐘が 鳴らず、時が 止まって しまう。どうすれば いいのか、城の 書庫で しらべる。', async set(g) { const D = this.D = await g.enter({ theme: 'hall', era: 'gray', gates: 'XY', map: `
 ##################
 #P....###s..s..s##
 #.....t##........#
@@ -21,8 +21,8 @@ export const ch3 = {
          #.....#
          t..B..#
          #.....#
-         #######` }), S = D.spots, Y = { y: D.Y }; at(g, S.P, V(D.X(4), D.Y, D.Z(4))); await withLene(g, S.P.x + 1.2, S.P.z + 1.2, Y); g.snd.music('still', { v: .7 }); g.fieldMusic = null; g.lockMusic = true; await stopped(g, 'soldier', D.X(3), D.Z(2), { ...Y, yaw: 1, pose: 'guard' }); await stopped(g, 'man', D.X(10), D.Z(2) - .4, { ...Y, yaw: Math.PI, pose: 'think' }); await stopped(g, 'woman', D.X(13), D.Z(4) + .5, { ...Y, yaw: 0, pose: 'point' }); await stopped(g, 'kid', D.X(15), D.Z(3), { ...Y, yaw: -1.2, pose: 'sit' }); g.player.bell.visible = true; },
-    async run(g) { const l = g.lene, D = this.D, S = D.spots, W = { L: l }, Y = { y: D.Y }; g.noWild = true; await talk(g, W, `
+         #######` }), S = D.spots, Y = { y: D.Y }; at(g, S.P, V(D.X(4), D.Y, D.Z(4))); await withElsie(g, S.P.x + 1.2, S.P.z + 1.2, Y); g.snd.music('still', { v: .7 }); g.fieldMusic = null; g.lockMusic = true; await stopped(g, 'soldier', D.X(3), D.Z(2), { ...Y, yaw: 1, pose: 'guard' }); await stopped(g, 'man', D.X(10), D.Z(2) - .4, { ...Y, yaw: Math.PI, pose: 'think' }); await stopped(g, 'woman', D.X(13), D.Z(4) + .5, { ...Y, yaw: 0, pose: 'point' }); await stopped(g, 'kid', D.X(15), D.Z(3), { ...Y, yaw: -1.2, pose: 'sit' }); g.player.bell.visible = true; },
+    async run(g) { const l = g.elsie, D = this.D, S = D.spots, W = { L: l }, Y = { y: D.Y }; g.noWild = true; await talk(g, W, `
         : 石の輪を くぐって、止まった お城へ 来た。
         L悲: 門番さんも、本を 読んでる 人も……みんな、止まってる。
         L: ここの 書庫には、島の できごとが ぜんぶ 書いて あるんだって。
@@ -38,7 +38,7 @@ export const ch3 = {
         { pos: bk(12, 5), label: '白い 本を 読む', r: 2.3, do: () => talk(g, W, `
           記録: 「北の 砦の 記録。800年 秋。／兵士 ロイ、仲間を かばい、雪の 中に 立つ」
           記録: 「その日より、砦の 時、うごかず」
-          L驚: ロイ……。ガントの 友だちの 名前だ。`) },
+          L驚: ロイ……。ヨハンの 友だちの 名前だ。`) },
         { pos: bk(15, 1), label: '緑の 本を 読む', r: 2.3, do: () => talk(g, W, `
           記録: 「深い 森の 記録。大きな 木の うろから、／ときどき 声が する」
           記録: 「声は いつも、おなじ ことを 言う。／『モウ、イイヨ』と」
