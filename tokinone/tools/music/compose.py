@@ -256,5 +256,24 @@ def hope():
     for k, (m, h) in enumerate(((B, hB), (B2, hB2), (A, hA), (B2, hB2))):
         c = C(h); s.arp('st', c, [1, 2, 3, 2, 4, 2, 3, 2], .5, t, 72, leg=.8); s.bass('cb', c, ((0, .9), (1, .9), (2, .9), (3, .9)), t, 88); s.mel('hn', N(m, -12), t, 94, swell=16); s.mel('vn', N(m), t, 94, swell=18); k % 2 and s.mel('tp', N(m), t, 88); s.pad('ch', c, t, 66+k*4); s.pad('tr', c, t, 58, -1); [s.note('tb', t+x, p, 4, 78) for x, p in ((0, 72), (8, 79), (16, 76), (24, 74))]; t += 32
     s.drum({36: [(0, 1), (2, .8)], 38: [(1, .7), (3, .8), (3.5, .4)], 42: [(x*.5, .35) for x in range(8)]}, 32, v=84); [s.note('dr', b, 49, 2, 96) for b in range(0, 128, 16)]; s.save('hope', 128, drumkit=48, lufs=-15)
-for f in (home, theme, village, field, battle, boss, war, dawn, mia, still, gray, farewell, sixty, tower, final, final2, ending, port, sea, wood, snow, camp, cave, moku, memory, eve, hope):
+def opening():
+    """オープニング映像の 曲（96bpm・2.5秒で 1小節）：朝 → 止まる → 旅 → 影 → のぼりつめる → 題字"""
+    s = Song(96, 91); [s.inst(*a) for a in (('bx', 10, 88, 72, 100), ('st', 48, 98, 54, 90), ('vn', 48, 100, 82, 90), ('hn', 60, 100, 50, 90), ('tp', 56, 88, 70, 80), ('cb', 43, 98, 62, 60), ('ch', 52, 92, 64, 110), ('hp', 46, 88, 38, 90), ('fl', 73, 80, 78, 90), ('tb', 14, 92, 86, 120), ('ti', 47, 104, 64, 80), ('tr', 57, 94, 56, 80), ('sp', 45, 76, 46, 60), ('ac', 48, 104, 58, 60))]
+    cA = C(hA); a = N(A); i = 0; t = 0
+    # 1 朝（0-16拍）
+    s.note('tb', 0, 72, 6, 88); s.note('tb', 0, 60, 6, 70); s.note('tb', 8, 67, 6, 70); s.mel('bx', N('e5 g5 a5/2 | g5 d5/3 | e5 g5 c6/2 | b5 g5/3'), 0, 82); s.pad('st', C('Cadd9.4 G@b.4 Am7.4 Em7.4'), 0, 40); s.arp('hp', C('Cadd9.4 G@b.4 Am7.4 Em7.4'), [0, 1, 2, 3, 4, 3, 2, 1], .5, 0, 40)
+    # 2 止まる → 門（16-32）
+    c = C('FM7.4 C@e.4 Dm7.4 Gsus4.2 G.2'); s.mel('fl', N('a5 c6 d6/1.5 c6/.5 | b5 g5 e5/2'), 16, 78, swell=30); s.pad('st', c, 16, 52); s.cresc('st', 16, 32, 80, 127); s.bass('cb', c, ((0, 4),), 16, 60); s.arp('hp', c, [0, 1, 2, 3, 4, 5, 4, 3], .5, 16, 54); s.mel('vn', N('f5 a5 g5 e5 | d5/2 g5 b5'), 24, 84, swell=20); s.pad('ch', C('Dm7.4 Gsus4.2 G.2'), 24, 60); s.cresc('ch', 24, 32, 60, 127)
+    [s.note('ti', 28+x*.25, 43, .25, 50+x*4) for x in range(16)]; s.note('dr', 30, 59, 2, 60)
+    # 3 旅（32-64）と 5 のぼりつめる（80-112、全音 高く）
+    for t, m, h, tr, k in ((32, B, hB, 0, 0), (80, B2, hB2, 2, 1)):
+        c = C(h, tr); s.arp('ac', c, [1, 2, 3, 2, 4, 2, 3, 2], .5, t, 74, leg=.75); s.bass('cb', c, ((0, .9), (1, .9), (2, .9), (3, .9)), t, 90); s.mel('vn', N(m, tr), t, 100, swell=18); s.mel('hn', N(m, tr-12), t, 96, swell=18); s.pad('ch', c, t, 64+k*16); s.pad('tr', c, t, 56+k*12, -1); s.arp('hp', c, [0, 2, 4, 6, 5, 3], .5, t, 54)
+        if k: s.mel('tp', N(m, tr), t, 96, swell=16); s.mel('fl', N(m, tr+12), t, 76)
+        s.drum({36: [(0, 1), (1.5, .6), (2, .85)], 38: [(1, .75), (3, .85), (3.5, .45), (3.75, .4)], 42: [(x*.5, .34) for x in range(8)]}, 8, t, v=84+k*8); [s.note('dr', t+b, 49, 2, 98) for b in range(0, 32, 8)]; [s.note('ti', t+b, 36+tr+12, 1, 90) for b in range(0, 32, 4)]; [s.note('tb', t+b, p+tr, 4, 84) for b, p in ((0, 77), (8, 76), (16, 74), (24, 72))]
+    # 4 影（64-80）
+    c = C('Am.4 F.4 Dm.4 E7.4'); s.pad('ch', c, 64, 84, -1); s.bass('cb', c, ((0, 3.8),), 64, 96, -1); s.pad('tr', c, 64, 70, -1); s.arp('ac', c, [1, 1, 2, 1, 3, 1, 2, 1], .5, 64, 66, leg=.6); s.mel('hn', N('a4/1.5 b4/.5 c5/2 | f5/3 e5 | d5/1.5 c5/.5 b4 a4 | g#4/4'), 64, 100, swell=20); [s.note('dr', 64+x, 76 if x % 2 else 77, .2, 74) for x in range(16)]; [s.note('ti', 64+x, 45, 1, 96) for x in (0, 1.5, 4, 5.5, 8, 9.5)]; [s.note('dr', 76+x*.25, 38, .2, 40+x*4) for x in range(16)]; s.note('dr', 64, 49, 3, 100); s.note('dr', 78, 59, 2, 80)
+    # 6 題字（112-）
+    c = C('D.8'); s.pad('st', c, 112, 92, 0, 1); s.pad('ch', c, 112, 88); s.pad('hn', c, 112, 84, -1); s.pad('tr', c, 112, 78, -1); s.bass('cb', c, ((0, 8),), 112, 90); s.note('dr', 112, 49, 4, 112); s.note('ti', 112, 38, 2, 110); [s.note('tb', 112+x, p, 8, v) for x, p, v in ((0, 74, 100), (0, 62, 88), (4, 69, 70))]; s.mel('bx', N('f#5 a5 b5/2 | a5 e5/3 | f#5/4'), 116, 76); s.pad('st', C('Dadd9.8'), 120, 44)
+    s.save('opening', 126, tail=5, drumkit=48, lufs=-15, kbps=160)
+for f in (opening, home, theme, village, field, battle, boss, war, dawn, mia, still, gray, farewell, sixty, tower, final, final2, ending, port, sea, wood, snow, camp, cave, moku, memory, eve, hope):
     if not only or f.__name__ in only: f()
