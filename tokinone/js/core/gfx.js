@@ -45,6 +45,15 @@ float dn=dot(geometryNormal,directLight.direction); float ts=smoothstep(-.05,.09
 if(vId>.5&&vId<1.5){ ts=smoothstep(-.14,.12,dn); shc=vec3(.66,.42,.42); }
 #endif
 vec3 irradiance=(mix(shc,vec3(1.),ts)+vec3(.16,.02,-.02)*smoothstep(-.16,-.01,dn)*(1.-smoothstep(.02,.20,dn)))*directLight.color;`);
+T.ShaderLib.toon.fragmentShader = T.ShaderLib.toon.fragmentShader.replace('#include <opaque_fragment>', `
+#ifndef PERSON
+{ vec3 V=normalize(vViewPosition); float nl=0.; vec3 Lc=vec3(0.);
+#if NUM_DIR_LIGHTS > 0
+nl=dot(normal,directionalLights[0].direction); Lc=directionalLights[0].color*RECIPROCAL_PI;
+#endif
+float rim=pow(1.-clamp(dot(normal,V),0.,1.),3.)*smoothstep(-.35,.55,nl); outgoingLight+=(diffuseColor.rgb*.7+.06)*(Lc+irradiance*.11)*rim*.85; outgoingLight*=.80; }
+#endif
+#include <opaque_fragment>`);
 /* 雪の 日：上を むいた 面（屋根・枝・石・さく）に 雪が つもる */
 T.ShaderChunk.lights_lambert_fragment = `#if defined(USE_FOG) && !defined(NOSNOW)
 if(uSnow>.001){ float su=dot(normal,normalize(viewMatrix[1].xyz)); vec3 sp=vWPos*1.7; float sj=sin(sp.x*2.1+sin(sp.z*1.7)*1.4)*sin(sp.z*2.3+sin(sp.y*1.9+sp.x))*.10; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.86,.96),uSnow*smoothstep(.30,.44,su+sj)); }
