@@ -21,12 +21,17 @@ export class Land {
       const put = (k, i, j, dy) => { const I = ci * CN + i, J = cj * CN + j, h = gridH(I, J); pos[k * 3] = I * w - HALF; pos[k * 3 + 1] = h - dy; pos[k * 3 + 2] = J * w - HALF; const nx = gridH(I - 1, J) - gridH(I + 1, J), nz = gridH(I, J - 1) - gridH(I, J + 1), l = Math.hypot(nx, 4, nz); nor[k * 3] = nx / l; nor[k * 3 + 1] = 4 / l; nor[k * 3 + 2] = nz / l; for (let q = 0; q < 3; q++) s[k * 3 + q] = gridS(I, J, q); if (!dy) { lo = Math.min(lo, h); hi = Math.max(hi, h); } };
       for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) put(j * V + i, i, j, 0); for (let i = 0; i < V; i++) { put(V * V + i, i, 0, 5); put(V * V + V + i, CN, i, 5); put(V * V + 2 * V + i, i, CN, 5); put(V * V + 3 * V + i, 0, i, 5); }
       if (hi < -7) continue; const mk = (ix) => { const g = new T.BufferGeometry(); g.setAttribute('position', P_); g.setAttribute('normal', N_); g.setAttribute('aS', S_); g.setIndex(ix); g.boundingSphere = bs; return g; }; const P_ = new T.BufferAttribute(pos, 3), N_ = new T.BufferAttribute(nor, 3), S_ = new T.BufferAttribute(s, 3), cx = (ci + .5) * CN * w - HALF, cz = (cj + .5) * CN * w - HALF, bs = new T.Sphere(new T.Vector3(cx, (lo + hi) / 2, cz), Math.hypot(CN * w * .72, (hi - lo) / 2 + 3));
-      const gs = idx.map(mk), m = new T.Mesh(gs[2], this.mat); m.receiveShadow = true; m.userData = { gs, cx, cz }; this.g.add(m); this.chunks.push(m);
+      const gs = idx.map(mk), m = new T.Mesh(gs[2], this.mat); m.receiveShadow = true; m.userData = { gs, cx, cz, ci, cj }; this.g.add(m); this.chunks.push(m);
     }
     this.water(scene);
   }
+  /** 時代が かわって 地形が かわった とき：点の 高さと 向きを 入れなおす */
+  reshape() {
+    const V = CN + 1, w = STEP; for (const m of this.chunks) { const { ci, cj, gs } = m.userData, G = gs[0].attributes, pos = G.position.array, nor = G.normal.array, s = G.aS.array; const put = (k, i, j, dy) => { const I = ci * CN + i, J = cj * CN + j, h = gridH(I, J); pos[k * 3 + 1] = h - dy; const nx = gridH(I - 1, J) - gridH(I + 1, J), nz = gridH(I, J - 1) - gridH(I, J + 1), l = Math.hypot(nx, 4, nz); nor[k * 3] = nx / l; nor[k * 3 + 1] = 4 / l; nor[k * 3 + 2] = nz / l; for (let q = 0; q < 3; q++) s[k * 3 + q] = gridS(I, J, q); }; for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) put(j * V + i, i, j, 0); for (let i = 0; i < V; i++) { put(V * V + i, i, 0, 5); put(V * V + V + i, CN, i, 5); put(V * V + 2 * V + i, i, CN, 5); put(V * V + 3 * V + i, 0, i, 5); } G.position.needsUpdate = G.normal.needsUpdate = G.aS.needsUpdate = true; }
+    const hd = this.hd; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) hd[j * N + i] = clamp((gridH(i, j) + 12) / 14) * 255; this.ht.needsUpdate = true;
+  }
   water(scene) {
-    const hd = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) hd[j * N + i] = clamp((gridH(i, j) + 12) / 14) * 255; const ht = new T.DataTexture(hd, N, N, T.RedFormat); ht.magFilter = ht.minFilter = T.LinearFilter; ht.needsUpdate = true;
+    const hd = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) hd[j * N + i] = clamp((gridH(i, j) + 12) / 14) * 255; const ht = new T.DataTexture(hd, N, N, T.RedFormat); ht.magFilter = ht.minFilter = T.LinearFilter; ht.needsUpdate = true; this.hd = hd; this.ht = ht;
     this.wu = { ...U, tH: { value: ht }, uDeep: { value: new T.Color('#1d5f8a') }, uShal: { value: new T.Color('#4fb6b8') }, uSky: { value: new T.Color('#bcd8ee') }, uStill: { value: 0 }, uRiver: { value: 0 } };
     const mk = (river) => new T.ShaderMaterial({ transparent: true, depthWrite: !river, uniforms: { ...this.wu, uRiver: { value: river } }, vertexShader: 'varying vec3 vWPos; varying vec2 vUv; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vWPos=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
       fragmentShader: `${airPars} uniform sampler2D tH; uniform vec3 uDeep,uShal,uSky; uniform float uStill,uRiver; varying vec3 vWPos; varying vec2 vUv; ${airGLSL}

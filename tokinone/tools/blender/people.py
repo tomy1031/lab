@@ -66,20 +66,22 @@ def build(name, body, head, hair, scale=1., hs=1., eye=None, skin=None, old=0, t
         A[y*256:y*256+H_, x*256:x*256+W_] = a
     X.put = put
     # ── 顔
-    P, N, U, W, T, tg = vh.prim('Face'); names = [m['name'] for m in vh.J['materials']]; idx = dict(a=29, o=33, blink=12, angry=0, fun=1, joy=2, sorrow=3) if vh.fem else dict(a=23, o=27, blink=10, angry=2, fun=0, joy=3, sorrow=1); used = np.zeros(len(P), bool); fF = []; fU = U.copy(); fid = np.zeros(len(P)); skF = None
+    P, N, U, W, T, tg = vh.prim('Face'); names = [m['name'] for m in vh.J['materials']]; idx = dict(a=29, o=33, blink=12, angry=0, fun=1, joy=2, sorrow=3) if vh.fem else dict(a=23, o=27, blink=10, angry=2, fun=0, joy=3, sorrow=1); ag = o.get('squint', .46) if old else 0; rw = lambda q: np.asarray(vh.raw(tg[idx[q]]['POSITION']))*np.array([-1, 1, -1]); P = aged(P+(rw('joy')*o.get('smile', .30)*ss(vh.pos['leftEye'][1]-.032, vh.pos['leftEye'][1]-.018, P[:, 1])[:, None]+rw('fun')*.7*(1-ss(vh.pos['leftEye'][1]-.032, vh.pos['leftEye'][1]-.018, P[:, 1]))[:, None] if old else 0), vh, rw('blink')*(1-o.get('smile', .30)), ag, o) if old else P; used = np.zeros(len(P), bool); fF = []; fU = U.copy(); fid = np.zeros(len(P)); skF = None
     for mi, F in T.items():
         c = cellof(names[mi])
-        if not c: continue
+        if not c or (old and c in ('lash', 'brow')): continue
         a = vh.image(mi)
+        if old and c == 'line': a = a.copy(); a[..., :3] = a[..., :3]*.35+np.array([.46, .33, .29])*.62; a[..., 3] = a[..., 3]*.82
         if c == 'brow': a = recolor(a, o.get('brow', hair), .72)
         if c == 'iris' and eye: a = iris(a, eye)
         if c == 'white': a[..., :3] = np.clip(a[..., :3]*1.10+.02, 0, 1)
         if c in ('face', 'mouth') and skin is not None: a[..., :3] = np.clip(a[..., :3]*hx(skin), 0, 1)
-        if c == 'face': skF = F; a = facepaint(a, P, U, F, vh, old, o)
-        put(c, a, c in ('lash', 'brow', 'line', 'high')); i = np.unique(F); u = U[i]; fU[i] = uvin(np.where((u < 0) | (u > 1), u-np.floor(u), u), c); fF.append(F); used[i] = 1; fid[i] = dict(face=SKIN, mouth=SKIN, iris=EYE, white=EYE, high=EYE).get(c, DARK)
-    keep = np.flatnonzero(used); rm = np.full(len(P), -1); rm[keep] = np.arange(len(keep)); fl = np.array([-1, 1, -1]); mor = {k: vh.raw(tg[i]['POSITION'])[keep]*fl*hs for k, i in idx.items()}; Pf = tr(P)[keep]
+        if c == 'face': o['_eo'] = np.abs(P[np.unique(next(f for m_, f in T.items() if cellof(names[m_]) == 'line'))][:, 0]).max(); skF = F; a = facepaint(a, P, U, F, vh, old, o)
+        put(c, a, c in ('lash', 'brow', 'line', 'high')); i = np.unique(F); X.eyebox = X.__dict__.get('eyebox') if c != 'line' else (lambda q: (np.abs(q[:, 0]).min(), np.abs(q[:, 0]).max(), q[:, 1].min(), q[:, 1].max()))(tr(P[i])); u = U[i]; fU[i] = uvin(np.where((u < 0) | (u > 1), u-np.floor(u), u), c); fF.append(F); used[i] = 1; fid[i] = dict(face=SKIN, mouth=SKIN, iris=EYE, white=EYE, high=EYE).get(c, DARK)
+    keep = np.flatnonzero(used); rm = np.full(len(P), -1); rm[keep] = np.arange(len(keep)); fl = np.array([-1, 1, -1]); mor = {k: vh.raw(tg[i]['POSITION'])[keep]*fl*hs*(1-ag if k == 'blink' else 1)*((1-np.clip(o.get('smile', .3)*1.1, 0, 1)*ss(vh.pos['leftEye'][1]-.032, vh.pos['leftEye'][1]-.018, vh.prim('Face')[0][keep][:, 1])[:, None]) if old and k in ('joy', 'fun', 'blink') else 1) for k, i in idx.items()}; Pf = tr(P)[keep]
     fN = N[keep]*.42+np.array([0, .10, 1])*.58; fN /= np.linalg.norm(fN, axis=1, keepdims=True); face = [Pf, fN, fU[keep], W[keep], np.ones((len(keep), 3)), fid[keep], np.zeros(len(keep)), rm[np.concatenate(fF)]]
     if 'beard' in o: face, mor = beard(X, face, mor, rm[skF], hair, o['beard'])
+    X.skinP = Pf[np.unique(rm[skF])]; X.skinT = Pf[rm[skF]]
     # ── 髪
     hP, hN, hU, hW, hT, _ = vh.prim('Hair'); hP = tr(hP); HC = K.hair(512, hair, sum(map(ord, name)), o.get('ring', 1.)); put('hair', HC); X.top = hP[:, 1].max(); hF = []; hu = hU.copy(); pin = np.zeros(len(hP), bool)
     for mi, F in hT.items():
@@ -93,6 +95,8 @@ def build(name, body, head, hair, scale=1., hs=1., eye=None, skin=None, old=0, t
     if o.get('hat') in ('kettle', 'straw', 'kerchief'):      # ぼうしから 髪が つき出ない ように
         e = np.linalg.norm((hP-hc)/X.hr, axis=1); k = (e > .985) & (hP[:, 1] > hc[1]-(.02 if o['hat'] != 'kerchief' else .05)); lim = .985+.10*ss(.35, -.1, (hP[:, 1]-hc[1])/X.hr[1])*(o['hat'] != 'kerchief'); hP = np.where((k & (e > lim))[:, None], hc+(hP-hc)*(lim/np.maximum(e, 1e-6))[:, None], hP)
     if o.get('hat') == 'kerchief': hF = hF[~(hP[hF].mean(1)[:, 1] < hd[1]-.02)]
+    if old:      # 年よりは 前髪を なくして、ひたいを 見せる
+        q = hP[hF].mean(1); hF = hF[~((q[:, 2] > hc[2]+.012) & (np.abs(q[:, 0]) < (.070 if not vh.fem else .2)+.05*(q[:, 1] > hd[1]+.10)))]
     if 'haircut' in o: hF = hF[~(hP[hF].mean(1)[:, 1] < hd[1]+o['haircut'])]
     pinF = pin[hF].all(1); Fh, p_, u_, w_ = sub(hF[~pinF], hP, hu, hW); p_, n_, u_, w_, Fh = reduce(p_, u_, w_, Fh, tris[0]); lo = ss(ny+.05, ny-.12, p_[:, 1])[:, None]*.85; w_ = w_/(w_.sum(1, keepdims=True)+1e-9)*(1-lo)+wt(len(p_), upperChest=1)*lo; c_ = np.array([0, hc[1]-.02, hc[2]*.5]); sn = (p_-c_)*[1, .8, 1]; sn /= np.linalg.norm(sn, axis=1, keepdims=True)+1e-9; n_ = n_*.55+sn*.6; n_ /= np.linalg.norm(n_, axis=1, keepdims=True)+1e-9; B.add(p_, u_, w_, Fh, n_, id=HAIR, sway=ss(hd[1]+.03, ny-.20, p_[:, 1]))
     if pinF.any(): Fh, p_, u_, w_ = sub(hF[pinF], hP, hu, hW); B.add(p_, u_, w_, Fh, C=hx(o.get('pin', 'e8c860')), id=CLOTH)
@@ -107,6 +111,9 @@ def build(name, body, head, hair, scale=1., hs=1., eye=None, skin=None, old=0, t
     sel = ((bP[skT][:, :, 1].min(1) > ny-.035) & (ax[skT].max(1) < .095)); F, p_, u_, w_, n_ = sub(skT[sel], bP, bU, bW, bN); B.add(p_, uvin(u_, 'skin'), w_, F, n_, id=SKIN)
     # ── 服
     top(X, vb, bT, bn, part); skirt(X); legs(X, vb, bT, bn, part); extras(X, hair)
+    if 'bigbeard' in o: bigbeard(X, *o['bigbeard'])
+    if old: brows(X, o.get('brows', .0052))
+    if 'parted' in o: parted(X)
     # ── 書き出し
     R = B.get(); blob = b''; meta = dict(scale=scale, fem=fem, height=float(X.top), bones=[[b, PARENT.get(b), [round(float(x), 5) for x in pos[b]]] for b in BONES], parts={})
     def w8(a, t): nonlocal blob; k = len(blob); blob += np.asarray(a).astype(t).tobytes(); blob += b'\0'*(-len(blob) % 4); return k
@@ -123,11 +130,46 @@ def facepaint(a, P, U, F, v, old, o):      # ほほ・くちびる・鼻の 光�
     n = 1024; a = np.clip(cv2.resize(a, (n, n), interpolation=cv2.INTER_CUBIC), 0, 1); pos, nor, cov, _ = bake(P, np.zeros_like(P)+[0, 0, 1], U, F, n, n); K.AA[0] = .0006; ey, ex = v.pos['leftEye'][1], abs(v.pos['leftEye'][0]); x, y, z = pos[..., 0], pos[..., 1], pos[..., 2]; c = a[..., :3]; f = cov & (z > v.pos['head'][2]+.02); q = np.hypot((np.abs(x)-ex*1.28)/.021, (y-(ey-.030))/.0125); bl = np.exp(-q*q*1.3)*f; c = c*(1-bl[..., None]*np.array([.0, .10, .09])*(o.get('blush', 1.)))
     lw = np.exp(-(((np.abs(x)-.0)/.013)**2+((y-(P[F][..., 1].min()+.036))/.0045)**2)*1.2)*f; c = c*(1-lw[..., None]*np.array([.02, .16, .13])*(.9 if v.fem else .35))
     if old:
-        wr = np.zeros((n, n), np.float32)
-        for (x0, y0), (x1, y1), w, k in [((ex*1.95, -.004), (ex*2.25, -.013), .0007, .5), ((ex*1.96, .003), (ex*2.28, .002), .0007, .45), ((ex*.62, -.026), (ex*1.55, -.0245), .0009, .34), ((.0165, -.046), (.0275, -.066), .0010, .50), ((0, .058), (.030, .056), .0009, .32), ((0, .068), (.026, .066), .0009, .26)]:
+        wr = np.zeros((n, n), np.float32); eo = o['_eo']
+        for (x0, y0), (x1, y1), w, k in [((eo+.001, -.004), (eo+.012, -.016), .0008, .80), ((eo+.002, .002), (eo+.0135, -.002), .0008, .75), ((eo+.002, .008), (eo+.012, .012), .0008, .60), ((ex*.55, -.0165), (ex*1.55, -.0185), .0010, .62), ((ex*.62, -.0225), (ex*1.42, -.0255), .0009, .42), ((.0135, -.034), (.0290, -.064), .0013, .85), ((.0235, -.066), (.0245, -.080), .0010, .55), ((0, .048), (.034, .045), .0010, .55), ((0, .057), (.036, .055), .0010, .62), ((0, .067), (.030, .064), .0010, .48), ((.004, .020), (.005, .033), .0008, .45), ((ex*1.50, -.050), (ex*1.62, -.066), .0008, .35)]:
             dx, dy = x1-x0, y1-y0; X_, Y_ = np.abs(x)-x0, y-ey-y0; t = np.clip((X_*dx+Y_*dy)/(dx*dx+dy*dy), 0, 1); d = np.hypot(X_-dx*t, Y_-dy*t+.002*np.sin(t*3.1)); wr = np.maximum(wr, np.exp(-(d/w)**2)*k*np.sin(np.pi*np.clip(t*.86+.07, 0, 1)))
-        c = c*(1-(wr*f)[..., None]*np.array([.42, .62, .62]))
+        c = c*(1-(wr*f)[..., None]*np.array([.42, .60, .60])); hol = np.exp(-(((np.abs(x)-ex*1.42)/.013)**2+((y-(ey-.048))/.018)**2))*f; soc = np.exp(-(((np.abs(x)-ex)/.020)**2+((y-(ey-.012))/.010)**2))*f; c = c*(1-hol[..., None]*np.array([.10, .20, .20])-soc[..., None]*np.array([.07, .14, .12])); ns = np.exp(-((x/.011)**2+((y-(ey-.030))/.011)**2))*f; c = c*(1-ns[..., None]*np.array([.0, .16, .15])*o.get('rosy', 1)); c = c*(1-f[..., None]*np.array([.03, .075, .10])*o.get('tan', 1))
     return np.concatenate([np.clip(c, 0, 1), np.ones((n, n, 1), np.float32)], -1)
+def aged(P, v, blink, k, o):      # 年よりの 顔：目を 細く、鼻を 大きく、ほほを こけさせる
+    ex, ey, ez = v.pos['leftEye']; ex = abs(ex); P = P+blink*k; x, y, z = P[:, 0], P[:, 1], P[:, 2]; m = (np.abs(x) < .010) & (y < ey-.012) & (y > ey-.050); nt = P[m][P[m][:, 2].argmax()]; s = np.sign(x); nz = o.get('nose', 1.)
+    g = np.exp(-(((x-0)/.0135)**2+((y-nt[1])/.0125)**2+((z-nt[2])/.020)**2)); d = np.zeros_like(P); d[:, 2] += g*.0092*nz; d[:, 1] -= g*.0030*nz; d[:, 0] += s*np.exp(-(((np.abs(x)-.007)/.006)**2+((y-nt[1])/.010)**2+((z-nt[2])/.022)**2))*.0036*nz
+    c = np.exp(-(((np.abs(x)-ex*1.35)/.014)**2+((y-(ey-.046))/.017)**2))*(z > ez-.05); d[:, 2] -= c*.0046; d[:, 0] -= s*c*.0034; j = np.exp(-(((np.abs(x)-ex*1.10)/.014)**2+((y-(ey-.074))/.013)**2))*(z > ez-.05); d[:, 1] -= j*.0044; d[:, 2] += j*.0022; d[:, 0] += s*j*.0012; return P+d
+def bigbeard(X, L, W, col):      # 胸まで ある ひげ と 口ひげ（立体）
+    p = X.skinP; q = p[np.abs(p[:, 0]) < .012]; chin = q[:, 1].min(); mouth = chin+.036; ey = X.pos['leftEye'][1]; zc = X.pos['head'][2]+.004; cy = X.B; nx, ny_ = 27, 15; A = np.linspace(-1.42, 1.42, nx); Ps, Us = [], []
+    def rf(a, y): d = np.array([math.sin(a), math.cos(a)]); m = np.abs(p[:, 1]-max(y, chin+.004)) < .010; r = (np.stack([p[m][:, 0], p[m][:, 2]-zc], 1)@d).max() if m.any() else .07; return max(r, .05)
+    R0 = {}
+    for j in range(ny_):
+        t = j/(ny_-1)
+        for i, a in enumerate(A):
+            aa = abs(a); yt = mouth-.009+.066*float(ss(.42, 1.30, aa)); yb = chin-L*(.10+.90*max(0, math.cos(a*.98))**1.15)-.010*math.sin(a*15+1); y = yt+(yb-yt)*t; r = rf(a, y); u = max(0., (chin-y)/L); bul = W*math.sin(math.pi*min(1, .06+t*.98))**.75*(.45+.55*math.cos(a*.9)); r = (r+.0035+bul)*(1-.62*u**1.4)+.0045*math.sin(a*21+t*2.4)*(.3+t); fz = .020*u; Ps.append((math.sin(a)*r, y, zc+math.cos(a)*r+fz)); Us.append((.5+a/2.84*.94, .03+.94*t))
+    P = np.array(Ps); F = grid(nx, ny_); F = orient(P, F, P-np.array([0, 0, zc])*1.0-np.array([0, 1, 0])*P); sh = np.clip(.90+.16*np.array(Us)[:, 1:2], 0, 1)*np.ones((1, 3)); X.B.add(P, uvin(np.array(Us), 'hair'), wt(len(P), head=1), F, C=sh, id=HAIR)
+    zf = lambda x, y: skinz(X, x, y) or zc+.05
+    for s in (-1, 1):
+        C = [(s*(.002+.060*t), mouth+.0115-.026*t**1.7+.006*math.sin(t*3.1), zf(s*(.002+.060*t), mouth+.010-.010*t)+.0050-.004*t) for t in np.linspace(0, 1, 9)]; sweep(X, C, lambda k: ((.0098*math.sin(math.pi*min(1, .22+k*.80))**.7+.0010), (.0112*math.sin(math.pi*min(1, .24+k*.78))**.7+.0010)), 'hair', lambda P: wt(len(P), head=1), n=9, closed=False, id=HAIR)
+def parted(X):      # まん中で 分けた 白髪と、うしろの おだんご
+    p = X.skinP; hc, hr = X.hc, X.hr; ey = X.pos['leftEye'][1]
+    for s in (-1, 1):
+        for k, (dy, rr, l) in enumerate(((0, .0165, 1.), (-.013, .0125, .97), (.013, .0125, 1.02))):
+            C = []
+            for t in np.linspace(0, 1, 11): a = .02+1.62*t; b = .92+.62*t**1.15; e = .965-.006*k; C.append((s*hr[0]*e*l*math.sin(b)*math.sin(a), hc[1]+hr[1]*e*math.cos(b)+dy*(1-t*.4), hc[2]+hr[2]*e*l*math.sin(b)*math.cos(a)))
+            sweep(X, C, lambda q: (rr*math.sin(math.pi*min(1, .24+q*.74))**.55+.0004, rr*.72*math.sin(math.pi*min(1, .24+q*.74))**.55+.0004), 'hair', lambda P: wt(len(P), head=1), n=9, closed=False, id=HAIR)
+    c = np.array([0, hc[1]-hr[1]*.30, hc[2]-hr[2]*1.18]); n, m = 14, 9; Ps, Us = [], []
+    for j in range(m):
+        for i in range(n): a = i/n*2*math.pi; b = j/(m-1)*math.pi; q = np.array([math.sin(b)*math.sin(a), math.cos(b), math.sin(b)*math.cos(a)]); Ps.append(c+q*np.array([.042, .038, .034])*(1+.05*math.sin(a*3+b*5))); Us.append((i/n, j/(m-1)))
+    Ps = np.array(Ps); F = grid(n, m, True); X.B.add(Ps, uvin(np.array(Us), 'hair'), wt(len(Ps), head=1), closed(Ps, F), id=HAIR)
+def skinz(X, x, y):      # 顔の 表面の 奥ゆき（まっすぐ 前から 見て、いちばん 手前）
+    T = X.skinT; a, b, c = T[:, 0], T[:, 1], T[:, 2]; d = (b[:, 1]-c[:, 1])*(a[:, 0]-c[:, 0])+(c[:, 0]-b[:, 0])*(a[:, 1]-c[:, 1]); d = np.where(np.abs(d) < 1e-12, 1e-12, d); u = ((b[:, 1]-c[:, 1])*(x-c[:, 0])+(c[:, 0]-b[:, 0])*(y-c[:, 1]))/d; v = ((c[:, 1]-a[:, 1])*(x-c[:, 0])+(a[:, 0]-c[:, 0])*(y-c[:, 1]))/d; w = 1-u-v; m = (u > -1e-4) & (v > -1e-4) & (w > -1e-4); z = u*a[:, 2]+v*b[:, 2]+w*c[:, 2]; return z[m].max() if m.any() else None
+def brows(X, r):      # ふさふさの まゆ（目の 形の 上に そわせる）
+    ey = X.pos['leftEye'][1]; ew = X.eyebox
+    for s in (-1, 1):
+        C = []
+        for t in np.linspace(0, 1, 9): x = s*(ew[0]*.92+(ew[1]*.98-ew[0]*.92)*t); y = ew[3]+.0085+.0030*math.sin(t*2.7)-.0070*t**2; z = skinz(X, x, y); z = z if z is not None else C[-1][2]-.004; C.append((x, y, z+.0012))
+        sweep(X, C, lambda k: (r*.62*math.sin(math.pi*min(1, .20+k*.78))**.6+.0004, r*math.sin(math.pi*min(1, .22+k*.76))**.6+.0004), 'hair', lambda P: wt(len(P), head=1), n=8, closed=False, id=HAIR)
 def beard(X, face, mor, F, hair, L):      # あごひげ：顔の 下半分を ふくらませて 毛の 絵を はる
     P, N, U, W, C, I, S_, Fa = face; hd = X.pos['head']; cy = P[np.unique(F)][:, 1]; sk = np.unique(F); p = P[sk]; mid = np.abs(p[:, 0]) < .012; chin = p[mid][:, 1].min(); fz = p[mid & (p[:, 1] < chin+.03)][:, 2].max(); mouth = chin+.036; ey = X.pos['leftEye'][1]
     def f(q):      # ひげの 生える ところ（>0）
@@ -295,7 +337,7 @@ def prof(X, L, n, cell='hat', sq=None, id=CLOTH, tilt=0., C=(1, 1, 1), wob=None)
 def hat(X, kind, col):
     hc, hr = X.hc, X.hr; n = 256; u, v = cellgrid(n, n); c0 = hx(col)
     if kind == 'kettle':      # 鉄かぶと
-        L = [(1.075*math.sin(b), 1.10*math.cos(b), .02+.50*i/9) for i, b in enumerate(np.linspace(.02, 1.50, 10))]; L += [(1.09, .02, .55), (1.13, .00, .60), (1.34, -.13, .74), (1.56, -.30, .92), (1.585, -.335, .95), (1.55, -.345, .97), (1.10, -.10, 1.)]; prof(X, L, 32, id=METAL); g = c0[None, None]*(1+.0*u[..., None]); r = np.random.default_rng(4); sc = cv2.GaussianBlur(r.normal(0, 1, (n, n)).astype(np.float32), (0, 0), 1.2)*1.2+cv2.GaussianBlur(r.normal(0, 1, (n, n)).astype(np.float32), (0, 0), 9)*6; g = g*(1+.045*sc)[..., None]; g = mix(g, c0*.62, line(v-.555, .022)); g = mix(g, c0*1.22, line(v-.535, .008)); g = mix(g, c0*1.25, line(v-.93, .012)); rv = np.hypot(((u*16) % 1-.5)/16*2.2, v-.555); g = mix(g, c0*1.35, 1-ss(.010, .014, rv)); g = mix(g, c0*.7, line(u-.5, .012)*(v < .53)); g = mix(g, c0*1.2, line(u-.482, .005)*(v < .53)); g = g*(1-.45*ss(.965, .99, v))[..., None]; X.put('hat', g)
+        L = [(1.075*math.sin(b), 1.10*math.cos(b), .02+.50*i/9) for i, b in enumerate(np.linspace(.02, 1.50, 10))]; L += [(1.09, .02, .55), (1.13, .00, .60), (1.34, -.13, .74), (1.56, -.30, .92), (1.585, -.335, .95), (1.55, -.345, .97), (1.10, -.10, 1.)]; dn = X.o.get('dent', 0); prof(X, L, 32, id=METAL, wob=(lambda a, r: -hr[1]*.34*dn*np.exp(-(np.arctan2(np.sin(a-.62), np.cos(a-.62))/.40)**2)*math.exp(-((r-.74)/.30)**2)) if dn else None); g = c0[None, None]*(1+.0*u[..., None]); r = np.random.default_rng(4); sc = cv2.GaussianBlur(r.normal(0, 1, (n, n)).astype(np.float32), (0, 0), 1.2)*1.2+cv2.GaussianBlur(r.normal(0, 1, (n, n)).astype(np.float32), (0, 0), 9)*6; g = g*(1+.045*sc)[..., None]; g = mix(g, c0*.62, line(v-.555, .022)); g = mix(g, c0*1.22, line(v-.535, .008)); g = mix(g, c0*1.25, line(v-.93, .012)); rv = np.hypot(((u*16) % 1-.5)/16*2.2, v-.555); g = mix(g, c0*1.35, 1-ss(.010, .014, rv)); g = mix(g, c0*.7, line(u-.5, .012)*(v < .53)); g = mix(g, c0*1.2, line(u-.482, .005)*(v < .53)); g = g*(1-.45*ss(.965, .99, v))[..., None]; X.put('hat', g)
     if kind == 'straw':
         L = [(1.09*math.sin(b), 1.06*math.cos(b)**.8 if b < 1.5 else .1, .02+.38*i/7) for i, b in enumerate(np.linspace(.02, 1.42, 8))]; L += [(1.10, .10, .44), (1.13, .085, .47), (1.40, .06, .60), (1.75, .015, .78), (2.02, -.03, .95), (2.02, -.06, .97), (1.12, .05, 1.)]; prof(X, L, 34, wob=lambda a, r: hr[1]*.10*np.cos(a*2)*max(0, r-1.15)); w = np.sin(v*n*np.pi/3.2)*np.sin(u*n*np.pi/2+np.floor(v*n/3.2)*np.pi); g = c0[None, None]*(1+.13*w+.05*np.sin(v*np.pi*22))[..., None]; g = mix(g, hx(X.o.get('band', '8a3a34')), band(v, .335, .435)); g = mix(g, hx(X.o.get('band', '8a3a34'), .6), line(v-.335, .006)+line(v-.435, .006)); g = mix(g, c0*.62, ss(.945, .96, v)); g = g*(1-.35*ss(.965, .985, v))[..., None]; X.put('hat', g)
     if kind == 'kerchief':
