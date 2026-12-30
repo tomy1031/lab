@@ -14,7 +14,7 @@ In order. A person from Battambang names the town from item 1 alone, and from 2 
 2. **Phsar Nat**: yellow market like a stepped pyramid of long flat eaves, with a slim white clock tower [33][47].
 3. **Street 1**: low yellow shophouses with arched green shutters on one side, the **Sangker river** with grass banks and trees on the other [07][46].
 4. **The bamboo train (norry)**: a bare bamboo raft on two loose axles, bright woven mats, a small engine at the back [13][14][15].
-5. **The white flat-roofed station whose clock stands at 8:02** [27][29].
+5. **The white flat-roofed station**, today in navy, yellow and red [27][29] (its clock, which stood at 8:02 for years, is gone).
 6. **Sugar palms**: tall black trunks with a dense ball on top, in loose crowds over rice [58][34].
 7. **Golden rice at harvest**, straw, rice drying on blue tarpaulins at the road edge [26][65][68]. The province is called the rice bowl of Cambodia [S: Wikipedia].
 8. **Phnom Sampov**: one long wooded rock with a cliff end and two gold spires, alone on a flat plain [51][34].
@@ -88,7 +88,7 @@ The heart of the course. The town is named after the lost stick of this legendar
 | board | blue, Khmer only | navy, Khmer + BATTAMBANG RAILWAY STATION |
 | clock | there, 8:02 | **taken down, only a faint ring left** |
 
-  **Recommendation [D]: the 2010s white and teal look with the clock.** It is the picture in local memory, it is prettier, and it is honest as a whole; putting the clock on the new paint would be a mixture that never existed. The present train may still stand at the platform. If the owner prefers "today", use column 2 without the clock.
+  **Decided by the owner (December 2026): the recent look, column 2** — navy walls under the canopy, a yellow line, a red foot, the bilingual navy board, no clock, only the faint ring it left.
 - **Forecourt**: big, almost empty, worn asphalt and gravel `#A79A88`, flagpole 9 m on a small round step, red and white kerb, 4 remorks, 1 noodle cart, a sleeping dog. Behind: raised platform with a flat concrete roof on Y-posts, old goods sheds with rusty roofs, grass between spare tracks.
 - **Usually wrong** (and wrong now): yellow walls, red tiled roofs, gables, a "colonial" tower, Latin serif lettering.
 
@@ -199,7 +199,7 @@ Reality (metres from the old centre, x east, y north) [M, OSM]: river runs south
 
 | Lap | Left (inside) | Right (outside) | Road and air |
 |---|---|---|---|
-| **97-100 % grid** | Governor's residence, then open station forecourt: the clock is 20 to 30 degrees left of the centre of view | promenade, Old Stone Bridge, river | start gate `សូមស្វាគមន៍` + `បាត់ដំបង`; market tower rises straight ahead |
+| **97-100 % grid** | Governor's residence, then open station forecourt: the station front is 20 to 30 degrees left of the centre of view | promenade, Old Stone Bridge, river | start gate `សូមស្វាគមន៍` + `បាត់ដំបង`; market tower rises straight ahead |
 | **0-10 %** | 14 bays of shophouses, awnings, motorbikes, noodle breakfast on blue stools | promenade paving, clipped trees, benches, aerobics group, fishermen on the bank, remorks waiting | grey asphalt, no lane lines |
 | **10-17 %** | **Phsar Nat** gable and tower, orange baskets, umbrellas, crowd | river bends away; ice truck, hand carts | road bends left round the market; widest crowd |
 | **17-25 %** | workshops, travelling rice mill truck [25], petrol rack | school with blue-white gate, pupils on bicycles; wat gate at 22 % seen from outside | wires on both sides, first red shoulder |
@@ -236,7 +236,7 @@ Clear distance = shortest from any part to the centre line (props start at 14.4 
 | Phnom Sampov | (-480, -330) | 300 long, 60 high | | horizon |
 
 - Sight lines computed: station 19 to 34 degrees left between 97 and 99 %; market tower 1 degree off centre at the line; statue between 34 left and 23 right from 82 to 90 %; Phnom Sampov within 25 degrees of centre at 36 to 48 % and again at 60 %.
-- **Keep the triangle grid - residence corner - station free**, or the clock is lost. Trees there: frangipani only.
+- **Keep the triangle grid - residence corner - station free**, or the station front is lost. Trees there: frangipani only.
 - The river south of the bridge bends away to +z behind the statue circle (the real statue is 1 km from the river; here they are neighbours [D]).
 - Present lake at (-60,-55) moves to the pond position; present `RIVER` becomes a canal 14 m wide.
 
@@ -297,7 +297,7 @@ Clear distance = shortest from any part to the centre line (props start at 14.4 
 
 ## 5. Light and air
 
-- **Moment [D]: a clear morning about eight o'clock, last week of November.** Reasons a local will love it: rice is ripe and being cut, first cool dry wind of the year, everyone is out for noodles, and for once the station clock is right.
+- **Moment [D]: a clear morning about eight o'clock, last week of November.** Reasons a local will love it: rice is ripe and being cut, first cool dry wind of the year, and everyone is out for noodles.
 - **Sun** [computed, 13.1 N]: at 8:02 height 24 degrees, compass 120 (ESE). In game axes `sunDir = [-0.46, 0.40, 0.79]`. It strikes the river-facing fronts of residence, station, shophouses and market full on, comes from behind right at the start, and stands low ahead-left on the back straight so that the rice glows against the light.
 - Sun colour `#FFE9C4`, intensity strong; sky fill `#A9C6E8`; bounce from the ground `#C79B73`. Shadows long (2.2 times the height), soft blue `#5C6B86`.
 - **Sky**: top `#3F86CC`, middle `#8DBBE4`, horizon `#D9E3E0` slightly warm; few small flat white clouds in the lower third [51][27]. Seen: `#4D8DD1`, `#6B9BD8`.
@@ -370,7 +370,7 @@ Rules for drawing (canvas after the font has loaded, no Blender text, line heigh
 
 ## 8. Order of work
 
-1. Move the town, river, market tower, station, hill to the positions in 3.4 with grey boxes; check the grid frame. 2. Statue. 3. Sugar palm (three levels) and rice tile with irregular dykes. 4. Market end + tower + stall skirt. 5. Shophouse bay (3 variants) with 12 boards from section 6. 6. Station with clock. 7. Norry kit in loose parts, then the lifting scene. 8. Two houses with their under-floor kit. 9. Zebu, motorbike loads, people. 10. Kralan, rice-paper, noodle, orange stalls. 11. Railcar. 12. Bridge, residence, haze and light.
+1. Move the town, river, market tower, station, hill to the positions in 3.4 with grey boxes; check the grid frame. 2. Statue. 3. Sugar palm (three levels) and rice tile with irregular dykes. 4. Market end + tower + stall skirt. 5. Shophouse bay (3 variants) with 12 boards from section 6. 6. Station in its recent colours. 7. Norry kit in loose parts, then the lifting scene. 8. Two houses with their under-floor kit. 9. Zebu, motorbike loads, people. 10. Kralan, rice-paper, noodle, orange stalls. 11. Railcar. 12. Bridge, residence, haze and light.
 
 **Test**: show three still frames (grid, 48 %, 86 %) without any text to someone from the province and ask "where is this?".
 

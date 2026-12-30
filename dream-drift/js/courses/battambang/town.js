@@ -5,22 +5,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as khmer from '../khmer.js';
 import { Shape, SURF } from '../../track/kit/index.js';
 import { SURF_SIZE } from '../../track/kit/core.js';
-import { canvasTexture } from '../../engine/util.js';
 import { hero } from './hero.js';
 import { SPOTS, LEVEL } from './map.js';
 
 const y = LEVEL.town;
-
-/** 8:02, as it has said for years */
-function clockFace() {
-  return canvasTexture(256, (c, s) => {
-    const r = s / 2; c.fillStyle = '#f4f1e6'; c.fillRect(0, 0, s, s); c.translate(r, r); c.fillStyle = c.strokeStyle = '#1c1c1c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${s * 0.13}px "Arial", sans-serif`;
-    for (let i = 0; i < 60; i++) { c.save(); c.rotate((i / 60) * Math.PI * 2); c.fillRect(-(i % 5 ? 1 : 2.5), -r * 0.95, i % 5 ? 2 : 5, i % 5 ? r * 0.05 : r * 0.09); c.restore(); }
-    for (let i = 1; i <= 12; i++) { const a = (i / 12) * Math.PI * 2; c.fillText(String(i), Math.sin(a) * r * 0.72, -Math.cos(a) * r * 0.72 + s * 0.008); }
-    const hand = (a, l, w) => { c.save(); c.rotate(a); c.beginPath(); c.moveTo(-w, r * 0.12); c.lineTo(-w * 0.45, -l); c.lineTo(w * 0.45, -l); c.lineTo(w, r * 0.12); c.fill(); c.restore(); };
-    hand(((8 + 2 / 60) / 12) * Math.PI * 2, r * 0.5, s * 0.026); hand((2 / 60) * Math.PI * 2, r * 0.78, s * 0.018); c.beginPath(); c.arc(0, 0, s * 0.03, 0, 7); c.fill();
-  }, { repeat: false });
-}
 
 /** paving that follows the road: bands [{ d0, d1 (metres outside the wall), c, surf }] from one lap fraction to another */
 export function strip(K, { from, to, side, bands, lift = 0.05, every = 4 }) {
@@ -60,8 +48,7 @@ function startGate(ctx) {
 export function buildTown(ctx, K) {
   const S = SPOTS, one = (node, at, o, file = 'town') => hero(K, file, node, [{ y, ...at }], o), HALF = Math.PI / 2;
   one('station', S.station, { near: 110 });
-  { const m = new THREE.Mesh(new THREE.CircleGeometry(0.74, 32), new THREE.MeshStandardMaterial({ map: clockFace(), roughness: 0.5 })); m.position.set(S.station.x, y + 5.35, S.station.z + 6.64); K.add(m); }
-  { const m = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.22), new THREE.MeshStandardMaterial({ map: khmer.boardTexture({ style: 'station', km: 'battambang', en: null, w: 3.5, h: 1.22, ppm: 160 }), roughness: 0.5 })); m.position.set(S.station.x, y + 7.62 + 0.65, S.station.z + 6.5); K.add(m); K.stationBoard = m; }
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.44, 1.08), new THREE.MeshStandardMaterial({ map: khmer.boardTexture({ style: 'halt', km: 'station', w: 4.44, h: 1.08, ppm: 160 }), roughness: 0.5 })); m.position.set(S.station.x, y + 4.79, S.station.z + 6.995); K.add(m); K.stationBoard = m; } // the board of today; the clock that said 8:02 for years has been taken down
   one('market', S.market, { near: 90 }); one('residence', S.residence, { near: 90 }); one('gate', { x: -27, z: -15.6 }, { near: 50 }); one('bridge', { ...S.bridge, y: LEVEL.river - 0.2 }, { near: 60 });
   const kinds = [[], [], [], [], []]; [0, 1, 0, 4, 2, 0, 3, 0, 4, 1, 0, 2, 4, 0, 1, 3].forEach((k, i) => kinds[k].push({ x: S.shops.x0 + 2.14 + i * 4.28, z: S.shops.z, y }));
   [2, 0, 3, 1, 0, 4, 1].forEach((k, i) => kinds[k].push({ x: 62 + i * 4.28, z: -58, y }));   // the next street, seen through the gaps

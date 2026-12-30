@@ -106,9 +106,10 @@ class Builder:
         for f in faces: self.quad(*A[f], col, surf, **k)
         return self
 
-    def wall(self, x0, x1, y0, y1, z, col, holes=(), depth=0.25, surf='plaster', reveal=None, seg=8, **k):
+    def wall(self, x0, x1, y0, y1, z, col, holes=(), depth=0.25, surf='plaster', reveal=None, seg=8, bands=False, **k):
         """a wall in the plane z looking to +z with openings [(x0, x1, y0, y1, rise)] (rise: height of the round arch on top, 0 = flat);
-        their sides go `depth` back. The opening itself stays empty."""
+        their sides go `depth` back. The opening itself stays empty.
+        bands: one of several walls on top of each other; an opening that goes on in the next one has no sill or lintel there"""
         xs = sorted({x0, x1, *[v for h in holes for v in h[:2]]}); ys = sorted({y0, y1, *[v for h in holes for v in (h[2], h[3])]})
         solid = lambda a, b, c, d: not any(h[0] - 1e-6 <= a and b <= h[1] + 1e-6 and h[2] - 1e-6 <= c and d <= h[3] + 1e-6 for h in holes)
         for c, d in zip(ys, ys[1:]):
@@ -121,7 +122,8 @@ class Builder:
         for h in holes:
             a, b, c, d = h[:4]; rise = h[4] if len(h) > 4 else 0; zb = z - depth
             self.quad((a, c, z), (a, d - rise, z), (a, d - rise, zb), (a, c, zb), rc, surf, n=np.array([1., 0, 0])); self.quad((b, c, zb), (b, d - rise, zb), (b, d - rise, z), (b, c, z), rc, surf, n=np.array([-1., 0, 0]))
-            self.quad((a, c, zb), (b, c, zb), (b, c, z), (a, c, z), rc, surf, n=np.array([0, 1., 0]))
+            if not (bands and c <= y0): self.quad((a, c, zb), (b, c, zb), (b, c, z), (a, c, z), rc, surf, n=np.array([0, 1., 0]))
+            if bands and d >= y1: continue
             if rise <= 0: self.quad((a, d, z), (b, d, z), (b, d, zb), (a, d, zb), rc, surf, n=np.array([0, -1., 0])); continue
             m = seg if self.near else 4; t = np.linspace(np.pi, 0, m + 1); X = (a + b) / 2 + np.cos(t) * (b - a) / 2; Y = d - rise + np.sin(t) * rise
             for i in range(m):
