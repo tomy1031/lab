@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s), q = new URLSearchParams(location.sea
 const g = new Game(el); window.game = g; const story = new Story(g); const bar = $('#bar i'); let shown = 0; const iv = setInterval(() => { const k = load.total ? load.done / load.total : 0; shown = Math.max(shown, k); bar.style.width = `${(shown * 100).toFixed(1)}%`; }, 120);
 await Promise.all([g.init(), document.fonts?.load('500 40px "Zen Maru Gothic"', 'あ'), document.fonts?.load('700 40px "Zen Maru Gothic"', 'あ'), document.fonts?.load('700 40px "Kaisei Decol"', 'あ')].map((p) => Promise.resolve(p).catch((e) => { if (e) console.error(e.stack || e); })));
 const TT = await titleScene(g); while (load.done < load.total) await new Promise((r) => setTimeout(r, 60)); clearInterval(iv); $('#bar').hidden = true; g.st = g.save.st; g.ui.known = g.save.known || []; g.ui.riddles = g.save.riddles || [];
-const cam = g.stage.camera; g.title = TT; if (q.has('still')) TT.jump();
+const cam = g.stage.camera; g.title = TT; TT.jump(); /* 読みこみ中の 一枚絵と おなじ 形から、そのまま 動きだす */
 g.run(); document.body.classList.add('ready'); $('#note').textContent = '';
 g.save.beat = story.ix(g.save.bid); const has = g.save.beat > 0; $('#start').hidden = false; if (has) { $('#lead').hidden = true; $('#cont').hidden = false; $('#contT').textContent = story.title(); $('#recap').textContent = story.recap(); $('#recapB').hidden = !story.recap(); }
 let chap = null, mode = has ? 'cont' : 'new'; const xrOK = await navigator.xr?.isSessionSupported?.('immersive-vr').catch(() => false); $('#vr').hidden = !xrOK; $('#novr').hidden = !!xrOK; if (!xrOK) $('#flat').classList.add('main');

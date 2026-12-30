@@ -147,7 +147,7 @@ export const more = {
     ###.###
     #..S..#
     #B....#
-    #######` }), S = D.spots; at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withElsie(g, S.P.x + 1.4, S.P.z + .8, { y: D.Y }); g.snd.music('cave', { v: .7 }); g.fieldMusic = null; g.lockMusic = true; const ln = this.ln = new T.Mesh(new T.SphereGeometry(.24, 24, 16), new T.MeshStandardMaterial({ color: '#cfefff', roughness: .05, metalness: .1, emissive: '#5a9ab8' })); ln.scale.z = .45; ln.position.copy(S.S).y += 1.05; const cr = propMesh('crate', 1.1); cr.position.copy(S.S); g.stage.scene.add(ln, cr); g.thing({ m: ln, r: 0, pos: () => S.S }); g.thing({ m: cr, r: 0, pos: () => S.S }); const bk = this.bk = propMesh('books', 1.5); bk.position.copy(S.B).y += .05; g.stage.scene.add(bk); g.thing({ m: bk, r: 0, pos: () => S.B }); },
+    #######` }), S = D.spots; at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withElsie(g, S.P.x + 1.4, S.P.z + .8, { y: D.Y }); g.snd.music('cave', { v: .7 }); g.fieldMusic = null; g.lockMusic = true; const ln = this.ln = new T.Mesh(new T.SphereGeometry(.24, 24, 16), new T.MeshStandardMaterial({ color: '#cfefff', roughness: .05, metalness: .1, emissive: '#5a9ab8' })); ln.scale.z = .45; ln.position.copy(S.S).y += 1.05; const cr = propMesh('crate', 1.1); cr.position.copy(S.S); g.stage.scene.add(ln, cr); g.thing({ m: ln, r: 0, pos: () => S.S }); g.thing({ m: cr, r: 0, pos: () => S.S }); const bk = this.bk = propMesh('tome', 1.5); bk.position.copy(S.B).y += .05; g.stage.scene.add(bk); g.thing({ m: bk, r: 0, pos: () => S.B }); },
     async run(g) { const l = g.elsie, D = this.D, S = D.spots, W = { L: l }, Y = { y: D.Y }; g.noWild = true; await talk(g, W, `
         : 浜に うちあげられた、大きな 船の 中。／木が、ぎい、と 鳴る。
         L悲: ……だれか、いますかー？

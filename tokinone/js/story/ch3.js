@@ -77,7 +77,7 @@ export const ch3 = {
         L: とびらに、鐘の 絵が 四つ。……それに、小さな 鐘が ならんでる。
         : （順番に 鳴らす、しかけの ようだ。／　もしかして、あの うた？）`); const c = S.C; await chimes(g, [-2.7, -.9, .9, 2.7].map((x) => V(c.x + x, D.Y, c.z - .8)), { goal: '四つの 鐘を、鐘守の うたの 順番で 鳴らそう', hint: '低い 鐘から、だんだん 高く……\nうたを 思い出そう', ry: 0 }); await g.openGate('Y'); await talk(g, W, `
         L驚: ひらいた！ やっぱり、鐘守の うただ！
-        L切: ……お父さんの、うただ。`); const b = S.B; const bm = propMesh('books', 2.2); bm.position.set(b.x, D.Y + .9, b.z); const tb = new T.Mesh(new T.CylinderGeometry(.5, .6, .9, 14), new T.MeshLambertMaterial({ color: '#8c8a94' })); tb.position.set(b.x, D.Y + .45, b.z); g.stage.scene.add(tb, bm); g.thing({ m: tb, r: 0, pos: () => b }); g.world.solid.add(g.world.solid.cells, { x: b.x, z: b.z, r: .6, y0: D.Y - 1, y1: D.Y + 2 }, 1); await use(g, b, '古い 本を ひらく', { m: bm, goal: '台の 上の 古い 本を 読もう', dy: 1.1 }); g.snd.music('memory', { v: .6, in: 2 }); await talk(g, W, `
+        L切: ……お父さんの、うただ。`); const b = S.B; const bm = propMesh('tome', 2.2); bm.position.set(b.x, D.Y + .9, b.z); const tb = new T.Mesh(new T.CylinderGeometry(.5, .6, .9, 14), new T.MeshLambertMaterial({ color: '#8c8a94' })); tb.position.set(b.x, D.Y + .45, b.z); g.stage.scene.add(tb, bm); g.thing({ m: tb, r: 0, pos: () => b }); g.world.solid.add(g.world.solid.cells, { x: b.x, z: b.z, r: .6, y0: D.Y - 1, y1: D.Y + 2 }, 1); await use(g, b, '古い 本を ひらく', { m: bm, goal: '台の 上の 古い 本を 読もう', dy: 1.1 }); g.snd.music('memory', { v: .6, in: 2 }); await talk(g, W, `
         『四つの 鐘の 書』: 「丘に 朝の鐘。海に 昼の鐘。／森に 夕の鐘。山に 夜の鐘」
         『四つの 鐘の 書』: 「ひとつ 鳴れば、時は 一日 すすむ」
         『四つの 鐘の 書』: 「四つ そろえば、その 音は 島の はてまで／とどき、あらゆる 影を はらう」

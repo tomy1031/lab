@@ -18,7 +18,7 @@
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#1a2550;color:#fffaf0;font:500 16px/1.75 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 [hidden]{display:none!important}#stage,#stage canvas{position:fixed;inset:0;display:block;touch-action:none}#stage{opacity:0;transition:opacity 1.8s}.ready #stage{opacity:1}
 :root{--gold:#ffe2a0;--ink:#121a40;--pane:rgba(16,24,64,.80)}
-#kv{position:fixed;inset:0;background:#bcd4e6 url(img/key.webp) 72% 50%/cover}.play #kv,.play #shade{display:none}
+#kv{position:fixed;inset:0;background:#bcd4e6 url(img/key.webp) 72% 50%/cover}#kv{transition:opacity 1.6s;pointer-events:none}.ready #kv{opacity:0}.play #kv,.play #shade{display:none}
 #shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(14,22,62,.40),rgba(14,22,62,0) 34%),radial-gradient(120% 110% at 58% 44%,rgba(0,0,0,0) 62%,rgba(16,14,48,.26))}
 #home{position:fixed;inset:0;overflow:auto;display:flex;padding:max(20px,env(safe-area-inset-top)) clamp(18px,4.6vw,76px) max(20px,env(safe-area-inset-bottom))}.play #home{display:none}
 .in{margin:auto 0;width:min(33rem,100%);display:grid;gap:clamp(12px,2.2vh,22px)}
@@ -35,6 +35,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button
 #mv{position:fixed;inset:0;background:#000;display:grid;place-items:center;z-index:9}#mv video{width:100%;height:100%;object-fit:contain}#mv button{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));font-weight:700;padding:.5em 1.1em;border-radius:12px;background:rgba(16,24,64,.72);box-shadow:inset 0 0 0 2px var(--gold)}
 #pad{display:none}.touch.play #pad{display:block}#pad button{position:fixed;width:64px;height:64px;border-radius:50%;background:rgba(14,20,48,.55);box-shadow:inset 0 0 0 2px rgba(255,250,240,.75);font-weight:700;font-size:.82rem;touch-action:none}#pad .ok{right:20px;bottom:104px;width:76px;height:76px;background:rgba(255,224,138,.82);color:#1a2550}#pad .sl{right:108px;bottom:62px}#pad .jp{right:28px;bottom:26px}#pad .mg{right:112px;bottom:142px}#pad .bk{right:28px;bottom:196px}#pad .mn{right:16px;top:max(16px,env(safe-area-inset-top));width:58px;height:44px;border-radius:12px}#pad .gd{right:84px;top:max(16px,env(safe-area-inset-top));width:76px;height:44px;border-radius:12px}#pad i{position:fixed;left:26px;bottom:46px;width:116px;height:116px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,250,240,.45);pointer-events:none}
 @media (max-height:640px) and (orientation:landscape){.in{width:min(27rem,54%);gap:10px}.win{padding:11px 14px}}
+@media (max-height:460px) and (orientation:landscape){.in{gap:6px}h1{margin:-6px 0 -4px}h1 img{width:auto;height:min(128px,33vh)}.win{padding:8px 12px}#home{padding-top:6px}}
 @media (orientation:portrait){#kv{background-image:url(img/key-p.webp);background-position:50% 50%}#shade{background:linear-gradient(180deg,rgba(14,22,62,.10),rgba(14,22,62,0) 34%,rgba(14,22,62,.10) 60%,rgba(14,22,62,.62))}#home{flex-direction:column}.in{flex:1;width:100%;max-width:34rem;margin:0 auto;grid-template-rows:auto 1fr auto;align-content:space-between}h1{margin:0 -.4rem}.box{align-self:end}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -76,7 +77,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button
 (function(){var n=document.querySelector('#note'),b=document.querySelector('#bar'),t=0;function say(m){if(document.body.classList.contains('ready')||t)return;t=1;b.hidden=true;n.textContent=m}
 var c=document.createElement('canvas'),g=null;try{g=c.getContext('webgl2')}catch(e){}if(!g)say('このブラウザでは、3D の表示（WebGL2）が使えないため、始められません。Meta Quest のブラウザか、新しい Chrome・Safari・Edge で開いてください。');else{var x=g.getExtension('WEBGL_lose_context');x&&x.loseContext()}
 addEventListener('unhandledrejection',function(){say('読みこみに失敗しました。通信を確かめて、ページを開き直してください。')});
-setTimeout(function(){if(!t&&!document.body.classList.contains('ready'))n.textContent='読みこみに時間がかかっています。はじめての時は、約 55 MB を読みこみます。'},25000)})();
+setTimeout(function(){if(!t&&!document.body.classList.contains('ready'))n.textContent='読みこみに時間がかかっています。はじめての時は、約 57 MB を読みこみます。'},25000)})();
 </script>
 <script type="module" src="js/main.js"></script>
 </body>
