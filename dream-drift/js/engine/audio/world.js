@@ -17,6 +17,7 @@ export const AIRS = {
   coral: { ground: 'rollGravel', deep: 1, beds: [['airDeep', 1]], calls: [['bubbles', 1, 3.5], ['whale', 1, 17]], crowd: [[0, 0.04, 0.35]] },
   galaxy: { ground: 'rollGlass', beds: [['airSpace', 1]], calls: [['blip', 0.6, 8], ['twinkle', 0.5, 6]], crowd: [[0, 0.05, 0.7]] },
   angkor: { ground: 'rollGravel', beds: [['airLeaves', 0.5], ['airCicada', 0.7, 0.2, 0.92], ['airWater', 0.6, 0.94, 0.12]], calls: [['bird1', 0.9, 3.5], ['bird2', 0.9, 5], ['hoopoe', 0.8, 9], ['rooster', 0.4, 21]], crowd: [[0, 0.05, 0.6]] },
+  angkorneon: { ground: 'rollRough', beds: [['airNight', 0.7], ['airSpace', 0.35], ['airWater', 0.5, 0.94, 0.12]], calls: [['blip', 0.5, 7], ['twinkle', 0.5, 6], ['frog', 0.5, 9, 0.02, 0.4]], crowd: [[0, 0.07, 1], [0.69, 0.05, 0.7]] },
   phnompenh: { ground: 'rollRough', beds: [['airTown', 1], ['airWater', 0.5, 0.94, 0.3]], calls: [['moto', 1, 5], ['beep', 0.8, 7], ['bikebell', 0.8, 9], ['bird2', 0.4, 14]], crowd: [[0, 0.08, 1], [0.6, 0.08, 0.5], [0.8, 0.06, 0.6]] },
   bokor: { ground: 'rollGravel', beds: [['airWind', 1], ['airLeaves', 0.3]], calls: [['hornbill', 0.7, 13], ['bird2', 0.7, 8], ['bird1', 0.4, 10]], crowd: [[0, 0.04, 0.4]] },
   battambang: { ground: 'rollGrass', beds: [['airLeaves', 0.6], ['airCicada', 0.45, 0.2, 0.9], ['airTown', 0.7, 0.86, 0.16]], calls: [['cowbell', 1, 6], ['cow', 0.8, 15], ['rooster', 0.7, 14], ['bird1', 0.7, 6], ['frog', 0.6, 7, 0.3, 0.7]], crowd: [[0, 0.06, 0.9]] },

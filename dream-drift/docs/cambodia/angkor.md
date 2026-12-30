@@ -12,6 +12,10 @@ Directions: x = east, z = south, so north is -z (same as `angkor.js`). Left and 
 
 ## 0. The verdict on neon
 
+> December 2026: the owner of the game asked for both, the dawn course and a separate cyberpunk night course (`js/courses/angkorneon.js`).
+> What follows stays true for the dawn course: no glow on its stone. The night course keeps the monuments unharmed and nobody drives over anything holy,
+> but the risk described here remains, so show it to a Cambodian reader.
+
 Take it all off. Angkor Wat is a working sacred place and the building on the national flag.
 In 2009, lamps fixed at Angkor Wat became a national row, and a critic of the lights was prosecuted (N).
 A Cambodian player who sees magenta wire on those towers would most likely feel that strangers turned the temple into a nightclub.

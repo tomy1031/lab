@@ -6,6 +6,7 @@ import * as P from './plan.js';
 import { stone, STONE } from './stone.js';
 import { geometry, edging, block } from './models.js';
 import { mirror } from './mirror.js';
+import { edges, tubes } from './neon/edges.js';
 
 const D = 'courses/angkor/', PI = Math.PI, W = -PI / 2, E = PI / 2;   // W, E: a front that looks west, east
 export const FILES = [STONE, ...['temple', 'temple_far', 'gopura', 'gate', 'wall', 'bayon', 'prasat', 'ruins', 'baphuon', 'figures', 'terrace', 'taprohm'].map((n) => D + n + '.glb')];
@@ -17,7 +18,23 @@ export function landmarks(K, { track }) {
     bayon: stone(K, { base: '#98938a', black: 0.75, ochre: 0.3, moss: 0.4, lichen: 0.9 }), giants: stone(K, { base: '#93887a', black: 0.65, ochre: 0.35, moss: 0.25, lichen: 0.75 }), laterite: stone(K, { base: '#97907f', laterite: '#766152', black: 0.85, ochre: 0.08, moss: 0.7, lichen: 0.6 }),
     prohm: stone(K, { base: '#6f6b60', laterite: '#7c5443', black: 0.75, ochre: 0.05, moss: 1.0, lichen: 0.6 }), brick: stone(K, { base: '#97907f', laterite: '#a5654a', black: 0.45, ochre: 0.2, moss: 0.35, lichen: 0.3 }), bark: stone(K, { base: '#bdb1a2', black: 0.35, ochre: 0.1, moss: 0.25, lichen: 0.25, size: 5 }), steps: stone(K, { base: '#ab9a85', laterite: '#8d6a55', black: 0.5, ochre: 0.3, moss: 0.55, lichen: 0.4 }),
   };
-  const put = (file, node, at, { to = 1e9, far = null, farFile = file, mat = M.wat, tint = false, gone = Infinity, ...o } = {}) =>
+  // by night (K.neon) lines of light follow the edges of the buildings, the near model and the far one each with its own
+  const NEON = K.neon && {
+    wat: [{ low: '#19d2ff', high: '#ff2fb4', top: 42, w: 0.17, k: 2.0 }, { angle: 33, min: 0.7, most: 4600 }], gate: [{ low: '#ff8a2a', high: '#ff2fa0', top: 34, w: 0.085, k: 1.5 }, { angle: 44, min: 0.7, most: 3600 }],
+    bayon: [{ low: '#7b3dff', high: '#27f0ff', top: 30, w: 0.075, k: 1.35 }, { angle: 48, min: 1.0, most: 1200 }], ruin: [{ low: '#12e0a8', high: '#27b8ff', top: 18, w: 0.08, k: 1.2 }, { angle: 42, min: 0.8, most: 2200 }], wall: [{ low: '#ff2fa0', high: '#ff8a2a', top: 10, w: 0.07, k: 1.1 }, { angle: 40, min: 2.2, most: 60 }],
+  };
+  const DRAWN = { temple: 'wat', gopura: 'wat', gate: 'gate', bayon: 'bayon', prasat: 'bayon', baphuon: 'bayon', ruins: 'ruin', taprohm: 'ruin', wall: 'wall', terrace: 'bayon' }, NOT = new Set(['tree', 'landing']);
+  // the great faces keep their calm: no lines across them (sizes as in `faces` below)
+  const clean = (foot) => { const f = (x, y, z) => { const s = 1.634, u = Math.abs(x) > Math.abs(z) ? Math.abs(x) : Math.abs(z), v = Math.min(Math.abs(x), Math.abs(z)); return u > 1.5 && v < 0.86 * s && Math.abs(y - foot - 1.72 * s) < 1.35 * s; }; Object.defineProperty(f, 'name', { value: `clean${foot}` }); return f; };
+  const low = (x, y, z, l) => l < 1.9 && y < 15; // the temple: long lines below, every ring of its towers above
+  const calm = { a: clean(1.6), b: clean(2.2) }, onGate = (x, y, z) => (Math.abs(x) < 1.7 && Math.abs(z) > 3 && y > 20.4 && y < 26) || (Math.abs(x) > 9.2 && Math.abs(z) < 1.6 && y > 20.4 && y < 25.6);
+  const lines = (geo, kind, node = '') => ({ geo: edges(geo, { ...NEON[kind][1], skip: kind === 'wat' ? low : kind === 'gate' ? onGate : calm[node.replace('far_', '')] || null }), mat: tubes(K, NEON[kind][0]) });
+  const put = (file, node, at, opts = {}) => {
+    const p = stand(file, node, at, opts), { to = 1e9, far = null, farFile = file, gone = Infinity, keep = 38 } = opts; if (!NEON || !DRAWN[file] || NOT.has(node)) return p;
+    const g = [[file, node], ...(far ? [[farFile, far]] : [])].map(([f, n]) => lines(geometry(`${D}${f}.glb`, n), DRAWN[file], file === 'prasat' ? n : ''));
+    K.place(g.map((v) => v.geo), [].concat(at), { to: far ? [to, Math.min(gone, 420)] : [Math.min(gone, 420)], mat: g[0].mat, name: `${node}-light`, tint: false, cast: false, receive: false, keep }); return p;
+  };
+  const stand = (file, node, at, { to = 1e9, far = null, farFile = file, mat = M.wat, tint = false, gone = Infinity, ...o } = {}) =>
     K.place([geometry(`${D}${file}.glb`, node), ...(far ? [geometry(`${D}${farFile}.glb`, far)] : [])], [].concat(at), { to: far ? [to, gone] : [gone], mat, name: node || file, tint, ...o });
   const still = (list, mat, name, o) => { const m = new THREE.Mesh(joinGeometry(list), mat); m.castShadow = m.receiveShadow = true; m.name = name; Object.assign(m, o); m.matrixAutoUpdate = false; m.updateMatrix(); return K.add(m); };
   const road = (f, d) => { const v = track.pointAt(f * N, d, new THREE.Vector3()), k = ((Math.round(f * N) % N) + N) % N; return { x: v.x, y: v.y, z: v.z, k, T: track.T[k], R: track.R[k] }; };
@@ -39,7 +56,8 @@ export function landmarks(K, { track }) {
   const rails = []; for (const x of [-95.6, -92.2]) for (const z of [-4.5, 4.5]) rails.push({ x, y: 0.5, z }); for (const [x, z] of [[134.6, 21.4], [134.6, 34.6]]) rails.push({ x, y: 0.55, z, ry: 0 }); for (let x = -130; x <= -36; x += 4) if (Math.min(...P.STAIRS.map((s) => Math.abs(s - x))) > 7) rails.push({ x, y: 3.5, z: P.TERRACE.z + 0.5 }); put('figures', 'rail', rails, { mat: M.giants, far: 'rail_far', to: 50, gone: 240 });
 
   const wat = { geo: geometry(`${D}temple_far.glb`, 'half'), mat: M.wat, at: [{ x: P.TEMPLE.x + 4.4, z: 0, ry: W, s: TS }] }, front = { geo: geometry(`${D}gopura.glb`, 'far_half'), mat: M.wat, at: [{ x: P.GOPURA.x, z: 0, ry: W, s: [1.07, 1.12, 1.05] }] };
-  mirror(K, { level: lv, rect: [0, 0, 190, 190] }, [wat, front]); mirror(K, { level: P.WATER + 0.3, rect: P.SEH.rect }, [wat, front]);
+  const shown = [wat, front, ...(NEON ? [wat, front].map((v) => ({ ...lines(v.geo, 'wat'), at: v.at })) : [])];
+  mirror(K, { level: lv, rect: [0, 0, 190, 190] }, shown); mirror(K, { level: P.WATER + 0.3, rect: P.SEH.rect }, shown);
 
   // ---- the two city gates: the public road really runs through them
   const gate = (f, mat) => { const g = road(f, 0), ry = Math.atan2(g.T.x, g.T.z); put('gate', 'half', { x: g.x, y: g.y - 0.08, z: g.z, ry }, { mat, far: 'far_half', to: 115, keep: 90 }); return { ...g, ry }; };
@@ -83,7 +101,8 @@ export function landmarks(K, { track }) {
   for (const s of [1, -1]) { T(12 * s, 12.8, 9.2, 1.0); T(12.2 * s, 0, 9.2, 1.04); T(12 * s, -12.8, 9.2, 1.0); T(0, 13.2 * s, 9.2, 1.04); }
   for (let i = 0; i < 8; i++) { const w = (i * PI) / 4 + PI / 8; T(Math.cos(w) * 6.9, Math.sin(w) * 6.9, 12.2, 0.98); } b.push(at(0, 0, 20.0, 1.2));
   put('prasat', 'a', a, { mat: M.bayon, far: 'far_a', to: 95 }); put('prasat', 'b', b, { mat: M.bayon, far: 'far_b', to: 95 });
-  mirror(K, { level: P.WATER + 0.4, rect: P.BAYON_POOL.rect }, [{ geo: geometry(`${D}bayon.glb`, 'far_half'), mat: M.bayon, at: [{ x: B.x, z: B.z, s: bs }] }, { geo: geometry(`${D}prasat.glb`, 'far_a'), mat: M.bayon, at: a }, { geo: geometry(`${D}prasat.glb`, 'far_b'), mat: M.bayon, at: b }]);
+  const pool = [['bayon', 'far_half', [{ x: B.x, z: B.z, s: bs }]], ['prasat', 'far_a', a], ['prasat', 'far_b', b]].map(([f, nd, at]) => ({ geo: geometry(`${D}${f}.glb`, nd), mat: M.bayon, at }));
+  mirror(K, { level: P.WATER + 0.4, rect: P.BAYON_POOL.rect }, [...pool, ...(NEON ? pool.map((v) => ({ ...lines(v.geo, 'bayon'), at: v.at })) : [])]);
   put('baphuon', 'half', { x: -172, y: -0.3, z: -278, ry: 0.35 }, { mat: M.bayon });
 
   // ---- the small ones
@@ -97,5 +116,10 @@ export function landmarks(K, { track }) {
   const tp = []; for (let z = 0; z > -80; z -= 9.9) if (Math.abs(z + 25) > 9 && Math.abs(z + 62) > 13) tp.push({ x: 132.4, y: -0.5, z, ry: E, s: [1, 0.40, 0.62] }); put('wall', 'wall', tp, { mat: M.prohm });
   put('taprohm', 'gate', { x: 132, y: -0.2, z: -25, ry: W }, { mat: M.prohm }); put('prasat', 'a', { x: 132, y: 6.0, z: -25, ry: 0, s: 1.02 }, { mat: M.prohm, far: 'far_a', to: 90 });
   put('taprohm', 'gallery', { x: 132.6, y: -0.2, z: -62, ry: W }, { mat: M.prohm }); put('taprohm', 'tree', { x: 132.6, y: -0.2, z: -62, ry: W }, { mat: M.bark, far: 'tree_far', to: 70 });
-  return { M, still, road, S, V };
+  // ---- every great face, for the eyes that open at night: middle between the eyes, where it looks, half its width (sizes: bayon.py, gate.py, face.py)
+  const faces = [], F = (o, x, y, z, turn, s, show) => { const c = Math.cos(o.ry), q = Math.sin(o.ry), k = o.s ?? 1; faces.push({ x: o.x + (x * c + z * q) * k, y: o.y + y * k, z: o.z + (z * c - x * q) * k, ry: o.ry + turn, s: s * k, show }); };
+  const tower4 = (o, foot) => { const s = 1.9 * 0.86, r = 1.9 * 0.74 + 0.84 * s; for (let i = 0; i < 4; i++) F(o, Math.sin(i * E) * r, foot + (1.72 - 0.1) * s, Math.cos(i * E) * r, i * E, s, o.y > 9 && (i + faces.length) % 2 === 0); };
+  a.forEach((o) => tower4(o, 1.6)); b.forEach((o) => tower4(o, 2.2)); tower4({ x: 132, y: 6.0, z: -25, ry: 0, s: 1.02 }, 1.6);
+  for (const g of [S, V]) { const o = { x: g.x, y: g.y - 0.08, z: g.z, ry: g.ry }; for (const t of [0, PI]) F(o, 0, 19.9 + 1.56 * 2.1, Math.cos(t) * (2.35 + 0.84 * 2.1), t, 2.1, false); for (const t of [E, -E]) F(o, Math.sin(t) * (8.85 + 0.84 * 1.85), 19.9 + 1.56 * 1.85, 0, t, 1.85, false); }
+  return { M, still, road, S, V, faces };
 }

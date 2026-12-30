@@ -41,11 +41,11 @@ function mirrored(K, mat, level, rect, strength) {
 /** things: [{ geo, mat, at: [{ x, y, z, ry, s }] }] as they stand in the world */
 export function mirror(K, { level, rect, strength = 1 }, things) {
   const o = new THREE.Object3D(), all = [], f = new THREE.Vector3(), [cx, cz, w, d] = rect, corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [cx + (i * w) / 2, cz + (j * d) / 2]);
-  for (const { geo, mat, at } of things) {
-    const m = new THREE.InstancedMesh(geo, mirrored(K, mat, level, rect, strength), at.length);
+  for (const { geo, mat, at } of things) { // (the neon lines bring a material of their own for the water)
+    const wet = mat.userData.wet, m = new THREE.InstancedMesh(geo, wet ? wet(level, rect, strength, kitTexture(PATHS.water, { srgb: false })) : mirrored(K, mat, level, rect, strength), at.length);
     at.forEach((p, i) => { o.position.set(p.x, p.y || 0, p.z); o.rotation.set(0, p.ry || 0, 0); const s = p.s ?? 1; o.scale.set(...(Array.isArray(s) ? s : [s, s, s])); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
     m.matrixAutoUpdate = false; m.matrix.makeScale(1, -1, 1).setPosition(0, 2 * level, 0); m.matrixWorldNeedsUpdate = true;
-    m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.renderOrder = 0; m.name = 'in-the-water'; K.add(m); all.push(m);
+    m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.renderOrder = wet ? 1 : 0; m.name = 'in-the-water'; K.add(m); all.push(m);
   }
   K.every((dt, t, cam) => { // only for who stands near this water and looks at it
     const p = cam.position, near = Math.hypot(Math.max(Math.abs(p.x - cx) - w / 2, 0), Math.max(Math.abs(p.z - cz) - d / 2, 0)) < 90; if (cam.isPerspectiveCamera) f.set(0, 0, -1).applyQuaternion(cam.quaternion);

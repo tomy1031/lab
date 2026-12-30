@@ -1,5 +1,5 @@
 // main.js — DREAM DRIFT: boots the renderer, runs the title attract mode, the menus (controller, keyboard,
-// touch or hand cursor), races and the four-course Grand Prix. Test hooks live on window.DD.
+// touch or hand cursor), races and the Grand Prix. Test hooks live on window.DD.
 import * as THREE from 'three';
 import { Renderer } from './engine/renderer.js';
 import { Input } from './engine/input.js';
@@ -365,7 +365,7 @@ function menuFocus(el, pick) {
 }
 const coursePic = ({ id, theme: { look: { sky = {} } = {}, sky: old = {} } }) => `url(img/course-${id}.jpg), linear-gradient(135deg, ${sky.zenith || old.top || '#4a86cc'}, ${sky.horizon || old.horizon || '#ffd9b0'})`;
 function buildCourseGrid() {
-  $('coursegrid').innerHTML = CUPS.map((cup) => `<div class="cuprow"><div class="cupc ot"><img alt="" src="assets/ui/cup-${cup.id}-gold.webp">${cup.name.replace('カップ', '<br>カップ')}</div>${cup.courses.map((i) => {
+  $('coursegrid').innerHTML = CUPS.map((cup) => `<div class="cuprow${cup.courses.length > 4 ? ' five' : ''}"><div class="cupc ot"><img alt="" src="assets/ui/cup-${cup.id}-gold.webp">${cup.name.replace('カップ', '<br>カップ')}</div>${cup.courses.map((i) => {
     const c = COURSES[i];
     return `<button class="course" data-nav${i === state.courseIdx ? ' data-default' : ''} data-course="${i}" style="background-image:${coursePic(c)}"><div class="nm">${wbr(c.name)}</div></button>`;
   }).join('')}</div>`).join('');
@@ -398,7 +398,7 @@ function disposeWorld() {
 function loadCourse(idx) {
   disposeWorld();
   const course = COURSES[idx];
-  for (const c of COURSES) if (c !== course) release(`courses/${c.id}/`); // the other courses' own models and textures
+  for (const c of COURSES) if (c !== course && !course.assets?.some((f) => f.startsWith(`courses/${c.id}/`))) release(`courses/${c.id}/`); // the other courses' own models and textures (the two nights of Angkor share theirs)
   state.world = buildWorld(course, { shadowSize: renderer.q.shadowSize, quality: renderer.qname });
   renderer.setScene(state.world.scene, camera, course.theme.bloom);
   return course;
@@ -649,6 +649,7 @@ function onRaceEvent(type, d) {
       break;
     case 'trainbell': audio.play('bell', d.vol); break;
     case 'trainhorn': audio.play('horn', d.vol); break;
+    case 'gazecharge': case 'gazefire': audio.play(type, d.vol); break; // the stone faces open their eyes, and look
     case 'pad': if (mine) { audio.play('pad'); rumble(0.4, 160, 'pad', 0.4); } break;
     case 'jump': if (mine) audio.play('jump'); break;
     default:
@@ -1066,8 +1067,9 @@ DD.debug = {
   },
   setKart(st, k = state.me) { if (k) for (const [key, v] of Object.entries(st)) { if (v && typeof v === 'object' && !Array.isArray(v) && k[key]) Object.assign(k[key], v); else k[key] = v; } return !!k; },
   freeze(on = true) { state.frozen = on; },
+  hazards: () => state.world?.hazards || [],
   emit(type, d = {}) { onRaceEvent(type, { kart: state.me, ...d }); },
-  gpFinal(totals) { const cup = CUPS.find((c) => c.courses.includes(state.courseIdx)) || CUPS[0]; state.gp = { cup, index: 3, totals: new Map(Object.entries({ ...Object.fromEntries(state.race.standings().map((k, i) => [k.char.id, 53 - i * 7])), ...totals })), results: [], roster: null }; state.inRace = false; showGPFinal(); },
+  gpFinal(totals) { const cup = CUPS.find((c) => c.courses.includes(state.courseIdx)) || CUPS[0]; state.gp = { cup, index: cup.courses.length - 1, totals: new Map(Object.entries({ ...Object.fromEntries(state.race.standings().map((k, i) => [k.char.id, 53 - i * 7])), ...totals })), results: [], roster: null }; state.inRace = false; showGPFinal(); },
   hud(on) { hud?.show(on); },
   // fast-forward the cameras (title cuts, course intro, chase) and record frames where the lens is inside a
   // scenery object (bounding spheres of every mesh / instance outside the road and the race)

@@ -211,6 +211,11 @@ export class AIDriver {
       const row = race.items.nextRow(k.prog, 18);
       if (row) for (const b of row.boxes) if (b.active) things.push(b.d, 1.5, k.item ? -1 : -2.6);
     }
+    // eyes that sweep the road with beams: where will they be when this kart gets there?
+    for (const h of race.hazards) if (h.gazes && !k.untouchable) for (const g of h.gazes) {
+      const m = wrap(g.prog - k.prog); if (m < -2 || m > 42) continue;
+      const d = h.ahead(g, Math.max(0, m) / speed); if (d !== null) things.push(d, 3.6, 3 + 5 * this.wit);
+    }
     const shut = race.crossingAhead?.(k, 90); // the barriers are down: no time for a boost
     for (const p of race.pads) {
       if (p.kind !== 'boost') continue;

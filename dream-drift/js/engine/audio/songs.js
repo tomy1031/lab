@@ -171,6 +171,37 @@ const angkor = S({
 });
 angkor.inst.gong = ['gong', { send: 0.3, fixed: 1, calm: 1 }];
 
+// アンコール ネオンナイト: the five tones again, now in A minor and with the lights on — roneat and gong circle riding on a machine:
+// big four-to-the-floor drums, running synth bass, a saw lead that answers the bamboo; the fiddle has the bridge
+const angkorneon = S({
+  gain: 1.05, bpm: 144, room: { sec: 1.8 }, echo: 0.75, form: 'I A A2 B A3 C B2', loop: 1,
+  inst: {
+    lead: ['synlead', { lu: -1, pan: 0.05, send: 0.3, echo: 0.3 }], ron: ['roneat', { lu: -2, pan: 0.28, send: 0.3, calm: 1 }], kong: ['kong', { lu: -8, pan: -0.35, send: 0.35, calm: 1 }], tro: ['tro', { lu: -1.5, pan: -0.1, send: 0.45, echo: 0.2 }], bass: ['synbass', { lu: -3, lo: 33 }],
+    fig: ['synpluck', { lu: -10, pan: -0.42, lo: 57, send: 0.2, echo: 0.25, calm: 1 }], str: ['strings', { mid: 64, send: 0.35, calm: 1 }], cho: ['choir', { mid: 62, send: 0.5, calm: 1 }], bell: ['bellsyn', { pan: 0.45, lo: 69, send: 0.4, layer: 'first' }], br: ['brass', { lu: -5, pan: -0.15, send: 0.35 }], stab: ['brass', { pan: 0.25, mid: 62, send: 0.25, layer: 'fin' }],
+  },
+  grooves: {
+    a: { kickBig: 'x...x...x...x...', snareBig: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', hatOpen: '..x...x...x...x.', skorMid: '......x....x..x.', ching: 'x.......x.......' },
+    b: { kickBig: 'x...x...x...x..x', snareBig: '....x.......x..o', hat: 'xoxoxoxoxoxoxoxo', hatOpen: '..x...x...x...x.', skor: 'x..x....x..x....', skorMid: '......x....x.x..', skorSlap: '..x.x...x.x...xx', clap: '....x.......x...', ching: 'x...x...x...x...' },
+    c: { skor: 'x..x..x.x..x..x.', skorMid: '..x..x....x..x..', skorSlap: '....x..x....x..x', ching: 'x.......x.......', chap: '....x.......x...', kickBig: 'x.......x.......' },
+    d: { kickBig: 'x.......x.......', ching: 'x.......x.......', chap: '....x.......x...', skor: 'x.....x.x.....x.' },
+    fill: { kickBig: 'x...x...x...x...', snareBig: '....x..xx.xxxxXX', skorSlap: '..x..x.x.x.x....', swell: 'x...............' },
+  },
+  kit: { hatOpen: { layer: 'sp' }, skorSlap: { layer: 'sp' }, skorMid: { layer: '' }, clap: { layer: 'fin' } },
+  parts: {
+    I: { ch: 'Am|Am|F|G', dr: 'd', fill: 'fill', bass: '$1 - - - - - - -', cho: '@x - - - - - - -', fig: '#0 1 2 3 2 1 2 3 4 3 2 3 2 1 2 1', ron: 'a4 c5 d5 e5 g5 e5 d5 c5|a4 c5 d5 e5 a5 g5 e5 d5|c5 d5 e5 g5 a5 g5 e5 c5|d5 e5 g5 a5 c6 a5 g5 e5', kong: 'a3 . e4 . a4 . e4 .|a3 . e4 . c5 . e4 .|f4 . c5 . a4 . c5 .|g4 . d5 . b4 . d5 .' },
+    A: { ch: 'Am|Am|F|G|Am|C|F G|Am', dr: 'a', bass: '$1 . 1 8 . 1 5 7', fig: '#0 1 2 3 2 1 2 3 4 3 2 3 2 1 2 1', str: '@x - - - - - - -', bell: '#0 . 2 . 4 . 2 . 3 . 2 . 4 . 3 .', stab: '@x . . x . . x .', kong: 'a3 . e4 . a4 . e4 .|a3 . e4 . c5 . e4 .|f4 . c5 . a4 . c5 .|g4 . d5 . b4 . d5 .|a3 . e4 . a4 . e4 .|c4 . g4 . e4 . g4 .|f4 . c5 . g4 . d5 .|a3 . e4 . a4 . . .',
+      ron: 'a5 - e5 g5 - e5 d5 e5|c5 d5 e5 d5 c5 - a4 -|c5 - d5 e5 - g5 a5 -|g5 a5 g5 e5 d5 - - .|a5 - c6 a5 - g5 e5 g5|e5 g5 e5 d5 c5 - d5 e5|a5 - g5 e5 d5 e5 g5 e5|a5 - - - - - . .' },
+    A2: { from: 'A', dr: 'b', fill: 'fill', lead: '. . . . . . . .|. . . . . a5 c6 d6|e6 - - - d6 - c6 -|d6 - - - - - . .|. . . . . . . .|. . . . . e5 g5 a5|c6 - - a5 b5 - - g5|a5 - - - - - . .' },
+    A3: { from: 'A', dr: 'b', fill: 'fill', lead: '= ron', br: 'a4 - - - - - e4 -|c5 - - - - - - -|f4 - - - a4 - - -|g4 - - - b4 - - -|c5 - - - - - e5 -|g5 - - - e5 - - -|f5 - - - d5 - - -|e5 - - - - - . .', ron: 'a5 c6 a5 g5 e5 g5 a5 e5|g5 e5 d5 e5 c5 d5 e5 g5|a5 g5 e5 c5 d5 e5 g5 a5|b5 a5 g5 e5 d5 e5 g5 d5|e5 g5 a5 c6 a5 g5 e5 a5|g5 e5 c5 d5 e5 g5 a5 g5|a5 c6 a5 g5 b5 d6 b5 g5|a5~ - - - - - . .' },
+    B: { ch: 'F|G|Em|Am|F|G|C|E', dr: 'b', fill: 'fill', bass: '$1 . 1 . 5 . 1 8', str: '@x - - - - - - -', fig: '#4 3 2 1 4 3 2 1 5 3 2 1 5 3 2 1', stab: '@x - - x - - x -', bell: '#4 . 3 . 2 . 3 . 5 . 4 . 3 . 4 .',
+      tro: 'a5 - - - c6 - a5 g5|b5 - - - - a5 g5 -|e5 - g5 - b5 - - g5|a5 - - - - - e5 g5|a5 - - - c6 - d6 c6|b5 - d6 - - - b5 -|c6 - b5 - g5 - e5 -|g#5 - - - b5 - - -', ron: '. . . . . . . .|. . . . . . d6 b5|. . . . . . . .|. . e5 g5 a5 c6 . .|. . . . . . . .|. . . . . . d6 b5|. . . . . . . .|e5 g#5 b5 e6 d6 b5 g#5 e5' },
+    B2: { from: 'B', lead: '= tro', cho: '@x - - - - - - -', br: '. . . . f4 a4 c5 -|. . . . g4 b4 d5 -|. . . . e4 g4 b4 -|. . . . a4 c5 e5 -|. . . . f4 a4 c5 -|. . . . g4 b4 d5 -|c5 - - e5 - - g5 -|g#5 - - - - - . .' },
+    C: { ch: 'Am|G|F|E|Am|G|F|E', dr: 'c', fill: 'fill', bass: '$1 - - 1 . . 5 .', cho: '@x - - - - - - -', kong: 'a4 - - - e4 - - -|g4 - - - d4 - - -|f4 - - - c5 - - -|e4 - - - b4 - - -|a4 - - - c5 - - -|b4 - - - d5 - - -|c5 - - - a4 - - -|b4 - - - e4 - - -',
+      ron: 'a5 g5 e5 d5 e5 d5 c5 a4 c5 d5 e5 g5 a5 . . .|. . . . . . . . b5 a5 g5 d5 e5 g5 b5 .|c6 a5 g5 e5 g5 e5 d5 c5 d5 e5 g5 a5 c6 . . .|. . . . . . . . b5 g#5 e5 d5 e5 g#5 b5 .|a5 c6 a5 g5 a5 g5 e5 d5 e5 d5 c5 d5 e5 g5 a5 c6|d6 b5 g5 d5 g5 b5 d6 g6 d6 b5 g5 d5 b4 d5 g5 b5|c6 a5 f5 c5 f5 a5 c6 f6 c6 a5 f5 c5 a4 c5 f5 a5|b5~ - - - - - - - e6~ - - - - - - -',
+      lead: '. . . . . . e6 -|d6 - - - - - . .|. . . . . . c6 -|b5 - - - - - . .|e6 - - - c6 - - -|d6 - - - b5 - - -|c6 - - - a5 - - -|b5 - - - e6 - - -' },
+  },
+});
+
 // プノンペンの夕ぐれ: a dance band of an evening by the river — small organ, twanging guitar, round-dance drums, roneat answering, fiddle singing
 const phnompenh = S({
   gain: 1.13, bpm: 140, swing: [0.25, 0.1], room: { sec: 1.2 }, echo: 0.5, form: 'I A A2 B A2 C', loop: 1,
@@ -287,5 +318,5 @@ const comet = S({ gain: 1.07, bpm: 172, room: { sec: 1.0 }, echo: 0.5, form: 'A'
   grooves: { a: { kickBig: 'x...x...x...x...', clap: '....x.......x...', hatOpen: '..x...x...x...x.', tamb: 'xoxoxoxoxoxoxoxo' } },
   parts: { A: { ch: 'Fmaj7|G|Am7|G|Fmaj7|G|Abmaj7|Bb', dr: 'a', bass: '$1 . 8 . 1 . 8 1 1 . 8 . 1 8 5 8', fig: '#0 2 4 2 1 3 5 3 0 2 4 2 1 3 5 3', gl: '#5 . 4 . 3 . 4 .', br: '@x . . x . . x .', lead: 'a5 - c6 e6 - c6 d6 -|b5 - - g5 - - d6 b5|c6 - e6 a6 - g6 e6 -|d6 - - b5 - - g5 -|a5 - c6 e6 - c6 d6 -|b5 - - d6 - - g6 -|eb6 - c6 - g6 - eb6 -|f6 - - - d6 - f6 -' } } });
 
-export const SONGS = { menu, candy, forest, coral, galaxy, angkor, phnompenh, bokor, battambang, result, comet, jFinal, jWin, jGood, jOk };
+export const SONGS = { menu, candy, forest, coral, galaxy, angkor, angkorneon, phnompenh, bokor, battambang, result, comet, jFinal, jWin, jGood, jOk };
 for (const s of Object.values(SONGS)) for (const g of Object.values(s.grooves)) for (const k of Object.keys(g)) if (typeof g[k] !== 'string') delete g[k];

@@ -67,9 +67,13 @@ SPECIES.angkorGiant = { f: giant, H: 24, r: 13, pal: 'jungle', near: 62, mid: 16
 SPECIES.angkorMast = { f: mast, H: 30, r: 8, pal: 'jungle', near: 60, mid: 170 };
 SPECIES.angkorThicket = { f: thicket, H: 9, r: 4.5, pal: 'jungle', near: 42, mid: 120 };
 
-const TALL = { leaf: ['#1d4526', '#3f7334', '#98ae52'], bark: '#c9bba6' }, LOW = { leaf: ['#17391f', '#35682e', '#86a043'], bark: '#7d6a55' };
+const DAY = { tall: { leaf: ['#1d4526', '#3f7334', '#98ae52'], bark: '#c9bba6' }, low: { leaf: ['#17391f', '#35682e', '#86a043'], bark: '#7d6a55' } };
+
+// by night the leaves keep only a little colour of their own: blue and violet in the shade, a breath of light on the tips
+const NIGHT = { tall: { leaf: ['#120f3c', '#2a3a86', '#5a86d8'], bark: '#6f6a9c', glow: 0.10 }, low: { leaf: ['#0d1836', '#1d4a72', '#2f9aa8'], bark: '#4a4474', glow: 0.12 }, wide: { leaf: ['#22103f', '#5a2a8c', '#c25ac8'], bark: '#5a4c80', glow: 0.22 }, silk: { leaf: ['#0c2a3c', '#1a7a78', '#5cf0c0'], bark: '#8a80b0', glow: 0.35 } };
 
 export function planting(K, { track }) {
+  const n = K.neon && NIGHT, TALL = n ? n.tall : DAY.tall, LOW = n ? n.low : DAY.low, wide = (p) => (n ? n.wide : p), palm = n ? { palette: { ...n.tall, dead: '#3a3560' } } : {}, fern = n ? { palette: n.low } : {};
   K.keep({ rect: [0, 0, P.MOAT.out * 2 + 8, P.MOAT.out * 2 + 8] }, P.SEH, P.SRAH_SRANG, P.CITY_MOAT, P.BAYON_POOL, P.RIVER, { rect: [P.BAYON.x, P.BAYON.z, 66, 76] }, { rect: [P.TA_KEO.x, P.TA_KEO.z, 52, 48] }, { poly: [[50, -120], [96, -118], [82, -140], [56, -146]] },
     { rect: [-84, -256, 104, 26] }, { rect: [-172, -278, 70, 60] }, { rect: [-65, -205, 70, 14] }, { rect: [10, -241, 26, 20] }, { rect: [5, -181, 26, 20] }, { rect: [-266, -70, 28, 28] }, { rect: [133, -40, 14, 92] }, { rect: [128, 28, 20, 20] }, { rect: [138, -62, 24, 30] });
   for (const [f, a, b] of [[P.SOUTH_GATE, -34, 14], [P.VICTORY_GATE, -34, 16]]) { const p = track.pointAt(f * track.N + a / track.step, 0), q = track.pointAt(f * track.N + b / track.step, 0); K.keep({ path: [[p.x, p.z], [q.x, q.z]], width: 32 }); } // nothing stands in front of the city gates
@@ -81,19 +85,19 @@ export function planting(K, { track }) {
   K.trees('angkorThicket', K.around({ n: 620, min: 42, max: 300, gap: 8, where: woods }), { height: [11, 19], variants: 3, palette: LOW, near: 0.5, tint: 0.25, cast: false });
   K.trees('angkorMast', K.around({ n: 260, min: 36, max: 220, gap: 11, where: woods }), { height: [25, 36], variants: 3, palette: TALL, near: 0.6, tint: 0.2, cast: false });
   K.trees('bush', K.beside({ n: 240, min: 1.5, max: 22, gap: 2.4, where: woods }), { height: [0.7, 1.9], variants: 2, palette: LOW, cast: false });
-  K.trees('fern', K.beside({ n: 260, min: 0.8, max: 12, gap: 1.6, where: woods }), { variants: 2, cast: false });
+  K.trees('fern', K.beside({ n: 260, min: 0.8, max: 12, gap: 1.6, where: woods }), { variants: 2, cast: false, ...fern });
   // the road to the South Gate runs under a roof of leaves: wide old crowns that meet over the asphalt
   const arch = []; for (const [from, to, n] of [[0.752, 0.828, 15]]) for (let i = 0; i < n; i++) { const f = from + ((to - from) * (i + 0.5)) / n, k = Math.round(f * track.N) % track.N, s = i % 2 ? 1 : -1, p = track.pointAt(f * track.N, s * (track.wallD(k) + 3 + ((i * 5) % 3) * 1.2)); arch.push({ x: p.x, z: p.z, h: 21 + ((i * 7) % 5) * 1.5 }); }
-  K.trees('angkorGiant', arch, { variants: 2, seed: 4, palette: { leaf: ['#1c4526', '#3d7232', '#96b050'], bark: '#7d6f60' } });
-  K.trees('angkorSilk', [{ x: 132.6, z: -62, y: -0.2, ry: -Math.PI / 2 }], { height: [30, 30], variants: 1, lean: 0, palette: { leaf: ['#285a2c', '#548c3a', '#b0c465'] } });
+  K.trees('angkorGiant', arch, { variants: 2, seed: 4, palette: wide({ leaf: ['#1c4526', '#3d7232', '#96b050'], bark: '#7d6f60' }) });
+  K.trees('angkorSilk', [{ x: 132.6, z: -62, y: -0.2, ry: -Math.PI / 2 }], { height: [30, 30], variants: 1, lean: 0, palette: n ? n.silk : { leaf: ['#285a2c', '#548c3a', '#b0c465'] } });
   // Phnom Bakheng: a wooded hill
   const hill = []; for (let i = 0; i < 95; i++) { const a = i * 2.39996, r = Math.sqrt((i + 1.5) / 96) * P.BAKHENG.r * 0.92; if (r > 9) hill.push({ x: P.BAKHENG.x + Math.cos(a) * r, z: P.BAKHENG.z + Math.sin(a) * r }); }
   K.trees('angkorThicket', hill.filter((p) => p.x > -400), { height: [10, 16], variants: 2, palette: LOW, near: 0.5, tint: 0.25, cast: false });
   // inside the outer wall of the temple: forest all round, the lawn in front with a few palms
   const isl = []; for (let i = 0; i < 260 && isl.length < 120; i++) { const a = i * 2.39996, x = Math.sin(i * 12.9898) * 63, z = Math.sin(i * 78.233 + 1) * 63; void a; if (Math.max(Math.abs(x - 14), Math.abs(z)) > 50 && x > -48) isl.push({ x, z }); }
-  K.trees('angkorThicket', isl, { height: [6, 10], variants: 3, palette: { ...LOW, leaf: ['#17351f', '#2f5a2c', '#667f3f'] }, tint: 0.25, cast: false });
-  K.trees('sugarPalm', [[-34, -30], [-40, 26], [-30, -47], [-36, 48], [-47, -39], [-46, 37], [-110, -20], [-106, -36], [-150, -17], [-139, -20.5], [-167, -18], [-198, -72], [-162, -68], [-181, -66], [-128, 16], [127, 40], [128.5, 18], [-34, -193], [-133, -209]].map(([x, z]) => ({ x, z })), { height: [14, 21] });
-  K.trees('angkorGiant', [[-26, -248], [-132, -262], [-108, -190], [-26, -205], [-126, 27], [-150, 24], [-176, 26], [-196, 30], [-88, 128], [150, 66]].map(([x, z]) => ({ x, z })), { height: [15, 19], variants: 2, palette: { leaf: ['#23502a', '#4c8236', '#a9c05a'], bark: '#75685a' } });
-  K.grass({ kind: 'lawn', min: 0.3, max: 15, height: 1.2, colors: { root: '#38562a', tips: ['#5f8d3a', '#94a650'] }, where: (x, z) => 1 - forest(x, z) * 0.85 });
+  K.trees('angkorThicket', isl, { height: [6, 10], variants: 3, palette: n ? LOW : { ...LOW, leaf: ['#17351f', '#2f5a2c', '#667f3f'] }, tint: 0.25, cast: false });
+  K.trees('sugarPalm', [[-34, -30], [-40, 26], [-30, -47], [-36, 48], [-47, -39], [-46, 37], [-110, -20], [-106, -36], [-150, -17], [-139, -20.5], [-167, -18], [-198, -72], [-162, -68], [-181, -66], [-128, 16], [127, 40], [128.5, 18], [-34, -193], [-133, -209]].map(([x, z]) => ({ x, z })), { height: [14, 21], ...palm });
+  K.trees('angkorGiant', [[-26, -248], [-132, -262], [-108, -190], [-26, -205], [-126, 27], [-150, 24], [-176, 26], [-196, 30], [-88, 128], [150, 66]].map(([x, z]) => ({ x, z })), { height: [15, 19], variants: 2, palette: wide({ leaf: ['#23502a', '#4c8236', '#a9c05a'], bark: '#75685a' }) });
+  K.grass({ kind: 'lawn', min: 0.3, max: 15, height: 1.2, colors: n ? { root: '#1a2a4c', tips: ['#2c5a84', '#4a48a0'] } : { root: '#38562a', tips: ['#5f8d3a', '#94a650'] }, where: (x, z) => 1 - forest(x, z) * 0.85 });
   void track; void lawn; void island;
 }
