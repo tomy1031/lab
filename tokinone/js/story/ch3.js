@@ -52,11 +52,32 @@ export const ch3 = {
         L切: 待ったまま、止まっちゃったんだ。
         ? 助けに 行こう／どうすれば いい？
         L: ……うん。なにか、方法が ある はず。
-        L: おくに、もう 一つ 部屋が ある みたい。`); ask(g, '待ったまま 止まって いる 三人を、どうすれば 助けられるか'); await go(g, '書庫の おくへ 進もう', V(D.X(12), D.Y, D.Z(10)), 3.4); await talk(g, W, `
+        @w .8
+        L切: …………もう 一さつ、あるね。「丘の 記録」。
+        ? 読んで みよう／むりに 読まなくて いい
+        L無: ……ううん。読む。`); await use(g, bk(15, 5), '黒い 本を 読む', { goal: 'エルシーと、黒い 本を 読もう', r: 2.5 }); l.faceTo(bk(15, 5)); g.snd.music(null, { out: 2 }); await talk(g, W, `
+        記録: 「丘の 記録。800年 秋。／影の 軍、時の鐘の 舌を うばう」
+        記録: 「鐘守は、ひもを はなさなかった。／その 朝、死す」
+        @w 1
+        記録: 「影の 主は、黒い 塔に 住む 男。／もとは、時計職人 だったと いう」
+        @w 1.8
+        L無: …………。
+        : （お父さんの 日記に、書いて あった。／　「手から、油の においが した」）
+        L切: ……あの 夜の、お客さん。
+        L切: オルドさん、だったんだ。
+        @w 1.4
+        L悲: お父さん、スープを 出したんだよ。
+        L怒: ……なのに。
+        @w 1.8
+        ? エルシー……／（となりに 立つ）
+        L無: ……ごめん。いまは、しゃべりたく ない。
+        : （エルシーは、泣かなかった。／　会って から、はじめての ことだった）`); g.snd.music('still', { v: .7, in: 3 }); know(g, 'エルシーの 父を うばったのは、オルドの 影の 軍だった'); solved(g, 'お父さんを たずねて 来た、油の においの 男は だれか'); diary(g, 'oil'); await talk(g, W, `
+        @w .6
+        L無: ……おくに、もう 一つ 部屋が ある。行こう。`); ask(g, '待ったまま 止まって いる 三人を、どうすれば 助けられるか'); await go(g, '書庫の おくへ 進もう', V(D.X(12), D.Y, D.Z(10)), 3.4); await talk(g, W, `
         L: とびらに、鐘の 絵が 四つ。……それに、小さな 鐘が ならんでる。
         : （順番に 鳴らす、しかけの ようだ。／　もしかして、あの うた？）`); const c = S.C; await chimes(g, [-2.7, -.9, .9, 2.7].map((x) => V(c.x + x, D.Y, c.z - .8)), { goal: '四つの 鐘を、鐘守の うたの 順番で 鳴らそう', hint: '低い 鐘から、だんだん 高く……\nうたを 思い出そう', ry: 0 }); await g.openGate('Y'); await talk(g, W, `
         L驚: ひらいた！ やっぱり、鐘守の うただ！
-        L微: ……お父さんの うたが、鍵だったんだね。`); const b = S.B; const bm = propMesh('books', 2.2); bm.position.set(b.x, D.Y + .9, b.z); const tb = new T.Mesh(new T.CylinderGeometry(.5, .6, .9, 14), new T.MeshLambertMaterial({ color: '#8c8a94' })); tb.position.set(b.x, D.Y + .45, b.z); g.stage.scene.add(tb, bm); g.thing({ m: tb, r: 0, pos: () => b }); g.world.solid.add(g.world.solid.cells, { x: b.x, z: b.z, r: .6, y0: D.Y - 1, y1: D.Y + 2 }, 1); await use(g, b, '古い 本を ひらく', { m: bm, goal: '台の 上の 古い 本を 読もう', dy: 1.1 }); g.snd.music('memory', { v: .6, in: 2 }); await talk(g, W, `
+        L切: ……お父さんの、うただ。`); const b = S.B; const bm = propMesh('books', 2.2); bm.position.set(b.x, D.Y + .9, b.z); const tb = new T.Mesh(new T.CylinderGeometry(.5, .6, .9, 14), new T.MeshLambertMaterial({ color: '#8c8a94' })); tb.position.set(b.x, D.Y + .45, b.z); g.stage.scene.add(tb, bm); g.thing({ m: tb, r: 0, pos: () => b }); g.world.solid.add(g.world.solid.cells, { x: b.x, z: b.z, r: .6, y0: D.Y - 1, y1: D.Y + 2 }, 1); await use(g, b, '古い 本を ひらく', { m: bm, goal: '台の 上の 古い 本を 読もう', dy: 1.1 }); g.snd.music('memory', { v: .6, in: 2 }); await talk(g, W, `
         『四つの 鐘の 書』: 「丘に 朝の鐘。海に 昼の鐘。／森に 夕の鐘。山に 夜の鐘」
         『四つの 鐘の 書』: 「ひとつ 鳴れば、時は 一日 すすむ」
         『四つの 鐘の 書』: 「四つ そろえば、その 音は 島の はてまで／とどき、あらゆる 影を はらう」

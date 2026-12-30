@@ -107,8 +107,31 @@ export const ch4 = {
         L泣: 「つまんない」なんて、言っちゃって。……ごめんね。
         @w 1.4
         Y切: ……とどけて、よかった。
-        Y: 「とどかない 手紙は ない」。おそくなる ことは、あっても。`); know(g, 'お父さんの 鐘は、吹雪の 中の 子を 助けて いた。「おなじ だから、わかった」'); p.walkTo(V(76, 0, 20)); g.snd.music('camp', { v: .7, in: 2 }); l.faceTo(g.player.head); await talk(g, W, `
-        L微: ……ねえ、旅人さんの ことも、おしえて。
+        Y: 「とどかない 手紙は ない」。おそくなる ことは、あっても。`); know(g, 'お父さんの 鐘は、吹雪の 中の 子を 助けて いた。「おなじ だから、わかった」'); p.walkTo(V(76, 0, 20)); g.snd.music('camp', { v: .7, in: 2 }); l.faceTo(g.player.head); await g.wait(1.6); await talk(g, W, `
+        L無: ……ねえ、旅人さん。
+        L無: わたし、オルドさんを 助けたく ない。
+        @w 1.6
+        ? うん／どうして？
+        L怒: だって、お父さんを うばったんだよ。
+        L切: ……でも。いちばん いやなのは、そこじゃ ないの。
+        @w .8
+        L悲: 「鐘が 鳴る たびに、むすめが 消えて いく」。／だから、オルドさんは 鐘を 止める。
+        L悲: わたしは……鐘が 止まると、あなたが 消えちゃう。／だから、鳴らす。
+        @w 1.6
+        L泣: おなじ なんだもん。
+        L泣: わたしが オルドさんでも、きっと、おなじ ことを した。
+        @w 1.8
+        ? それでも、鳴らす？
+        L無: …………。
+        @w 1
+        L: 鳴らすよ。
+        L切: ミアちゃんが、もう いちど 消えちゃっても。／……それでも、鳴らす。
+        L悲: ひどいね、わたしも。
+        ? いっしょに 鳴らす／ひどくなんか ない
+        0> L切: ……うん。ふたりなら、もてる。
+        1> L切: ……ううん。ひどいよ。でも、もう きめたの。`); diary(g, 'anger'); know(g, 'オルドは むすめが 消えない ために 鐘を 止め、エルシーは あなたが 消えない ために 鐘を 鳴らす'); await g.wait(1.4); await talk(g, W, `
+        L微: ……へんな 話、しちゃった。
+        L微: ねえ、旅人さんの ことも、おしえて。
         L: あなたの 村って、どんな ところ？ いちばん すきな 場所は？`); const q = await g.ui.choose(['井戸の そばの、朝', '丘から 見る 夕日', 'ばあちゃんの 台所']); g.save.flags.q1 = q; await g.say(l, ['井戸の そばの、朝。……うん、いいね。みんなの「おはよう」が きこえそう。', '丘の 夕日。……それ、わたしも いちばん すき！', '台所かあ。……いい においが しそう。こげた におい？ ふふっ。'][q], { fun: .7 }); await talk(g, W, `
         L微: おぼえとくね。
         ? どうして？
@@ -214,8 +237,9 @@ export const ch4 = {
         L: あと 一つ。わたしたちの 鐘！`); g.sfx('roar'); const m = await boss(g, 'shogun', -88, 108, kage2(), { hits: 56, pow: .22, lv: g.st.lv }); await talk(g, W, `
         影の 大将軍: ……ナラスナ。アシタヲ、ヨブナ……！
         L怒: 鐘の まえに 立ちふさがって……！ 旅人さん、いこう！`); g.player.bound = { x: -76, z: 97, r: 24 }; await m.begin(); g.player.bound = null; g.peace = true; const bp = V(MP.bell[0], 0, MP.bell[1]); l.busy = 1; l.walkTo(Bpos(-.9, .7)); await go(g, 'さいごの 鐘、丘の「朝の鐘」を 鳴らそう！', bp, 1.7); l.setPose('rope'); await talk(g, W, `
-        L: せーの、で いくよ。
-        L怒: ……お父さん。みんな。見てて！`); await g.pullRope(1); for (const f of [294, 220, 330]) { g.sfx('bell', f); await g.wait(.35); } g.snd.music('theme', { v: .95, in: 1 }); await g.wave(V(bp.x, 36, bp.z), { sec: 6, r: 760, g0: 0, g1: 0, col: '#ffd27a' }); l.setPose('up').express({ joy: 1 }); await talk(g, W, `
+        L切: ……ミアちゃん。ごめんね。
+        @w 1
+        L怒: お父さん、見てて。……せーの！`); await g.pullRope(1); for (const f of [294, 220, 330]) { g.sfx('bell', f); await g.wait(.35); } g.snd.music('theme', { v: .95, in: 1 }); await g.wave(V(bp.x, 36, bp.z), { sec: 6, r: 760, g0: 0, g1: 0, col: '#ffd27a' }); l.setPose('up').express({ joy: 1 }); await talk(g, W, `
         : 四つの 鐘の 音が、ひとつに なって、／島の はてまで ひろがって いく。
         : 影の 軍が、朝もやの ように／消えて いった。
         兵士: 勝った……！ 勝ったぞーーっ！！

@@ -49,7 +49,12 @@ export const more = {
         O: ミアは すわって いなさい。……見て いて くれるのが、いちばんの 手つだいだ。`); const say = [`
         O: うまいものだ。……きみは、いい 手を して いる。
         M笑: おとうさんの 手はね、いつも あぶらの においが するの！
-        O照: こら、ミア。`, `
+        O照: こら、ミア。
+        @e L 驚
+        @w 1.2
+        : （エルシーが、オルドの 手を 見て いる）
+        ? どうしたの？／（だまって いる）
+        L切: ……ううん。なんでも ない。`, `
         O: ミアの 母親もね、この 音が すきだった。
         O切: チク、タク……。きいて いると、ねむくなると 言ってね。
         L切: ……お母さんは？
@@ -83,7 +88,7 @@ export const more = {
         O: ミア、すこし 横に なりなさい。夜に なったら、起こして あげる。
         M: ほんと？ やくそくだよ？ 二つめ、やるんだからね！`); await out(g); }, cut: 1 },
   // ───────── 第三章：止まった 港
-  still: { name: '止まった 港', recap: '四つの 鐘の ことが わかった。帰る まえに、エルシーは「待った まま 止まった 子」に 会いに 行きたいと いう。', async set(g) { await g.era('gray', { tree: TREE.gray, field: false }); at(g, V(131.5, 0, 226), V(128, 0, 250)); await withElsie(g, 133, 225); g.snd.music('gray', { v: .7 }); g.fieldMusic = null; g.lockMusic = true; const n = this.n = await stopped(g, 'nagi', 128, 268, { yaw: 0 }); n.name = 'ナギ'; await stopped(g, 'man', 122.5, 244, { pose: 'point', to: V(128, 0, 262) }); await stopped(g, 'woman', 134, 240, { pose: 'think', to: V(128, 0, 262) }); const la = propMesh('lantern', .55); n.handPos('right', la.position); la.position.y -= .22; g.stage.scene.add(la); g.thing({ m: la, r: 0, pos: () => n.pos }); },
+  still: { name: '止まった 港', recap: '書庫で、二つの ことが わかった。四つの 鐘が そろえば、影は 消える。そして、エルシーの 父を うばったのは、オルドの 影だった。帰る まえに、エルシーは「待った まま 止まった 子」に 会いに 行く。', async set(g) { await g.era('gray', { tree: TREE.gray, field: false }); at(g, V(131.5, 0, 226), V(128, 0, 250)); await withElsie(g, 133, 225); g.snd.music('gray', { v: .7 }); g.fieldMusic = null; g.lockMusic = true; const n = this.n = await stopped(g, 'nagi', 128, 268, { yaw: 0 }); n.name = 'ナギ'; await stopped(g, 'man', 122.5, 244, { pose: 'point', to: V(128, 0, 262) }); await stopped(g, 'woman', 134, 240, { pose: 'think', to: V(128, 0, 262) }); const la = propMesh('lantern', .55); n.handPos('right', la.position); la.position.y -= .22; g.stage.scene.add(la); g.thing({ m: la, r: 0, pos: () => n.pos }); },
     async run(g) { const l = g.elsie, n = this.n, W = { L: l, N: n }; g.noWild = true; await talk(g, W, `
         : お城の 外の 石の輪から、南へ。／波の ない 海が、見えて きた。
         L悲: 波が……止まってる。
@@ -356,7 +361,7 @@ export const more = {
         ? ちがったね
         L笑: よーし！ つくるぞー！ こがさないぞー！`); know(g, 'スープの 材料は、みんなが すこしずつ もって きて くれた'); await out(g); }, cut: 1 },
   // ───────── 最終章：くりかえす きのう
-  loop: { name: 'くりかえす きのう', recap: '塔の 歯車の 階を こえた。扉の 先に、なぜか、なつかしい 丘が 見える。……ミアが いる。', async set(g) { await g.era('dawn', { field: false }); g.peace = true; at(g, V(-60.5, 0, 82), V(-68, 0, 74)); g.player.ribMat.color.set('#8fa9bd'); g.snd.music('dawn', { v: .6 }); g.fieldMusic = null; g.lockMusic = true; this.m = await g.person('mia', -68, 74, { name: 'ミア', pose: 'kneel', yaw: -1.2, look: false, emo: { fun: .7 } }); },
+  loop: { name: 'くりかえす きのう', recap: '塔の 歯車の 階を こえた。扉の 先に、なぜか、なつかしい 丘が 見える。……ミアが いる。', async set(g) { await g.era('dawn', { field: false }); g.peace = true; at(g, V(-60.5, 0, 82), V(-68, 0, 74)); g.player.ribMat.color.set('#8fa9bd'); g.snd.music('dawn', { v: .6 }); g.fieldMusic = null; g.lockMusic = true; this.m = await g.person('mia', -68, 74, { name: 'ミア', pose: 'kneel', yaw: -1.2, look: false, emo: { fun: .7 } }); const mt = this.m.meshes[0].material.clone(); mt.transparent = true; mt.opacity = .42; mt.alphaTest = .177; this.m.meshes.forEach((q) => { q.material = mt; }); },
     async run(g) { const m = this.m, W = { M: m, O: 'オルドの 声' }; delete W.O; g.noWild = true; g.noSword = true; g.peace = true; g.save.flags.loop = 0; const once = async (i) => { m.pos.set(-68, height(-68, 74), 74); m.basePose = 'kneel'; m.setPose('kneel').express({ fun: .7 }); m.look = null; m.yaw = m.tyaw = -1.2; await go(g, i ? 'もう いちど、ミアに 話しかけよう' : '花を つむ 女の子に 話しかけよう', m.pos, 2.3); m.basePose = 'idle'; m.setPose('idle'); m.faceTo(g.player.head); m.look = () => g.player.head; }; const back = async () => { g.sfx('rewind'); g.snd.duck(.15); await g.player.fade(1, .5, '#fff'); at(g, V(-60.5, 0, 82), V(-68, 0, 74)); for (let i = 0; i < 4; i++) { g.sfx('clock', i % 2); await g.wait(.22); } g.player.lock = 0; await g.player.fade(0, .7); g.snd.duck(.85); };
       await talk(g, W, `
         : 花の におい。あたたかい 風。／……ここは、塔の 中の はず なのに。`); await once(0); await talk(g, W, `
@@ -375,9 +380,10 @@ export const more = {
         ? もう 知ってるよ／ミア、きいて
         M笑: ねえ。「あした」って、どんな 色だと おもう？`); g.sfx('bell', 98); await talk(g, W, `
         オルドの 声: ……その 花畑で、止まれ。
-        オルドの 声: ミアが 咳も せず、わらって いる。これが、わたしの つくった 永遠だ。
-        オルドの 声: きれい だろう。……だれも、なくさない。
+        オルドの 声: ミアが 咳も せず、わらって いる。
+        オルドの 声: 時は 止まった。……もう、これより うすくは ならない。
         @w .8
+        : （ミアの 体の むこうに、花が すけて 見える）
         : （足もとの つぼみは、ずっと つぼみの まま。／　空の 雲も、おなじ 所を まわって いる）
         M笑: また あしたね！`); await back(); await once(2); g.snd.music('mia', { v: .5, in: 2 }); await talk(g, W, `
         M笑: こんにちは！ あなたたち、だあれ？
@@ -399,15 +405,18 @@ export const more = {
         M笑: ……えへへ。見て みたいな。
         @w .8
         M: わたしはね、ほんとうの ミアじゃ ないの。おとうさんが、わすれない ように つくった、きのうの ミア。
-        M切: でもね、しってるよ。
+        M: 鐘が 鳴ると、すこしずつ 消えるの。……でもね、いやじゃ なかったよ。
+        M笑: だって、鐘が 鳴ると、あしたが 来る でしょ？
+        @w 1
         M切: おとうさん、わたしを 見る とき、いつも 泣いてるの。
+        M切: わたしが なにか 言っても、もう、きこえないんだって。
         @w 1.2
-        M微: ……おとうさんに、つたえて。
+        M微: ……だから、つたえて。
         M微: 「きのう」は、もう いいよって。
         ? つたえる
         M笑: ありがとう！ ……じゃあね。
-        M笑: また、あした！`); m.setPose('wave'); const mt = m.meshes[0].material.clone(); mt.transparent = true; m.meshes.forEach((q) => { q.material = mt; }); m.shadow.visible = false; let t = 0; g.sfx('sparkle'); await g.until((dt) => { t += dt * (g.fast ? 8 : 1); mt.opacity = 1 - clamp(t / 2.6); for (let i = 0; i < 2; i++) if (Math.random() < dt * 50) g.fx.add(V(m.pos.x + (Math.random() - .5) * .8, m.pos.y + Math.random() * 1.2, m.pos.z + (Math.random() - .5) * .8), { k: Math.random() < .5 ? 3 : 0, c: '#ffd3e4', s0: .07, life: 2, vy: .8, sway: .4 }); return t > 2.8; }); g.dismiss(m); g.sfx('crack'); await talk(g, W, `
-        : 花畑が、しずかに ほどけて いく。／つぼみが 一つ、ふっと ひらいた。`); know(g, 'オルドは 塔の 中に「きのう」を つくり、くりかえして いた。きのうの ミアは「もう いいよ」と 言った'); g.save.flags.loop = 1; await out(g, '#fff', 1.4); }, cut: 1 },
+        M笑: また、あした！`); m.setPose('wave'); const mt = m.meshes[0].material.clone(); mt.transparent = true; m.meshes.forEach((q) => { q.material = mt; }); m.shadow.visible = false; let t = 0; g.sfx('sparkle'); await g.until((dt) => { t += dt * (g.fast ? 8 : 1); mt.opacity = .42 * (1 - clamp(t / 2.6)); mt.alphaTest = .42 * mt.opacity + .001; for (let i = 0; i < 2; i++) if (Math.random() < dt * 50) g.fx.add(V(m.pos.x + (Math.random() - .5) * .8, m.pos.y + Math.random() * 1.2, m.pos.z + (Math.random() - .5) * .8), { k: Math.random() < .5 ? 3 : 0, c: '#ffd3e4', s0: .07, life: 2, vy: .8, sway: .4 }); return t > 2.8; }); g.dismiss(m); g.sfx('crack'); await talk(g, W, `
+        : 花畑が、しずかに ほどけて いく。／つぼみが 一つ、ふっと ひらいた。`); know(g, 'オルドは 塔の 中に「きのう」を つくり、くりかえして いた。きのうの ミアは「もう いいよ」と 言った。オルドには、その 声が きこえない'); g.save.flags.loop = 1; await out(g, '#fff', 1.4); }, cut: 1 },
   // ───────── 最終章：六十年ぶんの お礼
   thanks: { name: '六十年ぶんの お礼', recap: '『鐘の 日記』を 読みおえた。ばあちゃんに たのまれて、六十年ぶんの お礼の 手紙を とどけに 行く。', async set(g) { await g.era('now', { tree: TREE.bloom, field: false, look: NOON }); g.peace = true; g.player.ribMat.color.set('#2f8fe0'); g.noWild = true; at(g, V(127, 0, 240), V(128, 0, 262)); this.k = pal(g, await g.moku(125.4, 239.4, { moss: 2, lit: 1, name: 'モック' })); const n = this.n = await g.person('nagiold', 128, 266, { name: 'ナギじいさん', old: .5, yaw: 0, look: false }); void n; this.c = []; for (const [w, x, z, q] of [['kid', 126, 262.6, 'ナギの まご'], ['nagi', 129.8, 262.0, 'ナギの まご']]) this.c.push(await g.person(w, x, z, { name: q, scale: .92, to: V(128, 0, 270), emo: { joy: .7 } })); g.snd.music('port', { v: .7 }); g.fieldMusic = null; g.lockMusic = true; const s = mkBoat(); s.position.set(131.2, 0, 279); g.stage.scene.add(s); g.thing({ m: s, r: 0, pos: () => s.position }); },
     async run(g) { const n = this.n, k = this.k, W = { N: n, K: k, A: this.c[0], B: this.c[1] }; g.noSword = true; await talk(g, W, `
