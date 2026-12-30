@@ -170,7 +170,7 @@ body.touch-mode .h-banner { bottom: 34%; }
 @keyframes headIn { from { transform: translateY(-100%); } }
 .head::before { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: calc(-1.5 * var(--u)); z-index: -1; background: linear-gradient(90deg, #21124f, #34207c 60%, #21124f); -webkit-mask: linear-gradient(#000, #000) 0 0 / 100% calc(100% - 1.7 * var(--u)) no-repeat, var(--scallopd) 0 100% / calc(6 * var(--u)) calc(3 * var(--u)) repeat-x; mask: linear-gradient(#000, #000) 0 0 / 100% calc(100% - 1.7 * var(--u)) no-repeat, var(--scallopd) 0 100% / calc(6 * var(--u)) calc(3 * var(--u)) repeat-x; }
 .head h2 { margin: 0; font: 400 calc(2.7 * var(--u)) / 1.1 var(--disp); color: var(--cream); letter-spacing: 0.01em; white-space: nowrap; } .head .crumb { margin-left: auto; font-size: max(11px, calc(1.2 * var(--u))); color: #cfc3ff; font-weight: 800; }
-.row { display: flex; gap: calc(1.2 * var(--u)); flex-wrap: wrap; justify-content: center; align-items: center; }
+.row { display: flex; gap: calc(1.2 * var(--u)); flex-wrap: wrap; justify-content: center; align-items: center; } .row[hidden] { display: none; }
 
 /* buttons: enamel. The main one has the two-tone cloud line of the lettering inside */
 .btn { cursor: pointer; position: relative; border-radius: 999px; padding: 0.62em 1.7em 0.66em; font-weight: 900; font-size: max(14px, calc(1.6 * var(--u))); line-height: 1.2; color: var(--ink2); white-space: nowrap;

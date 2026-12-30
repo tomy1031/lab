@@ -17,6 +17,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 const ROOT = new URL('../../assets/', import.meta.url).href;
 const store = new Map(); // path → { promise, value, textures: Map }
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // files are packed by tools/pack-glb.mjs
+let tries = 0;
 const isModel = (p) => /\.(glb|gltf)$/.test(p);
 
 function markShared(gltf) {
@@ -34,7 +35,9 @@ function markShared(gltf) {
 function loadImage(url) {
   return new Promise((resolve, reject) => {
     const im = new Image();
-    im.onload = () => (im.decode ? im.decode().then(() => resolve(im), () => resolve(im)) : resolve(im));
+    // decoding ahead saves a hitch later, but it is only finished when the page draws, and in a VR session (or a tab in the
+    // background) the page does not draw: so it gets a moment, and no more
+    im.onload = () => { const ok = () => resolve(im); setTimeout(ok, 250); im.decode?.().then(ok, ok); };
     im.onerror = () => reject(new Error('画像を 読みこめませんでした: ' + url));
     im.src = url;
   });
@@ -44,11 +47,14 @@ function fetchOne(path) {
   let e = store.get(path);
   if (e) return e.promise;
   e = { value: null, textures: new Map() };
-  const url = ROOT + path;
-  e.promise = (isModel(path) ? gltfLoader.loadAsync(url).then(markShared) : loadImage(url)).then((v) => { e.value = v; return v; }, (err) => { store.delete(path); throw err; });
+  const url = ROOT + path + (tries ? `?again=${tries}` : ''); // (another address, or three's loader would go on waiting for the first answer)
+  e.promise = (isModel(path) ? gltfLoader.loadAsync(url).then(markShared) : loadImage(url)).then((v) => { e.value = v; return v; }, (err) => { if (store.get(path) === e) store.delete(path); throw err; });
   store.set(path, e);
   return e.promise;
 }
+
+/** forget what has not arrived, so that the next preload() asks for it again */
+export function dropPending() { tries++; for (const [path, e] of store) if (!e.value) store.delete(path); }
 
 /** load every path (already loaded ones cost nothing). onProgress(done, total) */
 export async function preload(paths, onProgress = null) {

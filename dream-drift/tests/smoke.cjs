@@ -228,6 +228,16 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
     const rel = await steerAt('touchEnd');
     check(small > 0 && small < 0.3 && full === 1 && left < -0.3 && rel === 0, `phone: slider steers in proportion (near ${small.toFixed(2)}, edge ${full}, left ${left.toFixed(2)}, released ${rel})`);
     check(errors.length === 0, `phone: no errors ${errors.join(' | ')}`);
+    // the next course does not arrive (a connection that hangs): after a while the loading screen offers to try again, and that works
+    let hang = true; const stuck = [];
+    await page.route('**/assets/courses/forest/**', (r) => { if (hang) stuck.push(r); else r.continue(); });
+    await page.evaluate(() => window.DD.debug.startRace(1));
+    const offered = await page.waitForSelector('#load-btns [data-act="reload"]', { state: 'visible', timeout: 90000 }).then(() => true, () => false);
+    await page.screenshot({ path: path.join(out, 'load-stuck.png') });
+    hang = false; if (offered) await page.click('#load-btns [data-act="reload"]');
+    await waitScreen(page, 'race').catch(() => {});
+    check(offered && await screen(page) === 'race' && await page.evaluate(() => window.DD.debug.state().course === 1), `phone: a course that does not arrive → もう いちど よみこむ → the race starts (${stuck.length} files held back)`);
+    for (const r of stuck) r.abort().catch(() => {});
     await ctx.close();
   }
 
