@@ -1,7 +1,7 @@
 // 物語の 小道具：門・手紙・うた・人の ならべ方・台本の 読み上げ
 import { MP, HOME, COT, local, height, TOWER, V, clamp, lerp, smooth, sleep, T, U, damp } from '../game/game.js';  import { BELL } from '../world/places.js'; import { propMesh } from '../world/kit.js'; import { FU } from '../world/flora.js'; import { Person, loadPerson } from '../game/person.js';
 export { MP, HOME, COT, local, height, TOWER, V, clamp, lerp, smooth, sleep, T, U, damp, propMesh, FU, Person, loadPerson };
-export const TREE = { now: { s: 2.9 }, war: { s: 2.3, leaf: '#ffb45a' }, gray: { s: 3.5, leaf: '#e8ffd0', glow: .12 }, bloom: { s: 2.9, leaf: '#ff92cc', leaf2: '#ffc8ea', glow: .80, dye: 1, gain: 2.5, petals: 1 } };
+export const TREE = { now: { s: 2.9 }, war: { s: 2.3, leaf: '#f2a03a', leaf2: '#e56a34' }, gray: { s: 3.5, leaf: '#74c07c', leaf2: '#c0e49a', glow: .06 }, bloom: { s: 2.9, leaf: '#ff8fc4', leaf2: '#ffd2ea', glow: .22, gain: 1.12, petals: 1 } };
 export const BABA = 'ばあちゃん', L = 'エルシー', SONG = [[72, 74, 79], [76, 72], [74]].flat(); export const MEL = [76, 79, 81, 79, 74]; // 時の鐘の うた（はじめの 五音）
 export const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 // ── 小道具

@@ -3,28 +3,41 @@ import * as T from 'three';
 export const U = {
   uTime: { value: 0 }, uFogCol: { value: new T.Color('#b8cfe2') }, uFogSun: { value: new T.Color('#ffe9c4') }, uFogDen: { value: .0024 }, uSunDir: { value: new T.Vector3(.5, .7, .4).normalize() },
   uGray: { value: 0 }, uGrayIn: { value: 0 }, uWaveC: { value: new T.Vector3() }, uWaveR: { value: -10 }, uWaveCol: { value: new T.Color(0, 0, 0) }, uSat: { value: 1.06 }, uDim: { value: 1 }, uKeep: { value: 0 }, uLift: { value: new T.Color(0, 0, 0) },
+  uTerm: { value: new T.Vector3(.20, .055, -.02) }, uShT: { value: new T.Vector3(-.012, .004, .040) }, uHiT: { value: new T.Vector3(.030, .016, -.012) }, uCon: { value: .30 }, tCloud: { value: null }, uCloud: { value: 0 }, uShade: { value: new T.Color('#8f86c8') }, uRim: { value: 1 },
 };
-const pars = `uniform float uTime,uFogDen,uGray,uGrayIn,uWaveR,uSat,uDim,uKeep; uniform vec3 uFogCol,uFogSun,uSunDir,uWaveC,uWaveCol,uLift;`;
+/** 野原の 大きな 色むら（地面と 草の 根もとで おなじ 色に する）：x=2色の まぜ方、y=明るさ */
+export const macroGLSL = `vec2 macro(vec2 w){ float a=textureLod(tCloud,w*.0105,0.).r, b=textureLod(tCloud,w*.0034+.37,0.).r, c=textureLod(tCloud,w*.047+.11,0.).r; return vec2(clamp((a*.75+b*.75+c*.22-.74)*2.6+.35,0.,1.), .86+.30*b+.10*(c-.5)); }`;
+const pars = `uniform float uTime,uFogDen,uGray,uGrayIn,uWaveR,uSat,uDim,uKeep; uniform vec3 uFogCol,uFogSun,uSunDir,uWaveC,uWaveCol,uLift,uTerm,uShT,uHiT,uShade; uniform float uCon,uRim;`;
 export const airGLSL = `
+/* 色づくり：影は 青むらさきへ、光は あたたかい 色へ よせて、少し めりはりを つける */
+vec3 grade(vec3 c){ c=clamp(c,0.,1.); vec3 s=c*c*(3.-2.*c); c=mix(c,s,uCon); float l=dot(c,vec3(.299,.587,.114)); return c+uShT*(1.-l)*(1.-l)*smoothstep(.0,.12,l)+uHiT*l*l; }
 vec3 airColor(vec3 c, vec3 wp, float fd){
   vec3 vd=(wp-cameraPosition)/max(fd,.001); float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,uSat);
   float ff=1.-exp(-pow(fd*uFogDen,1.5)); ff*=1.-.45*smoothstep(10.,120.,wp.y); float sg=pow(max(dot(vd,uSunDir),0.),5.);
   c=mix(c,mix(uFogCol,uFogSun,sg*.75),clamp(ff,0.,1.)); return c; }
 vec3 stopColor(vec3 c, vec3 wp){
   float w=distance(wp,uWaveC), ins=1.-smoothstep(uWaveR-3.,uWaveR,w), g=mix(uGray,uGrayIn,ins)*(1.-uKeep), l=dot(c,vec3(.299,.587,.114));
-  c=mix(c,vec3(.80,.90,1.0)*(l*.80+.10),g); c+=uWaveCol*(exp(-abs(w-uWaveR)*.22)+.35*exp(-max(uWaveR-w,0.)*.03)*step(w,uWaveR)); return c*uDim+uLift; }`;
+  c=grade(c); c=mix(c,vec3(.80,.90,1.0)*(l*.80+.10),g); c+=uWaveCol*(exp(-abs(w-uWaveR)*.22)+.35*exp(-max(uWaveR-w,0.)*.03)*step(w,uWaveR)); return c*uDim+uLift; }`;
 T.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
-varying float vFogDepth; varying vec3 vWPos;
+varying float vFogDepth; varying vec3 vWPos; varying float vCl; uniform sampler2D tCloud; uniform float uCloud,uTimeC;
 #endif`;
 T.ShaderChunk.fog_vertex = `#ifdef USE_FOG
-vWPos=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz+cameraPosition; vFogDepth=length(mvPosition.xyz);
+vWPos=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz+cameraPosition; vFogDepth=length(mvPosition.xyz); vCl=1.-uCloud*smoothstep(.46,.66,textureLod(tCloud,vWPos.xz*.0030+vec2(uTimeC*.0032,uTimeC*.0011),0.).r);
 #endif`;
 T.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
-varying float vFogDepth; varying vec3 vWPos; ${pars} ${airGLSL}
+varying float vFogDepth; varying vec3 vWPos; varying float vCl; ${pars} ${airGLSL}
 #endif`;
 T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 gl_FragColor.rgb=stopColor(airColor(gl_FragColor.rgb,vWPos,vFogDepth),vWPos);
 #endif`;
+/* 手描き調の 光：明るい 面は 平らに、明暗の さかいに あたたかい 色、影は 空の 色 */
+T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_FOG\ndirectLight.color*=vCl;\n#endif');
+T.ShaderChunk.lights_lambert_pars_fragment = T.ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', `
+#ifdef USE_FOG
+float dn=dot(geometryNormal,directLight.direction); dotNL=mix(dotNL,smoothstep(-.06,.72,dn),.72); vec3 irradiance=(dotNL+uTerm*smoothstep(-.18,.10,dn)*(1.-smoothstep(.10,.50,dn)))*directLight.color;
+#else
+vec3 irradiance=dotNL*directLight.color;
+#endif`);
 export const bind = (sh) => { Object.assign(sh.uniforms, U); };
 T.Material.prototype.onBeforeCompile = function (sh) { bind(sh); if (this.userData.keep) sh.uniforms.uKeep = this.userData.keep; };
 /** 時が 止まっても 色を 失わない（鈴を もつ 人・敵） */
@@ -32,6 +45,7 @@ export const keep = (m, v = 1) => { m.userData.keep = { value: v }; return m; };
 export const airPars = pars;
 export function patch(m, key, fn) { m.onBeforeCompile = (sh) => { bind(sh); fn(sh); }; m.customProgramCacheKey = () => key; return m; }
 
+{ const S = 128, d = new Uint8Array(S * S), h = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }, n = (x, y, m) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = (p, q) => h(((p % m) + m) % m + m * 7, ((q % m) + m) % m); return (a(i, j) * (1 - u) + a(i + 1, j) * u) * (1 - v) + (a(i, j + 1) * (1 - u) + a(i + 1, j + 1) * u) * v; }; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let v = 0, a = .5; for (let o = 0, m = 4; o < 4; o++, m *= 2, a *= .5) v += n(x / S * m, y / S * m, m) * a; d[y * S + x] = v / .9375 * 255; } const t = U.tCloud.value = new T.DataTexture(d, S, S, T.RedFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; U.uTimeC = U.uTime; }
 const loader = new T.TextureLoader(); const cache = new Map(); export const base = new URL('../../assets/', import.meta.url).href;
 export const load = { done: 0, total: 0 };
 const track = (p) => { load.total++; return p.finally(() => { load.done++; }); };
