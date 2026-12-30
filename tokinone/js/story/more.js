@@ -1,10 +1,10 @@
 // 物語の 厚み：橋の 人びと、オルドの 工房、止まった 港、帰らなかった 船、吹雪の 兵士、モックの 九百四十年、みんなの スープ、くりかえす きのう、六十年ぶんの お礼
-import { MP, HOME, COT, Bpos, local, height, V, clamp, T, U, L, BABA, TREE, EVE, NIGHT, NOON, ask, at, bellAt, campfire, diary, field, fight, flag, go, humOff, item, know, meet, out, pal, people, propMesh, ringPos, solved, talk, treeP, use, useAll, vr, withLene } from './lib.js'; import { braziers, carry, fixBridge, lever, mkBoat, rewind, seek, windKey } from './gim.js'; import { stopped } from './ch3.js'; import { SNOW, snow } from './mount.js'; import { gear, ghost, MORN, petals } from './fin.js'; import { mail } from './mail.js';
+import { MP, HOME, COT, Bpos, local, height, V, clamp, T, U, L, BABA, TREE, EVE, NIGHT, NOON, ask, at, bellAt, campfire, diary, field, fight, flag, go, humOff, item, know, meet, out, pal, people, propMesh, ringPos, solved, talk, treeP, use, useAll, vr, withElsie } from './lib.js'; import { braziers, carry, fixBridge, lever, mkBoat, rewind, seek, windKey } from './gim.js'; import { stopped } from './ch3.js'; import { SNOW, snow } from './mount.js'; import { gear, ghost, MORN, petals } from './fin.js'; import { mail } from './mail.js';
 const F = MP.fort, C = MP.light, R = MP.rock;
 export const more = {
   // ───────── 第一章：橋の 人びと
-  bridge: { name: '橋の 人びと', recap: 'リーネの 家で、お父さんの『鐘の 日記』を 見つけた。鐘の「舌」を とりかえしに、橋を わたって お城へ 向かう。', async set(g) { await g.era('war', { tree: TREE.war, field: false }); at(g, V(-4, 0, 76), V(31, 0, 44)); await withLene(g, -5.6, 77.4); field(g, 'war'); const P = this.P = {}; for (const [k, n, x, z, q, pose] of [['o', 'woman', 3.6, 52.6, '旅の おばあさん', 'kneel'], ['m', 'man', 8.2, 58.6, '荷車の 男', 'hips'], ['k', 'kid', 1.8, 54.2, '泣いて いる 子', 'sitcry'], ['w', 'maid', 6.0, 60.6, '町の 娘', 'think']]) P[k] = await g.person(n, x, z, { name: q, pose, to: V(2, 0, 60), emo: { sorrow: .6 }, old: k === 'o' ? .6 : 0, gray: k === 'o' ? .85 : 0 }); },
-    async run(g) { const l = g.lene, P = this.P, W = { L: l, O: P.o, M: P.m, K: P.k, A: P.w }; g.noWild = true; await go(g, '橋の ほうへ 行こう', V(4.6, 0, 57.2), 2.2); await talk(g, W, `
+  bridge: { name: '橋の 人びと', recap: 'エルシーの 家で、お父さんの『鐘の 日記』を 見つけた。鐘の「舌」を とりかえしに、橋を わたって お城へ 向かう。', async set(g) { await g.era('war', { tree: TREE.war, field: false }); at(g, V(-4, 0, 76), V(31, 0, 44)); await withElsie(g, -5.6, 77.4); field(g, 'war'); const P = this.P = {}; for (const [k, n, x, z, q, pose] of [['o', 'woman', 3.6, 52.6, '旅の おばあさん', 'kneel'], ['m', 'man', 8.2, 58.6, '荷車の 男', 'hips'], ['k', 'kid', 1.8, 54.2, '泣いて いる 子', 'sitcry'], ['w', 'maid', 6.0, 60.6, '町の 娘', 'think']]) P[k] = await g.person(n, x, z, { name: q, pose, to: V(2, 0, 60), emo: { sorrow: .6 }, old: k === 'o' ? .6 : 0, gray: k === 'o' ? .85 : 0 }); },
+    async run(g) { const l = g.elsie, P = this.P, W = { L: l, O: P.o, M: P.m, K: P.k, A: P.w }; g.noWild = true; await go(g, '橋の ほうへ 行こう', V(4.6, 0, 57.2), 2.2); await talk(g, W, `
         L: あれ……人が いる。にげて きたのかな。
         M: とまれ！ ……なんだ、子どもか。橋の むこうは あぶないぞ。
         M悲: おれたちは、城へ にげようと したんだ。だが、門が しまって いて……もどって きた。
@@ -34,13 +34,13 @@ export const more = {
         L切: ……えらそうな こと、言っちゃった。
         L切: まだ、いっかいも 鳴らせて ないのに。
         ? きっと 鳴らせる／いっしょに 鳴らそう
-        L微: ……うん！ 行こう、お城へ！`); know(g, '橋で 会った 人びとが、ガントの いる 村へ もどった'); await go(g, '橋を わたろう', V(56, 0, 40), 5); const near = V(B[0] + 1, 0, B[1]); void near; await talk(g, W, `
+        L微: ……うん！ 行こう、お城へ！`); know(g, '橋で 会った 人びとが、ヨハンの いる 村へ もどった'); await go(g, '橋を わたろう', V(56, 0, 40), 5); const near = V(B[0] + 1, 0, B[1]); void near; await talk(g, W, `
         L: この 川の 水、六十年 たっても 流れてる？
         ? 流れてるよ
         L笑: そっか。……よかった。`); await out(g); }, cut: 1 },
   // ───────── 第二章：オルドの 工房
-  work: { name: 'オルドの 工房', recap: '洞くつの「時の石」を 手に いれた。オルドの 工房で、時計の しあげを 手つだう。', async set(g) { await g.era('dawn', { field: false, look: EVE }); g.peace = true; const f = local(COT, -3.4, 8.2); at(g, f, local(COT, -3.4, 5.4)); await withLene(g, local(COT, -1.4, 8.8).x, local(COT, -1.4, 8.8).z); const o = local(COT, -3.6, 5.0), m = local(COT, .6, 5.4), k = local(COT, 1.8, 5.8); this.o = await g.person('ordo', o.x, o.z, { name: 'オルド', to: f }); this.m = await g.person('mia', m.x, m.z, { name: 'ミア', to: f, emo: { joy: .5 } }); this.k = await g.moku(k.x, k.z, { to: f }); g.snd.music('home', { v: .6 }); g.fieldMusic = null; const p = this.cp = local(COT, -5.4, 6.0); p.y = height(p.x, p.z); const ck = propMesh('gclock', .95); ck.position.copy(p); ck.rotation.y = COT.ry; g.stage.scene.add(ck); g.thing({ m: ck, r: 0, pos: () => p }); g.world.solid.add(g.world.solid.cells, { x: p.x, z: p.z, r: .6, y0: p.y - 1, y1: p.y + 2 }, 1); this.ck = ck; },
-    async run(g) { const l = g.lene, o = this.o, m = this.m, k = this.k, W = { L: l, O: o, M: m, K: k }, p = this.cp; g.noSword = true; g.noWild = true; await talk(g, W, `
+  work: { name: 'オルドの 工房', recap: '洞くつの「時の石」を 手に いれた。オルドの 工房で、時計の しあげを 手つだう。', async set(g) { await g.era('dawn', { field: false, look: EVE }); g.peace = true; const f = local(COT, -3.4, 8.2); at(g, f, local(COT, -3.4, 5.4)); await withElsie(g, local(COT, -1.4, 8.8).x, local(COT, -1.4, 8.8).z); const o = local(COT, -3.6, 5.0), m = local(COT, .6, 5.4), k = local(COT, 1.8, 5.8); this.o = await g.person('ordo', o.x, o.z, { name: 'オルド', to: f }); this.m = await g.person('mia', m.x, m.z, { name: 'ミア', to: f, emo: { joy: .5 } }); this.k = await g.moku(k.x, k.z, { to: f }); g.snd.music('home', { v: .6 }); g.fieldMusic = null; const p = this.cp = local(COT, -5.4, 6.0); p.y = height(p.x, p.z); const ck = propMesh('gclock', .95); ck.position.copy(p); ck.rotation.y = COT.ry; g.stage.scene.add(ck); g.thing({ m: ck, r: 0, pos: () => p }); g.world.solid.add(g.world.solid.cells, { x: p.x, z: p.z, r: .6, y0: p.y - 1, y1: p.y + 2 }, 1); this.ck = ck; },
+    async run(g) { const l = g.elsie, o = this.o, m = this.m, k = this.k, W = { L: l, O: o, M: m, K: k }, p = this.cp; g.noSword = true; g.noWild = true; await talk(g, W, `
         O驚: これだ……！ ほんとうに、とって きて くれたのか。
         O微: ありがとう。……すまないが、もう すこしだけ 手を かして くれないか。
         O: 歯車が、三つ。わたしの 目では、もう 小さすぎてね。
@@ -83,8 +83,8 @@ export const more = {
         O: ミア、すこし 横に なりなさい。夜に なったら、起こして あげる。
         M: ほんと？ やくそくだよ？ 二つめ、やるんだからね！`); await out(g); }, cut: 1 },
   // ───────── 第三章：止まった 港
-  still: { name: '止まった 港', recap: '四つの 鐘の ことが わかった。帰る まえに、リーネは「待った まま 止まった 子」に 会いに 行きたいと いう。', async set(g) { await g.era('gray', { tree: TREE.gray, field: false }); at(g, V(131.5, 0, 226), V(128, 0, 250)); await withLene(g, 133, 225); g.snd.music('gray', { v: .7 }); g.fieldMusic = null; g.lockMusic = true; const n = this.n = await stopped(g, 'nagi', 128, 268, { yaw: 0 }); n.name = 'ナギ'; await stopped(g, 'man', 122.5, 244, { pose: 'point', to: V(128, 0, 262) }); await stopped(g, 'woman', 134, 240, { pose: 'think', to: V(128, 0, 262) }); const la = propMesh('lantern', .55); n.handPos('right', la.position); la.position.y -= .22; g.stage.scene.add(la); g.thing({ m: la, r: 0, pos: () => n.pos }); },
-    async run(g) { const l = g.lene, n = this.n, W = { L: l, N: n }; g.noWild = true; await talk(g, W, `
+  still: { name: '止まった 港', recap: '四つの 鐘の ことが わかった。帰る まえに、エルシーは「待った まま 止まった 子」に 会いに 行きたいと いう。', async set(g) { await g.era('gray', { tree: TREE.gray, field: false }); at(g, V(131.5, 0, 226), V(128, 0, 250)); await withElsie(g, 133, 225); g.snd.music('gray', { v: .7 }); g.fieldMusic = null; g.lockMusic = true; const n = this.n = await stopped(g, 'nagi', 128, 268, { yaw: 0 }); n.name = 'ナギ'; await stopped(g, 'man', 122.5, 244, { pose: 'point', to: V(128, 0, 262) }); await stopped(g, 'woman', 134, 240, { pose: 'think', to: V(128, 0, 262) }); const la = propMesh('lantern', .55); n.handPos('right', la.position); la.position.y -= .22; g.stage.scene.add(la); g.thing({ m: la, r: 0, pos: () => n.pos }); },
+    async run(g) { const l = g.elsie, n = this.n, W = { L: l, N: n }; g.noWild = true; await talk(g, W, `
         : お城の 外の 石の輪から、南へ。／波の ない 海が、見えて きた。
         L悲: 波が……止まってる。
         L悲: 音が しない 海って、こんなに さみしいんだね。`); await go(g, '桟橋の ほうへ 歩こう', V(128, 0, 250), 4); g.sfx('roar'); await fight(g, [['kage', 124, 256], ['kage', 132, 256], ['tomo', 128, 252], ['kage', 121, 250]], { note: '影が、止まった 人たちの まわりを 歩いて いる！' }); await fight(g, [['tomo', 124, 244], ['tomo', 133, 246], ['ishi', 128, 242]]); await go(g, '桟橋の 先へ 行こう', V(128, 0, 266), 2.6); await talk(g, W, `
@@ -142,8 +142,8 @@ export const more = {
     ###.###
     #..S..#
     #B....#
-    #######` }), S = D.spots; at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withLene(g, S.P.x + 1.4, S.P.z + .8, { y: D.Y }); g.snd.music('cave', { v: .7 }); g.fieldMusic = null; g.lockMusic = true; const ln = this.ln = new T.Mesh(new T.SphereGeometry(.24, 24, 16), new T.MeshStandardMaterial({ color: '#cfefff', roughness: .05, metalness: .1, emissive: '#5a9ab8' })); ln.scale.z = .45; ln.position.copy(S.S).y += 1.05; const cr = propMesh('crate', 1.1); cr.position.copy(S.S); g.stage.scene.add(ln, cr); g.thing({ m: ln, r: 0, pos: () => S.S }); g.thing({ m: cr, r: 0, pos: () => S.S }); const bk = this.bk = propMesh('books', 1.5); bk.position.copy(S.B).y += .05; g.stage.scene.add(bk); g.thing({ m: bk, r: 0, pos: () => S.B }); },
-    async run(g) { const l = g.lene, D = this.D, S = D.spots, W = { L: l }, Y = { y: D.Y }; g.noWild = true; await talk(g, W, `
+    #######` }), S = D.spots; at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withElsie(g, S.P.x + 1.4, S.P.z + .8, { y: D.Y }); g.snd.music('cave', { v: .7 }); g.fieldMusic = null; g.lockMusic = true; const ln = this.ln = new T.Mesh(new T.SphereGeometry(.24, 24, 16), new T.MeshStandardMaterial({ color: '#cfefff', roughness: .05, metalness: .1, emissive: '#5a9ab8' })); ln.scale.z = .45; ln.position.copy(S.S).y += 1.05; const cr = propMesh('crate', 1.1); cr.position.copy(S.S); g.stage.scene.add(ln, cr); g.thing({ m: ln, r: 0, pos: () => S.S }); g.thing({ m: cr, r: 0, pos: () => S.S }); const bk = this.bk = propMesh('books', 1.5); bk.position.copy(S.B).y += .05; g.stage.scene.add(bk); g.thing({ m: bk, r: 0, pos: () => S.B }); },
+    async run(g) { const l = g.elsie, D = this.D, S = D.spots, W = { L: l }, Y = { y: D.Y }; g.noWild = true; await talk(g, W, `
         : 浜に うちあげられた、大きな 船の 中。／木が、ぎい、と 鳴る。
         L悲: ……だれか、いますかー？
         @w 1
@@ -160,11 +160,11 @@ export const more = {
         @w 1
         L悲: 言った ほうが、いいのかな。
         L悲: 待ってる 人に……もう、帰らないって。
-        ? 日誌を とどけよう／リーネが きめて いい
+        ? 日誌を とどけよう／エルシーが きめて いい
         L切: ……うん。わたしが 言う。
         L切: わたしも、ほんとうの ことを、言って ほしかったから。`); know(g, '帰らなかった 船長は、レンズを まもり、妻の マーサに 日誌を のこした'); await out(g); }, cut: 1 },
-  martha: { name: '待つ人、マーサ', recap: 'しずんだ 船で、灯台の レンズと、船長の 日誌を 見つけた。日誌は、港の おかみさん マーサへ 書かれて いた。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: EVE }); at(g, V(134.6, 0, 231), V(133.6, 0, 238.5)); await withLene(g, 136.2, 230.4); g.snd.music('port', { v: .45 }); g.fieldMusic = null; g.lockMusic = true; this.w = await g.person('woman', 133.6, 238.5, { old: .2, gray: .5, name: 'おかみさん', to: V(134.6, 0, 231) }); await g.person('nagi', 128, 268, { name: 'ナギ', yaw: 0, look: false }); await mail(g); },
-    async run(g) { const l = g.lene, w = this.w, W = { L: l, A: w }; g.noWild = true; g.noSword = true; await go(g, 'おかみさんの ところへ 行こう', w.pos, 2.4); await talk(g, W, `
+  martha: { name: '待つ人、マーサ', recap: 'しずんだ 船で、灯台の レンズと、船長の 日誌を 見つけた。日誌は、港の おかみさん マーサへ 書かれて いた。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: EVE }); at(g, V(134.6, 0, 231), V(133.6, 0, 238.5)); await withElsie(g, 136.2, 230.4); g.snd.music('port', { v: .45 }); g.fieldMusic = null; g.lockMusic = true; this.w = await g.person('woman', 133.6, 238.5, { old: .2, gray: .5, name: 'おかみさん', to: V(134.6, 0, 231) }); await g.person('nagi', 128, 268, { name: 'ナギ', yaw: 0, look: false }); await mail(g); },
+    async run(g) { const l = g.elsie, w = this.w, W = { L: l, A: w }; g.noWild = true; g.noSword = true; await go(g, 'おかみさんの ところへ 行こう', w.pos, 2.4); await talk(g, W, `
         A微: おや、おかえり。……どうしたんだい、そんな 顔して。
         L切: マーサさん。……これ、船の 中に ありました。
         @s page
@@ -192,8 +192,8 @@ export const more = {
         L切: でも。待ってた ことは、なくならないんだ。
         L怒: 行こう、灯台へ！`); await out(g); }, cut: 1 },
   // ───────── 第四章 山：吹雪の 兵士たち
-  storm: { name: '吹雪の 中の 声', recap: '北の 砦へ のぼる 山道。はげしい 吹雪に なった。どこかで、人の 声が する。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: { ...SNOW, den: .055, fog: '#dce4f0', fogSun: '#e8eef6' } }); at(g, V(118, 0, -166), V(134, 0, -190)); await withLene(g, 116.6, -165); this.G = pal(g, await g.person('gant', 119.6, -164, { name: 'ガント', to: V(134, 0, -190) })); g.snd.music('snow', { v: .5 }); g.fieldMusic = null; g.lockMusic = true; snow(g, 3); let t = 0; g.until((dt) => { t -= dt; if (t < 0) { t = 3 + Math.random() * 3; g.sfx('wind'); } return this.off; }); this.off = 0; this.S = []; for (const [x, z, q] of [[133, -168, '若い 兵士'], [118, -190, 'ひげの 兵士'], [142, -186, '料理番の 兵士']]) this.S.push(await g.person('soldier', x, z, { name: q, pose: 'kneel', look: false })); },
-    async run(g) { const l = g.lene, G = this.G, S = this.S, W = { L: l, G }; g.noWild = true; await talk(g, W, `
+  storm: { name: '吹雪の 中の 声', recap: '北の 砦へ のぼる 山道。はげしい 吹雪に なった。どこかで、人の 声が する。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: { ...SNOW, den: .055, fog: '#dce4f0', fogSun: '#e8eef6' } }); at(g, V(118, 0, -166), V(134, 0, -190)); await withElsie(g, 116.6, -165); this.G = pal(g, await g.person('johan', 119.6, -164, { name: 'ヨハン', to: V(134, 0, -190) })); g.snd.music('snow', { v: .5 }); g.fieldMusic = null; g.lockMusic = true; snow(g, 3); let t = 0; g.until((dt) => { t -= dt; if (t < 0) { t = 3 + Math.random() * 3; g.sfx('wind'); } return this.off; }); this.off = 0; this.S = []; for (const [x, z, q] of [[133, -168, '若い 兵士'], [118, -190, 'ひげの 兵士'], [142, -186, '料理番の 兵士']]) this.S.push(await g.person('soldier', x, z, { name: q, pose: 'kneel', look: false })); },
+    async run(g) { const l = g.elsie, G = this.G, S = this.S, W = { L: l, G }; g.noWild = true; await talk(g, W, `
         L驚: まっ白……！ なんにも 見えない！
         G: はなれるな！ この 吹雪で はぐれたら、もどれないぞ！
         ？？？: ……おーい……。
@@ -209,9 +209,9 @@ export const more = {
         A: ……まぼろしの 音かと 思ったわい。
         A: 足が もう うごかんのだ。先に 行け、わしは……。
         G怒: 立て！ おれが 肩を かす！ ……もう、だれも おいて いかない。
-        A: ……おまえ、ガントか？ にげた、ガントか。
+        A: ……おまえ、ヨハンか？ にげた、ヨハンか。
         @w .8
-        G切: ……ああ。にげた、ガントだ。もどって きた。
+        G切: ……ああ。にげた、ヨハンだ。もどって きた。
         A微: ……そうか。よく、もどった。`, `
         A: その 音、あったかいなあ……。なべの ふたの 音に 似てる……。
         L: ねちゃ だめ！ おきて！
@@ -245,8 +245,8 @@ export const more = {
  t.......t
  ####X####
     #E#
-    ###` }), S = D.spots; at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withLene(g, S.P.x - 1.3, S.P.z + .6, { y: D.Y }); this.k = pal(g, await g.moku(S.P.x + 1.5, S.P.z + .8, { y: D.Y, moss: 1 })); g.snd.music('moku', { v: .65 }); g.fieldMusic = null; g.lockMusic = true; for (const k of 'ABCD') { const p = S[k]; g.fx.em = [...g.fx.em, { type: 'mem', p, fn: (f, dt) => { if (Math.random() < dt * 9) f.add(V(p.x + (Math.random() - .5) * 2, D.Y + Math.random() * 2, p.z + (Math.random() - .5) * 2), { c: '#d8ff9a', s0: .05, life: 2, vy: .3 }); } }]; } },
-    async run(g) { const l = g.lene, k = this.k, D = this.D, S = D.spots, W = { L: l, K: k }, Y = { y: D.Y }; g.noWild = true; g.noSword = true; await talk(g, W, `
+    ###` }), S = D.spots; at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withElsie(g, S.P.x - 1.3, S.P.z + .6, { y: D.Y }); this.k = pal(g, await g.moku(S.P.x + 1.5, S.P.z + .8, { y: D.Y, moss: 1 })); g.snd.music('moku', { v: .65 }); g.fieldMusic = null; g.lockMusic = true; for (const k of 'ABCD') { const p = S[k]; g.fx.em = [...g.fx.em, { type: 'mem', p, fn: (f, dt) => { if (Math.random() < dt * 9) f.add(V(p.x + (Math.random() - .5) * 2, D.Y + Math.random() * 2, p.z + (Math.random() - .5) * 2), { c: '#d8ff9a', s0: .05, life: 2, vy: .3 }); } }]; } },
+    async run(g) { const l = g.elsie, k = this.k, D = this.D, S = D.spots, W = { L: l, K: k }, Y = { y: D.Y }; g.noWild = true; g.noSword = true; await talk(g, W, `
         K: コチラガ、出口 デス。
         K: ……トチュウニ、オモイデガ アリマス。見マスカ？
         L切: ……うん。見せて。`); const mem = async (n, f) => { await go(g, 'みどりの 光に ふれよう', S[n], 2.6); g.sfx('sparkle'); await f(V(S[n].x, D.Y, S[n].z + 1.3)); }; const M = async (p, moss) => { const q = await g.moku(p.x, p.z, { ...Y, moss, lit: 1, pose: 'hide', look: false, yaw: Math.PI, name: '' }); return q; };
@@ -292,23 +292,23 @@ export const more = {
         @w 1.2
         L切: ……そっか。
         L微: 待ってる あいだも、ちゃんと、生きてるんだ。
-        : （リーネは、なにかを たしかめる ように、／　その 言葉を くりかえした）`); l.setPose('idle'); know(g, '「待って いる あいだにも、いろいろ ある」――モック'); diary(g, 'm940'); g.sfx('rumble'); g.player.buzz('left', .7, 500); g.player.buzz('right', .7, 500); await talk(g, W, `
+        : （エルシーは、なにかを たしかめる ように、／　その 言葉を くりかえした）`); l.setPose('idle'); know(g, '「待って いる あいだにも、いろいろ ある」――モック'); diary(g, 'm940'); g.sfx('rumble'); g.player.buzz('left', .7, 500); g.player.buzz('right', .7, 500); await talk(g, W, `
         L驚: ゆれてる……！？
         K: 木ノ ヌシ、デス。森ノ 時ガ ウゴクノヲ、コワガッテ イマス。
         K: 外ヘ。鐘ハ、外ニ アリマス。
         L: かくれんぼは……いいの？
         K: ミツカリ マシタ カラ。……「ミツケタ」ハ、マダ デスガ。`); await g.openGate('X'); await go(g, '外へ 出よう', S.E, 1.7); await out(g); }, cut: 1 },
   // ───────── 第四章：みんなの スープ
-  prep: { name: 'みんなの スープ', recap: '三つの 鐘が 鳴る ように なった。あしたの 朝、四つの 鐘を 鳴らす。そのまえに、リーネは「みんなに スープを つくりたい」と いう。', async set(g) { await g.era('war', { tree: TREE.war, field: false }); g.peace = true; g.noWild = true; at(g, V(-140, 0, 153), V(-150, 0, 160)); await withLene(g, -141.6, 152); field(g, 'village'); const P = this.P = {}; for (const [k, n, x, z, q, to] of [['n', 'nagi', -128.5, 168, 'ナギ', [-140, 160]], ['g', 'gant', -154.6, 150.6, 'ガント', [-140, 153]], ['r', 'roi', -156.4, 151.8, 'ロイ', [-140, 153]], ['o', 'woman', -171, 172, 'ひとりの おばあさん', [-160, 170]], ['k', 'kid', -146.2, 178.5, '橋で 会った 子', [-150, 168]], ['y', 'post', -136.5, 148, '郵便屋', [-146, 156]]]) P[k] = await g.person(n, x, z, { name: q, to: V(to[0], 0, to[1]), old: k === 'o' ? .6 : 0, gray: k === 'o' ? .85 : 0 }); await mail(g); },
-    async run(g) { const l = g.lene, P = this.P, W = { L: l, N: P.n, G: P.g, R: P.r, O: P.o, K: P.k, Y: P.y }; g.noSword = true; await talk(g, W, `
+  prep: { name: 'みんなの スープ', recap: '三つの 鐘が 鳴る ように なった。あしたの 朝、四つの 鐘を 鳴らす。そのまえに、エルシーは「みんなに スープを つくりたい」と いう。', async set(g) { await g.era('war', { tree: TREE.war, field: false }); g.peace = true; g.noWild = true; at(g, V(-140, 0, 153), V(-150, 0, 160)); await withElsie(g, -141.6, 152); field(g, 'village'); const P = this.P = {}; for (const [k, n, x, z, q, to] of [['n', 'nagi', -128.5, 168, 'ナギ', [-140, 160]], ['g', 'johan', -154.6, 150.6, 'ヨハン', [-140, 153]], ['r', 'roi', -156.4, 151.8, 'ロイ', [-140, 153]], ['o', 'woman', -171, 172, 'ひとりの おばあさん', [-160, 170]], ['k', 'kid', -146.2, 178.5, '橋で 会った 子', [-150, 168]], ['y', 'post', -136.5, 148, '郵便屋', [-146, 156]]]) P[k] = await g.person(n, x, z, { name: q, to: V(to[0], 0, to[1]), old: k === 'o' ? .6 : 0, gray: k === 'o' ? .85 : 0 }); await mail(g); },
+    async run(g) { const l = g.elsie, P = this.P, W = { L: l, N: P.n, G: P.g, R: P.r, O: P.o, K: P.k, Y: P.y }; g.noSword = true; await talk(g, W, `
         L: ねえ、旅人さん。きょう、みんなに スープを つくりたいの。
         L切: あしたは……どう なるか、わからないから。
         ? いいね。なにが いる？
         L微: えっと、薪と、お塩と、やさいと、お肉か お魚と……。
         L照: ……それと、じょうずに つくれる 人。
         L笑: うそうそ！ わたしが つくるの！ みんなに おねがいしに 行こう！`); const wood = propMesh('log', .5); let n = 0; const got = (t) => { n++; g.ui.note(`${t}（${n}／5）`, 2.6); g.sfx('item'); }; await useAll(g, 'スープの 材料を あつめよう', [
-        { pos: () => P.g.pos, label: 'ガントに たのむ', dy: 1, do: async () => { await talk(g, W, `
-          L: ガント！ 薪、すこし わけて！
+        { pos: () => P.g.pos, label: 'ヨハンに たのむ', dy: 1, do: async () => { await talk(g, W, `
+          L: ヨハン！ 薪、すこし わけて！
           G: 薪？ ……まさか、おまえが つくるのか？ うわさの、あの スープを？
           L怒: なに その 顔！
           R笑: いいじゃないか。おれも 食べて みたい。
@@ -416,7 +416,7 @@ export const more = {
         K: ユウビン デス。モック、ハジメテノ オシゴト デス。`); await go(g, 'ナギじいさんに 手紙を とどけよう', n.pos, 2.4); n.look = () => g.player.head; n.faceTo(g.player.head); await talk(g, W, `
         B笑: じいちゃん、お客さん！ ……わあ、石が あるいてる！
         K: コンニチハ。モック デス。
-        N: おう。……手紙？ リーネの ばあさんから？
+        N: おう。……手紙？ エルシーの ばあさんから？
         @s page
         手紙: 「ナギへ。／海で うたって くれて、ありがとう。／あの うた、ちゃんと きこえて いたよ」
         手紙: 「あなたが『おかえり』を 言うたび、／わたしも、すこしずつ 元気に なりました」
@@ -427,11 +427,11 @@ export const more = {
         N: 塩水だ！ 海の そばは、目に 塩が 入るんだよ！
         @w .8
         N微: ……鐘、鳴らして いくか？ いまは 岸からでも 鳴らせる ように したんだ。
-        N: ほら、灯台も 見て いけ。……六十年、まもったぞ。`); await item(g, 'ナギじいさんから、海の しんじゅを もらった'); g.sfx('bell', 294); await g.wait(1.6); await out(g, '#fff', 1); at(g, V(F[0] + 1.4, 0, F[1] + 9), V(F[0], 0, F[1])); const gs = await g.person('gantold', F[0] + 5.4, F[1] + 3.4, { name: 'ガントじいさん', old: .6, look: false, pose: 'kneel', to: V(F[0] + 6.6, 0, F[1] + 1.6) }); k.pos.set(F[0] + 2.8, height(F[0] + 2.8, F[1] + 9.6), F[1] + 9.6); const st = propMesh('rockA', .6); st.position.set(F[0] + 6.8, height(F[0] + 6.8, F[1] + 1.4) + .05, F[1] + 1.4); g.stage.scene.add(st); g.thing({ m: st, r: 0, pos: () => st.position }); for (let i = 0; i < 9; i++) { const q = new T.Mesh(new T.SphereGeometry(.05, 8, 6), new T.MeshToonMaterial({ color: ['#ffd3e4', '#fff3c0', '#bcd4ff'][i % 3] })); q.position.set(st.position.x - .5 + Math.sin(i * 2.4) * .32, st.position.y + .08, st.position.z + .5 + Math.cos(i * 1.9) * .25); g.stage.scene.add(q); g.thing({ m: q, r: 0, pos: () => st.position }); } W.G = gs; g.snd.music('snow', { v: .45 }); g.player.lock = 0; await g.player.fade(0, 1.2); await go(g, 'ガントじいさんに 手紙を とどけよう', gs.pos, 2.4); gs.basePose = 'idle'; gs.setPose('idle'); gs.look = () => g.player.head; gs.faceTo(g.player.head); await talk(g, W, `
+        N: ほら、灯台も 見て いけ。……六十年、まもったぞ。`); await item(g, 'ナギじいさんから、海の しんじゅを もらった'); g.sfx('bell', 294); await g.wait(1.6); await out(g, '#fff', 1); at(g, V(F[0] + 1.4, 0, F[1] + 9), V(F[0], 0, F[1])); const gs = await g.person('johanold', F[0] + 5.4, F[1] + 3.4, { name: 'ヨハンじいさん', old: .6, look: false, pose: 'kneel', to: V(F[0] + 6.6, 0, F[1] + 1.6) }); k.pos.set(F[0] + 2.8, height(F[0] + 2.8, F[1] + 9.6), F[1] + 9.6); const st = propMesh('rockA', .6); st.position.set(F[0] + 6.8, height(F[0] + 6.8, F[1] + 1.4) + .05, F[1] + 1.4); g.stage.scene.add(st); g.thing({ m: st, r: 0, pos: () => st.position }); for (let i = 0; i < 9; i++) { const q = new T.Mesh(new T.SphereGeometry(.05, 8, 6), new T.MeshToonMaterial({ color: ['#ffd3e4', '#fff3c0', '#bcd4ff'][i % 3] })); q.position.set(st.position.x - .5 + Math.sin(i * 2.4) * .32, st.position.y + .08, st.position.z + .5 + Math.cos(i * 1.9) * .25); g.stage.scene.add(q); g.thing({ m: q, r: 0, pos: () => st.position }); } W.G = gs; g.snd.music('snow', { v: .45 }); g.player.lock = 0; await g.player.fade(0, 1.2); await go(g, 'ヨハンじいさんに 手紙を とどけよう', gs.pos, 2.4); gs.basePose = 'idle'; gs.setPose('idle'); gs.look = () => g.player.head; gs.faceTo(g.player.head); await talk(g, W, `
         G: おお、来たか。……ちょうど、ロイの やつに 話して おった ところじゃ。
         : 小さな 石に、花が そなえて ある。／「ロイ　よく わらい、よく こわがった 男」
         @s page
-        手紙: 「ガントへ。／あなたは 六十年、一日も かかさず、／わたしの スープを のんで くれました」
+        手紙: 「ヨハンへ。／あなたは 六十年、一日も かかさず、／わたしの スープを のんで くれました」
         手紙: 「じょうずに つくれるように なった 日、／こっそり、こがした スープを 出しました」
         手紙: 「あなたは だまって のんで、／『うむ、いつもの 味じゃ』と 言いました」
         手紙: 「……気づいて いましたね？」
@@ -440,7 +440,7 @@ export const more = {
         G: 気づくとも。となりで ロイが、ふきだしとったわ。
         G微: あれは 待って いる 味じゃ、とな。……だから、なにも 言わなんだ。
         @w 1
-        G: のう、ロイ。……まにあったぞ。あの子は、ちゃんと 帰って きた。`); g.sfx('bell', 220); await g.wait(1.6); await item(g, 'ガントじいさんから、くつ下を もらった。あたたかい'); await out(g, '#fff', 1); g.dismiss(gs); const H = MP.hollow; at(g, V(H[0] + 11, 0, H[1] + 12), V(H[0] + 7.5, 0, H[1] + 6)); k.pos.set(H[0] + 9.4, height(H[0] + 9.4, H[1] + 12.6), H[1] + 12.6); const B = bellAt(g, 'wood'); const hl = new T.Mesh(new T.SphereGeometry(.12, 14, 10), new T.MeshBasicMaterial({ color: '#8fd8ff' })); hl.position.set(0, -.12, 0); B.G.add(hl); const pg = await g.person('post', B.pos.x + 3.0, B.pos.z + 2.4, { name: '郵便屋の まご', to: V(H[0] + 11, 0, H[1] + 12) }); W.Y = pg; g.snd.music('moku', { v: .6 }); g.player.lock = 0; await g.player.fade(0, 1.2); await go(g, '森の 鐘の ところへ', B.pos, 4.4); k.busy = 1; k.walkTo(V(B.pos.x + 1.4, 0, B.pos.z + 1.3)); await talk(g, W, `
+        G: のう、ロイ。……まにあったぞ。あの子は、ちゃんと 帰って きた。`); g.sfx('bell', 220); await g.wait(1.6); await item(g, 'ヨハンじいさんから、くつ下を もらった。あたたかい'); await out(g, '#fff', 1); g.dismiss(gs); const H = MP.hollow; at(g, V(H[0] + 11, 0, H[1] + 12), V(H[0] + 7.5, 0, H[1] + 6)); k.pos.set(H[0] + 9.4, height(H[0] + 9.4, H[1] + 12.6), H[1] + 12.6); const B = bellAt(g, 'wood'); const hl = new T.Mesh(new T.SphereGeometry(.12, 14, 10), new T.MeshBasicMaterial({ color: '#8fd8ff' })); hl.position.set(0, -.12, 0); B.G.add(hl); const pg = await g.person('post', B.pos.x + 3.0, B.pos.z + 2.4, { name: '郵便屋の まご', to: V(H[0] + 11, 0, H[1] + 12) }); W.Y = pg; g.snd.music('moku', { v: .6 }); g.player.lock = 0; await g.player.fade(0, 1.2); await go(g, '森の 鐘の ところへ', B.pos, 4.4); k.busy = 1; k.walkTo(V(B.pos.x + 1.4, 0, B.pos.z + 1.3)); await talk(g, W, `
         Y: あ、いらっしゃい！ この 鐘は、うちの 家が ずっと 鳴らして いるんです。
         Y: ばあちゃんの 口ぐせで。「とどかない 音は、ない」。
         @w .6
@@ -463,5 +463,5 @@ export const more = {
         手紙: 「あの 一言で、六十年、歩けました」
         手紙: 「だから、こんどは わたしが 言います」
         手紙: 「夕方、丘で 待って います。／いっしょに、鐘を 鳴らしましょう」
-        @w 1.6`); know(g, 'リーネの 六十年ぶんの 手紙を、ナギ・ガント・モックに とどけた'); await out(g, '#ffe8c8', 2); }, cut: 1 },
+        @w 1.6`); know(g, 'エルシーの 六十年ぶんの 手紙を、ナギ・ヨハン・モックに とどけた'); await out(g, '#ffe8c8', 2); }, cut: 1 },
 };
