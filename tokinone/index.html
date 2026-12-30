@@ -14,37 +14,49 @@
 @font-face{font-family:"Zen Maru Gothic";font-weight:700;src:url(img/maru-700.woff2) format("woff2")}
 @font-face{font-family:"Kaisei Decol";font-weight:700;src:url(img/kaisei-700.woff2) format("woff2")}
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#1a2550;color:#fffaf0;font:500 16px/1.75 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
-[hidden]{display:none!important}#stage,#stage canvas{position:fixed;inset:0;display:block;touch-action:none}#stage{opacity:0;transition:opacity 1.6s}.ready #stage{opacity:1}
-#home{position:fixed;inset:0;overflow:auto;display:flex;padding:max(26px,env(safe-area-inset-top)) clamp(22px,6vw,92px) max(26px,env(safe-area-inset-bottom));background:linear-gradient(90deg,rgba(16,24,58,.80),rgba(16,24,58,.42) 46%,rgba(16,24,58,0) 72%)}.play #home{display:none}
-.in{margin:auto 0;max-width:27rem;display:grid;gap:16px;text-shadow:0 1px 12px rgba(10,16,44,.7)}
-h1{font:700 clamp(3.4rem,10vw,5.6rem)/1.02 "Kaisei Decol",serif;letter-spacing:.02em;color:#fff6dc}h1+p{font:700 clamp(1.05rem,2.6vw,1.4rem)/1.5 "Kaisei Decol",serif;color:#ffe2a0;margin-top:-8px}
-.go{display:flex;flex-wrap:wrap;gap:12px}button{font:inherit;color:inherit;cursor:pointer;border:0}.go button{font-weight:700;font-size:1.08rem;padding:.72em 1.5em;border-radius:14px;background:rgba(9,13,34,.86);box-shadow:inset 0 0 0 3px #f7f3e6}.go button.main,.go #vr{background:#ffe08a;color:#1a2550;box-shadow:none;text-shadow:none}button:focus-visible{outline:3px solid #8fd0ff;outline-offset:3px}
-.pick{display:grid;gap:8px}.pick button{text-align:left;padding:.6em 1em;border-radius:12px;background:rgba(9,13,34,.62);display:flex;gap:.7em;align-items:baseline}.pick button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffe08a;background:rgba(9,13,34,.88)}.pick span{color:#ffe08a;font-size:.92rem}
-#chapL{gap:6px;margin-top:8px}#chapL button{font-size:.92rem;padding:.55em 1em}#chap p{margin:.6em 0 0}
-#recapB{font-size:.92rem;line-height:1.7;background:rgba(9,13,34,.62);border-radius:12px;padding:.8em 1em}
-#bar{height:6px;width:min(280px,74%);background:rgba(255,255,255,.2);border-radius:9px;overflow:hidden}#bar i{display:block;height:100%;width:3%;background:#ffe08a}
-.sm{font-size:.88rem;line-height:1.7;color:#e6ebfb}.sm a{color:#ffe08a}details summary{cursor:pointer;padding:4px 0}details table{border-collapse:collapse;margin-top:4px}td{padding:3px 12px 3px 0;vertical-align:top}td:first-child{white-space:nowrap;color:#ffe2a0}#note{color:#ffd0c0}#note:empty,#off:empty{display:none}
+[hidden]{display:none!important}#stage,#stage canvas{position:fixed;inset:0;display:block;touch-action:none}#stage{opacity:0;transition:opacity 1.8s}.ready #stage{opacity:1}
+:root{--gold:#ffe2a0;--ink:#121a40;--pane:rgba(16,24,64,.80)}
+#kv{position:fixed;inset:0;background:#bcd4e6 url(img/key.webp) 72% 50%/cover}.play #kv,.play #shade{display:none}
+#shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(14,22,62,.40),rgba(14,22,62,0) 34%),radial-gradient(120% 110% at 58% 44%,rgba(0,0,0,0) 62%,rgba(16,14,48,.26))}
+#home{position:fixed;inset:0;overflow:auto;display:flex;padding:max(20px,env(safe-area-inset-top)) clamp(18px,4.6vw,76px) max(20px,env(safe-area-inset-bottom))}.play #home{display:none}
+.in{margin:auto 0;width:min(33rem,100%);display:grid;gap:clamp(12px,2.2vh,22px)}
+h1{line-height:0;margin:0 -1.2rem}h1 img{width:100%;height:auto;display:block;animation:lg 1.6s cubic-bezier(.2,.8,.3,1) both}@keyframes lg{from{opacity:0;transform:translateY(-14px) scale(.965)}}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #8fd0ff;outline-offset:3px;border-radius:8px}
+.win{position:relative;background:var(--pane);border-radius:16px;padding:16px 18px;box-shadow:0 0 0 2px var(--ink),0 0 0 5px var(--gold),0 0 0 7px var(--ink),0 14px 34px rgba(8,12,40,.42)}.win::before{content:"";position:absolute;inset:5px;border-radius:11px;border:1px solid rgba(255,226,160,.42);pointer-events:none}
+#start{display:grid;gap:12px}.pick{display:grid;gap:2px}.pick button{text-align:left;padding:.42em .7em .42em 2em;border-radius:9px;display:flex;flex-wrap:wrap;gap:0 .8em;align-items:baseline;position:relative;font-weight:700}.pick button::before{content:"";position:absolute;left:.7em;top:1.02em;border:7px solid transparent;border-left:11px solid var(--gold);border-right:0;opacity:0;transform:translateX(-5px);transition:.16s}.pick button:hover,.pick button[aria-pressed=true]{background:rgba(255,226,160,.13)}.pick button[aria-pressed=true]::before{opacity:1;transform:none}.pick span{color:var(--gold);font-size:.88rem;font-weight:500}
+.go{display:flex;flex-wrap:wrap;gap:10px}.go button{flex:1 1 11rem;font-weight:700;font-size:1.08rem;padding:.62em 1em;border-radius:12px;box-shadow:inset 0 0 0 2px var(--gold);background:rgba(255,226,160,.08);white-space:nowrap;transition:.16s}.go button:hover{background:rgba(255,226,160,.2)}.go button.main,.go #vr{color:#2a1c08;background:linear-gradient(#fff3c4,#ffd873 52%,#eeae44);box-shadow:inset 0 0 0 2px #fff6d8,0 3px 0 #a8661c;text-shadow:0 1px 0 rgba(255,255,255,.6)}.go button.main:hover,.go #vr:hover{filter:brightness(1.07);transform:translateY(-1px)}
+#op{justify-self:start;display:flex;gap:.6em;align-items:center;font-weight:700;padding:.2em .3em}#op i{width:1.7em;height:1.7em;border-radius:50%;box-shadow:inset 0 0 0 2px var(--gold);display:grid;place-items:center}#op i::before{content:"";margin-left:.18em;border:.34em solid transparent;border-left:.54em solid var(--gold);border-right:0}
+#chapL{gap:0;margin-top:6px;max-height:34vh;overflow:auto}#chapL button{font-size:.92rem;padding:.34em .7em .34em 2em}#chap p{margin:.4em 0 0}
+#recapB{font-size:.9rem;line-height:1.7;border-top:1px solid rgba(255,226,160,.35);padding-top:.7em}#recapB b{color:var(--gold)}
+#bar{height:12px;border-radius:9px;overflow:hidden;background:var(--ink);box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--gold);width:min(20rem,86%);margin:6px 0 6px 6px}#bar i{display:block;height:100%;width:3%;background:linear-gradient(#fff3c4,#ffd05c 60%,#e79d34);transition:width .25s}
+.sm{font-size:.88rem;line-height:1.7;color:#f2f4ff;text-shadow:0 1px 3px rgba(10,16,50,.9),0 0 14px rgba(10,16,50,.75)}.win .sm,.win.sm{text-shadow:none}.pill{justify-self:start;background:rgba(16,24,64,.62);border-radius:10px;padding:3px 12px;text-shadow:none}.sm a{color:var(--gold)}summary{cursor:pointer;padding:3px 0}details table{border-collapse:collapse;margin-top:4px}td{padding:3px 12px 3px 0;vertical-align:top}td:first-child{white-space:nowrap;color:var(--gold)}#note{color:#ffe0d2}#note:empty,#off:empty{display:none}.foot{display:flex;flex-wrap:wrap;gap:.2em 1.2em}#how[open]{background:var(--pane);border-radius:12px;padding:10px 14px;justify-self:stretch}
+#mv{position:fixed;inset:0;background:#000;display:grid;place-items:center;z-index:9}#mv video{width:100%;height:100%;object-fit:contain}#mv button{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));font-weight:700;padding:.5em 1.1em;border-radius:12px;background:rgba(16,24,64,.72);box-shadow:inset 0 0 0 2px var(--gold)}
 #pad{display:none}.touch.play #pad{display:block}#pad button{position:fixed;width:64px;height:64px;border-radius:50%;background:rgba(14,20,48,.55);box-shadow:inset 0 0 0 2px rgba(255,250,240,.75);font-weight:700;font-size:.82rem;touch-action:none}#pad .ok{right:20px;bottom:104px;width:76px;height:76px;background:rgba(255,224,138,.82);color:#1a2550}#pad .sl{right:108px;bottom:62px}#pad .jp{right:28px;bottom:26px}#pad .mg{right:112px;bottom:142px}#pad .bk{right:28px;bottom:196px}#pad .mn{right:16px;top:max(16px,env(safe-area-inset-top));width:58px;height:44px;border-radius:12px}#pad .gd{right:84px;top:max(16px,env(safe-area-inset-top));width:76px;height:44px;border-radius:12px}#pad i{position:fixed;left:26px;bottom:46px;width:116px;height:116px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,250,240,.45);pointer-events:none}
-@media (max-width:720px) and (orientation:portrait){#home{background:linear-gradient(180deg,rgba(16,24,58,.05),rgba(16,24,58,.55) 38%,rgba(16,24,58,.86))}.in{margin:auto 0 0;max-width:none}}
+@media (max-height:640px) and (orientation:landscape){.in{width:min(27rem,54%);gap:10px}.win{padding:11px 14px}}
+@media (orientation:portrait){#kv{background-image:url(img/key-p.webp);background-position:50% 50%}#shade{background:linear-gradient(180deg,rgba(14,22,62,.10),rgba(14,22,62,0) 34%,rgba(14,22,62,.10) 60%,rgba(14,22,62,.62))}#home{flex-direction:column}.in{flex:1;width:100%;max-width:34rem;margin:0 auto;grid-template-rows:auto 1fr auto;align-content:space-between}h1{margin:0 -.4rem}.box{align-self:end}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"./js/vendor/three/three.module.min.js"}}</script>
 </head>
 <body>
 <div id="stage"></div>
+<div id="kv"></div><div id="shade"></div>
 <main id="home"><div class="in">
-  <h1>トキノネ</h1><p>時の鐘と、帰り道の歌</p>
-  <p>十八の誕生日の朝、世界の時が止まった。動けるのは、鈴を持つあなただけ。四つの時代をつなぐ門をくぐり、六十年前の丘で泣いている女の子に会いに行く。</p>
-  <div id="bar"><i></i></div>
-  <div id="start" hidden style="display:grid;gap:14px">
+  <h1><img src="img/logo.svg" width="1210" height="560" alt="トキノネ　時の鐘と、帰り道の歌"></h1>
+  <div class="gapf"></div>
+  <div class="box" style="display:grid;gap:12px">
+  <p class="sm pill" id="lead">十八の誕生日の朝、世界の時が止まった。動けるのは、鈴を持つあなただけ。</p>
+  <div id="bar" role="progressbar" aria-label="読みこみ"><i></i></div>
+  <div id="start" class="win" hidden>
     <div class="pick"><button id="cont" hidden aria-pressed="true">つづきから <span id="contT"></span></button><button id="new" hidden aria-pressed="false">はじめから</button></div>
     <div class="go"><button id="vr" hidden>VRではじめる</button><button id="flat">この画面ではじめる</button></div>
+    <button id="op" hidden><i></i>オープニング</button>
     <details id="chap" class="sm" hidden><summary>章をえらんで始める</summary><p>えらんだら、上のボタンで始めます。今までの記録は、その章から上書きされます。</p><div id="chapL" class="pick"></div></details>
     <div id="recapB" hidden><b>これまでのお話</b><br><span id="recap"></span></div>
   </div>
-  <p id="novr" class="sm" hidden>VRで遊ぶときは、Meta Quest のブラウザでこのページを開いてください。</p>
-  <p id="note" class="sm" role="status"></p>
-  <details class="sm"><summary>遊び方</summary><table>
+  <p id="novr" class="sm pill" hidden>VRで遊ぶときは、Meta Quest のブラウザでこのページを開いてください。</p>
+  <p id="note" class="sm pill" role="status"></p>
+  <details class="sm pill" id="how"><summary>遊び方</summary><table>
     <tr><td>進む</td><td>左スティック。またはその場で走る（足踏みと腕ふり）</td></tr>
     <tr><td>話す・決める</td><td>A ボタン か 右トリガー</td></tr>
     <tr><td>にぎる・手をつなぐ</td><td>グリップ</td></tr>
@@ -52,8 +64,9 @@ h1{font:700 clamp(3.4rem,10vw,5.6rem)/1.02 "Kaisei Decol",serif;letter-spacing:.
     <tr><td>行き先・メニュー</td><td>X で行き先、Y でメニューと年表</td></tr>
     <tr><td>PC</td><td>WASD・マウス・E・クリック・右クリック・Q・G・Tab</td></tr></table>
     <p>まわりに物がない場所で、ゆっくり遊んでください。気分が悪くなったら、すぐにヘッドセットを外してください。物語は 5時間ほど。途中で自動的に記録されるので、少しずつ進められます。</p></details>
-  <p id="off" class="sm"></p>
-  <p class="sm"><a href="CREDITS.txt">素材のクレジット</a>　<a href="../">lab にもどる</a></p>
+  <p id="off" class="sm pill"></p>
+  <p class="sm foot pill"><a href="CREDITS.txt">素材のクレジット</a><a href="../">lab にもどる</a></p>
+  </div>
 </div></main>
 <div id="pad"><i></i><button class="ok" data-k="ok">話す</button><button class="sl" data-k="slash">剣</button><button class="jp" data-k="jump">とぶ</button><button class="mg" data-k="magic">魔法</button><button class="bk" data-k="block">盾</button><button class="mn" data-k="menu">≡</button><button class="gd" data-k="guide">行き先</button></div>
 <script>

@@ -51,6 +51,9 @@ T.ShaderLib.toon.fragmentShader = T.ShaderLib.toon.fragmentShader.replace('#incl
 #if NUM_DIR_LIGHTS > 0
 nl=dot(normal,directionalLights[0].direction); Lc=directionalLights[0].color*RECIPROCAL_PI;
 #endif
+#ifdef METAL
+{ vec3 r=reflect(-V,normal); float b=smoothstep(-.55,-.05,r.y)*.42+smoothstep(.18,.34,r.y)*(1.-smoothstep(.56,.80,r.y))*.80; outgoingLight=outgoingLight*(.58+b)+Lc*vec3(1.,.93,.74)*smoothstep(.90,.96,dot(r,directionalLights[0].direction))*.85; }
+#endif
 float rim=pow(1.-clamp(dot(normal,V),0.,1.),3.)*smoothstep(-.35,.55,nl); outgoingLight+=(diffuseColor.rgb*.7+.06)*(Lc+irradiance*.11)*rim*.85; outgoingLight*=.80; }
 #endif
 #include <opaque_fragment>`);

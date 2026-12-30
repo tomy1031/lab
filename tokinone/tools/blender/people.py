@@ -144,6 +144,7 @@ def top(X, vb, bT, bn, part):
     F = np.concatenate(keep); P = bP.copy(); N = bN.copy()
     if not X.fem:      # 腰を しめる
         k = 1-.17*ss(yW+.20, yW+.02, P[:, 1])*(np.abs(P[:, 0]) < .30); P[:, 0] *= k; P[:, 2] = P[:, 2]*k; F = F[P[F][:, :, 1].max(1) > yW-.03]; w = o.get('slim', .0); P = P-N*w*(np.abs(P[:, 0]) < .3)[:, None]
+    if X.fem: zt = .052*(ny/1.35); k = ss(yW+.02, yW+.09, P[:, 1])*ss(ny-.02, ny-.09, P[:, 1])*(np.abs(P[:, 0]) < .13); P[:, 2] = np.where(P[:, 2] > zt, zt+(P[:, 2]-zt)*(1-.36*k), P[:, 2])
     if 'bulk' in o: P = P+N*o['bulk']*ss(yW, yW+.06, P[:, 1])[:, None]*(np.abs(P[:, 0]) < X.wr-.05)[:, None]
     F, p, n, u, w = sub(F, P, N, U0, bW); u = np.clip(u, 0, 1); reg = (np.abs(p[:, 0]) > (.10 if X.fem else .17)).astype(float); arm = w[:, [BI[b] for b in ('leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand')]].sum(1); isl = np.zeros(len(p)); 
     for k, f in comps(F, len(p)).items(): i = np.unique(f); isl[i] = 1 if np.abs(p[i][:, 0]).max() > .3 else 0
@@ -165,7 +166,7 @@ def lathe(X, cell, rings, n, wf, a0=0., a1=2*np.pi, id=CLOTH, sway=0., C=None, v
 def legw(p, t):
     k = np.clip(p[:, 0]/.09, -1, 1)*.5+.5; g = np.clip(t*1.1, 0, 1)**1.2; w = np.zeros((len(p), len(BONES))); w[:, BI['hips']] = 1-g*.80; w[:, BI['leftUpperLeg']] = g*.52*k; w[:, BI['rightUpperLeg']] = g*.52*(1-k); w[:, BI['leftLowerLeg']] = g*.28*k; w[:, BI['rightLowerLeg']] = g*.28*(1-k); return w
 def legs_(p, t):      # みじかい すそ：ももに ついて いく
-    k = ss(-.05, .05, p[:, 0]); g = np.clip(t*1.25, 0, 1)**1.1*.94; w = np.zeros((len(p), len(BONES))); w[:, BI['hips']] = 1-g; w[:, BI['leftUpperLeg']] = g*k; w[:, BI['rightUpperLeg']] = g*(1-k); return w
+    k = ss(-.05, .05, p[:, 0]); g = np.clip(t*1.25, 0, 1)**1.1*.87; w = np.zeros((len(p), len(BONES))); w[:, BI['hips']] = 1-g; w[:, BI['leftUpperLeg']] = g*k; w[:, BI['rightUpperLeg']] = g*(1-k); return w
 def cellgrid(w, h): v, u = np.mgrid[0:h, 0:w].astype(np.float32); return (u+.5)/w, (v+.5)/h
 def skirt(X):
     o, yW, pos = X.o, X.yW, X.pos; k = o['skirt']; hem, rb, pl = k.get('hem', .10), k.get('r', .34), k.get('pleat', 9); amp = k.get('amp', .055); n, m = k.get('n', 56), 11; hipy = pos['hips'][1]-.07; bp = X.bP[(np.abs(X.bP[:, 0]) < .22)]; base = lambda th: X.rad(yW, th, .025)-.004; hipr = lambda th: np.maximum(radius(bp, hipy, th, .05)*k.get('hip', 1)+.022*k.get('hip', 1), base(th)*1.02)
