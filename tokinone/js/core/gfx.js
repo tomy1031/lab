@@ -38,6 +38,13 @@ float dn=dot(geometryNormal,directLight.direction); dotNL=mix(dotNL,smoothstep(-
 #else
 vec3 irradiance=dotNL*directLight.color;
 #endif`);
+/* 人物・まものの 影：2段。影の 側は 青むらさき、はだは あたたかい 赤みへ */
+T.ShaderChunk.lights_toon_pars_fragment = T.ShaderChunk.lights_toon_pars_fragment.replace('vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;', `
+float dn=dot(geometryNormal,directLight.direction); float ts=smoothstep(-.05,.09,dn); vec3 shc=vec3(.40,.37,.52);
+#ifdef PERSON
+if(vId>.5&&vId<1.5){ ts=smoothstep(-.14,.12,dn); shc=vec3(.66,.42,.42); }
+#endif
+vec3 irradiance=(mix(shc,vec3(1.),ts)+vec3(.16,.02,-.02)*smoothstep(-.16,-.01,dn)*(1.-smoothstep(.02,.20,dn)))*directLight.color;`);
 /* 雪の 日：上を むいた 面（屋根・枝・石・さく）に 雪が つもる */
 T.ShaderChunk.lights_lambert_fragment = `#if defined(USE_FOG) && !defined(NOSNOW)
 if(uSnow>.001){ float su=dot(normal,normalize(viewMatrix[1].xyz)); vec3 sp=vWPos*1.7; float sj=sin(sp.x*2.1+sin(sp.z*1.7)*1.4)*sin(sp.z*2.3+sin(sp.y*1.9+sp.x))*.10; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.86,.96),uSnow*smoothstep(.30,.44,su+sj)); }
