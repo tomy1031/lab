@@ -3,11 +3,11 @@ import * as T from 'three';
 export const U = {
   uTime: { value: 0 }, uFogCol: { value: new T.Color('#b8cfe2') }, uFogSun: { value: new T.Color('#ffe9c4') }, uFogDen: { value: .0024 }, uSunDir: { value: new T.Vector3(.5, .7, .4).normalize() },
   uGray: { value: 0 }, uGrayIn: { value: 0 }, uWaveC: { value: new T.Vector3() }, uWaveR: { value: -10 }, uWaveCol: { value: new T.Color(0, 0, 0) }, uSat: { value: 1.06 }, uDim: { value: 1 }, uKeep: { value: 0 }, uLift: { value: new T.Color(0, 0, 0) },
-  uTerm: { value: new T.Vector3(.20, .055, -.02) }, uShT: { value: new T.Vector3(-.012, .004, .040) }, uHiT: { value: new T.Vector3(.030, .016, -.012) }, uCon: { value: .30 }, tCloud: { value: null }, uCloud: { value: 0 }, uShade: { value: new T.Color('#8f86c8') }, uRim: { value: 1 },
+  uTerm: { value: new T.Vector3(.20, .055, -.02) }, uShT: { value: new T.Vector3(-.012, .004, .040) }, uHiT: { value: new T.Vector3(.030, .016, -.012) }, uCon: { value: .30 }, tCloud: { value: null }, uCloud: { value: 0 }, uShade: { value: new T.Color('#8f86c8') }, uRim: { value: 1 }, uSnow: { value: 0 },
 };
 /** 野原の 大きな 色むら（地面と 草の 根もとで おなじ 色に する）：x=2色の まぜ方、y=明るさ */
 export const macroGLSL = `vec2 macro(vec2 w){ float a=textureLod(tCloud,w*.0105,0.).r, b=textureLod(tCloud,w*.0034+.37,0.).r, c=textureLod(tCloud,w*.047+.11,0.).r; return vec2(clamp((a*.75+b*.75+c*.22-.74)*2.6+.35,0.,1.), .86+.30*b+.10*(c-.5)); }`;
-const pars = `uniform float uTime,uFogDen,uGray,uGrayIn,uWaveR,uSat,uDim,uKeep; uniform vec3 uFogCol,uFogSun,uSunDir,uWaveC,uWaveCol,uLift,uTerm,uShT,uHiT,uShade; uniform float uCon,uRim;`;
+const pars = `uniform float uTime,uFogDen,uGray,uGrayIn,uWaveR,uSat,uDim,uKeep; uniform vec3 uFogCol,uFogSun,uSunDir,uWaveC,uWaveCol,uLift,uTerm,uShT,uHiT,uShade; uniform float uCon,uRim,uSnow;`;
 export const airGLSL = `
 /* 色づくり：影は 青むらさきへ、光は あたたかい 色へ よせて、少し めりはりを つける */
 vec3 grade(vec3 c){ c=clamp(c,0.,1.); vec3 s=c*c*(3.-2.*c); c=mix(c,s,uCon); float l=dot(c,vec3(.299,.587,.114)); return c+uShT*(1.-l)*(1.-l)*smoothstep(.0,.12,l)+uHiT*l*l; }
@@ -38,6 +38,11 @@ float dn=dot(geometryNormal,directLight.direction); dotNL=mix(dotNL,smoothstep(-
 #else
 vec3 irradiance=dotNL*directLight.color;
 #endif`);
+/* 雪の 日：上を むいた 面（屋根・枝・石・さく）に 雪が つもる */
+T.ShaderChunk.lights_lambert_fragment = `#if defined(USE_FOG) && !defined(NOSNOW)
+if(uSnow>.001){ float su=dot(normal,normalize(viewMatrix[1].xyz)); vec3 sp=vWPos*1.7; float sj=sin(sp.x*2.1+sin(sp.z*1.7)*1.4)*sin(sp.z*2.3+sin(sp.y*1.9+sp.x))*.10; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.86,.96),uSnow*smoothstep(.30,.44,su+sj)); }
+#endif
+` + T.ShaderChunk.lights_lambert_fragment;
 export const bind = (sh) => { Object.assign(sh.uniforms, U); };
 T.Material.prototype.onBeforeCompile = function (sh) { bind(sh); if (this.userData.keep) sh.uniforms.uKeep = this.userData.keep; };
 /** 時が 止まっても 色を 失わない（鈴を もつ 人・敵） */
@@ -74,7 +79,7 @@ export class Stage {
     const r = this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); el.append(r.domElement); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1; r.xr.enabled = true; r.xr.setReferenceSpaceType('local-floor'); r.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     this.scene = new T.Scene(); this.scene.fog = new T.Fog(0xffffff, 1, 1000); this.camera = new T.PerspectiveCamera(70, 1, .05, 1400);
     this.sun = new T.DirectionalLight('#fff', 2.4); this.hemi = new T.HemisphereLight('#cfe2ff', '#8d8468', 1.5); this.scene.add(this.sun, this.sun.target, this.hemi);
-    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.camera.near = 1; s.shadow.camera.far = 260; s.shadow.bias = -.0006; s.shadow.normalBias = .35; this.shadowSize(46); this.shAt = new T.Vector3(1e9, 0, 0);
+    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.camera.near = 1; s.shadow.camera.far = 260; s.shadow.bias = -.0010; s.shadow.normalBias = .55; this.shadowSize(46); this.shAt = new T.Vector3(1e9, 0, 0);
     const fit = () => { if (r.xr.isPresenting) return; r.setSize(innerWidth, innerHeight); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }; addEventListener('resize', fit); fit(); this.fit = fit;
   }
   shadowSize(w) { const c = this.sun.shadow.camera; c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix(); this.sw = w; }

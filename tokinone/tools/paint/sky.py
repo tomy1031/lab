@@ -58,17 +58,28 @@ PAL = {
 def make(n):
     p = PAL[n]; s = Sky(sum(map(ord, n))*7, p); D_ = np.radians; sa = p['sun'][0]
     if n == 'stars':
-        r = s.r; mw = np.exp(-((EL-D_(48)-D_(26)*np.sin(AZ+.6))/D_(13))**2)*np.clip(.55+.5*fbm(r, 9, 6, 6, .6), 0, 1.6); s.c += np.array([.20, .22, .40])*mw[..., None]*.62; s.c += np.array([.30, .16, .30])*(mw**3)[..., None]*.35
-        for k in range(5200):
-            u = r.random(); el = np.arcsin(r.uniform(-.02, 1)); az = r.uniform(-np.pi, np.pi); x = int((az+np.pi)/(2*np.pi)*W); y = int((np.pi/2-el)/(FR*np.pi)*H); b = (r.random()**7)*1.0+.10; q = 0 if b < .32 else 1 if b < .62 else 2; col = np.array([[.80, .88, 1], [1, .95, .84], [.92, .92, 1]][r.integers(3)]); ex = min(5., 1/max(.2, np.cos(el)))
-            if b > .5: cv2.circle(s.c, (x, y), q+3, (col*b*.16+s.c[min(H-1, y), x % W]).tolist(), -1, cv2.LINE_AA)
-            cv2.ellipse(s.c, (x, y), (int(round((q+.6)*ex)), q), 0, 0, 360, np.minimum(1, col*(b*.9+.2)+s.c[min(H-1, y), x % W]*.5).tolist(), -1, cv2.LINE_AA)
+        r = s.r; f = fbm(r, 11, 7, 7, .62); f2 = fbm(r, 22, 14, 6, .6); band = (EL-D_(46)-D_(30)*np.sin(AZ+.9))/D_(15); mw = np.exp(-band**2)*np.clip(.62+.55*f, 0, 1.7); dust = ss(.1, 1.2, f2)*np.exp(-(band*2.2)**2)
+        s.c += np.array([.17, .24, .46])*mw[..., None]*.80; s.c += np.array([.42, .24, .40])*(np.exp(-(band*1.9)**2)*np.clip(.5+.6*f, 0, 1.5))[..., None]*.42; s.c *= 1-.42*dust[..., None]; s.c += np.array([.05, .16, .20])*(ss(.4, 2, fbm(r, 5, 4, 4))*.35)[..., None]
+        mwp = np.clip(mw, 0, 1)
+        for k in range(15000):
+            el = np.arcsin(r.uniform(-.02, 1)); az = r.uniform(-np.pi, np.pi); x = int((az+np.pi)/(2*np.pi)*W) % W; y = min(H-1, int((np.pi/2-el)/(FR*np.pi)*H)); near = mwp[y, x]
+            if k > 3200 and r.random() > near*.95: continue
+            b = r.random(); b = b**9 if k > 90 else .55+.45*b; col = np.array([[.72, .84, 1], [1, .90, .72], [.94, .95, 1], [1, .80, .74], [.80, .90, 1]][r.integers(5)]); ex = min(5., 1/max(.2, np.cos(el))); I = .16+.84*b*(1 if k <= 90 else .8)
+            R_ = .55+2.3*b if k <= 90 else .55+1.1*b; n_ = int(R_*4+4); yy, xx = np.mgrid[-n_:n_+1, -int(n_*ex)-1:int(n_*ex)+2].astype(np.float32); xx /= ex; d2 = xx*xx+yy*yy; g = np.exp(-d2/(2*(R_*.62)**2))*I*1.5+(np.exp(-np.sqrt(d2)/(R_*1.6))*.22*I if k <= 90 else 0)
+            if k <= 26: g = g+(np.exp(-np.abs(xx)/.7-np.abs(yy)/(R_*1.9))+np.exp(-np.abs(yy)/.7-np.abs(xx)/(R_*1.9)))*.55
+            ys = y+np.arange(-n_, n_+1); ok = (ys >= 0) & (ys < H); xs = (x+np.arange(g.shape[1])-g.shape[1]//2) % W; s.c[np.ix_(ys[ok], xs)] += g[ok][..., None]*col
+        q = np.arccos(np.clip(s.d, 0, 1)); mr = .040; a = ss(mr, mr*.93, q); lx = (AZ-p['sun'][0])*np.cos(EL)/mr; ly = (EL-p['sun'][1])/mr; cr = fbm(r, 260, 70, 3, .6); face = np.array([.98, .96, .86])*(1-.13*ss(.1, 1.1, cr))[..., None]-np.array([.10, .07, .02])*ss(.2, 1.1, np.hypot(lx+.35, ly-.3))[..., None]
+        s.c += np.array([.42, .52, .78])*(np.exp(-q/.10)*.75+np.exp(-q/.34)*.32)[..., None]; s.c = s.c+(face-s.c)*a[..., None]
+        for a_ in (2.0, 3.6, 5.1): s.cloud(D_(20)+a_, D_(3), D_(20), D_(11), n=60, haze=.25)
+        for a_ in (.55, -.62): s.cloud(D_(20)+a_, D_(17), D_(13), D_(5), n=60, haze=.2, soft=1.6, tower=.1)
         s.row(16, D_(1), D_(10), D_(4), .45); s.c = np.clip(s.c, 0, 1)
         return s.c+s.r.normal(0, .003, (H, W, 1)).astype(np.float32)
     if n == 'gray':
         a = fbm(s.r, 7, 5, 6, .55); m = ss(-.8, 1.4, a)*ss(.02, .5, EL); s.c += (hexc('dfe6ee')-s.c)*(m*.45)[..., None]; b = fbm(s.r, 10, 9, 5, .55); s.c += (hexc('76849b')-s.c)*(ss(.2, 1.6, b)*.42)[..., None]
-        for a in np.arange(9)/9*2*np.pi-np.pi: s.cloud(a+s.r.uniform(-.2, .2), D_(s.r.uniform(12, 34)), D_(s.r.uniform(18, 30)), D_(s.r.uniform(5, 10)), n=40, soft=2.4, haze=.35, tower=0)
-        s.row(20, D_(.5), D_(11), D_(6), .4); return s.paint(5)
+        s.row(18, D_(.5), D_(12), D_(7), .45)
+        for el, n_, w, h, hz in ((50, 7, 30, 9, .10), (33, 11, 24, 9, .14), (19, 13, 20, 9, .22), (8, 15, 17, 8, .34)):
+            for a in (np.arange(n_)+s.r.uniform(-.3, .3, n_))/n_*2*np.pi-np.pi: s.cloud(a, D_(max(3, el+s.r.uniform(-8, 8))), D_(w*s.r.uniform(.7, 1.25)), D_(h*s.r.uniform(.7, 1.3)), n=60, soft=2.0, haze=hz, tower=.1)
+        g = np.clip(s.d, 0, 1); s.c += (hexc('f2f5f8')-s.c)*np.clip(g**10*.55+g**60*.4, 0, .9)[..., None]; return s.paint(5)
     low = n in ('war', 'dusk', 'dawn', 'morning'); s.cirrus(.50 if low else .42, p.get('cir', p['lit']), D_(24), D_(66), th=.35 if low else .45)
     if low: s.cirrus(.6, p['mid'], D_(6), D_(26), 4, 60, .25)
     s.row(26, D_(.4), D_(8), D_(4.2), .55); s.row(15, D_(1.0), D_(12), D_(7), .32)
