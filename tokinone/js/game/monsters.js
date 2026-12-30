@@ -15,7 +15,7 @@ export const KINDS = {
   ishi: { name: 'イシコロン', hp: 46, atk: 14, def: 6, spd: 1.35, xp: 24, gold: 14, r: .8, h: .9, make(g) { sculpt(g, 'ishi'); g.add(eyes(.062, .15, 1.13, .35, { glow: '#ffd65a' })); } },
   tomo: { name: 'ヨルトモシ', hp: 30, atk: 12, def: 2, spd: 1.7, xp: 17, gold: 10, r: .5, h: .95, fly: .55, ranged: 1, make(g) { sculpt(g, 'tomo'); g.add(eyes(.058, .085, 1.02, .175, { glow: '#ffe07a' })); const l = propMesh('lantern', .52); l.position.set(.47, .46, .32); g.add(l); const f = new T.Mesh(new T.SphereGeometry(.052, 10, 8), new T.MeshBasicMaterial({ color: '#ffc45a' })); f.position.set(.47, .56, .32); g.add(f); } },
   kage: { name: 'カゲヘイ', hp: 40, atk: 13, def: 3, spd: 2.0, xp: 20, gold: 12, r: .55, h: 1.1, person: 'soldier', scale: 1 },
-  shogun: { name: '影の将軍', hp: 260, atk: 22, def: 6, spd: 2.3, xp: 160, gold: 200, r: 1.0, h: 1.9, boss: 1, person: 'johan', scale: 1.85 },
+  shogun: { name: '影の将軍', hp: 260, atk: 22, def: 6, spd: 2.3, xp: 160, gold: 200, r: 1.0, h: 2.5, boss: 1, person: 'johan', scale: 1.45 },
   tokei: { name: 'トケイバン', hp: 420, atk: 27, def: 9, spd: 1.5, xp: 320, gold: 260, r: 1.5, h: 2.4, boss: 1, make(g) { sculpt(g, 'tokei'); const d = dial(.60, '#fff0cc', '#4a2a1a'); d.position.set(0, 4.06, .545); g.add(d); g.add(eyes(.13, .235, 4.12, .565, { glow: '#ff4a2a', turn: 0 })); } },
   yuki: { name: 'ユキダマ', hp: 22, atk: 10, def: 1, spd: 2.2, xp: 14, gold: 9, r: .48, h: .5, make(g) { sculpt(g, 'yuki'); g.add(eyes(.066, .12, .505, .395, { iris: '#2a5ab8', lid: '#dbe8fb', open: .5 })); } },
   kori: { name: 'コオリン', hp: 28, atk: 13, def: 3, spd: 1.8, xp: 20, gold: 12, r: .5, h: .9, fly: .6, ranged: 1, make(g) { sculpt(g, 'kori'); g.add(eyes(.055, .088, .98, .235, { glow: '#ffffff', turn: .1 })); } },
@@ -26,7 +26,7 @@ export const KINDS = {
   kareki: { name: 'カレキノヌシ', hp: 320, atk: 26, def: 7, spd: .8, xp: 300, gold: 260, r: 1.6, h: 2.0, boss: 1, make(g) { sculpt(g, 'kareki'); g.add(eyes(.13, .38, 1.95, .84, { glow: '#d8ff6a' })); } },
   chiku: { name: 'チク', hp: 200, atk: 24, def: 7, spd: 2.0, xp: 200, gold: 160, r: 1.0, h: 1.5, boss: 1, make(g) { clocky(g, 'chiku', '#c8482a', '#5a2418'); } },
   taku: { name: 'タク', hp: 200, atk: 24, def: 7, spd: 2.0, xp: 200, gold: 160, r: 1.0, h: 1.5, boss: 1, make(g) { clocky(g, 'taku', '#2a62b0', '#1e2f5e'); } },
-  toki: { name: '時を止めた者 オルド', hp: 620, atk: 32, def: 11, spd: 1.7, xp: 0, gold: 0, r: 1.3, h: 3, boss: 1, person: 'ordo', scale: 2.4, fly: .8, ranged: 1 },
+  toki: { name: '時を止めた者 オルド', hp: 620, atk: 32, def: 11, spd: 1.7, xp: 0, gold: 0, r: 1.3, h: 3, boss: 1, person: 'ordo', scale: 1.72, fly: .8, ranged: 1 },
 };
 function clocky(g, name, lid, ink_) { sculpt(g, name); const d = dial(.655, '#fff4d8', ink_); d.position.set(0, 1.25, .312); g.add(d); g.add(eyes(.17, .235, 1.33, .335, { iris: lid, lid, turn: 0, tilt: .38 })); const mm = new T.MeshBasicMaterial({ color: ink_ }), h = new T.Mesh(new T.CapsuleGeometry(.026, .30, 4, 8), mm); h.position.set(0, 1.0, .345); h.rotation.z = Math.PI / 2; g.add(h); }
 export class Monster {
