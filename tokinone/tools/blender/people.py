@@ -112,6 +112,7 @@ def build(name, body, head, hair, scale=1., hs=1., eye=None, skin=None, old=0, t
     # ── 服
     top(X, vb, bT, bn, part); skirt(X); legs(X, vb, bT, bn, part); extras(X, hair)
     if 'bigbeard' in o: bigbeard(X, *o['bigbeard'])
+    if 'walrus' in o: walrus(X, *o['walrus'])
     if old: brows(X, o.get('brows', .0052))
     if 'parted' in o: parted(X)
     # ── 書き出し
@@ -138,7 +139,7 @@ def facepaint(a, P, U, F, v, old, o):      # ほほ・くちびる・鼻の 光�
 def aged(P, v, blink, k, o):      # 年よりの 顔：目を 細く、鼻を 大きく、ほほを こけさせる
     ex, ey, ez = v.pos['leftEye']; ex = abs(ex); P = P+blink*k; x, y, z = P[:, 0], P[:, 1], P[:, 2]; m = (np.abs(x) < .010) & (y < ey-.012) & (y > ey-.050); nt = P[m][P[m][:, 2].argmax()]; s = np.sign(x); nz = o.get('nose', 1.)
     g = np.exp(-(((x-0)/.0135)**2+((y-nt[1])/.0125)**2+((z-nt[2])/.020)**2)); d = np.zeros_like(P); d[:, 2] += g*.0092*nz; d[:, 1] -= g*.0030*nz; d[:, 0] += s*np.exp(-(((np.abs(x)-.007)/.006)**2+((y-nt[1])/.010)**2+((z-nt[2])/.022)**2))*.0036*nz
-    c = np.exp(-(((np.abs(x)-ex*1.35)/.014)**2+((y-(ey-.046))/.017)**2))*(z > ez-.05); d[:, 2] -= c*.0046; d[:, 0] -= s*c*.0034; j = np.exp(-(((np.abs(x)-ex*1.10)/.014)**2+((y-(ey-.074))/.013)**2))*(z > ez-.05); d[:, 1] -= j*.0044; d[:, 2] += j*.0022; d[:, 0] += s*j*.0012; return P+d
+    c = np.exp(-(((np.abs(x)-ex*1.35)/.014)**2+((y-(ey-.046))/.017)**2))*(z > ez-.05); pl = 1-2.4*o.get('plump', 0); d[:, 2] -= c*.0046*pl; d[:, 0] -= s*c*.0034*pl; j = np.exp(-(((np.abs(x)-ex*1.10)/.014)**2+((y-(ey-.074))/.013)**2))*(z > ez-.05); d[:, 1] -= j*.0044; d[:, 2] += j*.0022; d[:, 0] += s*j*.0012; return P+d
 def bigbeard(X, L, W, col):      # 胸まで ある ひげ と 口ひげ（立体）
     p = X.skinP; q = p[np.abs(p[:, 0]) < .012]; chin = q[:, 1].min(); mouth = chin+.036; ey = X.pos['leftEye'][1]; zc = X.pos['head'][2]+.004; cy = X.B; nx, ny_ = 27, 15; A = np.linspace(-1.42, 1.42, nx); Ps, Us = [], []
     def rf(a, y): d = np.array([math.sin(a), math.cos(a)]); m = np.abs(p[:, 1]-max(y, chin+.004)) < .010; r = (np.stack([p[m][:, 0], p[m][:, 2]-zc], 1)@d).max() if m.any() else .07; return max(r, .05)
@@ -151,6 +152,13 @@ def bigbeard(X, L, W, col):      # 胸まで ある ひげ と 口ひげ（立�
     zf = lambda x, y: skinz(X, x, y) or zc+.05
     for s in (-1, 1):
         C = [(s*(.002+.060*t), mouth+.0115-.026*t**1.7+.006*math.sin(t*3.1), zf(s*(.002+.060*t), mouth+.010-.010*t)+.0050-.004*t) for t in np.linspace(0, 1, 9)]; sweep(X, C, lambda k: ((.0098*math.sin(math.pi*min(1, .22+k*.80))**.7+.0010), (.0112*math.sin(math.pi*min(1, .24+k*.78))**.7+.0010)), 'hair', lambda P: wt(len(P), head=1), n=9, closed=False, id=HAIR)
+def walrus(X, r=.019, drop=.052, w=.052):      # 口を かくす ふとい 口ひげ と もみあげ
+    p = X.skinP; q = p[np.abs(p[:, 0]) < .012]; chin = q[:, 1].min(); mouth = chin+.036; zc = X.pos['head'][2]+.004; ey = X.pos['leftEye'][1]; zf = lambda x, y: skinz(X, x, y) or zc+.05
+    for s in (-1, 1):
+        for k, (dy, f, dz) in enumerate(((.012, 1., .006), (.002, .82, .009), (.018, .62, .004))):
+            C = []
+            for t in np.linspace(0, 1, 11): x = s*(.001+w*t*(1-.10*k)); y = mouth+dy-drop*t**2.1+.007*math.sin(t*3.1); C.append((x, y, zf(x, max(y, mouth-.004))+dz-.006*t**2))
+            sweep(X, C, lambda q: (r*f*math.sin(math.pi*min(1, .26+q*.735))**.65+.0008, r*1.05*f*math.sin(math.pi*min(1, .28+q*.715))**.65+.0008), 'hair', lambda P: wt(len(P), head=1), n=10, closed=False, id=HAIR)
 def parted(X):      # まん中で 分けた 白髪と、うしろの おだんご
     p = X.skinP; hc, hr = X.hc, X.hr; ey = X.pos['leftEye'][1]
     for s in (-1, 1):
@@ -188,6 +196,7 @@ def top(X, vb, bT, bn, part):
         k = 1-.17*ss(yW+.20, yW+.02, P[:, 1])*(np.abs(P[:, 0]) < .30); P[:, 0] *= k; P[:, 2] = P[:, 2]*k; F = F[P[F][:, :, 1].max(1) > yW-.03]; w = o.get('slim', .0); P = P-N*w*(np.abs(P[:, 0]) < .3)[:, None]
     if X.fem: zt = .052*(ny/1.35); k = ss(yW+.02, yW+.09, P[:, 1])*ss(ny-.02, ny-.09, P[:, 1])*(np.abs(P[:, 0]) < .13); P[:, 2] = np.where(P[:, 2] > zt, zt+(P[:, 2]-zt)*(1-.36*k), P[:, 2])
     if 'bulk' in o: P = P+N*o['bulk']*ss(yW, yW+.06, P[:, 1])[:, None]*(np.abs(P[:, 0]) < X.wr-.05)[:, None]
+    if 'belly' in o: b = np.exp(-((P[:, 1]-(yW+.045))/.105)**2)*np.exp(-(P[:, 0]/.13)**2)*(np.abs(P[:, 0]) < .22); P[:, 2] += o['belly']*b*ss(-.06, .05, P[:, 2]); P[:, 0] *= 1+.22*np.exp(-((P[:, 1]-(yW+.03))/.10)**2)*(np.abs(P[:, 0]) < .20)
     F, p, n, u, w = sub(F, P, N, U0, bW); u = np.clip(u, 0, 1); reg = (np.abs(p[:, 0]) > (.10 if X.fem else .17)).astype(float); arm = w[:, [BI[b] for b in ('leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand')]].sum(1); isl = np.zeros(len(p)); 
     for k, f in comps(F, len(p)).items(): i = np.unique(f); isl[i] = 1 if np.abs(p[i][:, 0]).max() > .3 else 0
     X.tp = p; X.rad = lambda y, th, h=.03, pts=p[isl < .5]: radius(pts, y, th, h)
@@ -337,9 +346,15 @@ def prof(X, L, n, cell='hat', sq=None, id=CLOTH, tilt=0., C=(1, 1, 1), wob=None)
 def hat(X, kind, col):
     hc, hr = X.hc, X.hr; n = 256; u, v = cellgrid(n, n); c0 = hx(col)
     if kind == 'kettle':      # 鉄かぶと
-        L = [(1.075*math.sin(b), 1.10*math.cos(b), .02+.50*i/9) for i, b in enumerate(np.linspace(.02, 1.50, 10))]; L += [(1.09, .02, .55), (1.13, .00, .60), (1.34, -.13, .74), (1.56, -.30, .92), (1.585, -.335, .95), (1.55, -.345, .97), (1.10, -.10, 1.)]; dn = X.o.get('dent', 0); prof(X, L, 32, id=METAL, wob=(lambda a, r: -hr[1]*.34*dn*np.exp(-(np.arctan2(np.sin(a-.62), np.cos(a-.62))/.40)**2)*math.exp(-((r-.74)/.30)**2)) if dn else None); g = c0[None, None]*(1+.0*u[..., None]); r = np.random.default_rng(4); sc = cv2.GaussianBlur(r.normal(0, 1, (n, n)).astype(np.float32), (0, 0), 1.2)*1.2+cv2.GaussianBlur(r.normal(0, 1, (n, n)).astype(np.float32), (0, 0), 9)*6; g = g*(1+.045*sc)[..., None]; g = mix(g, c0*.62, line(v-.555, .022)); g = mix(g, c0*1.22, line(v-.535, .008)); g = mix(g, c0*1.25, line(v-.93, .012)); rv = np.hypot(((u*16) % 1-.5)/16*2.2, v-.555); g = mix(g, c0*1.35, 1-ss(.010, .014, rv)); g = mix(g, c0*.7, line(u-.5, .012)*(v < .53)); g = mix(g, c0*1.2, line(u-.482, .005)*(v < .53)); g = g*(1-.45*ss(.965, .99, v))[..., None]; X.put('hat', g)
+        L = [(1.075*math.sin(b), 1.10*math.cos(b), .02+.50*i/9) for i, b in enumerate(np.linspace(.02, 1.50, 10))]; L += [(1.09, .02, .55), (1.13, .00, .60), (1.34, -.13, .74), (1.56, -.30, .92), (1.585, -.335, .95), (1.55, -.345, .97), (1.10, -.10, 1.)]; dn = X.o.get('dent', 0); prof(X, L, 32, id=METAL, tilt=X.o.get('tilt', 0), wob=(lambda a, r: -hr[1]*.34*dn*np.exp(-(np.arctan2(np.sin(a-.62), np.cos(a-.62))/.40)**2)*math.exp(-((r-.74)/.30)**2)) if dn else None); g = c0[None, None]*(1+.0*u[..., None]); r = np.random.default_rng(4); sc = cv2.GaussianBlur(r.normal(0, 1, (n, n)).astype(np.float32), (0, 0), 1.2)*1.2+cv2.GaussianBlur(r.normal(0, 1, (n, n)).astype(np.float32), (0, 0), 9)*6; g = g*(1+.045*sc)[..., None]; g = mix(g, c0*.62, line(v-.555, .022)); g = mix(g, c0*1.22, line(v-.535, .008)); g = mix(g, c0*1.25, line(v-.93, .012)); rv = np.hypot(((u*16) % 1-.5)/16*2.2, v-.555); g = mix(g, c0*1.35, 1-ss(.010, .014, rv)); g = mix(g, c0*.7, line(u-.5, .012)*(v < .53)); g = mix(g, c0*1.2, line(u-.482, .005)*(v < .53)); g = g*(1-.45*ss(.965, .99, v))[..., None]; X.put('hat', g)
     if kind == 'straw':
         L = [(1.09*math.sin(b), 1.06*math.cos(b)**.8 if b < 1.5 else .1, .02+.38*i/7) for i, b in enumerate(np.linspace(.02, 1.42, 8))]; L += [(1.10, .10, .44), (1.13, .085, .47), (1.40, .06, .60), (1.75, .015, .78), (2.02, -.03, .95), (2.02, -.06, .97), (1.12, .05, 1.)]; prof(X, L, 34, wob=lambda a, r: hr[1]*.10*np.cos(a*2)*max(0, r-1.15)); w = np.sin(v*n*np.pi/3.2)*np.sin(u*n*np.pi/2+np.floor(v*n/3.2)*np.pi); g = c0[None, None]*(1+.13*w+.05*np.sin(v*np.pi*22))[..., None]; g = mix(g, hx(X.o.get('band', '8a3a34')), band(v, .335, .435)); g = mix(g, hx(X.o.get('band', '8a3a34'), .6), line(v-.335, .006)+line(v-.435, .006)); g = mix(g, c0*.62, ss(.945, .96, v)); g = g*(1-.35*ss(.965, .985, v))[..., None]; X.put('hat', g)
+    if kind == 'cap':      # 船長の ぼうし
+        L = [(.02, .985, .01), (.70, .99, .16), (1.16, .93, .34), (1.335, .80, .44), (1.34, .74, .47), (1.20, .60, .55), (1.085, .50, .60), (1.085, .44, .64), (1.095, .20, .90), (1.09, .17, .93), (1.02, .18, 1.)]; prof(X, L, 34, tilt=-.10); bd = hx(X.o.get('band', '22304c')); g = np.ones((n, n, 3), np.float32)*c0; g = g*(1-.10*ss(.40, .47, v)+.05*np.cos(u*40)*ss(.45, .58, v)*(v < .60))[..., None]; g = mix(g, bd, ss(.598, .602, v)); g = mix(g, hx('e8c060'), line(v-.655, .012)+line(v-.885, .010)); an = np.hypot((u)*1.9, (v-.775)); g = mix(g, hx('e8c060'), line(an-.085, .014)+(1-ss(.040, .046, an))); g = g*weave((n, n), .05)[..., None]; X.put('hat', g)
+        nx = 17; Ps = []
+        for r, y in ((1.05, .20), (1.30, .10), (1.52, -.03), (1.52, -.055), (1.05, .15)):
+            for i in range(nx): a = -1.12+2.24*i/(nx-1); rr = 1.05+(r-1.05)*math.cos(a/1.12*math.pi/2)**.55; ct, st = math.cos(-.10), math.sin(-.10); yy, zz = hr[1]*(y), math.cos(a)*hr[2]*rr; Ps.append(hc+np.array([math.sin(a)*hr[0]*rr, yy*ct-zz*st, yy*st+zz*ct]))
+        P = np.array(Ps); X.solid(P, grid(nx, 5), wt(len(P), head=1), 'leather', bd*.75)
     if kind == 'kerchief':
         def dome(rng, r, m, nn):
             Ps, Us, F = [], [], []
