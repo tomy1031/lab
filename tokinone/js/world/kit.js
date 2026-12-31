@@ -66,7 +66,7 @@ export class Kit {
   }
   build(group) {
     for (const [k, b] of Object.entries(this.b)) { if (!b.i.length) continue; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); g.setIndex(b.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(b.i, 1) : new T.Uint16BufferAttribute(b.i, 1)); const m = new T.Mesh(g, special(k) || surf(...this.pal[k])); m.castShadow = k !== 'win' && k !== 'winD'; m.receiveShadow = true; m.name = k; group.add(m); }
-    this.b = {}; const by = {}; for (const i of this.inst) (by[i[0]] ??= []).push(i); for (const [nm, l] of Object.entries(by)) { const p = PROPS[nm]; if (!p) { console.warn('prop?', nm); continue; } const m = new T.InstancedMesh(p.g, p.m, l.length); l.forEach((i, k) => m.setMatrixAt(k, i[1])); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.name = nm; group.add(m); } this.inst = []; return group;
+    this.b = {}; /* 広く ちらばる 物は 120m ごとに 分けて、見えない 所を 描かない */ const by = {}; for (const i of this.inst) { const e = i[1].elements; (by[`${i[0]}|${Math.round(e[12] / 120)}|${Math.round(e[14] / 120)}`] ??= []).push(i); } for (const [key, l] of Object.entries(by)) { const nm = key.split('|')[0], p = PROPS[nm]; if (!p) { console.warn('prop?', nm); continue; } const m = new T.InstancedMesh(p.g, p.m, l.length); l.forEach((i, k) => m.setMatrixAt(k, i[1])); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.name = nm; group.add(m); } this.inst = []; return group;
   }
 }
 const sp = {}; export const WIN = {};
