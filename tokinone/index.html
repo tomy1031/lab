@@ -78,7 +78,7 @@ body::before,body::after{content:"";position:fixed;left:0;right:0;height:7.5vh;b
 (function(){var n=document.querySelector('#note'),b=document.querySelector('#bar'),t=0;function say(m){if(document.body.classList.contains('ready')||t)return;t=1;b.hidden=true;n.textContent=m}
 var c=document.createElement('canvas'),g=null;try{g=c.getContext('webgl2')}catch(e){}if(!g)say('このブラウザでは、3D の表示（WebGL2）が使えないため、始められません。Meta Quest のブラウザか、新しい Chrome・Safari・Edge で開いてください。');else{var x=g.getExtension('WEBGL_lose_context');x&&x.loseContext()}
 addEventListener('unhandledrejection',function(){say('読みこみに失敗しました。通信を確かめて、ページを開き直してください。')});
-setTimeout(function(){if(!t&&!document.body.classList.contains('ready'))n.textContent='読みこみに時間がかかっています。はじめての時は、約 57 MB を読みこみます。'},25000)})();
+setTimeout(function(){if(!t&&!document.body.classList.contains('ready'))n.textContent='読みこみに時間がかかっています。はじめての時は、約 63 MB を読みこみます。'},25000)})();
 </script>
 <script type="module" src="js/main.js"></script>
 </body>
