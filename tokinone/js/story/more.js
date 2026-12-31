@@ -1,5 +1,5 @@
 // 物語の 厚み：橋の 人びと、オルドの 工房、止まった 港、帰らなかった 船、吹雪の 兵士、モックの 九百四十年、みんなの スープ、くりかえす きのう、六十年ぶんの お礼
-import { MP, HOME, COT, Bpos, local, height, V, clamp, T, U, L, BABA, TREE, EVE, NIGHT, NOON, ask, at, bellAt, campfire, diary, field, fight, flag, go, humOff, item, know, meet, out, pal, people, propMesh, ringPos, solved, talk, treeP, use, useAll, vr, withElsie } from './lib.js'; import { braziers, carry, fixBridge, lever, mkBoat, rewind, seek, windKey } from './gim.js'; import { stopped } from './ch3.js'; import { SNOW, snow } from './mount.js'; import { gear, ghost, MORN, petals } from './fin.js'; import { mail } from './mail.js';
+import { MP, HOME, COT, Bpos, local, height, V, clamp, T, U, L, BABA, TREE, EVE, NIGHT, NOON, ask, at, bellAt, campfire, diary, field, fight, flag, go, humOff, item, know, meet, out, pal, people, propMesh, ringPos, solved, talk, treeP, use, useAll, vr, withElsie, slide } from './lib.js'; import { braziers, carry, fixBridge, lever, mkBoat, rewind, seek, windKey } from './gim.js'; import { stopped } from './ch3.js'; import { SNOW, snow } from './mount.js'; import { gear, ghost, MORN, petals } from './fin.js'; import { mail } from './mail.js'; import { ramp } from '../core/gfx.js'; import { shaft } from './stage.js';
 const F = MP.fort, C = MP.light, R = MP.rock;
 export const more = {
   // ───────── 第一章：橋の 人びと
@@ -154,10 +154,10 @@ export const more = {
         : 浜に うちあげられた、大きな 船の 中。／木が、ぎい、と 鳴る。
         L悲: ……だれか、いますかー？
         @w 1
-        L悲: ……へんじ、ないね。`); await go(g, '船の おくへ 進もう', V(D.X(5), D.Y, D.Z(7)), 2.6); await fight(g, [['kani', D.X(8), D.Z(7), Y], ['kani', D.X(10), D.Z(9), Y], ['kani', D.X(4), D.Z(8), Y]], { quiet: 1 }); await lever(g, S.L, 0, { goal: '船の レバーを 引いて、とびらを あけよう' }); await g.openGate('X'); await go(g, '下の 部屋へ', V(D.X(4), D.Y, D.Z(15)), 2.6); await fight(g, [['tomo', D.X(6), D.Z(16), Y], ['tomo', D.X(8), D.Z(15), Y], ['kage', S[2].x, S[2].z, Y], ['kage', D.X(8), D.Z(17), Y]], { quiet: 1 }); await fixBridge(g, D, 'W', V(D.X(7), D.Y, D.Z(17) + .5), { goal: 'おれた 床を、鈴で もとに もどそう', col: '#8a7a62' }); await go(g, 'さらに おくへ', V(D.X(6), D.Y, D.Z(22)), 2.6); await fight(g, [['kage', D.X(3), D.Z(24), Y], ['kage', D.X(9), D.Z(24), Y], ['kani', D.X(5), D.Z(26), Y], ['kani', D.X(10), D.Z(23), Y], ['tomo', S[1].x, S[1].z, Y]], { note: '影が、船に すみついて いる！' }); await g.openGate('Y'); await use(g, S.S, 'レンズを 手に とる', { goal: 'いちばん おくの 箱を しらべよう', r: 2.4 }); g.stage.scene.remove(this.ln); await item(g, '「灯台の レンズ」を 見つけた！'); await use(g, S.B, '船長の 日誌を 読む', { goal: '床に おちて いる 本を 読もう', dy: .4, r: 2.2 }); g.snd.music('memory', { v: .55, in: 2 }); await talk(g, W, `
+        L悲: ……へんじ、ないね。`); await go(g, '船の おくへ 進もう', V(D.X(5), D.Y, D.Z(7)), 2.6); await fight(g, [['kani', D.X(8), D.Z(7), Y], ['kani', D.X(10), D.Z(9), Y], ['kani', D.X(4), D.Z(8), Y]], { quiet: 1 }); await lever(g, S.L, 0, { goal: '船の レバーを 引いて、とびらを あけよう' }); await g.openGate('X'); await go(g, '下の 部屋へ', V(D.X(4), D.Y, D.Z(15)), 2.6); await fight(g, [['tomo', D.X(6), D.Z(16), Y], ['tomo', D.X(8), D.Z(15), Y], ['kage', S[2].x, S[2].z, Y], ['kage', D.X(8), D.Z(17), Y]], { quiet: 1 }); await fixBridge(g, D, 'W', V(D.X(7), D.Y, D.Z(17) + .5), { goal: 'おれた 床を、鈴で もとに もどそう', col: '#8a7a62' }); await go(g, 'さらに おくへ', V(D.X(6), D.Y, D.Z(22)), 2.6); await fight(g, [['kage', D.X(3), D.Z(24), Y], ['kage', D.X(9), D.Z(24), Y], ['kani', D.X(5), D.Z(26), Y], ['kani', D.X(10), D.Z(23), Y], ['tomo', S[1].x, S[1].z, Y]], { note: '影が、船に すみついて いる！' }); await g.openGate('Y'); await use(g, S.S, 'レンズを 手に とる', { goal: 'いちばん おくの 箱を しらべよう', r: 2.4 }); g.stage.scene.remove(this.ln); await item(g, '「灯台の レンズ」を 見つけた！'); await use(g, S.B, '船長の 日誌を 読む', { goal: '床に おちて いる 本を 読もう', dy: .4, r: 2.2 }); g.snd.music('memory', { v: .55, in: 2 }); await g.dir.show(() => V(S.B.x, S.B.y + .12, S.B.z), { sec: 1.0, fov: 44, keep: 1 }); await talk(g, W, `
         日誌: 「灯台の レンズを はこぶ。これが とどけば、／港の 船は みんな 帰れる」
         日誌: 「あらし。……舵が きかない。／レンズだけは、箱に つめて しばった」
-        日誌: 「船員は みな、小舟で 先に 出した」
+        日誌: 「船員は みな、小舟で 先に 出した」`); g.dir.end(); await talk(g, W, `
         L切: ……船長さんは？
         日誌: 「マーサへ。／帰れなくて、すまない。／「待つな」とは、書けなかった」
         日誌: 「待って いて くれて、ありがとう」
@@ -252,12 +252,12 @@ export const more = {
  t.......t
  ####X####
     #E#
-    ###` }), S = D.spots; at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withElsie(g, S.P.x - 1.3, S.P.z + .6, { y: D.Y }); this.k = pal(g, await g.moku(S.P.x + 1.5, S.P.z + .8, { y: D.Y, moss: 1 })); g.snd.music('moku', { v: .65 }); g.fieldMusic = null; g.lockMusic = true; for (const k of 'ABCD') { const p = S[k]; g.fx.em = [...g.fx.em, { type: 'mem', p, fn: (f, dt) => { if (Math.random() < dt * 9) f.add(V(p.x + (Math.random() - .5) * 2, D.Y + Math.random() * 2, p.z + (Math.random() - .5) * 2), { c: '#d8ff9a', s0: .05, life: 2, vy: .3 }); } }]; } },
+    ###` }), S = D.spots; at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withElsie(g, S.P.x - 1.3, S.P.z + .6, { y: D.Y }); this.k = pal(g, await g.moku(S.P.x + 1.5, S.P.z + .8, { y: D.Y, moss: 1 })); g.snd.music('moku', { v: .65 }); g.fieldMusic = null; g.lockMusic = true; for (const k of 'ABCD') { const p = S[k]; shaft(g, p.x, D.Y, p.z + 1.3, D.H, { col: '#dcffa8' }).on(); g.fx.em = [...g.fx.em, { type: 'mem', p, fn: (f, dt) => { if (Math.random() < dt * 9) f.add(V(p.x + (Math.random() - .5) * 2, D.Y + Math.random() * 2, p.z + (Math.random() - .5) * 2), { c: '#d8ff9a', s0: .05, life: 2, vy: .3 }); } }]; } },
     async run(g) { const l = g.elsie, k = this.k, D = this.D, S = D.spots, W = { L: l, K: k }, Y = { y: D.Y }; g.noWild = true; g.noSword = true; await talk(g, W, `
         K: コチラガ、出口 デス。
         K: ……トチュウニ、オモイデガ アリマス。見マスカ？
-        L切: ……うん。見せて。`); const mem = async (n, f) => { await go(g, 'みどりの 光に ふれよう', S[n], 2.6); g.sfx('sparkle'); await f(V(S[n].x, D.Y, S[n].z + 1.3)); }; const M = async (p, moss) => { const q = await g.moku(p.x, p.z, { ...Y, moss, lit: 1, pose: 'hide', look: false, yaw: Math.PI, name: '' }); return q; };
-      await mem('A', async (p) => { const q = await M(p, 0), n = propMesh('basket', .55); n.position.set(p.x, D.Y + 1.42, p.z); g.stage.scene.add(n); for (let i = 0; i < 3; i++) g.wait(.6 + i * .5).then(() => g.snd.c && g.snd.osc(2400 + i * 200, .12, { type: 'sine', v: .05, to: 3000 })); await talk(g, W, `
+        L切: ……うん。見せて。`); const mem = async (n, f) => { await go(g, 'みどりの 光に ふれよう｜モックが かくれて いた あいだの、思い出', S[n], 2.6); g.sfx('sparkle'); const c = S[n], q = V(c.x, D.Y, c.z + 1.3); l.busy = k.busy = 1; l.walkTo(V(c.x - 2.1, 0, c.z - .5), { near: .3, speed: 2.6 }).then(() => l.faceTo(q)); k.walkTo(V(c.x + 2.2, 0, c.z - .4), { near: .3, speed: 2.4 }).then(() => k.faceTo(q)); slide(g, c.x, c.z - 1.9); l.noFocus = k.noFocus = 1; g.dir.show(V(q.x, D.Y + .72, q.z), { sec: 1, fov: 52, ease: 1.4, keep: 1 }); await g.wait(1.2); await f(q); g.dir.end(); l.noFocus = k.noFocus = 0; l.busy = k.busy = 0; }; const M = async (p, moss) => { const q = await g.moku(p.x, p.z, { ...Y, moss, lit: 1, pose: 'hide', look: false, yaw: Math.PI, name: '' }); return q; };
+      await mem('A', async (p) => { const q = await M(p, 0), n = new T.Group(), tm = (c) => new T.MeshToonMaterial({ color: c, gradientMap: ramp() }), br = tm('#8a6238'), ye = tm('#ffd95a'), or = tm('#e8842a'), bk = tm('#2a2020'), ch = []; for (let i = 0; i < 3; i++) { const t = new T.Mesh(new T.TorusGeometry(.17 + i * .012, .035, 7, 18).rotateX(Math.PI / 2), br); t.position.y = i * .035; t.rotation.set((i - 1) * .10, i, .06 * i); n.add(t); } for (let i = 0; i < 5; i++) { const c = new T.Group(), a = i / 5 * 6.283, s = (r, m, x, y, z) => { const q_ = new T.Mesh(new T.SphereGeometry(r, 12, 9), m); q_.position.set(x, y, z); c.add(q_); return q_; }; s(.052, ye, 0, 0, 0); s(.036, ye, 0, .066, .012); s(.007, bk, -.017, .074, .043); s(.007, bk, .017, .074, .043); s(.012, or, 0, .062, .050).scale.set(1, .6, 1.5); c.position.set(Math.sin(a) * .085, .07, Math.cos(a) * .085); c.rotation.y = Math.PI; n.add(c); ch.push(c); } n.position.set(p.x, D.Y + 1.475, p.z); g.stage.scene.add(n); g.until(() => { ch.forEach((c, i) => { c.position.y = .115 + Math.max(0, Math.sin(g.t * 7 + i * 1.9)) * .04; }); return !n.parent; }); for (let i = 0; i < 3; i++) g.wait(.6 + i * .5).then(() => g.snd.c && g.snd.osc(2400 + i * 200, .12, { type: 'sine', v: .05, to: 3000 })); await talk(g, W, `
         : 【一年め】
         K: ハルニ、トリガ キマシタ。
         K: アタマノ 上ニ、巣ヲ ツクリ マシタ。
@@ -291,7 +291,7 @@ export const more = {
         @w 1
         K: ……ソウシタラ。
         K: 「モウ イイカイ」ト、キコエ マシタ。
-        @w 1.4
+        @w 1.4`); l.noFocus = 0; g.dir.end(); l.faceTo(g.player.head); await talk(g, W, `
         L泣: ……っ。`); g.dismiss(q); }); l.setPose('heart'); await talk(g, W, `
         K: 九百四十年ハ、ナガカッタ デス。
         K: デモ、ナニモ ナイ 九百四十年デハ、アリマセン デシタ。

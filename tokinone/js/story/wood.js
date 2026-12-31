@@ -1,5 +1,5 @@
 // 第四章 森：九百四十年の かくれんぼ
-import { MP, height, V, clamp, T, U, L, EVE, NIGHT, TREE, ask, at, bellAt, boss, diary, fight, flag, go, item, know, meet, out, pal, propMesh, solved, statue, talk, treeP, use, useAll, vr, withElsie } from './lib.js'; import { chimes, lever, mirrors } from './gim.js'; import { kareki } from './bosses.js'; import { mail } from './mail.js';
+import { MP, height, V, clamp, T, U, L, EVE, NIGHT, TREE, ask, at, bellAt, boss, diary, fight, flag, go, item, know, meet, out, pal, propMesh, solved, statue, talk, treeP, use, useAll, vr, withElsie } from './lib.js'; import { chimes, lever, mirrors } from './gim.js'; import { kareki } from './bosses.js'; import { mail } from './mail.js'; import { shaft } from './stage.js'; import { flowers } from '../world/dungeon.js';
 const H = MP.hollow, DUSK = { sky: 'war', rot: .1, tint: '#d8c890', sun: '#ffb860', sunI: 2.1, dir: [.80, .22, .5], hemiS: '#cfd8a8', hemiG: '#6a6238', hemiI: 1.5, fog: '#8a8a58', fogSun: '#e8c070', den: .0085 };
 const flies = (g) => { g.fx.em = [...g.fx.em, { type: 'fly', p: V(0, 0, 0), fn: (f, dt) => { const c = g.player.head; if (Math.random() < dt * 12) f.add(V(c.x + (Math.random() - .5) * 18, c.y + (Math.random() - .4) * 3, c.z + (Math.random() - .5) * 18), { k: 0, c: '#d8ff8a', s0: .045, s1: .03, life: 3.4, sway: .9, vy: .12, fi: .4 }); } }]; };
 /** ミアの 花の しるしが ついた 石 */
@@ -52,7 +52,7 @@ export const wood = {
    t....M....#
    #..o...o..#
    #.........#
-   ###########` }), S = D.spots; at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withElsie(g, S.P.x - 1.2, S.P.z + .6, { y: D.Y }); g.snd.music('wood', { v: .6 }); g.fieldMusic = null; g.lockMusic = true; this.k = await g.moku(S.M.x, S.M.z, { y: D.Y, moss: 1, lit: .15, pose: 'hide', look: false, yaw: 0 }); },
+   ###########`, extra: (k, { spots }) => { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + .2, r = 2.5 + (i % 3) * .55; flowers(k, spots.M.x + Math.sin(a) * r, spots.M.z + Math.cos(a) * r, .8, 12, i * 3 + 1); } } }), S = D.spots; this.sh = shaft(g, S.M.x, D.Y, S.M.z, D.H); at(g, S.P, V(S.P.x, D.Y, S.P.z + 9)); await withElsie(g, S.P.x - 1.2, S.P.z + .6, { y: D.Y }); g.snd.music('wood', { v: .6 }); g.fieldMusic = null; g.lockMusic = true; this.k = await g.moku(S.M.x, S.M.z, { y: D.Y, moss: 1, lit: .15, pose: 'hide', look: false, yaw: 0 }); },
     async run(g) { const l = g.elsie, D = this.D, S = D.spots, k = this.k, W = { L: l, K: k }, Y = { y: D.Y }; g.noWild = true; await talk(g, W, `
         L: 木の 中が、部屋に なってる……。
         L: 根っこが、九百年も かけて、つつんで いったんだ。`); await go(g, 'うろの おくへ', V(S.C.x, D.Y, S.C.z - 2.4), 2.6); await fight(g, [['kino', S.C.x - 5, S.C.z, Y], ['kino', S.C.x + 5, S.C.z + 1, Y], ['tomo', S.C.x, S.C.z + 4, Y]], { quiet: 1 }); await talk(g, W, `
@@ -61,7 +61,7 @@ export const wood = {
         L切: ……だれかが、モックの ために つくったんだ。さびしく ない ように。
         L: 順番は、もう わかるよね。`); await chimes(g, [-2.7, -.9, .9, 2.7].map((x) => V(S.C.x + x, D.Y, S.C.z + .4)), { goal: '「にんぎょうさんの うた」を 鳴らそう', ry: 0 }); g.sfx('boku'); await talk(g, W, `
         ？？？: ……ソノ ウタ。……ダレ、デスカ。
-        L泣: モック！ いま、行くからね！`); await g.openGate('X'); await go(g, 'もっと おくへ', V(D.X(8), D.Y, D.Z(12)), 2.4); await fight(g, [['kino', D.X(4), D.Z(15), Y], ['tomo', D.X(11), D.Z(14), Y], ['koke', D.X(9), D.Z(17), Y], ['koke', D.X(5), D.Z(17), Y]], { quiet: 1 }); await mirrors(g, D, { from: 'F', dir: [0, 1], to: 'T', cells: [{ at: 'A', s: 0 }, { at: 'B', s: 0 }], want: [1, 1], goal: '光を、木の 芯まで とどけよう', col: '#e8ff9a' }); await g.openGate('Y'); g.snd.music(null, { out: 2 }); await go(g, 'いちばん おくへ', V(S.M.x, D.Y, S.M.z - 3.6), 2.0); await g.say('', '根っこの かげに、\nまるい せなかが 見えた。'); await use(g, S.M, 'そっと 近づく', { goal: 'まるい せなかに 近づこう', r: 1.9 }); g.snd.music('moku', { v: .6, in: 3 }); k.wake(.7); k.look = () => g.player.head; k.setPose('hide'); await g.wait(1.2); k.faceTo(g.player.head); await talk(g, W, `
+        L泣: モック！ いま、行くからね！`); await g.openGate('X'); await go(g, 'もっと おくへ', V(D.X(8), D.Y, D.Z(12)), 2.4); await fight(g, [['kino', D.X(4), D.Z(15), Y], ['tomo', D.X(11), D.Z(14), Y], ['koke', D.X(9), D.Z(17), Y], ['koke', D.X(5), D.Z(17), Y]], { quiet: 1 }); await mirrors(g, D, { from: 'F', dir: [0, 1], to: 'T', cells: [{ at: 'A', s: 0 }, { at: 'B', s: 0 }], want: [1, 1], goal: '光を、木の 芯まで とどけよう', col: '#e8ff9a' }); this.sh.on(); await g.openGate('Y'); g.snd.music(null, { out: 2 }); await go(g, 'いちばん おくへ', V(S.M.x, D.Y, S.M.z - 3.6), 2.0); await g.say('', '根っこの かげに、\nまるい せなかが 見えた。'); await use(g, S.M, 'そっと 近づく', { goal: 'まるい せなかに 近づこう', r: 1.9 }); g.snd.music('moku', { v: .6, in: 3 }); k.wake(.7); k.look = () => g.player.head; k.setPose('hide'); await g.wait(1.2); k.faceTo(g.player.head); await talk(g, W, `
         K: ……モウ、イイヨ？
         @w 1
         L泣: モック……！ わたし！ エルシーだよ！`); k.wake(1); k.basePose = 'idle'; k.setPose('idle'); await talk(g, W, `
