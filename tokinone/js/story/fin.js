@@ -44,7 +44,7 @@ t.........t
         : 歯車の 音が、ひびいて いる。／チク、タク。チク、タク。
         : （千年 うごきつづけて いる 時計の、中に いる）`); await lever(g, S.L, 0, { goal: 'レバーを 引こう' }); await g.openGate('X'); await fight(g, [['kage', D.X(3), D.Z(7), Y], ['kage', D.X(7), D.Z(7), Y]], { quiet: 1 }); await fixBridge(g, D, 'W', V(D.X(5), D.Y, D.Z(7) + .6), { goal: '鈴で、橋の 時を よびもどそう', col: '#7a6aa0' }); await go(g, '橋を わたろう', V(D.X(5), D.Y, D.Z(15)), 2.4); await fight(g, [['kage', D.X(3), D.Z(16), Y], ['kage', D.X(7), D.Z(16), Y], ['tomo', D.X(2), D.Z(19), Y], ['tomo', D.X(8), D.Z(19), Y], ['ishi', S[1].x, S[1].z, Y]], { note: '塔の 番人たちが あらわれた！' }); await lever(g, S.M, Math.PI / 2, { goal: '左の レバーを 引こう' }); await lever(g, S.N, -Math.PI / 2, { goal: '右の レバーも 引こう' }); await g.openGate('Y'); const sl = new T.Group(); const pz = new T.Mesh(new T.CylinderGeometry(.09, .09, .5, 10).rotateX(Math.PI / 2), toon('#6a5a90')); sl.add(pz); const bx = new T.Mesh(new T.BoxGeometry(1.7, 1.7, .2), toon('#4a4168')); bx.position.z = -.2; sl.add(bx); sl.position.set(S.S.x, D.Y + 1.3, S.S.z + .9); sl.rotation.y = Math.PI; g.stage.scene.add(sl); g.thing({ m: sl, r: 0, pos: () => S.S }); await go(g, '塔の さらに おくへ', V(D.X(5), D.Y, D.Z(23)), 2.4); await talk(g, W, `
         : かべの 時計から、歯車が ひとつ はずれて いる。／これでは、扉が うごかない。`); const m = gear(.42); m.rotation.x = -.4; await carry(g, m, V(S.G.x, D.Y, S.G.z), V(S.S.x, D.Y, S.S.z), { y0: .5, goal1: 'おちて いる 歯車を ひろおう', goal2: '歯車を、かべの 時計に はめよう', label: '歯車を ひろう', put: '歯車を はめる' }); m.position.set(S.S.x, D.Y + 1.3, S.S.z + .82); m.rotation.set(0, 0, 0); g.thing({ m, r: 0, pos: () => S.S }); g.until((dt) => { m.rotation.z += dt * .9; return !m.parent; }); g.sfx('gear'); await g.wait(.5); g.sfx('rumble'); await g.openGate('Z'); await go(g, '扉の 先へ', S.E, 1.7); await out(g); }, cut: 1 },
-  t2: { name: 'オルドの 千年', recap: '黒い 塔の 中ほど。ろうかの とちゅうに、金いろの 光が ゆれて いる。だれかの 思い出の ようだ。', async set(g) { calm(g); const D = this.D = await g.enter({ theme: 'tower', era: 'now', sky: 1, h: 3.2, look: { sky: 'stars', tint: '#8f9ae0', hemiI: 3.0, fog: '#2a2450', den: .008, pal: { black: ['slate', '#8f86b8', 4], blackm: ['marble', '#a49ccc', 4] } }, map: `
+  t2: { name: 'オルドの 千年', recap: '黒い 塔の 中ほど。ろうかの とちゅうに、金いろの 光が ゆれて いる。だれかの 思い出の ようだ。', async set(g) { calm(g); const D = this.D = await g.enter({ theme: 'tower', era: 'now', sky: 1, h: 3.2, look: { sky: 'stars', tint: '#b4bce4', hemiI: 2.9, fog: '#26305a', den: .008, pal: { black: ['slate', '#a8a6b2', 4], blackm: ['marble', '#bcb8c0', 4] } }, map: `
  ####t####
  #...P...#
  #.......#
@@ -66,7 +66,7 @@ t.........t
         ？？？: ……ねえ。見て あげて。
         ？？？: おとうさんが、ずっと ひとりで してた こと。`); const mem = async (k, f) => { const p = S[k]; await go(g, '金いろの 光に ふれよう', p, 2.6); g.sfx('sparkle'); await f(V(p.x, D.Y, p.z + 1.3)); }; const O = async (p, o = {}) => ghost(g, 'ordo', p.x + (o.dx || 0), p.z, { ...Y, name: 'オルド', yaw: Math.PI, glow: .14, ...o });
       const M = async (p, op, q = {}) => ghost(g, 'mia', p.x + (q.dx || 0), p.z + (q.dz || 0), { ...Y, name: 'ミア', yaw: Math.PI, op, glow: .16, ...q }), thin = async (m, op) => { g.sfx('bell', 196); await g.wait(.9); m.op = op; g.sfx('hand', 700); g.fx.burst(V(m.pos.x, m.pos.y + .7, m.pos.z), 22, { c: ['#ffe6b0', '#ffd3e4'], sp: .7, s0: .05, life: 1.4 }); await g.wait(1.2); };
-      await mem('A', async (p) => { const tb = propMesh('crate', .9); tb.position.set(p.x + .1, D.Y, p.z - .1); const b1 = bowlMesh(1.1), b2 = bowlMesh(1.1); b1.position.set(p.x - .16, D.Y + .72, p.z - .1); b2.position.set(p.x + .32, D.Y + .72, p.z - .1); g.stage.scene.add(tb, b1, b2); const o = await O(p, { dx: -.95, yaw: 1.9, pose: 'kneel' }), m = await M(p, .92, { dx: 1.05, yaw: -1.9, pose: 'kneel', emo: { joy: .6 } }); await talk(g, { O: o, M: m }, `
+      await mem('A', async (p) => { const tb = propMesh('table', .78); tb.position.set(p.x + .1, D.Y, p.z - .1); const b1 = bowlMesh(1.1), b2 = bowlMesh(1.1); b1.position.set(p.x - .18, D.Y + .665, p.z - .1); b2.position.set(p.x + .36, D.Y + .665, p.z - .1); g.stage.scene.add(tb, b1, b2); const o = await O(p, { dx: -.95, yaw: 1.9, pose: 'kneel' }), m = await M(p, .92, { dx: 1.05, yaw: -1.9, pose: 'kneel', emo: { joy: .6 } }); await talk(g, { O: o, M: m }, `
         : 【塔が できた、つぎの日】
         O微: ミア。スープが できたよ。
         M笑: わあい！ ……また あしたね！
@@ -127,7 +127,7 @@ t.........t
         @w 1.6
         F切: …………むすめさん、どんな 子ですか。
         O切: 花の すきな 子だ。
-        F微: うちのは、星が すきで。……そこで、ねてます。`); o.faceTo(this.bp); f.faceTo(this.bp); g.player.lock--; await go(g, 'ねて いる エルシーを、そっと 見て みよう', (() => { const p = local(HUTP, 1.3, -.5); p.y = HY(); return p; })(), 1.5); await g.wait(1.4); await g.say('', '（ねむって いる。\n　あした、お父さんが\n　いなくなる ことを、まだ しらない）'); o.faceTo(f.pos); f.faceTo(o.pos); await talk(g, W, `
+        F微: うちのは、星が すきで。……そこで、ねてます。`); o.faceTo(this.bp); f.faceTo(this.bp); g.player.lock--; await go(g, 'ねて いる エルシーを、そっと 見て みよう', (() => { const p = local(HUTP, 1.3, -.5); p.y = HY(); return p; })(), 1.5); await g.dir.show(() => l.headPos(V()), { sec: 1.6, fov: 38, keep: 1 }); await g.say('', '（ねむって いる。\n　あした、お父さんが\n　いなくなる ことを、まだ しらない）'); g.dir.end(); o.faceTo(f.pos); f.faceTo(o.pos); await talk(g, W, `
         @w .6
         O苦: なら、わかる だろう。鐘を やめれば、あなたも あの子と、ずっと いられる。
         O苦: あしたが 来れば、いつか かならず、どちらかが いなくなる。
@@ -150,7 +150,7 @@ t.........t
         @w 2
         O無: …………。`); o2.setPose('cry'); o2.express({ blink: 1, sorrow: .8 }); await g.wait(1.4); await g.say('', '（オルドは、両手で 顔を おおった）'); await g.wait(1); await g.say(o2, '…………行け。'); await g.say(o2, 'だが、殺すな。……止めるだけだ。だれも、殺すな。', { sorrow: .9 }); g.sfx('roar'); k.k = 0; await g.wait(2.2); await g.say('', '（つぎの 日。エルシーは、\n　「いってらっしゃい」を 言えなかった）'); await g.wait(1.4); o2.k = 0; g.save.flags.visit = 1; know(g, 'オルドは エルシーの 父に「鐘を やめて」と たのんだ。父は「あした、うたを 教える やくそく」と ことわった'); await out(g, '#fff', 2); g.player.lock--; }, cut: 1 },
   /** 夕ぐれの 鐘を 待つ オルド */
-  t2b: { name: '丘の 鐘', recap: 'オルドは、エルシーの 父に「鐘を やめて」と たのみに 行った。ことわられ、どうなるか わかって いて、影を 行かせた。', async set(g) { calm(g); const D = this.D = await g.enter({ theme: 'tower', era: 'now', gates: 'X', sky: 1, h: 3.2, look: { sky: 'stars', tint: '#8f9ae0', hemiI: 3.0, fog: '#2a2450', den: .008, pal: { black: ['slate', '#8f86b8', 4], blackm: ['marble', '#a49ccc', 4] } }, map: `
+  t2b: { name: '丘の 鐘', recap: 'オルドは、エルシーの 父に「鐘を やめて」と たのみに 行った。ことわられ、どうなるか わかって いて、影を 行かせた。', async set(g) { calm(g); const D = this.D = await g.enter({ theme: 'tower', era: 'now', gates: 'X', sky: 1, h: 3.2, look: { sky: 'stars', tint: '#b4bce4', hemiI: 2.9, fog: '#26305a', den: .008, pal: { black: ['slate', '#a8a6b2', 4], blackm: ['marble', '#bcb8c0', 4] } }, map: `
  ####t####
  #...P...#
  #.......#

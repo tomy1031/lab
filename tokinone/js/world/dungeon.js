@@ -8,7 +8,7 @@ export const THEME = {
   sea: { wall: 'moss', floor: 'cobble', top: 'moss', pil: 'moss', rough: 1, pal: { moss: ['rock', '#7fa4aa', 5], cobble: ['sand', '#b8bfa8', 5] }, hemiS: '#b4e8f0', hemiG: '#5c8a8c', hemiI: 2.4, fog: '#15404e', den: .014, glow: '#7ff0e0', water: '#2a8a9a' },
   tree: { wall: 'timber', floor: 'plank', top: 'timber', pil: 'timber', rough: 1, pal: { timber: ['plank', '#8a7450', 3.4], plank: ['path', '#8f8058', 4] }, hemiS: '#dcecb0', hemiG: '#86764a', hemiI: 2.1, fog: '#2c3420', den: .015, glow: '#d8ff9a' },
   fort: { wall: 'castle', floor: 'cobble', top: 'castle', pil: 'castle', pal: { castle: ['slate', '#c2cad6', 3.2], cobble: ['cobble', '#b4bcc8', 3] }, hemiS: '#d4e2fa', hemiG: '#8a92a8', hemiI: 2.1, fog: '#36425a', den: .012, lamp: '#ffc47a', glow: '#bfe4ff' },
-  tower: { wall: 'black', floor: 'blackm', top: 'black', pil: 'blackm', pal: { black: ['slate', '#5a5470', 4], blackm: ['marble', '#6a6284', 4] }, hemiS: '#b8a4ec', hemiG: '#6a5a8a', hemiI: 2.2, fog: '#1c1434', den: .011, glow: '#b98cff', trim: 'violet' },
+  tower: { wall: 'black', floor: 'blackm', top: 'black', pil: 'blackm', pal: { black: ['slate', '#7a7884', 4], blackm: ['marble', '#8c8894', 4] }, hemiS: '#b4bcd8', hemiG: '#8a7a6e', hemiI: 2.5, fog: '#1c1e34', den: .011, glow: '#b98cff', trim: 'violet' },
   hall: { wall: 'castle', floor: 'marble', top: 'castle', pil: 'marble', pal: { castle: ['slate', '#b0b2b8', 3.2] }, hemiS: '#ccd4e4', hemiG: '#8a8a94', hemiI: 2.0, fog: '#343844', den: .011, lamp: '#cfd6e4' },
 };
 export const DY = 300, DC = [330, 300];
