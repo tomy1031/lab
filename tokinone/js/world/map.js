@@ -18,7 +18,7 @@ export const ROADS = [
 // [x, z, 平らにする半径, ぼかし, 高さ]
 /** 六十年前の 鐘守の 小屋（丘の 西の 中ほど） */
 export const HUT = [-93, 76];
-const FLAT = [[...P.village, 54, 24, 9.5], [...HUT, 8, 15, 27.5], [...P.hill, 15, 34, 33], [150, 8, 30, 26, 17], [...P.castle, 58, 30, 22], [6, -262, 34, 50, 66], [...P.forest, 20, 30, 17], [...P.port, 24, 22, 2.2], [...P.light, 10, 20, 8.5], [...P.fort, 21, 30, 46], [...P.hollow, 14, 20, 21], [120, 36, 12, 16, 12.5], [-22, -198, 12, 26, 51], [-118, -228, 14, 22, 33]];
+const FLAT = [[...P.village, 54, 24, 9.5], [...P.hill, 15, 34, 33], [...HUT, 8.5, 9, 28.2], [150, 8, 30, 26, 17], [...P.castle, 58, 30, 22], [6, -262, 34, 50, 66], [...P.forest, 20, 30, 17], [...P.port, 24, 22, 2.2], [...P.light, 10, 20, 8.5], [...P.fort, 21, 30, 46], [...P.hollow, 14, 20, 21], [120, 36, 12, 16, 12.5], [-22, -198, 12, 26, 51], [-118, -228, 14, 22, 33]];
 const near = (pts, x, z) => { let d = 1e9, h = 0; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], [q, t] = segDist(x, z, a[0], a[1], b[0], b[1]); if (q < d) { d = q; h = lerp(a[2] ?? 0, b[2] ?? 0, t); } } return [d, h]; };
 export const riverAt = (x, z) => { const r = near(RIVER, x, z), l = Math.hypot(x - 36, z + 92) - 22; return l < r[0] ? [l, 13] : r; }; const rawRiver = (x, z) => near(RIVER, x, z);
 export const roadDist = (x, z) => { let d = 1e9; for (const r of ROADS) d = Math.min(d, near(r, x, z)[0]); return d; };
@@ -41,6 +41,7 @@ export function buildHeight() {
     if (rd < 22) h = lerp(h, rh, (1 - smooth(3.5, 20, rd)) * (1 - fl * .9));
     const [vd, vh] = rawRiver(x, z), lake = Math.hypot(x - 36, z + 92); const w = 5.5 + 1.2 * Math.sin(z * .06); if (lake < 60) { h = lerp(h, 14.4, 1 - smooth(27, 56, lake)); h = lerp(h, 9.6, 1 - smooth(16, 28, lake)); } if (vd < 40) { h = lerp(h, vh + 1.4 + vd * .06, 1 - smooth(w + 1, w + 24, vd)); h = lerp(h, vh - 1.7, 1 - smooth(w - 2.5, w + 1.6, vd)); }
     { const b = Math.hypot((x - 142) / 56, (z - 328) / 56); if (b < 1.2) h = lerp(h, -5, 1 - smooth(.84, 1.10, b)); const q = Math.hypot(x - P.rock[0], z - P.rock[1]); if (q < 38) h = lerp(h, 4.6 + 1.0 * (noise(x * .2, z * .2, 4) - .5), 1 - smooth(8, 37, q)); } // 入り江と、沖の 岩の 島
+    { const [c, t] = segDist(x, z, -68.5, 95.5, -112, 133); if (c < 40) h = Math.min(h, lerp(h, lerp(32.7, 12.6, t), 1 - smooth(9, 36, c))); } // 丘の 見はらし：町が よく 見える ように、町の ほうを なだらかに 下げる
     H[j * N + i] = h; S[(j * N + i) * 3] = 1 - smooth(1.7, 3.3, rd + (fbm(x * .2, z * .2, 2) - .5) * 2); S[(j * N + i) * 3 + 1] = 1 - smooth(w, w + 5, vd); S[(j * N + i) * 3 + 2] = fl;
   }
 }

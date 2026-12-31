@@ -56,4 +56,4 @@ export class Monster {
     if (this.p) { const p = this.p; p.yaw = 0; p.tyaw = undefined; p.speed = 0; p.pos.set(0, 0, 0); if (!this.script) p.setPose(this.st === 'wind' ? 'slash' : this.st === 'strike' ? 'reach' : this.ag ? 'guard' : 'idle'); const sp = Math.abs(this.sp); p.speed = k.fly ? 0 : sp / k.scale; const x = p.pos.x, z = p.pos.z; p.update(dt, null); p.pos.set(0, 0, 0); if (this.clock) { this.clock.rotation.z = -this.t * .25; } }
   }
 }
-function darkRobe(src, k = .5) { const m = src.clone(); m.color = new T.Color('#ffffff'); m.userData.dark = { value: k > .6 ? 1 : .55 }; m.emissive = new T.Color(0, 0, 0); m.map = src.map; return keep(m, .85); }
+export function darkRobe(src, k = .5) { const m = src.clone(); m.color = new T.Color('#ffffff'); m.userData.dark = { value: k > .6 ? 1 : .55 }; m.emissive = new T.Color(0, 0, 0); m.map = src.map; return keep(m, .85); }

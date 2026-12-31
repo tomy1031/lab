@@ -17,7 +17,7 @@ vec3 airColor(vec3 c, vec3 wp, float fd){
   c=mix(c,mix(uFogCol,uFogSun,sg*.75),clamp(ff,0.,1.)); return c; }
 vec3 stopColor(vec3 c, vec3 wp){
   float w=distance(wp,uWaveC), ins=1.-smoothstep(uWaveR-3.,uWaveR,w), g=mix(uGray,uGrayIn,ins)*(1.-uKeep), l=dot(c,vec3(.299,.587,.114));
-  c=grade(c); if(uFoc.w>.01){ float fo=uFoc.w*smoothstep(1.0,5.5,distance(wp,uFoc.xyz)); float fl=dot(c,vec3(.299,.587,.114)); c=mix(c,mix(vec3(fl),c,.80)*.76,fo); } c=mix(c,vec3(.80,.90,1.0)*(l*.80+.10),g); c+=uWaveCol*(exp(-abs(w-uWaveR)*.22)+.35*exp(-max(uWaveR-w,0.)*.03)*step(w,uWaveR)); return c*uDim+uLift; }`;
+  c=grade(c); if(uFoc.w>.01){ float fo=uFoc.w*smoothstep(1.6,9.0,distance(wp,uFoc.xyz)); float fl=dot(c,vec3(.299,.587,.114)); c=mix(c,mix(vec3(fl),c,.90)*.82,fo); } c=mix(c,vec3(.80,.90,1.0)*(l*.80+.10),g); c+=uWaveCol*(exp(-abs(w-uWaveR)*.22)+.35*exp(-max(uWaveR-w,0.)*.03)*step(w,uWaveR)); return c*uDim+uLift; }`;
 T.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
 varying float vFogDepth; varying vec3 vWPos; varying float vCl; uniform sampler2D tCloud; uniform float uCloud,uTimeC;
 #endif`;

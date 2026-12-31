@@ -3,17 +3,18 @@ import { MP, HOME, COT, Bpos, local, height, V, clamp, T, U, L, BABA, TREE, EVE,
 const F = MP.fort, C = MP.light, R = MP.rock;
 export const more = {
   // ───────── 第一章：橋の 人びと
-  bridge: { name: '橋の 人びと', recap: 'エルシーの 家で、お父さんの『鐘の 日記』を 見つけた。鐘の「舌」を とりかえしに、橋を わたって お城へ 向かう。', async set(g) { await g.era('war', { tree: TREE.war, field: false }); at(g, V(-4, 0, 76), V(31, 0, 44)); await withElsie(g, -5.6, 77.4); field(g, 'war'); const P = this.P = {}; for (const [k, n, x, z, q, pose] of [['o', 'woman', 3.6, 52.6, '旅の おばあさん', 'kneel'], ['m', 'man', 8.2, 58.6, '荷車の 男', 'hips'], ['k', 'kid', 1.8, 54.2, '泣いて いる 子', 'sitcry'], ['w', 'maid', 6.0, 60.6, '町の 娘', 'think']]) P[k] = await g.person(n, x, z, { name: q, pose, to: V(2, 0, 60), emo: { sorrow: .6 }, old: k === 'o' ? .6 : 0, gray: k === 'o' ? .85 : 0 }); },
-    async run(g) { const l = g.elsie, P = this.P, W = { L: l, O: P.o, M: P.m, K: P.k, A: P.w }; g.noWild = true; await go(g, '橋の ほうへ 行こう', V(4.6, 0, 57.2), 2.2); await talk(g, W, `
+  bridge: { name: '橋の 人びと', recap: 'ここは、六十年まえの 世界だった。エルシーと いっしょに、鐘と お父さんを とりかえしに、お城へ 向かう。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false }); at(g, V(-4, 0, 76), V(31, 0, 44)); await withElsie(g, -5.6, 77.4); field(g, 'war'); const P = this.P = {}; for (const [k, n, x, z, q, pose] of [['o', 'woman', 3.6, 52.6, '旅の おばあさん', 'kneel'], ['m', 'man2', 8.2, 58.6, '荷車の 男', 'hips'], ['k', 'boy', 1.8, 54.2, '泣いて いる 子', 'sitcry'], ['w', 'maid', 6.0, 60.6, '町の 娘', 'think']]) P[k] = await g.person(n, x, z, { name: q, pose, to: V(2, 0, 60), emo: { sorrow: .6 }, old: k === 'o' ? .6 : 0, gray: k === 'o' ? .85 : 0 }); },
+    async run(g) { const l = g.elsie, P = this.P, W = { L: l, O: P.o, M: P.m, K: P.k, A: P.w }; g.noWild = true; await go(g, '橋を わたって、お城へ 向かおう｜鐘と お父さんは、お城に いる', V(4.6, 0, 57.2), 2.2); await talk(g, W, `
         L: あれ……人が いる。にげて きたのかな。
         M: とまれ！ ……なんだ、子どもか。橋の むこうは あぶないぞ。
         M悲: おれたちは、城へ にげようと したんだ。だが、門が しまって いて……もどって きた。
+        M: 日は しずまないし、道は 影だらけだ。
         A悲: 村も、もう だめだって。……どこへ 行けば いいの。
         L切: …………。
         O: おなかが すいたねえ。この子も、朝から なにも 食べて いないんだよ。
         ? なにか できる ことは？
         M: 荷車が、橋を わたった 所で 影に おそわれた。……食べものは、ぜんぶ あの中だ。
-        L怒: とって くる！ ね、旅人さん！`); const B = MP.bridge; g.noWild = true; await go(g, '橋の むこうの 荷車を とりもどそう', V(56, 0, 40.4), 5); await fight(g, [['kage', 64, 37], ['koke', 66, 42]], { note: '影の 兵が、荷車を とりかこんで いる！' }); await fight(g, [['kage', 68, 38], ['koke', 65, 44], ['koke', 63, 35]]); void B; const bp = V(63, 0, 41); bp.y = g.world.ground(bp.x, bp.z, 1e9); const b = propMesh('basket', 1.7); await carry(g, b, bp, V(4.6, height(4.6, 55.6), 55.6), { goal1: '食べものの かごを もとう', goal2: 'かごを、みんなの ところへ はこぼう', label: 'かごを もつ', put: 'かごを わたす', r2: 3.0 }); P.k.basePose = 'idle'; P.k.setPose('idle'); for (const p of Object.values(P)) p.express({ joy: .5 }); await talk(g, W, `
+        L怒: とって くる！ ね、旅人さん！`); const B = MP.bridge; g.noWild = true; await go(g, '橋の むこうの 荷車を とりもどそう｜みんな、朝から なにも 食べて いない', V(56, 0, 40.4), 5); await fight(g, [['kage', 64, 37], ['koke', 66, 42]], { note: '影の 兵が、荷車を とりかこんで いる！' }); await fight(g, [['kage', 68, 38], ['koke', 65, 44], ['koke', 63, 35]]); void B; const bp = V(63, 0, 41); bp.y = g.world.ground(bp.x, bp.z, 1e9); const b = propMesh('basket', 1.7); await carry(g, b, bp, V(4.6, height(4.6, 55.6), 55.6), { goal1: '食べものの かごを もとう', goal2: 'かごを、みんなの ところへ はこぼう', label: 'かごを もつ', put: 'かごを わたす', r2: 3.0 }); P.k.basePose = 'idle'; P.k.setPose('idle'); for (const p of Object.values(P)) p.express({ joy: .5 }); await talk(g, W, `
         K笑: パンだ！
         O微: ありがとう、ありがとうねえ。
         @w .6
@@ -28,9 +29,10 @@ export const more = {
         O微: ……ふるえながら 立って いるのかい。それは、つよい 人だねえ。
         M: よし。……もどって みるか、村へ。
         K: おねえちゃんは、こないの？
-        L微: わたしは、鐘を なおしに 行くの。
-        L微: 鐘が 鳴ったら……「きょうも おわった、あしたが 来る」って、思ってね。
-        K笑: うん！ まってる！`); for (const [k, x, z] of [['o', -30, 104], ['m', -28, 106], ['k', -31, 106], ['w', -27, 103]]) { P[k].busy = 1; P[k].walkTo(V(x, 0, z), { speed: 1.7 }); } await g.wait(1.4); await talk(g, W, `
+        L: わたしは、鐘と お父さんを むかえに 行くの。
+        L微: 鐘が 鳴ったら、日が しずむから。……そしたら、ちゃんと 夜が 来るから。
+        K笑: うん！ まってる！
+        M微: ……この パン、うまいな。おれも、こういうの やけたらなあ。`); for (const [k, x, z] of [['o', -30, 104], ['m', -28, 106], ['k', -31, 106], ['w', -27, 103]]) { P[k].busy = 1; P[k].walkTo(V(x, 0, z), { speed: 1.7 }); } await g.wait(1.4); await talk(g, W, `
         L切: ……えらそうな こと、言っちゃった。
         L切: まだ、いっかいも 鳴らせて ないのに。
         ? きっと 鳴らせる／いっしょに 鳴らそう
