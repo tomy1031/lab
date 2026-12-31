@@ -18,7 +18,7 @@ export const ch3 = {
         E: この木……ミアちゃんの 種だ。
         E微: わたしたちが うえた 種が、こんなに 大きく なったんだ。
         : （せくらべの 木だ。まいとし、ばあちゃんが 傷を つけて くれた。／　……傷は、ひとつも ない）
-        : （だれが 植えたか、だれも しらない 木。／　植えたのは、じぶんたちだった）`); know(g, '丘の 大きな 木は、ミアと うえた 種が そだった もの'); const slab = this.slab, st = slab.position; await use(g, V(st.x, 0, st.z), '石に ほられた 字を 読む', { goal: '鐘の あった 所の 石を 読もう｜字が ほって ある', dy: .6, r: 2.4 }); l.busy = 1; { const d = V(st.x - pl.head.x, 0, st.z - pl.head.z).normalize(); l.walkTo(V(pl.head.x + d.z * 1.1 + d.x * .5, 0, pl.head.z - d.x * 1.1 + d.z * .5), { near: .15, speed: 2.4 }); } await g.dir.show(() => V(st.x, st.y + .85, st.z), { sec: 1.0, fov: 34, keep: 1 }); g.snd.music(null, { out: 2 }); await talk(g, W, `
+        : （だれが 植えたか、だれも しらない 木。／　植えたのは、じぶんたちだった）`); know(g, '丘の 大きな 木は、ミアと うえた 種が そだった もの'); const slab = this.slab, st = slab.position; await use(g, V(st.x, 0, st.z), '石に ほられた 字を 読む', { goal: '鐘の あった 所の 石を 読もう｜字が ほって ある', dy: .6, r: 2.4 }); l.busy = 1; { const d = V(st.x - pl.head.x, 0, st.z - pl.head.z).normalize(); l.walkTo(V(pl.head.x + d.z * 1.1 + d.x * .5, 0, pl.head.z - d.x * 1.1 + d.z * .5), { near: .15, speed: 2.4 }); } { const D = () => Math.hypot(pl.pos.x - st.x, pl.pos.z - st.z); if (!vr(g)) { let q = 0; g.until((dt) => { const e = 2.0 - D(), w = Math.min(Math.max(0, e), dt * 1.6), k = w / Math.max(.3, D()); pl.rig.position.x += (pl.pos.x - st.x) * k; pl.rig.position.z += (pl.pos.z - st.z) * k; return (q += dt) > 1.4 || e <= .02; }); } } await g.dir.show(() => V(st.x, st.y + .62, st.z), { sec: 1.6, fov: 46, keep: 1 }); g.snd.music(null, { out: 2 }); await talk(g, W, `
         石の 字: 「王国暦 八〇〇年 秋。／鐘守の 子 エルシー、鐘を とりもどす」
         石の 字: 「その 夕方、いなくなる」
         石の 字: 「あとに、鐘を 鳴らす 者 なし。／八〇一年。時、止まる」

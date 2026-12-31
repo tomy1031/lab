@@ -260,8 +260,8 @@ export const ch1 = {
         @i とどかなかった 手紙を 五つ あずかった`); g.save.flags.mail = 1; know(g, '郵便屋から 手紙を 五つ あずかった。あて先の 人は、道ばたに いる'); await go(g, '宿の 娘に、部屋を たのもう', P.maid.pos, 2.3); await talk(g, W, `
         M: お部屋、とって ありますよ。お代は いりません。
         M: 鐘守さんは……あら。ひとりで、外へ 行っちゃいました。`); g.dismiss(l); await out(g); }, cut: 1 },
-  roof: { name: '時計の 親子', recap: '城下町の 夜。エルシーが、ひとりで 星を 見て いる。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false, look: NIGHT }); g.peace = true; g.noWild = true; at(g, V(131.5, 0, 65), V(127, 0, 59)); const l = await withElsie(g, 126.4, 59.6, { pose: 'sit', look: false }); l.busy = 1; l.faceTo(V(110, 0, 34)); l.yaw = l.tyaw; g.snd.music('camp', { v: .7 }); g.fieldMusic = null; },
-    async run(g) { const l = g.elsie, W = { E: l }; g.noSword = true; await go(g, 'エルシーの となりへ 行こう', l.pos, 2.2); l.look = () => g.player.head; await talk(g, W, `
+  roof: { name: '時計の 親子', recap: '城下町の 夜。エルシーが、ひとりで 星を 見て いる。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false, look: NIGHT }); g.peace = true; g.noWild = true; at(g, V(137.0, 0, 17.6), V(143, 0, 6)); const l = await withElsie(g, 142.7, 8.38, { pose: 'sit', look: false }), fy = height(143, 6) + .735; l.busy = 1; l.stay = 1; l.noTurn = 1; l.noGround = 1; l.pos.set(142.7, fy - .45, 8.44); l.root.position.copy(l.pos); l.yaw = l.tyaw = -.12; const lh = propMesh('lantern', 1.1); lh.position.set(141.75, fy, 8.1); g.stage.scene.add(lh); g.thing({ m: lh, r: 0, pos: () => lh.position }); g.fx.em = [...g.fx.em, { type: 'lamp', p: V(141.6, fy + .55, 9.2) }]; g.snd.music('camp', { v: .7 }); g.fieldMusic = null; },
+    async run(g) { const l = g.elsie, W = { E: l }; g.noSword = true; await go(g, 'エルシーの となりへ 行こう｜ひとりで、噴水の ふちに すわって いる', V(142.6, 0, 10.2), 1.5); l.look = () => g.player.head; await talk(g, W, `
         E切: ……あ。旅人さんも、ねむれないの？
         E: 夜って、こんなに しずか だったんだね。
         E: ねえ。鐘守って、どう 思う？
@@ -273,7 +273,7 @@ export const ch1 = {
         @w 1.4
         E泣: ……いま、ちょっとだけ、わかる。
         @w 1
-        E: あ。見て。『時計の 親子』だ。`); l.look = null; const yaw = Math.atan2(17, 25); g.ui.setGoal('星を つないで、星座を 見つけよう'); await stars(g, yaw, [[-16, 24], [-11, 38], [-3, 33], [3, 40], [9, 30], [17, 26]]); g.ui.setGoal(null); l.look = () => g.player.head; await talk(g, W, `
+        E: あ。見て。『時計の 親子』だ。`); l.look = null; const yaw = Math.atan2(143, 281); g.ui.setGoal('星を つないで、星座を 見つけよう'); await stars(g, yaw, [[-16, 24], [-11, 38], [-3, 33], [3, 40], [9, 30], [17, 26]]); g.ui.setGoal(null); l.look = () => g.player.head; await talk(g, W, `
         E微: 大きいのが お父さん、小さいのが 女の子。
         E: 女の子がね、お父さんを 時計から ひっぱって いこうと してるんだって。むかしから ある 星座なの。
         ? どこへ？／なぜ？
@@ -295,7 +295,7 @@ export const ch1 = {
         : エルシーは、はじめて ぐっすり ねむった。`); diary(g, 'stars1'); know(g, '『時計の 親子』という 星座が ある'); await out(g, '#000', 2); }, cut: 1 },
   // ───────── 鐘の 帰り道。ともる 明かり。そして、ふたりとも 落ちる
   song: { name: '鐘の 帰り道', recap: 'つぎの 日の 夕方。村の 人も、町の 人も、みんなで 鐘を 車に のせて、丘へ はこんで いく。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false, mended: 1, look: EVENING }); g.peace = true; g.noWild = true; at(g, V(-108, 0, 134), V(-92, 0, 114)); await withElsie(g, -106.4, 135.2); g.fieldMusic = null; g.snd.music('port', { v: .55 }); const P = this.P = {}; for (const [k, n, x, z, q] of [['P', 'man2', -101, 126, '荷車の 男'], ['J', 'johand', -100, 128, 'ヨハン'], ['S', 'soldier', -103, 126, '兵士'], ['M', 'woman2', -104, 130, '村の お母さん'], ['K', 'kid', -103, 131, '小さな 子'], ['Y', 'post', -102, 131, '郵便屋'], ['T', 'boy', -106, 130, '町の 子']]) P[k] = await g.person(n, x, z, { name: q, emo: { fun: .5 } }); },
-    async run(g) { const l = g.elsie, P = this.P, W = { E: l, ...P }, pl = g.player, pts = [V(-104, 0, 128), V(-92, 0, 113), V(-80, 0, 102.5), V(-70, 0, 95)]; g.noSword = true; const cart = bellCart(g, 1.25, 1.55), D = drive(g, cart, pts, () => Math.max(.01, progress(pts, pl.pos) + (this.go ? .15 : 0)), [[P.P, -.55, 4.2], [P.J, .55, 4.2], [P.S, -.55, 5.3], [P.Y, .55, 5.3], [P.M, -1.7, -2.6], [P.K, 1.6, -2.4], [P.T, 1.7, .6]], 1.9); await talk(g, W, `
+    async run(g) { const l = g.elsie, P = this.P, W = { E: l, ...P }, pl = g.player, pts = [V(-104, 0, 128), V(-92, 0, 113), V(-80, 0, 102.5), V(-70, 0, 95)]; g.noSword = true; const cart = bellCart(g, 1.25, 1.55), D = drive(g, cart, pts, () => Math.max(.01, progress(pts, pl.pos) + (this.go ? .15 : 0)), [[P.P, -.55, 4.2], [P.Y, .55, 4.2], [P.S, -.55, 5.3], [P.J, .75, -2.5], [P.M, -2.2, -1.2], [P.K, 2.2, -.9], [P.T, 2.1, .9]], 1.9); await talk(g, W, `
         E: 見て。……みんな、来て くれた。
         J: いくぞ！ せえの、えーんやこーら！`); this.go = 1; l.atkT = 1e9; const nw = g.noWild; await journey(g, 'みんなと 鐘を はこぼう｜日が しずむ まえに、丘へ 帰して あげる', V(-73, 0, 98), 6.5, W, [[.08, `
         P: どっこいしょー！
@@ -303,9 +303,9 @@ export const ch1 = {
         E微: お父さんも、いっしょに 帰ろうね。
         : （車の よこに、お父さんの 青い マフラーが／　むすんで ある）`], [.52, `
         : （ひもを ひく 人たち。歌う 子ども。大きな 鐘。／　……この 絵を、見た ことが ある）`], [.74, `
-        J: なあ、旅の 人。おれ、この 日の こと、じいさんに なっても わすれねえよ。`]]); g.noWild = nw; D.stop(); await out(g, '#000', .9); g.stage.scene.remove(cart); g.setBell(true); const put = (q, p, to) => { q.stop(); q.busy = 1; q.pos.set(p.x, height(p.x, p.z), p.z); q.faceTo(to); q.yaw = q.tyaw; q.stay = 1; }, bp = V(MP.bell[0], 0, MP.bell[1]); at(g, V(bp.x - 3.6, 0, bp.z + 5.2), bp); put(l, V(bp.x - 1.0, 0, bp.z + .9), pl.pos); [['P', 1.2, 4.4], ['J', 1.8, -3.0], ['S', -.4, 5.6], ['M', .4, -4.4], ['K', 1.0, -1.4], ['Y', 2.4, 3.0], ['T', 1.4, 1.7]].forEach(([k, f, r]) => put(P[k], rel(f, r), bp)); g.snd.music('memory', { v: .4, in: 2 }); pl.lock = 0; await pl.fade(0, 1.2); await talk(g, W, `
+        J: なあ、旅の 人。おれ、この 日の こと、じいさんに なっても わすれねえよ。`]]); g.noWild = nw; D.stop(); await out(g, '#000', .9); g.stage.scene.remove(cart); g.setBell(true); const put = (q, p, to) => { q.stop(); q.busy = 1; q.pos.set(p.x, height(p.x, p.z), p.z); q.faceTo(to); q.yaw = q.tyaw; q.stay = 1; }, bp = V(MP.bell[0], 0, MP.bell[1]); at(g, V(bp.x - 3.6, 0, bp.z + 5.2), bp); const fr = V(bp.x - 2.35, 0, bp.z + 3.35); put(l, fr, pl.pos); [['P', 1.2, 4.4], ['J', 1.8, -3.0], ['S', -.4, 5.6], ['M', .4, -4.4], ['K', 1.0, -1.4], ['Y', 2.4, 3.0], ['T', 1.4, 1.7]].forEach(([k, f, r]) => put(P[k], rel(f, r), bp)); g.snd.music('memory', { v: .4, in: 2 }); pl.lock = 0; await pl.fade(0, 1.2); await talk(g, W, `
         E: ……ちゃんと、ついた。
-        E: こんどは、わたしが 鳴らすね。ひとりで。`); l.faceTo(bp); l.setPose('rope'); await g.wait(1.4); g.toll(); await g.wait(2.2); l.setPose('idle'); l.faceTo(pl.head); await talk(g, W, `
+        E: こんどは、わたしが 鳴らすね。ひとりで。`); l.stay = 0; await l.walkTo(V(bp.x - .1, 0, bp.z + .55), { near: .3, speed: 2.4 }); l.faceTo(bp); await g.wait(.5); g.dir.show(V(bp.x, height(bp.x, bp.z) + 2.6, bp.z), { sec: 1.2, fov: 46, keep: 1 }); l.setPose('rope'); await g.wait(1.4); g.toll(); await g.wait(2.6); l.setPose('idle'); g.dir.end(); await l.walkTo(fr, { near: .3, speed: 2.6 }); l.faceTo(pl.head); await talk(g, W, `
         E: ……いこ。見はらし。`); l.walkTo(rel(1.0, -1.05), { speed: 3 }); for (const q of Object.values(P)) { q.faceTo(TOWN); } await go(g, '見はらしへ 行こう｜鐘が 鳴ったら、村に 明かりが つく', VIEW, 1.4); const Lg = lights(g, 1, 6); g.snd.music('theme', { v: .7, in: 2 }); await g.dir.show(townEye, { sec: 4.6, fov: 40 }); await Lg; l.stop(); l.faceTo(pl.head); await talk(g, W, `
         K笑: おかあさん、明かり！ うちにも、明かりが ついたよ！
         M笑: ええ。……さあ、帰りましょう。ごはんに しましょうね。
