@@ -36,4 +36,4 @@
 | [minamo-pilates](minamo-pilates/) | 潮風のピラティス — 海のそばのスタジオで、14 のポーズ。全身の通し、はじめての人に、おなか、背中と姿勢、おしりと足。5〜45 分（PWA）（[あそぶ](https://tomy1031.github.io/lab/minamo-pilates/)・[設計メモ](minamo-core/docs/DESIGN.md)） |
 | [minamo-calm](minamo-calm/) | 星の水面で瞑想 — 星空をうつす水面の上で。体をめぐる瞑想、数える呼吸、四角い呼吸、やさしい言葉、静かにすわる、眠りへ。3〜60 分（PWA）（[あそぶ](https://tomy1031.github.io/lab/minamo-calm/)・[設計メモ](minamo-core/docs/DESIGN.md)） |
 | [minamo-core](minamo-core/) | 上の 5 つの Minamo アプリの共通部分（先生・場所・レッスンの組み立て・声）。単独では動かない |
-| [tokinone](tokinone/) | トキノネ — 時の鐘と、帰り道の歌。四つの時代を旅する、中世ファンタジーのオープンワールド VR（three.js / WebXR、Meta Quest・PC・スマホ、オフライン対応）。スティックでも、その場で走っても進む。剣・盾・魔法で戦い、鐘のひもを引き、手をつなぐ。物語は 5 時間ほど、77 の場面、27 曲。世界の素材は Poly Haven（CC0）を Blender で軽くしたもの。（[あそぶ](https://tomy1031.github.io/lab/tokinone/)・[設計メモ](tokinone/docs/DESIGN.md)＝結末まで） |
+| [tokinone](tokinone/) | トキノネ — 時の鐘と、帰り道の歌。鐘の町から六十年まえの燃える村へ、時をこえて家へ帰る、中世ファンタジーのオープンワールド VR（three.js / WebXR、Meta Quest・PC・スマホ、オフライン対応）。スティックでも、その場で走っても進む。剣・盾・魔法で戦い、鐘のひもを引き、手をつなぐ。物語は 5〜6 時間ほど（目安）、80 の場面、27 曲。世界の素材は Poly Haven（CC0）を Blender で軽くしたもの。（[あそぶ](https://tomy1031.github.io/lab/tokinone/)・[設計メモ](tokinone/docs/DESIGN.md)＝結末まで） |

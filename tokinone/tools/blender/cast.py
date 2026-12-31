@@ -120,7 +120,7 @@ CAST = dict(
    top=blouse('f7efdf', cuff='eadcb8', cm='2f6cb0', collar='f7efdf', arm='wave', vest=dict(col='8a4f2c', leath=1, strap=(.066, .017), motifc='f0d08a', inner='f7efdf', lace='f4e2b0')),
    skirt=dict(hem=.20, r=.30, pleat=9, amp=.070, paint=cloth_('f6ecd6', [(.0, .016, 'd9b56a'), (.030, .085, 'f6ecd6', 'vine', '2f6cb0', .085)]), over=dict(a=(.46, 2*np.pi-.46), t=.90, n=40, paint=edged('3566a4', [(.0, .050, '274f86', 'wave', 'f2d48a', .055, 'f2d48a')], rim=(.026, '274f86', 'dia', 'f2d48a', 'f2d48a')))),
    belt=dict(c='6a3f22', pouch=1, pc='8a5730', motif='dia', mc='f0d08a'), scarf=dict(c='2f86d0', sc='f6eeda'), boots=dict(c='7a4a28', lace='f0dcae', edge='e6c48a'), legs='f3e8d2'),
- baba=dict(body=SH, head=S, hair='e6e2de', eye='5d8a62', old=1, scale=.93, hs=1.03, nopin=1, tris=MB, ring=.5, blush=.7,
+ baba=dict(body=SH, head=S, hair='e6e2de', eye='5d8a62', old=1, scale=.88, hs=1.06, nopin=1, tris=MB, ring=.5, blush=.9, squint=.30, smile=.80, nose=.70, brows=.0030, parted=1, haircut=.02,
    top=wom('d9c8a8', '8d7a62', '6f5b49', 'b9a27c', mc='e8d6b0', strap=(.066, .017)),
    skirt=dict(hem=.07, r=.29, pleat=10, amp=.06, paint=cloth_('76604e', [(.0, .014, '4c3d32'), (.028, .070, '6a5545', 'dia', 'd8c090', .05)]), over=dict(a=(-.92, .92), t=.80, n=18, curve=.03, paint=edged('f4ecdc', [(.0, .010, 'e2d4b8'), (.022, .072, 'f4ecdc', 'vine', '6f94b8', .085)], rim=(.010, 'e2d4b8')))),
    shawl=dict(len=.30, paint=knit('8fb0c9', [(.0, .020, '5f86a8'), (.040, .055, 'e8eef2'), (.075, .085, '5f86a8')]), fold=8), hat='kerchief', hatc='7fa2c2', boots=dict(c='5a4030')),
@@ -135,9 +135,9 @@ CAST = dict(
  johan=dict(body=HM, head=HM, hair='4e3626', eye='8a6236', tris=MB, blush=.5,
    top=tunic('8b8372', '77706a', cuff='5e4632', trim='b89a5c', kind=None, vneck=.02, quilt=1, mail=0), skirt=dict(hem=.50, r=.225, pleat=7, amp=.05, n=48, paint=quilted('857c6c', bands=[(.0, .022, '5e4632')])),
    tabard=dict(paint=emblem('3467a6', '274f86', mc='f0d27a')), armor=dict(c='a9b3bf'), collar=dict(c='8b8372', fold=0, h=.030, gap=.0), belt=dict(c='4e3322', pouch=1, pc='6a482c'), hat='kettle', hatc='a6b0bc', legs='5a4c40', boots=dict(c='4a3424', strap='7a5836')),
- johanold=dict(body=HM, head=HM, hair='e4e0da', eye='8a6236', old=1, tris=MB, beard=.10, ring=.4, blush=.6,
-   top=tunic('cdbb98', '66724e', cuff='8a7450', trim='d9bc7a', kind='dia', vest='6a4c32', lace='e8d8b0', vneck=.12), skirt=dict(hem=.42, r=.23, pleat=7, amp=.05, paint=cloth_('66724e', [(.0, .034, '4c5839', 'dia', 'd9bc7a', .045, 'd9bc7a')])),
-   belt=dict(c='4a3020', pouch=1), hat='straw', hatc='dcbc7a', legs='6a5844', boots=dict(c='4f3826', strap='8a683e')),
+ johanold=dict(body=HM, head=HM, hair='efece6', eye='6a5236', old=1, scale=1.02, slim=.006, tris=MB, bigbeard=(.150, .016, 'f2efe9'), brows=.0066, nose=1.35, squint=.42, smile=.35, ring=.3, blush=.7, haircut=-.055,
+   top=tunic('b8ae98', '8a8274', cuff='7c6a54', trim='c8b48a', kind=None, vneck=.02, quilt=1, mail=0), skirt=dict(hem=.44, r=.235, pleat=7, amp=.05, n=48, paint=quilted('a39a86', bands=[(.0, .022, '7c6a54')])),
+   tabard=dict(paint=emblem('7189a6', '5d738e', mc='d8c894')), collar=dict(c='b8ae98', fold=0, h=.030, gap=.0), belt=dict(c='5e4634', pouch=1, pc='7a5c3c'), hat='kettle', hatc='8b8d8c', dent=1, tilt=-.17, legs='6e6254', boots=dict(c='5a4636', strap='7a6248')),
  soldier=dict(body=HM, head=SK, hair='6a4a30', scale=1.04, tris=VB, res=1024, blush=.4,
    top=tunic('8a8580', '706c6a', cuff='4e3c30', trim='b89a5c', kind=None, vneck=.02, mail=1), skirt=dict(hem=.50, r=.225, pleat=7, amp=.05, n=40, paint=mailskirt()),
    tabard=dict(paint=emblem('a63c34', '7e2a26', mc='f0d27a')), armor=dict(c='929ca8'), collar=dict(c='7a6f62', fold=0, h=.030, gap=.0), belt=dict(c='4a3020'), hat='kettle', hatc='99a3ae', legs='4f463e', boots=dict(c='42301f', strap='6e5030')),
@@ -163,10 +163,27 @@ CAST = dict(
    tabard=dict(paint=emblem('35826a', '25604e', mc='f0d27a')), armor=dict(c='aeb8c3'), belt=dict(c='4e3322', pouch=1), scarf=dict(c='ece6d6', sc='b8a888', tails=((.034, .16, .012, .22),)), legs='5a4c40', boots=dict(c='4a3424', strap='7a5836')),
  post=dict(body=SH, head=SH, hair='82402f', eye='5f8a5a', tris=(4200, 1000), blush=.8,
    top=blouse('f6eedc', '35735f', cuff='35735f', cuffm='zig', cm='f0d890', collar='f6eedc', arm='zig', vest=dict(col='35735f', motifc='f0d890', edge='e2c070', inner='f6eedc', kind='vine', strap=(.066, .024))), skirt=dict(hem=.32, r=.27, pleat=10, amp=.085, paint=cloth_('35735f', [(.0, .016, 'e2c070'), (.032, .070, '27594a', 'zig', 'f0d890', .04)])), belt=dict(c='6a4a2c'), scarf=dict(c='e0a83e', sc='fff3d6', tails=((.034, .20, .010, .22), (-.012, .15, 0., -.15))), hat='straw', hatc='cfa764', band='35735f', boots=dict(c='7a4c2c', lace='f0dcae'), legs='f3e8d2', more=[sash('7a4c2c'), satchel('8a5a34'), feather('f2ead8')]),
- nagiold=dict(body=HM, head=HM, hair='e6e4de', eye='4a8aa8', old=1, tris=(4200, 1000), beard=.095, ring=.4, blush=.6,
-   top=robe('f3ecda', '2f4a74', GO, '2f4a74', 'wave', placket=('3a5a8a', GO)), skirt=dict(hem=.42, r=.235, pleat=7, amp=.05, paint=cloth_('2f4a74', [(.0, .040, '22365a', 'wave', GO, .06, GO)])), belt=dict(c='4a3020'), scarf=dict(c='d25442', sc='f6eeda', tails=((.034, .20, .010, .22), (-.012, .15, 0., -.15))), legs='625c60', boots=dict(c='42302a')),
+ nagiold=dict(body=HM, head=SK, hair='a9b2bd', eye='4a9ab8', old=1, plump=.9, scale=.90, tris=(4600, 1100), walrus=(.0185, .046, .050), brows=.0086, nose=1.75, squint=.20, smile=.9, ring=.3, blush=1.3, tan=2.6, bulk=.024, belly=.085, haircut=-.05,
+   top=stripes('f3ecda', '2f5f96'), skirt=dict(hem=.70, r=.215, pleat=5, amp=.012, n=48, hip=1.12, paint=cloth_('24385c', [(.0, .020, '1b2a48')])), belt=dict(c='4a3020', w=.026), scarf=dict(c='d9503f', sc='f6eeda', tails=((.028, .18, .010, .22), (-.010, .13, 0., -.15))), hat='cap', hatc='f4efe2', band='22304c', legs='3c4e70', boots=dict(c='3a3230', h=.30, cuff=1)),
  kid=dict(body=V, head=V, hair='6a4630', eye='8a6236', scale=0.93, hs=1.03, tris=(3400, 800), res=1024, haircut=-.02, nopin=1, blush=.9,
    top=blouse('e8d9b4', '7298aa', cuff='a8895a', cuffm=None, collar='e8d9b4', vest=dict(col='7298aa', top=1.2, back=1.2, dip=0, edge='e8d9b4', inner='e8d9b4', lace='7a5a34')), skirt=dict(hem=.59, r=.130, pleat=6, amp=.05, n=36, hip=.90, paint=cloth_('7298aa', [(.0, .022, '55707e', 'zig', 'e8d9b4', .03)])), belt=dict(c='4a3020', w=.016, dy=-.075), legs='8a7256', legfit=.024, boots=dict(c='6a4a32', h=.20)),
+ girl=dict(body=V, head=SH, hair='e0b868', eye='4a86b0', scale=0.86, hs=1.05, tris=(3400, 900), res=1024, haircut=.005, blush=1.,
+   top=blouse('fff4e4', cuff='e9a0a8', cm='c0506a', collar='fff4e4', vest=dict(col='d8707f', strap=(.054, .015), motifc='fff0cc', edge='fff0cc', inner='fff4e4', lace='fff4e4', kind='vine', gap=.014)),
+   skirt=dict(hem=.34, r=.27, pleat=8, amp=.08, n=40, paint=cloth_('d8707f', [(.0, .020, 'fff4e4', 'lace', 'e8a8b0', .02), (.036, .046, 'fff0cc')])), belt=dict(c='a8485a', w=.016, buckle=0), hat='kerchief', hatc='f4ead6', hatd='d8707f', boots=dict(c='7a4a3a', h=.20), legs='f6e8d4'),
+ boy=dict(body=V, head=HM, hair='2f2c38', eye='5a4632', scale=0.90, hs=1.03, tris=(3400, 900), res=1024, haircut=-.03, nopin=1, blush=.9,
+   top=stripes('efe4c8', '6a8a4c'), skirt=dict(hem=.58, r=.130, pleat=6, amp=.05, n=36, hip=.90, paint=cloth_('5c4632', [(.0, .022, '46331f')])), belt=dict(c='3e2a1c', w=.016, dy=-.075), scarf=dict(c='e0a83e', sc='fff3d6'), legs='6a5a48', legfit=.024, boots=dict(c='4a3424', h=.20)),
+ woman2=dict(body=SH, head=S, hair='3c3440', eye='7a5a3a', scale=1.02, tris=VB, res=1024, nopin=1, haircut=.0, bulk=.008,
+   top=wom('f3efe2', '4f6f9a', '3a5478', 'd8dce8', mc='f0d8a0', strap=(.066, .024)), skirt=dict(hem=.08, r=.31, pleat=9, amp=.065, n=44, paint=cloth_('4f6f9a', [(.0, .014, 'd8c080'), (.030, .070, '3a5478', 'dia', 'f0d8a0', .05)]), over=dict(a=(-.95, .95), t=.86, n=16, curve=-.04, paint=edged('f2ebd8', [(.0, .040, '4f6f9a', 'wave', 'f2ebd8', .05)], rim=(.010, 'd8dce8')))), belt=dict(c='4a3424', w=.017), hat='kerchief', hatc='c8854a', boots=dict(c='4a3428')),
+ man2=dict(body=HM, head=SK, hair='a8743e', eye='5a7a5a', scale=1.06, tris=VB, res=1024, beard=.085, blush=.8, bulk=.016, belly=.05,
+   top=tunic('f0e6cc', '5f7a48', cuff='43592f', trim='d8b060', kind='wave', kc='f0e6cc', lace='f0e0b8', vneck=.13), skirt=dict(hem=.47, r=.24, pleat=7, amp=.05, n=40, paint=cloth_('5f7a48', [(.0, .030, '43592f', 'wave', 'f0e6cc', .04)]), over=dict(a=(-.95, .95), t=.92, n=16, curve=-.02, paint=edged('f3ecda', [(.0, .012, 'd8c8a0')], rim=(.010, 'd8c8a0')))), belt=dict(c='3e2a1c'), hat='kerchief', hatc='f3ecda', hatd=0, legs='5a4e40', boots=dict(c='42301f')),
 )
+CAST['gran'] = dict(CAST['baba'], hair='a9a29e', eye='6a5a4a', scale=.92, brows=.0036, nose=1.15, ring=.3,      # よその おばあさん
+   top=wom('e8dcc6', '6a4f66', '4d3a4c', 'c9b6a0', mc='e0c8a0', strap=(.066, .017)), skirt=dict(hem=.08, r=.28, pleat=9, amp=.06, paint=cloth_('5f4a5c', [(.0, .014, '3d2f3c'), (.030, .066, '4d3a4c', 'wave', 'c9b090', .05)])), shawl=dict(len=.26, paint=knit('b5704a', [(.0, .020, '8a4f30'), (.050, .060, 'e8d8b8')]), fold=7), hat='kerchief', hatc='8a5a6a', hatd='e8dcc6'); CAST['gran'].pop('squint', None)
+CAST['soldierb'] = dict(CAST['soldier'], head=HM, hair='4a4440', eye='5a6a72', scale=1.02, bigbeard=(.062, .013, '57504a'), brows=.0060, nose=1.25, squint=.25, slim=-.010, ring=.15,      # ひげの 兵士
+   tabard=dict(paint=emblem('7a6a3a', '5e5230', mc='f0d27a')))
+CAST['soldierc'] = dict(CAST['soldier'], head=SK, hair='c08a4a', eye='6a4a2a', scale=.98, blush=.75, smile=.3, slim=-.016,      # 料理番の 兵士
+   tabard=dict(paint=emblem('56724a', '43593a', mc='f0d27a')), hat=None)
+CAST['soldierc'].pop('armor', None)
+CAST['johand'] = dict(CAST['johan'], dent=1)      # 火事の あと：かぶとに へこみ
 if __name__ == '__main__':
     for k in only or CAST: build(k, **CAST[k])

@@ -3,11 +3,11 @@ import * as T from 'three';
 export const U = {
   uTime: { value: 0 }, uFogCol: { value: new T.Color('#b8cfe2') }, uFogSun: { value: new T.Color('#ffe9c4') }, uFogDen: { value: .0024 }, uSunDir: { value: new T.Vector3(.5, .7, .4).normalize() },
   uGray: { value: 0 }, uGrayIn: { value: 0 }, uWaveC: { value: new T.Vector3() }, uWaveR: { value: -10 }, uWaveCol: { value: new T.Color(0, 0, 0) }, uSat: { value: 1.06 }, uDim: { value: 1 }, uKeep: { value: 0 }, uLift: { value: new T.Color(0, 0, 0) },
-  uTerm: { value: new T.Vector3(.20, .055, -.02) }, uShT: { value: new T.Vector3(-.012, .004, .040) }, uHiT: { value: new T.Vector3(.030, .016, -.012) }, uCon: { value: .30 }, tCloud: { value: null }, uCloud: { value: 0 }, uShade: { value: new T.Color('#8f86c8') }, uRim: { value: 1 }, uSnow: { value: 0 },
+  uTerm: { value: new T.Vector3(.20, .055, -.02) }, uShT: { value: new T.Vector3(-.012, .004, .040) }, uHiT: { value: new T.Vector3(.030, .016, -.012) }, uCon: { value: .30 }, tCloud: { value: null }, uCloud: { value: 0 }, uShade: { value: new T.Color('#8f86c8') }, uRim: { value: 1 }, uSnow: { value: 0 }, /* 話す 人（x,y,z）と、まわりを おさえる 強さ */ uFoc: { value: new T.Vector4(0, 0, 0, 0) },
 };
 /** 野原の 大きな 色むら（地面と 草の 根もとで おなじ 色に する）：x=2色の まぜ方、y=明るさ */
 export const macroGLSL = `vec2 macro(vec2 w){ float a=textureLod(tCloud,w*.0105,0.).r, b=textureLod(tCloud,w*.0034+.37,0.).r, c=textureLod(tCloud,w*.047+.11,0.).r; return vec2(clamp((a*.75+b*.75+c*.22-.74)*2.6+.35,0.,1.), .86+.30*b+.10*(c-.5)); }`;
-const pars = `uniform float uTime,uFogDen,uGray,uGrayIn,uWaveR,uSat,uDim,uKeep; uniform vec3 uFogCol,uFogSun,uSunDir,uWaveC,uWaveCol,uLift,uTerm,uShT,uHiT,uShade; uniform float uCon,uRim,uSnow;`;
+const pars = `uniform float uTime,uFogDen,uGray,uGrayIn,uWaveR,uSat,uDim,uKeep; uniform vec3 uFogCol,uFogSun,uSunDir,uWaveC,uWaveCol,uLift,uTerm,uShT,uHiT,uShade; uniform float uCon,uRim,uSnow; uniform vec4 uFoc;`;
 export const airGLSL = `
 /* 色づくり：影は 青むらさきへ、光は あたたかい 色へ よせて、少し めりはりを つける */
 vec3 grade(vec3 c){ c=clamp(c,0.,1.); vec3 s=c*c*(3.-2.*c); c=mix(c,s,uCon); float l=dot(c,vec3(.299,.587,.114)); return c+uShT*(1.-l)*(1.-l)*smoothstep(.0,.12,l)+uHiT*l*l; }
@@ -17,7 +17,7 @@ vec3 airColor(vec3 c, vec3 wp, float fd){
   c=mix(c,mix(uFogCol,uFogSun,sg*.75),clamp(ff,0.,1.)); return c; }
 vec3 stopColor(vec3 c, vec3 wp){
   float w=distance(wp,uWaveC), ins=1.-smoothstep(uWaveR-3.,uWaveR,w), g=mix(uGray,uGrayIn,ins)*(1.-uKeep), l=dot(c,vec3(.299,.587,.114));
-  c=grade(c); c=mix(c,vec3(.80,.90,1.0)*(l*.80+.10),g); c+=uWaveCol*(exp(-abs(w-uWaveR)*.22)+.35*exp(-max(uWaveR-w,0.)*.03)*step(w,uWaveR)); return c*uDim+uLift; }`;
+  c=grade(c); if(uFoc.w>.01){ float fo=uFoc.w*smoothstep(1.6,9.0,distance(wp,uFoc.xyz)); float fl=dot(c,vec3(.299,.587,.114)); c=mix(c,mix(vec3(fl),c,.90)*.82,fo); } c=mix(c,vec3(.80,.90,1.0)*(l*.80+.10),g); c+=uWaveCol*(exp(-abs(w-uWaveR)*.22)+.35*exp(-max(uWaveR-w,0.)*.03)*step(w,uWaveR)); return c*uDim+uLift; }`;
 T.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
 varying float vFogDepth; varying vec3 vWPos; varying float vCl; uniform sampler2D tCloud; uniform float uCloud,uTimeC;
 #endif`;

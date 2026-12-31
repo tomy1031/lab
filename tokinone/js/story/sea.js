@@ -1,5 +1,5 @@
 // 第四章 海：ナギと 父の 船、ミアの あかり、鐘を はこんだ ふたりの 旅人
-import { bellShape } from '../game/toon.js'; import { MP, height, V, clamp, T, U, L, EVE, NIGHT, TREE, ask, at, bellAt, boss, diary, field, fight, flag, go, item, know, meet, out, pal, propMesh, solved, talk, throughAt, use, useAll, vr, waveHand, withElsie } from './lib.js'; import { boat, braziers, carry, fixBridge, lever, mirrors, mkBoat } from './gim.js'; import { kani } from './bosses.js'; import { shop } from './folk.js'; import { mail } from './mail.js';
+import { bellShape } from '../game/toon.js'; import { MP, height, V, clamp, T, U, L, EVE, NIGHT, TREE, ask, at, bellAt, boss, diary, field, fight, flag, go, item, know, meet, out, pal, propMesh, solved, talk, throughAt, use, useAll, vr, waveHand, withElsie } from './lib.js'; import { boat, braziers, carry, fixBridge, lever, mirrors, mkBoat } from './gim.js'; import { kani } from './bosses.js'; import { shop } from './folk.js'; import { mail } from './mail.js'; import { traveller } from './stage.js';
 const STORM = { sky: 'stars', rot: 0, tint: '#7682a8', sun: '#a4b2e0', sunI: 1.15, hemiS: '#8c9cc8', hemiG: '#5c6070', hemiI: 1.65, fog: '#303c5a', fogSun: '#3e4c6e', den: .0046 };
 /** 灯台の 光：ゆっくり まわる、長い 光の すじ */
 export function beam(g, k = 1) { const G = new T.Group(); G.position.set(C[0], height(...C) + 23.9, C[1]); const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: { k: { value: k } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float k; varying vec2 u; void main(){ float a=pow(1.-u.y,1.7)*.42; gl_FragColor=vec4(vec3(1.,.90,.62)*a*k,1.); }' }); for (const s of [0, Math.PI]) { const c = new T.Mesh(new T.CylinderGeometry(9, .5, 170, 20, 1, true).translate(0, 85, 0).rotateX(Math.PI / 2 + .06), m); c.rotation.y = s; G.add(c); } const gl = new T.Mesh(new T.SphereGeometry(1.7, 16, 12), new T.MeshBasicMaterial({ color: '#ffe9b0', transparent: true, opacity: .5, blending: T.AdditiveBlending, depthWrite: false })); G.add(gl); g.stage.scene.add(G); g.thing({ m: G, r: 0, pos: () => V(0, -99, 0) }); g.until((dt) => { G.rotation.y += dt * .42; return !G.parent; }); return G; }
@@ -141,7 +141,7 @@ t....S....t
         L: だれが、いつ つくったんだろう。
         : （ふちに、小さな 字が ある。／　「まつ ひとの ために」）
         L微: ……うん。ぴったりの 場所へ、つれて いって あげる。`); await use(g, S.K, 'ふたりで 鐘を もちあげる', { goal: '鐘を もちあげよう' }); g.sfx('item'); await item(g, '「昼の鐘」を 見つけた！'); await out(g); }, cut: 1 },
-  sea4: { name: 'はこんだ ふたり', recap: '潮の 洞くつで「昼の鐘」を 見つけた。岩の 上の 台まで、ふたりで はこぶ。', async set(g) { await g.era('dawn', { field: false, seaBell: 1, look: EVE }); const s = V(R[0] + 6.4, 0, R[1] - 2.6); at(g, s, V(R[0], 0, R[1])); await withElsie(g, s.x + .8, s.z - 1.2); g.snd.music('dawn', { v: .5 }); g.fieldMusic = null; g.lockMusic = true; const c = V(C[0] - 5, 0, C[1] - 5), S = [['mia', c.x + 4, c.z + 4.4], ['elsie', c.x + 5.4, c.z + 2.2], ['man', c.x, c.z]]; this.far = []; for (const [n, x, z] of S) { const p = await g.person(n, x, z, { name: '', look: false, to: V(R[0], 0, R[1]) }); p.far = 200; this.far.push(p); } const k = await g.moku(c.x + 2.2, c.z + 5.4, { to: V(R[0], 0, R[1]), look: false }); k.far = 200; this.far.push(k); },
+  sea4: { name: 'はこんだ ふたり', recap: '潮の 洞くつで「昼の鐘」を 見つけた。岩の 上の 台まで、ふたりで はこぶ。', async set(g) { await g.era('dawn', { field: false, seaBell: 1, look: EVE }); const s = V(R[0] + 6.4, 0, R[1] - 2.6); at(g, s, V(R[0], 0, R[1])); await withElsie(g, s.x + .8, s.z - 1.2); g.snd.music('dawn', { v: .5 }); g.fieldMusic = null; g.lockMusic = true; const c = V(C[0] - 5, 0, C[1] - 5), S = [['mia', c.x + 4, c.z + 4.4], ['elsie', c.x + 5.4, c.z + 2.2], ['man', c.x, c.z]]; this.far = []; for (const [n, x, z] of S) { const p = await g.person(n, x, z, { name: '', look: false, to: V(R[0], 0, R[1]) }); p.far = 200; this.far.push(p); } const k = await g.moku(c.x + 2.2, c.z + 5.4, { to: V(R[0], 0, R[1]), look: false }); k.far = 200; this.far.push(k); this.me = traveller(g, c.x + 4.7, c.z + 3.3, V(R[0], 0, R[1])); },
     async run(g) { const l = g.elsie, W = { L: l, M: 'x' }; delete W.M; g.noWild = true; g.noSword = true; const bl = bellMesh(), from = V(g.player.pos.x - .7, 0, g.player.pos.z + .5); from.y = g.world.ground(from.x, from.z, 1e9); const top = V(R[0] + .2, 0, R[1]); top.y = g.world.ground(R[0], R[1], 1e9); await talk(g, W, `
         L: 夕日だ。……きれい。
         L: もう ひとがんばり。あの 台の 上まで、はこぼう！`); l.busy = 1; await carry(g, bl, from, top, { goal1: '鐘を もとう', goal2: '岩の 上の 台まで はこぼう', label: 'もちあげる', put: '鐘を つるす', r2: 2.4, during: async () => { l.busy = 0; } }); g.stage.scene.remove(bl); const B = bellAt(g, 'sea'); g.sfx('close'); await g.wait(.6); l.busy = 1; await Promise.race([l.walkTo(V(R[0] - 1.6, 0, R[1] - 2.0)), g.wait(3)]); await talk(g, W, `
@@ -149,11 +149,11 @@ t....S....t
         L: ねえ、一回だけ 鳴らして みよう？ 六十年前……ううん、ずーっと あとの ナギに とどく ように。`); await B.pull(1, '鐘の ひもを 引いて みよう'); await g.wait(2.4); const cp = V(C[0], 0, C[1]); l.faceTo(cp); l.look = () => V(C[0], height(...C) + 1, C[1]); await talk(g, W, `
         L微: いい 音……。
         @w 1
-        L驚: ……あれ？ 岬に、だれか いる。`); for (const p of this.far) { p.setPose('wave'); p.basePose = 'wave'; } g.snd.music('mia', { v: .7, in: 2 }); g.ui.setGoal('岬の ほうを 見て みよう', cp); await g.wait(3); g.ui.setGoal(null); await talk(g, W, `
+        L驚: ……あれ？ 岬に、だれか いる。`); for (const p of this.far) { p.setPose('wave'); p.basePose = 'wave'; } this.me.wave = 1; g.snd.music('mia', { v: .7, in: 2 }); { const m = this.far[0], q = () => V(m.pos.x + 1.4, m.pos.y + .7, m.pos.z - .6), D = Math.hypot(m.pos.x - g.player.head.x, m.pos.z - g.player.head.z), f = Math.max(5, 2 * Math.atan(3.4 / D) * 57.3); l.busy = 0; await g.dir.show(q, { sec: 1.4, fov: 40, ease: 1.6 }); await g.dir.show(q, { sec: 2.6, fov: f, ease: 2.6, keep: 1 }); } await talk(g, W, `
         L驚: あれ……わたしだ。それに、旅人さん。
         @w 1.4
         L泣: ……ミアちゃん。
-        L泣: ミアちゃんが、いる。元気に、手を ふってる。
+        L泣: ミアちゃんが、いる。元気に、手を ふってる。`); g.dir.end(); await talk(g, W, `
         ? 会いに 行く？／…………
         @w .8
         L切: ……ううん。だめ。
@@ -162,9 +162,8 @@ t....S....t
         @w .8
         L泣: でも。手を ふる くらいは、いいよね。`); l.setPose('wave'); await waveHand(g); await g.wait(1.2); await talk(g, W, `
         L泣: ミアちゃーん！ あかり、ついたよー！
-        L泣: ずーっと あとの 夜にも、ちゃんと ついてるよー！
-        @w 1.6
-        : 小さな 影が、とびはねながら、／いつまでも 手を ふって いた。`); solved(g, '海の 岩の 上で 手を ふって いた ふたりは、だれか'); solved(g, '「ふたりの 旅人」が 鐘を はこんだ、という 歌の 意味'); know(g, 'ミアの 見た「岩の 上の ふたり」は、鐘を はこんだ じぶんたち だった'); l.basePose = 'idle'; l.setPose('idle'); l.look = () => g.player.head; l.faceTo(g.player.head); await talk(g, W, `
+        L泣: ずーっと あとの 夜にも、ちゃんと ついてるよー！`); { const m = this.far[0], D = Math.hypot(m.pos.x - g.player.head.x, m.pos.z - g.player.head.z); g.dir.show(() => V(m.pos.x + .6, m.pos.y + .7, m.pos.z), { sec: 1, fov: Math.max(4, 2 * Math.atan(2.2 / D) * 57.3), ease: 2, keep: 1 }); } await g.wait(2); await talk(g, W, `
+        : 小さな 影が、とびはねながら、／いつまでも 手を ふって いた。`); solved(g, '海の 岩の 上で 手を ふって いた ふたりは、だれか'); solved(g, '「ふたりの 旅人」が 鐘を はこんだ、という 歌の 意味'); know(g, 'ミアの 見た「岩の 上の ふたり」は、鐘を はこんだ じぶんたち だった'); g.dir.end(); l.basePose = 'idle'; l.setPose('idle'); l.look = () => g.player.head; l.faceTo(g.player.head); await talk(g, W, `
         L切: 「きっと、いい 人だよ」って、言って くれたんだ。
         L微: ……いい 人に、ならなくちゃね。
         L: 行こう。ナギが 待ってる。`); l.busy = 0; await throughAt(g, V(R[0] - 5.5, 0, R[1] + 5.2), V(R[0], 0, R[1]), { goal: '門を くぐって、ナギの いる 時代へ', col: '#7fd4ff' }); }, cut: 1 },
