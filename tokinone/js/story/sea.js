@@ -149,11 +149,11 @@ t....S....t
         L: ねえ、一回だけ 鳴らして みよう？ 六十年前……ううん、ずーっと あとの ナギに とどく ように。`); await B.pull(1, '鐘の ひもを 引いて みよう'); await g.wait(2.4); const cp = V(C[0], 0, C[1]); l.faceTo(cp); l.look = () => V(C[0], height(...C) + 1, C[1]); await talk(g, W, `
         L微: いい 音……。
         @w 1
-        L驚: ……あれ？ 岬に、だれか いる。`); for (const p of this.far) { p.setPose('wave'); p.basePose = 'wave'; } g.snd.music('mia', { v: .7, in: 2 }); g.ui.setGoal('岬の ほうを 見て みよう', cp); await g.wait(3); g.ui.setGoal(null); await talk(g, W, `
+        L驚: ……あれ？ 岬に、だれか いる。`); for (const p of this.far) { p.setPose('wave'); p.basePose = 'wave'; } g.snd.music('mia', { v: .7, in: 2 }); { const m = this.far[0], q = () => V(m.pos.x + 1.4, m.pos.y + .7, m.pos.z - .6), D = Math.hypot(m.pos.x - g.player.head.x, m.pos.z - g.player.head.z), f = Math.max(5, 2 * Math.atan(3.4 / D) * 57.3); l.busy = 0; await g.dir.show(q, { sec: 1.4, fov: 40, ease: 1.6 }); await g.dir.show(q, { sec: 2.6, fov: f, ease: 2.6, keep: 1 }); } await talk(g, W, `
         L驚: あれ……わたしだ。それに、旅人さん。
         @w 1.4
         L泣: ……ミアちゃん。
-        L泣: ミアちゃんが、いる。元気に、手を ふってる。
+        L泣: ミアちゃんが、いる。元気に、手を ふってる。`); g.dir.end(); await talk(g, W, `
         ? 会いに 行く？／…………
         @w .8
         L切: ……ううん。だめ。
@@ -162,9 +162,8 @@ t....S....t
         @w .8
         L泣: でも。手を ふる くらいは、いいよね。`); l.setPose('wave'); await waveHand(g); await g.wait(1.2); await talk(g, W, `
         L泣: ミアちゃーん！ あかり、ついたよー！
-        L泣: ずーっと あとの 夜にも、ちゃんと ついてるよー！
-        @w 1.6
-        : 小さな 影が、とびはねながら、／いつまでも 手を ふって いた。`); solved(g, '海の 岩の 上で 手を ふって いた ふたりは、だれか'); solved(g, '「ふたりの 旅人」が 鐘を はこんだ、という 歌の 意味'); know(g, 'ミアの 見た「岩の 上の ふたり」は、鐘を はこんだ じぶんたち だった'); l.basePose = 'idle'; l.setPose('idle'); l.look = () => g.player.head; l.faceTo(g.player.head); await talk(g, W, `
+        L泣: ずーっと あとの 夜にも、ちゃんと ついてるよー！`); { const m = this.far[0], D = Math.hypot(m.pos.x - g.player.head.x, m.pos.z - g.player.head.z); g.dir.show(() => V(m.pos.x + .6, m.pos.y + .7, m.pos.z), { sec: 1, fov: Math.max(4, 2 * Math.atan(2.2 / D) * 57.3), ease: 2, keep: 1 }); } await g.wait(2); await talk(g, W, `
+        : 小さな 影が、とびはねながら、／いつまでも 手を ふって いた。`); solved(g, '海の 岩の 上で 手を ふって いた ふたりは、だれか'); solved(g, '「ふたりの 旅人」が 鐘を はこんだ、という 歌の 意味'); know(g, 'ミアの 見た「岩の 上の ふたり」は、鐘を はこんだ じぶんたち だった'); g.dir.end(); l.basePose = 'idle'; l.setPose('idle'); l.look = () => g.player.head; l.faceTo(g.player.head); await talk(g, W, `
         L切: 「きっと、いい 人だよ」って、言って くれたんだ。
         L微: ……いい 人に、ならなくちゃね。
         L: 行こう。ナギが 待ってる。`); l.busy = 0; await throughAt(g, V(R[0] - 5.5, 0, R[1] + 5.2), V(R[0], 0, R[1]), { goal: '門を くぐって、ナギの いる 時代へ', col: '#7fd4ff' }); }, cut: 1 },

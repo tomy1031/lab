@@ -116,7 +116,7 @@ export const more = {
         L: でも、ちがうね。この子は 止まってるのに……ずっと、待ってる。
         L切: 待つのって、すごく、すごく、つよい ことなんだ。`); know(g, '止まった 港の ナギは、「ずっと、います」と 父に 手紙を 書いて いた'); await out(g); }, cut: 1 },
   // ───────── 第四章 海：帰らなかった 船
-  wreck: { name: '帰らなかった 船', recap: '灯台の レンズは、あらしで われて しまった。新しい レンズを つんだ 船が、東の 浜に うちあげられて いると いう。', async set(g) { const D = this.D = await g.enter({ theme: 'sea', era: 'war', gates: 'XY', bridge: 'W', look: { fog: '#1c3440', pal: { moss: ['plank', '#8a7a62', 3.4], cobble: ['plank', '#8f8470', 3] } }, map: `
+  wreck: { name: '帰らなかった 船', recap: '灯台の レンズは、あらしで われて しまった。新しい レンズを つんだ 船が、東の 浜に うちあげられて いると いう。', async set(g) { const D = this.D = await g.enter({ theme: 'sea', era: 'war', gates: 'XY', bridge: 'W', look: { fog: '#22303a', hemiS: '#c6d6e0', hemiG: '#80694e', glow: '#a8e4e0', pal: { moss: ['floor', '#8c6c4e', 4.2], cobble: ['floor', '#a08260', 3.4] } }, map: `
  #####t#####
  #....P....#
  #.c......b#

@@ -13,7 +13,7 @@ export const ch4 = {
         @s roar
         G怒: くそ、泣いてる ひまも ない！ 影の 軍が、また 来やがった！
         L微: ……足、ふるえてるよ？
-        G: うるさい！ ふるえてても、立ってるだろ！`); await fight(g, [['kage', -90, 106], ['kage', -86, 110], ['kage', -94, 101]]); g.ui.note('まだ 来る！', 2); await fight(g, [['kage', -90, 104], ['kage', -84, 111], ['tomo', -92, 108]]); await g.say(l, 'きりが ない……！ 旅人さん、鐘を！', { angry: .4 }); const bp = V(MP.bell[0], 0, MP.bell[1]); g.peace = true; l.busy = 1; l.walkTo(Bpos(-.9, .7)); await go(g, '鐘を 鳴らして、影を はらおう！｜きりが ない。鐘の 音なら、影は 消える', bp, 1.7); await g.pullRope(1); g.snd.music(null, { out: 2 }); await g.wave(V(bp.x, 36, bp.z), { sec: 4, r: 90, g0: 0, g1: 0, col: '#ffd27a' }); G.faceTo(g.player.head); await talk(g, W, `
+        G: うるさい！ ふるえてても、立ってるだろ！`); await fight(g, [['kage', -90, 106], ['kage', -86, 110], ['kage', -94, 101]]); g.ui.note('まだ 来る！', 2); await fight(g, [['kage', -90, 104], ['kage', -84, 111], ['tomo', -92, 108]]); await g.say(l, 'きりが ない……！ 旅人さん、鐘を！', { angry: .4 }); const bp = V(MP.bell[0], 0, MP.bell[1]); g.peace = true; l.busy = 1; l.walkTo(Bpos(-.9, .7)); await go(g, '鐘を 鳴らして、影を はらおう！｜きりが ない。鐘の 音なら、影は 消える', bp, 1.7); await g.pullRope(1); g.snd.music(null, { out: 2 }); await g.wave(V(bp.x, 36, bp.z), { sec: 4, r: 90, g0: 0, g1: 0, col: '#ffd27a' }); G.basePose = 'idle'; G.setPose('idle'); { const q = Bpos(1.9, 3.6); if (Math.hypot(G.pos.x - q.x, G.pos.z - q.z) > 5) { G.pos.x = Bpos(4.2, 6.4).x; G.pos.z = Bpos(4.2, 6.4).z; } await Promise.race([G.walkTo(q, { speed: 3 }), g.wait(3)]); } G.faceTo(g.player.head); await talk(g, W, `
         G: ……ひいた。でも、消えて ないぞ。丘の 外で、まだ まってやがる。
         L: やっぱり、本の とおりだ。
         L: 一つの 鐘だと、音は 丘の まわりまで しか とどかない。

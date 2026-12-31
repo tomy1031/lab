@@ -179,6 +179,11 @@ CAST = dict(
 )
 CAST['gran'] = dict(CAST['baba'], hair='a9a29e', eye='6a5a4a', scale=.92, brows=.0036, nose=1.15, ring=.3,      # よその おばあさん
    top=wom('e8dcc6', '6a4f66', '4d3a4c', 'c9b6a0', mc='e0c8a0', strap=(.066, .017)), skirt=dict(hem=.08, r=.28, pleat=9, amp=.06, paint=cloth_('5f4a5c', [(.0, .014, '3d2f3c'), (.030, .066, '4d3a4c', 'wave', 'c9b090', .05)])), shawl=dict(len=.26, paint=knit('b5704a', [(.0, .020, '8a4f30'), (.050, .060, 'e8d8b8')]), fold=7), hat='kerchief', hatc='8a5a6a', hatd='e8dcc6'); CAST['gran'].pop('squint', None)
+CAST['soldierb'] = dict(CAST['soldier'], head=HM, hair='4a4440', eye='5a6a72', scale=1.02, bigbeard=(.062, .013, '57504a'), brows=.0060, nose=1.25, squint=.25, slim=-.010, ring=.15,      # ひげの 兵士
+   tabard=dict(paint=emblem('7a6a3a', '5e5230', mc='f0d27a')))
+CAST['soldierc'] = dict(CAST['soldier'], head=SK, hair='c08a4a', eye='6a4a2a', scale=.98, blush=.75, smile=.3, slim=-.016,      # 料理番の 兵士
+   tabard=dict(paint=emblem('56724a', '43593a', mc='f0d27a')), hat=None)
+CAST['soldierc'].pop('armor', None)
 CAST['johand'] = dict(CAST['johan'], dent=1)      # 火事の あと：かぶとに へこみ
 if __name__ == '__main__':
     for k in only or CAST: build(k, **CAST[k])
