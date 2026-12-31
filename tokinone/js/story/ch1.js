@@ -239,8 +239,8 @@ export const ch1 = {
         K: 旅の 人よ。これを もって いくが よい。旅人の 剣じゃ。`); g.st.sword = Math.max(1, g.st.sword); pl.setSword(g.st.sword); g.st.herb = Math.min(9, g.st.herb + 3); await item(g, '旅人の 剣と、薬草を 3こ もらった！'); know(g, '影の 軍は、北の 黒い 塔から 来る。塔は 千年まえから ある'); await talk(g, W, `
         K微: あすの 朝、みなで 鐘を はこぼう。……丘へ、帰して やらねばな。
         E: はい。……おねがい、します。`); meet(g, 'king'); await out(g); }, cut: 1 },
-  town: { name: '城下町の 夜', recap: '長い 夕方が おわり、三日ぶりに 夜が 来た。城下町の 人びとが、エルシーと あなたを まって いた。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false, look: NIGHT }); g.peace = true; g.noWild = true; at(g, V(133, 0, 23), V(143, 0, 6)); await withElsie(g, 131.5, 24.5); g.snd.music('camp', { v: .55 }); await campfire(g, 137.5, 14.5); this.P = {}; const A = [['post', 141.6, 18.6, '郵便屋'], ['merchant', 147.4, 11.4, '旅の 商人'], ['woman', 139.2, 16.0, '町の 人'], ['boy', 134.7, 15.0, '町の 子'], ['soldier', 150, 3, '兵士'], ['maid', 129.5, 17.2, '宿の 娘'], ['man2', 138.6, 12.4, '荷車の 男']]; for (const [n, x, z, q] of A) this.P[n] = await g.person(n, x, z, { name: q, to: V(137.5, 0, 14.5), emo: { fun: .4 } }); },
-    async run(g) { const l = g.elsie, P = this.P, W = { E: l, Y: P.post, A: P.woman, K: P.boy, P: P.man2, M: P.maid }; g.noSword = true; await go(g, 'たき火の そばへ 行こう｜町の 人が、手を ふって いる', V(135.4, 0, 18.2), 1.8); await talk(g, W, `
+  town: { name: '城下町の 夜', recap: '長い 夕方が おわり、三日ぶりに 夜が 来た。城下町の 人びとが、エルシーと あなたを まって いた。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false, look: NIGHT }); g.peace = true; g.noWild = true; at(g, V(135.4, 0, 15.6), V(139.4, 0, 9.6)); await withElsie(g, 137.4, 15.4); g.snd.music('camp', { v: .55 }); await campfire(g, 139.4, 9.6); this.P = {}; const A = [['post', 145.4, 11.6, '郵便屋'], ['merchant', 148.2, 3.4, '旅の 商人'], ['woman', 141.8, 8.8, '町の 人'], ['boy', 137.0, 9.2, '町の 子'], ['soldier', 151, -1, '兵士'], ['maid', 136.4, 4.6, '宿の 娘'], ['man2', 139.8, 7.6, '荷車の 男']]; for (const [n, x, z, q] of A) this.P[n] = await g.person(n, x, z, { name: q, to: V(139.4, 0, 9.6), emo: { fun: .4 } }); },
+    async run(g) { const l = g.elsie, P = this.P, W = { E: l, Y: P.post, A: P.woman, K: P.boy, P: P.man2, M: P.maid }; g.noSword = true; await go(g, 'たき火の そばへ 行こう｜町の 人が、手を ふって いる', V(137.0, 0, 11.8), 1.0); l.busy = 1; l.walkTo(V(140.9, 0, 10.9), { near: .3, speed: 2.4 }).then(() => l.faceTo(g.player.head)); await talk(g, W, `
         A: ……鐘守さん。こっちへ、おいで。火に、あたりなさい。
         P: 腹、へってるだろ。……パンを やいた。小麦が すこし しか なくて、小さいけどな。
         E切: …………いただきます。
@@ -250,7 +250,7 @@ export const ch1 = {
         P: おれ、きめたよ。村で、パン屋を やる。ずっと、つづける。
         K: ねえ、おねえちゃん。あした、鐘 鳴る？
         E: ……鳴るよ。
-        E微: ぜったい、鳴らす。`); know(g, '荷車の 男が、村で パン屋を やると きめた'); g.talkTo(P.soldier, ['あなたがたの おかげで、家に 帰れます。', '……北の 砦の 仲間たちは、まだ 帰って こないんです。雪の 中で、どうして いるだろう。']); g.thing({ who: P.merchant, pos: () => P.merchant.pos, dy: 1, r: 2.4, label: '買い物を する', use: () => shop(g, P.merchant, 'いらっしゃい。旅の したくは だいじですよ。') }); g.ui.note('商人から 薬草や よろいを 買えます', 4);
+        E微: ぜったい、鳴らす。`); l.busy = 0; know(g, '荷車の 男が、村で パン屋を やると きめた'); g.talkTo(P.soldier, ['あなたがたの おかげで、家に 帰れます。', '……北の 砦の 仲間たちは、まだ 帰って こないんです。雪の 中で、どうして いるだろう。']); g.thing({ who: P.merchant, pos: () => P.merchant.pos, dy: 1, r: 2.4, label: '買い物を する', use: () => shop(g, P.merchant, 'いらっしゃい。旅の したくは だいじですよ。') }); g.ui.note('商人から 薬草や よろいを 買えます', 4);
       await go(g, '郵便屋さんと 話そう｜地下牢の お礼を 言いたいらしい', P.post.pos, 2.3); P.post.faceTo(g.player.head); await talk(g, W, `
         Y: 恩人さん！ じつは、おねがいが あるんです。
         Y悲: この 五つの 手紙。道が あぶなくて、まだ とどけられて ないんです。
