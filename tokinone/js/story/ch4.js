@@ -268,7 +268,7 @@ export const ch4 = {
         : 影の 軍が、夕もやの ように／消えて いった。
         兵士: 勝った……！ 勝ったぞーーっ！！
         L泣: ……やった。やったよ、旅人さん！
-        @w 1`); l.setPose('idle'); know(g, '四つの 鐘が そろい、六十年前の 影の 軍は 消えた'); g.save.flags.four4 = 1; diary(g, 'four'); await talk(g, W, `
+        @w 1`); l.setPose('idle'); know(g, '四つの 鐘が そろい、六十年まえの 影の 軍は 消えた'); g.save.flags.four4 = 1; diary(g, 'four'); await talk(g, W, `
         L微: …………。
         L切: 鐘……鳴っちゃったね。`); await out(g, '#fff', 2); }, cut: 1 },
 };
