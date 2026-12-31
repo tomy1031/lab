@@ -53,7 +53,7 @@ export const ch1 = {
         : （かぶとに、大きな へこみが できて いる。／　……あの へこみを、知って いる）
         J笑: へへ。見ろよ。まだ、ふるえてら。
         J切: でも……立ってるな、おれ。
-        E笑: うん。立ってる！`); ask(g, 'ヨハンの かぶとの へこみを、どこかで 見た ことが ある'); g.st.shield = true; await talk(g, W, `
+        E笑: うん。立ってる！`); g.save.flags.dent = 1; ask(g, 'ヨハンの かぶとの へこみを、どこかで 見た ことが ある'); g.st.shield = true; await talk(g, W, `
         J: 旅の 人。これ、やるよ。おれの 盾だ。
         J微: おれは 村を まもる。あんたは、エルシーを たのむ。`); await item(g, 'たてがみの 盾を うけとった！'); g.ui.note(vr(g) ? '左手の 盾を 前に 出すと、\n攻撃を ふせげる' : pl.touch ? '「盾」ボタンで 攻撃を ふせぐ' : '右クリックで 盾を かまえる', 5); meet(g, 'johan'); g.snd.music('memory', { v: .5, in: 2 }); this.O.faceTo(pl.head); await talk(g, W, `
         O: ……なあ。さっきから、日が しずまないと 思わないか。
@@ -224,7 +224,7 @@ export const ch1 = {
         E泣: ……うん。
         @w 1.2
         E: …………いってらっしゃい、お父さん。
-        F笑: ああ。……いって きます。`); await g.wait(1.6); F.express({ blink: 1, fun: .5 }); F.look = null; F.basePose = 'sit'; await g.wait(3.0); await g.ui.say('', '── その 夕方、\nようやく、日が しずんだ。'); solved(g, '影の 主は なぜ、人を「殺す」のでは なく「止める」のか'); know(g, 'エルシーは、お父さんの 傷の 時が うごくと 知って いて、鐘を 鳴らした'); await out(g, '#000', 3.2); }, cut: 1 },
+        F笑: ああ。……いって きます。`); await g.wait(1.6); F.express({ blink: 1, fun: .5 }); F.look = null; F.basePose = 'sit'; await g.wait(3.0); await g.ui.say('', '── その 夕方、\nようやく、日が しずんだ。'); solved(g, '影の 主は なぜ、人を「殺す」のでは なく「止める」のか'); know(g, 'エルシーは、お父さんの 傷の 時が うごくと 知って いて、鐘を 鳴らした'); diary(g, 'bell'); await out(g, '#000', 3.2); }, cut: 1 },
   // ───────── はじめての 夜
   king: { name: 'はじめての 夜', recap: 'エルシーは 鐘を 鳴らした。止まって いた 人びとが うごきだし、お父さんは「いい 音だった」と 言って、「いって きます」と 言った。長い 長い 夕方が おわった。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false, look: NIGHT }); g.peace = true; g.noWild = true; at(g, cas(0, 25), cas(0, 12)); const p = cas(1.5, 26); await withElsie(g, p.x, p.z); g.snd.music('camp', { v: .5 }); g.fieldMusic = null; const k = cas(0, 17); this.K = await g.person('king', k.x, k.z, { name: '王さま', to: cas(0, 25) }); for (const [n, x, z] of [['soldier', -3.2, 16], ['soldier', 3.4, 16], ['woman', -4.6, 19.5], ['man', 4.8, 19]]) { const q = cas(x, z); await g.person(n, q.x, q.z, { name: n === 'soldier' ? '兵士' : '町の 人', to: cas(0, 24) }); } },
     async run(g) { const l = g.elsie, K = this.K, W = { E: l, K }, pl = g.player; g.noSword = true; g.ui.place('アルデ城', '三日ぶりの 夜'); await g.wait(1.0); await g.dir.show(V(pl.head.x - 20, pl.head.y + 26, pl.head.z + 30), { sec: 2.4, fov: 66 }); await talk(g, W, `

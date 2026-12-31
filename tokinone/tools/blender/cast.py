@@ -177,6 +177,8 @@ CAST = dict(
  man2=dict(body=HM, head=SK, hair='a8743e', eye='5a7a5a', scale=1.06, tris=VB, res=1024, beard=.085, blush=.8, bulk=.016, belly=.05,
    top=tunic('f0e6cc', '5f7a48', cuff='43592f', trim='d8b060', kind='wave', kc='f0e6cc', lace='f0e0b8', vneck=.13), skirt=dict(hem=.47, r=.24, pleat=7, amp=.05, n=40, paint=cloth_('5f7a48', [(.0, .030, '43592f', 'wave', 'f0e6cc', .04)]), over=dict(a=(-.95, .95), t=.92, n=16, curve=-.02, paint=edged('f3ecda', [(.0, .012, 'd8c8a0')], rim=(.010, 'd8c8a0')))), belt=dict(c='3e2a1c'), hat='kerchief', hatc='f3ecda', hatd=0, legs='5a4e40', boots=dict(c='42301f')),
 )
+CAST['gran'] = dict(CAST['baba'], hair='a9a29e', eye='6a5a4a', scale=.92, brows=.0036, nose=1.15, ring=.3,      # よその おばあさん
+   top=wom('e8dcc6', '6a4f66', '4d3a4c', 'c9b6a0', mc='e0c8a0', strap=(.066, .017)), skirt=dict(hem=.08, r=.28, pleat=9, amp=.06, paint=cloth_('5f4a5c', [(.0, .014, '3d2f3c'), (.030, .066, '4d3a4c', 'wave', 'c9b090', .05)])), shawl=dict(len=.26, paint=knit('b5704a', [(.0, .020, '8a4f30'), (.050, .060, 'e8d8b8')]), fold=7), hat='kerchief', hatc='8a5a6a', hatd='e8dcc6'); CAST['gran'].pop('squint', None)
 CAST['johand'] = dict(CAST['johan'], dent=1)      # 火事の あと：かぶとに へこみ
 if __name__ == '__main__':
     for k in only or CAST: build(k, **CAST[k])

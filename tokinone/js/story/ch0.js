@@ -1,6 +1,6 @@
 // 序章：鐘が 鳴ったら、帰って おいで。── 子どもの ころの 夕方／十八の 誕生日／鐘まつり／行列／夕方の 鐘と、影
 import { MP, HOME, local, height, V, clamp, lerp, T, U, BABA, TREE, ask, at, field, go, use, useAll, know, vr, talk, meet, item, propMesh, humOff, out, solved, flag, journey, treeP } from './lib.js';
-import { VIEW, TOWN, townEye, EVENING, lights, burnFar, skyLanterns, creep, allStop, bellCart, drive, progress, pull, C } from './stage.js'; import { kami, KAMI } from './kami.js';
+import { VIEW, TOWN, townEye, EVENING, lights, burnFar, skyLanterns, creep, allStop, bellCart, drive, progress, pull, C, bowlMesh } from './stage.js'; import { kami, KAMI } from './kami.js';
 /** 見はらしに 立って、町の ほうへ f、右へ r の 場所 */
 export const rel = (f, r) => { const x = TOWN.x - VIEW.x, z = TOWN.z - VIEW.z, l = Math.hypot(x, z); return V(VIEW.x + x / l * f - z / l * r, 0, VIEW.z + z / l * f + x / l * r); };
 const J = 'ヨハンじいさん', N = 'ナギじいさん', PAN = 'パン屋さん', bp = () => V(MP.bell[0], 0, MP.bell[1]);
@@ -35,7 +35,7 @@ export const ch0 = {
         1> B: まったく。鐘まつりだよ、鐘まつり。
         B: 十八に なった 子が、夕方の 鐘を 鳴らす。……ことしは、おまえの 番だ。
         B微: まずは、朝ごはん。はらが へっては、鐘は 鳴らせないよ。`);
-      const tb = local(HOME, -.35, .5), y = g.world.ground(tb.x, tb.z, 10) + .92, bowl = propMesh('bowl', 1.15); bowl.position.set(tb.x, y, tb.z); g.stage.scene.add(bowl); const soup = new T.Mesh(new T.CircleGeometry(.085, 20).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#c98a3a' })); soup.position.y = .052; bowl.add(soup); await go(g, 'テーブルの スープを のもう', tb, 1.35); const hand = await g.grabAt(() => bowl.position.clone().setY(y + .05), { label: 'おわんを とる', r: .28 }); g.ui.label(vr(g) ? '口もとへ はこんで のむ' : ''); let t = 0; await g.until((dt) => { t += dt; const h = pl.hands[hand]; if (vr(g)) bowl.position.copy(h.wp).y += .06; else bowl.position.copy(pl.head).addScaledVector(pl.look, lerp(.75, .46, clamp(t / 1.4))).y -= lerp(.4, .2, clamp(t / 1.4)); return vr(g) ? (bowl.position.distanceTo(pl.head) < .30 || t > 14) : t > 1.8; }); g.sfx('sip'); await g.wait(.5); g.sfx('sip'); await g.wait(.6); g.ui.label(''); g.release(hand); g.stage.scene.remove(bowl); await talk(g, W, `
+      const tb = local(HOME, -.35, .5), y = g.world.ground(tb.x, tb.z, 10) + .92, bowl = bowlMesh(1.15); bowl.position.set(tb.x, y, tb.z); g.stage.scene.add(bowl); const soup = bowl.soup; await go(g, 'テーブルの スープを のもう', tb, 1.35); const hand = await g.grabAt(() => bowl.position.clone().setY(y + .05), { label: 'おわんを とる', r: .28 }); g.ui.label(vr(g) ? '口もとへ はこんで のむ' : ''); let t = 0; await g.until((dt) => { t += dt; const h = pl.hands[hand]; if (vr(g)) bowl.position.copy(h.wp).y += .06; else bowl.position.copy(pl.head).addScaledVector(pl.look, lerp(.75, .46, clamp(t / 1.4))).y -= lerp(.4, .2, clamp(t / 1.4)); return vr(g) ? (bowl.position.distanceTo(pl.head) < .30 || t > 14) : t > 1.8; }); g.sfx('sip'); await g.wait(.5); g.sfx('sip'); await g.wait(.6); g.ui.label(''); g.release(hand); g.stage.scene.remove(bowl); await talk(g, W, `
         : （すこし、こげて いる。……いつもの 味だ）
         B: さて。これが、おまえの 衣装だよ。`); g.save.flags.armed = true; await item(g, 'まつりの 剣を うけとった！\n柄に、古い 青い リボン'); await talk(g, W, `
         ? なんで 剣なの？／かっこいい！

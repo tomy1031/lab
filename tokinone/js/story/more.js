@@ -3,7 +3,7 @@ import { MP, HOME, COT, Bpos, local, height, V, clamp, T, U, L, BABA, TREE, EVE,
 const F = MP.fort, C = MP.light, R = MP.rock;
 export const more = {
   // ───────── 第一章：橋の 人びと
-  bridge: { name: '橋の 人びと', recap: 'ここは、六十年まえの 世界だった。エルシーと いっしょに、鐘と お父さんを とりかえしに、お城へ 向かう。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false }); at(g, V(-4, 0, 76), V(31, 0, 44)); await withElsie(g, -5.6, 77.4); field(g, 'war'); const P = this.P = {}; for (const [k, n, x, z, q, pose] of [['o', 'woman', 3.6, 52.6, '旅の おばあさん', 'kneel'], ['m', 'man2', 8.2, 58.6, '荷車の 男', 'hips'], ['k', 'boy', 1.8, 54.2, '泣いて いる 子', 'sitcry'], ['w', 'maid', 6.0, 60.6, '町の 娘', 'think']]) P[k] = await g.person(n, x, z, { name: q, pose, to: V(2, 0, 60), emo: { sorrow: .6 }, old: k === 'o' ? .6 : 0, gray: k === 'o' ? .85 : 0 }); },
+  bridge: { name: '橋の 人びと', recap: 'ここは、六十年まえの 世界だった。エルシーと いっしょに、鐘と お父さんを とりかえしに、お城へ 向かう。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false }); at(g, V(-4, 0, 76), V(31, 0, 44)); await withElsie(g, -5.6, 77.4); field(g, 'war'); const P = this.P = {}; for (const [k, n, x, z, q, pose] of [['o', 'gran', 3.6, 52.6, '旅の おばあさん', 'kneel'], ['m', 'man2', 8.2, 58.6, '荷車の 男', 'hips'], ['k', 'boy', 1.8, 54.2, '泣いて いる 子', 'sitcry'], ['w', 'maid', 6.0, 60.6, '町の 娘', 'think']]) P[k] = await g.person(n, x, z, { name: q, pose, to: V(2, 0, 60), emo: { sorrow: .6 }, old: k === 'o' ? .6 : 0 }); },
     async run(g) { const l = g.elsie, P = this.P, W = { L: l, O: P.o, M: P.m, K: P.k, A: P.w }; g.noWild = true; await go(g, '橋を わたって、お城へ 向かおう｜鐘と お父さんは、お城に いる', V(4.6, 0, 57.2), 2.2); await talk(g, W, `
         L: あれ……人が いる。にげて きたのかな。
         M: とまれ！ ……なんだ、子どもか。橋の むこうは あぶないぞ。
@@ -306,7 +306,7 @@ export const more = {
         L: かくれんぼは……いいの？
         K: ミツカリ マシタ カラ。……「ミツケタ」ハ、マダ デスガ。`); await g.openGate('X'); await go(g, '外へ 出よう', S.E, 1.7); await out(g); }, cut: 1 },
   // ───────── 第四章：みんなの スープ
-  prep: { name: 'みんなの スープ', recap: '三つの 鐘が 鳴る ように なった。あしたの 朝、四つの 鐘を 鳴らす。そのまえに、エルシーは「みんなに スープを つくりたい」と いう。', async set(g) { await g.era('war', { tree: TREE.war, field: false }); g.peace = true; g.noWild = true; at(g, V(-140, 0, 153), V(-150, 0, 160)); await withElsie(g, -141.6, 152); field(g, 'village'); const P = this.P = {}; for (const [k, n, x, z, q, to] of [['n', 'nagi', -128.5, 168, 'ナギ', [-140, 160]], ['g', 'johan', -154.6, 150.6, 'ヨハン', [-140, 153]], ['r', 'roi', -156.4, 151.8, 'ロイ', [-140, 153]], ['o', 'woman', -171, 172, 'ひとりの おばあさん', [-160, 170]], ['k', 'kid', -146.2, 178.5, '橋で 会った 子', [-150, 168]], ['y', 'post', -136.5, 148, '郵便屋', [-146, 156]]]) P[k] = await g.person(n, x, z, { name: q, to: V(to[0], 0, to[1]), old: k === 'o' ? .6 : 0, gray: k === 'o' ? .85 : 0 }); await mail(g); },
+  prep: { name: 'みんなの スープ', recap: '三つの 鐘が 鳴る ように なった。あしたの 夕方、四つの 鐘を 鳴らす。そのまえに、エルシーは「みんなに スープを つくりたい」と いう。', async set(g) { await g.era('war', { tree: TREE.war, field: false }); g.peace = true; g.noWild = true; at(g, V(-140, 0, 153), V(-150, 0, 160)); await withElsie(g, -141.6, 152); field(g, 'village'); const P = this.P = {}; for (const [k, n, x, z, q, to] of [['n', 'nagi', -128.5, 168, 'ナギ', [-140, 160]], ['g', 'johan', -154.6, 150.6, 'ヨハン', [-140, 153]], ['r', 'roi', -156.4, 151.8, 'ロイ', [-140, 153]], ['o', 'gran', -171, 172, 'ひとりの おばあさん', [-160, 170]], ['k', 'kid', -146.2, 178.5, '橋で 会った 子', [-150, 168]], ['y', 'post', -136.5, 148, '郵便屋', [-146, 156]]]) P[k] = await g.person(n, x, z, { name: q, to: V(to[0], 0, to[1]), old: k === 'o' ? .6 : 0 }); await mail(g); },
     async run(g) { const l = g.elsie, P = this.P, W = { L: l, N: P.n, G: P.g, R: P.r, O: P.o, K: P.k, Y: P.y }; g.noSword = true; await talk(g, W, `
         L: ねえ、旅人さん。きょう、みんなに スープを つくりたいの。
         L切: あしたは……どう なるか、わからないから。
@@ -416,7 +416,11 @@ export const more = {
         M微: ……だから、つたえて。
         M微: 「きのう」は、もう いいよって。
         ? つたえる
-        M笑: ありがとう！ ……じゃあね。
+        M笑: ありがとう！
+        M: ……あ、そうだ。もう ひとつ、おねがい。
+        M: モックに ね、「みーつけた」って 言って あげて。わたしの かわりに。
+        ? やくそくする
+        M笑: ……じゃあね。
         M笑: また、あした！`); m.setPose('wave'); const mt = m.meshes[0].material.clone(); mt.transparent = true; m.meshes.forEach((q) => { q.material = mt; }); m.shadow.visible = false; let t = 0; g.sfx('sparkle'); await g.until((dt) => { t += dt * (g.fast ? 8 : 1); mt.opacity = .42 * (1 - clamp(t / 2.6)); mt.alphaTest = .42 * mt.opacity + .001; for (let i = 0; i < 2; i++) if (Math.random() < dt * 50) g.fx.add(V(m.pos.x + (Math.random() - .5) * .8, m.pos.y + Math.random() * 1.2, m.pos.z + (Math.random() - .5) * .8), { k: Math.random() < .5 ? 3 : 0, c: '#ffd3e4', s0: .07, life: 2, vy: .8, sway: .4 }); return t > 2.8; }); g.dismiss(m); g.sfx('crack'); await talk(g, W, `
         : 花畑が、しずかに ほどけて いく。／つぼみが 一つ、ふっと ひらいた。`); know(g, 'オルドは 塔の 中に「きのう」を つくり、くりかえして いた。きのうの ミアは「もう いいよ」と 言った。オルドには、その 声が きこえない'); g.save.flags.loop = 1; await out(g, '#fff', 1.4); }, cut: 1 },
   // ───────── 最終章：六十年ぶんの お礼

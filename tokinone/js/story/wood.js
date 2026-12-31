@@ -109,7 +109,7 @@ export const wood = {
         K: ヌシモ、コワカッタ ダケ デス。`); const B = bellAt(g, 'wood'); const b = B.pos; await go(g, '朝の鐘の ところへ 行こう', b, 3); l.busy = k.busy = 1; l.walkTo(V(b.x - 1.6, 0, b.z + 1.0)); k.walkTo(V(b.x + 1.5, 0, b.z + 1.2)); await g.wait(1.6); l.faceTo(g.player.head); k.faceTo(g.player.head); await talk(g, W, `
         L: これが、朝の鐘。……ひもを 引くね。
         @s close
-        L悲: ……鳴らない。舌が、くさって なくなってる。
+        L悲: ……鳴らない。中の 玉が、くさって なくなってる。
         L悲: どうしよう。あと 一つ なのに……。
         @w 1
         K: ……鐘ニハ、心ガ イリマス。
@@ -131,7 +131,7 @@ export const wood = {
         L泣: ……きれいな 音。
         K: ミアニ、キコエ マシタカ。
         L泣: うん。……ぜったい、きこえたよ。
-        : 夕ぐれの 森に、九百年ぶりの／夜が おりて くる。`); know(g, '森の「朝の鐘」は、モックの 心で 鳴る'); await out(g, '#0a1020', 2.4); }, cut: 1 },
+        : 九百年 つづいた 夕ぐれが、おわる。／森に、夜が おりて……そして、朝が 来る。`); know(g, '森の「朝の鐘」は、モックの 心で 鳴る'); await out(g, '#0a1020', 2.4); }, cut: 1 },
   wd4: { name: '花を 待つ', recap: 'モックは、自分の 心（時の石の かけら）を 朝の鐘に あげた。もうすぐ うごけなく なる。ミアの 木の 下で、花を 待ちたいと いう。', async set(g) { await g.era('war', { tree: TREE.war, field: false, look: NIGHT }); at(g, V(-64, 0, 82), treeP); await withElsie(g, -62.4, 81.4); this.k = await g.moku(-65.6, 80, { moss: 1, to: treeP, lit: .75 }); flies(g); g.snd.music('moku', { v: .6 }); g.fieldMusic = null; g.lockMusic = true; },
     async run(g) { const l = g.elsie, k = this.k, W = { L: l, K: k }; g.noWild = true; g.noSword = true; g.peace = true; const sp = V(MP.tree[0] + 2.9, 0, MP.tree[1] + 1.9); k.walkTo(sp, { speed: .8, near: .12 }); await go(g, 'モックと いっしょに、丘の 木へ', sp, 3.0); await Promise.race([g.until(() => !k.dest), g.wait(9)]); k.stop(); k.pos.x = sp.x; k.pos.z = sp.z; k.tyaw = .9; await g.wait(1); await talk(g, W, `
         K: ……コレガ、ミアノ 木。
