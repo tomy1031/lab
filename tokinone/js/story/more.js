@@ -264,7 +264,7 @@ export const more = {
         L驚: ええっ、頭に？
         K: ウゴクト、タマゴガ オチマス。……チョウド ヨカッタ デス。
         K: ヒナハ、五羽。ゲンキニ トンデ イキマシタ。`); g.stage.scene.remove(n); g.dismiss(q); });
-      await mem('B', async (p) => { const q = await M(p, 1), a = await ghost(g, 'kid', p.x - 1.5, p.z - .9, { ...Y, yaw: .9, pose: 'point' }), b = await ghost(g, 'kid', p.x + 1.4, p.z - .8, { ...Y, yaw: -.9, pose: 'both' }); g.sfx('win'); await talk(g, W, `
+      await mem('B', async (p) => { const q = await M(p, 1), a = await ghost(g, 'kid', p.x - 1.5, p.z - .9, { ...Y, yaw: .9, pose: 'point' }), b = await ghost(g, 'girl', p.x + 1.4, p.z - .8, { ...Y, yaw: -.9, pose: 'both' }); g.sfx('win'); await talk(g, W, `
         : 【百二十年め】
         子ども: みーつけた！ へんな 人形！
         L驚: ……見つかってる！

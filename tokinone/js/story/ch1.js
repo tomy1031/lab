@@ -1,5 +1,5 @@
 // 第一章：六十年まえ。知らない 丘／火事の 村／鐘守の 小屋／橋／地下牢／止まった 父／夜／鐘の 帰り道
-import { MP, HOME, C0, cas, local, height, V, clamp, T, U, L, TREE, NIGHT, ask, at, chapter, diary, field, fight, flag, go, item, know, meet, out, people, propMesh, solved, talk, use, useAll, vr, withElsie, humOff, campfire } from './lib.js'; import { braziers, fixBridge, lever, stars, stir } from './gim.js'; import { shogun } from './bosses.js'; import { shop } from './folk.js'; import { mail } from './mail.js'; import { VIEW, TOWN, townEye, EVENING, HUTP, lights, fires, bellCart, bellFrame, drive, progress, pull, voice } from './stage.js'; import { rel } from './ch0.js'; import { where, lerp, FU, journey } from './lib.js';
+import { MP, HOME, C0, cas, local, height, V, clamp, T, U, L, TREE, NIGHT, ask, at, chapter, diary, field, fight, flag, go, item, know, meet, out, people, propMesh, solved, talk, use, useAll, vr, withElsie, humOff, campfire, quiet } from './lib.js'; import { braziers, fixBridge, lever, stars, stir } from './gim.js'; import { shogun } from './bosses.js'; import { shop } from './folk.js'; import { mail } from './mail.js'; import { VIEW, TOWN, townEye, EVENING, HUTP, lights, fires, bellCart, bellFrame, drive, progress, pull, voice } from './stage.js'; import { rel } from './ch0.js'; import { where, lerp, FU, journey } from './lib.js';
 const near = (g, p, r) => Math.hypot(g.player.pos.x - p.x, g.player.pos.z - p.z) < r;
 /** 影で できた 柵（近づけない） */
 export function barrier(g, p, ry, w = 6, h = 5) { const G = new T.Group(); G.position.copy(p); G.rotation.y = ry; const m = new T.MeshBasicMaterial({ color: '#6a3ab8', transparent: true, opacity: .8 }); for (let i = 0; i < 9; i++) { const b = new T.Mesh(new T.ConeGeometry(.16, h * (.75 + .25 * Math.sin(i * 2.3)), 6), m); b.position.set(-w / 2 + w * i / 8, h * .42, 0); G.add(b); } g.stage.scene.add(G); const c = { x: p.x, z: p.z, hx: w / 2 + .4, hz: .6, c: Math.cos(ry), s: -Math.sin(ry), y0: p.y - 4, y1: p.y + 9 }; c.s = Math.sin(ry); g.world.solid.add(g.world.solid.cells, c, w); g.thing({ m: G, r: 0, pos: () => p }); g.until((dt) => { m.opacity = .6 + .25 * Math.sin(g.t * 3); if (Math.random() < dt * 16) g.fx.add(V(p.x + Math.cos(ry) * (Math.random() - .5) * w, p.y + Math.random() * h * .8, p.z - Math.sin(ry) * (Math.random() - .5) * w), { k: 1, c: '#5a3a98', a: .5, s0: .2, s1: .5, life: 1.2, vy: .6 }); return !G.parent; }); return { open: () => { c.y1 = -1e6; g.stage.scene.remove(G); g.sfx('pop'); } }; }
@@ -110,7 +110,7 @@ export const ch1 = {
         E笑: 『ヒノ』だよ！`); g.st.magic = Math.max(1, g.st.magic); await item(g, 'まほう「ヒノ」を おぼえた！'); g.ui.note(vr(g) ? '左トリガーを おして ためて、\nはなすと 火の玉が とぶ' : pl.touch ? '「魔法」ボタンを おして ためて、\nはなすと 火の玉が とぶ' : 'Q を おして ためて、\nはなすと 火の玉が とぶ', 6); diary(g, 'first'); await out(g); }, cut: 1 },
   // ───────── 城へ
   castle: { name: '影に ふさがれた 城', recap: '橋で、にげて きた 人びとを 助けた。みんなは、ヨハンの いる 村へ もどって いった。鐘と お父さんを とりかえしに、お城へ 向かう。', async set(g) { await g.era('war', { tree: TREE.war, bell: false }); at(g, V(60, 0, 40), V(92, 0, 38)); await withElsie(g, 58.4, 41.4); },
-    async run(g) { const l = g.elsie, W = { L: l }; field(g, 'war'); g.noWild = false; const gt = cas(0, 38), s = await g.person('soldier', cas(5.6, 41).x, cas(5.6, 41).z, { name: '傷ついた 兵士', pose: 'kneel', to: cas(0, 60) }); s.express({ sorrow: .6 }); const B = barrier(g, (() => { const p = cas(0, 36.4); p.y = height(p.x, p.z); return p; })(), C0.ry, 7.4, 5.5); g.ui.setGoal('お城へ 行こう｜影の 軍が、鐘と お父さんを つれて いった', cas(0, 41)); await g.until(() => { return near(g, cas(0, 41), 7) || (g.fast && (g.player.place(cas(0, 42), 0), true)); }); await g.until(() => !g.ui.busy); g.noWild = true; g.ui.setGoal(null); l.express({ sorrow: .5 }); W.S = s;
+    async run(g) { const l = g.elsie, W = { L: l }; field(g, 'war'); g.noWild = false; const gt = cas(0, 38), s = await g.person('soldier', cas(5.6, 41).x, cas(5.6, 41).z, { name: '傷ついた 兵士', pose: 'kneel', to: cas(0, 60) }); s.express({ sorrow: .6 }); const B = barrier(g, (() => { const p = cas(0, 36.4); p.y = height(p.x, p.z); return p; })(), C0.ry, 7.4, 5.5); g.ui.setGoal('お城へ 行こう｜影の 軍が、鐘と お父さんを つれて いった', cas(3.4, 42.4)); await g.until(() => { return near(g, cas(3.4, 42.4), 3.4) || (g.fast && (g.player.place(cas(2, 43), 0), true)); }); quiet(g); await g.until(() => !g.ui.busy); g.noWild = true; g.ui.setGoal(null); l.express({ sorrow: .5 }); W.S = s;
       await talk(g, W, `
         L驚: 門が、影で ふさがれてる……！
         S悲: う……。きみたち、にげろ。中には 影の将軍が いる。
@@ -148,24 +148,24 @@ export const ch1 = {
       await talk(g, W, `
         L悲: うう、まっくら。……ねえ、手、つないでて いい？
         L驚: あ、火ばちだ。ヒノの まほうで、火を つけて みて！`); g.ui.note(vr(g) ? '左トリガーを ためて、火ばちに 投げよう\n近くで A ボタンでも つけられる' : 'Q を ためて 投げるか、近くで E', 5); await braziers(g, [S.B, S.C], '火ばちに 火を ともそう'); await g.openGate('X'); await g.say(l, 'ひらいた！', { joy: .7 });
-      const free = async (gate, w, lines) => { await g.openGate(gate); w.basePose = 'idle'; w.setPose('idle').express({ joy: .8 }); const q = g.player.pos; await Promise.race([w.walkTo(V(q.x, 0, q.z), { near: 1.7, speed: 3.8 }), g.wait(7)]); w.stop(); w.faceTo(g.player.head); await talk(g, W, lines); w.busy = 1; };
+      const free = async (gate, w, lines, why) => { await g.openGate(gate); w.basePose = 'idle'; w.setPose('idle').express({ joy: .8 }); w.look = () => g.player.head; await go(g, `ひらいた 牢へ 行こう｜${why}`, w.pos, 2.5); w.faceTo(g.player.head); await talk(g, W, lines); w.busy = 1; };
       await fight(g, [['kage', D.X(8), D.Z(2), Y], ['kage', D.X(12), D.Z(3), Y]], { quiet: 1 }); await lever(g, V(D.X(12), D.Y, D.Z(1) - .9), 0, { goal: 'レバーを 引いて、牢を あけよう' });
       await free('G', this.p[0], `
         A泣: ああ……ありがとう。もう だめかと 思って いました。
-        A: おくに、子どもが つれて いかれたんです。どうか……！`);
+        A: おくに、子どもが つれて いかれたんです。どうか……！`, '助けて くれた 人を、まって いる');
       await fight(g, [['kage', D.X(12), D.Z(7), Y], ['tomo', D.X(13), D.Z(6), Y]], { quiet: 1 }); await lever(g, V(D.X(12) - 1.2, D.Y, D.Z(5)), Math.PI / 2, { goal: '次の レバーを さがそう' });
       await free('H', this.p[1], `
         B泣: うわああん！ こわかったよう……！
         L切: もう だいじょうぶ。……だいじょうぶ、だいじょうぶ。
         L微: お父さんがね、こわい ときに いつも 言って くれるの。
-        B微: ……うん。だいじょうぶ、だいじょうぶ。`);
+        B微: ……うん。だいじょうぶ、だいじょうぶ。`, '子どもの 泣き声が する');
       await fight(g, [['kage', D.X(5), D.Z(7), Y], ['kage', D.X(3), D.Z(9), Y], ['tomo', D.X(8), D.Z(8), Y]], { quiet: 1 }); await lever(g, S.L, 0, { goal: '左の 部屋の レバーを 引こう' });
       this.p[2].faceTo(g.player.head); await go(g, '右下の 牢へ 行こう', V(D.X(14), D.Y, D.Z(11)), 3.2); await free('I', this.p[2], `
         D笑: 助かりましたあ！ わたし、郵便屋です！
         D悲: 手紙を とどける とちゅうで、つかまっちゃって……。でも ほら、かばんは ぶじ！
         D: 戦の せいで、とどけられない 手紙が いっぱい なんです。
         D微: お礼に、これを。……あとで 町で 会いましょうね！
-        @i 薬草を 2こ もらった！`); g.st.herb = Math.min(9, g.st.herb + 2); meet(g, 'post'); g.save.flags.post = 1;
+        @i 薬草を 2こ もらった！`, 'だれかが、手を ふって いる'); g.st.herb = Math.min(9, g.st.herb + 2); meet(g, 'post'); g.save.flags.post = 1;
       l.express({ sorrow: .4 }); await go(g, '南の 通路へ 進もう', V(D.X(6), D.Y, D.Z(9)), 3.0); await talk(g, W, `
         L悲: 橋が、くずれてる……。
         @s hand
@@ -240,8 +240,8 @@ export const ch1 = {
         K: 旅の 人よ。これを もって いくが よい。旅人の 剣じゃ。`); g.st.sword = Math.max(1, g.st.sword); pl.setSword(g.st.sword); g.st.herb = Math.min(9, g.st.herb + 3); await item(g, '旅人の 剣と、薬草を 3こ もらった！'); know(g, '影の 軍は、北の 黒い 塔から 来る。塔は 千年まえから ある'); await talk(g, W, `
         K微: あすの 朝、みなで 鐘を はこぼう。……丘へ、帰して やらねばな。
         E: はい。……おねがい、します。`); meet(g, 'king'); await out(g); }, cut: 1 },
-  town: { name: '城下町の 夜', recap: '長い 夕方が おわり、三日ぶりに 夜が 来た。城下町の 人びとが、エルシーと あなたを まって いた。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false, look: NIGHT }); g.peace = true; g.noWild = true; at(g, V(133, 0, 23), V(143, 0, 6)); await withElsie(g, 131.5, 24.5); g.snd.music('camp', { v: .55 }); await campfire(g, 137.5, 14.5); this.P = {}; const A = [['post', 139.6, 17.6, '郵便屋'], ['merchant', 147.4, 11.4, '旅の 商人'], ['woman', 134.6, 11.5, '町の 人'], ['boy', 135.6, 16.8, '町の 子'], ['soldier', 150, 3, '兵士'], ['maid', 129.5, 17.2, '宿の 娘'], ['man2', 139.2, 10.6, '荷車の 男']]; for (const [n, x, z, q] of A) this.P[n] = await g.person(n, x, z, { name: q, to: V(137.5, 0, 14.5), emo: { fun: .4 } }); },
-    async run(g) { const l = g.elsie, P = this.P, W = { E: l, Y: P.post, A: P.woman, K: P.boy, P: P.man2, M: P.maid }; g.noSword = true; await talk(g, W, `
+  town: { name: '城下町の 夜', recap: '長い 夕方が おわり、三日ぶりに 夜が 来た。城下町の 人びとが、エルシーと あなたを まって いた。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false, look: NIGHT }); g.peace = true; g.noWild = true; at(g, V(133, 0, 23), V(143, 0, 6)); await withElsie(g, 131.5, 24.5); g.snd.music('camp', { v: .55 }); await campfire(g, 137.5, 14.5); this.P = {}; const A = [['post', 141.6, 18.6, '郵便屋'], ['merchant', 147.4, 11.4, '旅の 商人'], ['woman', 139.2, 16.0, '町の 人'], ['boy', 134.7, 15.0, '町の 子'], ['soldier', 150, 3, '兵士'], ['maid', 129.5, 17.2, '宿の 娘'], ['man2', 138.6, 12.4, '荷車の 男']]; for (const [n, x, z, q] of A) this.P[n] = await g.person(n, x, z, { name: q, to: V(137.5, 0, 14.5), emo: { fun: .4 } }); },
+    async run(g) { const l = g.elsie, P = this.P, W = { E: l, Y: P.post, A: P.woman, K: P.boy, P: P.man2, M: P.maid }; g.noSword = true; await go(g, 'たき火の そばへ 行こう｜町の 人が、手を ふって いる', V(135.4, 0, 18.2), 1.8); await talk(g, W, `
         A: ……鐘守さん。こっちへ、おいで。火に、あたりなさい。
         P: 腹、へってるだろ。……パンを やいた。小麦が すこし しか なくて、小さいけどな。
         E切: …………いただきます。

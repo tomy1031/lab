@@ -260,7 +260,7 @@ export const ch4 = {
         L泣: 森の……朝の鐘。モック！
         L: あと 一つ。わたしたちの 鐘！`); g.sfx('roar'); const m = await boss(g, 'shogun', -88, 108, kage2(), { hits: 56, pow: .22, lv: g.st.lv }); await talk(g, W, `
         影の 大将軍: ……ナラスナ。アシタヲ、ヨブナ……！
-        L怒: 鐘の まえに 立ちふさがって……！ 旅人さん、いこう！`); g.player.bound = { x: -76, z: 97, r: 24 }; await m.begin(); g.player.bound = null; g.peace = true; const bp = V(MP.bell[0], 0, MP.bell[1]); l.busy = 1; l.walkTo(Bpos(-.9, .7)); await go(g, 'さいごの 鐘、丘の「夕の鐘」を 鳴らそう！｜四つ そろえば、影は 消える', bp, 1.7); l.setPose('rope'); await talk(g, W, `
+        L怒: 鐘の まえに 立ちふさがって……！ 旅人さん、いこう！`); g.player.bound = { x: -76, z: 97, r: 24 }; await m.begin(); g.player.bound = null; g.peace = true; const bp = V(MP.bell[0], 0, MP.bell[1]); l.busy = 1; { const q = Bpos(-.9, .7); if (Math.hypot(l.pos.x - q.x, l.pos.z - q.z) > 9) { const a = Bpos(-3.6, 4.6); l.pos.x = a.x; l.pos.z = a.z; } l.walkTo(q, { speed: 3 }); } await go(g, 'さいごの 鐘、丘の「夕の鐘」を 鳴らそう！｜四つ そろえば、影は 消える', bp, 1.7); l.setPose('rope'); await talk(g, W, `
         L切: ……ミアちゃん。ごめんね。
         @w 1
         L怒: お父さん、見てて。……せーの！`); await g.pullRope(1); for (const f of [294, 220, 330]) { g.sfx('bell', f); await g.wait(.35); } g.snd.music('theme', { v: .95, in: 1 }); await g.wave(V(bp.x, 36, bp.z), { sec: 6, r: 760, g0: 0, g1: 0, col: '#ffd27a' }); l.setPose('up').express({ joy: 1 }); await talk(g, W, `
