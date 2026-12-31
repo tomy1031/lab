@@ -23,7 +23,8 @@ export const ch4 = {
         @w 1
         G驚: ……なんで、その 名前を。
         G切: ……いや。あとで 話す。そこへ 行くなら、おれも 行く。`); know(g, '丘の 鐘だけでは、影は 丘の まわりから しか 消えない'); l.busy = 0; l.faceTo(g.player.head); await talk(g, W, `
-        L: 待った まま 止まっちゃう 三人を、助けに 行く。
+        L: いない あいだは、村の みんなが 丘の 鐘を 鳴らして くれるって。……だから、夜も あしたも、ちゃんと 来るよ。
+        L: 待った まま 止まっちゃう 三人を、助けに 行こう。
         L: どっちから 行こう？ 海の ナギは、きょうも 待ってる。
         L: 山の 砦は、時が 止まってる はず。
         L切: 森の モックは……さいごに しても いい？ ちょっと だけ、心の じゅんびが したいの。`); const i = await g.ui.choose(['海へ 行く（ナギを 助ける）', '山へ 行く（ロイを 助ける）'], 'どちらから 行く？'); g.save.flags.first = i ? 'toMt' : 'toSea'; await g.say(l, i ? 'わかった。ヨハン、案内して！' : 'わかった。港は、お城の 南だよ！', { joy: .4 }); await out(g); }, cut: 1 },
@@ -86,7 +87,7 @@ export const ch4 = {
         L: さっきまで お昼 だったのに。空が、夕ぐれに なってきた。`]]); await out(g, '#3a2a10', 1.6); }, cut: 1 },
   /** 一回めの たき火：お父さん あての 手紙と、スープの 練習 */
   camp1: { name: 'たき火の 夜', recap: '一つめの 鐘を とりもどした。次の 場所へ 向かう 道で、日が くれた。', async set(g) { await camp(g, 1, 62, 27, NIGHT); this.p = await g.person('post', 74, 21, { name: '郵便屋', to: V(62, 0, 27) }); },
-    next: (g) => (g.save.flags.sea ? 'toMt' : 'toSea'), async run(g) { const l = g.elsie, c = V(62, 0, 27), W = { L: l, Y: this.p }; g.noSword = true; await go(g, 'たき火の そばへ 行こう', c, 2.6); l.look = () => g.player.head; await talk(g, W, `
+    next: () => 'yume1', async run(g) { const l = g.elsie, c = V(62, 0, 27), W = { L: l, Y: this.p }; g.noSword = true; await go(g, 'たき火の そばへ 行こう', c, 2.6); l.look = () => g.player.head; await talk(g, W, `
         L: おなか すいたね。……よし。わたしが つくる！
         ? つくれるの？／たのしみ
         0> L怒: つ、つくれるよ！ ……はじめて だけど。
@@ -154,7 +155,7 @@ export const ch4 = {
         @hum
         : エルシーの うたが、火の 音に まざる。／……やっぱり、すこし 音が はずれて いる。`); diary(g, 'letter'); await out(g, '#000', 2); }, cut: 1 },
   /** 二回めの たき火：ほんとうは こわい */
-  camp2: { name: 'ほんとうは', recap: '海と 山の 鐘を とりもどした。のこりは、森。モックが 待って いる。', async set(g) { await camp(g, 2, -128, 34, NIGHT); }, next: () => 'toWood',
+  camp2: { name: 'ほんとうは', recap: '海と 山の 鐘を とりもどした。のこりは、森。モックが 待って いる。', async set(g) { await camp(g, 2, -128, 34, NIGHT); }, next: () => 'yume2',
     async run(g) { const l = g.elsie, c = V(-128, 0, 34), W = { L: l }; g.noSword = true; await go(g, 'たき火の そばへ 行こう', c, 2.6); l.look = () => g.player.head; await talk(g, W, `
         L: 海も、山も、できたね。
         L微: ナギも、ヨハンも……みんな、「おかえり」って 言えたんだ。

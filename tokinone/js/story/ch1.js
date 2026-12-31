@@ -1,5 +1,5 @@
 // 第一章：六十年まえ。知らない 丘／火事の 村／鐘守の 小屋／橋／地下牢／止まった 父／夜／鐘の 帰り道
-import { MP, HOME, C0, cas, local, height, V, clamp, T, U, L, TREE, NIGHT, ask, at, chapter, diary, field, fight, flag, go, item, know, meet, out, people, propMesh, solved, talk, use, useAll, vr, withElsie, humOff, campfire, quiet } from './lib.js'; import { braziers, fixBridge, lever, stars, stir } from './gim.js'; import { shogun } from './bosses.js'; import { shop } from './folk.js'; import { mail } from './mail.js'; import { VIEW, TOWN, townEye, EVENING, HUTP, lights, fires, bellCart, bellFrame, drive, progress, pull, voice } from './stage.js'; import { rel } from './ch0.js'; import { where, lerp, FU, journey } from './lib.js';
+import { MP, HOME, C0, cas, local, height, V, clamp, T, U, L, TREE, NIGHT, ask, at, chapter, diary, field, fight, flag, go, item, know, meet, out, people, propMesh, solved, talk, use, useAll, vr, withElsie, humOff, campfire, quiet } from './lib.js'; import { picture } from './kami.js'; import { braziers, fixBridge, lever, stars, stir } from './gim.js'; import { shogun } from './bosses.js'; import { shop } from './folk.js'; import { mail } from './mail.js'; import { VIEW, TOWN, townEye, EVENING, HUTP, lights, fires, bellCart, bellFrame, drive, progress, pull, voice } from './stage.js'; import { rel } from './ch0.js'; import { where, lerp, FU, journey } from './lib.js';
 const near = (g, p, r) => Math.hypot(g.player.pos.x - p.x, g.player.pos.z - p.z) < r;
 /** 影で できた 柵（近づけない） */
 export function barrier(g, p, ry, w = 6, h = 5) { const G = new T.Group(); G.position.copy(p); G.rotation.y = ry; const m = new T.MeshBasicMaterial({ color: '#6a3ab8', transparent: true, opacity: .8 }); for (let i = 0; i < 9; i++) { const b = new T.Mesh(new T.ConeGeometry(.16, h * (.75 + .25 * Math.sin(i * 2.3)), 6), m); b.position.set(-w / 2 + w * i / 8, h * .42, 0); G.add(b); } g.stage.scene.add(G); const c = { x: p.x, z: p.z, hx: w / 2 + .4, hz: .6, c: Math.cos(ry), s: -Math.sin(ry), y0: p.y - 4, y1: p.y + 9 }; c.s = Math.sin(ry); g.world.solid.add(g.world.solid.cells, c, w); g.thing({ m: G, r: 0, pos: () => p }); g.until((dt) => { m.opacity = .6 + .25 * Math.sin(g.t * 3); if (Math.random() < dt * 16) g.fx.add(V(p.x + Math.cos(ry) * (Math.random() - .5) * w, p.y + Math.random() * h * .8, p.z - Math.sin(ry) * (Math.random() - .5) * w), { k: 1, c: '#5a3a98', a: .5, s0: .2, s1: .5, life: 1.2, vy: .6 }); return !G.parent; }); return { open: () => { c.y1 = -1e6; g.stage.scene.remove(G); g.sfx('pop'); } }; }
@@ -66,9 +66,9 @@ export const ch1 = {
         E微: ……旅人さん、顔が まっ青だよ。うちで、すこし 休もう？`); ask(g, '町が なくて、家の 石だけが ある。ここは、どこなのか'); await out(g); }, cut: 1 },
   // ───────── 鐘守の 小屋：日記の 日づけ。ここは 六十年まえ
   house: { name: '鐘守の 小屋', recap: '村の 火事を けし、こわがりの ヨハンが、小さな 子を 助けだした。鐘が 鳴らないせいで、夕方が おわらない。エルシーの 家で、ひと休み する。', async set(g) { await g.era('war', { tree: TREE.war, field: false, bell: false }); g.noWild = true; g.peace = true; at(g, local(HUTP, .5, 7.2), local(HUTP, 0, 3)); const p = local(HUTP, -.8, 6.2); await withElsie(g, p.x, p.z); field(g, null); g.snd.music('memory', { v: .5 }); },
-    async run(g) { const l = g.elsie, W = { E: l }, H = (x, z) => { const p = local(HUTP, x, z); p.y = height(HUTP.x, HUTP.z) + .18; return p; }, pl = g.player; g.noSword = true; g.ui.place('鐘守の 小屋', '丘の とちゅう'); l.busy = 1; l.walkTo(local(HUTP, .6, -.2)); await go(g, '小屋へ 入ろう｜エルシーと お父さんの 家', H(-.2, 1.2), 1.6); l.faceTo(local(HUTP, -1.75, .2)); await talk(g, W, `
-        E悲: 火が、きえてる。……あたりまえか。
-        E切: あれが、お父さんの いす。
+    async run(g) { const l = g.elsie, W = { E: l }, H = (x, z) => { const p = local(HUTP, x, z); p.y = height(HUTP.x, HUTP.z) + .18; return p; }, pl = g.player; g.noSword = true; g.ui.place('鐘守の 小屋', '丘の とちゅう'); l.busy = 1; l.walkTo(local(HUTP, 0, 4.4), { near: .35 }).then(() => l.walkTo(local(HUTP, .05, 1.6), { near: .35 })).then(() => l.walkTo(local(HUTP, .7, -.5))); await go(g, '小屋へ 入ろう｜エルシーと お父さんの 家', H(-.2, 1.2), 1.6); { const q = H(.7, -.5), d = Math.hypot(l.pos.x - q.x, l.pos.z - q.z); if (d > 2.4) { l.stop(); l.pos.set(H(.4, .6).x, q.y, H(.4, .6).z); l.walkTo(q, { near: .3 }); } await g.wait(.9); l.stop(); } l.faceTo(local(HUTP, -1.75, .2)); await talk(g, W, `
+        E悲: 火が、きえてる。……あたりまえか。`); { const q = H(-2.35, -.55); q.y += .75; g.dir.show(q, { sec: 1, fov: 50, ease: 1.2, keep: 1 }); } await g.wait(1.2); await talk(g, W, `
+        E切: あれが、お父さんの いす。`); g.dir.end(); l.faceTo(pl.head); await talk(g, W, `
         E: 朝ね、あそこで スープを のんで、「いってくる」って 出て いったの。
         E悲: わたし、ねぼけてて……。
         E泣: 「いってらっしゃい」って、言わなかった。
@@ -92,8 +92,7 @@ export const ch1 = {
         : （町の ない 丘。石だけの 家。／　ぬすまれた 鐘。かぶとの へこみ。八〇〇年……）`); for (const Q = ['夢の 中だ', '遠い 国だ', '六十年まえだ']; ;) { const q = Q[await g.ui.choose(Q, '……ここは')], a = q[0] === '遠'; if (q[0] === '六') break; Q.splice(Q.indexOf(q), 1); await talk(g, W, a ? `
         : （ちがう。丘も、石の輪も、／　知って いる ものばかりだ）` : `
         : （ほっぺたを、つねった。／　……いたい。夢じゃ ない）`); } g.sfx('bell', 98); await g.wait(.8); g.snd.music('theme', { v: .55, in: 1.5 }); await chapter(g, '第一章　六十年まえ', '王国暦 八〇〇年\n鐘が 鳴らなく なった 日'); await where(g); solved(g, '町が なくて、家の 石だけが ある。ここは、どこなのか'); solved(g, 'ヨハンの かぶとの へこみを、どこかで 見た ことが ある'); know(g, 'ここは、六十年まえの 世界。ヨハンは、若い ころの ヨハンじいさんだった'); g.snd.music('memory', { v: .5, in: 2 }); await talk(g, W, `
-        : （だったら、この子は。／　紙しばいの、鐘を とりかえした 女の子だ）
-        : （── 帰って こなかった、女の子だ）
+        : （……鐘を ぬすまれて。お父さんを つれて いかれて。／　ひとりで のこされた、女の子）`); g.save.flags.knew = 1; { const h = g.player.head, L = l.pos, d = Math.hypot(L.x - h.x, L.z - h.z) || 1, k = Math.min(1.25, d * .62), p = V(h.x + (L.x - h.x) / d * k, h.y - .02, h.z + (L.z - h.z) / d * k), yw = Math.atan2(h.x - p.x, h.z - p.z), A = picture(g, 2, p, yw, .95, { top: 1 }); g.sfx('page'); g.dir.show(p, { sec: .4, fov: 52, keep: 1 }); await g.wait(2.2); await g.ui.say('', '「わたしが、とりかえして くる！」'); A.to = 0; const B = picture(g, 4, p, yw, .95, { top: 1 }); g.sfx('page'); await g.wait(2.0); await g.ui.say('', '──「女の子は、\n帰って きませんでした」'); B.to = 0; await g.wait(1.0); g.dir.end(); } await talk(g, W, `
         E: 旅人さん？ ……どうしたの。こわい 顔 して。`); const c = await g.ui.choose(['六十年あとから 来た、と 話す', 'なんでもない、と 言う']); flag(g, 'told', c ? 0 : 1); await talk(g, W, c ? `
         E: ……ふうん。へんな 旅人さん。
         E切: でも、いっしょに いて くれて、よかった。` : `
@@ -285,6 +284,13 @@ export const ch1 = {
         ? ばあちゃんが、待ってる
         E: ……そっか。じゃあ、帰らなきゃ ね。
         E微: 鐘が 帰ったら、つぎは 旅人さんの 番だよ。わたし、手つだう。
+        @w 1
+        E: 鐘が 帰ったら、わたしが 鐘守だ。
+        E切: ……ちゃんと、つづけられるかな。`); { const q = await g.ui.choose(['つづけられるよ', '（なにも 言えない）']); g.save.flags.lie = q ? 0 : 1; await talk(g, W, q ? `
+        E: ……そこは、「うん」って 言って ほしかったな。
+        E微: なんてね。` : `
+        E笑: ほんと？ えへへ。……言ったね。やくそくだよ。
+        : （紙しばいの つづきが、頭を よぎった。／　……言えなかった）`); } await talk(g, W, `
         E眠: ……ふあ。もうちょっとだけ、ここに いよ……。
         : エルシーは、はじめて ぐっすり ねむった。`); diary(g, 'stars1'); know(g, '『時計の 親子』という 星座が ある'); await out(g, '#000', 2); }, cut: 1 },
   // ───────── 鐘の 帰り道。ともる 明かり。そして、ふたりとも 落ちる

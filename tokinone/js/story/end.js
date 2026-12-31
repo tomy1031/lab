@@ -1,5 +1,5 @@
 // 第五章と 最終章：別れ／町じゅうの うそ／のめない スープ／「おいで」／玄関の 石に おいた 一杯
-import { MP, HOME, Bpos, FU, local, height, TOWER, V, clamp, lerp, smooth, T, U, L, BABA, TREE, NIGHT, ask, at, chapter, diary, elsieAge, go, humOff, item, journey, know, listen, out, pal, propMesh, ringPos, shell, solved, statue, talk, treeP, use, useAll, vr, where, withElsie } from './lib.js'; import { stars, windKey } from './gim.js'; import { toki } from './bosses.js'; import { VIEW, TOWN, townEye, EVENING, LAMPS_NOW, C, lights, skyLanterns, allStop, voice, WIN } from './stage.js'; import { rel } from './ch0.js'; import { ghost, petals, MORN } from './fin.js'; import { townGlow, bowlMesh } from './stage.js';
+import { MP, HOME, Bpos, FU, local, height, TOWER, V, clamp, lerp, smooth, T, U, L, BABA, TREE, NIGHT, ask, at, chapter, diary, elsieAge, go, humOff, item, journey, know, listen, out, pal, propMesh, ringPos, shell, solved, statue, talk, treeP, use, useAll, vr, where, withElsie } from './lib.js'; import { stars, windKey } from './gim.js'; import { toki } from './bosses.js'; import { VIEW, TOWN, townEye, EVENING, LAMPS_NOW, C, lights, skyLanterns, allStop, voice, WIN } from './stage.js'; import { rel } from './ch0.js'; import { picture } from './kami.js'; import { ghost, petals, MORN } from './fin.js'; import { townGlow, bowlMesh } from './stage.js';
 const J = 'ヨハンじいさん', N = 'ナギじいさん', PAN = 'パン屋さん';
 /** 祭りの 夕方、丘に いた 人たち。[しるし, 人, 前, 右, 名前, 姿勢, 年] */
 const HILL = [['B', 'baba', 1.05, 0, BABA, 'reach', 1], ['G', 'johanold', 2.6, 1.5, J, 'guard', .8], ['N', 'nagiold', 1.2, 2.6, N, 'guard', .15], ['P', 'man2', -1.4, 2.2, PAN, 'guard', 0], ['W', 'woman2', 2.5, -1.7, '花屋さん', 'guard', 0], ['M', 'maid', -.4, -2.7, 'あめ屋の 娘', 'guard', 0], ['A', 'girl', -2.3, -1.2, 'リコ', 'scared', 0], ['K', 'boy', -2.6, .4, 'トト', 'scared', 0]];
@@ -13,7 +13,36 @@ function table(g, y, o = {}) { const G = new T.Group(); G.position.set(6, y, -27
 function toy(c) { const G = new T.Group(), L = (q, o = {}) => new T.MeshLambertMaterial({ color: q, ...o }), gold = L('#e8b54a', { emissive: '#4a2c06' }), A = (geo, m, x, y, z, rx = 0, rz = 0) => { const q = new T.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); q.castShadow = true; G.add(q); return q; }; A(new T.CylinderGeometry(.105, .105, .075, 28), L(c), 0, .14, 0, Math.PI / 2); A(new T.TorusGeometry(.105, .013, 8, 30), gold, 0, .14, .036); A(new T.CircleGeometry(.092, 28), L('#fff6e2', { emissive: '#5a5040' }), 0, .14, .0385); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; A(new T.BoxGeometry(i % 3 ? .005 : .008, i % 3 ? .010 : .018, .003), L('#5a3a2a'), Math.sin(a) * .076, .14 + Math.cos(a) * .076, .040, 0, -a); } for (const x of [-1, 1]) { A(new T.CylinderGeometry(.010, .014, .06, 8), gold, x * .058, .028, 0, 0, x * .42); A(new T.SphereGeometry(.036, 14, 10, 0, 7, 0, 1.6), gold, x * .058, .245, 0, 0, -x * .5); } A(new T.TorusGeometry(.026, .006, 6, 16), gold, 0, .285, 0); const hd = (l, w) => { const q = new T.Group(); q.position.set(0, .14, .043); const b = new T.Mesh(new T.BoxGeometry(w, l, .004), L('#3a2436')); b.position.y = l / 2 - .008; q.add(b); G.add(q); return q; }; G.h = hd(.048, .010); G.m = hd(.074, .007); G.h.rotation.z = -.9; G.m.rotation.z = .3; G.tick = () => { G.m.rotation.z -= Math.PI / 30; G.h.rotation.z -= Math.PI / 360; G.rotation.z = -G.rotation.z || .05; }; return G; }
 const topLight = (g, k = 1.7) => { const h = g.stage.hemi; h.color.set('#e6cdc6'); h.groundColor.set('#8a7a86'); h.intensity = k; };
 let pt_; const puffTex = () => { if (pt_) return pt_; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return pt_ = new T.CanvasTexture(c); };
+/** ゆめの 中の 塔の うえ */
+const tower_ = async (g, edge) => { await g.era('war', { tree: TREE.war, field: false, look: { ...EVENING, tint: '#e8d4ec' } }); g.peace = g.noWild = g.lockMusic = true; g.fieldMusic = null; topLight(g, 1.8); const y = topY(); at(g, edge ? V(6.1, y, -254.9) : V(7.9, y, -269.6), edge ? V(3.4, 0, -254.2) : V(6, 0, -271.6)); g.player.bell.visible = false; g.snd.music('tower', { v: .4, in: 3 }); };
 export const end = {
+  // ───────── 旅の とちゅうの、ゆめ：塔の うえで、だれかが 鐘を きいて いる
+  yume1: { name: 'ゆめ', recap: 'たき火の そばで、ねむった。', next: (g) => (g.save.flags.sea ? 'toMt' : 'toSea'), async set(g) { await tower_(g); this.t = table(g, topY(), { flow: 0 }); this.t.B[1].visible = false; const y = topY(), o = this.o = await g.person('ordo', 6.0, -272.6, { name: 'オルド', y, yaw: 0, look: false, pose: 'idle' }); o.stay = o.noTurn = o.noStep = 1; o.express({ fun: .3, sorrow: .3 }); },
+    async run(g) { const o = this.o, W = { O: o }, y = topY(), pl = g.player; g.noSword = true; pl.lock++; g.dir.show(V(6, y + 1.2, -271.7), { sec: 1, fov: 52, keep: 1 }); await g.wait(1.4); await talk(g, W, `
+        : （ゆめを、みて いる）
+        : （高い 塔の うえ。だれかが、夕ごはんの したくを して いる）`); g.dir.show(V(6, y + 1.2, -271.7), { sec: .1, fov: 46, keep: 1 }); o.setPose('reach'); await g.wait(1.0); this.t.B[1].visible = true; g.sfx('plant'); await g.wait(.8); o.setPose('idle'); await talk(g, W, `
+        O微: さあ、できたよ。
+        @w 2.2
+        : （むかいの いすには、だれも いない）
+        @w 1.2`); g.snd.duck(.2, 1); g.sfx('bell', g.save.flags.sea ? 294 : 220); await g.wait(1.4); o.look = () => V(-40, y + 1, 0); o.yaw_ = 0; o.tyaw = -.35; o.express({ o: .3, sorrow: .4 }); await g.wait(1.6); await talk(g, W, `
+        : （とおくで、鐘が 鳴った。／　きのう、鳴らした 鐘の 音だ）
+        O: ……ひとつ、ふえたか。
+        @w 1.4
+        O苦: うるさい ことだ。
+        : （そう 言って、その人は、音が 消える まで、／　ずっと そちらを 見て いた）`); g.snd.duck(.85, 2); await g.wait(.6); await out(g, '#000', 2); pl.lock--; g.dir.end(); }, cut: 1 },
+  yume2: { name: 'ゆめの つづき', recap: 'たき火の そばで、ねむった。', next: () => 'toWood', async set(g) { await tower_(g, 1); const y = topY(); this.t = table(g, y, { flow: 0 }); const o = this.o = await g.person('ordo', 3.5, -254.3, { name: 'オルド', y, look: false, pose: 'idle' }); o.stay = o.noTurn = o.noStep = 1; o.faceTo(VIEW); o.yaw = o.tyaw; o.express({ sorrow: .35 }); },
+    async run(g) { const o = this.o, W = { O: o }, y = topY(), pl = g.player, eye = () => V(3.5, y + 1.42, -254.3); g.noSword = true; pl.lock++; g.dir.show(eye, { sec: 1, fov: 48, keep: 1 }); await g.wait(1.6); await talk(g, W, `
+        : （また、あの ゆめだ）
+        : （その人は、塔の はしに 立って、／　南の 丘を 見て いる）`); await g.dir.show(V(-62, height(-62, 84) + 6, 84), { sec: 2.6, fov: 30, ease: 1.8 }); g.dir.show(eye, { sec: .1, fov: 44, keep: 1 }); await g.wait(1.2); await talk(g, W, `
+        O: ……おそいな。
+        @w 2.6
+        O: きょうは、鳴らないのか。
+        @w 2`); g.snd.duck(.2, 1); g.sfx('bell', 196); await g.wait(1.0); o.express({ sorrow: .1, fun: .25, blink: .7 }); await g.wait(2.0); await talk(g, W, `
+        : （丘から、夕方の 鐘。）
+        : （その人の かたが、すこし、さがった）
+        @w 1
+        O: …………うるさい 鐘だ。
+        : （そう 言った 顔が、／　すこしだけ、わらって いる ように 見えた）`); ask(g, '塔の うえの 人は、なぜ、きらいな はずの 鐘を 待って いたのか'); g.snd.duck(.85, 2); await out(g, '#000', 2); pl.lock--; g.dir.end(); }, cut: 1 },
   // ───────── 別れ：鐘は、もう 鳴った
   part: { name: '第五章　いってらっしゃい', recap: '四つの 鐘が そろい、影の 軍は 消えた。石の輪を ひらけるのは、あと 一回。……鐘は、もう 鳴った。', async set(g) { await g.era('war', { tree: TREE.war, field: false, mended: 1, look: EVENING }); g.peace = true; g.noWild = true; await statue(g, { moss: 1 }); at(g, VIEW, TOWN); const p = rel(.9, -1.05), l = await withElsie(g, p.x, p.z); l.faceTo(TOWN); l.yaw = l.tyaw; l.busy = 1; lights(g, 1, .2, { dim: .92 }); g.lockMusic = true; g.fieldMusic = null; g.snd.music('farewell', { v: .55, in: 3 }); },
     async run(g) { const l = g.elsie, pl = g.player, W = { E: l }, F = g.save.flags; g.noSword = true; await chapter(g, '第五章　いってらっしゃい', '王国暦 八〇〇年 秋\n夕方の 鐘が、鳴った あと'); await g.dir.show(townEye, { sec: 2.8, fov: 44 }); await talk(g, W, `
@@ -81,7 +110,6 @@ export const end = {
           手紙: 「二代目へ、三代目へ。いつか、八六〇年の まつりの 日、／十八の 子が 店に 来る。だまって、三日ぶん わたせ」
           手紙: 「あの人は、食べる ひまも なく、走りつづけて くれたんだ」`); await off('P'); } }]); g.snd.music('memory', { v: .55, in: 3 }); await g.wait(1); await talk(g, W, `
         : （三日ぶんの パン。海の きず薬。剣の かまえ方。／　……みんな、旅の したくだった）
-        : （しらなかったのは、自分だけだ）
         @w 1.4
         : （女の子は、帰って きて いた。／　「帰って こなかった」は、うそだった）
         : （町じゅうが、六十年 つきつづけた、うそだった）
@@ -149,7 +177,7 @@ export const end = {
         @w 1.6
         O悲: ……ああ。わたしが、止めた。
         @w 2.4
-        O泣: まいにち、待って いたのに。`); await g.wait(1.4); O.look = null; const cp = V(6.40, y + .865, -271.66), c1 = toy('#c8473e'), c2 = toy('#3f6fb4'); c1.position.copy(cp); c2.position.set(6.34, y + .865, -271.30); c1.rotation.y = 1.0; c2.rotation.y = 1.25; g.stage.scene.add(c1, c2); g.thing({ m: c1, r: 0, pos: () => cp }); g.thing({ m: c2, r: 0, pos: () => cp }); await talk(g, W, `
+        O泣: まいにち、待って いたのに。`); solved(g, '塔の うえの 人は、なぜ、きらいな はずの 鐘を 待って いたのか'); await g.wait(1.4); O.look = null; const cp = V(6.40, y + .865, -271.66), c1 = toy('#c8473e'), c2 = toy('#3f6fb4'); c1.position.copy(cp); c2.position.set(6.34, y + .865, -271.30); c1.rotation.y = 1.0; c2.rotation.y = 1.25; g.stage.scene.add(c1, c2); g.thing({ m: c1, r: 0, pos: () => cp }); g.thing({ m: c2, r: 0, pos: () => cp }); await talk(g, W, `
         : （あなたの かばんから、小さな 時計が 二つ、／　ころがりでて いた）
         O驚: ……チク。タク。
         O: 五つの 誕生日に、つくって やった……。
@@ -214,7 +242,7 @@ export const end = {
         O微: きみは、帰りなさい。……鐘が、鳴ったのだろう？
         ? うん。帰る`); o.look = () => V(MP.tree[0], y - 20, MP.tree[1]); await g.wait(1.6); g.player.bound = null; await out(g, '#fff6e0', 2); }, cut: 1 },
   // ───────── 「──で」
-  home: { name: 'おかえり', recap: '時は また うごきだした。あとは、帰るだけ。', async set(g) { await g.era('now', { tree: TREE.bloom, field: false, look: EVENING }); g.lockMusic = true; g.peace = true; g.noWild = true; WIN.value = 1; g.glow = townGlow(g, LAMPS_NOW, .1); await statue(g); this.P = await hillFolk(g); for (const [k, p] of Object.entries(this.P)) if (k !== 'B') { p.basePose = 'idle'; p.setPose('idle').express({ sorrow: .2, o: .2 }); p.faceTo(TOWN); } petals(g, 26); skyLanterns(g, V(-88, 0, 113), 40, 26); g.player.bell.visible = false; at(g, ringPos(2.3), VIEW); g.snd.music(null, { out: 1 }); g.fieldMusic = null; },
+  home: { name: 'おかえり', recap: '時は また うごきだした。あとは、帰るだけ。', async set(g) { await g.era('now', { tree: TREE.bloom, field: false, look: EVENING }); g.lockMusic = true; g.peace = true; g.noWild = true; WIN.value = 1; g.glow = townGlow(g, LAMPS_NOW, .1); await statue(g); this.P = await hillFolk(g); { const q = rel(-4.6, -2.2); this.S = await g.person('merchant', q.x, q.z, { name: '紙しばい屋さん', to: VIEW }); } for (const [k, p] of Object.entries(this.P)) if (k !== 'B') { p.basePose = 'idle'; p.setPose('idle').express({ sorrow: .2, o: .2 }); p.faceTo(TOWN); } petals(g, 26); skyLanterns(g, V(-88, 0, 113), 40, 26); g.player.bell.visible = false; at(g, ringPos(2.3), VIEW); g.snd.music(null, { out: 1 }); g.fieldMusic = null; },
     async run(g) { const P = this.P, B = P.B, W = { ...P }, pl = g.player; g.noSword = true; await g.wait(.8); await talk(g, W, `
         : 風の 音が する。／草の におい。人の 声。
         : ……夕方だ。あの日の、つづきだ。`); await go(g, '見はらしへ 帰ろう｜鐘が 鳴ったら、帰る', rel(-2.6, 3.4), 2.6); await talk(g, W, `
@@ -245,7 +273,15 @@ export const end = {
         K: ねえ、ねえ。……紙しばいの 女の子は？ 帰って きたの？
         @w .8
         A微: うん。
-        A笑: ほら。……そこに、いるよ。`); await g.dir.show(() => B.headPos(V()), { sec: 2.4, fov: 36 }); solved(g, 'エルシーの こがした スープは、なぜ、ばあちゃんの スープと おなじ 味なのか'); know(g, '紙しばいの 女の子は、帰って きて いた。ばあちゃんは、エルシーだった'); g.save.flags.truth = 1; await talk(g, W, `
+        A笑: ほら。……そこに、いるよ。`); await g.dir.show(() => B.headPos(V()), { sec: 2.4, fov: 36 }); const S = W.S = this.S; S.stay = 0; await talk(g, W, `
+        S: ごめんよ、ちょっと 通して おくれ。
+        S切: じいさんの 代から、しまって あったんだ。……さいごの、一まい。
+        S: やっと。やっと、出せる。`); { const y = S.pos.y + 1.12, p = V(S.pos.x + Math.sin(S.yaw) * .42, y, S.pos.z + Math.cos(S.yaw) * .42), Q = picture(g, 6, p, S.yaw, .92); S.stay = S.noStep = 1; S.setPose('cradle'); g.sfx('page'); await g.dir.show(p, { sec: 2.6, fov: 34, ease: 1.8, keep: 1 }); g.dir.show(V(p.x, p.y - .17, p.z), { sec: .1, fov: 37, keep: 1 }); await g.wait(.6); await talk(g, W, `
+        紙しばい: 六十年と、すこし たった、ある 夕方。
+        紙しばい: 女の子は、帰って きました。
+        @w 1
+        紙しばい: ひとりじゃ、ありませんでした。
+        @w 2`); Q.to = 0; g.dir.end(); S.setPose('idle'); } solved(g, 'エルシーの こがした スープは、なぜ、ばあちゃんの スープと おなじ 味なのか'); know(g, '紙しばいの 女の子は、帰って きて いた。ばあちゃんは、エルシーだった'); g.save.flags.truth = 1; await talk(g, W, `
         B笑: さあ、帰ろう。スープが できてるよ。
         B: ……そのまえに。ひとつ、おこして やって おくれ。
         B微: 花が、さいたからね。`); }, },
@@ -296,7 +332,11 @@ export const end = {
         B: でも、はらが へってる 人には、スープを 出すんだ。
         B微: ……お父さんが、そう して いたからね。`); await g.wait(1.4); await talk(g, W, `
         B笑: さ。鐘の 時間だよ。`); g.snd.music('ending', { v: .8, in: 3 }); await out(g, '#3a2430', 1.6); g.dismiss(k); const p0 = Bpos(-.9, .8); b.pos.set(p0.x, height(p0.x, p0.z), p0.z); b.faceTo(bp); b.yaw = b.tyaw; this.k = W.K = await g.moku(-55.0, 92.4, { moss: 2, lit: 1, name: 'モック', to: bp }); at(g, V(-64.6, 0, 90.6), bp); pl.lock = 0; await pl.fade(0, 1.6); await talk(g, W, `
-        B: これで、二万一千九百十六回めだ。`); await go(g, 'ばあちゃんと いっしょに、鐘を 鳴らそう｜きょうは おしまい。帰って おいで', bp, 1.7); b.setPose('rope'); await g.pullRope(1); for (const f of [294, 220, 330]) { await g.wait(.9); g.sfx('bell', f); } b.setPose('idle'); b.look = () => pl.head; b.faceTo(pl.head); lights(g, 1, 8); await g.wait(2.2); await talk(g, W, `
+        B: これで、二万一千九百十六回めだ。`); await talk(g, W, g.save.flags.lie ? `
+        B微: ……お城の 夜に、言って くれただろう。「つづけられるよ」って。
+        B笑: ほんとに、つづけられたよ。` : `
+        B: ……お城の 夜。「つづけられるかな」って きいたら、おまえ、だまってたね。
+        B笑: ふふ。つづけられたよ、ちゃんと。`); await go(g, 'ばあちゃんと いっしょに、鐘を 鳴らそう｜きょうは おしまい。帰って おいで', bp, 1.7); b.setPose('rope'); await g.pullRope(1); for (const f of [294, 220, 330]) { await g.wait(.9); g.sfx('bell', f); } b.setPose('idle'); b.look = () => pl.head; b.faceTo(pl.head); lights(g, 1, 8); await g.wait(2.2); await talk(g, W, `
         B笑: いい 音だ。……すこし、すわろうか。`); const bn = V(-66.83, 0, 97.08), fw = Math.atan2(TOWN.x - bn.x, TOWN.z - bn.z), seat = (r) => V(bn.x - Math.cos(fw) * r, 0, bn.z + Math.sin(fw) * r), be = seat(-.34), me = seat(.36); await go(g, '見はらしの ベンチへ 行こう｜六十年まえに、ばあちゃんが つくった ベンチ', V(me.x + Math.sin(fw) * .7, 0, me.z + Math.cos(fw) * .7), 1.7); await pl.fade(1, .8, '#1a1020'); b.stop(); b.busy = 1; b.noGround = 1; { const y = height(bn.x, bn.z); b.pos.set(be.x + Math.sin(fw) * .06, y, be.z + Math.cos(fw) * .06); b.root.position.copy(b.pos); } b.tyaw = b.yaw = fw; b.basePose = 'sit'; b.setPose('sit'); b.look = null; b.stay = b.noTurn = 1; { const q = seat(-1.75); this.k.pos.set(q.x, height(q.x, q.z), q.z); this.k.yaw = this.k.tyaw = fw; this.k.busy = 1; this.k.look = () => V(TOWN.x, 60, TOWN.z); } pl.lock++; at(g, me, TOWN); if (!vr(g)) pl.eye = 1.12; skyLanterns(g, V(-96, 0, 120), 46, 30); g.glow = townGlow(g, LAMPS_NOW, .1); lights(g, 1, 3, { dim: .74 }); await pl.fade(0, 1.4); await g.wait(1.6); b.look = () => pl.head; await talk(g, W, `
         B: ごらん。いちばん星だ。
         B: ミアちゃんと 数えた 夜、九十九まで だったねえ。
