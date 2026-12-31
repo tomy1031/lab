@@ -465,7 +465,7 @@ export const more = {
         K: …………。
         K: 目カラ、油ガ、モレマス。
         ? ふいて あげる
-        K: ……コレハ、ウレシイ トキノ 油 デス。`); g.ui.setGoal('夕の鐘を 鳴らそう'); await B.pull(1, '夕の鐘を 鳴らそう'); g.ui.setGoal(null); await g.wait(1.2); await talk(g, W, `
+        K: ……コレハ、ウレシイ トキノ 油 デス。`); g.ui.setGoal('朝の鐘を 鳴らそう'); await B.pull(1, '朝の鐘を 鳴らそう'); g.ui.setGoal(null); await g.wait(1.2); await talk(g, W, `
         : 海の 鐘。山の 鐘。森の 鐘。／みんな、六十年、だれかが 鳴らして いた。
         K: 旅ノ 人。……サイゴノ 一通ガ、アリマス。
         K: アテ名ハ、「あなたへ」。

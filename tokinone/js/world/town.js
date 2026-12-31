@@ -109,6 +109,8 @@ export function hamlet(k, id, o = {}) {
   // 家の あるはずの 場所：石だけが ある
   { const x = P.home[0], z = P.home[1]; k.push(x, height(x, z), z, Math.atan2(22, -21)); doorstone(k); for (const [a, b, s] of [[-2.6, .4, .5], [1.8, -1.4, .42], [-.6, -2.2, .36]]) k.prop('rockA', a, -.2, b, a, s); k.pop(); }
 }
+/** 鐘の 鳴らない 未来：集落の 屋根が、灰に うまって いる */
+export function hamletAsh(k) { WH.forEach(([x, z, b, sd], i) => { at(k, x, z, face(x, z, -150, 166) + (hash(i, 3) - .5) * .7, -1.7 - .9 * hash(i, 5)); k.house({ w: 4.6 + hash(sd, 1) * .8, d: 5.4 + hash(sd, 2) * 1.0, f2: 0, roof: 'thatch', seed: sd, noRoof: b, dark: 1, smoke: 0, noChim: i % 2, g1: 'stone' }); k.pop(); }); at(k, -148.8, 169.6, 0, -1.1); k.cyl('stone', 0, -.4, 0, 1.0, .95, 1.5, { n: 10 }); k.box('timber', .98, 0, 0, .12, 2.6, .12, { seg: 9, rz: .2 }); k.pop(); for (let i = 0; i < 34; i++) { const a = i / 34 * 6.2832, x = C.x + Math.sin(a) * 41, z = C.z + Math.cos(a) * 41; if (hash(i, 8) < .5) continue; at(k, x, z, a, -.7 - .5 * hash(i, 9)); for (let j = -2; j < 3; j++) k.box('timber', j * .62, -.3, 0, .18, 1.9 + hash(i, j, 3) * .5, .18, { seg: 9, rz: (hash(i, j, 5) - .5) * .4 }); k.pop(); } }
 /** 丘の 途中：鐘守の 小屋の あと（今は、石の 土台と 花だけ） */
 export function hutRuin(k, id) { k.push(HUTP.x, height(HUTP.x, HUTP.z), HUTP.z, HUTP.ry); for (const [x, z, w, d] of [[-3.2, 0, .5, 5.6], [3.2, -1, .5, 3.6], [0, -2.9, 6, .5]]) k.box('mossS', x, -.5, z, w, .78, d, { seg: 1.2, ao: .3 }); if (id === 'now') { for (let i = 0; i < 46; i++) { const a = hash(i, 1, 41) * 6 - 3, b = hash(i, 2, 41) * 5.4 - 2.6, h = .20 + hash(i, 3, 41) * .16; k.box('leaf', a, 0, b, .04, h, .04, { ao: 0, seg: 9 }); ball(k, 'flower', a, h + .03, b, .075, [[.44, .62, 1], [.60, .74, 1], [.96, .97, 1]][i % 3], .7, 5, 3); } k.bench(.4, 0, 3.6); } k.pop(); }
 

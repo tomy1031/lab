@@ -1,9 +1,8 @@
 // 時代ごとの 建物の 配置
-import * as T from 'three'; import { Kit } from './kit.js'; import { townNow, hamlet, hutRuin, doorstone, stall as stall2, bunting, lanterns, lantern, lamp, bush, bed, cart, ball, pyr, HUTP, C } from './town.js'; export { HUTP }; import { P, height, CASTLE_RY, roadDist, riverAt } from './map.js'; import { hash, lerp } from '../core/util.js';
+import * as T from 'three'; import { Kit } from './kit.js'; import { townNow, hamlet, hamletAsh, hutRuin, doorstone, stall as stall2, bunting, lanterns, lantern, lamp, bush, bed, cart, ball, pyr, HUTP, C } from './town.js'; export { HUTP }; import { P, height, CASTLE_RY, roadDist, riverAt } from './map.js'; import { hash, lerp } from '../core/util.js';
 const at = (k, x, z, ry = 0, dy = 0) => k.push(x, height(x, z) + dy, z, ry); const face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
 export const HOME = { x: P.home[0], z: P.home[1], ry: Math.atan2(22, -21) }; export const COT = { x: 6, z: -243, ry: .5 };
 export const local = (b, x, z) => { const c = Math.cos(b.ry), s = Math.sin(b.ry); return new T.Vector3(b.x + x * c + z * s, 0, b.z - x * s + z * c); };
-const VH = [[-184, 160, 'tile', 1], [-170, 139, 'thatch', 2], [-141, 132, 'tile', 3], [-117, 166, 'tile2', 4], [-124, 190, 'thatch', 5], [-150, 203, 'tile', 6], [-196, 178, 'tile2', 7]];
 export function buildEra(id, flags = {}) {
   const g = new T.Group(), all = { cols: [], plats: [], em: [], spots: {}, g }, region = (f, pal) => { const k = new Kit(pal), r = new T.Group(); g.add(r); f(k); k.build(r); all.cols.push(...k.col); all.plats.push(...k.plat); all.em.push(...k.em); return r; };
   const now = id === 'now', war = id === 'war', dawn = id === 'dawn', gray = id === 'gray', dark = war || gray;
@@ -12,7 +11,7 @@ export function buildEra(id, flags = {}) {
   if (now) region((k) => home(k, id, HOME));
   if (war) region((k) => hamlet(k, id, flags));
   if (war) region((k) => home(k, id, HUTP)); else region((k) => hutRuin(k, id));
-  if (gray) region((k) => { VH.forEach(([x, z, roof, sd], i) => { at(k, x, z, face(x, z, -150, 166) + (hash(i, 3) - .5) * 1.2, -3.0 - 1.1 * hash(i, 5)); k.house({ w: 5.4 + hash(sd, 1) * 1.6, d: 6.6 + hash(sd, 2) * 2.2, roof, seed: sd, noRoof: 1, dark: 1, smoke: 0 }); k.pop(); }); at(k, -168.5, 172, 1.2, -4.6); k.box('plaster', 0, 0, 0, 4.4, 9.6, 4.4, { seg: 2, ao: .1, c: .55, rz: .16 }); k.push(.4, 7.4, 2.5, 0); k.clock(0, 0, 0, 0, 1.42); k.pop(); k.pop(); });
+  if (gray) region((k) => hamletAsh(k));
   // ── 鐘の丘
   region((k) => {
     const [bx, bz] = P.bell; at(k, bx, bz, .6); if (war) { k.cyl('stone', 0, -1.2, 0, 3.6, 3.3, 1.45, { n: 14, cap: 1 }); k.floor(0, 0, 3.4, 3.4, .25, null, 3.4); const H = 5.2; for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { k.cyl('bark', x * 1.9, -.2, z * 1.9, .26, .20, H + .3, { n: 9, nh: 3 }); k.prop('rockA', x * 1.9, .1, z * 1.9, x + z, .34); k.round(x * 1.9, z * 1.9, .34, 0, 5); } for (const r of [0, Math.PI / 2]) { k.push(0, 0, 0, r); for (const q of [-1, 1]) { k.box('bark', 0, H + .02, q * 1.9, 4.9, .26, .28, { ao: 0, seg: 9 }); k.box('bark', 0, 1.6, q * 1.9, 3.6, .14, .14, { ao: 0, seg: 9, rz: q * .28 }); } k.pop(); } k.box('bark', 0, H + .02, 0, 4.4, .30, .30, { ao: 0, seg: 9 }); pyr(k, 'thatch', 5.6, H + .34, 2.5); } else if (!dawn) { k.cyl('stone', 0, -1.2, 0, 4.3, 4.1, 1.45, { n: 20, cap: 1 }); k.floor(0, 0, 4.1, 4.1, .25, null, 4.1); k.cyl('cobble', 0, .24, 0, 3.4, 3.4, .12, { n: 20, cap: 1 }); const H = gray ? 2.4 : 5.2; for (const [i, [x, z]] of [[-1, -1], [1, -1], [1, 1], [-1, 1]].entries()) { const h = gray ? [3.4, 1.2, 4.6, .8][i] : H; k.box('castle', x * 1.9, .25, z * 1.9, .85, h, .85, { taper: .9, seg: 1.2 }); k.box('stone', x * 1.9, .25, z * 1.9, 1.15, .5, 1.15, { seg: 9 }); k.round(x * 1.9, z * 1.9, .62, 0, 5); }
