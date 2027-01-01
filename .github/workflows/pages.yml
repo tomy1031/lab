@@ -197,6 +197,13 @@ on:
       - 'tokinone/audio/**'
       - 'tokinone/assets/**'
       - 'tokinone/docs/preview.jpg'
+      - 'talk-snap-list/index.html'
+      - 'talk-snap-list/manifest.webmanifest'
+      - 'talk-snap-list/sw.js'
+      - 'talk-snap-list/css/**'
+      - 'talk-snap-list/fonts/**'
+      - 'talk-snap-list/img/**'
+      - 'talk-snap-list/js/**'
       - '.github/workflows/pages.yml'
   schedule:
     - cron: '23 18 * * *' # daily, picks up changes on the other project branches
