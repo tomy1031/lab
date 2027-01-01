@@ -60,6 +60,7 @@ export class Session {
     if (this.turn !== turn) { stream.getTracks().forEach((t) => t.stop()); return; } // closed while the phone was asking
     this.stream = stream;
     for (const t of stream.getTracks()) t.addEventListener?.('ended', () => { if (this.stream === stream) this.stop('lost'); });
+    for (const t of stream.getVideoTracks()) t.applyConstraints?.({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); // things are held close
     this.camera.start(stream.getVideoTracks().length && globalThis.MediaStream ? new MediaStream(stream.getVideoTracks()) : stream);
     this.gate = new VoiceGate();
     this.sound = (this.d.makeSound || (() => new Sound()))();

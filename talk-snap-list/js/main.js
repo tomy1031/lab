@@ -186,6 +186,7 @@ function begin() {
     sheet('talk', (close) => [who('listen'), el('h2', {}, t.askT), el('p', {}, t.askBody), el('button', { class: 'btn main', onclick: () => { settings.set('asked', true); close(); session.start(); } }, t.ok)]);
     return;
   }
+  if (!DEMO && navigator.onLine === false) { say(t.network, 'worry'); return; }
   session.start();
 }
 function flipVoice() { const on = !settings.get('voice'); settings.set('voice', on); session.setVoice(on); draw(); }
