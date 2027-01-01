@@ -4,7 +4,7 @@ const s = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many
 const en = {
   app: 'Mimi List',
   hi: 'Hi, I’m Mimi!', hiBody: 'Show me things and tell me about them. I’ll write the list.', go: 'Let’s go', demo: 'See how it works',
-  homeT: 'Put me on your Home Screen', homeBody: 'Your list lives only on this phone. Opened from the Home Screen, it stays safe.',
+  homeT: 'Put me on your Home Screen', homeBody: 'Your list lives only on this phone. From the Home Screen, it’s less likely to get cleared.',
   home1: 'Tap the Share button', home1b: 'On newer iPhones, tap ••• first.', home2: 'Choose “Add to Home Screen”', home3: 'Open Mimi from there', homeAdd: 'Add to Home Screen', skip: 'Skip for now', homeOk: 'Next',
   keyT: 'One key to wake me up', keyBody: 'I listen with Google Gemini. Paste your free key here, just this once.', keyPh: 'Paste your key', keyGo: 'Wake up, Mimi!', keyGet: 'Get a free key', keyShow: 'Show the key', checking: 'Checking…',
   privacy: 'With a free key, Google may use what you say and show to improve its products, and people there may look at it. Please keep faces, papers and private things out of the picture.',
