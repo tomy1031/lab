@@ -77,7 +77,7 @@ function draw() {
   document.documentElement.lang = settings.get('lang');
   document.title = t.app;
   const live = session.running;
-  const scroll = parts.scroll?.scrollTop || 0;
+  const scroll = live === !!parts.stage ? parts.scroll?.scrollTop || 0 : 0;
   parts.list = el('ul', { class: 'list' });
   parts.stage = live ? stage() : null;
   parts.hero = live ? null : hero();
@@ -98,7 +98,7 @@ function draw() {
   app.replaceChildren(...view, ...(parts.toast ? [parts.toast] : []));
   nodes.clear();
   drawList();
-  if (!live) parts.scroll.scrollTop = scroll;
+  parts.scroll.scrollTop = scroll;
   drawWords();
 }
 
@@ -137,7 +137,7 @@ const scrollTop = () => parts.scroll?.scrollTo?.({ top: 0, behavior: 'smooth' })
 function tag(item) {
   const li = el('li', {});
   const fill = () => {
-    li.replaceChildren(el('button', { class: 'tag', onclick: () => openItem(item) },
+    li.replaceChildren(el('button', { class: `tag t${item.ref % 5}`, onclick: () => openItem(item) },
       el('div', { class: 'pic' }, item.thumb ? el('img', { src: item.thumb, alt: '', decoding: 'async' }) : ico('cam')),
       el('div', { class: 'txt' }, el('b', { class: item.name ? null : 'none' }, item.name || t.noName), item.features.length ? el('ul', {}, item.features.map((f) => el('li', {}, f))) : null),
       el('div', { class: `num${item.qty === 1 ? ' one' : ''}` }, `×${item.qty}`)));
@@ -199,7 +199,7 @@ let open = null; // the window on top
 /** make(close) returns what goes inside. The microphone rests while a window is open. */
 function sheet(kind, make, { onclose } = {}) {
   open?.close(true);
-  const before = document.activeElement;
+  const before = document.activeElement, busy = /busy/.test(kind); // a file is being made: nothing to close yet
   const close = (swap) => {
     if (me !== open) return;
     open = null; veil.remove(); removeEventListener('keydown', key);
@@ -207,10 +207,10 @@ function sheet(kind, make, { onclose } = {}) {
     if (swap !== true) { session.hold(false); before?.isConnected && before.focus?.({ preventScroll: true }); }
   };
   const win = el('div', { class: `win ${kind}`, role: 'dialog', 'aria-modal': 'true', tabindex: '-1' });
-  const veil = el('div', { class: 'veil', onclick: (e) => { if (e.target === veil && kind !== 'busy') close(); } }, win);
-  const key = (e) => { if (e.key === 'Escape' && kind !== 'busy') close(); };
+  const veil = el('div', { class: 'veil', onclick: (e) => { if (e.target === veil && !busy) close(); } }, win);
+  const key = (e) => { if (e.key === 'Escape' && !busy) close(); };
   const me = (open = { close, win });
-  const fill = (kids) => win.replaceChildren(...[kind === 'busy' ? null : el('button', { class: 'round x', 'aria-label': t.close, onclick: () => close() }, ico('close')), ...[kids].flat()].filter(Boolean));
+  const fill = (kids) => win.replaceChildren(...[busy ? null : el('button', { class: 'round x', 'aria-label': t.close, onclick: () => close() }, ico('close')), ...[kids].flat()].filter(Boolean));
   me.fill = fill;
   fill(make(() => close(), fill));
   addEventListener('keydown', key);

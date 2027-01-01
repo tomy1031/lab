@@ -4,13 +4,13 @@
 const SCRIPT = {
   en: [
     { show: ['clip'], say: 'Okay, strawberry hair clip, pink with little pearls on it, there’s three of them.', calls: [['add_item', { name: 'strawberry hair clip', features: ['pink with little pearls on it'], quantity: 3 }]] },
-    { show: ['mug', 'plate'], say: 'Blue mug with a big handle, two. And a cat plate, kinda small, for snacks.', calls: [['add_item', { name: 'blue mug', features: ['big handle'], quantity: 2 }], ['add_item', { name: 'cat plate', features: ['kinda small', 'for snacks'], quantity: 1 }]] },
+    { show: ['mug'], then: ['plate'], say: 'Blue mug with a big handle, two. And a cat plate, kinda small, for snacks.', calls: [['add_item', { name: 'blue mug', features: ['big handle'], quantity: 2 }], ['add_item', { name: 'cat plate', features: ['kinda small', 'for snacks'], quantity: 1 }]] },
     { show: ['plate'], say: 'No wait, four plates.', calls: [['change_item', { quantity: 4 }]] },
     { show: ['candle'], say: 'Vanilla candle, in a glass jar with a wooden lid, smells like cookies.', calls: [['add_item', { name: 'vanilla candle', features: ['in a glass jar with a wooden lid', 'smells like cookies'], quantity: 1 }]] },
   ],
   ja: [
     { show: ['clip'], say: 'えっと、いちごのヘアクリップ、ピンクで小さいパールがついてて、3つあります。', calls: [['add_item', { name: 'いちごのヘアクリップ', features: ['ピンクで小さいパールがついてて'], quantity: 3 }]] },
-    { show: ['mug', 'plate'], say: '青いマグカップ、取っ手が大きい、2個。あと猫のお皿、ちょっと小さめ、おやつ用。', calls: [['add_item', { name: '青いマグカップ', features: ['取っ手が大きい'], quantity: 2 }], ['add_item', { name: '猫のお皿', features: ['ちょっと小さめ', 'おやつ用'], quantity: 1 }]] },
+    { show: ['mug'], then: ['plate'], say: '青いマグカップ、取っ手が大きい、2個。あと猫のお皿、ちょっと小さめ、おやつ用。', calls: [['add_item', { name: '青いマグカップ', features: ['取っ手が大きい'], quantity: 2 }], ['add_item', { name: '猫のお皿', features: ['ちょっと小さめ', 'おやつ用'], quantity: 1 }]] },
     { show: ['plate'], say: 'あ、ちがう、お皿は4まい。', calls: [['change_item', { quantity: 4 }]] },
     { show: ['candle'], say: 'バニラのキャンドル、ガラスのびんで、木のふたつき。クッキーのにおいがする。', calls: [['add_item', { name: 'バニラのキャンドル', features: ['ガラスのびんで、木のふたつき', 'クッキーのにおいがする'], quantity: 1 }]] },
   ],
@@ -87,7 +87,8 @@ export function demoDeps(settings) {
         await nap(i ? 2300 : 900);
         if (!alive()) return;
         talking = true;
-        for (const bit of line.say.match(/.{1,7}/gu)) { await nap(210); if (!alive()) return; this.#tell({ serverContent: { inputTranscription: { text: bit } } }); }
+        const bits = line.say.match(/.{1,7}/gu);
+        for (const [n, bit] of bits.entries()) { if (line.then && n === bits.length >> 1) show = line.then; await nap(210); if (!alive()) return; this.#tell({ serverContent: { inputTranscription: { text: bit } } }); }
         talking = false;
         await nap(900);
         if (!alive()) return;
