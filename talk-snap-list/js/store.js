@@ -134,7 +134,7 @@ export class Store {
       else if (!e) item.note = this.#note('change', [item.id], { before, after }).id;
     }
     item.updatedAt = Date.now();
-    this.emit('change', item);
+    this.emit(same(before, after) && !('by' in patch) ? 'said' : 'change', item); // 'said': nothing to see on the list
     await this.#put(item);
     return item;
   }

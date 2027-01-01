@@ -129,7 +129,9 @@ function drawBody() {
 }
 
 function drawDock() {
-  const live = session.running, n = store.items.length, back = live && listing;
+  const live = session.running, n = store.items.length, back = live && listing, now = [live, back, n].join();
+  if (parts.dock.dataset.now === now) return; // a button must not be swapped under her finger for nothing
+  parts.dock.dataset.now = now;
   parts.dock.replaceChildren(
     el('button', { class: 'side', 'aria-label': back ? t.camera : t.list, 'aria-pressed': live ? null : String(n > 0), onclick: () => { if (live) showList(!listing); else if (n) scrollTop(); else say(t.emptyList); } },
       el('i', {}, ico(back ? 'cam' : 'list'), n && !back ? el('em', {}, n > 999 ? '999+' : String(n)) : null), back ? t.camera : t.list),
