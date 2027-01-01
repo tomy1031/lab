@@ -15,7 +15,7 @@ export async function makeBackup(store, onStep = () => {}) {
     const it = list[i];
     const photo = await store.photo(it);
     if (photo) await zip.add(`photos/${it.id}.jpg`, photo.blob);
-    items.push({ id: it.id, order: it.order, name: it.name, features: it.features, qty: it.qty, said: it.said, thumb: photo ? it.thumb : '', photo: photo ? { w: it.photo.w, h: it.photo.h } : null, createdAt: it.createdAt, updatedAt: it.updatedAt });
+    items.push({ id: it.id, order: it.order, name: it.name, features: it.features, qty: it.qty, said: it.said, by: it.by, thumb: photo ? it.thumb : '', photo: photo ? { w: it.photo.w, h: it.photo.h } : null, createdAt: it.createdAt, updatedAt: it.updatedAt });
     onStep(i + 1, list.length);
   }
   await zip.add('list.json', JSON.stringify({ app: 'mimi-list', version: 1, savedAt: new Date().toISOString(), items }));
@@ -46,7 +46,7 @@ export async function readBackup(file) {
       item: {
         id, order: num(r.order, at), name: cleanName(r.name), features: cleanFeatures(r.features), qty: cleanQty(r.qty), said: cleanText(r.said, 2000),
         thumb: ok && typeof r.thumb === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.thumb) ? r.thumb : '',
-        photo: ok ? { w: num(r.photo.w, 1), h: num(r.photo.h, 1) } : null, createdAt: at, updatedAt: num(r.updatedAt, at),
+        photo: ok ? { w: num(r.photo.w, 1), h: num(r.photo.h, 1) } : null, ...(['gemini', 'app', 'hand'].includes(r.by) ? { by: r.by } : {}), createdAt: at, updatedAt: num(r.updatedAt, at),
       },
       photo: ok ? new Blob([bytes], { type: 'image/jpeg' }) : null,
     });

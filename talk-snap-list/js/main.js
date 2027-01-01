@@ -18,7 +18,10 @@ const store = new Store(DEMO ? 'mimi-list-demo' : 'mimi-list');
 let t = WORDS[settings.get('lang')];
 let reachable = null;   // Live versions this key can use, once Google has told us
 let installer = null;   // Android's own "add to Home Screen" question
-let words = { text: '', note: '', loose: null, mood: 'listen' };
+let words = { text: '', note: '', mood: 'listen' };
+let listing = false;    // while the camera is on: is the whole list in front (and the camera small)?
+const hot = new Map();  // what Mimi just wrote by herself: item id → its note, for the "Undo" right on the tag
+let hotTalk = null;
 const fresh = new Set(), changed = new Set();
 
 const video = el('video', { playsinline: true, muted: true, autoplay: true, 'aria-hidden': 'true' });
@@ -33,7 +36,8 @@ const session = new Session({ store, settings, video, ...(DEMO ? (await import('
     if (name === 'problem') { toast(info.reason === 'full' ? t.full : t.save); return; }
     if (info.lost) lostModel = info.lost;
     if (name === 'off') {
-      words = { text: '', note: '', loose: null, mood: 'listen' };
+      words = { text: '', note: '', mood: 'listen' };
+      listing = false;
       draw();
       if (info.reason) stopped(info.reason);
       return;
@@ -47,17 +51,25 @@ const session = new Session({ store, settings, video, ...(DEMO ? (await import('
     if (lostModel && settings.get('model') === lostModel && lostModel !== id) { toast(t.swapped(labelOf(lostModel), labelOf(id))); settings.set('model', 'auto'); }
     lostModel = null;
   },
-  words(text, final) { words.text = text; words.loose = null; words.mood = final ? 'happy' : 'write'; drawWords(); if (final) soon(() => { words.mood = 'listen'; if (!words.loose) words.text = ''; drawWords(); }, 3200); },
+  words(text, step) {
+    clearTimeout(wordTimer);
+    words.text = text; words.mood = step === 'done' ? 'happy' : 'write'; words.note = step === 'wait' ? t.adding : '';
+    drawWords();
+    wordTimer = setTimeout(() => { words.mood = 'listen'; words.text = words.note = ''; drawWords(); }, step === 'done' ? 3200 : 9000);
+  },
   level(v) { app.style.setProperty('--level', v.toFixed(2)); },
-  loose(l) { words.loose = l; words.text = l.text; words.mood = 'worry'; drawWords(); soon(() => { if (words.loose === l) { words.loose = null; words.text = ''; words.mood = 'listen'; drawWords(); } }, 12000); },
-  item(kind, item, undo) {
-    if (kind === 'add') { navigator.vibrate?.(25); flash(); scrollTop(); }
-    if (kind === 'photo') flash();
-    if (kind === 'remove') toast(t.deleted(item.name || t.thing), undo);
+  item(kind, item, talk, undo) {
+    if (kind === 'photo') { flash(); return; }
+    if (kind === 'remove') { hot.delete(item.id); toast(t.deleted(item.name || t.thing), undo); return; }
+    if (kind === 'tidy') return; // already on the screen; only its words got better
+    if (talk !== hotTalk) { const was = [...hot.keys()]; hot.clear(); hotTalk = talk; for (const id of was) refill(id); }
+    hot.set(item.id, item.note);
+    refill(item.id);
+    if (kind === 'add') { navigator.vibrate?.(25); flash(); }
+    scrollTop();
   },
 });
 let lostModel = null, wordTimer = 0;
-function soon(fn, ms) { clearTimeout(wordTimer); wordTimer = setTimeout(fn, ms); }
 
 function stopped(reason) {
   if (reason === 'blocked') sheet('talk', (close) => [who('worry'), el('h2', {}, t.blockedT), el('p', {}, isIOS() ? t.blockedI : t.blockedA), el('button', { class: 'btn main', onclick: close }, t.ok)]);
@@ -72,16 +84,15 @@ const say = (text, mood = 'smile') => sheet('talk', (close) => [who(mood), el('h
 
 let parts = {};
 const nodes = new Map(); // item id → its tag in the list
+const whole = () => (session.running ? listing : store.items.length > 0); // is this the list screen?
 
 function draw() {
   document.documentElement.lang = settings.get('lang');
   document.title = t.app;
   const live = session.running;
-  const scroll = live === !!parts.stage ? parts.scroll?.scrollTop || 0 : 0;
-  parts.list = el('ul', { class: 'list' });
   parts.stage = live ? stage() : null;
-  parts.hero = live ? null : hero();
-  parts.scroll = el('main', { class: 'scroll' }, parts.hero, parts.list, el('button', { class: 'add', onclick: byHand }, ico('plus'), t.byHand));
+  parts.scroll = el('main', { class: 'scroll' });
+  parts.dock = el('nav', { class: 'dock' });
   const voice = settings.get('voice');
   const view = [
     el('header', { class: 'head' }, el('h1', {}, t.app),
@@ -90,21 +101,45 @@ function draw() {
     DEMO && el('div', { class: 'practice' }, t.demoOn, el('button', { onclick: () => { location.href = location.pathname; } }, t.demoOff)),
     ...(parts.stage || []),
     parts.scroll,
-    el('nav', { class: 'dock' },
-      el('button', { class: 'side', onclick: saveExcel }, ico('sheet'), t.excel),
-      el('button', { class: `main${live ? ' on' : ''}`, onclick: live ? () => session.stop('user') : begin }, el('i', {}, ico(live ? 'stop' : 'mic')), live ? t.stop : t.start),
-      el('button', { class: 'side', onclick: openBox }, ico('box'), t.backup)),
+    parts.dock,
   ].filter(Boolean);
   app.replaceChildren(...view, ...(parts.toast ? [parts.toast] : []));
-  nodes.clear();
-  drawList();
-  parts.scroll.scrollTop = scroll;
+  drawBody();
   drawWords();
 }
 
+/** Everything under the camera: the list (the newest few, or all of it) and the buttons at the bottom. The camera stays as it is. */
+function drawBody() {
+  const live = session.running, all = (parts.whole = whole()), n = (parts.any = store.items.length);
+  app.classList.toggle('listing', live && all);
+  parts.list = el('ul', { class: 'list' });
+  parts.sum = el('small', {}, t.total(n, store.pieces));
+  parts.back = el('button', { onclick: openChanges }, ico('back'), t.undo);
+  parts.scroll.replaceChildren(...[
+    !live && !n && hero(),
+    all && el('div', { class: 'top' }, live ? null : who('smile'), el('div', {}, el('h2', {}, t.list), parts.sum)),
+    (all || !live) && el('div', { class: 'tools' }, n || store.log.length ? parts.back : null, n ? el('button', { onclick: saveExcel }, ico('sheet'), t.excel) : null, el('button', { onclick: byHand }, ico('plus'), t.byHand)),
+    parts.list,
+    all && !n && el('p', { class: 'none' }, t.emptyList),
+    !all && live && el('button', { class: 'see', onclick: () => showList(true) }, ico('list'), (parts.see = el('span', {}))),
+  ].filter(Boolean));
+  nodes.clear();
+  drawList();
+  parts.scroll.scrollTop = 0;
+}
+
+function drawDock() {
+  const live = session.running, n = store.items.length, back = live && listing;
+  parts.dock.replaceChildren(
+    el('button', { class: 'side', 'aria-label': back ? t.camera : t.list, 'aria-pressed': live ? null : String(n > 0), onclick: () => { if (live) showList(!listing); else if (n) scrollTop(); else say(t.emptyList); } },
+      el('i', {}, ico(back ? 'cam' : 'list'), n && !back ? el('em', {}, n > 999 ? '999+' : String(n)) : null), back ? t.camera : t.list),
+    el('button', { class: `main${live ? ' on' : ''}`, onclick: live ? () => session.stop('user') : begin }, el('i', {}, ico(live ? 'stop' : 'mic')), live ? t.stop : t.start),
+    el('button', { class: 'side', onclick: openBox }, el('i', {}, ico('box')), t.backup));
+}
+/** While the camera is on: the whole list with a small camera above it, or the other way round. She can go on talking in both. */
+function showList(on) { listing = on; drawBody(); }
+
 function hero() {
-  const n = store.items.length;
-  if (n) return el('div', { class: 'hero small' }, who('smile'), el('div', { class: 'bubble' }, t.more, el('small', {}, t.total(n, store.pieces))));
   return el('div', { class: 'hero' }, el('div', { class: 'bubble' }, t.hello), who('smile'),
     el('div', { class: 'like' }, el('small', {}, t.likeThis), el('p', { lang: settings.get('talk') }, WORDS[settings.get('talk')].sample)));
 }
@@ -125,11 +160,9 @@ function stage() {
 
 function drawWords() {
   if (!session.running || !parts.caption) return;
-  const text = words.text || words.note || t.listening;
   parts.caption.className = `caption${words.text ? '' : ' quiet'}`;
-  parts.caption.replaceChildren(el('div', {}, text), ...(words.loose ? [el('button', { onclick: () => { const l = words.loose; words.loose = null; words.text = ''; words.mood = 'happy'; drawWords(); session.keep(l).catch(() => toast(t.save)); } }, ico('plus'), t.looseAdd)] : []));
-  const mood = words.note && !words.text ? words.mood : words.mood;
-  if (parts.face.dataset.mood !== mood) { parts.face.dataset.mood = mood; parts.face.innerHTML = mimi(mood); }
+  parts.caption.replaceChildren(el('div', {}, words.text || words.note || t.listening), ...(words.text && words.note ? [el('small', {}, words.note)] : []));
+  if (parts.face.dataset.mood !== words.mood) { parts.face.dataset.mood = words.mood; parts.face.innerHTML = mimi(words.mood); }
 }
 const flash = () => { if (parts.flash) { parts.flash.classList.remove('go'); void parts.flash.offsetWidth; parts.flash.classList.add('go'); } };
 const scrollTop = () => parts.scroll?.scrollTo?.({ top: 0, behavior: 'smooth' });
@@ -141,24 +174,41 @@ function tag(item) {
       el('div', { class: 'pic' }, item.thumb ? el('img', { src: item.thumb, alt: '', decoding: 'async' }) : ico('cam')),
       el('div', { class: 'txt' }, el('b', { class: item.name ? null : 'none' }, item.name || t.noName), item.features.length ? el('ul', {}, item.features.map((f) => el('li', {}, f))) : null),
       el('div', { class: `num${item.qty === 1 ? ' one' : ''}` }, `×${item.qty}`)));
+    const note = hot.get(item.id) && store.log.find((e) => e.id === hot.get(item.id));
+    li.classList.toggle('hot', !!note);
+    if (note) li.append(el('button', { class: 'undo', 'aria-label': `${t.undo}: ${item.name || t.thing}`, onclick: () => takeBack(note) }, ico('back'), t.undo));
     li.firstChild.insertAdjacentHTML('beforeend', '<svg class="string" viewBox="0 0 34 30" aria-hidden="true"><path d="M30 24C20 26 2 24 3 13C4 3 20 6 30 24"/></svg>');
   };
   fill();
   return { li, fill };
 }
 
+const refill = (id) => nodes.get(id)?.fill();
+
+/** One change taken back. It can be put back just as easily. */
+async function takeBack(note) {
+  for (const id of note.ids) { hot.delete(id); refill(id); }
+  const name = store.find(note.ids[0])?.name || t.thing;
+  if (!(await store.undo(note).catch(() => false))) { toast(t.failed); return; }
+  toast(note.kind === 'add' ? t.tookOff(name) : t.tookBack, () => store.undo(note), note.kind === 'add' ? t.putBack : t.redo);
+}
+
 /** Newest first. Only what is new or changed is drawn again. */
 function drawList() {
-  const list = parts.list;
+  const list = parts.list, n = store.items.length;
   if (!list) return;
-  const want = [...store.items].reverse();
+  if (parts.whole !== whole() || !n !== !parts.any) { drawBody(); return; }
+  parts.sum.textContent = t.total(n, store.pieces);
+  if (parts.see) { parts.see.textContent = t.seeAll(n); parts.see.parentNode.hidden = !n; }
+  drawDock();
+  const want = [...store.items].reverse().slice(0, parts.whole ? undefined : 3);
   const keep = new Set(want.map((i) => i.id));
   for (const [id, n] of nodes) if (!keep.has(id)) { n.li.remove(); nodes.delete(id); }
   let at = list.firstChild;
   for (const item of want) {
     let n = nodes.get(item.id);
-    if (!n) { n = tag(item); nodes.set(item.id, n); if (fresh.has(item.id)) n.li.className = 'new'; }
-    else if (changed.has(item.id)) { n.fill(); n.li.classList.remove('changed'); void n.li.offsetWidth; n.li.classList.add('changed'); }
+    if (!n) { n = tag(item); nodes.set(item.id, n); if (fresh.has(item.id)) n.li.classList.add('new'); }
+    else if (changed.has(item.id)) { n.fill(); n.li.classList.remove('changed', 'new'); void n.li.offsetWidth; n.li.classList.add('changed'); }
     if (n.li !== at) list.insertBefore(n.li, at); else at = at.nextSibling;
   }
   fresh.clear(); changed.clear();
@@ -169,12 +219,12 @@ store.on((type, item) => {
   if (type === 'add') fresh.add(item.id);
   if (type === 'change') changed.add(item.id);
   if (type === 'reload') nodes.clear(), parts.list?.replaceChildren();
+  if (type === 'log') { changesOpen?.(); return; }
   if (pending) return;
   pending = true;
   queueMicrotask(() => {
     pending = false;
     drawList();
-    if (!session.running && parts.hero) { const h = hero(); parts.hero.replaceWith(h); parts.hero = h; }
   });
 });
 
@@ -220,11 +270,12 @@ function sheet(kind, make, { onclose } = {}) {
   return me;
 }
 
-function toast(text, undo) {
+let changesOpen = null; // draws the window with the changes again
+function toast(text, undo, label = t.undo) {
   clearTimeout(toast.timer);
   parts.toast?.remove();
   const drop = () => { parts.toast?.remove(); parts.toast = null; };
-  parts.toast = el('div', { class: 'toast', role: 'status' }, el('div', {}, text, undo ? el('button', { onclick: () => { drop(); undo().catch(() => toast(t.failed)); } }, t.undo) : null));
+  parts.toast = el('div', { class: 'toast', role: 'status' }, el('div', {}, text, undo ? el('button', { onclick: () => { drop(); Promise.resolve(undo()).catch(() => toast(t.failed)); } }, label) : null));
   app.append(parts.toast);
   toast.timer = setTimeout(drop, undo ? 9000 : 4200);
 }
@@ -234,7 +285,7 @@ function toast(text, undo) {
 async function byHand() { openItem(await store.add({ name: '', features: [], qty: 1 }), true); }
 
 function openItem(item, isNew = false) {
-  let url = '', gone = false;
+  let url = '', gone = false, note = isNew ? item.note : null, photoNote = isNew ? item.note : null; // everything done in this window is one change
   const shot = el('div', { class: 'shot' }), better = el('div', { class: 'better', role: 'group', 'aria-label': t.better });
   const name = el('input', { type: 'text', value: item.name, maxlength: '120', enterkeyhint: 'done', autocomplete: 'off', placeholder: t.name });
   const text = el('textarea', { rows: '2', placeholder: t.featuresPh, autocapitalize: 'sentences' });
@@ -254,7 +305,7 @@ function openItem(item, isNew = false) {
       if (name.value.trim() !== item.name) patch.name = name.value;
       if (f.join('\n') !== item.features.join('\n')) patch.features = f;
       if (number() !== item.qty) patch.qty = number();
-      if (!gone && Object.keys(patch).length) store.change(item, patch).catch(() => toast(t.save));
+      if (!gone && Object.keys(patch).length) { const was = item.note; store.change(item, { ...patch, by: 'hand' }, { into: note }).catch(() => toast(t.save)); if (item.note !== was) note = item.note; }
     };
     if (now === true) go(); else timer = setTimeout(go, 350);
   };
@@ -263,7 +314,7 @@ function openItem(item, isNew = false) {
   qty.addEventListener('focus', () => qty.select());
   qty.addEventListener('blur', () => { qty.value = String(number()); less.disabled = number() <= 1; write(true); });
 
-  const setPhoto = async (blob) => { await store.setPhoto(item, await readyPhoto(blob)); await show(); };
+  const setPhoto = async (blob) => { const e = await store.setPhoto(item, await readyPhoto(blob), { into: photoNote }); if (e) photoNote = e.id; await show(); };
   const pickFile = () => {
     const input = el('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: async () => { const f = input.files[0]; if (f) { try { await setPhoto(f); } catch { toast(t.failed); } } } });
     return el('label', {}, ico('cam'), item.photo ? t.rephoto : t.photoAdd, input);
@@ -293,18 +344,48 @@ function openItem(item, isNew = false) {
     el('label', { class: 'field' }, el('span', {}, t.name), name),
     el('div', { class: 'field' }, el('span', {}, t.qty), el('div', { class: 'step' }, less, qty, plus)),
     el('label', { class: 'field' }, el('span', {}, t.features), text),
-    item.said ? el('div', { class: 'quote' }, el('small', {}, t.said), item.said) : null,
+    item.said ? el('div', { class: 'quote' }, el('small', {}, t.said), item.said, t.by[item.by] ? el('small', { class: 'by' }, t.by[item.by]) : null) : null,
     el('div', { class: 'two' },
       el('button', { class: 'btn', onclick: async () => { gone = true; clearTimeout(timer); const undo = await store.remove([item]); close(); toast(t.deleted(item.name || t.thing), undo); } }, ico('trash'), t.del),
       el('button', { class: 'btn main', onclick: close }, t.done))],
   { onclose: () => {
     off();
-    if (!gone) { write(true); if (isNew && !name.value.trim() && !text.value.trim() && !item.photo) store.remove([item]); }
+    if (!gone) { write(true); if (isNew && !name.value.trim() && !text.value.trim() && !item.photo) store.forget(item); }
     if (url) URL.revokeObjectURL(url);
     better.cleanup?.();
   } });
   show();
   setTimeout(grow, 0);
+}
+
+// ---- what changed, and taking it back ----
+
+const when = (at) => { const d = new Date(at), l = settings.get('lang') === 'ja' ? 'ja-JP' : 'en-US'; return d.toLocaleString(l, day(d) === day() ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' }); };
+function told(e) {
+  const i = store.find(e.ids[0]), name = i?.name || t.thing;
+  if (e.kind === 'add') return [t.did.add(name), i?.qty > 1 ? `×${i.qty}` : ''];
+  if (e.kind === 'remove') return [e.ids.length > 1 ? t.did.cleared(e.ids.length) : t.did.remove(name), ''];
+  if (e.kind === 'bring') return [t.did.bring(e.ids.length), ''];
+  if (e.kind === 'photo') return [t.did.photo(name), ''];
+  const { before: a, after: b } = e, out = [];
+  if (a.name !== b.name) out.push(`${a.name || t.noName} → ${b.name || t.noName}`);
+  if (a.qty !== b.qty) out.push(`×${a.qty} → ×${b.qty}`);
+  const more = b.features.filter((f) => !a.features.includes(f)), less = a.features.filter((f) => !b.features.includes(f));
+  out.push(...more.map((f) => `+ ${f}`), ...less.map((f) => `− ${f}`));
+  return [t.did.change(name), out.join(', ')];
+}
+function openChanges() {
+  const body = () => {
+    const rows = [...store.log].reverse().filter((e) => store.canUndo(e));
+    return [el('h2', {}, t.changes), el('p', {}, rows.length ? t.changesB : t.noChanges), el('ul', { class: 'log' }, rows.map((e) => {
+      const i = store.find(e.ids[0]), [what, more] = told(e);
+      return el('li', { class: e.undone ? 'undone' : null }, el('div', { class: 'pic' }, i?.thumb ? el('img', { src: i.thumb, alt: '' }) : ico('cam')),
+        el('div', { class: 'what' }, el('b', {}, what), more ? el('span', {}, more) : null, el('small', {}, when(e.at))),
+        el('button', { onclick: (ev) => { ev.currentTarget.disabled = true; hot.clear(); store.undo(e).catch(() => toast(t.failed)); } }, ico(e.undone ? 'again' : 'back'), !e.undone ? t.undo : e.kind === 'add' ? t.putBack : t.redo));
+    }))];
+  };
+  const w = sheet('changes', body, { onclose: () => { changesOpen = null; } });
+  changesOpen = () => { const y = w.win.scrollTop; w.fill(body()); w.win.scrollTop = y; };
 }
 
 // ---- files ----
@@ -472,4 +553,9 @@ else {
   if (settings.key) { keepSafe(); checkKey(settings.key).then((r) => { if (r.ok && r.models.length) reachable = r.models; }); }
   else if (!store.items.length) first('hi');
 }
-if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) {
+  const sw = navigator.serviceWorker, had = !!sw.controller, from = Date.now();
+  sw.register('sw.js').catch(() => {});
+  // a newer version of the app has just come in: show it right away, if she has not started anything yet
+  sw.addEventListener?.('controllerchange', () => { if (had && Date.now() - from < 15000 && !session.running && !open && !document.querySelector('.first')) location.reload(); });
+}

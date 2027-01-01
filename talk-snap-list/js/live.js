@@ -31,15 +31,19 @@ export function closeReason(ev) {
   return 'network';
 }
 
+// A tool call must not get lost because she is already talking about the next thing (Google drops what it was doing
+// when someone talks over it, unless told otherwise), and it is answered at once, so Gemini can wait for the answer.
+// Gemini 4 Live runs tools on the side by default; it has been reported to end such a turn without calling any.
+
 /** The setup message. `level` leaves out newer options one step at a time, for models that refuse them. */
 export function makeSetup({ model, lang, instruction, tools, handle, level = 0 }) {
   const s = {
     model: `models/${model}`,
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Leda' } } } },
     systemInstruction: { parts: [{ text: instruction }] },
-    tools: [{ functionDeclarations: tools }],
+    tools: [{ functionDeclarations: level < 1 ? tools.map((t) => ({ ...t, behavior: 'BLOCKING' })) : tools }],
     // she may stop to look at the product: wait a little before taking it as the end
-    realtimeInputConfig: { automaticActivityDetection: { prefixPaddingMs: 300, silenceDurationMs: 900 } },
+    realtimeInputConfig: { automaticActivityDetection: { prefixPaddingMs: 300, silenceDurationMs: 900 }, ...(level < 2 ? { activityHandling: 'NO_INTERRUPTION' } : {}) },
     inputAudioTranscription: level < 2 ? { languageCodes: [lang === 'ja' ? 'ja-JP' : 'en-US'] } : {},
     outputAudioTranscription: {},
   };
@@ -100,6 +104,8 @@ export class LiveLink {
   /** The microphone rests for a while (a window is open): lets Gemini finish what it already heard. */
   soundEnd() { this.#send({ realtimeInput: { audioStreamEnd: true } }); }
   picture(b64) { return this.#send({ realtimeInput: { video: { data: b64, mimeType: 'image/jpeg' } } }); }
+  /** A written note from the app itself. */
+  note(text) { return this.#send({ realtimeInput: { text } }); }
   answer(functionResponses) { return this.#send({ toolResponse: { functionResponses } }); }
   /** What was said is written down: no need to send it again after a break. */
   settled() {
@@ -131,6 +137,8 @@ export class LiveLink {
       clearTimeout(this.setupTimer); clearTimeout(this.swapTimer);
       const why = closeReason(ev);
       if (was && why !== 'limit' && why !== 'badKey') this.#again();
+      // Google answered and hung up without a reason we know, twice: leave out a newer option
+      else if (why === 'network' && ev?.code && ev.code !== 1006 && (this.odd = (this.odd || 0) + 1) > 1 && this.level < 3) this.#failed('badSetup');
       else this.#failed(why);
     };
   }
