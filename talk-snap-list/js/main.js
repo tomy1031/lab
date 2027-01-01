@@ -106,7 +106,7 @@ function hero() {
   const n = store.items.length;
   if (n) return el('div', { class: 'hero small' }, who('smile'), el('div', { class: 'bubble' }, t.more, el('small', {}, t.total(n, store.pieces))));
   return el('div', { class: 'hero' }, el('div', { class: 'bubble' }, t.hello), who('smile'),
-    el('div', { class: 'like' }, el('small', {}, t.likeThis), el('p', {}, settings.get('talk') === 'ja' ? WORDS.ja.sample : WORDS.en.sample)));
+    el('div', { class: 'like' }, el('small', {}, t.likeThis), el('p', { lang: settings.get('talk') }, WORDS[settings.get('talk')].sample)));
 }
 
 function stage() {
