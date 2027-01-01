@@ -76,7 +76,8 @@ snap('09-camera');
 // the whole list is one tap away, the camera and the microphone go on
 const line = G(), video = P.d.querySelector('video.cam, .finder video'), heard = line.sound;
 P.press(t.list); assert.ok(P.d.querySelector('#app.listing')); assert.equal(P.d.querySelector('.finder video'), video, 'the camera picture was not touched'); assert.ok(P.shown().includes(t.total(3, 9))); assert.ok(P.byText(t.excel) && P.byText(t.undo)); snap('09-list');
-await nap(150); assert.equal(G(), line); assert.ok(line.sound > heard, 'still listening');
+const stop = P.byText(t.stop), card = P.d.querySelector('.list .tag'); G().tell({ serverContent: { inputTranscription: { text: lang === 'ja' ? 'ね' : ' ok' } } });
+await nap(150); assert.ok(stop.isConnected && card.isConnected, 'nothing is swapped under her finger while words come in'); assert.equal(G(), line); assert.ok(line.sound > heard, 'still listening');
 
 // the line drops in the middle of a sentence
 X.cam.show('candle'); X.loud = 0.12; await nap(150); const before = google.lines.length; G().drop();
