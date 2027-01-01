@@ -40,7 +40,7 @@ test('opens, hears, and gets calls', async () => {
   await until(() => l.ready);
   const s = S.lines[0].setup;
   assert.equal(s.model, 'models/a'); assert.deepEqual(s.generationConfig.responseModalities, ['AUDIO']);
-  assert.ok(s.contextWindowCompression && s.sessionResumption); assert.equal(s.tools[0].functionDeclarations.length, 4);
+  assert.ok(s.contextWindowCompression && s.sessionResumption); assert.equal(s.tools[0].functionDeclarations.length, 5); assert.ok(s.tools[0].functionDeclarations.every((t) => t.behavior === 'BLOCKING')); assert.equal(s.realtimeInputConfig.activityHandling, 'NO_INTERRUPTION');
   S.lines[0].tell({ serverContent: { inputTranscription: { text: 'a mug' } } });
   S.lines[0].tell({ toolCall: { functionCalls: [{ id: '1', name: 'add_item', args: {} }] } });
   S.lines[0].tell({ serverContent: { turnComplete: true } });
@@ -99,6 +99,11 @@ test('wrong key and used-up limit stop at once, with the reason', async () => {
     assert.equal(log.states.at(-1)[1].reason, want); assert.equal(S.lines.length, 1); S.close();
   }
   assert.equal(closeReason({ code: 1006, reason: '' }), 'network');
+});
+
+test('Google hangs up without a reason it gave before: tries with fewer options', async () => {
+  const S = await server((L) => { if (L.setup.tools[0].functionDeclarations[0].behavior) L.ws.close(1011, 'Internal error encountered.'); else ok(L); }), { l } = link(S);
+  await until(() => l.ready); assert.equal(l.level, 1); assert.equal(S.lines.length, 3); assert.ok(l.note('APP: hello')); await until(() => S.lines[2].got.at(-1).realtimeInput?.text === 'APP: hello'); l.end(); S.close();
 });
 
 test('an old talk that cannot be continued: starts a new one', async () => {

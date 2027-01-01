@@ -45,11 +45,21 @@ h2:lang(ja), .bubble:lang(ja), .like p:lang(ja) { word-break: keep-all; overflow
 .like { margin-top: 22px; width: 100%; max-width: 21rem; }
 .like small { display: block; font-size: 15px; color: var(--soft); margin-bottom: 8px; font-weight: 500; }
 .like p { background: var(--butter); border-radius: 22px; padding: 14px 18px; font-size: 18px; font-weight: 500; text-wrap: balance; }
-.hero.small { flex-direction: row; text-align: left; gap: 12px; padding: 2px 0 14px; }
-.hero.small .who { width: 84px; flex: none; order: -1; }
-.hero.small .bubble { margin: 0; padding: 12px 18px; font-size: 18px; flex: 1; max-width: none; }
-.hero.small .bubble small { display: block; font-size: 15px; font-weight: 500; color: var(--soft); }
-.hero.small .bubble::after { left: -10px; bottom: auto; top: 50%; margin: -12px 0 0; width: 14px; height: 24px; clip-path: path("M14 0V24Q12 14 0 12Q12 10 14 0Z"); }
+
+/* ---- the list screen ---- */
+.top { display: flex; align-items: center; gap: 12px; padding: 2px 0 12px; }
+.top .who { width: 74px; flex: none; }
+.top h2 { font-size: 30px; font-weight: 700; line-height: 1.15; }
+.top small { display: block; font-size: 16px; color: var(--soft); }
+.tools { display: flex; gap: 8px; margin-bottom: 16px; }
+.tools button { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 4px 8px; border-radius: 24px; background: #fff; font-weight: 600; font-size: 16px; line-height: 1.15; white-space: nowrap; box-shadow: 0 3px 0 rgba(214, 64, 122, .16); }
+.tools button:lang(ja) { font-size: 15px; gap: 5px; padding: 4px; }
+.tools button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(214, 64, 122, .16); }
+.tools .ico { width: 21px; height: 21px; color: var(--berry); }
+.hero + .tools { max-width: 17rem; margin: 22px auto 0; }
+.see { width: 100%; min-height: 52px; margin-top: 14px; border-radius: 26px; background: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 16px; box-shadow: 0 3px 0 rgba(214, 64, 122, .16); }
+.see .ico { width: 21px; height: 21px; color: var(--berry); }
+.none { text-align: center; color: var(--soft); font-size: 17px; padding: 18px 12px; text-wrap: balance; }
 
 /* ---- showing and telling ---- */
 .stage { position: relative; flex: none; margin: 2px 16px 0; }
@@ -65,8 +75,15 @@ h2:lang(ja), .bubble:lang(ja), .like p:lang(ja) { word-break: keep-all; overflow
 .caption { position: relative; flex: 1; min-width: 0; background: #fff; border-radius: 22px; padding: 11px 16px; font-size: 17px; font-weight: 500; line-height: 1.35; box-shadow: 0 3px 0 rgba(214, 64, 122, .16); min-height: 46px; max-height: 92px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: auto; overflow-wrap: anywhere; margin-right: 2px; }
 .caption::before { content: ""; position: absolute; left: -9px; bottom: 16px; width: 12px; height: 18px; background: #fff; clip-path: path("M12 0V18Q9 9 0 12Q9 6 12 0Z"); }
 .caption.quiet { color: var(--soft); }
-.caption button { align-self: flex-start; display: flex; align-items: center; gap: 6px; margin-top: 8px; min-height: 40px; padding: 0 16px 0 12px; border-radius: 20px; background: var(--berry); color: #fff; font-weight: 600; font-size: 16px; flex: none; }
-.caption button .ico { width: 18px; height: 18px; }
+.caption small { font-size: 14px; color: var(--soft); flex: none; }
+/* the whole list is in front: the camera goes on in a small picture above it */
+.listing .stage { display: flex; align-items: center; gap: 2px; margin-bottom: 8px; }
+.listing .stage::before, .listing .tongue { display: none; }
+.listing .finder { width: 116px; height: 108px; flex: none; border-width: 5px; border-radius: 26px; }
+.listing .peek { flex: 1; min-width: 0; margin: 0; align-items: center; gap: 8px; padding-left: 8px; }
+.listing .peek .who { width: 50px; }
+.listing .caption { font-size: 16px; max-height: 100px; }
+.listing .top { padding-top: 4px; }
 
 /* ---- the list: each thing hangs on its own tag ---- */
 .list { display: grid; gap: 12px; padding: 0; list-style: none; }
@@ -86,7 +103,11 @@ h2:lang(ja), .bubble:lang(ja), .like p:lang(ja) { word-break: keep-all; overflow
 .num.one { background: #fff; color: var(--ink); }
 .new .tag { animation: hang .9s cubic-bezier(.3, 1.5, .5, 1) both; transform-origin: 18px 50%; }
 .changed .num, .changed .txt { animation: pulse .7s ease-out; }
-.add { width: 100%; min-height: 58px; margin-top: 14px; border-radius: 29px; border: 2.5px dashed var(--rose); background: rgba(255, 255, 255, .6); display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 16px; color: var(--soft); }
+/* what Mimi has just written can be taken back right on the tag */
+.list > li { position: relative; }
+.list .undo { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 14px 0 10px; border-radius: 22px; background: #fff; font-weight: 600; font-size: 15px; box-shadow: 0 0 0 2.5px var(--rose) inset; }
+.list .undo .ico { width: 19px; height: 19px; color: var(--berry); }
+.hot .txt ul { margin-right: 92px; min-height: 48px; align-content: flex-start; }
 
 /* ---- bottom ---- */
 .dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; grid-template-columns: 1fr 116px 1fr; align-items: end; justify-items: center; padding: 22px 12px calc(var(--bot) + 10px); pointer-events: none; }
@@ -94,7 +115,9 @@ h2:lang(ja), .bubble:lang(ja), .like p:lang(ja) { word-break: keep-all; overflow
 .dock button { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 3px; font-weight: 600; font-size: 14px; min-width: 84px; padding: 8px 6px; border-radius: 20px; white-space: nowrap; }
 .dock button:active { background: var(--pink); }
 .dock .side .ico { width: 30px; height: 30px; }
-.dock .side.dim { color: #a98a9a; }
+.dock .side i { position: relative; }
+.dock .side em { position: absolute; left: 20px; top: -9px; min-width: 24px; padding: 0 6px; border-radius: 12px; background: var(--berry); color: #fff; font-style: normal; font-size: 14px; line-height: 24px; text-align: center; box-shadow: 0 0 0 2.5px #fff; }
+.dock .side[aria-pressed=true] { background: var(--pink); }
 .dock .main { padding: 0; gap: 4px; margin-top: -26px; font-size: 16px; }
 .dock .main:active { background: none; }
 .dock .main i { position: relative; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--berry); border: 5px solid #fff; box-shadow: 0 5px 0 var(--berry2), 0 0 0 calc(var(--level, 0) * 16px) rgba(214, 64, 122, .28); transition: box-shadow .12s linear; }
@@ -146,9 +169,21 @@ h2:lang(ja), .bubble:lang(ja), .like p:lang(ja) { word-break: keep-all; overflow
 .step button:disabled { background: var(--rose); }
 .step input { width: 110px; text-align: center; font-size: 26px; font-weight: 600; padding: 8px; }
 .quote { margin-top: 16px; background: var(--lilac); border-radius: 22px; padding: 12px 18px; font-size: 16px; overflow-wrap: anywhere; }
-.quote small { display: block; font-size: 14px; color: var(--soft); font-weight: 600; margin-bottom: 2px; }
+.quote small { display: block; font-size: 14px; color: var(--soft); font-weight: 600; margin-bottom: 2px; } .quote .by { margin: 6px 0 0; font-weight: 500; }
 .two { display: grid; grid-template-columns: auto 1fr; gap: 10px; margin-top: 6px; }
 .two .btn { padding: 8px 20px; }
+
+/* ---- what changed ---- */
+.win.changes p { color: var(--soft); }
+.log { list-style: none; padding: 0; margin-top: 14px; display: grid; gap: 9px; }
+.log li { display: flex; align-items: center; gap: 11px; background: #fff; border-radius: 22px; padding: 9px 10px; }
+.log .pic { width: 54px; height: 54px; border-radius: 15px; background: var(--pink); border: 0; } .log .pic img { border-radius: 15px; } .log .pic .ico { width: 24px; height: 24px; }
+.log .what { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.log b { display: block; font-weight: 600; font-size: 16px; } .log span { display: block; font-size: 15px; } .log small { font-size: 14px; color: var(--soft); }
+.log button { display: flex; align-items: center; gap: 5px; flex: none; min-height: 44px; padding: 0 13px 0 9px; border-radius: 22px; background: var(--berry); color: #fff; font-weight: 600; font-size: 15px; max-width: 42%; line-height: 1.15; text-align: left; }
+.log button .ico { width: 19px; height: 19px; }
+.log .undone .what, .log .undone .pic { opacity: .55; } .log .undone .what b { text-decoration: line-through; }
+.log .undone button { background: #fff; color: var(--ink); box-shadow: 0 0 0 2.5px var(--rose) inset; }
 
 /* ---- settings ---- */
 .set { margin-top: 20px; } .set h3 { font-size: 16px; font-weight: 600; color: var(--soft); margin: 0 0 8px 4px; }

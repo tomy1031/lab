@@ -79,13 +79,13 @@ test('Backup: save, clear, bring back; twice changes nothing; the newer one wins
   const b = await s.add({ name: 'plate', features: [], qty: 1 });
   const photo = jpg(800, 600, '#123456', 'A');
   await s.setPhoto(a, photo);
-  const before = JSON.stringify(s.items.map(({ ref, ...i }) => i));
+  const before = JSON.stringify(s.items.map(({ ref, note, ...i }) => i));
   const file = await makeBackup(s);
   await s.remove(s.items); assert.equal(s.items.length, 0);
   const s2 = await new Store('t1').open(); assert.equal(s2.items.length, 0, 'still empty after opening the app again');
   const rows = await readBackup(file);
   assert.equal(await s2.bring(rows), 2);
-  assert.equal(JSON.stringify(s2.items.map(({ ref, ...i }) => i)), before);
+  assert.equal(JSON.stringify(s2.items.map(({ ref, note, ...i }) => i)), before);
   const back = await s2.photo(s2.items[0]);
   assert.deepEqual(Buffer.from(await back.blob.arrayBuffer()), Buffer.from(await photo.blob.arrayBuffer()));
   assert.equal(await s2.bring(rows), 0);
@@ -108,4 +108,37 @@ test('200 things with big photos: Excel and backup stay quick', async () => {
   const p = jpg(1280, 1200, '#aa5577', 'big'), rows = Array.from({ length: 200 }, (_, i) => ({ name: `thing ${i}`, features: ['a', 'b'], qty: i + 1, photo: p }));
   const t = Date.now(); const f = await buildXlsx(rows, WORDS.en.xlsx);
   assert.ok(Date.now() - t < 8000); assert.ok(f.size > 1e6);
+});
+
+test('a list saved by the first version is still there, with its photos', async () => {
+  const wait = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const open = indexedDB.open('old', 1); open.onupgradeneeded = () => { open.result.createObjectStore('items', { keyPath: 'id' }); open.result.createObjectStore('photos', { keyPath: 'id' }); };
+  const db = await wait(open), tx = db.transaction(['items', 'photos'], 'readwrite'), p = jpg(400, 300, '#22aa88', 'old'), buf = await p.blob.arrayBuffer();
+  const row = (id, order, more = {}) => ({ id, order, name: `thing ${id}`, features: ['soft'], qty: 3, said: 'soft thing', thumb: p.thumb, photo: { w: 400, h: 300 }, createdAt: order, updatedAt: order, ...more });
+  for (const r of [row('b-2', 20), row('a-1', 10), row('c-3', 30, { gone: true })]) { tx.objectStore('items').put(r); tx.objectStore('photos').put({ id: r.id, buf, type: 'image/jpeg' }); }
+  await new Promise((r) => { tx.oncomplete = r; }); db.close();
+  const s = await new Store('old').open();
+  assert.deepEqual(s.items.map((i) => [i.name, i.qty, i.features.join()]), [['thing a-1', 3, 'soft'], ['thing b-2', 3, 'soft']]);
+  assert.deepEqual(Buffer.from(await (await s.photo(s.items[0])).blob.arrayBuffer()), Buffer.from(buf)); assert.deepEqual(s.log, []);
+});
+
+test('every change can be taken back later, after the app was closed, and done again', async () => {
+  const open = () => new Store('log').open(), p1 = jpg(300, 300, '#ff0000', '1'), p2 = jpg(300, 300, '#0000ff', '2'), bytes = async (s, i) => Buffer.from(await (await s.photo(i)).blob.arrayBuffer());
+  const b1 = Buffer.from(await p1.blob.arrayBuffer()), b2 = Buffer.from(await p2.blob.arrayBuffer());
+  let s = await open();
+  const a = await s.add({ name: 'mug', features: ['blue'], qty: 2, by: 'gemini' }); await s.setPhoto(a, p1); await s.add({ name: 'plate', by: 'app' });
+  await s.change(a, { qty: 5, name: 'big mug' }); await s.change(a, { said: 'x' }); await s.change(a, { qty: 5 }); await s.setPhoto(a, p2);
+  const first = s.log.find((e) => e.kind === 'change').id; await s.change(a, { name: 'big mugs' }, { into: first }); await s.change(a, { name: 'big mug' }, { into: first });
+  assert.deepEqual(s.log.map((e) => e.kind), ['add', 'add', 'change', 'photo']);
+  s = await open(); const note = (k, n = 0) => s.log.filter((e) => e.kind === k)[n], mug = () => s.find(a.id);
+  assert.deepEqual(await bytes(s, mug()), b2); await s.undo(note('photo')); assert.deepEqual(await bytes(s, mug()), b1); assert.equal(mug().thumb, p1.thumb); await s.undo(note('photo')); assert.deepEqual(await bytes(s, mug()), b2);
+  await s.undo(note('change')); assert.deepEqual([mug().name, mug().qty], ['mug', 2]); await s.undo(note('change')); assert.deepEqual([mug().name, mug().qty], ['big mug', 5]);
+  await s.undo(note('add')); assert.equal(s.items.length, 1); assert.equal(s.canUndo(note('change')), false, 'not while the thing is off the list');
+  s = await open(); assert.equal(s.items.length, 1); await s.undo(note('add')); assert.deepEqual(s.items.map((i) => i.name), ['big mug', 'plate']); assert.deepEqual(await bytes(s, mug()), b2);
+  // the whole list cleared, the app closed, and back
+  await s.remove(s.items); s = await open(); assert.equal(s.items.length, 0); await s.undo(note('remove')); assert.deepEqual(s.items.map((i) => i.name), ['big mug', 'plate']); assert.deepEqual(await bytes(s, mug()), b2);
+  // a week later the old things are gone for good
+  await s.undo(note('remove')); const real = Date.now; Date.now = () => real() + 8 * 24 * 3600e3;
+  s = await open(); assert.equal(s.log.length, 0); assert.equal(s.find(a.id), null);
+  Date.now = real; const left = await new Promise((r) => { const q = s.db.transaction('photos').objectStore('photos').getAllKeys(); q.onsuccess = () => r(q.result); }); assert.deepEqual(left, [], 'no photo left behind');
 });
