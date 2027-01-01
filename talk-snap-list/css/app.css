@@ -69,7 +69,7 @@ a { color: var(--berry2); font-weight: 600; }
 .tag { position: relative; width: 100%; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 12px 14px 12px 34px; min-height: 112px; border-radius: 52px 20px 20px 52px; background: var(--tint, #fff); box-shadow: 0 0 0 3px #fff, 0 5px 0 2px rgba(91, 42, 69, .1); }
 .tag::before { content: ""; position: absolute; left: 11px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: var(--milk); box-shadow: inset 0 0 0 2.5px var(--ink); }
 .tag .string { position: absolute; left: -12px; top: 50%; width: 34px; height: 30px; margin-top: -25px; fill: none; stroke: var(--berry); stroke-width: 2.6; stroke-linecap: round; pointer-events: none; }
-li:nth-child(5n+1) .tag { --tint: var(--pink); } li:nth-child(5n+2) .tag { --tint: var(--butter); } li:nth-child(5n+3) .tag { --tint: var(--mint); } li:nth-child(5n+4) .tag { --tint: var(--lilac); } li:nth-child(5n) .tag { --tint: var(--sky); }
+.t1 { --tint: var(--pink); } .t2 { --tint: var(--butter); } .t3 { --tint: var(--mint); } .t4 { --tint: var(--lilac); } .t0 { --tint: var(--sky); }
 .pic { width: 88px; height: 88px; flex: none; border-radius: 18px; background: #fff center/cover no-repeat; border: 3px solid #fff; display: grid; place-items: center; color: var(--rose); overflow: hidden; }
 .pic img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 14px; }
 .pic .ico { width: 32px; height: 32px; }
@@ -129,7 +129,7 @@ li:nth-child(5n+1) .tag { --tint: var(--pink); } li:nth-child(5n+2) .tag { --tin
 .shot button, .shot label { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 22px; background: rgba(255, 255, 255, .95); color: var(--ink); font-weight: 600; cursor: pointer; }
 .shot .snap { left: 50%; right: auto; transform: translateX(-50%); background: var(--berry); color: #fff; }
 .better { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
-.better button { width: 62px; height: 62px; border-radius: 16px; border: 3px solid #fff; overflow: hidden; background: #fff; }
+.better button { padding: 0; width: 62px; height: 62px; border-radius: 16px; border: 3px solid #fff; overflow: hidden; background: #fff; }
 .better button[aria-pressed=true] { border-color: var(--berry); }
 .better img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .field { display: block; margin-top: 14px; }

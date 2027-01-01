@@ -40,12 +40,12 @@ export function makeSetup({ model, lang, instruction, tools, handle, level = 0 }
     tools: [{ functionDeclarations: tools }],
     // she may stop to look at the product: wait a little before taking it as the end
     realtimeInputConfig: { automaticActivityDetection: { prefixPaddingMs: 300, silenceDurationMs: 900 } },
-    inputAudioTranscription: level < 1 ? { languageCodes: [lang === 'ja' ? 'ja-JP' : 'en-US'] } : {},
+    inputAudioTranscription: level < 2 ? { languageCodes: [lang === 'ja' ? 'ja-JP' : 'en-US'] } : {},
     outputAudioTranscription: {},
   };
   if (level < 3) {
     // a short memory is enough here, and it keeps a free key inside its limit
-    s.contextWindowCompression = level < 2 ? { triggerTokens: '24000', slidingWindow: { targetTokens: '8000' } } : { slidingWindow: {} };
+    s.contextWindowCompression = level < 1 ? { triggerTokens: '24000', slidingWindow: { targetTokens: '8000' } } : { slidingWindow: {} };
     s.sessionResumption = handle ? { handle } : {};
   }
   return s;
