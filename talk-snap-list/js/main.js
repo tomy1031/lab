@@ -118,7 +118,7 @@ function drawBody() {
   parts.scroll.replaceChildren(...[
     !live && !n && hero(),
     all && el('div', { class: 'top' }, live ? null : who('smile'), el('div', {}, el('h2', {}, t.list), parts.sum)),
-    (all || !live) && el('div', { class: 'tools' }, n || store.log.length ? parts.back : null, n ? el('button', { onclick: saveExcel }, ico('sheet'), t.excel) : null, el('button', { onclick: byHand }, ico('plus'), t.byHand)),
+    (all || !live) && el('div', { class: 'tools' }, n || store.log.length ? parts.back : null, n ? el('button', { onclick: saveExcel }, ico('sheet'), t.excel) : null, el('button', { 'aria-label': t.byHand, onclick: byHand }, ico('plus'), all ? t.byHandS : t.byHand)),
     parts.list,
     all && !n && el('p', { class: 'none' }, t.emptyList),
     !all && live && el('button', { class: 'see', onclick: () => showList(true) }, ico('list'), (parts.see = el('span', {}))),
@@ -363,7 +363,10 @@ function openItem(item, isNew = false) {
 const when = (at) => { const d = new Date(at), l = settings.get('lang') === 'ja' ? 'ja-JP' : 'en-US'; return d.toLocaleString(l, day(d) === day() ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' }); };
 function told(e) {
   const i = store.find(e.ids[0]), name = i?.name || t.thing;
-  if (e.kind === 'add') return [t.did.add(name), i?.qty > 1 ? `×${i.qty}` : ''];
+  if (e.kind === 'add') { // as it was then, before later changes
+    const then = store.log.find((x) => x.kind === 'change' && x.ids[0] === e.ids[0])?.before || i;
+    return [t.did.add(then?.name || name), then?.qty > 1 ? `×${then.qty}` : ''];
+  }
   if (e.kind === 'remove') return [e.ids.length > 1 ? t.did.cleared(e.ids.length) : t.did.remove(name), ''];
   if (e.kind === 'bring') return [t.did.bring(e.ids.length), ''];
   if (e.kind === 'photo') return [t.did.photo(name), ''];
@@ -375,6 +378,7 @@ function told(e) {
   return [t.did.change(name), out.join(', ')];
 }
 function openChanges() {
+  parts.toast?.remove(); parts.toast = null;
   const body = () => {
     const rows = [...store.log].reverse().filter((e) => store.canUndo(e));
     return [el('h2', {}, t.changes), el('p', {}, rows.length ? t.changesB : t.noChanges), el('ul', { class: 'log' }, rows.map((e) => {
@@ -547,7 +551,7 @@ addEventListener('pagehide', () => session.stop('user'));
 
 try { await store.open(); }
 catch (e) { console.warn('store', e); app.textContent = t.failed; throw e; }
-if (DEMO) { await store.remove(store.items); draw(); }
+if (DEMO) { await store.wipe(); draw(); }
 else {
   draw();
   if (settings.key) { keepSafe(); checkKey(settings.key).then((r) => { if (r.ok && r.models.length) reachable = r.models; }); }

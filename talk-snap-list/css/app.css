@@ -116,7 +116,7 @@ h2:lang(ja), .bubble:lang(ja), .like p:lang(ja) { word-break: keep-all; overflow
 .dock button:active { background: var(--pink); }
 .dock .side .ico { width: 30px; height: 30px; }
 .dock .side i { position: relative; }
-.dock .side em { position: absolute; left: 20px; top: -9px; min-width: 24px; padding: 0 6px; border-radius: 12px; background: var(--berry); color: #fff; font-style: normal; font-size: 14px; line-height: 24px; text-align: center; box-shadow: 0 0 0 2.5px #fff; }
+.dock .side em { position: absolute; left: 23px; top: -11px; min-width: 24px; padding: 0 6px; border-radius: 12px; background: var(--berry); color: #fff; font-style: normal; font-size: 14px; line-height: 24px; text-align: center; box-shadow: 0 0 0 2.5px #fff; }
 .dock .side[aria-pressed=true] { background: var(--pink); }
 .dock .main { padding: 0; gap: 4px; margin-top: -26px; font-size: 16px; }
 .dock .main:active { background: none; }
