@@ -189,6 +189,8 @@ export class Store {
     this.#keepLog();
     await this.remove([item], { log: false });
   }
+  /** Everything gone, notes too (practice mode starts fresh each time). */
+  async wipe() { this.log = []; this.#keepLog(); await this.remove(this.items, { log: false }); this.away.clear(); }
   async #takeOff(gone) {
     const set = new Set(gone);
     this.items = this.items.filter((i) => !set.has(i));

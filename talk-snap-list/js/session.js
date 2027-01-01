@@ -164,11 +164,12 @@ export class Session {
     if (!t || (!this.talking && now - t.to > 4000)) { t = this.#newTalk(now - 1500); t.to = now; } // too quiet for the gate, but Gemini heard it
     else if (prev && !prev.over && now - t.from < 450 && now - prev.to < 2000) t = prev; // the written words come a moment after the voice
     if (!this.talking) t.to = Math.max(t.to, now - 500);
+    const was = t.text;
     t.raw += text;
     t.text = tidy(t.raw);
     this.on.words(t.text, t.called ? 'done' : 'hear');
     t.heardAt = now;
-    for (const i of t.items) if (this.store.has(i)) this.store.change(i, { said: t.text }, { log: false }); // the last words came after the thing was written down
+    for (const i of new Set(t.items)) if (this.store.has(i) && i.said.endsWith(was)) this.store.change(i, { said: `${i.said.slice(0, i.said.length - was.length)}${was ? '' : ' '}${t.text}` }, { log: false }); // the last words came after the thing was written down
   }
   get #lang() { return this.d.settings.get('talk'); }
 
