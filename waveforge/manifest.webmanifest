@@ -1,0 +1,17 @@
+{
+  "name": "WAVEFORGE — 音を鍛えて斬る VR リズムアクション",
+  "short_name": "WAVEFORGE",
+  "description": "音楽に合わせて飛んでくる音晶を 6 つの武器で斬る VR リズムアクション。自分の曲から譜面を自動で作れて、オフラインでも遊べます。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#070a14",
+  "theme_color": "#070a14",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

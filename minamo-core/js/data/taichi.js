@@ -1,0 +1,39 @@
+// js/data/taichi.js — 太極拳の 部品と パターン。「腕を ひらく・引く ときに 吸い、押す・下ろす ときに 吐く」で そろえてある。
+// VR で 足もとが 見えない ことが あるので、うしろへ 下がる 動きは 入れず、足は その場か、一歩 前だけに している。
+import './poses_taichi.js';
+import { say, on } from './kit.js';
+import { alt, Q1 } from './qigong.js';
+const B = (name, n, make, prac, o = {}) => ({ g: 'taichi', zone: 'stand', at: 'stand', even: 1, name, n, make, prac: { base: 'qStand', ...prac }, ...o }), T2 = { i: 4.6, o: 5.4 };
+
+export const TAICHI_BLOCKS = {
+  x1: B(['はじまりの動き', 'Opening the Form'], [2, 6], (c, n) => [say('x10', 'floatUp', 6), say('x11', 'sinkDn', 6), alt(n, [['floatUp', 'sinkDn']], { 0: c.first && 'x02', 2: c.word() }, Q1)], { seq: ['floatUp', 'sinkDn'], say: ['x10', 'x11'] }, { even: 0 }),
+  x2: B(['雲の手', 'Cloud Hands'], [4, 12], (c, n) => [say('x20', 'cloudR', 6), say('x21', ['cloudOutR', 'cloudL'], 6), alt(n, [[['cloudOutL', 'cloudR'], ['cloudOutR', 'cloudL']]], { 0: c.first && 'x22', 2: 'x02', 5: c.word(), 8: c.word() }, { i: 4.6, o: 4.6 }), say('q09', 'qStand', 5)], { base: 'cloudL', seq: [['cloudOutL', 'cloudR'], ['cloudOutR', 'cloudL']], say: ['x20', 'x22'] }, { even: 0 }),
+  x3: B(['馬のたてがみ', "Wild Horse's Mane"], [2, 6], (c, n) => [say('x30', 'ballL', 6), say('x31', 'maneR', 7), say('x32', 'ballR', 6), alt(n, [['ballR', 'maneL'], ['ballL', 'maneR']], { 2: c.word() }, { i: 4.4, o: 5.6 }), say('q09', 'qStand', 5)], { base: 'ballL', seq: ['ballL', 'maneR', 'ballR', 'maneL'], say: ['x30', 'x31'] }, { turn: 24 }),
+  x4: B(['白い鶴', 'White Crane'], [2, 6], (c, n) => [say('x40'), say('x41', 'craneR', 7), say('x42', 'qStand', 6), alt(n, [['craneL', 'qStand'], ['craneR', 'qStand']], { 0: c.first && 'q08', 2: c.word() }, { i: 4.6, o: 5.4 })], { seq: ['craneR', 'qStand', 'craneL', 'qStand'], say: ['x41', 'x42'] }, { turn: 14 }),
+  x5: B(['ひざの前をはらう', 'Brush Knee and Push'], [2, 6], (c, n) => [say('x50'), say('x51', 'loadR', 6), say('x52', 'brushR', 8), say('x53', 'loadL', 6), alt(n, [['loadL', 'brushL'], ['loadR', 'brushR']], { 0: c.first && 'x03', 2: c.word() }, T2), say('q09', 'qStand', 5)], { base: 'loadR', seq: ['loadR', 'brushR', 'loadL', 'brushL'], say: ['x51', 'x52'] }, { turn: 24 }),
+  x6: B(['腕をまわす', 'Rolling the Arms'], [2, 8], (c, n) => [say('x60', 'qStand', 4), say('x61', 'armOpenR', 7), say('x62', ['armEarR', 'armRollR'], 7), say('x63', 'armOpenL', 5), alt(n, [['armOpenL', ['armEarL', 'armRollL']], ['armOpenR', ['armEarR', 'armRollR']]], { 0: c.first && 'x03', 2: c.word(), 5: c.word() }, T2)], { base: 'armRollL', seq: ['armOpenR', ['armEarR', 'armRollR'], 'armOpenL', ['armEarL', 'armRollL']], say: ['x61', 'x62'] }, { turn: 16 }),
+  x7: B(['鳥の尾をなでる', "Grasp the Bird's Tail"], [3, 9], (c, n) => [say('x70', 'ballL', 6), say('x71', 'tailWardR', 7), say('x72', 'tailDrawR', 6), say('x73', 'tailPressR', 6), say('x74', 'tailBackR', 6), say('x75', 'tailPushR', 6), { b: n, ...T2, seq: [...TAIL('L', 'R'), ...TAIL('R', 'L')], at: { 1: c.first && 'x02', 4: c.word(), 7: c.word() } }, say('q09', 'qStand', 5)], { base: 'ballL', seq: ['ballL', 'tailWardR', 'tailDrawR', 'tailPressR', 'tailBackR', 'tailPushR', 'ballR', 'tailWardL', 'tailDrawL', 'tailPressL', 'tailBackL', 'tailPushL'], say: ['x71', 'x72', 'x73', 'x74', 'x75'] }, { even: 3, turn: 28 }),
+};
+/** 鳥の 尾の 三呼吸。s: 前に 出る 足、b: はじめに 玉を だく 側 */
+function TAIL(s, b) { return [['ball' + b, 'tailWard' + s], ['tailDraw' + s, 'tailPress' + s], ['tailBack' + s, 'tailPush' + s]]; }
+
+const words = ['x03', 'q06', 'x04', 'good', 'x02', 'k4', 'q94', 'x22', 'soften'];
+const open = { name: ['しずかに立つ', 'Stand Quietly'], make: (P, { br, brief }) => [say(P.hello, 'stand', 3), say('q03', 'qStand', 4), ...on(!brief, say('q04'), say('nopain')), { b: br, i: 4, o: 6, cue: Math.min(2, br) }] };
+/** おわり：もう一度 腕を 上げて 下ろし、両手を 下腹に 重ねる */
+const close = { name: ['しずまる', 'Settling'], make: (P, { last }) => [say('x90', ['floatUp', 'sinkDn', 'qStand'], 12), say('q90', 'dantian', 6), say('q91'), { b: last, i: 4, o: 6.5, cue: 1, eyes: 1 }, say('q92')], max: 9 };
+const base = { g: 'taichi', base: 'stand', words, open, close, mins: [5, 10, 15], std: 10, music: 'kalimba', sky: ['dawn', 'morning'] }, ALL = ['swing', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7'];
+
+/** 流れで ひと通り。[吸う 姿, 吐く 姿, 名前（はじめの 一回）] を、止まらずに つなぐ */
+const FORM = [['floatUp', 'sinkDn', 'y01'], ['ballL', 'maneR', 'y02'], ['ballR', 'maneL'], ['ballL', 'maneR'], ['craneR', 'qStand', 'y03'], ['craneL', 'qStand'], ['loadL', 'brushL', 'y04'], ['loadR', 'brushR'], ['loadL', 'brushL'], ['armOpenR', ['armEarR', 'armRollR'], 'y05'], ['armOpenL', ['armEarL', 'armRollL']], ['armOpenR', ['armEarR', 'armRollR']], ['armOpenL', ['armEarL', 'armRollL']],
+  ...TAIL('R', 'L').map((x, i) => (i ? x : [...x, 'y06'])), ...TAIL('L', 'R'), [['cloudOutL', 'cloudR'], ['cloudOutR', 'cloudL'], 'y07'], [['cloudOutL', 'cloudR'], ['cloudOutR', 'cloudL']], [['cloudOutL', 'cloudR'], ['cloudOutR', 'cloudL']]];
+const formAt = (n) => { const at = {}; for (let i = 0; i < n; i++) { const w = FORM[i % FORM.length][2]; if (w) at[i] = w; } if (n > 9) at[8] = 'y08'; for (const [i, w] of [[FORM.length + 8, 'x02'], [FORM.length * 2 + 8, 'x04'], [FORM.length * 3 + 8, 'k4']]) if (i < n) at[i] = w; return at; };
+
+export const TAICHI_PATTERNS = [
+  { ...base, id: 'tfull', icon: 'taichi', title: ['通し：太極拳の基本', 'Tai Chi Basics'], sub: ['雲の手、白い鶴、鳥の尾など七つの動きを、ひとつずつ', "Seven movements, one by one: Cloud Hands, White Crane, the Bird's Tail"], hello: 'x01', sky: ['dawn', 'morning', 'day'], mins: [10, 15, 20, 30, 45], std: 15, seq: ALL, sets: [[['まんべんなく', 'Balanced'], ['x1', 'x2', 'x6', 'x4', 'x3', 'x5', 'x7', 'swing']], [['腕をゆったり', 'Easy arms'], ['x1', 'x6', 'x2', 'swing', 'x4', 'x7', 'x5', 'x3']], [['足を使って', 'With the legs'], ['x1', 'x5', 'x3', 'x7', 'x4', 'x2', 'x6', 'swing']]] },
+  { ...base, id: 'tfirst', icon: 'sprout', title: ['はじめての人に', 'First Steps'], sub: ['足を動かさない、四つの動きから', 'Four movements, with your feet in place'], hello: 'x01', sky: ['morning', 'day'], mins: [5, 10], std: 5, seq: ['swing', 'x1', 'x2', 'x6'], sets: [[['やさしく', 'Gentle'], ['x1', 'x2', 'x6', 'swing']]] },
+  { ...base, id: 'tflow', icon: 'wave', title: ['止まらずに流す', 'One Long Flow'], sub: ['覚えた動きを、とぎれずにつなぐ', 'Everything you learned, without a break'], hello: 'y00', sky: ['morning', 'day', 'dusk'], mins: [5, 10, 15, 20], std: 10, seq: [], sets: [], note: ['説明は少しだけ。七つの動きを、ひとつの流れにしてくり返します。', 'Very few words. Seven movements repeat as one flowing sequence.'],
+    solo: (n) => [[open.name, () => [say('y00', 'stand', 3), say('q03', 'qStand', 4), { b: 2, i: 4, o: 6, cue: 1 }]], [['止まらずに流す', 'One Long Flow'], () => [{ b: Math.max(2, n), ...T2, seq: FORM.map((x) => x.slice(0, 2)), at: formAt(Math.max(2, n)) }], { turn: 20 }], [close.name, () => close.make({}, { last: 2 })]] },
+  { ...base, id: 'tlegs', icon: 'legs', title: ['足腰とバランス', 'Legs & Balance'], sub: ['一歩出して、しっかり立つ', 'Step out, and stand steady'], hello: 'x01', sky: ['day', 'dusk'], seq: ['x1', 'x3', 'x4', 'x5', 'x7'], sets: [[['まんべんなく', 'Balanced'], ['x3', 'x4', 'x5', 'x1', 'x7']], [['押す動き', 'Pushing'], ['x5', 'x7', 'x1', 'x3', 'x4']]] },
+  { ...base, id: 'tstand', icon: 'stand', title: ['静かに立つ', 'Standing Still'], sub: ['玉をだいて立ち、竹の音を聞く', 'Hold a ball of air, and listen to the bamboo'], hello: 'x01', sky: null, music: 'night', mins: [3, 5, 10, 15], std: 5, seq: [], sets: [], note: ['大きな玉をだくように立って、竹の葉の音を聞きます。疲れたら、腕を下げて大丈夫です。', 'Stand as if holding a big ball, and listen to the leaves. Lower your arms whenever you like.'],
+    solo: (n) => { const at = {}; for (const [i, w] of [[1, 'q06'], [5, 'x04'], [10, 'q94'], [17, 'k3'], [26, 'k4'], [36, 'k2'], [48, 'x04'], [62, 'k1'], [76, 'k6']]) if (i < n - 2) at[i] = w; return [[['玉をだいて立つ', 'Hold the Ball'], () => [say('x01', 'stand', 3), say('q03', 'qStand', 4), say('q05', 'qBall', 6), say('q93'), { b: Math.max(1, n), i: 4, o: 6.5, at }]], [close.name, () => close.make({}, { last: 2 })]]; } },
+];

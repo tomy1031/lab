@@ -1,0 +1,2 @@
+Draco 3D decoder (draco_wasm_wrapper.js, draco_decoder.wasm), copied from three.js r170 examples/jsm/libs/draco/gltf/.
+Draco: https://github.com/google/draco — Apache License 2.0. Used by DRACOLoader to decode Google Photorealistic 3D Tiles.

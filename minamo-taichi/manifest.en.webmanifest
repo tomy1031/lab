@@ -1,0 +1,51 @@
+{
+  "name": "Tai Chi in the Bamboo",
+  "short_name": "Tai Chi",
+  "description": "A bamboo grove in the morning, with Haru to guide you. Learn seven movements, from Cloud Hands to White Crane, one slow step at a time.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#24443c",
+  "background_color": "#17302a",
+  "categories": [
+    "health",
+    "fitness",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "img/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "img/preview.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Tai Chi in the Bamboo"
+    },
+    {
+      "src": "img/preview-tall.jpg",
+      "sizes": "720x1280",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Tai Chi in the Bamboo"
+    }
+  ]
+}

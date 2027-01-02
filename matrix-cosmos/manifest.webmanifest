@@ -1,0 +1,11 @@
+{
+  "name": "THE MATRIX : COSMOS",
+  "short_name": "MATRIX COSMOS",
+  "description": "光の速さ、重力、量子、次元を、自分の体を動かして確かめるVRの実験室",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#010402",
+  "theme_color": "#010402",
+  "orientation": "any"
+}
