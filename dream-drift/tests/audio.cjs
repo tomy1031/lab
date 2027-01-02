@@ -60,7 +60,7 @@ const check = (ok, what, more = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     return out;
   }, ids);
   const courses = Object.entries(music).filter(([n]) => !['menu', 'result'].includes(n));
-  check(courses.length === 8 && courses.every(([, m]) => m.own) && new Set(Object.values(music).map((m) => m.lead)).size === Object.keys(music).length, 'every course has its own tune');
+  check(courses.length === 9 && courses.every(([, m]) => m.own) && new Set(Object.values(music).map((m) => m.lead)).size === Object.keys(music).length, 'every course has its own tune');
   check(courses.every(([, m]) => m.sec >= 60 && m.parts >= 4 && m.tracks >= 12 && m.layers === 3 && m.calm), 'real song form: 60 s and more before it repeats, four parts, layers for speed, first place and the last lap', courses.map(([n, m]) => `${n} ${m.sec.toFixed(0)} s`).join(', '));
   check(Object.values(music).every((m) => m.db > -24 && m.db < -11 && m.pk < 0.95), 'the music is as loud as it should be and does not clip', Object.entries(music).map(([n, m]) => `${n} ${m.db.toFixed(0)} dB/${m.pk.toFixed(2)}`).join(', '));
   check(!errors.length, 'no errors while making sound', errors.slice(0, 3).join(' | '));

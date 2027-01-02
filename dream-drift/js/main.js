@@ -1,12 +1,12 @@
 // main.js — DREAM DRIFT: boots the renderer, runs the title attract mode, the menus (controller, keyboard,
-// touch or hand cursor), races and the four-course Grand Prix. Test hooks live on window.DD.
+// touch or hand cursor), races and the Grand Prix. Test hooks live on window.DD.
 import * as THREE from 'three';
 import { Renderer } from './engine/renderer.js';
 import { Input } from './engine/input.js';
 import { HandTracker } from './engine/hands.js';
 import { GameAudio } from './engine/audio.js';
 import { clamp, damp, disposeTree, makeRng, mod } from './engine/util.js';
-import { preload, release } from './engine/assets.js';
+import { preload, release, dropPending } from './engine/assets.js';
 import { FX_ASSETS } from './fx/fx.js';
 import { ITEM_ASSETS, ITEMS, ITEM_IDS, itemIconURL } from './race/items.js';
 import { WORLD_ASSETS } from './track/world.js';
@@ -157,7 +157,7 @@ function loadingTip() {
   const id = n % 2 && ITEM_IDS[(n * 5) % ITEM_IDS.length];
   const [t, d] = id ? [ITEMS[id].name, ITEMS[id].hint] : TIPS[(n >> 1) % TIPS.length];
   $('load-tip').innerHTML = `${id ? `<img alt="" src="${itemIconURL(id)}">` : ''}<div><b>${t}</b>${d}</div>`;
-  $('load-text').textContent = 'よみこみ中'; loadProgress(0);
+  loadTrouble(null); $('load-text').textContent = 'よみこみ中'; loadProgress.said = 0; loadProgress(0);
 }
 function toast(text, ms = 2600) {
   const t = $('toast'); t.textContent = text; t.classList.add('on');
@@ -170,7 +170,7 @@ input.onMenu = (a) => {
     if (a === 'pause' && state.inRace) pause(true);
     return;
   }
-  if (state.screen === 's-loading') return;
+  if (state.screen === 's-loading' && !loadRetry) return;
   if (a === 'ok') { nav.press(); return; }
   if (a === 'back' || a === 'pause') {
     if (state.screen === 's-pause') { pause(false); return; }
@@ -256,6 +256,7 @@ function act(a) {
     case 'restart': audio.play('confirm'); pause(false, true); startRace(state.courseIdx, true); break;
     case 'quit': audio.play('back'); pause(false, true); if (inVR()) xr.exit(); goTitle(); break;
     case 'next': audio.play('confirm'); nextGPRace(); break;
+    case 'reload': { const again = loadRetry; if (!again) break; audio.play('confirm'); dropPending(); loadTrouble(null); if (inVR()) cockpit.message('よみこみ中…', { size: 130, dur: 600 }); again(); break; }
     case 'again': audio.play('confirm'); startRace(state.courseIdx); break;
     case 'courses': audio.play('confirm'); go('s-course'); break;
     case 'gp-final': audio.play('confirm'); showGPFinal(); break;
@@ -364,7 +365,7 @@ function menuFocus(el, pick) {
 }
 const coursePic = ({ id, theme: { look: { sky = {} } = {}, sky: old = {} } }) => `url(img/course-${id}.jpg), linear-gradient(135deg, ${sky.zenith || old.top || '#4a86cc'}, ${sky.horizon || old.horizon || '#ffd9b0'})`;
 function buildCourseGrid() {
-  $('coursegrid').innerHTML = CUPS.map((cup) => `<div class="cuprow"><div class="cupc ot"><img alt="" src="assets/ui/cup-${cup.id}-gold.webp">${cup.name.replace('カップ', '<br>カップ')}</div>${cup.courses.map((i) => {
+  $('coursegrid').innerHTML = CUPS.map((cup) => `<div class="cuprow${cup.courses.length > 4 ? ' five' : ''}"><div class="cupc ot"><img alt="" src="assets/ui/cup-${cup.id}-gold.webp">${cup.name.replace('カップ', '<br>カップ')}</div>${cup.courses.map((i) => {
     const c = COURSES[i];
     return `<button class="course" data-nav${i === state.courseIdx ? ' data-default' : ''} data-course="${i}" style="background-image:${coursePic(c)}"><div class="nm">${wbr(c.name)}</div></button>`;
   }).join('')}</div>`).join('');
@@ -397,7 +398,7 @@ function disposeWorld() {
 function loadCourse(idx) {
   disposeWorld();
   const course = COURSES[idx];
-  for (const c of COURSES) if (c !== course) release(`courses/${c.id}/`); // the other courses' own models and textures
+  for (const c of COURSES) if (c !== course && !course.assets?.some((f) => f.startsWith(`courses/${c.id}/`))) release(`courses/${c.id}/`); // the other courses' own models and textures (the two nights of Angkor share theirs)
   state.world = buildWorld(course, { shadowSize: renderer.q.shadowSize, quality: renderer.qname });
   renderer.setScene(state.world.scene, camera, course.theme.bloom);
   return course;
@@ -408,21 +409,42 @@ function loadCourse(idx) {
 // it did, and the next race only loaded once you took the headset off. A newer call cancels an older one.
 // needs: the asset paths (under assets/) fn uses; they are loaded first, with a progress bar.
 function afterLoadingShown(fn, needs = []) {
-  const token = ++state.loadToken;
-  let done = false;
+  const token = ++state.loadToken, mine = () => token === state.loadToken;
+  let done = false, seen = -1, still = 0, watch = 0;
   const run = async () => {
-    if (done || token !== state.loadToken) return;
+    if (done || !mine()) return;
     done = true;
+    // nothing new for a while (a connection that hangs): say so and offer to ask again, instead of waiting for ever
+    watch = setInterval(() => { if (!mine()) { clearInterval(watch); return; } if (++still === 15) loadTrouble('なかなか とどきません。', () => afterLoadingShown(fn, needs)); }, 1000);
     try {
-      await preload(needs, (n, total) => { if (token === state.loadToken) loadProgress(total ? n / total : 1); });
-      if (token === state.loadToken) fn();
-    } catch (e) { reportError(e); $('load-text').textContent = 'よみこめませんでした。ページを 開きなおしてね'; }
+      await preload(needs, (n, total) => { if (mine()) { if (n > seen) { seen = n; still = 0; loadTrouble(null); } loadProgress(total ? n / total : 1); } });
+      clearInterval(watch);
+      if (mine()) { loadTrouble(null); fn(); }
+    } catch (e) {
+      clearInterval(watch); reportError(e);
+      if (mine()) loadTrouble('よみこめませんでした。', () => afterLoadingShown(fn, needs));
+    }
   };
   if (inVR()) setTimeout(run, 150); // a few headset frames show the "loading" message first
   else { requestAnimationFrame(() => setTimeout(run, 30)); setTimeout(run, 400); }
 }
+// the way out of a loading screen that does not get anywhere: try again, or back to the title (on the page and in the headset)
+let loadRetry = null;
+function loadTrouble(textStr, retry = null) {
+  if (!textStr && !loadRetry) return;
+  loadRetry = retry;
+  $('load-text').textContent = textStr || 'よみこみ中';
+  $('load-btns').hidden = !retry;
+  nav.setRoot($('s-loading'));
+  if (!inVR()) return;
+  if (!retry) { cockpit.closeMenu(); return; }
+  cockpit.openMenu({ title: textStr, rows: [], buttons: [{ id: 'reload', label: 'もう いちど よみこむ', primary: true }, { id: 'quit', label: 'おわる' }] }, (id) => act(id));
+}
 
-function loadProgress(f) { const b = $('load-bar'); if (b) b.style.width = `${Math.round(f * 100)}%`; }
+function loadProgress(f) {
+  const pc = Math.round(f * 100), b = $('load-bar'); if (b) b.style.width = `${pc}%`;
+  if (inVR() && !loadRetry && pc >= (loadProgress.said || 0) + 10) { loadProgress.said = pc; cockpit.message('よみこみ中…', { size: 130, dur: 600, sub: `${pc}%` }); } // (in steps: drawing the message costs)
+}
 // everything a race on this course needs: the course's own files, the shared kits and all racers
 const raceAssets = (course, chars) => [...WORLD_ASSETS, ...FX_ASSETS, ...ITEM_ASSETS, ...(course.assets || []), ...chars.flatMap((c) => racerAssets(c))];
 
@@ -482,7 +504,7 @@ function startRace(idx, restart = false) {
   showScreen('s-loading');
   hud?.show(false);
   cockpit?.closeMenu();
-  if (inVR()) cockpit.message('よみこみ中…', { size: 130, dur: 30 });
+  if (inVR()) cockpit.message('よみこみ中…', { size: 130, dur: 600 });
   if (state.control === 'vr' && renderer.qname !== 'vr') renderer.setQuality('vr');
   afterLoadingShown(() => {
     const course = loadCourse(idx);
@@ -627,6 +649,7 @@ function onRaceEvent(type, d) {
       break;
     case 'trainbell': audio.play('bell', d.vol); break;
     case 'trainhorn': audio.play('horn', d.vol); break;
+    case 'gazecharge': case 'gazefire': audio.play(type, d.vol); break; // the stone faces open their eyes, and look
     case 'pad': if (mine) { audio.play('pad'); rumble(0.4, 160, 'pad', 0.4); } break;
     case 'jump': if (mine) audio.play('jump'); break;
     default:
@@ -1044,8 +1067,9 @@ DD.debug = {
   },
   setKart(st, k = state.me) { if (k) for (const [key, v] of Object.entries(st)) { if (v && typeof v === 'object' && !Array.isArray(v) && k[key]) Object.assign(k[key], v); else k[key] = v; } return !!k; },
   freeze(on = true) { state.frozen = on; },
+  hazards: () => state.world?.hazards || [],
   emit(type, d = {}) { onRaceEvent(type, { kart: state.me, ...d }); },
-  gpFinal(totals) { const cup = CUPS.find((c) => c.courses.includes(state.courseIdx)) || CUPS[0]; state.gp = { cup, index: 3, totals: new Map(Object.entries({ ...Object.fromEntries(state.race.standings().map((k, i) => [k.char.id, 53 - i * 7])), ...totals })), results: [], roster: null }; state.inRace = false; showGPFinal(); },
+  gpFinal(totals) { const cup = CUPS.find((c) => c.courses.includes(state.courseIdx)) || CUPS[0]; state.gp = { cup, index: cup.courses.length - 1, totals: new Map(Object.entries({ ...Object.fromEntries(state.race.standings().map((k, i) => [k.char.id, 53 - i * 7])), ...totals })), results: [], roster: null }; state.inRace = false; showGPFinal(); },
   hud(on) { hud?.show(on); },
   // fast-forward the cameras (title cuts, course intro, chase) and record frames where the lens is inside a
   // scenery object (bounding spheres of every mesh / instance outside the road and the race)
@@ -1199,6 +1223,7 @@ DD.debug = {
   // raw camera placement in world coordinates
   camAt(pos, look, fov = 60) { state.freeCam = { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov }; hud?.show(false); },
   startRace(idx) { startRace(idx); },
+  vrGP(cup) { settings.cup = cup; startGP(); },
   go, act, showResults: () => showResults(),
   hands, input, audio, renderer, xr, vrInput, get cockpit() { return cockpit; },
   get race() { return state.race; },

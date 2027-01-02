@@ -1,6 +1,6 @@
 // courses/battambang.js — CAMBODIA 4 「バッタンバン」
 // Eight o'clock in the morning, late November: the old town along the Sangker with its yellow shophouses, Phsar Nat and the
-// station whose clock says 8:02, ripe rice down to the railway, the bamboo train, the red road between the sugar palms, and
+// station in its new navy paint, ripe rice down to the railway, the bamboo train, the red road between the sugar palms, and
 // Ta Dambong with his black stick. The town turns with the true plan (battambang/map.js); everything stands where it stands there.
 import { KIT_ASSETS, groundAssets } from '../track/kit/index.js';
 import { roadAssets } from '../track/road/index.js';
@@ -22,7 +22,7 @@ const def = {
   id: 'battambang',
   name: 'バッタンバン 田んぼと 鉄道',
   nameEn: 'Battambang Rails',
-  tagline: '8時2分の 時計、金色の 田んぼ、竹の 電車。黒い 棒を 持った 大きな 像が 見える。',
+  tagline: '紺と 黄色の 駅、金色の 田んぼ、竹の 電車。黒い 棒を 持った 大きな 像が 見える。',
   seed: 81,
   points: [[0, 0, 0], [80, 0, 0], [150, 0, -15], [198, 0, -60], [205, 0, -130], [172, 0, -185], [100, 0, -200], [30, 0, -188], [-15, 0, -158], [-52, 0.8, -162], [-80, 3.5, -153], [-108, 0.5, -142], [-150, 0, -92], [-152, 0, -25], [-120, 0, 25], [-62, 0, 32]],
   itemRows: [0.18, 0.47, 0.82],
@@ -55,7 +55,7 @@ const def = {
       { from: 0.832, to: 0.925, surface: 'asphalt_new', roadTint: '#66676c', markings: { side: { color: '#f2f0ea', width: 0.16 }, centre: { color: '#e9b93a', width: 0.15, dash: 3, gap: 4.5 }, wear: 0.35 } }, // the national road, built anew: smooth, dark, freshly lined
     ],
   },
-  flight: { from: 0.835, to: 0.945, h: [6.5, 13], side: [-0.35, -0.5] }, // past Ta Dambong, up over the residence, towards the clock
+  flight: { from: 0.835, to: 0.945, h: [6.5, 13], side: [-0.35, -0.5] }, // past Ta Dambong, up over the residence, towards the station
   music: {
     bpm: 152, root: 65, scale: 'major', progression: [0, 3, 4, 4], seed: 13,
     style: { lead: 'square', drums: 'pop', bass: 'octave', arpType: 'triangle', swing: 0.05, rhythm: [1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 0] },

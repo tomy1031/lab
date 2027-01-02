@@ -8,7 +8,7 @@
 //   4. phone touch controls   5. drift (starts only with a hop, eases in, moderate curve) and kart-to-kart knocks;
 //      the other moves: charged jump, slipstream, ramps and tricks, walls, the ways of being hit, item states
 //   6. the handling tuning panel (test drive, live sliders, kept, copy / paste)
-//   node tests/smoke.cjs [outDir] [--only=menus,course1,…,course8,motion,phone,drift,tuning]   (DD_ROOT: test another copy)
+//   node tests/smoke.cjs [outDir] [--only=menus,course1,…,course9,motion,phone,drift,tuning]   (DD_ROOT: test another copy)
 //   `npm test` runs these parts side by side (tests/all.mjs)
 const { chromium, devices } = require('playwright');
 const serve = require('./serve.cjs');
@@ -59,7 +59,7 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
     await page.click('[data-act="char-ok"]');
     await waitScreen(page, 's-course');
     const cards = await page.evaluate(() => [...document.querySelectorAll('.course[data-course]')].map((e) => [e.textContent.trim().length > 0, getComputedStyle(e).backgroundImage]));
-    check(cards.length === 8 && cards.every(([name, bg]) => name && /url\(.+gradient\(/.test(bg)), `free race: ${cards.length} courses to choose from`);
+    check(cards.length === 9 && cards.every(([name, bg]) => name && /url\(.+gradient\(/.test(bg)), `free race: ${cards.length} courses to choose from`);
     await page.keyboard.press('Escape'); await waitScreen(page, 's-char');
     await page.keyboard.press('Escape'); await waitScreen(page, 's-setup');
     await page.click('[data-group="mode"] [data-val="gp"]');
@@ -124,7 +124,7 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
   }
 
   // 2. every course: full race, fast-forwarded
-  for (let c = 1; c <= 8; c++) {
+  for (let c = 1; c <= 9; c++) {
     if (!want('course' + c)) continue;
     const { page, errors } = await open(browser, `${base}?course=${c}&autoplay&nosound&quality=low&seed=${c * 7}`);
     await page.waitForFunction(() => window.DD.debug.state().screen === 'race', null, { timeout: 90000 });
@@ -145,6 +145,18 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
         return { crossings: rail.crossings.length, closed: closed / 60, waited: waited / 60, hit };
       });
       check(t.crossings === 2 && t.closed > 5 && t.waited > 2 && t.hit === 0, `course 8: the train crosses — barriers closed ${t.closed.toFixed(1)} s, karts waited ${t.waited.toFixed(1)} s, run over ${t.hit}`);
+    }
+    if (c === 9) {
+      // the night of Angkor: the stone faces sweep the road with beams. Who stands in one spins; the CPUs see them coming
+      const t = await page.evaluate(() => {
+        const r = window.DD.debug.race, h = r.hazards.find((q) => q.gazes), ctl = new Map(), N = r.track.N, passed = new Map(); r.skipIntro();
+        let hits = 0, passes = 0; const emit0 = r.emit.bind(r); r.emit = (ty, d) => { if (ty === 'trap' && d.kind === 'gaze') hits++; return emit0(ty, d); };
+        for (let i = 0; i < 60 * 110; i++) { r.step(1 / 60, ctl); for (const k of r.karts) for (const g of h.gazes) { const m = ((k.prog - g.prog) % N + N) % N, key = k.char.id + g.i; if (m < 3 && !passed.get(key)) passes++; passed.set(key, m < 40); } }
+        const free = hits; const k = r.karts[0], g = h.gazes[3], w = h.place(g, h.CHARGE + 0.5); h.hold = [g.i, h.CHARGE + 0.5]; h.step(1 / 60, r); hits = 0; // now put one into the light
+        k.prog = w.prog; k.loc.d = w.d; k.air = false; k.untouchable || (k.invuln = 0); h.collide(k, r); const inside = hits; hits = 0; k.loc.d = w.d > 0 ? w.d - 6 : w.d + 6; h.collide(k, r); const beside = hits; h.hold = null; r.emit = emit0;
+        return { eyes: h.gazes.length, passes, free, inside, beside };
+      });
+      check(t.eyes === 6 && t.passes > 60 && t.free < t.passes * 0.2 && t.inside === 1 && t.beside === 0, `course 9: six pairs of eyes sweep the road — ${t.passes} times a CPU went past, ${t.free} were hit; standing in the beam: ${t.inside}, 6 m beside it: ${t.beside}`);
     }
     if (c === 3) {
       // hand out every item there is, twice: whatever they do to each other, the race goes on
@@ -228,6 +240,16 @@ const waitScreen = (page, id) => page.waitForFunction((s) => window.DD.debug.sta
     const rel = await steerAt('touchEnd');
     check(small > 0 && small < 0.3 && full === 1 && left < -0.3 && rel === 0, `phone: slider steers in proportion (near ${small.toFixed(2)}, edge ${full}, left ${left.toFixed(2)}, released ${rel})`);
     check(errors.length === 0, `phone: no errors ${errors.join(' | ')}`);
+    // the next course does not arrive (a connection that hangs): after a while the loading screen offers to try again, and that works
+    let hang = true; const stuck = [];
+    await page.route('**/assets/courses/forest/**', (r) => { if (hang) stuck.push(r); else r.continue(); });
+    await page.evaluate(() => window.DD.debug.startRace(1));
+    const offered = await page.waitForSelector('#load-btns [data-act="reload"]', { state: 'visible', timeout: 90000 }).then(() => true, () => false);
+    await page.screenshot({ path: path.join(out, 'load-stuck.png') });
+    hang = false; if (offered) await page.click('#load-btns [data-act="reload"]');
+    await waitScreen(page, 'race').catch(() => {});
+    check(offered && await screen(page) === 'race' && await page.evaluate(() => window.DD.debug.state().course === 1), `phone: a course that does not arrive → もう いちど よみこむ → the race starts (${stuck.length} files held back)`);
+    for (const r of stuck) r.abort().catch(() => {});
     await ctx.close();
   }
 

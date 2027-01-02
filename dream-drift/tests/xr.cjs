@@ -41,6 +41,13 @@ const check = (cond, msg) => { log(cond ? 'ok  ' : 'FAIL', msg); if (!cond) fail
       if (window.__xrSession && /\/js\/[\w/.-]+\.js/.test(new Error().stack || '')) { held.push(cb); window.__heldFrames = (window.__heldFrames || 0) + 1; return 0; }
       return pageRaf(cb);
     };
+    // (decoding a picture is tied to those frames as well: it is not finished before the page draws again)
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = function () {
+      if (!window.__xrSession) return decode.call(this);
+      window.__heldDecodes = (window.__heldDecodes || 0) + 1;
+      return new Promise((ok, no) => held.push(() => decode.call(this).then(ok, no)));
+    };
     xr.requestSession = async (...a) => {
       const s = await rs(...a);
       window.__xrSession = s;
@@ -195,6 +202,18 @@ const check = (cond, msg) => { log(cond ? 'ok  ' : 'FAIL', msg); if (!cond) fail
   await page.waitForFunction(() => window.DD.debug.state().screen === 'race', null, { timeout: 120000 }).catch(() => {});
   const again = await page.evaluate(() => ({ screen: window.DD.debug.state().screen, vr: !!window.__xrSession, held: window.__heldFrames || 0 }));
   check(again.screen === 'race' && again.vr, `もう一度 starts the next race while still in VR (${JSON.stringify(again)})`);
+
+  // the next race of a Grand Prix is on a course that is not loaded yet: its pictures have to arrive without page frames too
+  // (image.decode() waits for one, so in the headset nothing happened after つぎの レースへ)
+  await page.evaluate(() => window.DD.debug.vrGP('dream'));
+  await page.waitForFunction(() => window.DD.debug.state().screen === 'race', null, { timeout: 120000 }).catch(() => {});
+  const gp0 = await page.evaluate(() => window.DD.debug.state().course);
+  await page.evaluate(() => window.DD.debug.simulate(260));
+  await page.waitForFunction(() => window.DD.debug.cockpit.menuOpen && window.DD.debug.state().screen === 's-results', null, { timeout: 120000 }).catch(() => {});
+  await page.evaluate(() => { window.DD.debug.cockpit.onPick('next'); });
+  await page.waitForFunction(() => window.DD.debug.state().screen === 'race', null, { timeout: 60000 }).catch(() => {});
+  const gp1 = await page.evaluate(() => ({ screen: window.DD.debug.state().screen, course: window.DD.debug.state().course, vr: !!window.__xrSession, held: window.__heldDecodes || 0 }));
+  check(gp1.screen === 'race' && gp1.vr && gp1.course !== gp0, `つぎの レースへ loads the next course while still in VR (${gp0} → ${JSON.stringify(gp1)})`);
 
   // hand tracking: again, with hands instead of controllers
   await page.evaluate(() => { window.__xrd.primaryInputMode = 'hand'; window.DD.debug.skipIntro(); });

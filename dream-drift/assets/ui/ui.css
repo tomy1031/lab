@@ -170,7 +170,7 @@ body.touch-mode .h-banner { bottom: 34%; }
 @keyframes headIn { from { transform: translateY(-100%); } }
 .head::before { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: calc(-1.5 * var(--u)); z-index: -1; background: linear-gradient(90deg, #21124f, #34207c 60%, #21124f); -webkit-mask: linear-gradient(#000, #000) 0 0 / 100% calc(100% - 1.7 * var(--u)) no-repeat, var(--scallopd) 0 100% / calc(6 * var(--u)) calc(3 * var(--u)) repeat-x; mask: linear-gradient(#000, #000) 0 0 / 100% calc(100% - 1.7 * var(--u)) no-repeat, var(--scallopd) 0 100% / calc(6 * var(--u)) calc(3 * var(--u)) repeat-x; }
 .head h2 { margin: 0; font: 400 calc(2.7 * var(--u)) / 1.1 var(--disp); color: var(--cream); letter-spacing: 0.01em; white-space: nowrap; } .head .crumb { margin-left: auto; font-size: max(11px, calc(1.2 * var(--u))); color: #cfc3ff; font-weight: 800; }
-.row { display: flex; gap: calc(1.2 * var(--u)); flex-wrap: wrap; justify-content: center; align-items: center; }
+.row { display: flex; gap: calc(1.2 * var(--u)); flex-wrap: wrap; justify-content: center; align-items: center; } .row[hidden] { display: none; }
 
 /* buttons: enamel. The main one has the two-tone cloud line of the lettering inside */
 .btn { cursor: pointer; position: relative; border-radius: 999px; padding: 0.62em 1.7em 0.66em; font-weight: 900; font-size: max(14px, calc(1.6 * var(--u))); line-height: 1.2; color: var(--ink2); white-space: nowrap;
@@ -261,6 +261,7 @@ body.touch-mode .h-banner { bottom: 34%; }
 #s-course { align-items: stretch; justify-content: flex-start; }
 .crs { display: grid; grid-template-columns: calc(50 * var(--u)) 1fr; gap: calc(3 * var(--u)); flex: 1; min-height: 0; align-content: start; }
 .cuprow { display: grid; grid-template-columns: calc(8.4 * var(--u)) repeat(2, 1fr); gap: calc(1.1 * var(--u)); align-items: center; } .cuprow + .cuprow { margin-top: calc(1.8 * var(--u)); } .cuprow .cupc { grid-row: span 2; text-align: center; font-size: max(11px, calc(1.1 * var(--u))); font-weight: 900; line-height: 1.3; } .cuprow .cupc img { width: 100%; }
+.cuprow.five { grid-template-columns: calc(8.4 * var(--u)) repeat(6, 1fr); } .cuprow.five .course { grid-column: span 3; } .cuprow.five .course:nth-child(n + 4) { grid-column: span 2; aspect-ratio: 16 / 10.4; } /* two above, three below */
 .course { cursor: pointer; position: relative; aspect-ratio: 16 / 8.4; border-radius: calc(1.4 * var(--u)); overflow: hidden; background-size: cover; background-position: 50%; box-shadow: inset 0 0 0 max(2px, calc(0.24 * var(--u))) rgba(255, 246, 226, 0.9), 0 0 0 max(2px, calc(0.18 * var(--u))) var(--ink), 0 calc(0.55 * var(--u)) 0 0 rgba(22, 12, 56, 0.5); text-align: left; } .course .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.5em 0.9em 0.6em; font-size: max(11px, calc(1.2 * var(--u))); font-weight: 900; background: linear-gradient(0deg, rgba(22, 12, 56, 0.85) 30%, rgba(22, 12, 56, 0)); }
 .crsinfo { align-self: end; padding-bottom: calc(1 * var(--u)); display: grid; gap: calc(0.8 * var(--u)); text-shadow: 0 2px 10px rgba(22, 12, 56, 0.8); } .crsinfo .no { color: var(--gold); font-size: max(12px, calc(1.4 * var(--u))); font-weight: 900; } .crsinfo h3 { margin: 0; font: 400 calc(3.7 * var(--u)) / 1.15 var(--disp); } .crsinfo p { margin: 0; font-size: max(12px, calc(1.4 * var(--u))); line-height: 1.6; } .crsinfo canvas { width: calc(19 * var(--u)); height: calc(19 * var(--u)); justify-self: end; } .crsinfo .rec { font-size: max(12px, calc(1.4 * var(--u))); font-variant-numeric: tabular-nums; } .crsinfo .rec b { color: var(--gold); font-weight: 900; margin: 0 1.2em 0 0.4em; }
 
@@ -296,6 +297,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 /* a phone held sideways: the text has a smallest size, so the rest gives way */
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
   .press, .ctlhelp, .chinfo .bio { display: none; } .screen { padding-top: calc(var(--st) + 6.6 * var(--u)); } .card .ico { height: calc(17 * var(--u)); }
+  .cuprow.five .course:nth-child(n + 4) .nm { font-size: 9px; padding: 1.2em 0.6em 0.4em; }
   .cuprow .cupc { font-size: 10px; } .cuprow .cupc img { width: 82%; } .course .nm { font-size: 10.5px; padding: 1.2em 0.8em 0.45em; } #s-course .foot { position: absolute; left: auto; right: max(var(--sr), calc(3 * var(--u))); bottom: auto; top: calc(var(--st) + 7.6 * var(--u)); }
   .help { grid-template-columns: calc(46 * var(--u)) 1fr; flex: none; } .help > div { padding: calc(1 * var(--u)) calc(1.4 * var(--u)); } .steps { gap: 5px; font-size: 11px; } .steps > div { line-height: 1.4; } .items { gap: 4px 10px; } .items div { font-size: 10px; line-height: 1.3; } #s-help { gap: 8px; } #s-help .big { font-size: 16px; }
 }

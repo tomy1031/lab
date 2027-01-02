@@ -7,13 +7,14 @@ import angkor from './angkor.js';
 import phnompenh from './phnompenh.js';
 import bokor from './bokor.js';
 import battambang from './battambang.js';
+import angkorneon from './angkorneon.js';
 
-export const COURSES = [candy, forest, coral, galaxy, angkor, phnompenh, bokor, battambang];
+export const COURSES = [candy, forest, coral, galaxy, angkor, phnompenh, bokor, battambang, angkorneon];
 
-// a Grand Prix runs one cup: its four courses in order
+// a Grand Prix runs one cup: its courses in order (Cambodia ends with the night race)
 export const CUPS = [
   { id: 'dream', name: 'ドリームカップ', short: 'DREAM', courses: [0, 1, 2, 3] },
-  { id: 'cambodia', name: 'カンボジアカップ', short: 'CAMBODIA', courses: [4, 5, 6, 7] },
+  { id: 'cambodia', name: 'カンボジアカップ', short: 'CAMBODIA', courses: [4, 5, 6, 7, 8] },
 ];
 export const cupOf = (idx) => CUPS.find((c) => c.courses.includes(idx)) || CUPS[0];
 

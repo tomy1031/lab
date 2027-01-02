@@ -67,7 +67,10 @@ the wheel, legs or whatever they have on the pedals. None may resemble a charact
 
 ## 3. Courses
 
-Dream cup: candy, forest, coral, galaxy. Cambodia cup: angkor, phnompenh, bokor, battambang.
+Dream cup: candy, forest, coral, galaxy. Cambodia cup: angkor, phnompenh, bokor, battambang, angkorneon.
+**angkorneon** is the lap, the ground and the monuments of `angkor` with `K.neon` set (decided by the owner, December 2026: Angkor both at dawn and as a
+cyberpunk night, with beams from the eyes of the Bayon). `angkor/neon/`: `edges.js` lines of light found in the models, `gaze.js` the eyes, their beams and
+the hazard (`gazes`, `place(g, t)`, `ahead(g, seconds)` for the CPUs, `hold` for tests), `city.js` skyline and things in the sky, `night.js` people and lamps.
 **The Cambodia cup must convince people who live there**: real silhouettes, proportions, colours, order of places, writing and everyday life
 (`docs/cambodia/*.md` hold the checked reference specs). It is cheerful, never a caricature, and respectful: temples are admired from the road and
 the causeways, no driving over sacred images, no living royals, no invented Khmer text.

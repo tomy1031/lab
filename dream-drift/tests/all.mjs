@@ -11,7 +11,7 @@ const PARTS = [
   ['menus', 'smoke.cjs', '--only=menus,motion'],
   ['courses 1-3', 'smoke.cjs', '--only=course1,course2,course3'],
   ['courses 4-6', 'smoke.cjs', '--only=course4,course5,course6'],
-  ['courses 7-8', 'smoke.cjs', '--only=course7,course8'],
+  ['courses 7-9', 'smoke.cjs', '--only=course7,course8,course9'],
   ['drift, phone, tuning', 'smoke.cjs', '--only=drift,phone,tuning'],
   ['items', 'items.cjs'],
   ['sound', 'audio.cjs'],

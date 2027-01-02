@@ -29,11 +29,12 @@ const course = {
   theme: {
     dust: EARTH, mapColor: '#ffb469',
     look: {
-      sun: { dir: [0.9853, 0.171, 0.0], color: ['#ffd9a0', 1], size: 1.5, disc: 9, halo: [0.85, 150] },
-      sky: { zenith: '#5487c6', mid: '#a3bbdc', horizon: '#d6c6c6', horizonSun: '#ffd6a0', ground: '#9c9a90', rise: 3.8, top: 0.85, side: 3.4, glow: ['#ffb26a', 0.5], glowPower: 15 },
-      air: { near: 45, far: 1300, power: 1.15, max: 0.9, mist: { y: -1.8, fall: 2.4, density: 0.0028, patches: 0.8, color: ['#dfe0e6', 0.85] } },
-      light: { key: ['#ffd3a2', 4.5], fill: ['#b3c2dd', '#8c8a62', 1.1], env: 1.05, bounce: '#857d5a', minElevation: 17 },
-      picture: { exposure: 1.02, saturation: 1.07, vibrance: 0.08, contrast: 1.08, shadows: '#e0e4f0', lights: '#fff4e2', bloom: { strength: 0.42, radius: 0.7, threshold: 1.25, sky: 0.2 }, vignette: 0.32, vignetteColor: '#3d4a60', shafts: { color: '#ffcf96', strength: 0.28 } },
+      sun: { dir: [0.9853, 0.171, 0.0], color: ['#ffc27a', 1], size: 2.7, disc: 9, halo: [0.8, 90] },
+      sky: { zenith: '#3a63a8', mid: '#94a0cc', horizon: '#dc9fa6', horizonSun: '#ff9d4c', ground: '#8f7f80', rise: 3.2, top: 0.85, side: 2.2, glow: ['#ff7a34', 0.5], glowPower: 9 },
+      air: { near: 45, far: 1300, power: 1.15, max: 0.9, mist: { y: -1.8, fall: 2.4, density: 0.0028, patches: 0.8, color: ['#f0c8b4', 0.85] } },
+      clouds: { tint: '#ffc6b0' },
+      light: { key: ['#ffbd80', 4.8], fill: ['#b0bade', '#8c8262', 1.12], env: 1.05, bounce: '#857d5a', minElevation: 17 },
+      picture: { exposure: 1.02, saturation: 1.12, vibrance: 0.1, contrast: 1.12, shadows: '#dcdff0', lights: '#fff0dc', bloom: { strength: 0.42, radius: 0.7, threshold: 1.25, sky: 0.2 }, vignette: 0.32, vignetteColor: '#3a3560', shafts: { color: '#ffb468', strength: 0.4 } },
     },
   },
   road: {

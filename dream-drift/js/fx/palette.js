@@ -78,6 +78,7 @@ GROUND.earth = GROUND.dirt; GROUND.dust = GROUND.dirt; GROUND.concrete = GROUND.
 // each course: its road, the ground beside it, and what a general name means there
 export const COURSE_GROUND = {
   candy: { off: 'candy' }, forest: { off: 'moss', grass: 'moss' }, coral: { off: 'coral', sand: 'coral' }, galaxy: { off: 'star' },
+  angkorneon: { road: 'roadCity', off: 'temple', dirt: 'temple', sand: 'temple', leaves: 'temple' },
   angkor: { road: 'roadSand', off: 'temple', dirt: 'temple', sand: 'temple', leaves: 'temple' }, phnompenh: { road: 'roadCity', off: 'city', tiles: 'city', dust: 'city', dirt: 'city', concrete: 'city', pavement: 'city' },
   bokor: { road: 'roadWet', off: 'wetgrass', grass: 'wetgrass', moss: 'wetgrass' }, battambang: { road: 'roadRed', off: 'laterite', dirt: 'laterite', dust: 'laterite', earth: 'laterite' },
 };

@@ -107,6 +107,7 @@ export const PAINT = {
     for (let i = 0; i < n; i++) for (const y of [r * 1.6, h - r * 1.6]) { c.beginPath(); c.arc(((i + 0.5) * w) / n, y, r * 0.82, 0, 7); c.fill(); } for (let i = 0; i < m; i++) for (const x of [r * 1.6, w - r * 1.6]) { c.beginPath(); c.arc(x, ((i + 0.5) * h) / m, r * 0.82, 0, 7); c.fill(); }
     pair(c, [o.km, o.en], w * 0.1, h * 0.2, w * 0.8, h * 0.6, { font: 'moul', color: '#fff' }); age(c, w, h, 0.5);
   },
+  halt(c, w, h, o) { fill(c, w, h, o.ground || '#16205a'); put(c, o.km, w * 0.04, h * 0.1, w * 0.92, h * 0.5, { font: 'moul', color: '#eef0f6' }); if (o.en) latin(c, o.en, w * 0.13, h * 0.66, w * 0.74, h * 0.2, { color: '#eef0f6' }); age(c, w, h, 0.3); }, // the station of Battambang today
   welcome(c, w, h, o) { // round-topped or square blue board, old white paint
     fill(c, w, h, o.ground || '#2b62ac', '#24549a'); const two = o.rows; if (two) two.forEach((r, i) => pair(c, [r.km, r.en], w * 0.1, h * (0.1 + (0.84 * i) / two.length), w * 0.8, (h * 0.76) / two.length, { font: 'moul', color: '#f5f6f2' })); else pair(c, [o.km, o.en], w * 0.1, h * 0.16, w * 0.8, h * 0.68, { font: 'moul', color: '#f5f6f2', split: 0.6 }); age(c, w, h, 0.9);
   },

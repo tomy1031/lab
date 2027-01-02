@@ -13,7 +13,7 @@ import { SONGS } from './audio/songs.js';
 const MUSIC = 0.6, SFX = 0.95;                       // full scale of the two sliders at their usual places (0.6 and 0.85)
 const knob = (v, usual) => (v <= 0 ? 0 : (v / usual) ** 1.25);
 // the old music entries of the course files, for callers that hand over the entry instead of the id: bpm : root : seed
-const ENTRY = { '150:64:3': 'candy', '120:62:17': 'forest', '112:65:9': 'coral', '160:57:9': 'galaxy', '132:57:77': 'angkor', '138:62:31': 'phnompenh', '132:60:57': 'bokor', '152:65:13': 'battambang' };
+const ENTRY = { '150:64:3': 'candy', '120:62:17': 'forest', '112:65:9': 'coral', '160:57:9': 'galaxy', '132:57:77': 'angkor', '144:57:99': 'angkorneon', '138:62:31': 'phnompenh', '132:60:57': 'bokor', '152:65:13': 'battambang' };
 const songOf = (d) => (typeof d === 'string' ? (SONGS[d] ? d : 'menu') : d?.id && SONGS[d.id] ? d.id : ENTRY[`${d?.bpm}:${d?.root}:${d?.seed}`] || 'menu');
 const TAKES = { miniturbo: (n) => 'mini' + clamp(n | 0, 1, 3), driftlevel: (n) => 'drift' + clamp(n | 0, 1, 3), use_boost: () => 'boost', use_meteor: () => 'meteor', guard: () => 'shieldpop' };
 const THROWN = new Set(['pudding', 'bubble', 'triplebubble', 'homing', 'firework']);
@@ -75,7 +75,7 @@ export class GameAudio {
     const now = this.ctx.currentTime, t = at || now, gap = E.gap ?? 0.025; if (!at && now - (this.last[take] ?? -9) < gap) return; this.last[take] = now;
     let g = gain, r = rate * (E.vary ? 1 + (Math.random() - 0.5) * 2 * E.vary : 1);
     if (take === 'bump') { g *= 0.55 + 0.6 * clamp(arg); r *= 1.12 - 0.3 * clamp(arg); if (arg > 0.5) this.play('clang', 0, { pan, gain: 0.8 * arg }); }
-    else if (take === 'bell' || take === 'horn' || take === 'explode') g *= clamp(arg || 1, 0.05, 1) ** 1.2;
+    else if (take === 'bell' || take === 'horn' || take === 'explode' || take === 'gazecharge' || take === 'gazefire') g *= clamp(arg || 1, 0.05, 1) ** 1.2;
     else if (take === 'shard') r *= 2 ** (SCALE[clamp(arg | 0, 0, 10)] / 12);
     else if (take === 'tick') { this.reel = now - (this.reelT ?? -9) < 0.2 ? (this.reel || 0) + 1 : 0; this.reelT = now; r *= 2 ** (REEL[this.reel % 8] / 12); } // the reel turns through a chord
     if (take === 'explode' && g > 0.3) this.dip(0.45, 0.5); else if (take === 'hit' || take === 'launch') this.dip(0.6, 0.3); else if (take === 'use_bell' || take === 'use_express') this.dip(0.65, 0.5);

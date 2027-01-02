@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import Builder, write_glb, rgb, mixc, hash01
 
 WHITE, TEAL, STONE, DARK = '#EFECE0', '#2FA39B', '#8F846C', '#2b2622'
+NAVY, YELLOW, RED = '#1f2f72', '#e0a21c', '#b32c26'     # the station since the railway came back
 
 
 def leaf(b, x0, x1, y0, y1, z, col, slats=True, frame=None, rise=0):
@@ -18,59 +19,60 @@ def leaf(b, x0, x1, y0, y1, z, col, slats=True, frame=None, rise=0):
         for i in range(n): y = y0 + m + (h - rise - 2 * m) * i / n; b.quad((x0 + m, y, z + 0.055), (x1 - m, y, z + 0.055), (x1 - m, y + (h - rise - 2 * m) / n * 0.8, z + 0.028), (x0 + m, y + (h - rise - 2 * m) / n * 0.8, z + 0.028), mixc(col, '#000000', 0.12), 'wood', step=9)
 
 
+def paint(b, x0, x1, top, z, holes, depth):
+    """today's colours of a ground floor (photo of December 2024): a red foot, a yellow band, navy above"""
+    for y0, y1, c in ((0, 0.98, RED), (0.98, 1.3, YELLOW), (1.3, top, NAVY)):
+        b.wall(x0, x1, y0, y1, z, c, holes=[(h[0], h[1], max(h[2], y0), min(h[3], y1)) for h in holes if h[2] < y1 and h[3] > y0], depth=depth, bands=True)
+
+
 def station(lod):
-    b = Builder(lod, 1.5); H, HW, D, DW = 7.5, 4.5, 13.0, 11.0; zf, zw = D / 2, D / 2 - 1.0; near = b.near
+    b = Builder(lod, 1.5); H, HW, D, DW = 7.5, 4.5, 13.0, 11.0; zf, zw = D / 2, D / 2 - 1.0; near = b.near; L0, L1 = 5.0, 6.3
     # ---- centre block: louvre groups in one row, a clock in the middle of it, two wide openings with ring screens
     holes = [(s * 4.6 - 1.9, s * 4.6 + 1.9, 0, 3.0) for s in (-1, 1)] + [(-0.75, 0.75, 0, 2.6)]
     lou = [(s * (1.35 + i * 1.5), s * (1.35 + i * 1.5 + 1.0)) for s in (-1, 1) for i in range(6)]; lou = [(min(a), max(a)) for a in lou]
-    b.wall(-11, 11, 1.1, H, zf, WHITE, holes=[(h[0], h[1], 1.1, h[3]) for h in holes] + [(a, c, 4.75, 5.95) for a, c in lou], depth=0.3)
-    xs = [-11, *sorted(v for h in holes for v in h[:2]), 11]
-    for i in range(0, len(xs), 2): b.quad((xs[i], 0, zf + 0.04), (xs[i + 1], 0, zf + 0.04), (xs[i + 1], 1.1, zf + 0.04), (xs[i], 1.1, zf + 0.04), STONE, 'blocks'); b.quad((xs[i], 1.1, zf + 0.04), (xs[i + 1], 1.1, zf + 0.04), (xs[i + 1], 1.1, zf), (xs[i], 1.1, zf), STONE, 'blocks')
+    paint(b, -11, 11, 4.05, zf, holes, 0.3); b.wall(-11, 11, 4.05, H, zf, WHITE, holes=[(a, c, L0, L1) for a, c in lou], depth=0.3)
     for a, c in lou:
         if near:
-            b.quad((a, 4.75, zf - 0.28), (c, 4.75, zf - 0.28), (c, 5.95, zf - 0.28), (a, 5.95, zf - 0.28), '#26221e', step=9)
-            for k in range(5): b.box((a + c) / 2, 4.80 + k * 0.235, zf - 0.13, c - a, 0.075, 0.24, WHITE)
-        else: b.quad((a, 4.75, zf - 0.1), (c, 4.75, zf - 0.1), (c, 5.95, zf - 0.1), (a, 5.95, zf - 0.1), '#77736a')
+            b.quad((a, L0, zf - 0.28), (c, L0, zf - 0.28), (c, L1, zf - 0.28), (a, L1, zf - 0.28), '#26221e', step=9)
+            for k in range(5): b.box((a + c) / 2, L0 + 0.05 + k * 0.255, zf - 0.13, c - a, 0.075, 0.24, WHITE)
+        else: b.quad((a, L0, zf - 0.1), (c, L0, zf - 0.1), (c, L1, zf - 0.1), (a, L1, zf - 0.1), '#77736a')
     b.box(0, 0, 0, 21.98, H, D - 0.02, WHITE, faces='xXYz')
     for z, w in ((zf, 22), (-zf, 22)): b.box(0, H - 0.0, z - np.sign(z) * 0.12, w, 0.28, 0.24, '#e3dfd2')
     for s in (-1, 1): b.box(s * 10.88, H, 0, 0.24, 0.28, D - 0.5, '#e3dfd2')
-    # clock: the ring; the face is a picture (town.js)
-    with b.at((0, 5.35, zf), rx=np.pi / 2): b.lathe([(0.88, 0), (0.88, 0.13), (0.80, 0.18), (0.70, 0.15)], '#3f8a68', (0, 0, 0), 32, 'smooth', cap=False, gloss=0.4)
+    # the clock is gone: only the ring it left in the plaster
+    with b.at((0, 6.78, zf), rx=np.pi / 2): b.lathe([(0.62, 0), (0.62, 0.02), (0.575, 0.02), (0.575, 0)], '#cfcabd', (0, 0, 0), 32 if near else 14, cap=False, smooth=False)
     # openings: folding gates pushed half aside, dark hall behind, ring screens
     for s in (-1, 1):
         x = s * 4.6; b.quad((x - 1.9, 0, zf - 1.6), (x + 1.9, 0, zf - 1.6), (x + 1.9, 3, zf - 1.6), (x - 1.9, 3, zf - 1.6), '#4a4540')
         if near:
-            for i in range(9): gx = x - 1.85 + i * 0.13 * (1 if i < 5 else 1) + (0 if i < 5 else 2.55); b.box(gx, 0.02, zf - 0.22, 0.035, 2.85, 0.05, '#3f6fb0', 'smooth', gloss=0.35, faces='xXZ')
+            for i in range(9): gx = x - 1.85 + i * 0.13 * (1 if i < 5 else 1) + (0 if i < 5 else 2.55); b.box(gx, 0.02, zf - 0.22, 0.035, 2.85, 0.05, '#1c2236', 'smooth', gloss=0.35, faces='xXZ')
             for sx in (-1.55, 1.55):
-                for k in range(7): b.tube([(x + sx - 0.3, 0.2 + k * 0.38, zf - 0.2), (x + sx + 0.3, 0.58 + k * 0.38, zf - 0.2)], 0.014, '#3f6fb0', 4); b.tube([(x + sx + 0.3, 0.2 + k * 0.38, zf - 0.2), (x + sx - 0.3, 0.58 + k * 0.38, zf - 0.2)], 0.014, '#3f6fb0', 4)
-        else: b.quad((x - 1.9, 0, zf - 0.2), (x - 1.1, 0, zf - 0.2), (x - 1.1, 2.9, zf - 0.2), (x - 1.9, 2.9, zf - 0.2), '#5f83b0')
+                for k in range(7): b.tube([(x + sx - 0.3, 0.2 + k * 0.38, zf - 0.2), (x + sx + 0.3, 0.58 + k * 0.38, zf - 0.2)], 0.014, '#1c2236', 4); b.tube([(x + sx + 0.3, 0.2 + k * 0.38, zf - 0.2), (x + sx - 0.3, 0.58 + k * 0.38, zf - 0.2)], 0.014, '#1c2236', 4)
+        else: b.quad((x - 1.9, 0, zf - 0.2), (x - 1.1, 0, zf - 0.2), (x - 1.1, 2.9, zf - 0.2), (x - 1.9, 2.9, zf - 0.2), '#2a3148')
         for sx in (-1, 1): # rings of concrete, four wide, ten high
             cx = x + sx * 2.75
             if abs(cx) > 1.5 and near:
-                b.box(cx, 0.0, zf + 0.02, 1.25, 3.2, 0.06, '#5e5a50', faces='Z')
+                b.box(cx, 0.0, zf + 0.02, 1.25, 3.2, 0.06, '#11151f', faces='Z')
                 for j in range(10):
                     for i in range(4):
-                        with b.at((cx - 0.45 + i * 0.3, 0.3 + j * 0.3, zf + 0.04), rx=np.pi / 2): b.lathe([(0.15, 0), (0.15, 0.09), (0.105, 0.09), (0.105, 0)], WHITE, (0, 0, 0), 10, cap=False, smooth=False)
-            elif abs(cx) > 1.5: b.box(cx, 0, zf + 0.02, 1.25, 3.2, 0.06, '#b5b1a4', faces='Z')
-    b.box(0, 0, zf - 0.25, 1.3, 2.5, 0.08, '#3f6fb0', 'wood', faces='Z')
+                        with b.at((cx - 0.45 + i * 0.3, 0.3 + j * 0.3, zf + 0.04), rx=np.pi / 2): b.lathe([(0.15, 0), (0.15, 0.09), (0.105, 0.09), (0.105, 0)], '#2c3868', (0, 0, 0), 10, cap=False, smooth=False)
+            elif abs(cx) > 1.5: b.box(cx, 0, zf + 0.02, 1.25, 3.2, 0.06, '#28304f', faces='Z')
+    b.box(0, 0, zf - 0.25, 1.3, 2.5, 0.08, '#25305c', 'wood', faces='Z')
     # ---- wings
     for s in (-1, 1):
         cx = s * 19.5; o = [(-7.0, 'w'), (-4.2, 'd'), (-1.2, 'w'), (1.6, 'w'), (4.6, 'd'), (7.2, 'w')]; hs = [(cx + ox - (0.55 if t == 'w' else 0.6), cx + ox + (0.55 if t == 'w' else 0.6), 1.1 if t == 'w' else 0.02, 2.55) for ox, t in o]
-        b.wall(cx - 8.5, cx + 8.5, 0, HW, zw, WHITE, holes=hs, depth=0.22)
+        paint(b, cx - 8.5, cx + 8.5, 3.0, zw, hs, 0.22); b.wall(cx - 8.5, cx + 8.5, 3.0, HW, zw, WHITE)
         for (a, c, y0, y1), (_, t) in zip(hs, o):
-            m = (a + c) / 2; g = '#5b9a94' if hash01(a, 2) < .75 else '#8fa9a0'
+            m = (a + c) / 2; g = '#2b3a78' if t == 'd' or hash01(a, 2) < .4 else '#b9c0c4'
             leaf(b, a + 0.02, m - 0.01, y0, y1, zw - 0.16, g); leaf(b, m + 0.01, c - 0.02, y0, y1, zw - 0.16, g)
             if near: b.box(m, y1 + 0.02, zw + 0.03, c - a + 0.3, 0.09, 0.1, '#dcd8ca')
             for q in (-0.32, 0.0, 0.32) if near else (): b.box(m + q, 3.85, zw + 0.004, 0.17, 0.17, 0.02, '#3a3631', faces='Z')
-        # dado stones between the doors
-        ed = sorted([v for h, (_, t) in zip(hs, o) if t == 'd' for v in h[:2]]); ed = [cx - 8.5, *ed, cx + 8.5]
-        for i in range(0, len(ed), 2): b.box((ed[i] + ed[i + 1]) / 2, 0, zw + 0.02, ed[i + 1] - ed[i], 1.08, 0.05, STONE, 'blocks', faces='xXYZ')
         b.box(cx, 0, zw - DW / 2, 17, HW, DW - 0.02, WHITE, faces=('xYz' if s < 0 else 'XYz')); b.box(cx, HW, zw - 0.12, 17, 0.25, 0.24, '#e3dfd2'); b.box(cx + s * 8.38, HW, zw - DW / 2, 0.24, 0.25, DW - 0.5, '#e3dfd2')
         # the coloured band runs on along the wing as a thin sun shade
-        b.box(cx + s * 0.02, 3.05, zw + 0.42, 17.1, 0.09, 0.84, '#e6e2d6', faces='xXyY'); b.box(cx + s * 0.02, 3.0, zw + 0.86, 17.1, 0.26, 0.06, TEAL, 'smooth', gloss=0.2)
+        b.box(cx + s * 0.02, 3.05, zw + 0.42, 17.1, 0.09, 0.84, '#e6e2d6', faces='xXyY'); b.box(cx + s * 0.02, 3.0, zw + 0.86, 17.1, 0.26, 0.06, NAVY, 'smooth', gloss=0.2)
     # ---- canopy on quarter arches
-    b.box(0, 4.0, zf + 1.25, 24, 0.14, 2.5, '#e9e5d9', bevel=0.02); b.box(0, 3.93, zf + 2.53, 24.12, 0.35, 0.08, TEAL, 'smooth', gloss=0.2)
-    for s in (-1, 1): b.box(s * 12.03, 3.93, zf + 1.25, 0.08, 0.35, 2.55, TEAL, 'smooth', gloss=0.2)
+    b.box(0, 4.0, zf + 1.25, 24, 0.14, 2.5, '#e9e5d9', bevel=0.02); b.box(0, 3.93, zf + 2.53, 24.12, 0.35, 0.08, NAVY, 'smooth', gloss=0.2)
+    for s in (-1, 1): b.box(s * 12.03, 3.93, zf + 1.25, 0.08, 0.35, 2.55, NAVY, 'smooth', gloss=0.2)
     for x in (-10.4, -7.45, -1.72, 1.72, 7.45, 10.4):
         t = np.linspace(0, np.pi / 2, 7 if near else 4); arc = [(2.15 * np.sin(a) + 0.0, 4.0 - 2.1 * (1 - (1 - np.cos(a)) ** 0.8) * 1.0) for a in t]
         P = [(0.0, 1.75)] + [(2.2 * (1 - np.cos(a)), 1.75 + 2.25 * np.sin(a) ** 0.9) for a in t[1:]]  # out along the wall, then under the slab
@@ -80,9 +82,10 @@ def station(lod):
             b.quad((x - 0.11, y0, zf + d0), (x + 0.11, y0, zf + d0), (x + 0.11, y1, zf + d1), (x - 0.11, y1, zf + d1), '#d9d5c8')
         del arc
     b.box(0, 0, zf + 1.3, 25, 0.16, 3.4, '#a79c8c', 'concrete', bevel=0.02)   # step along the front
-    # ---- the board (letters: a picture)
-    b.box(0, H + 0.05, zf - 0.1, 3.75, 1.45, 0.12, '#f1eee4', 'smooth', bevel=0.02); b.box(0, H + 0.12, zf - 0.02, 3.6, 1.3, 0.05, '#2A4FB0', 'smooth', gloss=0.3)
-    for s in (-1, 1): b.box(s * 1.2, H, zf - 0.3, 0.1, 1.1, 0.3, '#6e6a62')
+    for i in range(26 if near else 0): b.box(-12.5 + i + 0.0, 0.0, zf + 3.04, 0.5, 0.165, 0.1, '#b8322c', 'concrete')
+    # ---- the board on the canopy, in front of the louvres (letters: a picture)
+    b.box(0, 4.16, zf + 0.42, 4.62, 1.26, 0.07, '#e9e6dc', 'smooth', bevel=0.01); b.box(0, 4.22, zf + 0.47, 4.5, 1.14, 0.03, NAVY, 'smooth', gloss=0.3)
+    for s in (-1, 1): b.box(s * 1.6, 4.1, zf + 0.2, 0.06, 1.0, 0.4, '#6e6a62')
     # ---- the platform side: roof on Y posts
     b.box(0, 0, -zf - 3.4, 58, 0.75, 6.8, '#a89f90', 'concrete')
     b.box(0, 4.6, -zf - 3.6, 52, 0.16, 6.2, '#cfcabd', 'concrete')
